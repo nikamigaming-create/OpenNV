@@ -6,6 +6,10 @@ A proposed two-way road campaign for Fallout: New Vegas running Tale of Two Wast
 
 ![Proposed regional roads](regional-roads.png)
 
+## Campaign design
+
+Read the [regional missions and danger tiers](campaign.md), [complete road register](roads.csv), [economy and placements](economy.md), [weighted item tables](loot.csv) and [regional radio plan](radio.md). The main highway is the most dangerous route in every region. Tulsa carries equal shares of Mojave and Capital programming.
+
 ## The cross-country route
 
 | West to east | Playable geography and entrances | Settlement, inhabitants and trade |
