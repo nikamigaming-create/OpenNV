@@ -9,6 +9,7 @@ param(
     [ValidateSet('vanilla', 'installed')][string]$ContentSelection = 'vanilla',
     [ValidateSet('newvegas', 'fallout3', 'fallout1', 'fallout2')][string]$Game = 'newvegas',
     [string]$ProfileRoot = '',
+    [string]$Mo2Profile = '',
     [switch]$Direct,
     [switch]$NewGame,
     [switch]$Fullscreen,
@@ -17,6 +18,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ($PSBoundParameters.ContainsKey('Mo2Profile')) {
+    if ([string]::IsNullOrWhiteSpace($Mo2Profile) -or !(Test-Path -LiteralPath $Mo2Profile -PathType Container)) {
+        throw 'Select a portable MO2 profile directory.'
+    }
+    if ($Game -notin @('newvegas', 'fallout3') -or
+        ($PSBoundParameters.ContainsKey('ContentSelection') -and $ContentSelection -ne 'installed')) {
+        throw 'A portable MO2 profile requires New Vegas or Fallout 3 and installed content.'
+    }
+    $Mo2Profile = (Resolve-Path -LiteralPath $Mo2Profile).ProviderPath.TrimEnd('\','/')
+    $ContentSelection = 'installed'
+    $Direct = $true
+}
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'GodotToolchain.ps1')
 . (Join-Path $PSScriptRoot 'ManagedToolchain.ps1')
@@ -197,6 +210,14 @@ if ($Direct) {
             'fallout2' { 'chosen-v1.json' }
         }
         $SavePath = Join-Path $ProfileRoot "profiles/$Game/$saveFileName"
+        if ($Mo2Profile) {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try {
+                $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Mo2Profile.ToUpperInvariant()))
+                $id = [BitConverter]::ToString($hash).Replace('-', '').ToLowerInvariant()
+                $SavePath = Join-Path $ProfileRoot "profiles/$Game/mo2/$id/$saveFileName"
+            } finally { $sha.Dispose() }
+        }
     }
 
     $engineArgs = @()
@@ -208,6 +229,9 @@ if ($Direct) {
         '--data-root', $DataRoot, '--campaign', $campaignName, '--save-path', $SavePath,
         '--presentation', $(if ($Vr) { 'openxr' } else { 'first-person' }),
         '--native-plugins', $NativePlugins, '--content-selection', $ContentSelection, '--profile-root', $ProfileRoot)
+    if ($Mo2Profile) {
+        $launchArguments += @('--mo2-profile', $Mo2Profile)
+    }
     if ($NewGame) {
         $launchArguments += '--new-game'
     }
@@ -311,6 +335,9 @@ $env:OPENNV_RUNTIME_ROOT = $runtimeRoot
 $env:OPENNV_GODOT = $godotPath
 
 if ($ValidateOnly) {
+    if ($Mo2Profile) {
+        Write-Host "OPENNV_MO2_LAUNCH_ARGUMENTS profile=$Mo2Profile save=$SavePath content=$ContentSelection vr=$Vr native=$NativePlugins"
+    }
     Write-Host "OpenNV developer launch ready: Godot $version; runtime $runtimeRoot; configuration $Configuration"
     return
 }

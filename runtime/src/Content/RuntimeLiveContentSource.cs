@@ -96,6 +96,7 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
     });
     internal IReadOnlyList<string> ContentRoots => _layers.Roots;
     internal IReadOnlyList<FalloutInstallationSetting> Settings { get; }
+    internal string? LocalIniDirectory { get; private init; }
     internal Task ArchiveWarmup { get; }
     internal IReadOnlyList<string> ArchivePaths => _archivePaths;
     // Opt-in diagnostics. Ordinary reads do not hash, copy or journal payloads.
@@ -140,7 +141,13 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
     {
         var previous = Current;
         var selected = OpenCore(selectedRoot, expectedCampaign, additionalContentRoots, activePlugins, null, settings,
-            includeImplicitPlugins, previous);
+            includeImplicitPlugins, previous?.LocalIniDirectory is null ? previous : null);
+        Publish(selected);
+    }
+
+    private static void Publish(RuntimeLiveContentSource selected)
+    {
+        var previous = Current;
         if (!ReferenceEquals(previous, selected))
         {
             try { previous?.Dispose(); }
@@ -154,14 +161,14 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
     internal static RuntimeLiveContentSource Open(string selectedRoot, string expectedCampaign,
         IReadOnlyList<string>? additionalContentRoots = null, IReadOnlyList<string>? activePlugins = null,
         string? archiveIniPath = null, IReadOnlyList<FalloutInstallationSetting>? settings = null,
-        bool includeImplicitPlugins = true)
+        bool includeImplicitPlugins = true, string? localIniDirectory = null)
         => OpenCore(selectedRoot, expectedCampaign, additionalContentRoots, activePlugins, archiveIniPath, settings,
-            includeImplicitPlugins, null);
+            includeImplicitPlugins, null, localIniDirectory);
 
     private static RuntimeLiveContentSource OpenCore(string selectedRoot, string expectedCampaign,
         IReadOnlyList<string>? additionalContentRoots, IReadOnlyList<string>? activePlugins,
         string? archiveIniPath, IReadOnlyList<FalloutInstallationSetting>? settings, bool includeImplicitPlugins,
-        RuntimeLiveContentSource? reusable)
+        RuntimeLiveContentSource? reusable, string? localIniDirectory = null)
     {
         var installation = NativeGameInstallation.Detect(selectedRoot);
         if (installation.Game is not (NativeGame.FalloutNewVegas or NativeGame.Fallout3))
@@ -216,7 +223,8 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
             edition,
             build,
             build,
-            layers, settings);
+            layers, settings)
+        { LocalIniDirectory = localIniDirectory };
     }
 
     internal static void Clear()

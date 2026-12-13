@@ -802,6 +802,7 @@ internal sealed partial class FalloutQuestScripts
                 });
             if (parts.Length == 1 && FalloutInputControlCommands.IsQuery(operation))
                 return FalloutInputControlCommands.Query(operation, Controls ?? throw new NotSupportedException("Control queries have no profile input owner."));
+            if (parts.Length == 1 && FalloutInputQueries.Resolve(operation, Events, Controls) is { } inputQuery) return inputQuery;
             if (parts.Length == 1 && operation is "getnthperkentryvalue1" or "getnthperkentryvalue2" or
                 "getnthperkentrytype" or "getnthperkentryfunction")
                 return new([FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.Number], arguments =>

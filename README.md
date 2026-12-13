@@ -129,6 +129,13 @@ Launch the Godot launcher/game with `scripts/Start-OpenNV.ps1`. For direct
 diagnostic routes, pass a selected installation to Godot through the
 launcher-owned `--data-root`, `--campaign`, and `--save-path` arguments.
 
+On Windows, a portable Mod Organizer 2 profile can supply the direct
+New Vegas or Fallout 3 content selection. For example, use
+`./scripts/Start-OpenNV.ps1 -Game newvegas -DataRoot <game-folder> -Mo2Profile <instance>/profiles/<name>`.
+Add `-Vr` for OpenXR. The default save and script settings directory is
+separate for each profile path. This experimental route reads installed
+content only. It does not run native plugin DLLs or establish TTWVR gameplay.
+
 For normal Windows play, `scripts/Start-OpenNV.ps1` defaults to a native release
 export and starts that exported Godot executable directly with `--launcher`.
 Install matching Godot 4.8-dev7 Mono export templates first. `-ValidateOnly` builds

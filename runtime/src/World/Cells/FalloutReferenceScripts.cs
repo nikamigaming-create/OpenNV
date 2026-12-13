@@ -757,7 +757,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             if (parts.Length <= 2 && operation == "getkiller")
                 return FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
                     world.Get(Target()).Injury?.Killer is { } killer ? records.RuntimeFormId(killer) : 0));
-            if (parts.Length == 1 && FalloutInputQueries.Resolve(operation, host.Events) is { } inputQuery) return inputQuery;
+            if (parts.Length == 1 && FalloutInputQueries.Resolve(operation, host.Events, world.Controls) is { } inputQuery) return inputQuery;
             return name.ToLowerInvariant() switch
             {
                 "getgameloaded" => new([], _ => Events().GetGameLoaded(bindings.Source) ? 1 : 0),

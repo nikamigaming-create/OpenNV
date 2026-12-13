@@ -16,6 +16,17 @@ Native extensions remain disabled during gameplay. Loose resources
 follow resource precedence; official ESM selection does not assert that an
 installation is pristine.
 
+### Portable profile content on Windows
+
+`-Mo2Profile` selects direct installed content and forwards the resolved
+directory to Godot as `--mo2-profile`. The profile owns the entire active
+order. Enabled mod folders override base Data from low to high priority,
+with overwrite last. LocalSettings selects the profile's Fallout.ini for
+archive ordering and its own INI layers for settings and control bindings.
+Missing masters or order changes reject the candidate before publication.
+The default save path includes a hash of the normalized profile path.
+An explicit save path still belongs to the caller. DLL loading stays off.
+
 ### Native plugin diagnostics
 
 NativePluginGuestMemoryProbe can run one trusted Windows x86 plugin per

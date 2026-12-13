@@ -81,23 +81,30 @@ all three phases independently. See [architecture.md](architecture.md).
 Gameplay native extensions remain disabled. Engine objects, rendering and
 physical headset operation remain unverified. Keep all games in scope.
 
-Windows is the current target. The gameplay script event owner and isolated
-plugin diagnostic use separate instances of the C# keyboard and mouse state.
-ReferenceScriptContractProbe --owned-mo2-input evaluated 505 literal queries
-(including 11 enumeration queries) across a scan of 45 winning scripts in
-the TTWVR profile. The scan selected unquoted source lines and left 50 of
-555 candidate sites unresolved. This tests expression evaluation on press
-and release. It does not execute entire scripts, drive hardware or transport
-live input to the DLL. Native input mutation from gameplay plugins remains
-unbound.
+Windows is the current target. Reference and fallback quest scripts share
+the input query resolver, including IsControlPressed with live keyboard and
+mouse bindings. The isolated plugin diagnostic has its own key state.
+ReferenceScriptContractProbe --owned-mo2-input exercised 505 literal queries
+(including 11 enumeration queries), 33 global operands and three nested
+GetControl calls across 45 winning scripts. Of 555 unquoted candidate sites,
+14 still require local state. Some Wasteland Forts scripts contain conflicting
+numeric declarations for a single slot. Preserve that divergence until the
+storage semantics are verified. These checks exercise press and release,
+not entire scripts, device delivery or live plugin input.
 
 Start-OpenNV leaves the interactive launcher's content selection to the
 enabled stack unless explicitly overridden. Direct launch retains its
 vanilla default. ReferenceScriptContractProbe --owned-mo2-worldspace takes
 the New Vegas installation and portable MO2 profile directory. The selected
-Filthy Flashlight profile resolved 23 enabled folders and 28 ordered plugins
-with 465 worldspace predicates tested. This is an offline record check only.
-It does not import a playable MO2 configuration or run any DLLs. The separate
+Filthy Flashlight profile resolved 23 enabled folders, 28 ordered plugins
+and 46 archives with local settings. Both owned probes share the runtime
+profile reader used by Start-OpenNV -Mo2Profile. The BSA reader accepts
+root members with an absent or NUL-only folder string. Windows Godot
+headless startup with this profile and native plugins disabled reached
+OPENNV_NATIVE_STACK_READY with 1,572,288 records, 472 activation parents,
+55 radio stations and 601 map markers. This verifies indexing only.
+The 465 worldspace predicates are offline record checks. Direct flat and OpenXR gameplay
+with the profile remains unverified. The separate
 automatic TTW selection resolved 14 plugins and 36 archives.
 
 GetInWorldspace and GetInCellParam now bind through shared conditions.

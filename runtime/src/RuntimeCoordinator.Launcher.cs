@@ -87,6 +87,16 @@ public partial class RuntimeCoordinator
         if (nativeSelection != "none")
             throw new NotSupportedException("This recovery build runs with native extensions disabled. Use --native-plugins none.");
         var selection = FalloutModStackSelection.ReadOptions(_options);
+        if (_options.TryGetValue("mo2-profile", out var profilePath))
+        {
+            if (selection is not null || _options.GetValueOrDefault("content-selection", "installed") != "installed")
+                throw new InvalidOperationException("A portable profile requires installed content and owns the complete mod order.");
+            var profile = FalloutMo2Profile.Read(profilePath);
+            RuntimeLiveContentSource.ConfigureProfile(baseRoot, campaign, profile);
+            GD.Print($"OPENNV_CONTENT_SELECTION mode=mo2 nativePlugins=none plugins={profile.Plugins.Length} " +
+                $"localSettings={profile.LocalSettings is not null} saveCompatibility={RuntimeLiveContentSource.Current!.SaveCompatibilityId}");
+            return;
+        }
         var contentSelection = _options.GetValueOrDefault("content-selection", selection is null ? "vanilla" : "installed");
         if (contentSelection is not ("vanilla" or "installed"))
             throw new ArgumentException("Content selection must be vanilla or installed.");
