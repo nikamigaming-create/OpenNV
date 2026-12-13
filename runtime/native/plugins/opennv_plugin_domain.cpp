@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "opennv_plugin_domain.h"
+#include "nvse_query.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -259,6 +260,150 @@ void unload(const Frame& frame) {
         throw Fatal(ERROR_INVALID_DATA, "Module retirement lacks one TLS/DllMain detach or retains its image mapping.");
     reply(frame, ERROR_SUCCESS, "", data);
 }
+// One plugin owns a fresh child until retirement. A plugin can accept a null
+// optional interface. Missing services still fail the diagnostic in C#.
+namespace nvse {
+using namespace opennv_nvse;
+std::atomic<Word> unavailable{0};
+char runtime_directory[MAX_PATH]{};
+Word interfaces[64]{}, count = 0;
+Listener core_listener = nullptr;
+Word delivered = 0;
+bool in_entry = false;
+bool owner_thread() {
+    if (GetCurrentThreadId() == state->thread) return true;
+    unavailable.fetch_or(64); return false;
+}
+Word handle() {
+    return owner_thread() && in_entry ? 1 : UINT32_MAX;
+}
+bool subscribe(Word listener, const char* sender, Listener callback) {
+    if (!owner_thread() || listener != 1 || !callback) return false;
+    // Wildcard subscriptions cover other plugins, excluding the core and self.
+    // This isolated host has no other loaded plugins.
+    if (!sender) return true;
+    if (_stricmp(sender, "NVSE") != 0) return false;
+    if (!core_listener) core_listener = callback;
+    return true;
+}
+bool dispatch_plugin(Word sender, Word, void*, Word, const char*) {
+    // No peer can have subscribed to the sole plugin's broadcasts.
+    if (!owner_thread() || sender != 1) unavailable.fetch_or(8);
+    return false;
+}
+Messaging messaging{4, subscribe, dispatch_plugin};
+Word publish(Word type) {
+    Message message{"NVSE", type, 0, nullptr};
+    __try { core_listener(&message); ++delivered; return 0; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+}
+void* query_interface(Word id) {
+    if (!owner_thread()) return nullptr;
+    if (id == 2) return &messaging;
+    if (count == 64) unavailable.fetch_or(64);
+    else interfaces[count++] = id;
+    return nullptr;
+}
+const Host host{
+    0x06040090, 0x040020d0, 0, 0,
+    [](void*) { unavailable.fetch_or(1); return false; },
+    [](Word) { unavailable.fetch_or(2); },
+    query_interface, handle,
+    [](void*, Word) { unavailable.fetch_or(4); return false; },
+    []() -> const char* { return runtime_directory; },
+    0,
+    [](void*) { unavailable.fetch_or(16); },
+    [](void*, Word, Word) { unavailable.fetch_or(32); return false; }
+};
+
+bool copy_name(const char* name, char (&out)[256]) {
+    __try {
+        if (!name) return false;
+        for (unsigned i = 0; i < sizeof(out); ++i) {
+            out[i] = name[i];
+            if (!out[i]) return i != 0;
+            if (static_cast<unsigned char>(out[i]) < 32) return false;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return false;
+}
+
+using Load = bool (__cdecl*)(const Host*);
+Word initialize(Load entry, Word& result) {
+    __try { result = entry(&host) ? 1U : 0U; return 0; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+}
+std::string failure(const char* stage) {
+    std::string reason(stage);
+    reason += " listener=" + std::to_string(core_listener != nullptr) +
+        " delivered=" + std::to_string(delivered) + " unsupported=" + std::to_string(unavailable.load()) + " interfaces=";
+    for (Word i = 0; i < count; ++i) reason += std::to_string(interfaces[i]) + ",";
+    return reason;
+}
+void query(const Frame& frame) {
+    const auto stage = static_cast<Operation>(frame.header.operation);
+    Reader reader{frame.payload}; const auto path = path_from_utf8(reader.text()); reader.finish();
+    if (frame.header.id != 2 || state->module || !state->calls.empty())
+        throw Fatal(ERROR_INVALID_STATE, "NVSE query requires a fresh child.");
+    // Runtime directory is the child executable's own directory, including
+    // the trailing separator. Never redirect plugin writes to the retail game.
+    const auto length = GetModuleFileNameA(nullptr, runtime_directory, MAX_PATH);
+    if (!length || length >= MAX_PATH || !std::strrchr(runtime_directory, '\\'))
+        throw Fatal(ERROR_BAD_PATHNAME, "Host runtime directory is unavailable.");
+    std::strrchr(runtime_directory, '\\')[1] = '\0';
+    const auto folder = path.substr(0, path.find_last_of(L'.'));
+    const auto attrs = GetFileAttributesW(folder.c_str());
+    DLL_DIRECTORY_COOKIE cookie = nullptr;
+    DWORD flags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
+    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        cookie = AddDllDirectory(folder.c_str());
+        if (!cookie) throw Fatal(GetLastError(), "Cannot register plugin dependency directory.");
+        flags |= LOAD_LIBRARY_SEARCH_USER_DIRS;
+    }
+    const auto module = LoadLibraryExW(path.c_str(), nullptr, flags);
+    if (!module) throw Fatal(GetLastError(), "NVSE module import or entry failed.");
+    const auto entry = GetProcAddress(module, "NVSEPlugin_Query");
+    const auto start = GetProcAddress(module, "NVSEPlugin_Load");
+    if (!entry || !start)
+        throw Fatal(ERROR_PROC_NOT_FOUND, "Missing NVSE query or load entry.");
+    Metadata metadata{};
+    CallReceipt receipt{};
+    in_entry = true;
+    InvokeGuarded(function_pointer<void*>(entry), Abi::cdecl_call, nullptr,
+        reinterpret_cast<Word>(&host), reinterpret_cast<Word>(&metadata), &receipt);
+    if (receipt.exception_code) throw Fatal(receipt.exception_code, failure("NVSE query raised a native exception."));
+    if (receipt.stack_delta || receipt.preserved_registers != 7 || (receipt.result & 255) > 1)
+        throw Fatal(ERROR_INVALID_DATA, "NVSE query violated the x86 calling convention.");
+    const Word accepted = receipt.result & 255;
+    char name[256]{};
+    if ((accepted || metadata.name) && !copy_name(metadata.name, name))
+        throw Fatal(ERROR_INVALID_DATA, "NVSE query returned an invalid plugin name.");
+    Bytes data;
+    data.put(accepted); data.put(metadata.format); data.text(name); data.put(metadata.version);
+    Word loaded = 2; // 2 means Load was not called.
+    if (stage != Operation::query_nvse && accepted && metadata.format == 1 && !unavailable.load()) {
+        const auto fault = initialize(function_pointer<Load>(start), loaded);
+        if (fault) throw Fatal(fault, failure("NVSE load raised a native exception."));
+    }
+    in_entry = false;
+    data.put(loaded);
+    if (stage == Operation::post_load_nvse && loaded == 1 && core_listener) {
+        for (const Word type : {0U, 9U}) { // PostLoad then PostPostLoad
+            if (unavailable.load()) break;
+            const auto fault = publish(type);
+            if (fault) throw Fatal(fault, failure(type == 0 ? "NVSE PostLoad fault." : "NVSE PostPostLoad fault."));
+        }
+    }
+    data.put(core_listener ? 1U : 0U); data.put(delivered);
+    core_listener = nullptr;
+    if (!FreeLibrary(module)) throw Fatal(GetLastError(), "NVSE module retirement failed.");
+    if (cookie && !RemoveDllDirectory(cookie)) throw Fatal(GetLastError(), "Dependency cleanup failed.");
+    data.put(unavailable.load()); data.put(count);
+    for (Word i = 0; i < count; ++i) data.put(interfaces[i]);
+    reply(frame, ERROR_SUCCESS, "", data);
+}
+}
+
 void load(const Frame& frame) {
     Reader reader{frame.payload}; const auto path = path_from_utf8(reader.text()); reader.finish();
     if (state->module) { reply(frame, ERROR_BUSY, "One module is already admitted."); return; }
@@ -342,6 +487,9 @@ void dispatch_request(const Frame& frame, std::uint64_t expected_parent) {
         reply(frame, ERROR_SUCCESS, "", data); break;
     }
     case Operation::load_authored: load(frame); break;
+    case Operation::query_nvse:
+    case Operation::initialize_nvse:
+    case Operation::post_load_nvse: nvse::query(frame); break;
     case Operation::resolve: resolve(frame); break;
     case Operation::call: call(frame); break;
     case Operation::unload: unload(frame); break;

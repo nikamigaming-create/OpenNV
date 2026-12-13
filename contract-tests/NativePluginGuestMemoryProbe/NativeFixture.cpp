@@ -2,9 +2,36 @@
 #define NOMINMAX
 #include <windows.h>
 #include <cstdlib>
+#include <cstring>
 #include "../../runtime/native/plugins/opennv_plugin_domain.h"
+#include "../../runtime/native/plugins/nvse_query.h"
 
 using namespace opennv_domain;
+extern "C" bool __cdecl NVSEPlugin_Query(const opennv_nvse::Host* host, opennv_nvse::Metadata* info) {
+    *info = {1, "OpenNV query fixture", 73};
+    return host->extender == 0x06040090 && host->runtime == 0x040020d0 && !host->editor &&
+        !host->editing && !host->no_gore && host->handle() == 1;
+}
+static const opennv_nvse::Host* fixture_host = nullptr;
+static unsigned received = 0;
+static void event(opennv_nvse::Message* message) {
+    if (fixture_host->handle() != UINT32_MAX || std::strcmp(message->sender, "NVSE") || message->length || message->data ||
+        message->type != (received == 0 ? 0U : 9U)) std::abort();
+    if (++received == 2 && (fixture_host->interface_by_id(7) || fixture_host->interface_by_id(9) ||
+        fixture_host->command(nullptr))) std::abort();
+}
+extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
+    char path[MAX_PATH]{};
+    if (!GetModuleFileNameA(nullptr, path, MAX_PATH)) std::abort();
+    std::strrchr(path, '\\')[1] = '\0';
+    if (std::strcmp(host->directory(), path) != 0) std::abort();
+    fixture_host = host;
+    auto* bus = static_cast<opennv_nvse::Messaging*>(host->interface_by_id(2));
+    return host->handle() == 1 && bus && bus->version == 4 && !host->interface_by_id(1) &&
+        !bus->subscribe(1, "missing", event) && !bus->subscribe(2, "NVSE", event) &&
+        !bus->dispatch(1, 0, nullptr, 0, nullptr) &&
+        bus->subscribe(1, "NVSE", event) && bus->subscribe(1, "nvse", [](opennv_nvse::Message*) { std::abort(); });
+}
 extern "C" __declspec(dllimport) std::uint32_t __cdecl OpenNvDependencyAdd(std::uint32_t, std::uint32_t);
 
 namespace {

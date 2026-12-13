@@ -1,5 +1,30 @@
 using OpenNV.Runtime.Compatibility.NativePlugins;
 
+if (args is ["--query-trusted-nvse" or "--initialize-trusted-nvse" or "--post-load-trusted-nvse", var companion, var plugin, var sha256])
+{
+    var stage = args[0] switch
+    {
+        "--initialize-trusted-nvse" => NativePluginExecutionDomain.NvseStage.Load,
+        "--post-load-trusted-nvse" => NativePluginExecutionDomain.NvseStage.PostLoad,
+        _ => NativePluginExecutionDomain.NvseStage.Query,
+    };
+    NativePluginExecutionDomain.QueryResult query;
+    try { query = NativePluginExecutionDomain.QueryNvse(companion, plugin, sha256, stage); }
+    catch (NativePluginDomainFaultException error)
+    {
+        Console.Error.WriteLine($"OPENNV_NVSE_FAULT operation={error.Fault.Operation} code={error.Fault.NativeCode:X8} " +
+            $"childExited={error.Owner.ChildExited} reason={error.Fault.Reason}");
+        Environment.ExitCode = 1;
+        return;
+    }
+    Console.WriteLine("OPENNV_NVSE_QUERY " + System.Text.Json.JsonSerializer.Serialize(query));
+    Console.WriteLine("gameplay=false headset=false");
+    if (!query.Accepted || stage != NativePluginExecutionDomain.NvseStage.Query && query.LoadAccepted != true ||
+        query.UnsupportedCalls != 0 || query.MissingInterfaces.Length != 0)
+        Environment.ExitCode = 1;
+    return;
+}
+
 if (args.Length == 3 && args[0] == "--test-native-domain")
 {
     NativeExecutionContracts.Run(args[1], args[2]);

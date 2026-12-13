@@ -66,12 +66,16 @@ classic OpenXR change.
 
 The active priority is TTW and KUPOkinz's unchanged TTWVR 1.2 plugin in
 the Filthy Flashlight profile. Root owns M2 script, NVSE, condition and event
-coverage. The next native dependency is an xNVSE interface for the 32-bit
-plugin host. NativePluginExecutionDomain admits authored fixtures only.
-NativePluginGuestMemoryProbe --audit-owned-memory verified the installed
-TTWVR.dll read-only. Query, load, callbacks, engine objects, rendering and
-headset operation are unverified. Keep native execution disabled until the
-required contracts are implemented. Keep standalone and classic modes in scope.
+coverage. The installed TTWVR.dll accepted the isolated x86 xNVSE query
+and returned true from Load with a core listener registered. Initialization
+still fails the diagnostic because console (1), command table (3) and data
+(7) are unavailable. PostLoad raised C0000005 before the first message
+completed. The host retired the faulted child. The cause remains unproven.
+The next owner is the shared xNVSE service boundary, starting with the
+command table and existing command definitions. Recheck all three phases
+independently as services come online. See [architecture.md](architecture.md).
+Gameplay native extensions remain disabled. Engine objects, rendering and
+physical headset operation remain unverified. Keep all games in scope.
 
 Start-OpenNV leaves the interactive launcher's content selection to the
 enabled stack unless explicitly overridden. Direct launch retains its

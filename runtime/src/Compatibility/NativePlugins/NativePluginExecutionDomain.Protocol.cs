@@ -4,7 +4,11 @@ using System.Text;
 namespace OpenNV.Runtime.Compatibility.NativePlugins;
 
 internal enum NativePluginAbi : uint { Cdecl = 1, Stdcall = 2, Thiscall = 3 }
-internal enum NativePluginDomainOperation : uint { Hello = 1, LoadAuthored = 2, Resolve = 3, Call = 4, Unload = 5, Retire = 6 }
+internal enum NativePluginDomainOperation : uint
+{
+    Hello = 1, LoadAuthored = 2, Resolve = 3, Call = 4, Unload = 5, Retire = 6,
+    QueryNvse = 7, InitializeNvse = 8, PostLoadNvse = 9
+}
 internal enum NativePluginDomainMessage : uint { Request = 1, Reply = 2, Callback = 3, CallbackReply = 4, Fault = 5 }
 
 internal readonly record struct NativePluginModuleLifetime(uint TlsAttach, uint DllAttach, uint TlsOrder, uint DllOrder,
