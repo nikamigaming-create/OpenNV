@@ -9,6 +9,7 @@ public partial class RuntimeCoordinator
     private IEnumerable<uint>? NativeActiveMenus()
     {
         var codes = _nativeOpeningStageDriver?.ActiveMenus().ToHashSet() ?? [];
+        _titleSession?.CollectMenus(codes);
         if (_nativeLoadingLayer is not null || _loadingPhase is not null) codes.Add(1007);
         if (_nativeSessionMenu is not null) codes.Add(1013);
         if (_nativeTerminalLayer is not null) codes.Add(1057);

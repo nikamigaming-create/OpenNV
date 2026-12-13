@@ -130,7 +130,7 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
             }
             // The current title path has no player/source-command host yet.
             // Keep its clocks without pretending those menu blocks executed.
-            Scripts.Advance(delta, gameMode: false, menus: [4], execute: false);
+            Scripts.Advance(delta, gameMode: false, menus: ActiveMenus?.Invoke(), execute: false);
             return;
         }
         if (_layer is not null || GetTree().Paused)

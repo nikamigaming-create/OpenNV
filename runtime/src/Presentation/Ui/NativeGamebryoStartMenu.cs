@@ -11,7 +11,8 @@ internal sealed partial class NativeGamebryoStartMenu : Control
 {
     private readonly List<NativeBitmapMenuButton> _buttons = [];
     private readonly Dictionary<string, string> _strings = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string[] _actions = ["sContinue", "sNew", "sLoad", "sSettings", "sCrew", "sDownloads", "sQuit"];
+    private readonly string[] _actions = FalloutStartMenu.Actions.ToArray();
+    internal FalloutStartMenu Session { get; } = new();
     private readonly Action<string> _activate;
     private readonly FalloutInstallationSettings _settings;
     private readonly XElement _menu;
@@ -27,7 +28,6 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     private readonly float _textTop;
     private readonly Color _color;
     private AudioStreamPlayer? _music;
-    private bool _canContinue;
     private NativeStartMenuConfirmation? _confirmation;
     private FalloutPluginStack? _records;
     private Label? _loadStatus;
@@ -85,7 +85,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
 
     private void Activate(string action)
     {
-        if (_confirmation is not null) return;
+        if (!Session.Enabled(action)) return;
         if (action == "sNew")
         {
             _confirmation = new NativeStartMenuConfirmation(_settings, _menu, _records!, _color, "sConfirmNew", accepted =>
@@ -93,20 +93,39 @@ internal sealed partial class NativeGamebryoStartMenu : Control
                 var previous = _confirmation;
                 _confirmation = null;
                 previous?.QueueFree();
-                RefreshEnabled();
+                ReturnFrom(action);
                 if (accepted) _activate(action);
             });
+            Session.Open(action);
             _canvas.AddChild(_confirmation);
             RefreshEnabled();
             Layout();
+            _confirmation.GetNode<Control>("sNo").GrabFocus();
         }
         else if (action == "sCrew")
         {
-            var credits = new NativeGamebryoCredits(_settings, () => _canvas.Visible = true);
+            var credits = new NativeGamebryoCredits(_settings, () => ReturnFrom(action));
+            Session.Open(action);
             _canvas.Visible = false;
             AddChild(credits);
         }
+        else if (action is "sSettings" or "sLoad" or "sDownloads")
+        {
+            Session.Open(action);
+            RefreshEnabled();
+            try { _activate(action); }
+            catch { ReturnFrom(action); throw; }
+        }
         else _activate(action);
+    }
+
+    internal void ReturnFrom(string action)
+    {
+        Session.Return(action);
+        Show();
+        _canvas.Show();
+        RefreshEnabled();
+        _buttons[Array.IndexOf(_actions, action)].GrabFocus();
     }
 
     public override void _Ready()
@@ -125,7 +144,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         _records = stack;
         _background.SetCatalog(FalloutLoadingScreenCatalog.MainMenu(stack));
         foreach (var action in _actions) _strings[action] = FalloutGameSettingStrings.Read(stack, action);
-        _canContinue = canContinue;
+        Session.Bind(stack.Plugins.Select(plugin => plugin.Plugin.Name), canContinue);
         for (var index = 0; index < _buttons.Count; ++index)
         {
             var action = _actions[index];
@@ -135,10 +154,12 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         RefreshEnabled();
         _canvas.Visible = true;
         Layout();
+        _buttons.First(button => !button.Disabled).GrabFocus();
     }
 
     internal void ShowLoading(bool savedGame)
     {
+        Session.Loading();
         foreach (var button in _buttons) { button.Disabled = true; button.Hide(); }
         _loadStatus?.QueueFree();
         _loadStatus = new Label
@@ -160,6 +181,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     {
         if (_loadStatus is null) ShowLoading(savedGame: true);
         _loadStatus!.Text = "The game could not be loaded. " + error;
+        Session.Fail(canRetry);
         _canvas.Show();
         RefreshEnabled();
         for (var index = 0; index < _buttons.Count; ++index)
@@ -174,7 +196,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     private void RefreshEnabled()
     {
         for (var index = 0; index < _buttons.Count; ++index)
-            _buttons[index].Disabled = _confirmation is not null || _actions[index] == "sContinue" && !_canContinue;
+            _buttons[index].Disabled = !Session.Enabled(_actions[index]);
     }
 
     private void Layout()
@@ -319,7 +341,7 @@ internal sealed partial class NativeStartMenuConfirmation : Control
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        if (@event.IsActionPressed("ui_cancel") || @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
             GetViewport().SetInputAsHandled();
             Submit(false);
@@ -355,6 +377,8 @@ internal sealed partial class NativeBitmapMenuButton : BaseButton
     public override void _Draw()
     {
         if (!DrawText) return;
+        if (!Disabled && (HasFocus() || IsHovered()))
+            DrawLine(new Vector2(0, Size.Y), Size, _color, 2);
         var cursor = 0.0f;
         var tint = Disabled ? new Color(_color.R, _color.G, _color.B, 127.0f / 255) : _color;
         foreach (var character in Text)

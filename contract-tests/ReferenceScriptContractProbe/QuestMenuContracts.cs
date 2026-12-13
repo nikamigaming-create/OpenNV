@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
@@ -17,6 +18,7 @@ internal static class QuestMenuContracts
 
     internal static void Run()
     {
+        TitleLifecycle();
         var directory = Path.Combine(Path.GetTempPath(), "opennv-menu-blocks-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
@@ -127,6 +129,58 @@ internal static class QuestMenuContracts
         data.CopyTo(bytes, 24); return bytes;
     }
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void TitleLifecycle()
+    {
+        Require(FalloutBitmapFont.DecodeCredits([0x92, 0xe9]) == "\u2019\u00e9" &&
+            FalloutBitmapFont.DecodeCredits([0xef, 0xbb, 0xbf, 0xc3, 0xa9]) == "\u00e9",
+            "Credits character encoding lost font slot identity.");
+        try
+        {
+            FalloutBitmapFont.DecodeCredits([0xef, 0xbb, 0xbf, 0xc3]);
+            throw new InvalidDataException("Malformed marked UTF-8 was accepted.");
+        }
+        catch (DecoderFallbackException) { }
+        var title = new FalloutStartMenu();
+        var codes = new HashSet<uint>();
+        title.CollectMenus(codes);
+        Require(codes.Count == 0 && !title.Enabled("sNew"), "Indexing exposed the title too early.");
+        title.Bind(["FalloutNV.esm", "DeadMoney.esm", "Fallout3.esm", "ZETA.esm", "Other.esp"], false);
+        Require(title.Addons.SequenceEqual(["DeadMoney.esm", "ZETA.esm"]) && !title.Enabled("sContinue"),
+            "Title lost active DLC order or admitted an absent save.");
+        foreach (var action in new[] { "sNew", "sLoad", "sCrew", "sSettings", "sDownloads" })
+        {
+            title.Open(action);
+            codes.Clear();
+            title.CollectMenus(codes);
+            Require(codes.SetEquals([4, 1013]) && !FalloutStartMenu.Actions.Any(title.Enabled),
+                "Child page lost menu identity or leaked parent input.");
+            Refuse(() => title.Open("sNew"));
+            Refuse(() => title.Return("stale"));
+            title.Return(action);
+        }
+        title.Loading();
+        codes.Clear();
+        title.CollectMenus(codes);
+        Require(codes.Count == 0 && !title.Enabled("sNew"), "Loading retained interactive title state.");
+        title.Fail(true);
+        Require(title.Enabled("sLoad") && !title.Enabled("sContinue"), "Retry changed save admission.");
+        title.Retire();
+        Refuse(() => title.Fail(true));
+        Refuse(() => title.Bind([], true));
+        var rebuilt = new FalloutStartMenu();
+        rebuilt.Bind(["Fallout3.esm"], true);
+        Require(rebuilt.Enabled("sContinue") && rebuilt.Addons.Count == 0, "Rebuilt title retained the prior profile.");
+        rebuilt.Fail(false);
+        Require(FalloutStartMenu.Actions.Where(rebuilt.Enabled).SequenceEqual(["sQuit"]), "A failed title permitted play.");
+
+        static void Refuse(Action action)
+        {
+            try { action(); }
+            catch (InvalidOperationException) { return; }
+            throw new InvalidDataException("Invalid title transition was admitted.");
+        }
+    }
+
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

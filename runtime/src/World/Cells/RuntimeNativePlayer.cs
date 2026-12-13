@@ -101,23 +101,23 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal float CombatRadius => PhysicalRadius;
     internal Vector3 CombatTargetPoint => SourceCombatTargetPoint();
 
-    internal void ConfigureLocomotion(FalloutPluginStack records, Func<GameplayVitals?> vitals)
+    internal void ConfigureLocomotion(FalloutPluginStack records, Func<GameplayVitals?> vitals, float sensitivityScale = 1f)
     {
         _grabRecords = records;
         _jumpHeightMeters = checked((float)FalloutGameSettingFloats.ReadRetained(records, "fJumpHeightMin", nameof(RuntimeNativePlayer))) * UnitsToMeters;
         if (!float.IsFinite(_jumpHeightMeters) || _jumpHeightMeters <= 0)
             throw new InvalidDataException("Source jump height must be finite and positive.");
         ConfigureLimbLocomotion(records, vitals);
-        ConfigureFlatMouseLook(records.IniSettings);
+        ConfigureFlatMouseLook(records.IniSettings, sensitivityScale);
         _inputControls?.ConfigureAlwaysRun(records.IniSettings.Boolean("bAlwaysRunByDefault:Controls"));
         SetMeta("opennv_jump_height_meters", _jumpHeightMeters);
         SetMeta("opennv_run_policy", "Owned always-run preference XOR remappable Run control");
     }
 
     internal Camera3D Camera => _camera;
-    internal void ConfigureFlatMouseLook(FalloutNumericIniSettings settings) =>
+    internal void ConfigureFlatMouseLook(FalloutNumericIniSettings settings, float sensitivityScale = 1f) =>
         _flatMouseLook = new(settings,
-            new FalloutCameraProjection(_camera.Fov, _camera.Near / UnitsToMeters).ReferenceHorizontalFovDegrees);
+            new FalloutCameraProjection(_camera.Fov, _camera.Near / UnitsToMeters).ReferenceHorizontalFovDegrees, sensitivityScale);
     internal float ViewPitchRadians => _pitchRadians;
     internal FalloutActorActivityState Activity { get; } = new();
     internal bool RolloverTextEnabled { get; private set; } = true;

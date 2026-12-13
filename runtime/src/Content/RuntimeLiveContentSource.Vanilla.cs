@@ -2,19 +2,30 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed partial class RuntimeLiveContentSource
 {
-    // Vanilla is an explicit installed official-content selection, independent
-    // of another application's plugins.txt and custom NAM activation markers.
-    // File flags and timestamps still determine the engine's real load order.
-    internal static IReadOnlyList<string> ResolveVanillaPlugins(string selectedRoot)
-    {
-        var installation = NativeGameInstallation.Detect(selectedRoot);
-        string[] names = installation.Game switch
+    private static string[] OfficialPlugins(NativeGame game) =>
+        game switch
         {
             NativeGame.FalloutNewVegas => ["FalloutNV.esm", "DeadMoney.esm", "HonestHearts.esm", "OldWorldBlues.esm",
                 "LonesomeRoad.esm", "GunRunnersArsenal.esm", "CaravanPack.esm", "ClassicPack.esm", "MercenaryPack.esm", "TribalPack.esm"],
             NativeGame.Fallout3 => ["Fallout3.esm", "Anchorage.esm", "ThePitt.esm", "BrokenSteel.esm", "PointLookout.esm", "Zeta.esm"],
             _ => throw new NotSupportedException("Vanilla ESM selection requires Fallout 3 or New Vegas."),
         };
+
+    // Include both catalogs for combined stacks. Neither base master is DLC.
+    internal static IReadOnlyList<string> ActiveAddons(IEnumerable<string> loadOrder)
+    {
+        var addons = OfficialPlugins(NativeGame.FalloutNewVegas).Skip(1)
+            .Concat(OfficialPlugins(NativeGame.Fallout3).Skip(1)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return loadOrder.Where(addons.Contains).ToArray();
+    }
+
+    // Vanilla is an explicit installed official-content selection, independent
+    // of another application's plugins.txt and custom NAM activation markers.
+    // File flags and timestamps still determine the engine's real load order.
+    internal static IReadOnlyList<string> ResolveVanillaPlugins(string selectedRoot)
+    {
+        var installation = NativeGameInstallation.Detect(selectedRoot);
+        var names = OfficialPlugins(installation.Game);
         var available = new FalloutContentLayers([installation.ContentRoot]).TopLevelFiles();
         var master = names[0];
         var selected = names.Where(available.ContainsKey)

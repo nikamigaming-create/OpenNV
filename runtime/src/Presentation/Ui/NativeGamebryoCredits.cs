@@ -1,8 +1,8 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -32,7 +32,7 @@ internal sealed partial class NativeGamebryoCredits : Control
         var color = Colors.White;
         // The owned credits file documents its command language in its header.
         // Text and images remain source content and are built only in memory.
-        foreach (var line in Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF').Split('\n'))
+        foreach (var line in FalloutBitmapFont.DecodeCredits(bytes).Split('\n'))
         {
             var text = line.TrimEnd('\r');
             if (text.TrimStart().StartsWith('*')) continue;
@@ -111,7 +111,7 @@ internal sealed partial class NativeGamebryoCredits : Control
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        if (input.IsActionPressed("ui_cancel") || input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
             GetViewport().SetInputAsHandled();
             Close();

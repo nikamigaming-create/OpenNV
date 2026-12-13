@@ -34,8 +34,9 @@ public sealed class RuntimeSettingsState
 
     public void SetMouseSensitivityScale(float value)
     {
-        MouseSensitivityScale = RequireScale(value);
-        Save();
+        var validated = RequireScale(value);
+        Save(validated);
+        MouseSensitivityScale = validated;
     }
 
     public void RestoreMouseSensitivityDefault() =>
@@ -43,29 +44,34 @@ public sealed class RuntimeSettingsState
 
     public float ApplyMouseSensitivity(float configuredRadiansPerPixel)
     {
-        if (!float.IsFinite(configuredRadiansPerPixel) || configuredRadiansPerPixel <= 0.0f)
+        if (!float.IsFinite(configuredRadiansPerPixel) || configuredRadiansPerPixel < 0.0f)
             throw new ArgumentOutOfRangeException(
                 nameof(configuredRadiansPerPixel),
-                "Configured mouse sensitivity must be positive and finite.");
-        return configuredRadiansPerPixel * MouseSensitivityScale;
+                "Configured mouse sensitivity must be nonnegative and finite.");
+        var result = configuredRadiansPerPixel * MouseSensitivityScale;
+        return float.IsFinite(result) ? result : throw new InvalidOperationException("Effective mouse sensitivity is too large.");
     }
 
-    private void Save()
+    private void Save(float value)
     {
         var directory = System.IO.Path.GetDirectoryName(_path) ?? throw new InvalidOperationException(
             "OpenNV settings path has no parent directory.");
         Directory.CreateDirectory(directory);
-        var temporary = _path + ".tmp";
-        File.WriteAllText(
-            temporary,
-            JsonSerializer.Serialize(
-                new
-                {
-                    schema = Schema,
-                    mouseSensitivityScale = MouseSensitivityScale,
-                },
-                new JsonSerializerOptions { WriteIndented = true }) + System.Environment.NewLine);
-        File.Move(temporary, _path, overwrite: true);
+        var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(
+                temporary,
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        schema = Schema,
+                        mouseSensitivityScale = value,
+                    },
+                    new JsonSerializerOptions { WriteIndented = true }) + System.Environment.NewLine);
+            File.Move(temporary, _path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 
     private static float RequireScale(float value) =>

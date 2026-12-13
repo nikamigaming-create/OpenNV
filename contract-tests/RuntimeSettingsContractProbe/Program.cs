@@ -31,6 +31,16 @@ try
         RuntimeSettingsState.NeutralMouseSensitivityScale)
         throw new InvalidOperationException("Configured sensitivity default did not persist.");
 
+    var blocked = RuntimeSettingsState.Load(Path.Combine(path, "cannot-write.json"));
+    try
+    {
+        blocked.SetMouseSensitivityScale(exercised);
+        throw new InvalidOperationException("Unexpected write through a file used as a directory.");
+    }
+    catch (IOException) { }
+    if (blocked.MouseSensitivityScale != RuntimeSettingsState.NeutralMouseSensitivityScale ||
+        blocked.ApplyMouseSensitivity(0) != 0)
+        throw new InvalidOperationException("Failed write changed the active scale or a disabled axis.");
     Console.WriteLine("OPENNV_RUNTIME_SETTINGS_PASS persistence=atomic consumer=mouse-look");
 }
 finally

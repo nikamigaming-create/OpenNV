@@ -27,6 +27,12 @@ internal sealed record FalloutBitmapFont(float SourceSize, string TextureName, I
     internal float TileBaseline => 2 * (Glyphs.Max(glyph => SourceSize - glyph.Ascent + glyph.Height) - SourceSize);
 
     internal float Measure(string text) => text.Sum(character => Glyph(character).Advance);
+    internal static string DecodeCredits(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.StartsWith(Encoding.UTF8.Preamble))
+            return new UTF8Encoding(false, true).GetString(bytes[Encoding.UTF8.Preamble.Length..]);
+        return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes);
+    }
     internal FalloutBitmapGlyph Glyph(char character)
     {
         var slot = GlyphSlot(character);
