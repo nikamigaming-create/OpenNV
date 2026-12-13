@@ -64,10 +64,23 @@ certifies current-main classic combat or full campaign support.
 The full Godot 4.8-dev7 runtime gate and `git diff --check` passed for the
 classic OpenXR change.
 
-The active priority is TTW and TTWVR through shared runtime owners. Root owns
-M2 script, NVSE, condition and event coverage. The next ranked gap with an
-existing native actor owner is GetCurrentAIPackage. Keep the standalone games
-and classic modes in scope.
+The active priority is TTW and KUPOkinz's unchanged TTWVR 1.2 plugin in
+the Filthy Flashlight profile. Root owns M2 script, NVSE, condition and event
+coverage. The next native dependency is an xNVSE interface for the 32-bit
+plugin host. NativePluginExecutionDomain admits authored fixtures only.
+NativePluginGuestMemoryProbe --audit-owned-memory verified the installed
+TTWVR.dll read-only. Query, load, callbacks, engine objects, rendering and
+headset operation are unverified. Keep native execution disabled until the
+required contracts are implemented. Keep standalone and classic modes in scope.
+
+Start-OpenNV leaves the interactive launcher's content selection to the
+enabled stack unless explicitly overridden. Direct launch retains its
+vanilla default. ReferenceScriptContractProbe --owned-mo2-worldspace takes
+the New Vegas installation and portable MO2 profile directory. The selected
+Filthy Flashlight profile resolved 23 enabled folders and 28 ordered plugins
+with 465 worldspace predicates tested. This is an offline record check only.
+It does not import a playable MO2 configuration or run any DLLs. The separate
+automatic TTW selection resolved 14 plugins and 36 archives.
 
 GetInWorldspace and GetInCellParam now bind through shared conditions.
 ReferenceScriptContractProbe --cell-query-contracts covers script arguments,
