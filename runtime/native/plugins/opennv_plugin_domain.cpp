@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -288,32 +289,55 @@ bool subscribe(Word listener, const char* sender, Listener callback) {
 }
 bool dispatch_plugin(Word sender, Word, void*, Word, const char*) {
     // No peer can have subscribed to the sole plugin's broadcasts.
-    if (!owner_thread() || sender != 1) unavailable.fetch_or(8);
+    if (!owner_thread() || sender != 1) unavailable.fetch_or(128);
     return false;
 }
 Messaging messaging{4, subscribe, dispatch_plugin};
+// Keep private addresses in the child. Distinguish unavailable services
+// from a callback attempting to use state outside the current process image.
+const char* access_kind = "none";
+const char* access_target = "unknown";
+int classify_fault(const EXCEPTION_RECORD* record) {
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
+        const auto mode = record->ExceptionInformation[0];
+        const auto target = record->ExceptionInformation[1];
+        access_kind = mode == 0 ? "read" : mode == 1 ? "write" : mode == 8 ? "execute" : "other";
+        MEMORY_BASIC_INFORMATION memory{};
+        if (target < 65536) access_target = "near-null";
+        else if (VirtualQuery(reinterpret_cast<void*>(target), &memory, sizeof(memory)))
+            access_target = memory.State == MEM_FREE ? "unmapped" : memory.State == MEM_RESERVE ? "reserved" :
+                memory.Type == MEM_IMAGE ? "image" : "mapped";
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 Word publish(Word type) {
     Message message{"NVSE", type, 0, nullptr};
     __try { core_listener(&message); ++delivered; return 0; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+    __except (classify_fault(GetExceptionInformation()->ExceptionRecord)) { return GetExceptionCode(); }
 }
+#include "nvse_commands.inc"
+
 void* query_interface(Word id) {
     if (!owner_thread()) return nullptr;
     if (id == 2) return &messaging;
+    if (id == 3) return &commands::table;
     if (count == 64) unavailable.fetch_or(64);
     else interfaces[count++] = id;
     return nullptr;
 }
 const Host host{
     0x06040090, 0x040020d0, 0, 0,
-    [](void*) { unavailable.fetch_or(1); return false; },
-    [](Word) { unavailable.fetch_or(2); },
+    [](void* descriptor) { return commands::add(descriptor, 0); },
+    commands::set_base,
     query_interface, handle,
-    [](void*, Word) { unavailable.fetch_or(4); return false; },
+    commands::add,
     []() -> const char* { return runtime_directory; },
     0,
     [](void*) { unavailable.fetch_or(16); },
-    [](void*, Word, Word) { unavailable.fetch_or(32); return false; }
+    [](void* descriptor, Word kind, Word minimum) {
+        if (!minimum) return commands::add(descriptor, kind);
+        unavailable.fetch_or(32); return false;
+    }
 };
 
 bool copy_name(const char* name, char (&out)[256]) {
@@ -331,10 +355,13 @@ bool copy_name(const char* name, char (&out)[256]) {
 using Load = bool (__cdecl*)(const Host*);
 Word initialize(Load entry, Word& result) {
     __try { result = entry(&host) ? 1U : 0U; return 0; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+    __except (classify_fault(GetExceptionInformation()->ExceptionRecord)) { return GetExceptionCode(); }
 }
 std::string failure(const char* stage) {
     std::string reason(stage);
+    reason += " tableRequests=" + std::to_string(commands::requests) +
+        " unboundOpcode=" + std::to_string(commands::unbound);
+    reason += std::string(" access=") + access_kind + " target=" + access_target;
     reason += " listener=" + std::to_string(core_listener != nullptr) +
         " delivered=" + std::to_string(delivered) + " unsupported=" + std::to_string(unavailable.load()) + " interfaces=";
     for (Word i = 0; i < count; ++i) reason += std::to_string(interfaces[i]) + ",";
@@ -342,7 +369,8 @@ std::string failure(const char* stage) {
 }
 void query(const Frame& frame) {
     const auto stage = static_cast<Operation>(frame.header.operation);
-    Reader reader{frame.payload}; const auto path = path_from_utf8(reader.text()); reader.finish();
+    Reader reader{frame.payload}; const auto path = path_from_utf8(reader.text());
+    commands::read_core(reader); reader.finish();
     if (frame.header.id != 2 || state->module || !state->calls.empty())
         throw Fatal(ERROR_INVALID_STATE, "NVSE query requires a fresh child.");
     // Runtime directory is the child executable's own directory, including
@@ -382,8 +410,11 @@ void query(const Frame& frame) {
     data.put(accepted); data.put(metadata.format); data.text(name); data.put(metadata.version);
     Word loaded = 2; // 2 means Load was not called.
     if (stage != Operation::query_nvse && accepted && metadata.format == 1 && !unavailable.load()) {
+        commands::registering = true;
         const auto fault = initialize(function_pointer<Load>(start), loaded);
+        commands::registering = false;
         if (fault) throw Fatal(fault, failure("NVSE load raised a native exception."));
+        if (loaded) commands::publish_plugin(metadata, module);
     }
     in_entry = false;
     data.put(loaded);
@@ -396,10 +427,12 @@ void query(const Frame& frame) {
     }
     data.put(core_listener ? 1U : 0U); data.put(delivered);
     core_listener = nullptr;
+    commands::retire();
     if (!FreeLibrary(module)) throw Fatal(GetLastError(), "NVSE module retirement failed.");
     if (cookie && !RemoveDllDirectory(cookie)) throw Fatal(GetLastError(), "Dependency cleanup failed.");
     data.put(unavailable.load()); data.put(count);
     for (Word i = 0; i < count; ++i) data.put(interfaces[i]);
+    data.put(commands::registered); data.put(commands::requests); data.put(commands::unbound);
     reply(frame, ERROR_SUCCESS, "", data);
 }
 }

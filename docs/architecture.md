@@ -35,7 +35,13 @@ sandbox. The separate --audit-owned-memory mode remains read-only.
 The host uses the [xNVSE plugin API](https://github.com/xNVSE/NVSE/blob/master/nvse/nvse/PluginAPI.h)
 with version identifiers 6.4.9 and 1.4.0.525. It supplies its own runtime
 directory and single-plugin messaging v4. No other plugin is present to
-receive broadcasts. Unavailable interfaces return null and remain in the
+receive broadcasts. Command table v2 accepts plugin descriptors with explicit
+handlers during Load. The child owns stable descriptor copies and exposes
+their parent only after Load succeeds. IPC v2 carries C# script names and
+aliases for collision checks and unresolved opcode reporting. No native
+pointer crosses IPC. Built-in command handlers, the default parser, version
+constraints and contiguous enumeration remain unsupported and fail the probe.
+Unavailable interfaces return null and remain in the
 ordered diagnostic even if the plugin accepts them. Unsupported calls,
 missing interfaces, rejected entry points and faults produce a failing
 exit status. Only the separate authored fixture gate runs in CI. None of

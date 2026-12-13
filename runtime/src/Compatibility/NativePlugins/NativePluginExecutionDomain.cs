@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text;
+using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Compatibility.NativePlugins;
 
@@ -13,7 +14,8 @@ namespace OpenNV.Runtime.Compatibility.NativePlugins;
 internal sealed partial class NativePluginExecutionDomain : IDisposable
 {
     internal sealed record QueryResult(bool Accepted, uint Format, string Name, uint Version,
-        bool? LoadAccepted, bool Subscribed, uint MessagesDelivered, uint UnsupportedCalls, uint[] MissingInterfaces);
+        bool? LoadAccepted, bool Subscribed, uint MessagesDelivered, uint UnsupportedCalls, uint[] MissingInterfaces,
+        uint CommandsRegistered, uint TableRequests, uint UnboundOpcode);
 
     internal enum NvseStage { Query, Load, PostLoad }
 
@@ -35,7 +37,18 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         if (!Convert.ToHexString(SHA256.HashData(source)).Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("NVSE plugin identity changed before query.");
         using var domain = new NativePluginExecutionDomain(companion);
-        using var reader = domain.Exchange(operation, Payload(writer => WriteText(writer, fullPath)));
+        using var reader = domain.Exchange(operation, Payload(writer =>
+        {
+            WriteText(writer, fullPath);
+            var definitions = FalloutCompiledScriptCommands.ScriptDefinitions;
+            writer.Write(definitions.Length);
+            foreach (var definition in definitions)
+            {
+                writer.Write(definition.Opcode);
+                WriteText(writer, definition.Name);
+                WriteText(writer, definition.ShortName);
+            }
+        }));
         var accepted = reader.ReadUInt32();
         var format = reader.ReadUInt32();
         var name = ReadText(reader);
@@ -49,12 +62,18 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             subscribed > 1 || delivered > 2 || delivered != 0 && (stage != NvseStage.PostLoad || loaded != 1 || subscribed == 0) ||
             stage == NvseStage.PostLoad && loaded == 1 && subscribed == 1 && unsupported == 0 && delivered != 2 ||
             accepted == 1 && (format != 1 || string.IsNullOrWhiteSpace(name)) ||
-            name.Length > 255 || name.Any(char.IsControl) || unsupported > 127 || count > 64)
+            name.Length > 255 || name.Any(char.IsControl) || unsupported > 255 || count > 64)
             throw new InvalidDataException("Invalid NVSE query metadata.");
         var missing = new uint[count];
         for (var i = 0; i < missing.Length; ++i) missing[i] = reader.ReadUInt32();
+        var registrations = reader.ReadUInt32();
+        var requests = reader.ReadUInt32();
+        var unbound = reader.ReadUInt32();
+        if (registrations > 0x6000 || registrations != 0 && loaded == 2 || unbound != 0 && (unsupported & 8) == 0)
+            throw new InvalidDataException("Inconsistent NVSE command ownership.");
         Finish(reader);
-        return new(accepted == 1, format, name, version, loaded == 2 ? null : loaded == 1, subscribed == 1, delivered, unsupported, missing);
+        return new(accepted == 1, format, name, version, loaded == 2 ? null : loaded == 1,
+            subscribed == 1, delivered, unsupported, missing, registrations, requests, unbound);
     }
 
     private static long _generationSequence = RandomNumberGenerator.GetInt32(1, int.MaxValue);

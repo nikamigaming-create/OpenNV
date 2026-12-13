@@ -14,11 +14,17 @@ extern "C" bool __cdecl NVSEPlugin_Query(const opennv_nvse::Host* host, opennv_n
 }
 static const opennv_nvse::Host* fixture_host = nullptr;
 static unsigned received = 0;
+static opennv_nvse::CommandTable* table = nullptr;
+static const opennv_nvse::Command* first_command = nullptr;
+static bool fixture_handler() { return true; }
 static void event(opennv_nvse::Message* message) {
     if (fixture_host->handle() != UINT32_MAX || std::strcmp(message->sender, "NVSE") || message->length || message->data ||
         message->type != (received == 0 ? 0U : 9U)) std::abort();
+    const auto* parent = table->parent(first_command);
+    if (!parent || parent->version != 73 || parent != table->by_plugin("OPENNV query fixture") ||
+        parent != table->by_dll("opennv_domain_fixture.dll")) std::abort();
     if (++received == 2 && (fixture_host->interface_by_id(7) || fixture_host->interface_by_id(9) ||
-        fixture_host->command(nullptr))) std::abort();
+        fixture_host->command(nullptr) || table->by_name("gEtDiStAnCe"))) std::abort();
 }
 extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
     char path[MAX_PATH]{};
@@ -26,6 +32,22 @@ extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
     std::strrchr(path, '\\')[1] = '\0';
     if (std::strcmp(host->directory(), path) != 0) std::abort();
     fixture_host = host;
+    table = static_cast<opennv_nvse::CommandTable*>(host->interface_by_id(3));
+    if (!table || table->version != 2) return false;
+    host->opcode(0x2345);
+    opennv_nvse::Command cmd{};
+    cmd.name = "FixtureOne";
+    cmd.alias = "FOne";
+    cmd.execute = cmd.parse = reinterpret_cast<void*>(fixture_handler);
+    if (!host->typed(&cmd, 3) || cmd.opcode) return false;
+    first_command = table->by_name("fone");
+    cmd.name = "FixtureTwo";
+    cmd.alias = nullptr;
+    if (!host->command(&cmd) || !first_command || first_command->opcode != 0x2345 || table->by_opcode(0x2345) != first_command ||
+        table->parent(first_command) || table->return_type(first_command) != 3 || table->required_version(first_command) != UINT32_MAX ||
+        table->by_plugin("OpenNV query fixture")) return false;
+    const auto* second = table->by_name("fixturetwo");
+    if (!second || second->opcode != 0x2346 || table->return_type(second) || *second->alias) return false;
     auto* bus = static_cast<opennv_nvse::Messaging*>(host->interface_by_id(2));
     return host->handle() == 1 && bus && bus->version == 4 && !host->interface_by_id(1) &&
         !bus->subscribe(1, "missing", event) && !bus->subscribe(2, "NVSE", event) &&

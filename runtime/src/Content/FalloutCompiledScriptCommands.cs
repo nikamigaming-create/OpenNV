@@ -31,6 +31,8 @@ internal readonly record struct FalloutCompiledCommandMetadata(
 
 internal static class FalloutCompiledScriptCommands
 {
+    internal static ReadOnlySpan<FalloutCompiledCommandMetadata> ScriptDefinitions => ScriptCommands;
+
     private static readonly FalloutCompiledBlockMetadata[] Blocks =
     [
         new(0, "GameMode", ""),
