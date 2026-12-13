@@ -21,6 +21,31 @@ struct Metadata {
     const char* name;
     Word version;
 };
+struct Command {
+    const char* name;
+    const char* alias;
+    Word opcode;
+    const char* help;
+    std::uint16_t reference, parameter_count;
+    void* parameters;
+    void* execute;
+    void* parse;
+    void* evaluate;
+    Word flags;
+};
+struct CommandTable {
+    Word version;
+    const Command* (__cdecl* start)();
+    const Command* (__cdecl* end)();
+    const Command* (__cdecl* by_opcode)(Word);
+    const Command* (__cdecl* by_name)(const char*);
+    Word (__cdecl* return_type)(const Command*);
+    Word (__cdecl* required_version)(const Command*);
+    const Metadata* (__cdecl* parent)(const Command*);
+    const Metadata* (__cdecl* by_plugin)(const char*);
+    const Metadata* (__cdecl* by_dll)(const char*);
+};
+static_assert(sizeof(Command) == 40 && sizeof(CommandTable) == 40);
 struct Message {
     const char* sender;
     Word type, length;

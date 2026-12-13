@@ -68,11 +68,13 @@ The active priority is TTW and KUPOkinz's unchanged TTWVR 1.2 plugin in
 the Filthy Flashlight profile. Root owns M2 script, NVSE, condition and event
 coverage. The installed TTWVR.dll accepted the isolated x86 xNVSE query
 and returned true from Load with a core listener registered. Initialization
-still fails the diagnostic because console (1), command table (3) and data
-(7) are unavailable. PostLoad raised C0000005 before the first message
-completed. The host retired the faulted child. The cause remains unproven.
-The next owner is the shared xNVSE service boundary, starting with the
-command table and existing command definitions. Recheck all three phases
+still fails the diagnostic because console (1) and data (7) are unavailable.
+The authored fixture verifies plugin command registration and lookup through
+interface 3. TTWVR registered no commands and made zero table calls before
+PostLoad raised C0000005 reading uncommitted memory. No message completed.
+The host retired the faulted child. The cause remains unproven.
+The next owner is the shared xNVSE console and data service boundary.
+Recheck all three phases
 independently as services come online. See [architecture.md](architecture.md).
 Gameplay native extensions remain disabled. Engine objects, rendering and
 physical headset operation remain unverified. Keep all games in scope.
