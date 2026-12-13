@@ -402,6 +402,9 @@ public partial class RuntimeCoordinator
         var content = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
         _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics);
+        var startup = FalloutStartupScripts.Start(_nativePluginStack);
+        GD.Print($"OPENNV_SCRIPT_STARTUP files={startup.Files} settings={startup.Writes} " +
+            $"missingSettings={startup.MissingSettings} stats={startup.ExtraMiscStats.Count}");
         // Source declarations can also be requested by cold-save validation.
         // Prepare before constructing any such consumers, while this existing
         // index worker owns the source lifetime and the loading UI can draw.

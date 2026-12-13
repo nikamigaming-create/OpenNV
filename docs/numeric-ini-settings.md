@@ -21,9 +21,24 @@ duplicate declarations and invalid numeric payloads refuse admission.
 collections. Full-name lookup is case insensitive, while the canonical source
 prefix determines Boolean, signed integer, unsigned integer or Float32 storage.
 Float32 values widen to the script number. Lookup searches Prefs before Main;
-a found nonnumeric setting returns -1 without falling through. Renderer-only
-and missing settings also return -1. These rules follow the
+a found nonnumeric setting returns -1 without falling through. Base xNVSE
+returns -1 for renderer-only and missing settings. These rules follow the
 [xNVSE 6.4.9 setting API](https://github.com/xNVSE/NVSE/blob/6.4.9/nvse/nvse/GameSettings.cpp).
+
+Selecting JIP in the winning New Vegas loose files additionally admits
+Renderer as the last lookup collection, following the expanded numeric
+setting support in the [JIP changelog](https://www.nexusmods.com/newvegas/mods/58277?tab=logs).
+The priority in case of a collision with Renderer needs retail verification.
+Derived Float32 declarations follow a validated source descriptor and its
+payload accessor. They inherit the declaration default before INI overrides.
+
+Both script hosts and startup share SetNumericINISetting. The command
+converts the input through Float32, stores it according to the declared
+type and reports 1 for success or 0 for missing or nonnumeric settings.
+Non-finite and overflowing conversions fail closed. The source-scoped
+overlay is visible to installation readers including exterior LOD at
+construction. It leaves INI files unchanged. Already constructed consumers
+do not automatically rebuild after a script write.
 
 Main overlays are the installation default, user Fallout.ini and
 FalloutCustom.ini. Prefs and Renderer receive FalloutPrefs.ini independently.
@@ -66,7 +81,7 @@ Run the focused probes with `--test-numeric-ini` and `--test-source-string` on
 `--audit-jdc-game-settings`. The ordinary full repository gate also runs both
 synthetic groups. Private source reports belong under ignored local paths.
 
-This block does not implement `SetNumericINISetting`, bind camera consumers,
+This block does not bind camera consumers,
 complete equipment/extra-reference behavior, replay already faulted saved
 scripts, or establish a working JAM module. MCM, all nine modules together,
 ordinary flat/OpenXR use, cold gameplay acceptance and matched retail evidence

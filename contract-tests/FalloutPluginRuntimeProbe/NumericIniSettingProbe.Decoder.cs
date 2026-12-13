@@ -34,6 +34,15 @@ internal static partial class NumericIniSettingProbe
             Require(duplicate.Read().Count == 4, "Equal names in separate INI collections were rejected.");
             var wrongForward = new IniImage(relocation); wrongForward.Code[2613] = 0x0c;
             Reject(() => wrongForward.Read());
+            var derived = new IniImage(relocation);
+            derived.DerivedFloat();
+            Require(derived.Read().Single(row => row.Name == "fInherited:General").NumericDefault == 2.5,
+                "Float setting did not inherit the original descriptor's default.");
+            derived.Code[3220] = 8;
+            Reject(() => derived.Read());
+            derived.Code[3220] = 4;
+            derived.Write(804, relocation + 0x19210);
+            Reject(() => derived.Read());
         }
     }
 
@@ -135,6 +144,17 @@ internal static partial class NumericIniSettingProbe
             Emit(at + 42, 0xc1, 0xe2, 8, 0x0b, 0x55, local, 0x89, 0x55, local, 0xb8);
             Write(at + 52, 0x434); Code[at + 56] = 0x25; Write(at + 57, 255);
             Emit(at + 61, 0x0b, 0x45, local, 0x89, 0x45, local);
+        }
+
+        internal void DerivedFloat()
+        {
+            Names[_base + 0x18200] = "fInherited:General";
+            Emit(800, 0x55, 0x8b, 0xec, 0xb9); Write(804, _base + 0x19200); Call(808, 3200);
+            Emit(813, 0x51, 0xd9, 0, 0xd9, 0x1c, 0x24, 0x68); Write(820, _base + 0x18200);
+            Code[824] = 0xb9; Write(825, _base + 0x19400); Call(829, 2600);
+            Emit(3200, 0x55, 0x8b, 0xec, 0x83, 0xec, 12, 0x89, 0x4d, 0xf8, 0x83, 0x7d, 0xf8, 0, 0x74, 11,
+                0x8b, 0x45, 0xf8, 0x83, 0xc0, 4, 0x89, 0x45, 0xf4, 0xeb, 15);
+            Emit(3241, 0x8b, 0x4d, 0xf4, 0x89, 0x4d, 0xfc, 0x8b, 0x45, 0xfc, 0x8b, 0xe5, 0x5d, 0xc3);
         }
 
         private void Constructed()

@@ -55,7 +55,11 @@ internal sealed class FalloutInstallationSettings
             source.Game == RuntimeLiveContentSource.FalloutNewVegasGame ? "FalloutNV.exe" : "Fallout3.exe");
         var bytes = File.ReadAllBytes(executable);
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
-        return new(FalloutExecutableStringTable.ReadIniDeclarations(bytes), _iniLayers, source.StackId + ":" + executable + ":" + hash);
+        return new(FalloutExecutableStringTable.ReadIniDeclarations(bytes), _iniLayers, source.StackId + ":" + executable + ":" + hash)
+        {
+            IncludeRenderer = source.Game == RuntimeLiveContentSource.FalloutNewVegasGame &&
+                source.LooseFiles.ResolveFile(@"nvse\plugins\jip_nvse.dll") is not null,
+        };
     }
 
     internal static FalloutInstallationSettings ReadLayers(IEnumerable<string> paths, IEnumerable<FalloutInstallationSetting>? profile = null,
@@ -107,12 +111,16 @@ internal sealed class FalloutInstallationSettings
         throw new NotSupportedException($"Owned string setting has no admitted default: [{section}] {key}.");
     internal float Number(string section, string key)
     {
+        if (_numericIni.IsValueCreated && NumericIni.Written(key + ":" + section)?.Number is { } written)
+            return (float)written;
         if (_values.TryGetValue(section + "/" + key, out var value)) return float.Parse(value, CultureInfo.InvariantCulture);
         return _floatDefaults.Value.TryGetValue(key + ":" + section, out var number)
             ? number : throw new NotSupportedException($"Owned float setting has no admitted default: [{section}] {key}.");
     }
     internal uint Unsigned(string section, string key)
     {
+        if (_numericIni.IsValueCreated && NumericIni.Written(key + ":" + section)?.Number is { } written)
+            return checked((uint)written);
         if (_values.TryGetValue(section + "/" + key, out var value)) return uint.Parse(value, CultureInfo.InvariantCulture);
         var identity = key + ":" + section;
         var declaration = NumericIni.Find(FalloutIniCollection.Prefs, identity) ?? NumericIni.Find(FalloutIniCollection.Main, identity);
@@ -123,6 +131,8 @@ internal sealed class FalloutInstallationSettings
     }
     internal bool Boolean(string section, string key)
     {
+        if (_numericIni.IsValueCreated && NumericIni.Written(key + ":" + section)?.Number is { } written)
+            return written != 0;
         if (_values.TryGetValue(section + "/" + key, out var value))
             return int.Parse(value, CultureInfo.InvariantCulture) != 0;
         return _booleanDefaults.Value.TryGetValue(key + ":" + section, out var enabled)

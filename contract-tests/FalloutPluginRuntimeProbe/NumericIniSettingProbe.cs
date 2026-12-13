@@ -53,6 +53,18 @@ internal static partial class NumericIniSettingProbe
             owner.Get("fRenderer:Display") == -1 && owner.Get("fUndeclared:Display") == -1 &&
             owner.Get("") == -1 && owner.Get("fNoSection") == 4,
             "Nonnumeric, renderer-only or undeclared settings became numeric; lookup invented a section grammar.");
+        Require(owner.Set("FSHARED:display", 123.456) && owner.Float("fShared:Display") == (float)123.456 &&
+            owner.Find(FalloutIniCollection.Main, "fShared:Display")!.Number == 2 &&
+            owner.Set("bBoolean:General", -1) && owner.Boolean("bBoolean:General") &&
+            owner.Set("iSigned:General", -2.75) && owner.Read("iSigned:General") == -2 &&
+            owner.Set("uUnsigned:General", 16777217) && owner.Read("uUnsigned:General") == 16777216 &&
+            !owner.Set("sShadow:General", 1) && !owner.Set("fRenderer:Display", 1) && !owner.Set("missing", 1),
+            "Session write changed lookup, Float32 conversion or type ownership.");
+        Reject(() => owner.Set("fShared:Display", double.PositiveInfinity));
+        Reject(() => owner.Set("uUnsigned:General", -1));
+        var extended = new FalloutNumericIniSettings(declarations, [], "extended") { IncludeRenderer = true };
+        Require(extended.Set("fRenderer:Display", 45) && extended.Get("fRenderer:Display") == 45 &&
+            owner.Get("fRenderer:Display") == -1, "Renderer lookup escaped the selected capabilities.");
         Reject(() => new FalloutNumericIniSettings([declarations[0], declarations[0] with { Name = "BBOOLEAN:GENERAL" }], [], "fixture"));
         Reject(() => new FalloutNumericIniSettings([new("bInvalid:General", FalloutIniCollection.Main, 2)], [], "fixture"));
         Reject(() => new FalloutNumericIniSettings([new("fInvalid:General", FalloutIniCollection.Main, 0x7f800000)], [], "fixture"));

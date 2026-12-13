@@ -12,7 +12,8 @@ internal static partial class ScriptSourceStringProbe
         try
         {
             const string body = "if !name\nname = \"fSource:Display\"\nendif\nprefix += 1\n" +
-                "literal = GetNumericINISetting \"FSOURCE:DISPLAY\"\nobserved = GetNumericINISetting name\n" +
+                "literal = GetNumericINISetting \"FSOURCE:DISPLAY\"\nSetNumericINISetting name (literal + 2)\n" +
+                "observed = GetNumericINISetting name\nSetNumericINISetting name literal\n" +
                 "frame = 1 || GetNumericINISetting MissingOwner.name\n" +
                 "frame += 1 || IsModLoaded (GetGameLoaded)\n" +
                 "name = \"sourcestring.ESM\"\nstatus = IsModLoaded name\nqualified = IsModLoaded \"Inactive.esp\"\n" +
@@ -30,7 +31,8 @@ internal static partial class ScriptSourceStringProbe
             FalloutInstallationSettings Installation(float value) => FalloutInstallationSettings.ReadIniLayers(() => declarations,
                 [new("synthetic-profile", null, [new("Display", "fSource", value.ToString(System.Globalization.CultureInfo.InvariantCulture))])], "synthetic-executable");
             var sources = new[] { new FalloutPluginSource("SourceString.esm", path) };
-            using var records = FalloutPluginStack.Load(sources, false, out _, Installation(73.25f));
+            var installation = Installation(73.25f);
+            using var records = FalloutPluginStack.Load(sources, false, out _, installation);
             using var otherRecords = FalloutPluginStack.Load(sources, false, out _, Installation(81.5f));
             using var mounted = FalloutPluginStack.Load([sources[0], new("Inactive.esp", Path.Combine(directory, "Inactive.esp"))],
                 false, out _, Installation(73.25f));
@@ -49,7 +51,7 @@ internal static partial class ScriptSourceStringProbe
             var executor = Executor(world);
             var failed = executor.Dispatch(Key(0x500), "GameMode");
             Require(failed.Error is not null && world.Get(Key(0x500)).Read(12) == 1 &&
-                world.Get(Key(0x500)).Read(13) == 73.25 && world.Get(Key(0x500)).Read(14) == 73.25 &&
+                world.Get(Key(0x500)).Read(13) == 73.25 && world.Get(Key(0x500)).Read(14) == 75.25 &&
                 world.Get(Key(0x500)).Read(15) == 2 && world.Get(Key(0x500)).Read(16) == 0 && world.Get(Key(0x500)).Read(17) == 1,
                 "Reference INI reads lost typed strings, lazy evaluation or the failed prefix: " + failed.Error);
             using var cold = new FalloutReferenceWorld(records);
@@ -62,7 +64,7 @@ internal static partial class ScriptSourceStringProbe
                 new FalloutPlayerInventory(), defaultProcessingDelay: 1);
             var scripts = Scripts(questState); scripts.Advance(1);
             Require(scripts.Capture().Instances.Single().Error is not null && questState.Variable(Key(0x700), 32) == 1 &&
-                questState.Variable(Key(0x700), 33) == 73.25 && questState.Variable(Key(0x700), 34) == 73.25 &&
+                questState.Variable(Key(0x700), 33) == 73.25 && questState.Variable(Key(0x700), 34) == 75.25 &&
                 questState.Variable(Key(0x700), 35) == 2 && questState.Variable(Key(0x700), 36) == 0 && questState.Variable(Key(0x700), 37) == 1,
                 "Fallback quest INI reads lost typed strings, lazy evaluation or the failed prefix.");
             var coldState = new FalloutQuestState(records); coldState.Restore(RoundTrip(questState.Capture()));
@@ -70,11 +72,37 @@ internal static partial class ScriptSourceStringProbe
             Require(JsonSerializer.Serialize(questState.Capture()) == JsonSerializer.Serialize(coldState.Capture()) &&
                 JsonSerializer.Serialize(scripts.Capture()) == JsonSerializer.Serialize(coldScripts.Capture()),
                 "Cold fallback INI failure changed its saved handles or replayed the prefix.");
+            Startup(directory, records, installation);
+            Require(otherRecords.IniSettings.Get("fSource:Display") == 81.5, "Session writes crossed source graphs.");
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "SourceString.esm")); File.Delete(Path.Combine(directory, "Inactive.esp"));
-            Directory.Delete(directory);
+            Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void Startup(string directory, FalloutPluginStack records, FalloutInstallationSettings installation)
+    {
+        var plugins = Directory.CreateDirectory(Path.Combine(directory, "nvse", "plugins")).FullName;
+        var scripts = Directory.CreateDirectory(Path.Combine(plugins, "scripts")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(directory, "mod")).FullName;
+        var overlay = Directory.CreateDirectory(Path.Combine(mod, "NVSE", "Plugins", "Scripts")).FullName;
+        File.WriteAllText(Path.Combine(scripts, "gr_test.txt"), "UnknownCommand");
+        File.WriteAllText(Path.Combine(scripts, "ln_test.txt"), "UnknownCommand");
+        File.WriteAllText(Path.Combine(overlay, "GR_Test.TXT"),
+            "InitExtraMiscStat \"Example; stat\" ; comment\nSetNumericINISetting \"fSource:Display\" 90.5\n" +
+            "SetNumericINISetting \"fAbsent:Display\" 1");
+        FalloutStartupScripts Run() => FalloutStartupScripts.Run(records, new([directory, mod]));
+        Require(Run().Files == 0, "Startup ran without the selected extension.");
+        File.WriteAllBytes(Path.Combine(plugins, "jip_nvse.dll"), []);
+        Reject(() => Run());
+        File.WriteAllBytes(Path.Combine(plugins, "johnnyguitar.dll"), []);
+        var report = Run();
+        Require(report is { Files: 1, Writes: 1, MissingSettings: 1 } &&
+            report.ExtraMiscStats.Single() is { Key: "Example; stat", Value: 0 } &&
+            installation.Number("Display", "fSource") == 90.5f && records.IniSettings.Get("fSource:Display") == 90.5,
+            "Startup lost winning file, event, stat registration or installation reads.");
+        File.WriteAllText(Path.Combine(overlay, "GR_Test.TXT"), new string(' ', 16385));
+        Reject(() => Run());
     }
 }

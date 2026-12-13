@@ -74,9 +74,11 @@ version queries, command registration, lookup and fault classification.
 PostLoad raised C0000005 inside the plugin. The read target was uncommitted
 and overlaps an executable section of the owned FalloutNV.exe preferred
 layout. No message completed. The host retired the faulted child.
-The next owner is the PostLoad engine dependency. Establish the expected
-behavior through private observation before implementing a shared runtime
-contract. Section overlap alone does not identify the behavior. Recheck
+The private in-memory identity check matched 16 of 16 reference probes.
+The read coincides with a direct call to create start-menu elements.
+The next owner is the PostLoad engine dependency. Compare menu creation,
+return and reconstruction with the Godot menu lifecycle. The call site
+alone does not establish the callback contract or its timing. Recheck
 all three phases independently. See [architecture.md](architecture.md).
 Gameplay native extensions remain disabled. Engine objects, rendering and
 physical headset operation remain unverified. Keep all games in scope.
@@ -102,7 +104,16 @@ profile reader used by Start-OpenNV -Mo2Profile. The BSA reader accepts
 root members with an absent or NUL-only folder string. Windows Godot
 headless startup with this profile and native plugins disabled reached
 OPENNV_NATIVE_STACK_READY with 1,572,288 records, 472 activation parents,
-55 radio stations and 601 map markers. This verifies indexing only.
+55 radio stations and 601 map markers. The C# JIP startup runner processed
+two winning game-start scripts, applied three numeric INI writes and
+initialized five custom statistics. ReferenceScriptContractProbe
+--owned-mo2-startup takes the installation, profile and expected
+key:section=value arguments. It verified both terrain distances and the
+SpeedTree flag through script and installation readers and retained a later
+change across a second stack on the same source. This verifies indexing and
+startup state only. The LOD catalog consumes the main distance at construction.
+Low-distance rendering, SpeedTree visuals, statistics UI and persistence,
+other script runner events and native plugin execution remain unverified.
 The 465 worldspace predicates are offline record checks. Direct flat and OpenXR gameplay
 with the profile remains unverified. The separate
 automatic TTW selection resolved 14 plugins and 36 archives.
