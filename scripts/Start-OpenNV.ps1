@@ -219,7 +219,11 @@ if ($Direct) {
     $engineArgs += @('--xr-mode', $(if ($Vr) { 'on' } else { 'off' }))
     $launchArguments = $engineArgs + @('--', '--launcher',
         '--launcher-game', $Game, '--presentation', $(if ($Vr) { 'openxr' } else { 'first-person' }),
-        '--native-plugins', $NativePlugins, '--content-selection', $ContentSelection, '--profile-root', $ProfileRoot)
+        '--native-plugins', $NativePlugins, '--profile-root', $ProfileRoot)
+    # Leave the default to the in-process launcher, which knows the enabled stack.
+    if ($PSBoundParameters.ContainsKey('ContentSelection')) {
+        $launchArguments += @('--content-selection', $ContentSelection)
+    }
 }
 
 if ($Configuration -eq "Release") {
