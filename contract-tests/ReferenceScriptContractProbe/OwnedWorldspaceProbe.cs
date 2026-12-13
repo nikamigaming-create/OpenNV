@@ -10,6 +10,9 @@ internal static class OwnedWorldspaceProbe
     }
 
     internal static void RunProfile(string gameRoot, string profileDirectory)
+        => CheckProfile(gameRoot, profileDirectory, Check);
+
+    internal static void CheckProfile(string gameRoot, string profileDirectory, Action<FalloutPluginStack> audit)
     {
         var profile = new DirectoryInfo(profileDirectory);
         if (profile.Parent?.Name != "profiles" || profile.Parent.Parent is not { } instance)
@@ -35,7 +38,7 @@ internal static class OwnedWorldspaceProbe
             throw new InvalidDataException("Runtime changed the profile's plugin order.");
         using var records = FalloutPluginStack.Load(source.PluginSources);
         Console.WriteLine($"OPENNV_PROFILE_INPUT mods={roots.Length - 1} plugins={plugins.Length} nativeExecution=false");
-        Check(records);
+        audit(records);
     }
 
     private static void Check(FalloutPluginStack records)

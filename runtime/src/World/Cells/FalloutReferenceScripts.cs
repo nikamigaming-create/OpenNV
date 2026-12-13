@@ -757,13 +757,13 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             if (parts.Length <= 2 && operation == "getkiller")
                 return FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
                     world.Get(Target()).Injury?.Killer is { } killer ? records.RuntimeFormId(killer) : 0));
+            if (parts.Length == 1 && FalloutInputQueries.Resolve(operation, host.Events) is { } inputQuery) return inputQuery;
             return name.ToLowerInvariant() switch
             {
                 "getgameloaded" => new([], _ => Events().GetGameLoaded(bindings.Source) ? 1 : 0),
                 "getgamerestarted" => new([], _ => Events().GetGameRestarted(bindings.Source) ? 1 : 0),
                 "getself" or "getselfalt" => FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
                     CallingReference() is { } reference ? records.RuntimeFormId(reference) : 0)),
-                "iskeypressed" => new([FalloutScriptArgumentKind.Number], arguments => Events().IsKeyPressed(checked((int)Index(arguments[0].Number))) ? 1 : 0),
                 "getbuttonpressed" => new([], _ => (host.GetButtonPressed ??
                     throw new NotSupportedException("GetButtonPressed has no message result owner."))(
                         CallingReference() is { } caller && records.RuntimeFormId(caller) != 0x14 ? caller : bindings.Source)),
