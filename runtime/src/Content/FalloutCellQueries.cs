@@ -2,6 +2,18 @@ namespace OpenNV.Runtime.Content;
 
 internal static class FalloutCellQueries
 {
+    internal static bool InWorldspace(FalloutPluginStack records, FalloutFormKey cell, FalloutFormKey requested)
+    {
+        if (records.GetEffective(requested).Signature != "WRLD")
+            throw new InvalidDataException("GetInWorldspace requires a WRLD argument.");
+        var current = FalloutCellSceneReader.ReadDefinition(records, cell);
+        if ((current.Flags & FalloutCellSceneReader.InteriorCellFlag) != 0) return false;
+        var parent = current.Worldspace ?? throw new InvalidDataException("Exterior CELL has no parent worldspace.");
+        if (records.GetEffective(parent).Signature != "WRLD")
+            throw new InvalidDataException("Exterior CELL parent is not a WRLD.");
+        return parent == requested;
+    }
+
     internal static bool InCell(FalloutPluginStack records, FalloutFormKey? current, FalloutFormKey requestedForm)
     {
         var requested = FalloutCellSceneReader.ReadDefinition(records, requestedForm);

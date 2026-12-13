@@ -11,7 +11,7 @@ campaign or recording is active.
 
 ## Verified state
 
-Base main is b96bbc22 (PR354). M1 is merged: compiled
+M1 is merged with compiled
 SCDA operand/expression decoding, the compiled VM and its connection to the
 existing dialogue, package, patrol, quest-stage, terminal and reference script
 owners. Form-list AddItem/RemoveItem operands, actor ghost state and the
@@ -64,9 +64,22 @@ certifies current-main classic combat or full campaign support.
 The full Godot 4.8-dev7 runtime gate and `git diff --check` passed for the
 classic OpenXR change.
 
-After the showcase work, Root owns M2 on a fresh codex/ branch: the full
-script, NVSE, condition and event surface from implementation-plan.md, starting
-from the knowledge graph's ranked unbound-command and condition gaps.
+The active priority is TTW and TTWVR through shared runtime owners. Root owns
+M2 script, NVSE, condition and event coverage. The next ranked gap with an
+existing native actor owner is GetCurrentAIPackage. Keep the standalone games
+and classic modes in scope.
+
+GetInWorldspace and GetInCellParam now bind through shared conditions.
+ReferenceScriptContractProbe --cell-query-contracts covers script arguments,
+placement changes, absent owners and cold restoration. Run --owned-worldspace
+with the data directory followed by ordered plugin names. With the ten official
+NV masters, six FO3 masters and TaleOfTwoWastelands.esm plus YUPTTW.esm
+from D:/TTW/Installed, 465 winning worldspace conditions exercised matching,
+different-world and interior cells, including 334 explicit targets. Standalone
+FO3 exercised 121 and NV 342 plus two null worldspace arguments. One standalone
+DeadMoney.esm:0138bf INFO condition requests an absent run-on reference and
+remains refused. These checks use controlled cell inputs. Live event order,
+travel between worlds and physical headset behavior remain unverified.
 
 The durable plan covers full base campaigns, all official DLC, TTW, supported
 plugins, every gameplay/presentation system, cold saves, physical XR, sustained

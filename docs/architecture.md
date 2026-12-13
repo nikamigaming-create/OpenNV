@@ -30,9 +30,10 @@ script-bound forms distinct from raw declaring-plugin FormIDs. Capabilities
 query existing state owners, with physical/native process predicates delegated
 to their actual actor or player adapters. Retiring an owner removes its callback;
 an absent owner never supplies a false/zero result. Ordered CTDA evaluation owns
-comparisons and lazy OR, including source-global comparisons. SCDA instruction
-decoding/execution remains a separate missing VM layer; SCTX execution is not
-evidence of compiled-bytecode support.
+comparisons and lazy OR, including source-global comparisons. GetInWorldspace
+compares the current exterior CELL's enclosing WRLD identity. GetInCellParam
+selects its explicit reference before applying the shared cell prefix rules.
+The compiled SCDA VM and parsed SCTX paths require separate execution evidence.
 
 Content.Definitions owns source condition-function and actor-value identifiers,
 canonical names and aliases, with neutral metadata references. It depends on
