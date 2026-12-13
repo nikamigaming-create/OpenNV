@@ -12,9 +12,34 @@ RuntimeCoordinator and its launcher select an installation, profile and mode.
 RuntimeLiveContentSource reads installed resources directly. Official-content
 selection excludes custom activation lists. Explicit installed selection reads
 the selected plugin stack and content roots, including installed ESM/ESP mods.
-Native extensions remain disabled in the current recovery build. Loose resources
+Native extensions remain disabled during gameplay. Loose resources
 follow resource precedence; official ESM selection does not assert that an
 installation is pristine.
+
+### Native plugin diagnostics
+
+NativePluginGuestMemoryProbe can run one trusted Windows x86 plugin per
+fresh companion process. Each command takes the companion path, plugin
+path and expected plugin SHA-256 in that order. Use the built companion
+from Build-NativePluginDomain.ps1 in a disposable working directory.
+Only supply a trusted plugin and trusted dependencies. These commands
+execute native code with the caller's permissions. The hash pins the
+primary DLL only. A child process bounds lifetime but provides no security
+sandbox. The separate --audit-owned-memory mode remains read-only.
+
+* --query-trusted-nvse runs module entry and NVSEPlugin_Query.
+* --initialize-trusted-nvse also runs NVSEPlugin_Load after query acceptance.
+* --post-load-trusted-nvse also sends PostLoad and PostPostLoad in order
+  to the registered NVSE listener after successful initialization.
+
+The host uses the [xNVSE plugin API](https://github.com/xNVSE/NVSE/blob/master/nvse/nvse/PluginAPI.h)
+with version identifiers 6.4.9 and 1.4.0.525. It supplies its own runtime
+directory and single-plugin messaging v4. No other plugin is present to
+receive broadcasts. Unavailable interfaces return null and remain in the
+ordered diagnostic even if the plugin accepts them. Unsupported calls,
+missing interfaces, rejected entry points and faults produce a failing
+exit status. Only the separate authored fixture gate runs in CI. None of
+these probes establishes game-object, graphics, save or headset support.
 
 RuntimeCoordinator.NativeOwned constructs source-authored cells and references.
 RuntimeNativeQuestScripts advances the authoritative script runtime.

@@ -1,4 +1,6 @@
 EXPORTS
+    NVSEPlugin_Query=NVSEPlugin_Query
+    NVSEPlugin_Load=NVSEPlugin_Load
     OpenNvDomainDescribe=OpenNvDomainDescribe
     OpenNvDomainBind=OpenNvDomainBind
     OpenNvScalarCdecl=OpenNvScalarCdecl

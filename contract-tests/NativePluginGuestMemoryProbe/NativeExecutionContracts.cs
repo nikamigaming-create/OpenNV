@@ -15,6 +15,29 @@ internal static class NativeExecutionContracts
         try
         {
             RequireLoaderSource(fixture);
+            var query = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture));
+            Require(query is { Accepted: true, Format: 1, Name: "OpenNV query fixture", Version: 73, LoadAccepted: null, UnsupportedCalls: 0 } &&
+                query.MissingInterfaces.Length == 0, "NVSE query changed metadata or entered Load.");
+            var load = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.Load);
+            Require(load is { LoadAccepted: true, Subscribed: true, MessagesDelivered: 0, UnsupportedCalls: 0 } &&
+                load.MissingInterfaces.SequenceEqual(new uint[] { 1 }), "Load dispatched premature messages.");
+            var init = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad);
+            Require(init is { Accepted: true, LoadAccepted: true, Subscribed: true, MessagesDelivered: 2, UnsupportedCalls: 1 } &&
+                init.MissingInterfaces.SequenceEqual(new uint[] { 1, 7, 9 }), "NVSE message delivery or service order changed.");
+            try
+            {
+                NativePluginExecutionDomain.QueryNvse(companion, fixture, new string('0', 64));
+                throw new InvalidOperationException("NVSE query accepted a changed module.");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("identity changed", StringComparison.Ordinal)) { }
+            var dependency = Path.Combine(fixtureDirectory, "opennv_domain_fixture_dependency.dll");
+            try
+            {
+                NativePluginExecutionDomain.QueryNvse(companion, dependency, Hash(dependency));
+                throw new InvalidOperationException("A DLL without NVSE exports was admitted.");
+            }
+            catch (NativePluginDomainFaultException error) when (error.Fault.NativeCode == 127 && error.Owner.ChildExited) { }
+            Console.WriteLine("OPENNV_NVSE_QUERY_CONTRACT_PASS authored=true queryOnly=true messaging=true unavailableServicesReported=true");
             var previous = LoaderCallsCallbacksAndRetirement(companion, fixture);
             LoaderRefusals(companion, fixtureDirectory, fixture);
             using (var fresh = new NativePluginExecutionDomain(companion))

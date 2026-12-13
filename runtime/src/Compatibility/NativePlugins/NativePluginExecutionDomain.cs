@@ -8,10 +8,55 @@ using System.Text;
 namespace OpenNV.Runtime.Compatibility.NativePlugins;
 
 // C# owns each process generation, request, callback, fault and retirement.
-// This first slice admits authored modules only. It provides no NVSE interface,
-// engine object projection, binary hook continuation or plugin persistence.
+// Gameplay execution remains disabled. An isolated NVSE query does not grant
+// a module handle, registration rights, game objects or plugin persistence.
 internal sealed partial class NativePluginExecutionDomain : IDisposable
 {
+    internal sealed record QueryResult(bool Accepted, uint Format, string Name, uint Version,
+        bool? LoadAccepted, bool Subscribed, uint MessagesDelivered, uint UnsupportedCalls, uint[] MissingInterfaces);
+
+    internal enum NvseStage { Query, Load, PostLoad }
+
+    internal static QueryResult QueryNvse(string companion, string path, string expectedSha256, NvseStage stage = NvseStage.Query)
+    {
+        var operation = stage switch
+        {
+            NvseStage.Query => NativePluginDomainOperation.QueryNvse,
+            NvseStage.Load => NativePluginDomainOperation.InitializeNvse,
+            NvseStage.PostLoad => NativePluginDomainOperation.PostLoadNvse,
+            _ => throw new ArgumentOutOfRangeException(nameof(stage)),
+        };
+        var fullPath = Path.GetFullPath(path);
+        if (!Path.GetExtension(fullPath).Equals(".dll", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("An NVSE query requires a DLL.");
+        using var source = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using (var pe = new PEReader(source, PEStreamOptions.LeaveOpen)) VerifyPe(pe, dll: true);
+        source.Position = 0;
+        if (!Convert.ToHexString(SHA256.HashData(source)).Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("NVSE plugin identity changed before query.");
+        using var domain = new NativePluginExecutionDomain(companion);
+        using var reader = domain.Exchange(operation, Payload(writer => WriteText(writer, fullPath)));
+        var accepted = reader.ReadUInt32();
+        var format = reader.ReadUInt32();
+        var name = ReadText(reader);
+        var version = reader.ReadUInt32();
+        var loaded = reader.ReadUInt32();
+        var subscribed = reader.ReadUInt32();
+        var delivered = reader.ReadUInt32();
+        var unsupported = reader.ReadUInt32();
+        var count = reader.ReadUInt32();
+        if (accepted > 1 || loaded > 2 || loaded != 2 && (stage == NvseStage.Query || accepted == 0) ||
+            subscribed > 1 || delivered > 2 || delivered != 0 && (stage != NvseStage.PostLoad || loaded != 1 || subscribed == 0) ||
+            stage == NvseStage.PostLoad && loaded == 1 && subscribed == 1 && unsupported == 0 && delivered != 2 ||
+            accepted == 1 && (format != 1 || string.IsNullOrWhiteSpace(name)) ||
+            name.Length > 255 || name.Any(char.IsControl) || unsupported > 127 || count > 64)
+            throw new InvalidDataException("Invalid NVSE query metadata.");
+        var missing = new uint[count];
+        for (var i = 0; i < missing.Length; ++i) missing[i] = reader.ReadUInt32();
+        Finish(reader);
+        return new(accepted == 1, format, name, version, loaded == 2 ? null : loaded == 1, subscribed == 1, delivered, unsupported, missing);
+    }
+
     private static long _generationSequence = RandomNumberGenerator.GetInt32(1, int.MaxValue);
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private readonly object _faultGate = new();

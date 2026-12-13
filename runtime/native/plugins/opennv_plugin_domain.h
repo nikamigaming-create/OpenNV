@@ -10,7 +10,10 @@ constexpr std::uint32_t max_payload = 65536;
 constexpr std::uint32_t max_call_depth = 8;
 constexpr std::uint32_t module_magic = 0x4d4e564f;
 enum class Kind : std::uint32_t { request = 1, reply = 2, callback = 3, callback_reply = 4, fault = 5 };
-enum class Operation : std::uint32_t { hello = 1, load_authored = 2, resolve = 3, call = 4, unload = 5, retire = 6 };
+enum class Operation : std::uint32_t {
+    hello = 1, load_authored = 2, resolve = 3, call = 4, unload = 5, retire = 6,
+    query_nvse = 7, initialize_nvse = 8, post_load_nvse = 9
+};
 enum class Abi : std::uint32_t { cdecl_call = 1, stdcall_call = 2, thiscall_call = 3 };
 
 #pragma pack(push, 8)
