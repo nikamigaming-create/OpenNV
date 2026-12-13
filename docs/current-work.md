@@ -74,14 +74,24 @@ version queries, command registration, lookup and fault classification.
 PostLoad raised C0000005 inside the plugin. The read target was uncommitted
 and overlaps an executable section of the owned FalloutNV.exe preferred
 layout. No message completed. The host retired the faulted child.
+Providing verified copies of the selected plugin's INI and data file in a
+temporary runtime Data tree reproduced the same three phase outcomes.
 The private in-memory identity check matched 16 of 16 reference probes.
 The read coincides with a direct call to create start-menu elements.
-The next owner is the PostLoad engine dependency. Compare menu creation,
-return and reconstruction with the Godot menu lifecycle. The call site
+The next owner is the PostLoad engine dependency. Determine what the
+listener requires at element creation, including ordering. The call site
 alone does not establish the callback contract or its timing. Recheck
 all three phases independently. See [architecture.md](architecture.md).
 Gameplay native extensions remain disabled. Engine objects, rendering and
 physical headset operation remain unverified. Keep all games in scope.
+
+Test-StartMenu.ps1 passed on Windows headless Godot with the TTWVR profile
+and standalone New Vegas and Fallout 3. The active official add-on counts
+were 14, 9 and 5 respectively. Pointer and Escape input exercised the flat
+look multiplier, Credits, the local DLC list, Load and cancellation of
+New Game. Reloading the Godot scene rebuilt an interactive title. No saved
+campaign or native plugin was started. Full retail options, gameplay return,
+menu script execution, XR input and visual equivalence remain open.
 
 Windows is the current target. Reference and fallback quest scripts share
 the input query resolver, including IsControlPressed with live keyboard and

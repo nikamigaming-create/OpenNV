@@ -37,6 +37,8 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
     private float _configuredRadiansPerPixel;
     private LineEdit _scale = null!;
     private Label _effective = null!;
+    private bool _dismissed;
+    private bool _previousPause;
 
     internal event Action? CloseRequested;
 
@@ -54,6 +56,7 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
 
     public override void _Ready()
     {
+        _previousPause = GetTree().Paused;
         var background = new ColorRect
         {
             Color = new Color(
@@ -84,13 +87,18 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
             $"CONFIGURED MOUSE LOOK  {_configuredRadiansPerPixel.ToString("G6", CultureInfo.InvariantCulture)} RAD/PIXEL",
             RuntimeSettingsViewNumericContracts.PresentationInt14,
             Green));
+        var editor = new HBoxContainer();
+        stack.AddChild(editor);
+        editor.AddChild(AdjustButton("DecreaseSensitivity", "-", -0.1f));
         _scale = new LineEdit
         {
             Name = "MouseSensitivityScale",
-            Text = _settings.MouseSensitivityScale.ToString("G6", CultureInfo.InvariantCulture),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Text = _settings.MouseSensitivityScale.ToString("R", CultureInfo.InvariantCulture),
             PlaceholderText = "Positive mouse-look multiplier",
         };
-        stack.AddChild(_scale);
+        editor.AddChild(_scale);
+        editor.AddChild(AdjustButton("IncreaseSensitivity", "+", 0.1f));
         _effective = Label(string.Empty, RuntimeSettingsViewNumericContracts.PresentationInt14, Green);
         stack.AddChild(_effective);
         RefreshEffective();
@@ -100,16 +108,17 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
         apply.Pressed += ApplyText;
         stack.AddChild(apply);
         var restore = Button("RESTORE CONFIGURED DEFAULT");
+        restore.Name = "RestoreRuntimeSettings";
         restore.Pressed += () =>
         {
-            _settings.RestoreMouseSensitivityDefault();
             _scale.Text = RuntimeSettingsState.NeutralMouseSensitivityScale.ToString(
                 "G6",
                 CultureInfo.InvariantCulture);
-            RefreshEffective();
+            ApplyText();
         };
         stack.AddChild(restore);
         var done = Button("DONE");
+        done.Name = "CloseRuntimeSettings";
         done.Pressed += Dismiss;
         stack.AddChild(done);
         _scale.GrabFocus();
@@ -118,26 +127,41 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
 
     public override void _UnhandledInput(InputEvent inputEvent)
     {
-        if (inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
+        if (inputEvent.IsActionPressed("ui_cancel") ||
+            inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
         {
             GetViewport().SetInputAsHandled();
             Dismiss();
         }
     }
 
-    public override void _ExitTree() => GetTree().Paused = false;
-
-    internal void ApplyMouseSensitivityForProof(float scale)
+    public override void _ExitTree()
     {
-        _scale.Text = scale.ToString("G9", CultureInfo.InvariantCulture);
-        ApplyText();
+        if (!_dismissed) GetTree().Paused = _previousPause;
     }
 
-    internal void CloseForProof() => Dismiss();
-
-    private void Dismiss()
+    private Button AdjustButton(string name, string caption, float step)
     {
-        GetTree().Paused = false;
+        var button = Button(caption);
+        button.Name = name;
+        button.CustomMinimumSize = new Vector2(60, 52);
+        button.Pressed += () =>
+        {
+            if (!float.TryParse(_scale.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var current) ||
+                !float.IsFinite(current) || current <= 0) current = _settings.MouseSensitivityScale;
+            var next = current + step;
+            if (next <= 0 || !float.IsFinite(next)) return;
+            _scale.Text = next.ToString("G6", CultureInfo.InvariantCulture);
+            _effective.Text = "Press Apply to save this multiplier.";
+        };
+        return button;
+    }
+
+    internal void Dismiss()
+    {
+        if (_dismissed) return;
+        _dismissed = true;
+        GetTree().Paused = _previousPause;
         CloseRequested?.Invoke();
     }
 
@@ -147,10 +171,22 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
                 _scale.Text,
                 NumberStyles.Float,
                 CultureInfo.InvariantCulture,
-                out var scale))
-            throw new InvalidOperationException("Mouse-sensitivity scale is not a number.");
-        _settings.SetMouseSensitivityScale(scale);
-        RefreshEffective();
+                out var scale) || !float.IsFinite(scale) || scale <= 0 ||
+            !float.IsFinite(_configuredRadiansPerPixel * scale))
+        {
+            _effective.Text = "Enter a finite positive multiplier. No changes saved.";
+            return;
+        }
+        try
+        {
+            _settings.SetMouseSensitivityScale(scale);
+            RefreshEffective();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _effective.Text = "Could not save settings. Previous value retained.";
+            GD.PushError($"OPENNV_SETTINGS_WRITE_FAILED {error.Message}");
+        }
     }
 
     private void RefreshEffective() =>

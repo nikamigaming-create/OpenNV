@@ -261,6 +261,7 @@ public partial class RuntimeCoordinator
 
     public override void _ExitTree()
     {
+        _titleSession?.Retire();
         if (_retiringNativeSession) GD.Print("OPENNV_NATIVE_SESSION_RETIRE phase=enter");
         CancelNativeManualSave("Native session retired before the pending manual save could commit.");
         DetachNativeCloseRequest();

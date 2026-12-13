@@ -18,6 +18,9 @@ public partial class RuntimeCoordinator
 {
     private const string NativeNewVegasInitialCellPlugin = "FalloutNV" + ".esm";
     private const int NativeMenuCanvasLayer = 100;
+    private FalloutStartMenu? _titleSession;
+    private RuntimeSettingsView? _titleSettings;
+    private NativeDownloadsMenu? _titleDownloads;
     private FalloutPluginStack? _nativePluginStack;
     private FalloutQuestState? _nativeQuestState;
     private FalloutReferenceWorld? _nativeReferences;
@@ -580,6 +583,32 @@ public partial class RuntimeCoordinator
                 QuitNativeSession();
             else if (action == "sLoad")
                 OpenNativeSessionMenu(showSaves: true, layer.GetChild<Control>(0));
+            else if (action == "sSettings")
+            {
+                var title = layer.GetChild<NativeGamebryoStartMenu>(0);
+                var settings = new RuntimeSettingsView();
+                settings.Configure(_settings, _nativePluginStack!.IniSettings.Float("fMouseSensitivity:Controls"));
+                settings.CloseRequested += () =>
+                {
+                    settings.QueueFree();
+                    _titleSettings = null;
+                    title.ReturnFrom(action);
+                };
+                _titleSettings = settings;
+                title.Hide();
+                AddChild(settings);
+            }
+            else if (action == "sDownloads")
+            {
+                var title = layer.GetChild<NativeGamebryoStartMenu>(0);
+                _titleDownloads = new NativeDownloadsMenu(_nativePluginStack!, title.Session.Addons, () =>
+                {
+                    _titleDownloads = null;
+                    title.ReturnFrom(action);
+                });
+                title.Hide();
+                layer.AddChild(_titleDownloads);
+            }
             else if (action is "sNew" or "sContinue")
             {
                 if (_nativeStartingGame) return;
@@ -593,6 +622,7 @@ public partial class RuntimeCoordinator
                 GD.PushError($"OPENNV_UI_DIVERGENCE menu=StartMenu action={action} owner=missing");
             }
         });
+        _titleSession = menu.Session;
         layer.AddChild(menu);
         AddChild(layer);
         _nativeMenuRead = IndexNativeLiveStackForMenu(sources, menu);
@@ -616,6 +646,8 @@ public partial class RuntimeCoordinator
                 if (!NativeUsesOpeningStart) await BootstrapNativeNewGame();
             }
             await LoadNativeInitialCell();
+            menu.Session.Retire();
+            _titleSession = null;
             layer.QueueFree();
         }
         catch (OperationCanceledException) when (_nativeSessionTransitioning || _retiringNativeSession)
@@ -1557,7 +1589,7 @@ public partial class RuntimeCoordinator
         _nativePlayer.ConfigureInputControls(_nativeScriptStorage?.Controls ??
             throw new InvalidOperationException("Native input has no profile control owner."),
             key => _nativeQuestScripts?.Scripts.Events.IsKeyPressed(key) == true);
-        _nativePlayer.ConfigureLocomotion(_nativePluginStack!, () => _nativeOpeningStageDriver?.Vitals);
+        _nativePlayer.ConfigureLocomotion(_nativePluginStack!, () => _nativeOpeningStageDriver?.Vitals, _settings.MouseSensitivityScale);
         _nativePlayer.ConfigurePresentation(_nativePluginStack!, _nativeInventory,
             () => _nativeOpeningStageDriver!.PlayerAppearance, () => NativeAmbient(_nativeActiveCell!.Cell),
             _nativeContinueOpening ? _nativeOpeningRestore?.State.WeaponHandling : null,

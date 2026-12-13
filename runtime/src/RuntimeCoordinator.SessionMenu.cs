@@ -181,6 +181,8 @@ public partial class RuntimeCoordinator
         if (_nativeManualSaves.Pending) { CancelNativeManualSaveFromInput(); return; }
         if (_nativeSessionTransitioning) return;
         if (_nativeSessionMenu is not null) { _nativeSessionMenu.Back(); return; }
+        if (_titleSettings is not null) { _titleSettings.Dismiss(); return; }
+        if (_titleDownloads is not null) { _titleDownloads.Back(); return; }
         if (_nativePlayer is null || _nativeDoorLoading || _nativeOpeningStageDriver is null) return;
         if (_nativeXr?.PointAtPipBoy is not null) { FocusNativeXrPipBoy(false); return; }
         if (_nativePlayer.ModalInput) { _nativeXr?.CancelModal(); return; }
@@ -210,7 +212,9 @@ public partial class RuntimeCoordinator
         CancelNativeManualSave("Session menu closed before the pending manual save committed.");
         _nativeSessionLayer?.QueueFree(); _nativeSessionLayer = null; _nativeSessionMenu = null;
         _nativePlayer?.SetModalInput(false); GetTree().Paused = _sessionWasPaused; Input.MouseMode = _sessionMouseMode;
-        _sessionPreviousMenu?.Show(); _sessionPreviousMenu = null;
+        if (_sessionPreviousMenu is NativeGamebryoStartMenu title) title.ReturnFrom("sLoad");
+        else _sessionPreviousMenu?.Show();
+        _sessionPreviousMenu = null;
         GD.Print("OPENNV_NATIVE_SESSION_MENU_CLOSED");
     }
 

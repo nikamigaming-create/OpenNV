@@ -118,7 +118,8 @@ internal sealed partial class NativeXrRig : Node3D
         if (layer.GetViewport() != GetViewport()) return;
         Callable.From(() =>
         {
-            if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) _canvas.Admit(layer, PreserveCanvasParents);
+            if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion())
+                _canvas.Admit(layer, PreserveCanvasParents || layer is OpenNV.Runtime.Presentation.Ui.RuntimeSettingsView);
         }).CallDeferred();
     }
     internal void Attach(RuntimeNativePlayer player)

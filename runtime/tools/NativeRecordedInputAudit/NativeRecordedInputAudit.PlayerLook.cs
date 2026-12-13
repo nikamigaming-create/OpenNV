@@ -19,9 +19,10 @@ public partial class NativeRecordedInputAudit
         {
             player.Configure(configuration, Transform3D.Identity, FalloutCameraProjection.FromReferenceFov(75, 1));
             const float sensitivity = .003f;
-            player.ConfigureFlatMouseLook(new FalloutNumericIniSettings(
+            var profile = new FalloutNumericIniSettings(
                 [new("fMouseSensitivity:Controls", FalloutIniCollection.Main, BitConverter.SingleToUInt32Bits(sensitivity)),
-                 new("bInvertYValues:Controls", FalloutIniCollection.Main, 0)], [], "synthetic-input-profile"));
+                 new("bInvertYValues:Controls", FalloutIniCollection.Main, 0)], [], "synthetic-input-profile");
+            player.ConfigureFlatMouseLook(profile);
             AddChild(player); player.SetProcess(false); player.SetPhysicsProcess(false);
             Require(player.IsProcessingUnhandledInput(), "Actual player unhandled-input callback is disabled.");
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -54,6 +55,11 @@ public partial class NativeRecordedInputAudit
             player.ApplySourceControls(controls with { Looking = false });
             await Look(29, 31); RequirePose(yaw, pitch);
             player.ApplySourceControls(controls);
+            player.ConfigureFlatMouseLook(profile, 2);
+            await Look(7, -5);
+            yaw -= 14 * sensitivity; pitch += 10 * sensitivity;
+            RequirePose(yaw, pitch);
+            player.ConfigureFlatMouseLook(profile);
 
             // The normal player clamp still owns harness-dispatched pitch.
             await Look(0, 1_000_000);

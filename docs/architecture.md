@@ -38,6 +38,22 @@ Missing masters or order changes reject the candidate before publication.
 The default save path includes a hash of the normalized profile path.
 An explicit save path still belongs to the caller. DLL loading stays off.
 
+### Title and child pages
+
+FalloutStartMenu owns action availability, save admission, the active child
+and title retirement. The UI publishes the title to the menu registry after
+indexing. Pre-world quest clocks receive menu identities with execution
+disabled until the player command host exists. The settings page writes
+the OpenNV mouse multiplier atomically. The native flat player combines
+that preference with the owned sensitivity, inversion and FOV. Tracked
+poses remain independent. Downloads lists active official add-on filenames
+from both catalogs in load order. Credits use the bitmap font's Windows-1252
+mapping unless marked as UTF-8.
+
+After building Debug, run scripts/Test-StartMenu.ps1 with -Godot, -DataRoot,
+-Campaign, -ExpectedAddons and optionally -Mo2Profile. The test uses a
+disposable settings and save directory, headless input and no frame capture.
+
 ### Native plugin diagnostics
 
 NativePluginGuestMemoryProbe can run one trusted Windows x86 plugin per
