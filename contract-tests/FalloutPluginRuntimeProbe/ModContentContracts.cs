@@ -26,6 +26,7 @@ internal static class ModContentContracts
             var ini = Path.Combine(game, "Archives.ini");
             File.WriteAllText(ini, "[Archive]\nsArchiveList=Base.bsa\n");
             PortableProfile(root, game, ini);
+            RootMembers(root);
             using (var source = Open([mod]))
             {
                 Require(source.PluginSources.Select(value => value.Name).SequenceEqual(
@@ -70,6 +71,28 @@ internal static class ModContentContracts
                 RuntimeLiveContentSource.FalloutNewVegasGame, additional, ["Selected.esp"], ini);
         }
         finally { Directory.Delete(root, recursive: true); }
+    }
+
+    private static void RootMembers(string root)
+    {
+        var path = Path.Combine(root, "root.bsa");
+        foreach (var folder in new[] { Array.Empty<byte>(), new byte[] { 0 } })
+        foreach (var payload in new[] { "", "data" })
+        {
+            WriteArchive(path, payload, folder);
+            foreach (var offset in new[] { false, true })
+            {
+                using var archive = new FalloutBsaArchive(path, offset);
+                Require(archive.MemberPaths.SequenceEqual(["shared.dds"]) &&
+                    Encoding.UTF8.GetString(archive.Read("SHARED.DDS")) == payload, "Root BSA member extent changed.");
+            }
+        }
+        WriteArchive(path, "", [65]);
+        Reject(() => new FalloutBsaArchive(path).Dispose());
+        Reject(() => new FalloutBsaArchive(path, true).Dispose());
+        WriteArchive(path, "", []);
+        using (var file = File.OpenWrite(path)) { file.Position = 24; file.WriteByte(2); }
+        Reject(() => new FalloutBsaArchive(path).Dispose());
     }
 
     private static void PortableProfile(string root, string game, string ini)
@@ -127,14 +150,14 @@ internal static class ModContentContracts
             "An archive hint or base folder bypassed the selected winning resource.");
     }
 
-    internal static void WriteArchive(string path, string value)
+    internal static void WriteArchive(string path, string value, byte[]? folder = null)
     {
-        var folder = Encoding.ASCII.GetBytes("textures\0");
+        folder ??= Encoding.ASCII.GetBytes("textures\0");
         var name = Encoding.ASCII.GetBytes("shared.dds\0");
         var payload = Encoding.UTF8.GetBytes(value);
         using var writer = new BinaryWriter(File.Create(path));
         writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)folder.Length); writer.Write((uint)name.Length); writer.Write(2u);
+        writer.Write(1u); writer.Write(1u); writer.Write((uint)Math.Max(1, folder.Length)); writer.Write((uint)name.Length); writer.Write(2u);
         writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
         writer.Write((byte)folder.Length); writer.Write(folder);
         writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));

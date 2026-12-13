@@ -113,7 +113,7 @@ internal sealed class FalloutBsaArchive : IDisposable
             var storedBytes = row.RawSize & FileSizeMask;
             if (row.Offset < minimumDataOffset || checked((long)row.Offset + storedBytes) > stream.Length)
                 throw new InvalidDataException($"BSA member data falls outside the archive: {_path}");
-            var logicalPath = CanonicalPath($"{row.Folder}\\{fileNames[index]}");
+            var logicalPath = CanonicalPath(row.Folder.Length == 0 ? fileNames[index] : $"{row.Folder}\\{fileNames[index]}");
             if (!_members.TryAdd(logicalPath, new Member(
                     row.Offset,
                     storedBytes,
@@ -257,8 +257,9 @@ internal sealed class FalloutBsaArchive : IDisposable
         var folderBlockBytes = checked(
             (long)folders.Count + totalFolderNameBytes + (long)fileCount * FileRecordBytes);
         var directoryBytes = checked(folderBlockBytes + totalFileNameBytes);
-        if (directoryBytes > int.MaxValue || minimumFolderOffset + directoryBytes > stream.Length)
+        if (directoryBytes > int.MaxValue || minimumFolderOffset + directoryBytes - folders.Count > stream.Length)
             throw new InvalidDataException($"BSA directory tables are truncated: {_path}");
+        if (minimumFolderOffset + directoryBytes > stream.Length) return null;
         var buffer = new byte[(int)directoryBytes];
         stream.Position = minimumFolderOffset;
         stream.ReadExactly(buffer);
@@ -271,10 +272,13 @@ internal sealed class FalloutBsaArchive : IDisposable
             if (blockOffset != minimumFolderOffset + cursor)
                 return null;
             var folderNameBytes = buffer[cursor++];
-            if (folderNameBytes == 0 || folderNameBytes > buffer.Length - cursor ||
+            // A zero-length root consumes no string payload but is counted
+            // as one name byte in the header. Use actual record offsets.
+            if (folderNameBytes == 0) return null;
+            if (folderNameBytes > buffer.Length - cursor ||
                 buffer[cursor + folderNameBytes - 1] != 0)
                 throw new InvalidDataException($"BSA folder name is unterminated: {_path}");
-            var folderName = CanonicalPath(
+            var folderName = folderNameBytes == 1 ? string.Empty : CanonicalPath(
                 Encoding.UTF8.GetString(buffer.AsSpan(cursor, folderNameBytes - 1)));
             cursor += folderNameBytes;
             observedFolderNameBytes += folderNameBytes;
@@ -326,10 +330,11 @@ internal sealed class FalloutBsaArchive : IDisposable
             var folderNameBytes = reader.ReadByte();
             var rawFolderName = ReadExact(reader, folderNameBytes, "folder name");
             bytesRead += sizeof(byte) + folderNameBytes;
-            if (rawFolderName.Length == 0 || rawFolderName[^1] != 0)
+            if (rawFolderName.Length > 0 && rawFolderName[^1] != 0)
                 throw new InvalidDataException($"BSA folder name is unterminated: {_path}");
-            var folderName = CanonicalPath(Encoding.UTF8.GetString(rawFolderName, 0, rawFolderName.Length - 1));
-            observedFolderNameBytes += folderNameBytes;
+            var folderName = rawFolderName.Length <= 1 ? string.Empty :
+                CanonicalPath(Encoding.UTF8.GetString(rawFolderName, 0, rawFolderName.Length - 1));
+            observedFolderNameBytes += folderNameBytes == 0 ? 1 : folderNameBytes;
             for (var index = 0U; index < folder.FileCount; ++index)
             {
                 _ = reader.ReadUInt64();

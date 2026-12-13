@@ -98,8 +98,12 @@ vanilla default. ReferenceScriptContractProbe --owned-mo2-worldspace takes
 the New Vegas installation and portable MO2 profile directory. The selected
 Filthy Flashlight profile resolved 23 enabled folders, 28 ordered plugins
 and 46 archives with local settings. Both owned probes share the runtime
-profile reader used by Start-OpenNV -Mo2Profile. The 465 worldspace
-predicates are offline record checks. Direct flat and OpenXR gameplay
+profile reader used by Start-OpenNV -Mo2Profile. The BSA reader accepts
+root members with an absent or NUL-only folder string. Windows Godot
+headless startup with this profile and native plugins disabled reached
+OPENNV_NATIVE_STACK_READY with 1,572,288 records, 472 activation parents,
+55 radio stations and 601 map markers. This verifies indexing only.
+The 465 worldspace predicates are offline record checks. Direct flat and OpenXR gameplay
 with the profile remains unverified. The separate
 automatic TTW selection resolved 14 plugins and 36 archives.
 
