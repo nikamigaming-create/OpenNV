@@ -15,11 +15,32 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
 {
     internal sealed record QueryResult(bool Accepted, uint Format, string Name, uint Version,
         bool? LoadAccepted, bool Subscribed, uint MessagesDelivered, uint UnsupportedCalls, uint[] MissingInterfaces,
-        uint CommandsRegistered, uint TableRequests, uint UnboundOpcode);
+        uint CommandsRegistered, uint TableRequests, uint UnboundOpcode, uint DataCalls, uint MissingDataKind,
+        uint MissingDataId, uint ConsoleCalls, string[] ConsoleOutput);
 
     internal enum NvseStage { Query, Load, PostLoad }
 
-    internal static QueryResult QueryNvse(string companion, string path, string expectedSha256, NvseStage stage = NvseStage.Query)
+    private static void WriteReferenceLayout(BinaryWriter writer, string? referencePath)
+    {
+        if (referencePath is null) { writer.Write(0); return; }
+        using var stream = File.OpenRead(referencePath);
+        using var image = new PEReader(stream);
+        VerifyPe(image, dll: false);
+        var headers = image.PEHeaders;
+        var sections = headers.SectionHeaders;
+        if (sections.Length is < 1 or > 96) throw new InvalidDataException("Invalid reference section count.");
+        writer.Write(sections.Length);
+        foreach (var section in sections)
+        {
+            writer.Write(checked((uint)headers.PEHeader!.ImageBase + (uint)section.VirtualAddress));
+            writer.Write(checked((uint)(section.VirtualSize == 0 ? section.SizeOfRawData : section.VirtualSize)));
+            writer.Write(section.SectionCharacteristics.HasFlag(SectionCharacteristics.MemExecute) ? 2 :
+                section.SectionCharacteristics.HasFlag(SectionCharacteristics.MemWrite) ? 1 : 0);
+        }
+    }
+
+    internal static QueryResult QueryNvse(string companion, string path, string expectedSha256,
+        NvseStage stage = NvseStage.Query, string? referencePath = null, NvseInputState? input = null)
     {
         var operation = stage switch
         {
@@ -37,6 +58,7 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         if (!Convert.ToHexString(SHA256.HashData(source)).Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("NVSE plugin identity changed before query.");
         using var domain = new NativePluginExecutionDomain(companion);
+        input ??= new NvseInputState();
         using var reader = domain.Exchange(operation, Payload(writer =>
         {
             WriteText(writer, fullPath);
@@ -48,6 +70,8 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
                 WriteText(writer, definition.Name);
                 WriteText(writer, definition.ShortName);
             }
+            WriteReferenceLayout(writer, referencePath);
+            input.Write(writer);
         }));
         var accepted = reader.ReadUInt32();
         var format = reader.ReadUInt32();
@@ -62,7 +86,7 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             subscribed > 1 || delivered > 2 || delivered != 0 && (stage != NvseStage.PostLoad || loaded != 1 || subscribed == 0) ||
             stage == NvseStage.PostLoad && loaded == 1 && subscribed == 1 && unsupported == 0 && delivered != 2 ||
             accepted == 1 && (format != 1 || string.IsNullOrWhiteSpace(name)) ||
-            name.Length > 255 || name.Any(char.IsControl) || unsupported > 255 || count > 64)
+            name.Length > 255 || name.Any(char.IsControl) || unsupported > 2047 || count > 64)
             throw new InvalidDataException("Invalid NVSE query metadata.");
         var missing = new uint[count];
         for (var i = 0; i < missing.Length; ++i) missing[i] = reader.ReadUInt32();
@@ -71,9 +95,22 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         var unbound = reader.ReadUInt32();
         if (registrations > 0x6000 || registrations != 0 && loaded == 2 || unbound != 0 && (unsupported & 8) == 0)
             throw new InvalidDataException("Inconsistent NVSE command ownership.");
+        var dataCalls = reader.ReadUInt32();
+        var kind = reader.ReadUInt32();
+        var id = reader.ReadUInt32();
+        var consoleCalls = reader.ReadUInt32();
+        var lines = reader.ReadUInt32();
+        if (kind > 4 || (kind != 0) != ((unsupported & 256) != 0) || kind == 0 && id != 0 ||
+            kind != 0 && dataCalls == 0 || lines > 64 || lines > consoleCalls ||
+            (unsupported & 512) != 0 && consoleCalls == 0)
+            throw new InvalidDataException("Inconsistent NVSE startup service receipt.");
+        var output = new string[lines];
+        for (var i = 0; i < output.Length; ++i) output[i] = ReadText(reader);
+        input.ReadControls(reader);
         Finish(reader);
         return new(accepted == 1, format, name, version, loaded == 2 ? null : loaded == 1,
-            subscribed == 1, delivered, unsupported, missing, registrations, requests, unbound);
+            subscribed == 1, delivered, unsupported, missing, registrations, requests, unbound,
+            dataCalls, kind, id, consoleCalls, output);
     }
 
     private static long _generationSequence = RandomNumberGenerator.GetInt32(1, int.MaxValue);
