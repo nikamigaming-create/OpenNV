@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <queue>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -293,14 +294,23 @@ bool dispatch_plugin(Word sender, Word, void*, Word, const char*) {
     return false;
 }
 Messaging messaging{4, subscribe, dispatch_plugin};
+#include "nvse_startup.inc"
+const char* reference_section = "unchecked";
 // Keep private addresses in the child. Distinguish unavailable services
 // from a callback attempting to use state outside the current process image.
 const char* access_kind = "none";
 const char* access_target = "unknown";
+HMODULE active_plugin = nullptr;
+const char* fault_origin = "unknown";
 int classify_fault(const EXCEPTION_RECORD* record) {
+    MEMORY_BASIC_INFORMATION origin{};
+    if (VirtualQuery(record->ExceptionAddress, &origin, sizeof(origin)) && origin.Type == MEM_IMAGE)
+        fault_origin = origin.AllocationBase == active_plugin ? "plugin" :
+            origin.AllocationBase == GetModuleHandleW(nullptr) ? "host" : "other-image";
     if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
         const auto mode = record->ExceptionInformation[0];
         const auto target = record->ExceptionInformation[1];
+        reference_section = startup::classify(target);
         access_kind = mode == 0 ? "read" : mode == 1 ? "write" : mode == 8 ? "execute" : "other";
         MEMORY_BASIC_INFORMATION memory{};
         if (target < 65536) access_target = "near-null";
@@ -319,6 +329,8 @@ Word publish(Word type) {
 
 void* query_interface(Word id) {
     if (!owner_thread()) return nullptr;
+    if (id == 1) return &startup::console;
+    if (id == 7) return &startup::data;
     if (id == 2) return &messaging;
     if (id == 3) return &commands::table;
     if (count == 64) unavailable.fetch_or(64);
@@ -326,7 +338,7 @@ void* query_interface(Word id) {
     return nullptr;
 }
 const Host host{
-    0x06040090, 0x040020d0, 0, 0,
+    startup::extender, 0x040020d0, 0, 0,
     [](void* descriptor) { return commands::add(descriptor, 0); },
     commands::set_base,
     query_interface, handle,
@@ -362,6 +374,11 @@ std::string failure(const char* stage) {
     reason += " tableRequests=" + std::to_string(commands::requests) +
         " unboundOpcode=" + std::to_string(commands::unbound);
     reason += std::string(" access=") + access_kind + " target=" + access_target;
+    reason += std::string(" preferredSection=") + reference_section +
+        " origin=" + fault_origin +
+        " consoleCalls=" + std::to_string(startup::console_calls) +
+        " dataCalls=" + std::to_string(startup::data_calls) +
+        " missingData=" + std::to_string(startup::missing_kind) + "/" + std::to_string(startup::missing_id);
     reason += " listener=" + std::to_string(core_listener != nullptr) +
         " delivered=" + std::to_string(delivered) + " unsupported=" + std::to_string(unavailable.load()) + " interfaces=";
     for (Word i = 0; i < count; ++i) reason += std::to_string(interfaces[i]) + ",";
@@ -370,7 +387,7 @@ std::string failure(const char* stage) {
 void query(const Frame& frame) {
     const auto stage = static_cast<Operation>(frame.header.operation);
     Reader reader{frame.payload}; const auto path = path_from_utf8(reader.text());
-    commands::read_core(reader); reader.finish();
+    commands::read_core(reader); startup::read_layout(reader); startup::input.read(reader); reader.finish();
     if (frame.header.id != 2 || state->module || !state->calls.empty())
         throw Fatal(ERROR_INVALID_STATE, "NVSE query requires a fresh child.");
     // Runtime directory is the child executable's own directory, including
@@ -390,6 +407,7 @@ void query(const Frame& frame) {
     }
     const auto module = LoadLibraryExW(path.c_str(), nullptr, flags);
     if (!module) throw Fatal(GetLastError(), "NVSE module import or entry failed.");
+    active_plugin = module;
     const auto entry = GetProcAddress(module, "NVSEPlugin_Query");
     const auto start = GetProcAddress(module, "NVSEPlugin_Load");
     if (!entry || !start)
@@ -429,10 +447,16 @@ void query(const Frame& frame) {
     core_listener = nullptr;
     commands::retire();
     if (!FreeLibrary(module)) throw Fatal(GetLastError(), "NVSE module retirement failed.");
+    active_plugin = nullptr;
     if (cookie && !RemoveDllDirectory(cookie)) throw Fatal(GetLastError(), "Dependency cleanup failed.");
+    if (!startup::input.pending.empty()) unavailable.fetch_or(1024);
     data.put(unavailable.load()); data.put(count);
     for (Word i = 0; i < count; ++i) data.put(interfaces[i]);
     data.put(commands::registered); data.put(commands::requests); data.put(commands::unbound);
+    data.put(startup::data_calls); data.put(startup::missing_kind); data.put(startup::missing_id);
+    data.put(startup::console_calls); data.put(static_cast<Word>(startup::output.size()));
+    for (const auto& line : startup::output) data.text(line);
+    startup::input.write(data);
     reply(frame, ERROR_SUCCESS, "", data);
 }
 }

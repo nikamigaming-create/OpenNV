@@ -1,7 +1,13 @@
 using OpenNV.Runtime.Compatibility.NativePlugins;
 
-if (args is ["--query-trusted-nvse" or "--initialize-trusted-nvse" or "--post-load-trusted-nvse", var companion, var plugin, var sha256])
+if (args is ["--query-trusted-nvse" or "--initialize-trusted-nvse" or "--post-load-trusted-nvse", var companion, var plugin, var sha256, .. var options])
 {
+    var reference = options switch
+    {
+        [] => null,
+        ["--reference-layout", var path] => path,
+        _ => throw new ArgumentException("Optional argument is --reference-layout <owned-x86-executable>."),
+    };
     var stage = args[0] switch
     {
         "--initialize-trusted-nvse" => NativePluginExecutionDomain.NvseStage.Load,
@@ -9,7 +15,7 @@ if (args is ["--query-trusted-nvse" or "--initialize-trusted-nvse" or "--post-lo
         _ => NativePluginExecutionDomain.NvseStage.Query,
     };
     NativePluginExecutionDomain.QueryResult query;
-    try { query = NativePluginExecutionDomain.QueryNvse(companion, plugin, sha256, stage); }
+    try { query = NativePluginExecutionDomain.QueryNvse(companion, plugin, sha256, stage, reference); }
     catch (NativePluginDomainFaultException error)
     {
         Console.Error.WriteLine($"OPENNV_NVSE_FAULT operation={error.Fault.Operation} code={error.Fault.NativeCode:X8} " +

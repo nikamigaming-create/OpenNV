@@ -18,14 +18,34 @@ internal static class NativeExecutionContracts
             var query = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture));
             Require(query is { Accepted: true, Format: 1, Name: "OpenNV query fixture", Version: 73, LoadAccepted: null, UnsupportedCalls: 0 } &&
                 query.MissingInterfaces.Length == 0, "NVSE query changed metadata or entered Load.");
-            var load = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.Load);
+            var input = new NvseInputState();
+            Require(input.Sample(42, true), "Physical key not admitted.");
+            var load = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.Load, companion, input);
             Require(load is { LoadAccepted: true, Subscribed: true, MessagesDelivered: 0, UnsupportedCalls: 0,
                 CommandsRegistered: 2, TableRequests: 8, UnboundOpcode: 0 } &&
-                load.MissingInterfaces.SequenceEqual(new uint[] { 1 }), "Load dispatched premature messages.");
-            var init = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad);
-            Require(init is { Accepted: true, LoadAccepted: true, Subscribed: true, MessagesDelivered: 2, UnsupportedCalls: 9,
+                load is { DataCalls: 4, MissingDataKind: 0, ConsoleCalls: 3 } &&
+                load.ConsoleOutput.SequenceEqual(new[] { "NVSE version: 6", "NVSE beta: 9" }) &&
+                load.MissingInterfaces.SequenceEqual(new uint[] { 6 }), "Incorrect startup services or premature messages.");
+            Require(!input.Sample(42, true) && input.Sample(256, false) && input.Sample(256, false) &&
+                !input.Sample(264, false) && input.Sample(265, false) && !input.Sample(265, false),
+                "Keyboard disable, mouse hold, script mask or wheel tap changed.");
+            var nextInput = new NvseInputState();
+            nextInput.Sample(42, true);
+            var init = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad, input: nextInput);
+            Require(init is { Accepted: true, LoadAccepted: true, Subscribed: true, MessagesDelivered: 2, UnsupportedCalls: 777,
+                DataCalls: 7, MissingDataKind: 2, MissingDataId: 11, ConsoleCalls: 5,
                 CommandsRegistered: 2, TableRequests: 15, UnboundOpcode: 0x1001 } &&
-                init.MissingInterfaces.SequenceEqual(new uint[] { 1, 7, 9 }), "NVSE message delivery or service order changed.");
+                init.MissingInterfaces.SequenceEqual(new uint[] { 6, 9 }), "NVSE message delivery or service order changed.");
+            var faultInput = new NvseInputState();
+            faultInput.Sample(42, true);
+            faultInput.Sample(43, true);
+            var layoutFault = Reject<NativePluginDomainFaultException>(() => NativePluginExecutionDomain.QueryNvse(
+                companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad, companion, faultInput));
+            Require(layoutFault.Owner.ChildExited && layoutFault.Fault.NativeCode == 0xC0000005 &&
+                layoutFault.Fault.Reason.Contains("access=read", StringComparison.Ordinal) &&
+                layoutFault.Fault.Reason.Contains("preferredSection=executable", StringComparison.Ordinal) &&
+                layoutFault.Fault.Reason.Contains("origin=other-image", StringComparison.Ordinal) &&
+                faultInput.Sample(42, true), $"Fault attribution, retirement or input isolation failed. {layoutFault.Fault.Reason}");
             try
             {
                 NativePluginExecutionDomain.QueryNvse(companion, fixture, new string('0', 64));
@@ -39,7 +59,7 @@ internal static class NativeExecutionContracts
                 throw new InvalidOperationException("A DLL without NVSE exports was admitted.");
             }
             catch (NativePluginDomainFaultException error) when (error.Fault.NativeCode == 127 && error.Owner.ChildExited) { }
-            Console.WriteLine("OPENNV_NVSE_QUERY_CONTRACT_PASS authored=true queryOnly=true messaging=true unavailableServicesReported=true");
+            Console.WriteLine("OPENNV_NVSE_QUERY_CONTRACT_PASS authored=true messaging=true console=true inputSnapshot=true layoutFault=true unavailableServicesReported=true");
             var previous = LoaderCallsCallbacksAndRetirement(companion, fixture);
             LoaderRefusals(companion, fixtureDirectory, fixture);
             using (var fresh = new NativePluginExecutionDomain(companion))

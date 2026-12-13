@@ -14,16 +14,38 @@ extern "C" bool __cdecl NVSEPlugin_Query(const opennv_nvse::Host* host, opennv_n
 }
 static const opennv_nvse::Host* fixture_host = nullptr;
 static unsigned received = 0;
+static bool report_layout_fault = false;
+static opennv_nvse::Console* console = nullptr;
+static opennv_nvse::Data* data = nullptr;
 static opennv_nvse::CommandTable* table = nullptr;
 static const opennv_nvse::Command* first_command = nullptr;
 static bool fixture_handler() { return true; }
 static void event(opennv_nvse::Message* message) {
+    if (report_layout_fault) {
+        // Simulate a read at this authored companion's preferred entry point.
+        // No actual access to the preferred address is attempted.
+        wchar_t path[MAX_PATH]{};
+        if (!GetModuleFileNameW(nullptr, path, MAX_PATH)) std::abort();
+        auto file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        IMAGE_DOS_HEADER dos{};
+        IMAGE_NT_HEADERS nt{};
+        DWORD bytes{};
+        if (file == INVALID_HANDLE_VALUE || !ReadFile(file, &dos, sizeof(dos), &bytes, nullptr) ||
+            bytes != sizeof(dos) || SetFilePointer(file, dos.e_lfanew, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
+            !ReadFile(file, &nt, sizeof(nt), &bytes, nullptr) || bytes != sizeof(nt)) std::abort();
+        CloseHandle(file);
+        const auto& image = nt.OptionalHeader;
+        const ULONG_PTR fields[]{0, image.ImageBase + image.AddressOfEntryPoint};
+        RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 2, fields);
+    }
     if (fixture_host->handle() != UINT32_MAX || std::strcmp(message->sender, "NVSE") || message->length || message->data ||
         message->type != (received == 0 ? 0U : 9U)) std::abort();
     const auto* parent = table->parent(first_command);
     if (!parent || parent->version != 73 || parent != table->by_plugin("OPENNV query fixture") ||
         parent != table->by_dll("opennv_domain_fixture.dll")) std::abort();
-    if (++received == 2 && (fixture_host->interface_by_id(7) || fixture_host->interface_by_id(9) ||
+    if (++received == 2 && (data->function(11) || data->singleton(2) || data->data(2) ||
+        console->run("GetNVSEBeta", message) || console->run_ex("unknown", nullptr, true) ||
+        fixture_host->interface_by_id(9) ||
         fixture_host->command(nullptr) || table->by_name("gEtDiStAnCe"))) std::abort();
 }
 extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
@@ -32,6 +54,22 @@ extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
     std::strrchr(path, '\\')[1] = '\0';
     if (std::strcmp(host->directory(), path) != 0) std::abort();
     fixture_host = host;
+    console = static_cast<opennv_nvse::Console*>(host->interface_by_id(1));
+    data = static_cast<opennv_nvse::Data*>(host->interface_by_id(7));
+    if (!console || !data || console->version != 3 || data->version != 4 ||
+        !console->run(" GetNVSEversion ", nullptr) || !console->run_ex("GetNVSERevision", nullptr, true) ||
+        !console->run_ex("GetNVSEBeta", nullptr, false)) return false;
+    auto* preload = static_cast<std::uint8_t*>(data->data(1));
+    if (!preload || *preload || preload != data->data(1)) return false;
+    struct InputView { void* methods; struct Key { bool raw, game, inserted, hold, tap, user, script; } keys[266]; };
+    auto* input = static_cast<InputView*>(data->singleton(1));
+    if (!input || input != data->singleton(1) || !input->methods ||
+        !input->keys[42].raw || !input->keys[42].game || input->keys[42].inserted) return false;
+    input->keys[42].user = true;
+    report_layout_fault = input->keys[43].raw;
+    input->keys[256].hold = true;
+    input->keys[265].tap = true;
+    input->keys[264].script = input->keys[264].hold = true;
     table = static_cast<opennv_nvse::CommandTable*>(host->interface_by_id(3));
     if (!table || table->version != 2) return false;
     host->opcode(0x2345);
@@ -49,7 +87,7 @@ extern "C" bool __cdecl NVSEPlugin_Load(const opennv_nvse::Host* host) {
     const auto* second = table->by_name("fixturetwo");
     if (!second || second->opcode != 0x2346 || table->return_type(second) || *second->alias) return false;
     auto* bus = static_cast<opennv_nvse::Messaging*>(host->interface_by_id(2));
-    return host->handle() == 1 && bus && bus->version == 4 && !host->interface_by_id(1) &&
+    return host->handle() == 1 && bus && bus->version == 4 && !host->interface_by_id(6) &&
         !bus->subscribe(1, "missing", event) && !bus->subscribe(2, "NVSE", event) &&
         !bus->dispatch(1, 0, nullptr, 0, nullptr) &&
         bus->subscribe(1, "NVSE", event) && bus->subscribe(1, "nvse", [](opennv_nvse::Message*) { std::abort(); });

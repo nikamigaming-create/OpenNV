@@ -21,6 +21,19 @@ struct Metadata {
     const char* name;
     Word version;
 };
+struct Console {
+    Word version;
+    bool (__cdecl* run)(const char*, void*);
+    bool (__cdecl* run_ex)(const char*, void*, bool);
+};
+struct Data {
+    Word version;
+    void* (__cdecl* singleton)(Word);
+    void* (__cdecl* function)(Word);
+    void* (__cdecl* data)(Word);
+    void (__cdecl* clear_script_cache)();
+};
+static_assert(sizeof(Console) == 12 && sizeof(Data) == 20);
 struct Command {
     const char* name;
     const char* alias;

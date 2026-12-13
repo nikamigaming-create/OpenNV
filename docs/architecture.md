@@ -32,14 +32,26 @@ sandbox. The separate --audit-owned-memory mode remains read-only.
 * --post-load-trusted-nvse also sends PostLoad and PostPostLoad in order
   to the registered NVSE listener after successful initialization.
 
-The host uses the [xNVSE plugin API](https://github.com/xNVSE/NVSE/blob/master/nvse/nvse/PluginAPI.h)
+Optional trailing arguments `--reference-layout <owned-x86-executable>`
+compare a fault target to the preferred section ranges read from disk.
+The executable is never started or mapped as code. Only the access type,
+memory state, section category and origin category appear in diagnostics.
+Range overlap alone cannot identify a function or establish the cause.
+
+The host uses the [xNVSE plugin API](https://github.com/xNVSE/NVSE/blob/6.4.9/nvse/nvse/PluginAPI.h)
 with version identifiers 6.4.9 and 1.4.0.525. It supplies its own runtime
 directory and single-plugin messaging v4. No other plugin is present to
 receive broadcasts. Command table v2 accepts plugin descriptors with explicit
 handlers during Load. The child owns stable descriptor copies and exposes
-their parent only after Load succeeds. IPC v2 carries C# script names and
-aliases for collision checks and unresolved opcode reporting. No native
-pointer crosses IPC. Built-in command handlers, the default parser, version
+their parent only after Load succeeds. IPC v3 carries C# script names and
+aliases for collision checks and unresolved opcode reporting, optional
+reference section ranges and a 266-key input snapshot. Data v4 supplies the
+startup save-preload count and the [input singleton](https://github.com/xNVSE/NVSE/blob/6.4.9/nvse/nvse/Hooks_DirectInput8Create.h).
+C# retains physical observations and processes returned hold, tap and disable
+flags in the diagnostic only. Buffered input, other data lookups and cache
+invalidation fail closed. Console v3 supports the three xNVSE version
+queries without a reference and honors output suppression. Other commands
+and reference-bound execution fail. Built-in command handlers, the default parser, version
 constraints and contiguous enumeration remain unsupported and fail the probe.
 Unavailable interfaces return null and remain in the
 ordered diagnostic even if the plugin accepts them. Unsupported calls,
