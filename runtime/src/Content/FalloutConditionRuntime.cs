@@ -114,7 +114,9 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 return Required(world, "region placement").IsInRegion(records.RuntimeFormKey(0x14), condition.FormArgument1,
                     regionPlayer, UnitsToMetres()) ? 1 : 0;
         }
-        var subject = scope.Resolve(condition.Declaration);
+        var subject = condition.Kind == Function.GetInCellParam ||
+            condition.Kind == Function.GetInWorldspace && condition.Argument2 != 0
+            ? condition.FormArgument2(records) : scope.Resolve(condition.Declaration);
         if (condition.Kind is not (Function.GetIsReference or Function.GetHeadingAngle) &&
             (condition.RunOn != 0 || Identity?.Invoke(subject) is null)) RequireReference(subject);
         return EvaluateSubject(condition, subject, scope);
@@ -198,8 +200,24 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 NoArguments(condition); return Sleeping is null && subject == records.RuntimeFormKey(0x14) ? NativeValue(subject, condition) :
                 PhysicalPhase((Sleeping ?? Required(world, "sleeping state").GetSleeping)(subject));
             case Function.GetTalkedToPC: NoArguments(condition); return (TalkedToPlayer ?? Required(world, "conversation history").GetTalkedToPlayer)(subject) ? 1 : 0;
+            case Function.GetInWorldspace:
+                {
+                    if (condition.IsNullFormArgument1(records)) return 0;
+                    var requested = Form(condition, "WRLD");
+                    FalloutFormKey? current;
+                    if (subject == records.RuntimeFormKey(0x14))
+                    {
+                        current = PlayerPlacement?.Invoke()?.Cell;
+                        if (current is null && world is not null) return NativeValue(subject, condition);
+                    }
+                    else current = world?.Placement(subject).Cell;
+                    current ??= Cell?.Invoke(subject, condition.Declaration)
+                        ?? throw new NotSupportedException("GetInWorldspace has no live cell owner.");
+                    return FalloutCellQueries.InWorldspace(records, current.Value, requested) ? 1 : 0;
+                }
+            case Function.GetInCellParam:
             case Function.GetInCell:
-                SecondUnused(condition);
+                if (condition.Kind == Function.GetInCell) SecondUnused(condition);
                 Form(condition, "CELL");
                 if (InCell is { } inCell) return inCell(subject, condition.FormArgument1) ? 1 : 0;
                 if (world is not null)

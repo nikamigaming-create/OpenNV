@@ -1140,6 +1140,11 @@ if (args is ["--heading-query-contracts"])
     HeadingQueryContracts.Run();
     return;
 }
+if (args is ["--owned-worldspace", var dataRoot, .. var stackNames])
+{
+    OwnedWorldspaceProbe.Run(dataRoot, stackNames);
+    return;
+}
 if (args is ["--cell-query-contracts"])
 {
     CellQueryContracts.Run();

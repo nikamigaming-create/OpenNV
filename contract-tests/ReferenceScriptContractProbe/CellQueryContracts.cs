@@ -16,7 +16,7 @@ internal static class CellQueryContracts
             byte[][] Scope(byte[] scriptHeader, string source) => [Field("SCHR", scriptHeader),
                 Field("SLSD", Local(1)), Field("SCVR", Text("inside")), Field("SLSD", Local(2)), Field("SCVR", Text("prefix")),
                 Field("SCRO", U32(0x80)), Field("SCRO", U32(0x91)), Field("SCRO", U32(0x14)), Field("SCRO", U32(0x85)),
-                Field("SCRO", U32(0x83)), Field("SCTX", Text(source))];
+                Field("SCRO", U32(0x83)), Field("SCRO", U32(0x86)), Field("SCTX", Text(source))];
             File.WriteAllBytes(Path.Combine(directory.FullName, "Cells.esm"), Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])), Record("NPC_", 7), Record("NPC_", 2),
                 Record("ACTI", 1, Field("SCRI", U32(0x50))),
@@ -26,7 +26,8 @@ internal static class CellQueryContracts
                 Record("SCPT", 0x51, Scope(questHeader, "float inside\nfloat prefix\nbegin GameMode\n" +
                     "set inside to (player).GetInCell (Region)\nset prefix to Other.GetInCell Region\nend")),
                 Cell(0x80, "Region"), Cell(0x81, "RegionHouse"), Cell(0x82, "Different"),
-                Cell(0x83, "REGIONExterior", false), Cell(0x84, "", false), Cell(0x85, "Unrelated"),
+                Record("WRLD", 0x86, Field("EDID", Text("Outside"))),
+                TypedGroup(1, 0x86, Cell(0x83, "REGIONExterior", false)), Cell(0x84, "", false), Cell(0x85, "Unrelated"),
                 Group(0x81, Record("REFR", 0x90, Field("NAME", U32(1)), Field("DATA", new byte[24])),
                     Record("ACHR", 0x91, Field("EDID", Text("Other")), Field("NAME", U32(2)), Field("DATA", new byte[24])))));
             File.WriteAllBytes(Path.Combine(directory.FullName, "Override.esp"), Join(
@@ -51,6 +52,8 @@ internal static class CellQueryContracts
             Expression("GetInCell Region", true);
             Expression("(GetSelf).GetInCell (Region)", true);
             Expression("player.GetInCell Region", true);
+            Expression("GetInCellParam Region Other", true);
+            Expression("Other.GetInWorldspace Outside", false);
             Expression("Other.GetInCell Unrelated", false);
             Expression("Other.GetInCell REGIONExterior", false);
             Require(world.IsInCell(other, region), "Interior prefix did not match a child cell.");
@@ -58,6 +61,7 @@ internal static class CellQueryContracts
             Require(world.IsInCell(other, region), "Cell query ignored the winning override EDID.");
             world.SetPlacement(other, new(Key(0x85), [0, 0, 0], [0, 0, 0]));
             Expression("Other.GetInCell Region", false);
+            Expression("GetInCellParam Region Other", false);
             foreach (var shared in new[] { false, true })
             {
                 var quests = new FalloutQuestState(records);
@@ -86,6 +90,15 @@ internal static class CellQueryContracts
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
             Require(cold.IsInCell(other, region), "Cold cell query lost a moved exterior placement.");
+            var conditions = new FalloutConditionRuntime(records, new(records), cold);
+            var check = new FalloutCondition(script, 0, 0, 310, 0x86, 0, 0, 0);
+            Require(conditions.Evaluate(check, new(other)) == 1 &&
+                conditions.Evaluate(check with { Argument2 = 0x91 }, new(caller)) == 1,
+                "Worldspace query lost moved placement or explicit target.");
+            Reject(() => conditions.Evaluate(check, new(player)));
+            Require(conditions.Evaluate(check with { Argument1 = 0 }, new(player)) == 0,
+                "Explicit null worldspace matched a cell.");
+            Reject(() => conditions.Evaluate(check with { Argument1 = 0x80 }, new(other)));
             world.SetPlacement(other, new(Key(0x84), [0, 0, 0], [0, 0, 0]));
             Require(!world.IsInCell(other, region), "Unnamed exterior invented an EDID match.");
             Reject(() => world.IsInCell(player, region));
@@ -114,6 +127,10 @@ internal static class CellQueryContracts
                 "Cold restoration lost exact script-axis placement.");
             Reject(() => world.SetPositionAxis(player, 2, 5));
             Reject(() => world.SetPositionAxis(other, 3, 5));
+            world.BindPlayerConditions(query => FalloutCellQueries.InWorldspace(records, playerCell, query.FormArgument1) ? 1 : 0);
+            Expression("player.GetInWorldspace Outside", false);
+            playerCell = Key(0x83);
+            Expression("player.GetInWorldspace Outside", true);
             Console.WriteLine("OPENNV_CELL_QUERY_PASS typedArguments=true implicitAndPostfix=true winningPrefix=true " +
                 "playerAndNpcIndependent=true sharedAndFallback=true liveCell=true namedExterior=true " +
                 "exteriorArgumentFalse=true unloadedAndCold=true missingOwnerRefused=true consumedPrefixRetained=true");
@@ -145,9 +162,10 @@ internal static class CellQueryContracts
         var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
     }
-    private static byte[] Group(uint cell, params byte[][] rows)
+    private static byte[] Group(uint cell, params byte[][] rows) => TypedGroup(6, cell, rows);
+    private static byte[] TypedGroup(uint type, uint cell, params byte[][] rows)
     {
         var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(type).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
     }
 }

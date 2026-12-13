@@ -81,6 +81,11 @@ internal sealed partial class FalloutConditionRuntime
             { ReadOnly = true },
             "getinsamecell" => Form(Function.GetInSameCell),
             "getincell" => Form(Function.GetInCell),
+            "getincellparam" => new([FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.Value],
+                arguments => Call(Function.GetInCellParam, FormValue(arguments[0]), scoped: false,
+                    secondForm: arguments[1].Value))
+            { ReadOnly = true },
+            "getinworldspace" => Form(Function.GetInWorldspace),
             "getinzone" => Form(Function.GetInZone),
             "getissex" => Sex(Function.GetIsSex, true),
             "getpcissex" => Sex(Function.GetPCIsSex, false),

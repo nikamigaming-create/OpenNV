@@ -76,7 +76,7 @@ internal sealed partial class FalloutReferenceWorld
         var owner = condition.Kind switch
         {
             Function.GetDead or Function.GetHealthPercentage => "authoritative vitals",
-            Function.GetInCell => "live cell",
+            Function.GetInCell or Function.GetInCellParam or Function.GetInWorldspace => "live cell",
             _ => "authoritative native process",
         };
         return (query ?? throw new NotSupportedException(
