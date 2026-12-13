@@ -65,6 +65,14 @@ internal static partial class NvseEventProbe
             scripts.InvokeFunction(Form(0x229), null, [], 0);
             events.Key(42, true, scripts.InvokeFunction);
             Require(Value(6) == 42, "Omitted-key removal did not remove the script's key registrations.");
+            events.Key(255, true, scripts.InvokeFunction);
+            events.Key(263, true, scripts.InvokeFunction);
+            events.Key(256, true, scripts.InvokeFunction);
+            events.Key(265, true, scripts.InvokeFunction);
+            Require(scripts.InvokeFunction(Form(0x269), player, [], 0) == 1, "NVSE input query or alias changed.");
+            events.EnterMainMenu();
+            Require(events.Input.Pressed(false, null) == 0 && events.Input.Pressed(true, null) == 0 &&
+                !events.IsKeyPressed(265), "Main menu retained prior input observations.");
 
             // Surviving callbacks contain identities, never delegates to the old
             // world. A fresh executor after load must mutate only restored state.
@@ -236,6 +244,11 @@ internal static partial class NvseEventProbe
         bytes = bytes.Concat(Script(0x227, "Returns", "begin Function {}\nSetFunctionValue 3\nSetFunctionValue 4\nend", []));
         bytes = bytes.Concat(Script(0x228, "ShortCircuit", "int n\nbegin Function {}\nn = 1 || call Fault\nn = 0 && call Fault\nSetFunctionValue (call Sum 3)\nend", ["n"]));
         bytes = bytes.Concat(Script(0x229, "RemoveKeys", "begin Function {}\nSetOnKeyDownEventHandler KeyDown 0\nend", []));
+        bytes = bytes.Concat(Script(0x269, "InputQueries", "begin Function {}\n" +
+            "if (IsKeyPressed 42) && (IsKeyPressed 45 2) && !(IsKeyPressed 42 4) && !(IsKeyDisabled 45)\n" +
+            "if (GetNumKeysPressed) == 2 && (gnkp 2) == 2 && (GetKeyPress 0) == 42 && (gkp 1 1) == 45 && (gkp 2) == -1\n" +
+            "if (GetNumMouseButtonsPressed) == 2 && (gnmbp) == 2 && (GetMouseButtonPress 0) == 256 && (gmbp 1) == 263 && (gmbp 2) == -1\n" +
+            "SetFunctionValue 1\nendif\nendif\nendif\nend", []));
         bytes = bytes.Concat(Script(0x233, "Fault", "begin Function {}\nProbeQuest.failed += 1\nMissingCommand\nProbeQuest.failed += 10\nend", []));
         bytes = bytes.Concat(Script(0x240, "ArrayCreate", "array_var items\nbegin Function {}\nitems = Ar_List PlayerRef \"authored\"\nSetFunctionValue items\nend", ["items"]));
         bytes = bytes.Concat(Script(0x241, "ArrayChange", "array_var items\nbegin Function {items}\nitems[1] = items[1] + \"/changed\"\nSetFunctionValue items\nend", ["items"]));

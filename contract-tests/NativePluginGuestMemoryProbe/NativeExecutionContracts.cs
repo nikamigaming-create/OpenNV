@@ -29,6 +29,10 @@ internal static class NativeExecutionContracts
             Require(!input.Sample(42, true) && input.Sample(256, false) && input.Sample(256, false) &&
                 !input.Sample(264, false) && input.Sample(265, false) && !input.Sample(265, false),
                 "Keyboard disable, mouse hold, script mask or wheel tap changed.");
+            Require(input.IsDisabled(42) && input.IsPressed(42, 2) && !input.IsPressed(42, 10) &&
+                input.IsPressed(256, 4) && input.IsPressed(256, 1) && !input.IsPressed(256, 2) &&
+                input.IsDisabled(264) && !input.IsPressed(264, 4) && input.Pressed(true, 0) == 256,
+                "Native key sources or mask modifiers changed.");
             var nextInput = new NvseInputState();
             nextInput.Sample(42, true);
             var init = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad, input: nextInput);

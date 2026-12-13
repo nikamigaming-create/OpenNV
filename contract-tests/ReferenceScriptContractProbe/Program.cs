@@ -1140,6 +1140,11 @@ if (args is ["--heading-query-contracts"])
     HeadingQueryContracts.Run();
     return;
 }
+if (args is ["--owned-mo2-input", var inputGameRoot, var inputProfile])
+{
+    OwnedWorldspaceProbe.CheckProfile(inputGameRoot, inputProfile, OwnedInputProbe.Check);
+    return;
+}
 if (args is ["--owned-mo2-worldspace", var gameRoot, var profileDirectory])
 {
     OwnedWorldspaceProbe.RunProfile(gameRoot, profileDirectory);

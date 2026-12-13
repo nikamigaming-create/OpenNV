@@ -1,3 +1,5 @@
+using OpenNV.Runtime.Compatibility.NativePlugins;
+
 namespace OpenNV.Runtime.Content;
 
 internal delegate double FalloutUserFunctionInvoker(FalloutFormKey script, FalloutFormKey? caller,
@@ -22,7 +24,7 @@ internal sealed class FalloutScriptEvents
     private readonly Dictionary<(FalloutFormKey Script, int Key, bool Down), Callback> _keys = [];
     private readonly Dictionary<FalloutFormKey, Callback> _render = [];
     private readonly List<Callback> _renderOrder = [];
-    private readonly HashSet<int> _pressed = [];
+    internal NvseInputState Input { get; } = new();
     private bool _loaded;
     private bool _rendering;
     internal FalloutScriptHitHandlers Hits { get; } = new();
@@ -58,7 +60,7 @@ internal sealed class FalloutScriptEvents
     {
         foreach (var key in _mainLoop.Where(pair => (pair.Value.Modes & 8) != 0).Select(pair => pair.Key).ToArray())
             _mainLoop.Remove(key);
-        _pressed.Clear();
+        Input.ClearObservations();
     }
 
     internal void SetMainLoop(FalloutFormKey script, FalloutFormKey caller, bool register, int delay = 1, int modes = 3)
@@ -83,12 +85,12 @@ internal sealed class FalloutScriptEvents
         _keys[(script, key.Value, down)] = new(script, player, 1, 3);
     }
 
-    internal bool IsKeyPressed(int key) { ValidateKey(key); return _pressed.Contains(key); }
+    internal bool IsKeyPressed(int key) { ValidateKey(key); return Input.IsPressed((uint)key); }
 
     internal void ObserveSavePausedKey(int key, bool down)
     {
         ValidateKey(key);
-        if (down) _pressed.Add(key); else _pressed.Remove(key);
+        Input.Sample(key, down);
     }
 
     internal void SetRender(FalloutFormKey script, bool register, int flags = 0, int phaseFlags = 0)
@@ -129,7 +131,9 @@ internal sealed class FalloutScriptEvents
     internal void Key(int key, bool down, FalloutUserFunctionInvoker invoke)
     {
         ValidateKey(key);
-        if (!(down ? _pressed.Add(key) : _pressed.Remove(key))) return;
+        var previous = Input.IsPressed((uint)key);
+        down = Input.Sample(key, down);
+        if (previous == down) return;
         // Snapshot admission prevents handlers added by this event from being
         // invoked recursively. Removal still takes effect before a later call.
         foreach (var pair in _keys.Where(pair => pair.Key.Key == key && pair.Key.Down == down).ToArray())

@@ -81,6 +81,16 @@ all three phases independently. See [architecture.md](architecture.md).
 Gameplay native extensions remain disabled. Engine objects, rendering and
 physical headset operation remain unverified. Keep all games in scope.
 
+Windows is the current target. The gameplay script event owner and isolated
+plugin diagnostic use separate instances of the C# keyboard and mouse state.
+ReferenceScriptContractProbe --owned-mo2-input evaluated 505 literal queries
+(including 11 enumeration queries) across a scan of 45 winning scripts in
+the TTWVR profile. The scan selected unquoted source lines and left 50 of
+555 candidate sites unresolved. This tests expression evaluation on press
+and release. It does not execute entire scripts, drive hardware or transport
+live input to the DLL. Native input mutation from gameplay plugins remains
+unbound.
+
 Start-OpenNV leaves the interactive launcher's content selection to the
 enabled stack unless explicitly overridden. Direct launch retains its
 vanilla default. ReferenceScriptContractProbe --owned-mo2-worldspace takes

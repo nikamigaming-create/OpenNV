@@ -48,7 +48,11 @@ aliases for collision checks and unresolved opcode reporting, optional
 reference section ranges and a 266-key input snapshot. Data v4 supplies the
 startup save-preload count and the [input singleton](https://github.com/xNVSE/NVSE/blob/6.4.9/nvse/nvse/Hooks_DirectInput8Create.h).
 C# retains physical observations and processes returned hold, tap and disable
-flags in the diagnostic only. Buffered input, other data lookups and cache
+flags in the diagnostic only. A separate instance in FalloutScriptEvents
+owns the gameplay key state. Script queries select game, raw or inserted
+observations and can exclude disabled keys. Enumeration orders keys by
+scan code and excludes unbound code 255 and wheel directions. No diagnostic
+plugin can supply player input. Buffered input, other data lookups and cache
 invalidation fail closed. Console v3 supports the three xNVSE version
 queries without a reference and honors output suppression. Other commands
 and reference-bound execution fail. Built-in command handlers, the default parser, version
