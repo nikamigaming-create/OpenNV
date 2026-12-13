@@ -95,6 +95,7 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         _ => throw new NotSupportedException("Owned executable declarations require a Fallout 3/New Vegas source."),
     });
     internal IReadOnlyList<string> ContentRoots => _layers.Roots;
+    internal FalloutContentLayers LooseFiles => _layers;
     internal IReadOnlyList<FalloutInstallationSetting> Settings { get; }
     internal string? LocalIniDirectory { get; private init; }
     internal Task ArchiveWarmup { get; }

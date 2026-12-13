@@ -23,6 +23,17 @@ directory to Godot as `--mo2-profile`. The profile owns the entire active
 order. Enabled mod folders override base Data from low to high priority,
 with overwrite last. LocalSettings selects the profile's Fallout.ini for
 archive ordering and its own INI layers for settings and control bindings.
+
+For New Vegas with a winning jip_nvse.dll, the index worker runs the
+[JIP game-start event](https://geckwiki.com/index.php?title=JIP_LN_NVSE_Script_Runner_Introduction)
+once per content source before constructing runtime consumers. C# reads
+winning loose gr_*.txt files in case-insensitive path order. This ordering
+and DLL presence as a capability signal are implementation assumptions.
+The runner supports numeric INI commands and, with JohnnyGuitar selected,
+[custom statistic initialization](https://geckwiki.com/index.php?title=InitExtraMiscStat).
+Unsupported startup statements stop loading with a diagnostic. Custom stats
+start at zero. Their later modification, persistence and Pip-Boy display
+and other Script Runner events remain open. This path executes no DLLs.
 Missing masters or order changes reject the candidate before publication.
 The default save path includes a hash of the normalized profile path.
 An explicit save path still belongs to the caller. DLL loading stays off.

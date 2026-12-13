@@ -1145,6 +1145,35 @@ if (args is ["--input-control-contracts"])
     InputControlContracts.Run();
     return;
 }
+if (args is ["--owned-mo2-startup", var startupGame, var startupProfile, .. var expectations])
+{
+    OwnedWorldspaceProbe.CheckProfile(startupGame, startupProfile, (records, source) =>
+    {
+        var installation = FalloutInstallationSettings.Read(source);
+        var result = FalloutStartupScripts.Start(records);
+        Console.WriteLine($"OPENNV_STARTUP files={result.Files} writes={result.Writes} missing={result.MissingSettings} stats={result.ExtraMiscStats.Count}");
+        if (result.Files == 0 || result.MissingSettings != 0 || expectations.Length == 0)
+            throw new InvalidDataException("Startup audit requires scripts, resolved settings and independent expectations.");
+        foreach (var expected in expectations)
+        {
+            var pair = expected.Split('=', 2);
+            var number = float.Parse(pair[1], System.Globalization.CultureInfo.InvariantCulture);
+            var parts = pair[0].Split(':', 2);
+            if (records.IniSettings.Written(pair[0]) is not { } write || write.Number != number ||
+                records.IniSettings.Read(pair[0]) != number ||
+                (write.Declaration.Kind == 'b' ? installation.Boolean(parts[1], parts[0]) != (number != 0)
+                                              : installation.Number(pair[0]) != number))
+                throw new InvalidDataException($"Startup setting diverged: {pair[0]}.");
+        }
+        using var reopened = FalloutPluginStack.Load(source.PluginSources);
+        var setting = expectations[0].Split('=', 2)[0];
+        if (!records.IniSettings.Set(setting, 0) || !ReferenceEquals(result, FalloutStartupScripts.Start(reopened)) ||
+            reopened.IniSettings.Read(setting) != 0)
+            throw new InvalidDataException("Reopening a stack lost runtime changes or replayed startup.");
+        Console.WriteLine($"OPENNV_STARTUP_PASS verified={expectations.Length} reopened=true campaign=false");
+    });
+    return;
+}
 if (args is ["--owned-mo2-input", var inputGameRoot, var inputProfile])
 {
     OwnedWorldspaceProbe.CheckProfile(inputGameRoot, inputProfile, OwnedInputProbe.Check);

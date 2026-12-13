@@ -57,6 +57,8 @@ internal static partial class FalloutExecutableStringTable
         private readonly Dictionary<uint, FalloutIniCollection?> _constructors = [];
         private readonly Dictionary<(uint Target, uint Slot), FalloutIniCollection> _factories = [];
         private readonly Dictionary<(FalloutIniCollection, string), FalloutIniDeclaration> _declarations = [];
+        private readonly Dictionary<uint, uint> _floatDefaults = [];
+        private readonly List<(int Initializer, uint Source)> _derivedFloats = [];
 
         internal IReadOnlyList<FalloutIniDeclaration> Read()
         {
@@ -65,7 +67,11 @@ internal static partial class FalloutExecutableStringTable
                 var row = code.AsSpan(at);
                 if (row.Length >= 20 && row[..3].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec }))
                 {
-                    if (row.Length >= 23 && row[3] == 0x68 && row[8] == 0x68 && row[13] == 0xb9 && row[18] == 0xe8)
+                    if (row.Length >= 34 && row[3] == 0xb9 && row[8] == 0xe8 &&
+                        row.Slice(13, 7).SequenceEqual(new byte[] { 0x51, 0xd9, 0, 0xd9, 0x1c, 0x24, 0x68 }) &&
+                        row[24] == 0xb9 && row[29] == 0xe8 && literal(U32(row, 20)) is ['f', ..] && writable(U32(row, 25), 12))
+                        _derivedFloats.Add((at, U32(row, 4)));
+                    else if (row.Length >= 23 && row[3] == 0x68 && row[8] == 0x68 && row[13] == 0xb9 && row[18] == 0xe8)
                         Constructor(at, 9, 14, 18, U32(row, 4));
                     else if (row[3] == 0x6a && row[5] == 0x68 && row[10] == 0xb9 && row[15] == 0xe8)
                         Constructor(at, 6, 11, 15, unchecked((uint)(sbyte)row[4]));
@@ -85,6 +91,20 @@ internal static partial class FalloutExecutableStringTable
                 if (row[..2].SequenceEqual(new byte[] { 0xc7, 0x05 }) && row.Slice(10, 2).SequenceEqual(new byte[] { 0xc7, 0x05 }) &&
                     U32(row, 12) == (ulong)U32(row, 2) + 8) Inline(at);
             }
+            foreach (var (initializer, source) in _derivedFloats)
+            {
+                // This constructor takes its initial float from another
+                // descriptor. Follow the non-null receiver through the getter
+                // and validate the returned payload slot before inheriting it.
+                if (!_floatDefaults.TryGetValue(source, out var payload)) throw Unbound("float source descriptor");
+                var getter = Body(Target(initializer + 8), 96);
+                if (getter.Length != 54 ||
+                    !getter[..15].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec, 0x83, 0xec, 12, 0x89, 0x4d, 0xf8, 0x83, 0x7d, 0xf8, 0, 0x74, 11 }) ||
+                    !getter.Slice(15, 11).SequenceEqual(new byte[] { 0x8b, 0x45, 0xf8, 0x83, 0xc0, 4, 0x89, 0x45, 0xf4, 0xeb, 15 }) ||
+                    !getter[41..].SequenceEqual(new byte[] { 0x8b, 0x4d, 0xf4, 0x89, 0x4d, 0xfc, 0x8b, 0x45, 0xfc, 0x8b, 0xe5, 0x5d, 0xc3 }))
+                    throw Unbound("float descriptor getter");
+                Constructor(initializer, 20, 25, 29, payload);
+            }
             if (!_declarations.Keys.Any(key => key.Item1 == FalloutIniCollection.Main) ||
                 !_declarations.Keys.Any(key => key.Item1 == FalloutIniCollection.Prefs))
                 throw new NotSupportedException("Owned executable INI collections have no complete admitted association owner.");
@@ -101,7 +121,7 @@ internal static partial class FalloutExecutableStringTable
                 family = ConstructorFamily(target);
                 _constructors.Add(target, family);
             }
-            if (family is { } collection) Add(name, collection, payload);
+            if (family is { } collection) Add(name, collection, payload, U32(row, receiverAt));
         }
 
         private FalloutIniCollection? ConstructorFamily(uint target)
@@ -178,7 +198,7 @@ internal static partial class FalloutExecutableStringTable
             else throw Unbound("inline collection singleton");
             if (Factory(Target(at + derivedAt + 10), slot) != family) throw Unbound("inline collection identity");
             Register(row[registerAt..], null, receiver, resultRegister);
-            Add(name, family.Value, payload);
+            Add(name, family.Value, payload, receiver);
         }
 
         private uint InlinePayload(int initializer, ReadOnlySpan<byte> body, uint slot, string name)
@@ -312,8 +332,10 @@ internal static partial class FalloutExecutableStringTable
             }
             throw Unbound("collection RTTI string extent");
         }
-        private void Add(string name, FalloutIniCollection collection, uint payload)
+        private void Add(string name, FalloutIniCollection collection, uint payload, uint descriptor)
         {
+            if (name.StartsWith('f') && !_floatDefaults.TryAdd(descriptor, payload))
+                throw Unbound("duplicate float descriptor");
             var declaration = new FalloutIniDeclaration(name, collection, payload);
             if (declaration.NumericDefault is { } number && !double.IsFinite(number) || declaration.Kind == 'b' && payload > 1)
                 throw new InvalidDataException($"Owned INI setting has an invalid canonical payload: {name}.");

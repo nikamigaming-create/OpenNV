@@ -26,6 +26,30 @@ internal sealed record FalloutIniValue(FalloutIniDeclaration Declaration, double
 
 internal sealed partial class FalloutNumericIniSettings
 {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, FalloutIniValue> _writes =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    internal FalloutIniValue? Written(string name) => _writes.GetValueOrDefault(name);
+    internal bool IncludeRenderer { get; init; }
+
+    internal bool Set(string name, double input)
+    {
+        var found = Resolve(name);
+        if (found?.Number is null) return false;
+        var value = (float)input;
+        if (!float.IsFinite(value)) throw new InvalidDataException($"Non-finite INI setting write: {name}.");
+        double converted = found.Declaration.Kind switch
+        {
+            'b' => value == 0 ? 0d : 1d,
+            'i' => (double)checked((int)value),
+            'u' => (double)checked((uint)value),
+            'f' => value,
+            _ => throw new InvalidDataException($"Unsupported numeric INI type: {name}."),
+        };
+        _writes[found.Declaration.Name] = found with { Number = converted, Origin = "SetNumericINISetting" };
+        return true;
+    }
+
     private readonly IReadOnlyDictionary<FalloutIniCollection, IReadOnlyDictionary<string, FalloutIniValue>> _collections;
     internal string Source { get; }
     internal IReadOnlyList<FalloutIniLayer> Layers { get; }
@@ -73,8 +97,11 @@ internal sealed partial class FalloutNumericIniSettings
         return Resolve(name)?.Number ?? -1;
     }
 
-    internal FalloutIniValue? Find(FalloutIniCollection collection, string name) => _collections[collection].GetValueOrDefault(name);
-    internal IReadOnlyList<FalloutIniValue> Declarations => _collections.Values.SelectMany(collection => collection.Values).ToArray();
+    internal FalloutIniValue? Find(FalloutIniCollection collection, string name) =>
+        Written(name) is { } write && write.Declaration.Collection == collection
+            ? write : _collections[collection].GetValueOrDefault(name);
+    internal IReadOnlyList<FalloutIniValue> Declarations => _collections.SelectMany(pair =>
+        pair.Value.Keys.Select(name => Find(pair.Key, name)!)).ToArray();
 
     private static double? Parse(FalloutIniDeclaration declaration, string text)
     {

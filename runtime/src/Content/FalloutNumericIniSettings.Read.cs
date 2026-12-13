@@ -30,6 +30,6 @@ internal sealed partial class FalloutNumericIniSettings
         throw new NotSupportedException($"Owned numeric INI setting is unbound: {name}.");
 
     private FalloutIniValue? Resolve(string name) =>
-        _collections[FalloutIniCollection.Prefs].GetValueOrDefault(name) ??
-        _collections[FalloutIniCollection.Main].GetValueOrDefault(name);
+        Find(FalloutIniCollection.Prefs, name) ?? Find(FalloutIniCollection.Main, name) ??
+        (IncludeRenderer ? Find(FalloutIniCollection.Renderer, name) : null);
 }
