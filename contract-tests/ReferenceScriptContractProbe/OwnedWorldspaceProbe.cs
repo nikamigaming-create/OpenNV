@@ -10,35 +10,16 @@ internal static class OwnedWorldspaceProbe
     }
 
     internal static void RunProfile(string gameRoot, string profileDirectory)
-        => CheckProfile(gameRoot, profileDirectory, Check);
+        => CheckProfile(gameRoot, profileDirectory, (records, _) => Check(records));
 
-    internal static void CheckProfile(string gameRoot, string profileDirectory, Action<FalloutPluginStack> audit)
+    internal static void CheckProfile(string gameRoot, string profileDirectory, Action<FalloutPluginStack, RuntimeLiveContentSource> audit)
     {
-        var profile = new DirectoryInfo(profileDirectory);
-        if (profile.Parent?.Name != "profiles" || profile.Parent.Parent is not { } instance)
-            throw new InvalidDataException("Expected a portable Mod Organizer profiles directory.");
-        string[] Rows(string name) => File.ReadLines(Path.Combine(profile.FullName, name))
-            .Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith('#')).ToArray();
-        static string Leaf(string name) => name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0
-            ? name : throw new InvalidDataException("Profile entry must be a single file or directory name.");
-        var mods = Rows("modlist.txt");
-        if (mods.Any(row => row[0] is not ('+' or '-')))
-            throw new InvalidDataException("Unsupported mod list entry.");
-        var roots = mods.Where(row => row[0] == '+').Reverse()
-            .Select(row => Path.Combine(instance.FullName, "mods", Leaf(row[1..])))
-            .Append(Path.Combine(instance.FullName, "overwrite")).ToArray();
-        var plugins = Rows("plugins.txt").Select(Leaf).ToArray();
-        var active = plugins.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (plugins.Length == 0 || active.Count != plugins.Length ||
-            !Rows("loadorder.txt").Where(active.Contains).SequenceEqual(plugins, StringComparer.OrdinalIgnoreCase))
-            throw new InvalidDataException("Profile activation and load order disagree.");
-        using var source = RuntimeLiveContentSource.Open(gameRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
-            roots, plugins, includeImplicitPlugins: false);
-        if (!source.PluginSources.Select(plugin => plugin.Name).SequenceEqual(plugins, StringComparer.OrdinalIgnoreCase))
-            throw new InvalidDataException("Runtime changed the profile's plugin order.");
+        var profile = FalloutMo2Profile.Read(profileDirectory);
+        using var source = profile.Open(gameRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
         using var records = FalloutPluginStack.Load(source.PluginSources);
-        Console.WriteLine($"OPENNV_PROFILE_INPUT mods={roots.Length - 1} plugins={plugins.Length} nativeExecution=false");
-        audit(records);
+        Console.WriteLine($"OPENNV_PROFILE_INPUT mods={profile.Roots.Length - 1} plugins={source.PluginSources.Count} " +
+            $"archives={source.ArchivePaths.Count} localSettings={source.LocalIniDirectory is not null} nativeExecution=false");
+        audit(records, source);
     }
 
     private static void Check(FalloutPluginStack records)

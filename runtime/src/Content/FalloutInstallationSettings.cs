@@ -39,9 +39,12 @@ internal sealed class FalloutInstallationSettings
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var user = Path.Combine(documents, "My Games", gameFolder);
         settings._renderer = new(() => FalloutRendererConfiguration.Read(File.ReadAllText(Path.Combine(user, "RendererInfo.txt"))));
-        settings.Add(Path.Combine(user, "Fallout.ini"), false, FalloutIniCollection.Main);
-        settings.Add(Path.Combine(user, "FalloutPrefs.ini"), false, FalloutIniCollection.Prefs, FalloutIniCollection.Renderer);
-        settings.Add(Path.Combine(user, "FalloutCustom.ini"), false, FalloutIniCollection.Main);
+        var ini = source.LocalIniDirectory ?? user;
+        settings.Add(Path.Combine(ini, "Fallout.ini"), source.LocalIniDirectory is not null, FalloutIniCollection.Main);
+        settings.Add(Path.Combine(ini, "FalloutPrefs.ini"), source.LocalIniDirectory is not null, FalloutIniCollection.Prefs, FalloutIniCollection.Renderer);
+        settings.Add(Path.Combine(ini, "FalloutCustom.ini"), false, FalloutIniCollection.Main);
+        if (source.LocalIniDirectory is not null)
+            settings.Add(Path.Combine(ini, "initweaks.ini"), false, FalloutIniCollection.Main, FalloutIniCollection.Prefs);
         settings.Apply(source.Settings);
         return settings;
     }

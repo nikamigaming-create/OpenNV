@@ -21,12 +21,16 @@ internal sealed class FalloutScriptStorage
 
     internal static FalloutScriptStorage Open(RuntimeLiveContentSource source, string overlayRoot)
     {
-        return new(new FalloutScriptIniStore(source, overlayRoot), controls: new(
+        return new(new FalloutScriptIniStore(source, overlayRoot),
+            controls: ReadControls(source, Path.Combine(overlayRoot, "input-controls.json")));
+    }
+
+    internal static FalloutInputControls ReadControls(RuntimeLiveContentSource source, string? path = null) =>
+        new(
             name => FalloutInstallationSettings.Read(source) is var settings && settings.Contains("Controls", name)
                 ? settings.Require("Controls", name) : null,
-            Path.Combine(overlayRoot, "input-controls.json"), source.Game == RuntimeLiveContentSource.FalloutNewVegasGame,
-            name => { var value = FalloutInstallationSettings.Read(source).ControlDefault(name); return new(value.Keyboard, value.Mouse); }));
-    }
+            path, source.Game == RuntimeLiveContentSource.FalloutNewVegasGame,
+            name => { var value = FalloutInstallationSettings.Read(source).ControlDefault(name); return new(value.Keyboard, value.Mouse); });
 }
 
 internal enum FalloutAuxiliaryValueKind

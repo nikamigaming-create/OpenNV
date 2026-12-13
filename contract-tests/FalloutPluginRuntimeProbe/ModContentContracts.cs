@@ -25,6 +25,7 @@ internal static class ModContentContracts
             WriteArchive(Path.Combine(mod, "Inactive.bsa"), "inactive archive must stay out");
             var ini = Path.Combine(game, "Archives.ini");
             File.WriteAllText(ini, "[Archive]\nsArchiveList=Base.bsa\n");
+            PortableProfile(root, game, ini);
             using (var source = Open([mod]))
             {
                 Require(source.PluginSources.Select(value => value.Name).SequenceEqual(
@@ -69,6 +70,54 @@ internal static class ModContentContracts
                 RuntimeLiveContentSource.FalloutNewVegasGame, additional, ["Selected.esp"], ini);
         }
         finally { Directory.Delete(root, recursive: true); }
+    }
+
+    private static void PortableProfile(string root, string game, string ini)
+    {
+        var profile = Path.Combine(root, "profiles", "Test Profile");
+        var low = Path.Combine(root, "mods", "First");
+        var high = Path.Combine(root, "mods", "Last");
+        var overwrite = Path.Combine(root, "overwrite");
+        Directory.CreateDirectory(profile);
+        foreach (var directory in new[] { low, high, overwrite }) Directory.CreateDirectory(Path.Combine(directory, "Textures"));
+        File.Copy(ini, Path.Combine(game, "Fallout_default.ini"));
+        File.Copy(ini, Path.Combine(profile, "Fallout.ini"));
+        File.WriteAllText(Path.Combine(profile, "settings.ini"), "[General]\nLocalSettings=true\n");
+        File.WriteAllText(Path.Combine(profile, "FalloutPrefs.ini"), "[Controls]\nForward=0011FF13\n");
+        File.WriteAllText(Path.Combine(profile, "FalloutCustom.ini"), "[Controls]\nForward=001FFF13\n");
+        File.WriteAllText(Path.Combine(profile, "modlist.txt"), "# High priority first\n+Last\n-Disabled\n+First\n");
+        var active = Path.Combine(profile, "plugins.txt");
+        var order = Path.Combine(profile, "loadorder.txt");
+        File.WriteAllText(active, "FalloutNV.esm\nAdditional.esp\n");
+        File.WriteAllText(order, "FalloutNV.esm\nInactive.esp\nAdditional.esp\n");
+        ModInstallationContracts.WritePlugin(low, "Additional.esp", "FalloutNV.esm");
+        File.WriteAllText(Path.Combine(low, "Textures", "shared.dds"), "low");
+        File.WriteAllText(Path.Combine(high, "Textures", "shared.dds"), "high");
+        var selection = FalloutMo2Profile.Read(profile);
+        const string campaign = RuntimeLiveContentSource.FalloutNewVegasGame;
+        using (var source = selection.Open(game, campaign))
+        {
+            Read(source, "high", "Last");
+            Require(source.PluginSources.Count == 2 && FalloutInstallationSettings.Read(source).Require("Controls", "Forward") == "001FFF13",
+                "Profile activated an implicit DLC or lost local preferences.");
+        }
+        File.WriteAllText(Path.Combine(overwrite, "Textures", "shared.dds"), "winner");
+        try
+        {
+            RuntimeLiveContentSource.ConfigureProfile(game, campaign, selection);
+            var selected = RuntimeLiveContentSource.Current!;
+            Read(selected, "winner", "overwrite");
+            File.WriteAllText(active, "Additional.esp\n");
+            Reject(() => RuntimeLiveContentSource.ConfigureProfile(game, campaign, FalloutMo2Profile.Read(profile)));
+            Require(ReferenceEquals(selected, RuntimeLiveContentSource.Current), "Rejected profile retired the active source.");
+            File.WriteAllText(active, "FalloutNV.esm\nAdditional.esp\n");
+            File.WriteAllText(order, "Additional.esp\nFalloutNV.esm\n");
+            Reject(() => FalloutMo2Profile.Read(profile));
+            File.WriteAllText(Path.Combine(profile, "modlist.txt"), "+../outside\n");
+            Reject(() => FalloutMo2Profile.Read(profile));
+        }
+        finally { RuntimeLiveContentSource.Clear(); }
+        Console.WriteLine("OPENNV_PORTABLE_PROFILE_PASS order=true overwrite=true settings=true missingMasterRefused=true");
     }
 
     private static void Read(RuntimeLiveContentSource source, string expected, string origin)

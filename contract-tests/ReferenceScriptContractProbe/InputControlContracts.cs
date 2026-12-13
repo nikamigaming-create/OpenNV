@@ -59,14 +59,18 @@ internal static class InputControlContracts
                     Field("SCRI", BitConverter.GetBytes(0x11u))),
                 Record("SCPT", 0x11, Field("SCHR", header), Local(1, "seen"), Local(2, "once"),
                     Field("SCTX", Text("short seen\nshort once\nbegin GameMode\nif once == 0\nSetControl 16 45\n" +
-                        "SetAltControl 4 258\nset seen to GetControl 16 + GetAltControl 4\nset once to 1\nendif\nend"))));
+                        "SetAltControl 4 258\nset seen to GetControl 16 + GetAltControl 4\n" +
+                        "if (IsControlPressed 16 2) && (IsKeyPressed (GetControl 16)) && (IsControlPressed 4) && (GetNumKeysPressed == 1)\n" +
+                        "set once to 1\nendif\nendif\nend"))));
             var path = Path.Combine(directory, "Controls.esm"); File.WriteAllBytes(path, bytes);
             using var records = FalloutPluginStack.Load(directory, ["Controls.esm"]);
             using var world = new FalloutReferenceWorld(records, controls: controls);
             var quests = new FalloutQuestState(records);
+            var events = new FalloutScriptEvents();
+            void KeyEdge(int key, bool down) => events.Key(key, down, (_, _, _, _) => throw new InvalidOperationException());
             FalloutFormKey Key(uint id) => new("Controls.esm", id);
             var executor = new FalloutReferenceScripts(records, world, quests,
-                new((_, _) => false, _ => throw new InvalidOperationException("Input commands invented presentation effects.")));
+                new((_, _) => false, _ => throw new InvalidOperationException("Input commands invented presentation effects."), Events: events));
             var script = records.GetEffective(Key(0x11)); var quest = records.GetEffective(Key(0x10));
             void Run(string body) => executor.ExecuteProgram(quest, script,
                 FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
@@ -75,12 +79,22 @@ internal static class InputControlContracts
                 "Reference control commands or optional device arguments used a private copy.");
             Reject(() => Run("SetControl 16.5 18"));
             Reject(() => Run("SetControl 16 18 2"));
+            KeyEdge(44, true);
+            KeyEdge(256, true);
+            Run("set seen to (IsControlPressed 16) + (IsControlPressed 4 2) + (IsControlPressed 4 4) + (IsControlPressed 28)");
+            Require(quests.Variable(Key(0x10), 1) == 2, "Profile key and mouse input sources were not independent.");
+            Run("SetControl 16 45\nset seen to IsControlPressed 16");
+            Require(quests.Variable(Key(0x10), 1) == 0, "Remapping retained the previous pressed control.");
+            KeyEdge(44, false);
+            KeyEdge(256, false);
+            KeyEdge(45, true);
+            KeyEdge(258, true);
             var storage = new FalloutScriptStorage(new FalloutScriptIniStore(_ => null, directory), controls: controls);
             var fallback = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(),
-                defaultProcessingDelay: .01f, storage: storage);
+                defaultProcessingDelay: .01f, storage: storage, events: events);
             fallback.Advance(1);
             Require(fallback.Capture().Instances.Single().Error is null && quests.Variable(Key(0x10), 1) == 47 &&
-                controls.Get(16) == 45 && controls.Get(4, 1) == 258,
+                quests.Variable(Key(0x10), 2) == 1 && controls.Get(16) == 45 && controls.Get(4, 1) == 258,
                 "Fallback quest controls lost the shared owner, mouse byte query or authored remap.");
             controls.Flush();
             var cold = new FalloutInputControls(_ => throw new InvalidOperationException("Cold profile reread source defaults."), profile);
