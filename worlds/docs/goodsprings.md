@@ -9,7 +9,7 @@
 
 The Gate to Long 15 and Canyon Wreckage have Lonesome Road records. Keep the new loop independent of those routes. A road end cap is a mesh piece. Its presence alone tells us little about where the player can actually drive.
 
-## First GECK session
+## Editor review checklist
 
 1. Use a dedicated MO2 authoring/test profile and the New Vegas GECK. Confirm the loaded TTW/YUPTTW winners in xEdit. Inspect both candidate sites with collision and markers visible. Write down the final marker XYZ and heading and the neighboring cells affected.
 2. Start a development plugin with a unique editor ID prefix such as FCWastes. Create the new exterior worldspace and its own climate. Shape a deliberately plain road loop wide enough to pass a parked truck. Give each gateway a clear, level receiving lane beyond its trigger.
@@ -38,8 +38,12 @@ The verified play profile lists TaleOfTwoWastelands.esm, YUPTTW.esm and UmDrivin
 | --- | --- |
 | Find candidate references in installed DLC and TTW records | Survey complete for both candidate cells |
 | Inspect terrain and DLC/TTW conflicts in GECK and xEdit | Pending |
-| Two-way car and companion transfer, both gates, save/reload | Pending |
+| Prototype West Pass crossing | Same Roadster, passenger and seven units of scrap arrived in Sandy Valley |
+| Paved build | Record check passed for 184 terrain cells, 160 trunk road pieces, four door pairs and both interior navmeshes |
+| Paved vehicle loop and cold reload | Passed with manual registration of the gate callback. The original Roadster `FF002DD3` and passenger `FF002DD6` arrived through West Pass, survived reload and returned through Jean with seven units of scrap. |
+| Automatic gate registration | Open. The private runner called the native gate registration after each load for the filmed test. |
+| Cistern Wells Vault Intake and Sandy Valley Motor Court | Both door pairs opened into the expected interior and returned the player to Sandy Valley. |
 | Finished yard, merchant, traffic, quest and storm recovery | Pending |
 | Frame timing and headset drive through both exits | Pending |
 
-Next executable task: pin down the two gate transforms in GECK before authoring the road and testing a bare two-worldspace round trip.
+Build the QA ESP with `python wastes/build_loop.py --out "build/wastes/The Wastes.esp"`. The builder reads the installed game and selected MO2 profile. Use `python wastes/qa/check_loop.py "build/wastes/The Wastes.esp"` to check the generated records. Import the ESP into the GECK to review the worldspace and kit placement. Use the private Wastes profile for the driving and save tests.

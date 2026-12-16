@@ -1,10 +1,29 @@
-# The Wastes
+# Shattered America
 
 A proposed two-way road campaign for Fallout: New Vegas running Tale of Two Wastelands and TTR. A player can leave either wasteland in their car, explore whole regions, park overnight, and come back through a different gate.
 
-**Current milestone:** site survey. The installed record survey identified two Mojave approaches. A driveable gateway, new worldspace, storm event and D.C. landing have yet to pass in-game tests. The regional diagram is a design drawing.
+The first playable region is Sandy Valley. The West Pass gate outside Goodsprings and the Jean Freight gate lead to opposite ends of the same highway. Cistern Wells has a water plant and a vault intake. Sandy Valley Freight has a motor court, a lower commercial street and an elevated freeway crossing with approach ramps. The working plugin keeps the filename `The Wastes.esp` for save compatibility.
+
+The paved loop passed the Roadster test in the simulator with manual registration of the gate callback. The same car, passenger and seven pieces of scrap reached Sandy Valley through West Pass, survived a restart from the freight save and returned to the Mojave through Jean. Both interior entrances and exits worked. Automatic callback registration still needs a fix before release. The map below shows the planned national route. Urban ruins, regional storms and the Capital landing are future regions.
 
 ![Proposed regional roads](regional-roads.png)
+
+## How the roads fit together
+
+Sandy Valley uses five reusable highway sections and two frontage-road layouts
+in one exterior worldspace. New Vegas divides the terrain into 4,096-unit
+cells. A road section can span several cells, and its outgoing lane center
+becomes the next section's incoming lane center. The town kit connects to
+authored junctions, then sends traffic back to the highway at its next exit.
+Buildings with interiors keep their own doors.
+
+Use vehicle-only crossings for regional travel. The Roadster gate already
+requires a working vehicle in its driving state. Design the service towns,
+repair stops and cargo jobs around that requirement. Give stranded players
+a recovery route to a tow or loaner car. Keep the main high-speed route sparse,
+with occasional crests and bends between towns. Generate distant terrain and
+landmarks and measure cell attachment and collision at driving speed before
+expanding the route.
 
 ## Campaign design
 
@@ -36,7 +55,7 @@ Use the [Goodsprings site survey and first build sheet](goodsprings.md). A compl
 
 | Milestone | What to deliver | What proves it |
 | --- | --- | --- |
-| 1. Prove the gates | Survey both Mojave approaches in the GECK. Build bare terrain and two signed, paired gates to a small new exterior. | Walk and drive the complete loop in both directions. Same car, cargo and passengers arrive once, at the correct heading, with steering and exit controls working. Park, quit, reload and return. |
+| 1. Prove the gates | Survey both Mojave approaches in the GECK. Build two signed, paired gates to Sandy Valley. | Drive the complete loop in both directions. Check that walking up to a gate leaves the player on the approach. Same car, cargo and passengers arrive once, at the correct heading, with steering and exit controls working. Park, quit, reload and return. |
 | 2. Finish one outpost | Garage, pump house, bunkhouse, freight platform, storage, local crew and a merchant. | Visit at opening time, night and shift change. A companion can use every public door. The mechanic reaches the bench. Purchased goods, theft and private storage behave as intended. |
 | 3. Finish one storm and outage | Local dust front, warning, workers seeking shelter, loss of yard power, shelter lighting and two ways to restore service. | Save before, during and after. Leave by both gates. Reload and revisit. Weather outside the area recovers appropriately. Repairs and rewards persist once. |
 | 4. Prove the regional pattern | Add a second region and an alternate route with different driving conditions. Generate distant terrain and object LOD. | Approach each junction from each direction by day and night. Compare VR frame timing on the same hardware and settings against the base highway. Check road collision, signage and distant landmarks at speed. |
