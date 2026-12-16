@@ -62,4 +62,3 @@ print('FREIGHT_SIGN_NIF',n.game,[(s.name,len(s.verts),len(s.tris)) for s in n.sh
 if n.game not in {'FONV','FO3','FALLOUTNV','FALLOUT3'}:raise RuntimeError(f'Wrong NIF profile: {n.game}')
 if len(n.shapes)<5 or any(not s.tris for s in n.shapes):raise RuntimeError('NIF missing geometry')
 (base/'export_check.json').write_text(json.dumps({'target':n.game,'blender':list(bpy.app.version),'pynifly':list(nifly.bl_info['version']),'triangles':sum(len(s.tris) for s in n.shapes),'mesh_groups':len(n.shapes),'runtime_placed':False,'collision':'unverified'},indent=2))
-

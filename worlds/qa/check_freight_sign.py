@@ -27,4 +27,3 @@ assert struct.unpack('<6f',placed[b'DATA'])==(sx,sy,8*elevation(sx,sy),0,0,0)
 assert abs(sx-centerline(sy))>=640
 print(f'{len(a)} exact existing records, only one new sign base and one placement, x/y {sx}/{sy}.')
 print('Candidate SHA256',hashlib.sha256(candidate.read_bytes()).hexdigest())
-

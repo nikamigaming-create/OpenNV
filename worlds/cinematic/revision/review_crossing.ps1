@@ -11,7 +11,7 @@ $hero=Join-Path $qa 'crossing_decoded_roadster.jpg'
 $finale=Join-Path $qa 'crossing_decoded_capital.jpg'
 $facts = & ffprobe -v error -count_frames -show_entries 'format=duration,size:stream=index,codec_name,width,height,r_frame_rate,nb_read_frames,channels' -of json $Movie | ConvertFrom-Json
 if($LASTEXITCODE -ne 0 -or $facts.streams[0].nb_read_frames -ne '762' -or $facts.streams[0].r_frame_rate -ne '30/1') {
-    throw 'Invalid decoded trailer' 
+    throw 'Invalid decoded trailer'
 }
 $scenes='select=eq(n\,56)+eq(n\,150)+eq(n\,266)+eq(n\,395)+eq(n\,497)+eq(n\,601)+eq(n\,710)+eq(n\,748),scale=720:405,tile=2x4:margin=8:padding=8:color=black'
 & ffmpeg -hide_banner -loglevel error -y -i $Movie -vf $scenes -frames:v 1 -q:v 2 $sheet
@@ -30,4 +30,3 @@ $got=@{sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $Movie).Hash.ToLower(
        decoded_art=@($sheet,$hero,$finale)}
 $got | ConvertTo-Json -Depth 9 | Set-Content -LiteralPath (Join-Path $qa 'crossing_delivery_readback.json') -Encoding utf8
 $got | ConvertTo-Json -Depth 9
-

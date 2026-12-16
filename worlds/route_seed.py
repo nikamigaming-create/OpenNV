@@ -93,4 +93,3 @@ if __name__=='__main__':
     a=p.parse_args(); atlas,tables=load()
     if a.check:check(atlas,tables)
     else:print(json.dumps(assemble(a.seed,a.origin,atlas,tables),indent=2))
-

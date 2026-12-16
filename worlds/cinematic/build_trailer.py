@@ -353,4 +353,3 @@ scene.camera=cameras[0];scene.frame_set(48)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Shattered_America_Trailer.blend'))
 print('TRAILER_SOURCE_READY',str(out),len(bpy.data.objects),flush=True)
-

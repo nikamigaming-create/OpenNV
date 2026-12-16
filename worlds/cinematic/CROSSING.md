@@ -1,12 +1,12 @@
 # The Crossing cinematic (local)
-    
+
 This is a replacement for the rejected 16-second animated test, not a re-edit.
 It is a concept film staged in Blender, not captured gameplay, and not a
 claim that the New Vegas–Capital Wasteland route is implemented in the mod.
 
 ## Rebuild on DAD4070
 
-From the existing feature/the-wastes worktree:
+From the canonical checkout on main:
 
     python -B wastes/cinematic/crossing_assets.py
     & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/verify_crossing_wheels.py
@@ -31,7 +31,7 @@ seated Fallout outfit models connect the stages.
 
 ## Evidence
 
-Private proof and preview images land in build/wastes-cinematic/qa. 
+Private proof and preview images land in build/wastes-cinematic/qa.
 roadster_wheel_acceptance.json independently checks 193 Blender-evaluated
 samples with a metered straight pass at 60 fps. The different actual front
 and rear tires are measured from all native tread vertices, not inferred
@@ -47,4 +47,3 @@ Shattered_America_The_Crossing_1080p.mp4 in the local build folder and deletes
 only the produced temporary JPEG sequence and sound mix after verification.
 Use only the rendered movie for any private user handoff, not the local
 Blender plus extracted archive contents.
-

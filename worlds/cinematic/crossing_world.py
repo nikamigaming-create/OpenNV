@@ -517,10 +517,3 @@ def setup():
     landmarks(m)
     roadside(m)
     return m
-
-
-
-
-
-
-

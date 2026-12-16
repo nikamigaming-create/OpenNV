@@ -19,4 +19,3 @@ try {
   if($LASTEXITCODE -ne 0){throw 'FFmpeg encode failed'}
   & ffprobe -v error -show_entries 'format=duration,size:stream=codec_name,width,height,r_frame_rate,nb_frames,channels' -of json 'Shattered_America_Concept_1080p.mp4'
 } finally {Pop-Location}
-

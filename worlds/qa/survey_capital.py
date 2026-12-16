@@ -59,4 +59,3 @@ for key,xy in entry.items():
     obstacles=[r for r in candidates if r['linked_door'] or r['encounter_zone'] or bool(re.search(r'trigger|raider|ambush|roadblock|barricade',r['static_edid'],re.I))]
     report[key]={'anchor':xy,'world_records_in_range':len(candidates),'road_candidate_count':len(road),'candidates_nearest':road[:14],'near_protected_markers':obstacles[:10]}
 print(json.dumps({'scope':'winning-record survey, never vehicle clearance or gates','capital_world':'Fallout3.esm:07EA1F','plugins_with_capital_navmesh_records':sorted(eligible),'regions':report},indent=2))
-

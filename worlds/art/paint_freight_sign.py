@@ -28,4 +28,3 @@ im.save(p/'freight_lane.dds',pixel_format='DXT1')
 Image.new('RGB',N,(128,128,255)).save(p/'freight_lane_n.dds',pixel_format='DXT1')
 im.save(root/'build/wastes-art/Freight_Lane_Paint.png')
 print(p)
-

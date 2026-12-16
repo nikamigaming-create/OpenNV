@@ -41,4 +41,3 @@ os.replace(tmp,p)
 report={'target':'New Vegas static, 20.2.0.7 user 11/34','textures_bound_and_reparsed':len(matches),'asset_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'collision':'visual-only roadside sign; no native collision admitted','rendered_in_game':False}
 (base/'texture_check.json').write_text(json.dumps(report,indent=2))
 print(report)
-

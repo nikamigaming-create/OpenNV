@@ -95,4 +95,3 @@ for side,label in [(-1,"L"),(1,"R")]:
         cam.rotation_euler=(look-cam.location).to_track_quat("-Z","Y").to_euler()
         scene.render.filepath=str(qa/f"wheel_{label}_{f:02}.jpg")
         bpy.ops.render.render(write_still=True)
-

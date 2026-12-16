@@ -271,4 +271,3 @@ def motion(root, wheels, sample, start, end):
                             "max_stance_change_m":st["max_stance"],
                             "samples":st["frames"]}
     return result
-

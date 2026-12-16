@@ -34,4 +34,3 @@ st=np.column_stack((left,right))
 with wave.open(str(out),'wb') as w:
     w.setnchannels(2);w.setsampwidth(2);w.setframerate(sr);w.writeframes((st*32760).astype('<i2').tobytes())
 print(out)
-

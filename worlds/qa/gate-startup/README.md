@@ -24,4 +24,3 @@ public source shows `kRunOn_LoadOrNewGame` on successful PostLoadGame/NewGame an
 uses bit 8 to retire a main-loop registration on load. GECK API references:
 https://geckwiki.com/index.php?title=JIP_Script_Runner and
 https://geckwiki.com/index.php?title=SetGameMainLoopCallback.
-

@@ -520,10 +520,3 @@ def setup():
     receipt = build_parcels(parcels, terrain, Batch, m, center, road_height)
     roadside(m)
     return m, receipt
-
-
-
-
-
-
-

@@ -1,7 +1,6 @@
 # Shattered America: current local QA handoff
 
-Prototype scope as of 2026-11-25. Use feature/the-wastes in the existing
-worktree, not the modified main checkout. Neither the active MO2 profile,
+Prototype scope as of 2026-11-25. The prototype now lives on main in the canonical checkout. Neither the active MO2 profile,
 stock archives nor installed Wastes ESP was changed by this pass.
 
 ## Native mod and art

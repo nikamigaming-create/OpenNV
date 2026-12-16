@@ -1,12 +1,12 @@
 # The Crossing revision
-    
+
 This Blender concept film revises the accepted Crossing cut. The first
 Crossing source and movie have their own rebuild and output paths. The
 New Vegas–Capital Wasteland route remains a cinematic concept.
 
 ## Rebuild on DAD4070
 
-From the existing feature/the-wastes worktree:
+From the canonical checkout on main:
 
     python -B wastes/cinematic/crossing_assets.py
     & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/verify_crossing_wheels.py
@@ -65,4 +65,3 @@ Shattered_America_The_Crossing_Revision_1080p.mp4 in the revision folder and del
 only the produced temporary JPEG sequence and sound mix after verification.
 Use only the rendered movie for any private user handoff, not the local
 Blender plus extracted archive contents.
-

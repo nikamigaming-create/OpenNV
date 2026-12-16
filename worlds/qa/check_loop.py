@@ -97,4 +97,3 @@ def check(path):
 
 if __name__ == '__main__':
     check(Path(sys.argv[1]))
-

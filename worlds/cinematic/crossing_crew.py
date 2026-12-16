@@ -120,4 +120,3 @@ def mesh_character(car, materials, sex, x, driver):
 def crew(car,materials):
     mesh_character(car,materials,"m",-.28,True)
     mesh_character(car,materials,"f",.286,False)
-

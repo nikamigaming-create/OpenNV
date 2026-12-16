@@ -57,4 +57,3 @@ The build writes an editable local `.blend` and the numerical receipts
 `crossing_foundations.json` and `crossing_shot_motion.json`. The verifier
 writes `camera-and-visibility.json`. This variant has no MO2 plugin or game
 assets to publish.
-
