@@ -184,8 +184,9 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
             si.lpDesktop = desktop
         pi = PROCESS_INFORMATION()
         cmd = c.create_unicode_buffer(f'"{exe_path}"')
+        CREATE_NO_WINDOW = 0x08000000
         if not dll.usvfsCreateProcessHooked(
-            str(exe_path), cmd, None, None, False, 0, None, str(game_dir), c.byref(si), c.byref(pi)
+            str(exe_path), cmd, None, None, False, CREATE_NO_WINDOW, None, str(game_dir), c.byref(si), c.byref(pi)
         ):
             raise c.WinError(c.get_last_error())
 
@@ -200,21 +201,39 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
         k32.CloseHandle(pi.hProcess)
 
         # Keep VFS alive while any hooked game process remains in the VFS process list
+        # and while our parent launcher process is still alive.
+        SYNCHRONIZE = 0x00100000
+        PROCESS_TERMINATE = 0x0001
+        k32.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+        k32.OpenProcess.restype = w.HANDLE
+        k32.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
+        k32.TerminateProcess.restype = w.BOOL
+        parent_h = k32.OpenProcess(SYNCHRONIZE, False, os.getppid())
         pids = (w.DWORD * 64)()
         idle_ticks = 0
-        while True:
-            count = c.c_size_t(64)
-            ok = dll.usvfsGetVFSProcessList(c.byref(count), pids)
-            active = [pids[i] for i in range(min(count.value, 64))] if ok else []
-            # Exclude our own PID if present
-            others = [p for p in active if p != os.getpid()]
-            if others:
-                idle_ticks = 0
-            else:
-                idle_ticks += 1
-                if idle_ticks >= 10:
+        try:
+            while True:
+                count = c.c_size_t(64)
+                ok = dll.usvfsGetVFSProcessList(c.byref(count), pids)
+                active = [pids[i] for i in range(min(count.value, 64))] if ok else []
+                others = [p for p in active if p != os.getpid()]
+                if parent_h and k32.WaitForSingleObject(parent_h, 0) == 0:
+                    for p in others:
+                        h = k32.OpenProcess(PROCESS_TERMINATE, False, p)
+                        if h:
+                            k32.TerminateProcess(h, 1)
+                            k32.CloseHandle(h)
                     break
-            time.sleep(0.25)
+                if others:
+                    idle_ticks = 0
+                else:
+                    idle_ticks += 1
+                    if idle_ticks >= 10:
+                        break
+                time.sleep(0.25)
+        finally:
+            if parent_h:
+                k32.CloseHandle(parent_h)
     finally:
         dll.usvfsDisconnectVFS()
         dll.usvfsFreeParameters(params)
