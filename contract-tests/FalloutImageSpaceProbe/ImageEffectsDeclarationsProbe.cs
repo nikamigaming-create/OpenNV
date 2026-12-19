@@ -20,6 +20,24 @@ internal static class ImageEffectsDeclarationsProbe
         phaseCode[0] ^= 1;
         Expect<NotSupportedException>(() => FalloutExecutableStringTable.ReadDoubleVisionPhase(phaseCode, Scalar));
 
+        // Different register allocation, divisor and turn from the installations.
+        var single = new byte[56];
+        Store(single, 0, [0xf3, 0x0f, 0x10, 0x15]); Word(single, 4, 0x1040);
+        Store(single, 8, [0xf3, 0x0f, 0x5e, 0x15]); Word(single, 12, 0x1122);
+        Store(single, 28, [0xf3, 0x0f, 0x10, 0x1d]); Word(single, 32, 0x2340);
+        Store(single, 36, [0xf3, 0x0f, 0x59, 0x15]); Word(single, 40, 0x3344);
+        Store(single, 44, [0xf3, 0x0f, 0x11, 0x5c, 0x24, 0x40]);
+        Store(single, 50, [0xf3, 0x0f, 0x11, 0x54, 0x24, 0x30]);
+        float Float(uint address) => (float)Scalar(address);
+        var sse = FalloutExecutableStringTable.ReadDoubleVisionPhase(single, Scalar, Float);
+        Require(sse.SinglePrecision && sse.Angle(.25f) == 1.46875f && sse.SourceSha256 != phase.SourceSha256,
+            "Scalar effect precision or identity was lost.");
+        Expect<InvalidDataException>(() => FalloutExecutableStringTable.ReadDoubleVisionPhase(single.Concat(single).ToArray(), Scalar, Float));
+        Expect<InvalidDataException>(() => FalloutExecutableStringTable.ReadDoubleVisionPhase(single, Scalar, _ => float.NaN));
+        Expect<NotSupportedException>(() => FalloutExecutableStringTable.ReadDoubleVisionPhase(single[..55], Scalar, Float));
+        single[39] ^= 8;
+        Expect<NotSupportedException>(() => FalloutExecutableStringTable.ReadDoubleVisionPhase(single, Scalar, Float));
+
         var selector = new byte[168];
         Store(selector, 0, [0x55, 0x8b, 0xec]);
         Store(selector, 90, [0x81, 0x7d, 0xfc]); Word(selector, 93, 1515); selector[97] = 0x75;

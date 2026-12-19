@@ -29,6 +29,10 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
     internal FalloutSpecialBookPresentation Declaration => _declaration;
     internal RuntimeNifControllerPlayer Animation => _animation;
     internal IReadOnlyList<NativeOwnedNifMenuTarget> Targets => _surface.Targets(IsActiveTarget);
+    internal (bool Ready, int Page, int Attribute, int Value, int Left, bool Review) DisplayedValues =>
+        (!_turning && !_submitted && Error is null, _page, CurrentAttribute,
+            CurrentAttribute >= 0 ? _values[CurrentAttribute] : 0, _session.Budget - _values.Sum(),
+            _page == FalloutSpecialBookPresentation.ReviewPage);
     internal object State => new
     {
         menuId = FalloutSpecialBookPresentation.MenuId,
@@ -164,6 +168,10 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
         if (_submitted || Error is not null) return;
         var route = input switch
         {
+            InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pagedown } => "xbuttonrt",
+            InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup } => "xbuttonlt",
+            InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }
+                when _page == FalloutSpecialBookPresentation.ReviewPage && !_turning => "xbuttonx",
             InputEventKey { Pressed: true, Echo: false, Keycode: Key.Left } => "xleft",
             InputEventKey { Pressed: true, Echo: false, Keycode: Key.Right } => "xright",
             InputEventKey { Pressed: true, Echo: false, Keycode: Key.Up } => "xup",

@@ -17,6 +17,7 @@ public sealed partial class PlayAudit : Node
     private ulong _messageSince, _nextMenu;
     private NativeOwnedNameMenu? _name;
     private NativeOwnedRaceSexMenu? _race;
+    private NativeOwnedLoveTesterMenu? _tester;
     private PlayExcerpt? _clip;
     private string _previous = "";
     private ulong _launch, _started, _next;
@@ -41,6 +42,7 @@ public sealed partial class PlayAudit : Node
     private void Added(Node n)
     {
         if (n is NativeGamebryoStartMenu title) _title = title;
+        if (n is NativeOwnedLoveTesterMenu tester) _tester = tester;
         if (n is RuntimeNativePlayer player) _player = player;
         if (n is RuntimeNativeOpeningStageDriver stage) _opening = stage;
         if (n is NativeOwnedMessageMenu menu) { _message = menu; _messageSince = Time.GetTicksMsec(); }
@@ -123,13 +125,14 @@ public sealed partial class PlayAudit : Node
                 GD.Print($"OPENNV_PLAY_INPUT appearance={key} t={elapsed:F2}");
                 KeyPress(key);
             }
+            ObserveSubjects(now, elapsed);
             FollowRoute(now, elapsed);
             if (now >= _next)
             {
                 _next = now + 100;
                 var status = $"quest={_opening.QuestEditorId} stage={_opening.Stage} menus={string.Join(',', _opening.ActiveMenus())} " +
-                    $"pending={string.Join(',', _opening.PendingBlockers)} speech={_opening.SpeechActive} hex={_player.HexViewActive} " +
-                    $"paused={GetTree().Paused} cell={_opening.ActiveCell} movement={_player.SourceControls.Movement} pov={_player.SourceControls.PointOfView} fault={_opening.ExecutionFault}";
+                    $"pending={string.Join(',', _opening.PendingBlockers)} speech={_opening.SpeechActive} hex={_player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name} input={_player.HexViewActive} " +
+                    $"paused={GetTree().Paused} cell={_opening.ActiveCell} movement={_player.SourceControls.Movement} pov={_player.SourceControls.PointOfView} fight={_player.SourceControls.Fighting} drawn={_player.WeaponDrawn} fault={_opening.ExecutionFault}";
                 if (status != _previous)
                 {
                     GD.Print($"OPENNV_PLAY_STATE t={elapsed:F2} {status}");
@@ -141,7 +144,7 @@ public sealed partial class PlayAudit : Node
                 _done = true;
                 _clip?.Dispose();
                 _clip = null;
-                GD.Print($"OPENNV_PLAY_END time={elapsed:F2} stage={_opening.Stage} hex={_player.HexViewActive} " +
+                GD.Print($"OPENNV_PLAY_END time={elapsed:F2} stage={_opening.Stage} hex={_player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name} input={_player.HexViewActive} " +
                     $"position={_player.GlobalPosition} fault={_opening.ExecutionFault}");
                 GetTree().Quit();
             }
@@ -162,6 +165,7 @@ public sealed partial class PlayAudit : Node
 
     public override void _ExitTree()
     {
+        ReleaseHeld();
         GetTree().NodeAdded -= Added;
         _clip?.Dispose();
     }

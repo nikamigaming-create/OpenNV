@@ -7,6 +7,26 @@ internal static class IdleTransitionContracts
     internal static void Run()
     {
         OrderedGroups();
+        var idle = new FalloutFormKey("Fixture.esm", 21);
+        var other = new FalloutFormKey("Fixture.esm", 22);
+        static bool Handoff(string kind, FalloutFormKey prior, FalloutFormKey next, int state = 2, int sequence = 1, bool done = false)
+            => FalloutIdleTransition.ContinuesPackageIdle(kind, prior, next, state, sequence, done);
+        Require(Handoff("POBA", idle, idle) && Handoff("POBA", idle, idle, 1, 0) &&
+            Handoff("POBA", idle, idle, 2, 5) && !Handoff("POBA", idle, other) &&
+            !Handoff("POCA", idle, idle) && !Handoff("POBA", idle, idle, 3, 0) &&
+            !Handoff("POBA", idle, idle, 2, 3) && !Handoff("POBA", idle, idle, done: true),
+            "Only the same live change idle can continue into a package begin.");
+        var walk = FalloutIdleGroupTextKeys.Read("Forward", [new(.25f, "m:L"), new(1.25f, "m:R")]);
+        var jog = FalloutIdleGroupTextKeys.Read("FastForward", [new(.5f, "M: r"), new(1.5f, "m: l")]);
+        var turn = FalloutIdleGroupTextKeys.Read("TurnRight", [new(.5f, "Enum: Right")]);
+        double IntoJog(double t) => walk.MovementPhase(t, 0, 1, 2, jog, 0, 2, 1);
+        Require(walk.Kind(0, 0) == FalloutIdleGroupKeyKind.TransitionMetadata &&
+            IntoJog(.25) == .75 && IntoJog(4.75) == 0 && IntoJog(1.25) == .25 && IntoJog(0) == .625 &&
+            turn.MovementPhase(.6, 0, 1, 1, jog, 0, 2, 1) == 0, "Locomotion markers lost wrap, timing or turn hand-off.");
+        Reject(() => walk.MovementPhase(.1, 0, 1, 2,
+            FalloutIdleGroupTextKeys.Read("FastForward", [new(.1f, "m:R")]), 0, 1, 1));
+        Reject(() => FalloutIdleGroupTextKeys.Read("Forward", [new(0, "m: ")]));
+        Reject(() => walk.CheckMovement(0, 1, .7));
         var admission = new FalloutIdleTransition.Admission(0x47, false, false, false, false, false);
         var metadata = new FalloutIdleTransition.Metadata(1, 0, 0);
         var settings = new FalloutIdleTransition.Settings(0, 1);

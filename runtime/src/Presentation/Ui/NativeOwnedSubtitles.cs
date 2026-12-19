@@ -18,6 +18,8 @@ internal sealed partial class NativeOwnedSubtitles : Control
     private long _uiRevision = -1;
     private FalloutSpeechSubtitle? _displayed;
     private NativeViewportLayout? _viewportLayout;
+    internal Func<FalloutFormKey, Vector3?>? MapLine { get; set; }
+    private Vector2? _anchor;
     internal Func<bool>? TacticalVisible { get; set; }
     internal string? Error { get; private set; }
     internal object State => new
@@ -106,11 +108,24 @@ internal sealed partial class NativeOwnedSubtitles : Control
         {
             var screen = GetViewportRect().Size;
             Position = TacticalVisible?.Invoke() == true
-                ? Vector2.Up * MathF.Round(Math.Min(screen.X / NativeTacticalConsole.PanelWidth, screen.Y / 855) * 109)
+                ? Vector2.Up * MathF.Round(Math.Min(screen.X / NativeTacticalConsole.PanelWidth, screen.Y / 960) * 154)
                 : Vector2.Zero;
             var next = _speech();
-            Visible = _shown() && Admitted(next);
-            if (Admitted(next)) BindSource();
+            Vector2? anchor = null;
+            if (next is not null && MapLine?.Invoke(next.Speaker) is { } point &&
+                GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(point) &&
+                NativeTacticalLettering.For(RuntimeLiveContentSource.Current!).Font is not null)
+            {
+                var screenPoint = camera.UnprojectPosition(point);
+                if (GetViewportRect().HasPoint(screenPoint))
+                {
+                    anchor = screenPoint.Round();
+                    Position = Vector2.Zero;
+                }
+            }
+            if (anchor != _anchor) { _anchor = anchor; QueueRedraw(); }
+            Visible = _shown() && (anchor is not null || Admitted(next));
+            if (Admitted(next) || anchor is not null) BindSource();
             if (_tiles is null) return;
             if (_scriptUi is not null && _uiRevision != _scriptUi.Revision)
             {
@@ -128,5 +143,29 @@ internal sealed partial class NativeOwnedSubtitles : Control
             GD.PushError($"OPENNV_SUBTITLE_DIVERGENCE {Error}");
         }
     }
-    public override void _Draw() => _tiles?.Draw(this);
+    public override void _Draw()
+    {
+        if (_anchor is not { } anchor || _displayed is null ||
+            NativeTacticalLettering.For(RuntimeLiveContentSource.Current!).Font is not { } font)
+        {
+            _tiles?.Draw(this);
+            return;
+        }
+        var screen = GetViewportRect().Size;
+        var scale = Math.Min(screen.X / 800, screen.Y / 540);
+        var width = Math.Min(304, (int)(screen.X / scale) - 30);
+        var text = _displayed.Text;
+        var lines = font.Wrap(text, width);
+        var height = lines.Count * font.LineHeight;
+        var at = anchor / scale;
+        var y = Mathf.Clamp(at.Y - height - 21, 12, Math.Max(12, screen.Y / scale - height - 125));
+        var x = Mathf.Clamp(at.X - width / 2f, 6, screen.X / scale - width - 6);
+        var rect = new Rect2(0, 0, width, height);
+        var origin = GetGlobalTransformWithCanvas().AffineInverse() * (new Vector2(x, y) * scale).Round();
+        DrawSetTransform(origin, 0, Vector2.One * scale / Scale);
+        foreach (var offset in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right, Vector2.One })
+            font.Draw(this, text, new(offset, rect.Size), HorizontalAlignment.Center, tint: Colors.Black);
+        font.Draw(this, text, rect, HorizontalAlignment.Center, tint: new Color("fff3c8"));
+        DrawSetTransform(Vector2.Zero);
+    }
 }

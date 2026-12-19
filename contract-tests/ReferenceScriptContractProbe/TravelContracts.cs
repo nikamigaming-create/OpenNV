@@ -156,6 +156,8 @@ internal static class TravelContracts
                 Package(0x40e, 0, 0x0c021204, radius: 0), Package(0x40f, 0, 0x1200, radius: 0),
                 Package(0x410, 0, 0x2004, target: 0x907),
                 Package(0x411, 3, 0),
+                Package(0x414, 0, 0x1000, radius: 250, target: 0x900),
+                Package(0x415, 0, 0x1000, radius: 0, target: 0x900),
                 AccompanyPackage(), AccompanyPackage(0x412, 7, 0x908), AccompanyPackage(0x413, 1, 0x908),
                 GuardPackage(0x404, 0, 0x14001000, 180, 240), GuardPackage(0x405, 3, 0x10001000, 0, 0),
                 Record("IDLE", 0x500, Field("MODL", Text("actor/event.kf")), Field("DATA", [0x54, 0, 0, 0, 0, 0]))));
@@ -166,6 +168,19 @@ internal static class TravelContracts
             CheckDoorAssociations(records);
             FalloutFormKey Key(uint id) => new("Base.esm", id);
             var actor = Key(0x900); var npcActor = Key(0x901); var marker = Key(0x902); var record = records.GetEffective(Key(0x400));
+            var movingGoal = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x414)));
+            var bodyPosition = new float[] { 11, 12, 13 };
+            world.Get(actor).QuerySpatialPlacement = () => new(Key(0x800), bodyPosition, [0, 0, 0]);
+            var initialAnchor = movingGoal.Start(records, world, npcActor);
+            bodyPosition[0] = 27;
+            Require(movingGoal.ActorDestination == actor && movingGoal.Radius == 250 && initialAnchor.ActorAnchor == actor &&
+                initialAnchor.Location.SequenceEqual([11f, 12f, 13f]) &&
+                movingGoal.Start(records, world, npcActor).Location.SequenceEqual([27f, 12f, 13f]),
+                "Actor Travel mistook a live radius for a fixed editor marker or aliased the actor's current location.");
+            Reject(() => movingGoal.Validate(records, world, npcActor, initialAnchor with { ActorAnchor = marker }));
+            Reject(() => FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x415))));
+            Reject(() => FalloutPackageTravelGoal.Read(records, world, actor, records.GetEffective(Key(0x414))));
+            world.Get(actor).QuerySpatialPlacement = null;
             var guard = FalloutGuardPackage.Read(records.GetEffective(Key(0x404)));
             Require(guard.Reference == marker && guard.Target == marker && guard.Radius == 180 && guard.TargetRadius == 240 &&
                 !guard.WarnAndAttack && guard.ContinueCombat && !guard.Running,

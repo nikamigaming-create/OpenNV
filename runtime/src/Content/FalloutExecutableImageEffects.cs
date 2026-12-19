@@ -3,14 +3,15 @@ using System.Text;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutDoubleVisionPhase(double SecondsPerHour, double RadiansPerTurn, string SourceSha256)
+internal sealed record FalloutDoubleVisionPhase(double SecondsPerHour, double RadiansPerTurn, string SourceSha256, bool SinglePrecision = false)
 {
     internal float Angle(float gameHour)
     {
         // The game-time callback publishes Float32 seconds. The effect then
         // stores its converted angle as Float32 before evaluating sin/cos.
         var seconds = (float)(gameHour * SecondsPerHour);
-        return (float)(seconds / SecondsPerHour * RadiansPerTurn);
+        return SinglePrecision ? seconds / (float)SecondsPerHour * (float)RadiansPerTurn :
+            (float)(seconds / SecondsPerHour * RadiansPerTurn);
     }
 }
 
@@ -133,15 +134,49 @@ internal static partial class FalloutExecutableStringTable
     internal static FalloutDoubleVisionPhase ReadDoubleVisionPhase(string path)
     {
         var (code, image) = Load(path);
-        return ReadDoubleVisionPhase(code, address => BitConverter.ToDouble(image.Read(address, sizeof(double))));
+        return ReadDoubleVisionPhase(code, address => BitConverter.ToDouble(image.Read(address, sizeof(double))),
+            address => BitConverter.ToSingle(image.Read(address, sizeof(float))));
     }
 
-    internal static FalloutDoubleVisionPhase ReadDoubleVisionPhase(ReadOnlySpan<byte> code, Func<uint, double> scalar)
+    private static bool SinglePhase(ReadOnlySpan<byte> frame)
+    {
+        // Scalar SSE clock expression. Require a global clock load, divide
+        // and multiply in the same accumulator, then two distinct stack
+        // locals for the effect amplitude and converted angle. A standalone
+        // clock division also occurs in unrelated weather and sky updates.
+        static bool Absolute(ReadOnlySpan<byte> instruction, byte operation, int register) =>
+            instruction[0] == 0xf3 && instruction[1] == 0x0f && instruction[2] == operation &&
+            instruction[3] == (register << 3 | 5);
+        static bool Local(ReadOnlySpan<byte> instruction, int register) =>
+            instruction[0] == 0xf3 && instruction[1] == 0x0f && instruction[2] == 0x11 &&
+            instruction[3] == (0x44 | register << 3) && instruction[4] == 0x24;
+
+        if (frame.Length < 56 || frame[0] != 0xf3) return false;
+        var clock = frame[3] >> 3 & 7;
+        var amplitude = frame[31] >> 3 & 7;
+        return amplitude != clock && Absolute(frame, 0x10, clock) && Absolute(frame[8..], 0x5e, clock) &&
+            Absolute(frame[28..], 0x10, amplitude) && Absolute(frame[36..], 0x59, clock) &&
+            Local(frame[44..], amplitude) && Local(frame[50..], clock) && frame[49] != frame[55];
+    }
+
+    internal static FalloutDoubleVisionPhase ReadDoubleVisionPhase(ReadOnlySpan<byte> code, Func<uint, double> scalar,
+        Func<uint, float>? single = null)
     {
         FalloutDoubleVisionPhase? result = null;
         for (var offset = 0; offset <= code.Length - 38; offset++)
         {
             var candidate = code[offset..];
+            if (single is not null && SinglePhase(candidate))
+            {
+                var seconds = single(U32(candidate, 12));
+                var radians = single(U32(candidate, 40));
+                if (!float.IsFinite(seconds) || seconds <= 0 || !float.IsFinite(radians) || radians <= 0)
+                    throw new InvalidDataException("Owned scalar double-vision phase declaration is invalid.");
+                if (result is not null) throw new InvalidDataException("Owned double-vision phase declaration is ambiguous.");
+                var inputs = BitConverter.GetBytes(seconds).Concat(BitConverter.GetBytes(radians)).ToArray();
+                result = new(seconds, radians, Convert.ToHexString(SHA256.HashData(inputs)).ToLowerInvariant(), true);
+                continue;
+            }
             // Admitted parameter initializer: global Float32 clock, Float64
             // hour divisor, parameter receiver and Float64 angle multiplier.
             // Addresses and both scalar values come from the selected file.

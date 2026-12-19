@@ -1,5 +1,13 @@
 # Product status
 
+See [current work](current-work.md) for active acceptance boundaries and
+replay instructions. Owned desktop runs have reached the outside of the
+clinic in New Vegas and the birthday party in Fallout 3 through gameplay
+input, including cold loads. The Vault 101 exit, ED-E recruitment, full
+campaigns, physical headset play and retail parity remain unverified.
+
+## Earlier engineering checks
+
 The November 8 M1 batch decodes compiled SCDA operands and expressions and
 executes compiled programs through the existing runtime script owners. All
 26,257 compiled fields in the explicit official FO3/FNV selections decode

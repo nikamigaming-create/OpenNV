@@ -12,6 +12,13 @@ internal static class SoundEmitterPersistenceContracts
     {
         var reference = new FalloutFormKey("Pose.esm", 0x900);
         var source = FalloutSoundRecordReader.Read(records, new("Pose.esm", 0x6a));
+        var line = new FalloutReferencePrimitive(750, 0, 0, 1, null);
+        Require(line.ClosestSoundPoint(900, 71, 22) == (750, 0, 0) &&
+            line.ClosestSoundPoint(-375, 30, -120) == (-375, 0, 0) &&
+            line.ClosestSoundPoint(-900, 5, 0) == (-750, 0, 0) &&
+            (line with { Y = 100, Z = 50 }).ClosestSoundPoint(64, -25, 80) == (64, -25, 50),
+            "A placed sound no longer follows the nearest part of its source primitive.");
+        Reject(() => line.ClosestSoundPoint(float.NaN, 0, 0));
         var history = new FalloutAnimationSoundEvents(reference);
         var selected = FalloutAnimationSound.Select(source, [source.LogicalPath], new(7), true);
         var generation = history.Begin(records, selected, "Sound:FixtureLoop Joint", false, [source.LogicalPath]);
@@ -78,10 +85,14 @@ internal static class SoundEmitterPersistenceContracts
                 normal.RequireEnabledSourceEmitter(); Reject(opposite.RequireEnabledSourceEmitter);
                 world.SetEnabled(parent, false);
                 normal.RequireEnabledSourceEmitter(); // Queued disable is not applied source state.
+                Require(!normal.SourceEmitterDisabled && opposite.SourceEmitterDisabled,
+                    "Queued disable retired a live sound emitter before the world applied it.");
                 world.AdvanceEnableChanges(0, new(1, 1), _ => false);
                 Require(world.Get(normal.Reference).Enabled && !world.IsEnabled(normal.Reference),
                     "Enable fixture did not retain its own enabled flag beneath the disabled XESP parent.");
                 Reject(normal.RequireEnabledSourceEmitter); opposite.RequireEnabledSourceEmitter();
+                Require(normal.SourceEmitterDisabled && !opposite.SourceEmitterDisabled,
+                    "Source loop retirement did not follow the effective parent state.");
                 var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
                 using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
                 Reject(cold.Get(normal.Reference).AnimationSoundEvents.RequireEnabledSourceEmitter);

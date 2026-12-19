@@ -1,4 +1,6 @@
+using System.Text;
 using Godot;
+using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.World.Actors;
@@ -71,39 +73,74 @@ internal sealed class NativeToddlerRig
         finally { tailor.Free(); }
     }
 
-    private static void FinishCloth(MeshInstance3D cloth)
+    internal const string ClothIdentity = "OpenNV fitted fabric";
+    private static Shader? _fabric;
+
+    private static Shader GarmentShader()
     {
-        var weave = new Shader { Code = """
+        // Match the native character diffuse domain and fog. Keep a broad,
+        // filtered weave visible after the individual threads become subpixel.
+        var code = new StringBuilder($$"""
             shader_type spatial;
-            render_mode diffuse_burley, specular_schlick_ggx;
-            uniform vec4 dye : source_color;
+            render_mode ambient_light_disabled, specular_disabled, cull_back, depth_draw_opaque;
+            uniform vec3 dye;
+            uniform float metal;
             uniform float rough;
-            float pulp(vec2 p) {
-                vec3 p3 = fract(p.xyx * vec3(.1031, .0973, .1031));
-                p3 += dot(p3, p3.yzx + 33.33);
-                return fract((p3.x + p3.y) * p3.z);
+            varying float source_fog_factor;
+            {{NativeNifMaterialEnvironment.ShaderSource}}
+            {{NativeNifPointLighting.ShaderSource}}
+            {{RetailVertexFog.ShaderSource}}
+            void vertex() {
+                source_fog_factor = owned_vertex_fog(MODELVIEW_MATRIX * vec4(VERTEX, 1.0),
+                    PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units());
+            }
+            float knot(vec2 p) {
+                vec3 q = fract(p.xyx * vec3(.1031, .0973, .1031));
+                q += dot(q, q.yzx + 33.33);
+                return fract((q.x + q.y) * q.z);
+            }
+            float nap(vec2 p) {
+                vec2 cell = floor(p);
+                vec2 t = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+                return mix(mix(knot(cell), knot(cell + vec2(1,0)), t.x),
+                    mix(knot(cell + vec2(0,1)), knot(cell + vec2(1,1)), t.x), t.y) - .5;
             }
             void fragment() {
-                vec2 yarn = UV * 95.0;
-                float fade = 1.0 - smoothstep(.16, .67, length(fwidth(yarn)));
-                float diagonal = sin(6.28318 * (yarn.x + .63 * yarn.y));
-                float cross_thread = sin(6.28318 * yarn.y);
-                float warp = fade * (.075 * diagonal + .065 * cross_thread);
-                float wear = (.046 * (pulp(floor(yarn*.24)) - .5)) *
-                    (1.0 - smoothstep(.65, 2.5, length(fwidth(yarn))));
+                vec2 yarn = UV * 92.0;
+                float dx = length(fwidth(yarn));
+                float textile = 1.0 - smoothstep(.1, .45, metal);
+                float twill = sin(6.28318 * (yarn.x + .63 * yarn.y)) * (1.0 - smoothstep(.15, .65, dx));
+                float worn = nap(UV * vec2(19, 23)) * (1.0 - smoothstep(1.6, 7.0, dx));
+                float wash = nap(UV * vec2(5.2, 7.1)) + .36 * nap(UV * vec2(4.2, 41.0)) * (1.0 - smoothstep(1.2, 3.0, dx));
                 float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-                ALBEDO = dye.rgb * (1.0 + warp + wear - .17 * rim);
-                ROUGHNESS = clamp(rough + warp, .45, 1.0);
-                RIM = .15;
-                RIM_TINT = .78;
+                vec3 color = mix(dye, vec3(dot(dye, vec3(.24,.66,.10))), .16 * textile);
+                color *= 1.0 + textile * (.085 * twill + .26 * worn + .27 * wash - .12 * rim);
+                float relief = textile * (.045 * twill + .09 * worn);
+                NORMAL = normalize(NORMAL + relief * (TANGENT - .61 * BINORMAL));
+                ALBEDO = color;
+                ROUGHNESS = rough;
+                EMISSION = owned_output_color(color * (owned_environment_ambient() +
+                    owned_point_irradiance(VERTEX, NORMAL, VIEW, false)));
+                FOG = vec4(owned_environment_fog_color(), source_fog_factor);
             }
-            """ };
+
+            """);
+        RetailLighting.AppendDiffuseLightFunction(code, isolatedInputs: true);
+        return new Shader { Code = code.ToString() };
+    }
+
+    private static void FinishCloth(MeshInstance3D cloth)
+    {
+        _fabric ??= GarmentShader();
         for (var surface = 0; surface < cloth.Mesh.GetSurfaceCount(); surface++)
         {
-            if (cloth.GetActiveMaterial(surface) is not StandardMaterial3D source || source.Metallic > .1f) continue;
-            var material = new ShaderMaterial { Shader = weave };
-            material.SetShaderParameter("dye", source.AlbedoColor);
+            if (cloth.GetActiveMaterial(surface) is not StandardMaterial3D source)
+                throw new InvalidDataException("Missing play suit fabric.");
+            var material = new ShaderMaterial { Shader = _fabric, ResourceName = ClothIdentity };
+            var dye = source.AlbedoColor;
+            material.SetShaderParameter("dye", new Vector3(dye.R, dye.G, dye.B));
             material.SetShaderParameter("rough", source.Roughness);
+            material.SetShaderParameter("metal", source.Metallic);
             cloth.SetSurfaceOverrideMaterial(surface, material);
         }
     }

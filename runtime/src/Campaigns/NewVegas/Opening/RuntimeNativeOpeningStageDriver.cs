@@ -115,6 +115,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     }
     internal object? SpeechState => _speech?.State;
     internal FalloutSpeechSubtitle? Subtitle => _speech?.Subtitle;
+    internal Node3D? SpeakingActor => _speech?.SpeakingActor;
     internal bool SpeechActive => _speech?.Active == true;
     internal Action<FalloutSpeechSubtitle>? PrepareSubtitle { get; set; }
     internal Action<FalloutSpeechCompletionReceipt>? SayToCompleted { get; set; }
@@ -396,7 +397,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _playerPackage = new RuntimeNativePlayerPackage(_pluginStack, _player, _scripts.Session, _scripts.References!, () => _activeCell,
             _restorePlayerPackageAudio);
         _scripts.References!.UnloadedPackages = new(_pluginStack, _scripts.References, _quests, _gameTime,
-            _globals, ExecutePackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
+            _globals, ExecuteUnloadedPackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
             () => SharedConditions.PlayerPlacement?.Invoke());
         _speech = new RuntimeNativeSpeech();
         _speech.PrepareSubtitle = subtitle => (PrepareSubtitle ??
@@ -418,6 +419,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             CurrentActorPackage, _scripts.ActorQueries.GetVampire, InventoryCommands.ItemCount,
             reference => ReferencePresentation().TryResolve(reference), ReferenceDistance, ReferenceInZone, ActorSitting,
             _scripts.References!.GetDeadCount, DialogueActorDead);
+        _speech.ListenerPosition = () => _player.GlobalPosition;
         AddChild(_speech);
         ConfigureConversation();
         ConfigureDetectionAndFinishedSpeech();

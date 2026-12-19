@@ -17,11 +17,30 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   the player again after panning. An elevator arrival resets the gameplay
   orbit so a map browser's whole-floor framing cannot carry over.
 * The selected New Vegas, Fallout 3 and portable TTWVR profiles reach
-  their title menus and new-game bootstrap cells. New Vegas and Fallout 3
-  exercised short hex moves, obstruction rejection and return to eye view.
-  Unresolved AI, sound, collision and later story progression remain open.
-  Replay the title route with Test-StartMenu.ps1. See [architecture](architecture.md)
-  for the MO2 reader, plugin boundary and input handling.
+  their title menus and new-game bootstrap cells. Replay the title route with
+  Test-StartMenu.ps1. See [architecture](architecture.md) for the MO2 reader,
+  plugin boundary and input handling.
+* New Vegas ordinary hex inputs at the clinic completed the tester, couch,
+  assessment, tags, traits and exit conversation. VCG01 reached 200. The
+  exterior save at Doc's door cold-loaded, switched from hex to the eye
+  camera, lowered and raised fists, swung at air, lowered fists again and
+  switched back to hex before saving. This covers neither the trip to Primm
+  nor combat against another actor.
+* Fallout 3 ordinary controls in the nursery reached Dad, the gate, the book
+  and the escorted exit to the hall. The saved CG01 stage history includes
+  30, 40, 50, 70, 72–75, 80, 90 and 100. The room change, child, speech
+  and Pip-Boy grant reached CG02 stage 12 in hex. A cold load, an approach
+  and two replies to a party guest reached stage 21. The resulting slot
+  contained the melee book with fighting disabled and fists lowered.
+  Reproduce with the local PlayAudit scene, isolated profile paths and
+  ordinary inputs. The opening driver's displayed quest number alone
+  does not establish progress in subsequent quests.
+* The indoor camera now uses active cell ownership during a floor rebuild.
+  Only that camera cuts overhead scenery and foreground obstructions. The
+  party transition and a conversation were checked visually. More camera
+  angles, floors and actual control changes still need inspection. The
+  native log retains per-reference AI, media, shader and save failures.
+  Only a confirmed slot write produces a saved notification.
 * The five launcher choices reached tracked stereo draws under the Meta
   simulator with head, controller and UI-surface checks. Capture was disabled
   during normal use. Physical eye visibility, actual controller play and
@@ -52,6 +71,10 @@ Use installed content directly. Keep recordings off outside a bounded visual che
 
 ## Next owners
 
+Exercise the party guest's Travel package targeting a live actor, its
+continuation on load and the next birthday objectives. Investigate linked
+Guard packages and missing placed sound files separately. Verify the exterior
+route from Goodsprings to Primm with native movement and shared state.
 Use Measure-ClassicWorlds.ps1 against each installation to rank unresolved
 source families. Verify structural joins, door poses, mounted equipment,
 light and floor placement in affected maps. Check actual player visibility

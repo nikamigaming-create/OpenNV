@@ -202,6 +202,19 @@ internal partial class RuntimeNativeNpc
                 EnterFurnitureTravelRegion(furniture);
                 return;
             }
+            if (!progress.Complete && progress.PortalDoor is null && source.ActorDestination is { } target)
+            {
+                // Travel uses the current center of the other actor's radius,
+                // with no activation, interaction or indefinite Follow behavior.
+                var live = _aiWorld!.SpatialPlacement(target, null, Skeleton.UnitsToMetres);
+                if (live.Cell != progress.Cell)
+                    throw new NotSupportedException("Moving Travel destination left its current route cell.");
+                if (!progress.Location.SequenceEqual(live.Position))
+                {
+                    progress = progress with { Location = live.Position, RouteTarget = null };
+                    _nativeMarkerTravelDestination = null;
+                }
+            }
             var location = progress.PortalDoor is { } portal ? _aiWorld!.Placement(portal).Position : progress.Location;
             var authored = GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * Skeleton.UnitsToMetres);
             var destination = _nativeMarkerTravelDestination ??= progress.PortalDoor is { } destinationDoor

@@ -47,6 +47,10 @@ internal static partial class ReferenceAccessContracts
                 world.GetLocked(Key(0xb0)) == 1 && world.GetLockLevel(Key(0xb0)) == 255 &&
                 !world.Get(Key(0xb0)).DoorOpen && !world.Get(Key(0xb0)).Unlocked,
                 "NPC door access lost exact ownership, admitted conditional/foreign owners or changed its lock.");
+            Require(world.Ownership(Key(0xb5)).FactionRank == 0 &&
+                world.CanNpcOpenDoor(Key(0xb5), Key(0x9a)) && !world.CanNpcOpenDoor(Key(0xb5), Key(14)) &&
+                world.GetLocked(Key(0xb5)) == 1 && !world.Get(Key(0xb5)).DoorOpen,
+                "Inherited zone rank prevented a named owner using a door or granted access to another actor.");
             world.SetOwnership(Key(0xb0), Key(7));
             Require(!world.CanNpcOpenDoor(Key(0xb0), Key(0x9a)) && world.CanNpcOpenDoor(Key(0xb0), Key(14)) &&
                 world.GetLocked(Key(0xb0)) == 1, "Door admission ignored its retained ownership change.");
@@ -262,6 +266,7 @@ internal static partial class ReferenceAccessContracts
         Record("CREA", 9, Field("EDID", Text("CreatureBase"))), Record("FACT", 11), Item("KEYM", 20, "SourceKey"),
         Record("GLOB", 0x40, Field("FNAM", [(byte)'f']), Field("FLTV", BitConverter.GetBytes(.5f))),
         Script(false),
+        Record("ECZN", 0xb6, Field("DATA", [0, 0, 0, 0, 0, 1, 0, 0])),
         Record("QUST", 0x60, Field("EDID", Text("AccessQuest"))), Record("CELL", 0x80, Field("DATA", [1])),
         Group(0x80, Reference("ACHR", 14, 7, "PlayerRef"),
             Reference("REFR", 0x90, 1, "DoorA", Field("XLOC", Lock(255, 20, 0, 12))),
@@ -285,6 +290,8 @@ internal static partial class ReferenceAccessContracts
             Reference("REFR", 0xb2, 1, "FactionOwnedDoor", Field("XLOC", Lock(255, 0, 0, 12)), Field("XOWN", BitConverter.GetBytes(11u))),
             Reference("REFR", 0xb3, 1, "ConditionalOwnedDoor", Field("XLOC", Lock(255, 0, 0, 12)),
                 Field("XOWN", BitConverter.GetBytes(8u)), Field("XGLB", BitConverter.GetBytes(0x40u))),
+            Reference("REFR", 0xb5, 1, "OwnerInRankedZone", Field("XLOC", Lock(255, 0, 0, 12)),
+                Field("XOWN", BitConverter.GetBytes(8u)), Field("XEZN", BitConverter.GetBytes(0xb6u))),
             Reference("REFR", 0xb4, 1, "RankOwnedDoor", Field("XLOC", Lock(255, 0, 0, 12)),
                 Field("XOWN", BitConverter.GetBytes(8u)), Field("XRNK", BitConverter.GetBytes(2)))));
 

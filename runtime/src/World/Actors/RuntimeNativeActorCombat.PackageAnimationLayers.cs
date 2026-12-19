@@ -90,6 +90,41 @@ internal sealed partial class RuntimeNativeActorCombat
         return keys;
     }
 
+    private FalloutIdleTransition.Admission PackageAdmission(NativeActorCombatAnimation clip, byte slot)
+    {
+        var keys = PackageKeys(clip);
+        if (keys.HasSynchronization && slot == 1)
+        {
+            var sequence = clip.Animation.Sequence;
+            keys.CheckMovement(sequence.StartTime, sequence.Frequency, clip.Duration);
+            // The slot is inactive. Its own valid cycle starts at zero and
+            // there is no outgoing movement clock to synchronize against.
+            return new(slot, false, false, false, false, false);
+        }
+        return new(slot, false, keys.HasSynchronization, false, false, false);
+    }
+
+    private double ReplacementPhase(NativeActorCombatAnimation previous, double seconds,
+        NativeActorCombatAnimation next, byte slot)
+    {
+        var before = PackageKeys(previous);
+        var incoming = PackageKeys(next);
+        if (!before.HasSynchronization && !incoming.HasSynchronization) return 0;
+        if (slot != 1) throw new NotSupportedException("Synchronized replacement requires a locomotion slot.");
+        var a = previous.Animation.Sequence;
+        var b = next.Animation.Sequence;
+        return before.MovementPhase(seconds, a.StartTime, a.Frequency, previous.Duration,
+            incoming, b.StartTime, b.Frequency, next.Duration);
+    }
+
+    private static PackageLayer BeginReplacement(NativeActorCombatAnimation requested, double seconds)
+    {
+        // Starting between landmarks must neither replay crossed sounds nor
+        // translate the actor by the distance accumulated before this sample.
+        requested.Animation.RestoreAccumulationTime(seconds == 0 ? null : requested.Time(seconds));
+        return new(requested, seconds, seconds == 0);
+    }
+
     private NativeActorCombatAnimation PackageLayerClip(string path, string? hash = null)
     {
         if (!_packageLayerClips.TryGetValue(path, out var clip))
@@ -195,7 +230,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 throw new InvalidDataException("Package snapshot settings changed since admission.");
             var keys = PackageKeys(layer.Clip);
             layer.Snapshot = FalloutIdleTransition.Restore(snapshot.Phase,
-                new(snapshot.Phase.Slot.Index, false, keys.HasSynchronization, false, false, false), keys.Blend, null, snapshot.Settings);
+                PackageAdmission(layer.Clip, snapshot.Phase.Slot.Index), keys.Blend, null, snapshot.Settings);
             BindPackageSnapshot(layer, snapshot.Copy());
         }
         return layer;
@@ -235,7 +270,7 @@ internal sealed partial class RuntimeNativeActorCombat
             Math.Max(keys.Blend.Blend, keys.Blend.BlendIn) / 30f) / settings.AnimationMultiplier;
         if (!float.IsFinite(duration)) throw new InvalidDataException("Package snapshot has an invalid duration.");
         if (duration <= 0.009999999776482582) return;
-        layer.Snapshot = FalloutIdleTransition.CreateSnapshot(new(slot, false, keys.HasSynchronization, false, false, false),
+        layer.Snapshot = FalloutIdleTransition.CreateSnapshot(PackageAdmission(layer.Clip, slot),
             keys.Blend, null, settings);
         var node = _skeleton.Node;
         var pose = new FalloutActorResidualPose(_skeletonPath, _skeleton.Source.Sha256,
@@ -278,14 +313,12 @@ internal sealed partial class RuntimeNativeActorCombat
             if (!creature.AutomaticMovementReplacementReady) return;
             if (owner is not null) throw new InvalidDataException("Automatic movement slot has two selected owners.");
             var previous = AutomaticIdleReplacementSource(creature.AutomaticMovementSource);
-            if (PackageKeys(previous).HasSynchronization || PackageKeys(requested).HasSynchronization)
-                throw new NotSupportedException("Synchronized automatic movement replacement has no qualified phase owner.");
+            var phase = ReplacementPhase(previous, creature.AutomaticMovementElapsed, requested, slot);
             var ease = new FalloutIdleDeactivation(PackageKeys(previous).Blend, PackageBlendSettings(), PackageKeys(requested).Blend);
             creature.BeginAutomaticMovementReplacement(requested);
             ease.Advance(0);
-            requested.Animation.RestoreAccumulationTime(null);
             _packageLayerClips.TryAdd(requested.Path, requested);
-            owner = new(requested, 0, true);
+            owner = BeginReplacement(requested, phase);
             if (ease.DurationSeconds > 0.009999999776482582)
             { owner.EaseIn = ease; owner.EaseFrom = previous; }
             return;
@@ -304,19 +337,18 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             else
             {
-                if (PackageKeys(selected.Clip).HasSynchronization || PackageKeys(requested).HasSynchronization)
-                    throw new NotSupportedException($"Synchronized package transition has no qualified phase owner: {selected.Clip.Path} -> {requested.Path} slot={slot}.");
+                var phase = ReplacementPhase(selected.Clip, selected.Seconds, requested, slot);
                 var ease = new FalloutIdleDeactivation(PackageKeys(selected.Clip).Blend, PackageBlendSettings(), PackageKeys(requested).Blend);
                 if (ease.DurationSeconds <= 0.009999999776482582)
-                { requested.Animation.RestoreAccumulationTime(null); owner = new(requested, 0, true); return; }
+                { owner = BeginReplacement(requested, phase); return; }
                 StopPackageLayer(ref owner, slot, requested);
-                requested.Animation.RestoreAccumulationTime(null);
-                owner = new(requested, 0, true) { EaseIn = ease, EaseFrom = selected.Clip };
+                owner = BeginReplacement(requested, phase);
+                owner.EaseIn = ease; owner.EaseFrom = selected.Clip;
                 return;
             }
         }
-        if (PackageKeys(requested).HasSynchronization)
-            throw new NotSupportedException($"Synchronized package activation has no qualified phase owner: {requested.Path} slot={slot}.");
+        if (PackageKeys(requested).HasSynchronization && PackageAdmission(requested, slot).HasSynchronization)
+            throw new NotSupportedException($"Synchronized package activation is unbound outside locomotion: {requested.Path} slot={slot}.");
         requested.Animation.RestoreAccumulationTime(null);
         owner = new(requested, 0, true);
         BeginPackageSnapshot(owner, slot);

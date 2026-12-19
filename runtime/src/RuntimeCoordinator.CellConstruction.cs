@@ -15,7 +15,8 @@ public partial class RuntimeCoordinator
         if (DisplayServer.GetName() != "headless" && preparedModel is not null &&
             cell.BaseObjects.TryGetValue(reference.Base, out var staticSource) &&
             staticSource.Signature is not ("NPC_" or "CREA") && staticSource.ModelPath is { } staticPath &&
-            !_nativeNifPrototypes.ContainsKey(staticPath) && _nativeReferences!.IsEnabled(reference.FormKey))
+            !_nativeNifPrototypes.ContainsKey(staticPath) && _nativeReferences!.IsEnabled(reference.FormKey) &&
+            !FalloutNifScriptVolume.Candidate(preparedModel))
         {
             budget.CompleteStep(started);
             return await PlaceNativeStaticCellReferenceResponsive(root, cell, reference, staticPath, preparedModel, budget);

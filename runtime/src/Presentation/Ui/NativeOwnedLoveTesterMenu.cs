@@ -35,6 +35,9 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
     private int _page, _index;
     private bool _turning, _accepted;
     internal event Action<FalloutNativeSpecialState>? Accepted;
+    internal (int Page, int Attribute, int Left, int Value, bool Ready) DisplayedValues =>
+        (_page, CurrentAttribute, _contract.RequiredTotal - _state.Values.Sum(),
+            CurrentAttribute < 0 ? 0 : _state.Values[CurrentAttribute], !_accepted && !_turning);
     internal object State => new
     {
         page = _page,

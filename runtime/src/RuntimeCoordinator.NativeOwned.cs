@@ -867,6 +867,7 @@ public partial class RuntimeCoordinator
             await YieldNativeLoadingFrame();
             MeasureNativeLoadStep("player-and-state", () => AddNativePlayer(cell, startupPlacement));
             MeasureNativeLoadStep("activate-cell", () => SetNativeActiveCell(root, activeScene));
+            MeasureNativeLoadStep("resident-speech", _nativeOpeningStageDriver!.RestoreResidentSpeech);
             regionEntry.Commit();
             _nativeBootstrap?.AttachPlayerPackages(_nativeOpeningStageDriver!.AttachBootstrapPlayerPackage);
             if (startupPlacement is not null)
@@ -1294,8 +1295,17 @@ public partial class RuntimeCoordinator
             GD.Print(
                 $"OPENNV_NATIVE_NIF_LOADING model={baseObject.ModelPath} source={nifSource} " +
                 $"base={baseObject.FormKey}");
-            var prototype = preparedModel is null ? new RuntimeNativeNifPrototype(nif, _configuration.World.GameUnitsToMeters) :
-                new RuntimeNativeNifPrototype(preparedModel, _configuration.World.GameUnitsToMeters);
+            var model = preparedModel ?? FalloutNifFile.Read(nif);
+            if (FalloutNifScriptVolume.Candidate(model) && _nativeReferences!.Get(reference.FormKey).Script is not null &&
+                FalloutNifScriptVolume.UsesReferenceContacts(model, FalloutReferencePrimitive.Read(
+                    _nativePluginStack!.GetEffective(reference.FormKey))))
+            {
+                // RuntimeNativeReferenceEvents publishes one real Area3D and
+                // reports source-primitive-contact-owner after residency.
+                Observe("awaiting-source-primitive-contact");
+                return;
+            }
+            var prototype = new RuntimeNativeNifPrototype(model, _configuration.World.GameUnitsToMeters);
             var built = prototype.Scene;
             prototype.Scene.Root.Name = $"Prototype_{baseObject.FormKey}";
             _nativeNifPrototypes.Add(baseObject.ModelPath, prototype);
@@ -1586,6 +1596,8 @@ public partial class RuntimeCoordinator
         {
             HexPresentation = _options.GetValueOrDefault("presentation") == "hex-tactical",
             ReadHexSurvey = ReadHexSurvey,
+            HexInterior = () => _nativeActiveCell?.Cell is { Worldspace: null },
+            ResumeHexProjection = _nativeContinueOpening,
             HexActors = HexActors
         };
         _nativePlayer.CreateFurnitureBody = () => RuntimeNativeNpc.Create(

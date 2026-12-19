@@ -23,6 +23,13 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal void ExecutePackageEvent(FalloutPackageEvent program, FalloutFormKey actor) =>
         (_resultScripts ?? throw new InvalidOperationException("Package results have no shared script owner."))
             .ExecutePackageEvent(program, actor);
+    private void ExecuteUnloadedPackageEvent(FalloutPackageEvent program, FalloutFormKey actor)
+    {
+        var local = (_resultScripts ?? throw new InvalidOperationException("Package results have no shared script owner."))
+            .ExecuteUnloadedPackageEvent(program, actor);
+        if (local is { } topic)
+            Godot.GD.Print($"OPENNV_NATIVE_PACKAGE_TOPIC_UNLOADED reference={actor} package={program.Package.FormKey} event={program.Kind} topic={topic} resident=false");
+    }
     internal void DispatchSpeechCompletion(FalloutSpeechCompletionReceipt receipt)
     {
         var result = (_resultScripts ?? throw new InvalidOperationException("Speech completion has no shared script owner."))

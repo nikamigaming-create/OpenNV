@@ -88,6 +88,16 @@ internal static class PackageEventContracts
             Reject(() => scripts.ExecutePackageEvent(topic, Key(0x80)));
             Require(world.Get(Key(0x90)).Read(1) == 4, "Malformed metadata or a nonactor caller mutated package result state.");
             var topicSource = Source(0x110);
+            using (var unloaded = new FalloutReferenceWorld(records))
+            {
+                var observed = new List<FalloutReferenceScriptEffect>();
+                var background = new FalloutReferenceScripts(records, unloaded, new(records), new((_, _) => false, observed.Add));
+                Require(background.ExecuteUnloadedPackageEvent(topicSource.EventPrograms["POBA"], Key(0x90)) == Key(0x61) &&
+                    unloaded.Get(Key(0x90)).Read(1) == 1 && observed.Single().Kind == FalloutReferenceEffectKind.SetStage,
+                    "An unloaded package lost its script or tried to start a voice without an actor.");
+                Reject(() => background.ExecuteUnloadedPackageEvent(topic, Key(0x90)));
+                Reject(() => scripts.ExecuteUnloadedPackageEvent(topicSource.EventPrograms["POBA"], Key(0x90)));
+            }
             var topicLifecycle = new FalloutPackageEvents((package, kind) =>
             {
                 if (package.EventPrograms.GetValueOrDefault(kind) is { } program) scripts.ExecutePackageEvent(program, Key(0x90));

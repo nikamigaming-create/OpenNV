@@ -86,6 +86,7 @@ internal partial class RuntimeNativeNpc
             actor.SetMeta("opennv_npc_form_key", appearance.Npc.ToString());
             actor.SetMeta("opennv_source_skeleton", appearance.SkeletonPath);
             actor.Skeleton.BindSoundSource(actor);
+            NativeNifMaterialEnvironment.RetainActor(actor);
             return _complete = true;
         }
 

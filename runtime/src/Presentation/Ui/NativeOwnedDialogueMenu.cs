@@ -60,6 +60,18 @@ internal partial class NativeOwnedDialogueMenu : Control
         Layout();
     }
 
+    internal void ShowReply(string speaker, string words)
+    {
+        _conversationChoices = [];
+        _visibleChoiceCount = _offset = _selectedChoiceIndex = 0;
+        _submitted = false;
+        _tiles.Text[_speaker] = speaker;
+        _tiles.Text[_response] = words;
+        _tiles.Bind(_tiles.Root, "_ShowingText", 1);
+        _skip.Visible = true;
+        Layout();
+    }
+
     public override void _Ready() { Layout(); }
     private NativeViewportLayout? _viewportLayout;
     public override void _EnterTree() => _viewportLayout = new(this, Layout);

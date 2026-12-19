@@ -7,9 +7,11 @@ internal static partial class FurnitureContracts
 {
     private static byte[] FoodHeader() { var bytes = new byte[20]; bytes[4] = 2; return bytes; }
 
-    private static byte[] EatFixture(uint id, int location = 0, int foodType = 2, uint food = 0, int count = 0)
+    private static byte[] EatFixture(uint id, int location = 0, int foodType = 2, uint food = 0, int count = 0, uint flags = 0, ushort behavior = 0)
     {
         var data = new byte[12]; data[4] = 3;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
         return Record("PACK", id, Field("EDID", Text("Eat" + id)), Field("PKDT", data),
             Field("PLDT", Join(BitConverter.GetBytes(location), BitConverter.GetBytes(0x901u), BitConverter.GetBytes(0))),
             Field("PTDT", Join(BitConverter.GetBytes(foodType), BitConverter.GetBytes(food), BitConverter.GetBytes(count), new byte[4])));
@@ -29,7 +31,10 @@ internal static partial class FurnitureContracts
         var restricted = FalloutEatPackage.Read(records.GetEffective(new("Find.esp", 0x40d)));
         Require(source.AcceptsFood(records, world, Key(0x715)) && restricted.AcceptsFood(records, world, Key(0x715)) &&
             !restricted.AcceptsFood(records, world, Key(0x716)), "A different food bypassed the authored Eat restriction.");
-        foreach (var id in new uint[] { 0x40e, 0x40f, 0x410 })
+        var skipped = FalloutEatPackage.Read(records.GetEffective(new("Find.esp", 0x4a0)));
+        Require(skipped.Flags == 0x1002 && skipped.BehaviorFlags == 0xcc31 && skipped.Location == source.Location,
+            "Suppressed Eat behavior changed its location or lost its declaration.");
+        foreach (var id in new uint[] { 0x40e, 0x40f, 0x410, 0x4a1 })
             Reject(() => FalloutEatPackage.Read(records.GetEffective(new("Find.esp", id))));
 
         var clock = progress with { RetrySeconds = .01f, NoFoodSeconds = .01f };

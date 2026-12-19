@@ -217,7 +217,7 @@ public partial class NativeReferenceEventsAudit
                     File.ReadAllBytes(canonical).SequenceEqual(previous) &&
                     requests.Receipt!.Preparation is { } prepared && prepared.Voices.Count == proven.Count &&
                     prepared.Voices.ToHashSet().SetEquals(proven) &&
-                    !RuntimeManualSaveFeedback.Describe(requests.Receipt).StartsWith("New save committed.", StringComparison.Ordinal),
+                    !RuntimeManualSaveFeedback.Describe(requests.Receipt).StartsWith("Game saved.", StringComparison.Ordinal),
                     "Native save preparation changed gameplay/Continue or reported creation before a complete slot: " +
                     JsonSerializer.Serialize(new
                     {
@@ -329,7 +329,7 @@ public partial class NativeReferenceEventsAudit
                 }
                 if (menu is not null)
                     Require(menu.FindChildren("CreateSave", "", true, false).OfType<Button>().Single().Disabled == false &&
-                        menu.FindChildren("*", "", true, false).OfType<Label>().Any(label => label.Text.StartsWith("New save committed.", StringComparison.Ordinal)),
+                        menu.FindChildren("*", "", true, false).OfType<Label>().Any(label => label.Text.StartsWith("Game saved.", StringComparison.Ordinal)),
                         "Actual save browser retained busy or failed to refresh committed-slot feedback.");
                 Require(!requests.DrainPrepared(session, compatibility, Engine.GetProcessFrames() + 1, Time.GetTicksMsec(),
                     () => throw new InvalidDataException("Completed native lease replayed."), Admission, Write) && writes == 1,

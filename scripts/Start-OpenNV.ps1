@@ -331,6 +331,13 @@ if ($Configuration -eq "Release") {
         if (Test-Path -LiteralPath $exportRoot) {
             Assert-ExportChildPath -Path $exportRoot -Parent $exportParent
             Assert-ExportChildPath -Path $exportPrevious -Parent $exportParent
+            # The optional local voice renderer is a user selection, never
+            # a resource supplied by a game, plugin or save.
+            $voiceProfile = Join-Path $exportRoot 'voice-studio.json'
+            if (Test-Path -LiteralPath $voiceProfile -PathType Leaf) {
+                Assert-ExportChildPath -Path $voiceProfile -Parent $exportRoot
+                Copy-Item -LiteralPath $voiceProfile -Destination $exportStaging
+            }
             Move-Item -LiteralPath $exportRoot -Destination $exportPrevious
         }
         try {

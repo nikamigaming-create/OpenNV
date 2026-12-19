@@ -22,18 +22,33 @@ public partial class RuntimeCoordinator
         if (_nativeXr is null) _nativeQuestScripts!.RetireBootstrapHud();
         var layer = new CanvasLayer { Name = "NativeGameplayHud", Layer = 2 };
         _nativeGameplayHud = new(_nativePluginStack!, _configuration.Player.DesktopInput.Activate.PhysicalKey,
-            NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false, HexViewActive: false } &&
+            NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false, HexWorldView: false } &&
                 !_nativeDoorLoading && !GetTree().Paused, () => _nativeOpeningStageDriver!.Vitals,
             () => _nativePlayer?.AmmunitionHud, () => _nativePlayer?.WeaponActionNotice, _nativeUi,
             () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud);
         layer.AddChild(_nativeGameplayHud);
         if (_nativeXr is null)
         {
+            _nativePlayer!.HexAction = ResolveTacticalAction;
+            _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;
             _nativeTacticalConsole = new(_nativePlayer!, _nativePluginStack!, () => !_nativeDoorLoading && !GetTree().Paused,
-                () => _nativeOpeningStageDriver!.Vitals, NativeAimedTarget, () => _nativeActiveCell?.Cell.FormKey,
+                () => _nativeOpeningStageDriver!.Vitals, () => _nativePlayer.HexBoard?.PointedAction?.Prompt ?? NativeAimedTarget(), () => _nativeActiveCell?.Cell.FormKey,
                 () => _nativeQuestState!);
             layer.AddChild(_nativeTacticalConsole);
             _nativeSubtitles!.TacticalVisible = () => _nativeTacticalConsole.Visible;
+            _nativeSubtitles.MapLine = key =>
+            {
+                if (!_nativePlayer.HexWorldView || _nativeOpeningStageDriver!.PresentedConversationSpeaker is not null)
+                    return null;
+                var speaker = _nativeReferencePresentation?.Nodes.GetValueOrDefault(key);
+                if (!GodotObject.IsInstanceValid(speaker) || !speaker!.IsVisibleInTree()) return null;
+                return speaker switch
+                {
+                    RuntimeNativeNpc npc => npc.HeadTargetPoint ?? npc.GlobalPosition + Vector3.Up * 1.55f,
+                    RuntimeNativeCreature creature => creature.Combat?.DialogueTargetPoint,
+                    _ => null
+                };
+            };
         }
         _nativeHudMessages = new(_nativePluginStack!, _nativeInventory.Notifications,
             () => _nativeXr is null && _nativePlayer is { ModalInput: false } && !_nativeDoorLoading && !GetTree().Paused, _nativeQuestState,
@@ -139,9 +154,20 @@ public partial class RuntimeCoordinator
     private static Vector3 NativePipBoyMapPosition(RuntimeNativePlayer player) =>
         new Vector3(player.GlobalPosition.X, -player.GlobalPosition.Z, player.GlobalPosition.Y) / player.UnitsToMeters;
 
-    private NativeHudTarget? NativeAimedTarget()
+    private NativeHexAction? ResolveTacticalAction(Node collider)
     {
-        if (_nativePlayer?.AimedObject() is not { } collider) return null;
+        if (NativeTargetFor(collider) is not { } caption) return null;
+        Node3D? root = _nativeDroppedItems?.Aimed(collider)?.Root ?? _nativeReferenceEvents?.AimedPresentation(collider);
+        if (root is null) return null;
+        bool hostile = RuntimeNativeActorCombat.Find(collider)?.EngagedWith(_nativePluginStack!.RuntimeFormKey(0x14)) == true;
+        return new(root, hostile ? caption with { Action = "V.A.T.S." } : caption, hostile);
+    }
+
+    private NativeHudTarget? NativeAimedTarget() =>
+        _nativePlayer?.AimedObject() is { } collider ? NativeTargetFor(collider) : null;
+
+    private NativeHudTarget? NativeTargetFor(Node collider)
+    {
         if (_nativeDroppedItems?.Aimed(collider) is { } dropped)
         {
             var item = _nativePluginStack!.GetEffective(dropped.Item.Base);

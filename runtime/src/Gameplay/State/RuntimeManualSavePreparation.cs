@@ -6,14 +6,19 @@ internal enum RuntimeManualSaveOrigin { PlayerInput, SessionMenu, DiagnosticChec
 internal enum RuntimeManualSavePreparationPhase { DrainingFiniteNativeAudio, Capturing, Completed, Failed, Cancelled, Writing }
 internal static class RuntimeManualSaveAdmissionWait
 {
-    // Actor initialization needs the running world to advance. Do not defer
-    // unsupported states or wait behind an already paused session menu.
+    // Only a running world can finish an initialization or a spoken line.
+    // A deadline never proves completion. Recheck full admission every frame.
     internal static bool ShouldWait(RuntimeManualSaveAdmission admission, bool paused, ulong started, ulong now)
     {
         admission.Validate();
         if (now < started) throw new InvalidDataException("Manual save admission clock regressed.");
-        return !paused && admission.Kind == RuntimeManualSaveAdmissionKind.Refused &&
-            admission.Blocker == "actor-procedure-initialization" && now - started < 2000;
+        if (paused || admission.Kind != RuntimeManualSaveAdmissionKind.Refused) return false;
+        return admission.Blocker switch
+        {
+            "actor-procedure-initialization" or "script-in-progress" or "player-move" => now - started < 15000,
+            "spoken-line-playing" => now - started < 90000,
+            _ => false
+        };
     }
 }
 internal sealed record RuntimeManualSavePreparationReceipt(ulong StartedPhase, ulong StartedMilliseconds,
@@ -98,27 +103,23 @@ internal static class RuntimeManualSaveFeedback
 {
     internal static string Describe(RuntimeManualSaveReceipt receipt)
     {
-        var message = receipt.Disposition switch
+        // The receipt and log preserve every technical error and source slot.
+        // Only the user's own verified write can display a success notice.
+        return receipt.Disposition switch
         {
-            "pending" when receipt.Preparation?.Phase == RuntimeManualSavePreparationPhase.Writing =>
-                "Finishing save... Gameplay will resume when the save completes.",
-            "pending" when receipt.Preparation is null =>
-                "Saving... Waiting for actor initialization. Gameplay is still running; no new save exists yet.",
-            "pending" => receipt.Preparation is { RemainingVoices.Count: > 0 } preparation
-                ? $"Saving... Waiting for {preparation.RemainingVoices.Count} original finite sound(s) to report native Finished. Gameplay is paused. Cancel leaves the previous Continue save intact."
-                : "Saving... Preparing a complete checkpoint. Gameplay is paused; no new save exists yet.",
+            "pending" when receipt.Preparation is null && receipt.WaitingFor == "spoken-line-playing" =>
+                "Saving after dialogue...",
+            "pending" when receipt.Preparation is null => "Waiting to save...",
+            "pending" => "Saving...",
             "completed" when receipt.CommittedSlot is { } slot && slot.Id == receipt.Slot.ToString("N") && File.Exists(slot.Path) =>
-                "New save committed. Earlier saves are retained.",
-            "failed" => "Requested save failed; its slot was not committed: " + receipt.Error,
-            "cancelled" => "Requested save cancelled; its slot was not committed: " + receipt.Error,
+                "Game saved.",
+            "failed" when receipt.Error is "speech" or "conversation" or "spoken-line-playing" =>
+                "Game not saved. Try again after dialogue.",
+            "failed" when receipt.Error is "actor-procedure-initialization" or "player-move" or "script-in-progress" or "unsupported-native-menu" =>
+                "Game not saved. Try again in a moment.",
+            "failed" => "Could not save the game.",
+            "cancelled" => "Save cancelled.",
             _ => throw new InvalidDataException("Manual save has no verified visible disposition.")
         };
-        if (receipt.OrderedSourceSave is { } source)
-        {
-            message += source.Disposition == "completed"
-                ? $" Original ForceSave committed its own slot {source.Slot:N} before this requested slot."
-                : $" Original ForceSave {source.Slot:N} remains {source.Disposition}: {source.Error ?? "awaiting its original writer"}.";
-        }
-        return message + (receipt.CleanupError is null ? "" : " Cleanup failed: " + receipt.CleanupError);
     }
 }

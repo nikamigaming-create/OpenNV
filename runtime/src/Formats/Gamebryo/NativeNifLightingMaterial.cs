@@ -155,11 +155,9 @@ internal static class NativeNifLightingMaterial
                     source_fog_factor = owned_vertex_fog(MODELVIEW_MATRIX * vec4(VERTEX, 1.0),
                         PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units());
                 }
-                global uniform vec4 opennv_tactical_cut;
+                {{NativeNifMaterialEnvironment.TacticalVisibility}}
                 void fragment() {
-                    if (dot(opennv_tactical_cut.xyz, opennv_tactical_cut.xyz) > 0.0 &&
-                            distance(INV_VIEW_MATRIX[3].xyz, opennv_tactical_cut.xyz) < 0.1 &&
-                            (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y > opennv_tactical_cut.w) discard;
+                    if (owned_tactical_clip((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz)) discard;
                     {{NativeExteriorDetailBlend.NearFragment}}
                     vec4 base = use_base_map ? texture(base_map, UV) : vec4(1.0);
                     vec2 material_uv = UV;

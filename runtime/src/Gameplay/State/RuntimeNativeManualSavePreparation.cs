@@ -98,13 +98,24 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
 
     private void AcquireOrWait()
     {
-        if (_sourceRequests is not null)
+        RuntimeManualSaveAdmission admission;
+        if (_sourceRequests is { EnteredInvocations: > 0, WritingRequestedSlot: false })
         {
+            // Stage scripts may yield across a fade, age or control change.
+            // Do not construct an ordered writer inside a live invocation.
+            // Re-evaluate the original request when the script owner retires.
+            _sourceRequests.RequireNoFailure();
+            admission = new(RuntimeManualSaveAdmissionKind.Refused, "script-in-progress");
+        }
+        else admission = ObserveBoundary();
+        RuntimeManualSaveAdmission ObserveBoundary()
+        {
+            if (_sourceRequests is null) return _admission();
             _requests.ObserveOrderedSourceSave(_sourceRequests.Receipt);
             SourceOrder = new(_sourceRequests, _requests.Receipt!, Engine.GetProcessFrames());
             _requests.ObserveOrderedSourceSave(SourceOrder.Receipt);
+            return _admission();
         }
-        var admission = _admission();
         admission.Validate();
         if (admission.Kind == RuntimeManualSaveAdmissionKind.Refused)
         {
@@ -113,7 +124,7 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
                     _admissionStarted, Time.GetTicksMsec()))
             {
                 _waitingAdmission = true;
-                _publish(_requests.Receipt!);
+                _publish(_requests.Receipt! with { WaitingFor = admission.Blocker });
                 return;
             }
             _requests.Fail(admission.Blocker!);

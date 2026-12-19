@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.SceneGraph;
@@ -11,7 +12,7 @@ internal partial class RuntimeNativeConversation : Node
     private FalloutConversation _conversation = null!;
     internal bool Active => _pending.Count != 0 || _conversation.Phase != "closed";
     internal string? ExecutionFault => Error ?? _conversation?.Error;
-    internal FalloutFormKey? PresentedSpeaker => _menu is not null && Error is null &&
+    internal FalloutFormKey? PresentedSpeaker => (_menu is not null || _hexDialog is not null) && Error is null &&
         _conversation.Error is null && _conversation.Phase != "closed" ? _speaker : null;
     internal FalloutFormKey? PendingSpeaker => _pending.TryPeek(out var request) ? request.Speaker : null;
     private RuntimeNativeSpeech _speech = null!;
@@ -48,6 +49,8 @@ internal partial class RuntimeNativeConversation : Node
     private FalloutQuestState _quests = null!;
     private CanvasLayer? _layer;
     private NativeOwnedDialogueMenu? _menu;
+    private ClassicConversationScreen? _hexDialog;
+    private string _lastLine = "";
     private readonly Queue<(FalloutFormKey Speaker, FalloutFormKey? Topic, Action? Completed)> _pending = [];
     private Action? _completed;
     internal string? Error { get; private set; }
@@ -142,7 +145,19 @@ internal partial class RuntimeNativeConversation : Node
             _speakerName = _world is null ? FalloutRecordDisplayName.ReadActor(_records, npc) : _world.ActorDisplayName(_speaker);
             _speech.BeginPlayerDialogue(_speaker);
             _layer = new CanvasLayer { Layer = 95 }; AddChild(_layer);
-            _menu = new(() => _speech.SkipResponse(), Fail); _layer.AddChild(_menu);
+            _lastLine = "";
+            if (_player.HexWorldView && RuntimeLiveContentSource.Current is { } source &&
+                NativeTacticalLettering.For(source) is { Font: { } font, Dialogue: { } panel })
+            {
+                _hexDialog = new ClassicConversationScreen();
+                _layer.AddChild(_hexDialog);
+                _hexDialog.Configure(panel, font, false, new Color(source.Game == RuntimeLiveContentSource.FalloutNewVegasGame ? "ffc36a" : "99f585"));
+            }
+            else
+            {
+                _menu = new(SkipPlaying, Fail);
+                _layer.AddChild(_menu);
+            }
             _player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
             _conversation.Start(identity.Actor, request.Topic ?? FalloutDialogueTopic.Find(_records, "DIAL", "GREETING").FormKey);
             _recordTalkedToPlayer?.Invoke(_dialogueSubject);
@@ -163,20 +178,48 @@ internal partial class RuntimeNativeConversation : Node
         if (_conversation.Phase == "closed")
         {
             ReleaseFacing();
-            _layer?.QueueFree(); _layer = null; _menu = null;
+            _layer?.QueueFree(); _layer = null; _menu = null; _hexDialog = null;
             _player.SetModalInput(false);
-            Input.MouseMode = _player.ModalInput ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+            Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
             var completed = _completed; _completed = null; completed?.Invoke();
             return;
         }
-        _menu!.Show(_speakerName, _conversation, topic => Guard(() => { _conversation.Choose(topic); Present(); }));
+        if (_hexDialog is not null) PresentHex(_hexDialog);
+        else _menu!.Show(_speakerName, _conversation, topic => Guard(() => StartAnswer(_conversation.Choices.Single(c => c.Topic == topic))));
         if (_conversation.Phase == "speaking")
             _speech.StartResponse(_speaker, _conversation.Info!, _conversation.ResponseIndex,
                 () => Guard(() => { _conversation.CompleteResponse(); Present(); }), _dialogueSubject, _identity);
     }
+    private void PresentHex(ClassicConversationScreen panel)
+    {
+        bool speaking = _conversation.Phase == "speaking";
+        if (_conversation.Response is { } response) _lastLine = response.Text;
+        var choices = _conversation.Choices.ToArray();
+        var lines = speaking ? ["Continue"] : choices.Select(choice => choice.Text).ToArray();
+        panel.SetMeta("opennv_reply_count", speaking ? 0 : choices.Length);
+        panel.SetMeta("opennv_source_choice_menu", _conversation.Info?.Record.FormKey.ToString() ?? _conversation.Phase);
+        panel.SetMeta("opennv_topics", choices.Select(choice => $"{choice.Topic}/{choice.Info}").ToArray());
+        GD.Print($"OPENNV_TALK_PANEL speaker={_speaker} info={_conversation.Info?.Record.FormKey} " +
+            $"phase={_conversation.Phase} replies={choices.Length} hex={_player.HexWorldView}");
+        bool submitted = false;
+        void Select(int index)
+        {
+            if (submitted || _hexDialog != panel) return;
+            submitted = true;
+            Guard(() =>
+            {
+                if (speaking) { _speech.SkipResponse(); return; }
+                StartAnswer(choices[index]);
+            });
+        }
+        panel.Display(_speakerName, _lastLine, lines, speaking ? "Speaking" : "Reply", Select,
+            speaking ? () => Select(0) : null);
+    }
+
     private void Guard(Action action) { try { action(); } catch (Exception error) { Fail(error); } }
     private void ReleaseFacing()
     {
+        CancelAnswer();
         var releaseView = _releaseView; _releaseView = null; releaseView?.Invoke();
         _speech.EndPlayerDialogue(_speaker);
         if (IsInstanceValid(_facingSpeaker))
@@ -211,9 +254,9 @@ internal partial class RuntimeNativeConversation : Node
         if (Error is not null) return;
         Error = error.Message;
         ReleaseFacing();
-        _layer?.QueueFree(); _layer = null; _menu = null;
+        _layer?.QueueFree(); _layer = null; _menu = null; _hexDialog = null;
         _player.SetModalInput(false);
-        Input.MouseMode = _player.ModalInput ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
         GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
     }
 }

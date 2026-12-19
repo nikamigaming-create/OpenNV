@@ -31,6 +31,22 @@ internal sealed class FalloutIdleCollectionPlayback(FalloutIdleCollection source
         WaitSeconds = saved.WaitSeconds; Complete = saved.Complete;
     }
 
+    // Older motion snapshots retained the live IDLE but omitted its PACK
+    // cursor. Only a single-entry collection identifies the cursor uniquely.
+    internal void ResumeSelection(FalloutFormKey idle, FalloutIdleCollectionPlaybackSnapshot? saved)
+    {
+        if (!Source.Idles.Contains(idle)) throw new InvalidDataException("Restored idle is not in the selecting collection.");
+        if (_cursor == 0)
+        {
+            if (saved is null && Source.Idles.Count != 1)
+                throw new InvalidDataException("Restored idle has no unique collection cursor.");
+            Restore(saved ?? new(1, 1, 0, false));
+        }
+        if (_cursor == 0 || Complete || WaitSeconds != 0 || saved is not null && saved != Capture() ||
+            Source.RunInSequence && _selectionCount == Source.Idles.Count && Source.Idles[_cursor - 1] != idle)
+            throw new InvalidDataException("Restored idle has a conflicting collection selection.");
+    }
+
     internal FalloutFormKey? Select()
     {
         if (Complete || WaitSeconds > 0 || Source.Idles.Count == 0) return null;

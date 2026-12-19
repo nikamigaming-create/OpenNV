@@ -278,6 +278,11 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_packageRouteReceipt is { } receipt && ReferenceEquals(receipt.Path, _pursuitPath) &&
                 (!_mover.IsOnFloor() || offset.Length() > receipt.Request.Identity.Radius)) break;
             _pursuitCursor++;
+            // Unlike a completed, smoothed route the prefix of a rejected edge
+            // can turn sharply at consecutive capsule samples. Re-evaluate
+            // the next heading from rest before accumulating forward motion.
+            if (_routeDoor is not null && _pursuitCursor < _pursuitPath.Length)
+                _routeFacingPending = true;
             _waypointDistance = float.PositiveInfinity;
             _routeStall = 0;
         }

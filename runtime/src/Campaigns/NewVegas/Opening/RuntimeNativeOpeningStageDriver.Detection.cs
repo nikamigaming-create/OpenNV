@@ -40,7 +40,13 @@ internal partial class RuntimeNativeOpeningStageDriver
             var result = _resultScripts!.ResumeSpeechCompletion(receipt);
             if (result.Error is { } error) throw new NotSupportedException($"Source SayToDone actor {receipt.Speaker} failed: {error}");
         };
-        _speech.RestoreState(_restoreFinishedSpeech);
+    }
+
+    internal void RestoreResidentSpeech()
+    {
+        // Active broadcasts have saved sample cursors. Resolve their station
+        // and receiver nodes only once the initial CELL has been published.
+        _speech!.RestoreState(_restoreFinishedSpeech);
         if (_restoreFinishedSpeechStage is { } stage)
         {
             var fields = _pluginStack.GetEffective(stage.Quest).ReadSubrecords().Where(field => field.Signature == "EDID").ToArray();

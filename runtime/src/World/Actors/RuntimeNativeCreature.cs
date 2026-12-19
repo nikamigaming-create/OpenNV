@@ -163,6 +163,7 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
             actor._unbound.UnionWith(["creature-package-procedures-and-special-idle-selection", "combat-and-actor-controller-dynamics",
                 "retail-animation-phase-and-blending", "creature-enum-impact-and-sound-events",
                 "attachment-controller-and-particle-cold-state", "shaderless-material-lighting-parity"]);
+            NativeNifMaterialEnvironment.RetainActor(actor);
             actor.SetMeta("opennv_selected_animation", idle);
             return actor;
         }

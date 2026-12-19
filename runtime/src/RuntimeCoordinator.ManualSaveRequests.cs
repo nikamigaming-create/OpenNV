@@ -104,9 +104,7 @@ public partial class RuntimeCoordinator
             _nativeInventory.Notifications.Publish([new(FalloutHudEventKind.ExecutableNotice, player, 0, Text: declaration.Setting)]);
             _announcedNativeQuickSave = (receipt.Session, receipt.Generation);
         }
-        var completedPlayerInput = receipt.Origin == RuntimeManualSaveOrigin.PlayerInput && receipt.Disposition == "completed";
-        if (completedPlayerInput) CloseNativeManualSaveStatus();
-        if (_nativeSessionMenu is null && !completedPlayerInput)
+        if (_nativeSessionMenu is null && receipt.Origin == RuntimeManualSaveOrigin.PlayerInput)
         {
             if (_nativeManualSaveStatus is null)
             {
@@ -117,11 +115,18 @@ public partial class RuntimeCoordinator
             _nativeManualSaveStatus.ShowReceipt(receipt);
         }
         _nativeSessionMenu?.ShowManualSaveReceipt(receipt);
+        if (receipt.CleanupError is { } cleanup)
+            GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_CLEANUP generation={receipt.Generation} error={cleanup}");
         if (receipt.Disposition != "pending" && (prior is null || prior.Generation != receipt.Generation || prior.Disposition != receipt.Disposition))
         {
             if (receipt.Disposition == "completed")
                 GD.Print($"OPENNV_NATIVE_SAVE_SLOT_CREATED id={receipt.CommittedSlot!.Id} save={receipt.CommittedSlot.Path} request={receipt.Generation}");
-            else GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_FAILURE generation={receipt.Generation} disposition={receipt.Disposition} error={receipt.Error}");
+            else
+            {
+                if (receipt.Error == "actor-procedure-initialization" && _nativeReferences is { } references)
+                    GD.Print($"OPENNV_NATIVE_SAVE_PROCEDURE_BLOCKERS {System.Text.Json.JsonSerializer.Serialize(references.PendingProcedureCaptures)}");
+                GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_FAILURE generation={receipt.Generation} disposition={receipt.Disposition} error={receipt.Error}");
+            }
         }
     }
 

@@ -10,6 +10,13 @@ public sealed partial class PlayAudit
     private readonly Queue<string> _route = new();
     private ulong _routeAt;
     private bool _walking;
+    private Key? _held;
+    private void ReleaseHeld()
+    {
+        if (_held is not { } key) return;
+        _held = null;
+        Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+    }
     private Vector3 _lastPosition;
 
     private void BeginRoute()
@@ -23,7 +30,9 @@ public sealed partial class PlayAudit
     private void FollowRoute(ulong now, double elapsed)
     {
         var player = _player!;
-        if (_route.Count == 0 || now < _routeAt) return;
+        if (now < _routeAt) return;
+        ReleaseHeld();
+        if (_route.Count == 0) return;
         if (!_walking)
         {
             if (player.HexViewActive)
@@ -48,12 +57,77 @@ public sealed partial class PlayAudit
             }
             return;
         }
-        if (GetTree().Paused || player.ModalInput) return;
+        var request = _route.Peek();
+        if (request.StartsWith("button:", StringComparison.Ordinal) || request == "tags")
+        {
+            var selector = request == "tags" ? "CGM_DoneButton" : request[7..];
+            var buttons = GetTree().Root.FindChildren("*", "BaseButton", true, false)
+                .OfType<BaseButton>().Where(b => b.IsVisibleInTree() && !b.Disabled && !b.IsQueuedForDeletion() &&
+                    b.GetGlobalRect().HasArea()).ToArray();
+            var target = buttons.FirstOrDefault(b => b.Name == selector);
+            if (target is null && request == "tags")
+                target = buttons.FirstOrDefault(b => b.HasMeta("opennv_source_choice_kind") &&
+                    b.GetMeta("opennv_source_choice_kind").AsString() == "chargen" && b.Name.ToString().StartsWith("Skill_", StringComparison.Ordinal));
+            if (target is null) return;
+            if (target.Name == selector) _route.Dequeue();
+            var where = target.GetGlobalRect().GetCenter();
+            GD.Print($"OPENNV_WALK_BUTTON requested={request} hit={target.Name} at={where} t={elapsed:F2}");
+            _routeAt = now + 840;
+            ClickAt(where);
+            return;
+        }
+        if (request == "book")
+        {
+            if (GetTree().Root.FindChild("SPECIALBookMenu", true, false) is not Presentation.Ui.NativeOwnedSpecialBookMenu book ||
+                !book.IsVisibleInTree() || !book.DisplayedValues.Ready) return;
+            var panel = book.DisplayedValues;
+            var submit = panel.Review && panel.Left == 0;
+            var key = submit ? Key.Enter : panel.Left > 0 && panel.Attribute >= 0 && panel.Value < 6 ? Key.Right :
+                panel.Review ? Key.Pageup : Key.Pagedown;
+            GD.Print($"OPENNV_WALK_BOOK page={panel.Page} points={panel.Left} value={panel.Value} key={key}");
+            if (submit) _route.Dequeue();
+            KeyPress(key);
+            _routeAt = now + 750;
+            return;
+        }
+        if (request == "vigor")
+        {
+            if (!IsInstanceValid(_tester) || !_tester!.IsVisibleInTree()) return;
+            var panel = _tester.DisplayedValues;
+            if (!panel.Ready) return;
+            var key = panel.Left > 0 && panel.Attribute >= 0 && panel.Value < 6 ? Key.Up : Key.Right;
+            if (panel is { Left: 0, Attribute: < 0, Page: > 0 }) _route.Dequeue();
+            GD.Print($"OPENNV_WALK_TESTER page={panel.Page} points={panel.Left} value={panel.Value} key={key}");
+            KeyPress(key);
+            _routeAt = now + 730;
+            return;
+        }
+        if (request.StartsWith("reply:", StringComparison.Ordinal) || request.StartsWith("ifreply:", StringComparison.Ordinal))
+        {
+            if (request.StartsWith("ifreply:", StringComparison.Ordinal) && player.HexViewActive && !GetTree().Paused)
+            {
+                _route.Dequeue();
+                return;
+            }
+            var conversation = GetTree().Root.FindChild("HexDialogue", true, false) as Control;
+            if (conversation?.IsVisibleInTree() != true || !conversation.HasMeta("opennv_reply_count") ||
+                conversation.GetMeta("opennv_reply_count").AsInt32() < 1) return;
+            var row = int.Parse(request[(request.IndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+            if (row < 1 || row > 9 || row > conversation.GetMeta("opennv_reply_count").AsInt32())
+                throw new InvalidOperationException("Reply outside the visible list.");
+            GD.Print($"OPENNV_WALK_REPLY option={row} hex={player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name}");
+            if (!player.HexWorldView) throw new InvalidOperationException("Hex conversation left the board.");
+            _route.Dequeue();
+            KeyPress(Key.Key1 + row - 1);
+            _routeAt = now + 1200;
+            return;
+        }
+        if ((GetTree().Paused || player.ModalInput) && !request.StartsWith("pause:", StringComparison.Ordinal)) return;
         string command = _route.Dequeue();
         var delta = player.GlobalPosition - _lastPosition;
         _lastPosition = player.GlobalPosition;
         GD.Print($"OPENNV_WALK t={elapsed:F2} stage={_opening!.Stage} input={command} at={player.GlobalPosition} " +
-            $"delta={delta} forward={-player.Camera.GlobalBasis.Z} hex={player.HexViewActive} grounded={player.IsOnFloor()} " +
+            $"delta={delta} forward={-player.Camera.GlobalBasis.Z} hex={player.HexWorldView} canWalk={player.HexViewActive} fight={player.SourceControls.Fighting} drawn={player.WeaponDrawn} grounded={player.IsOnFloor()} " +
             $"tiles={player.HexBoard?.VisibleTiles} people={player.HexBoard?.Occupants} left={player.HexBoard?.Remaining} status={player.HexBoard?.Status} rejected={player.HexBoard?.Rejection}");
         var parts = command.Split(':');
         _routeAt = now + 900;
@@ -74,6 +148,14 @@ public sealed partial class PlayAudit
             case "load": ControlKey(26); break;
             case "pov": ControlKey(13); break;
             case "use": ControlKey(5); break;
+            case "hold":
+                var held = Enum.Parse<Key>(parts[1], true);
+                var ms = uint.Parse(parts[2], CultureInfo.InvariantCulture);
+                if (ms is 0 or > 30000) throw new InvalidOperationException("Invalid hold duration.");
+                _held = held;
+                _routeAt = now + ms;
+                Input.ParseInputEvent(new InputEventKey { Keycode = held, PhysicalKeycode = held, Pressed = true });
+                break;
             case "aim":
                 var scale = player.FlatMouseLookScale;
                 var motion = new Vector2(Mathf.DegToRad(float.Parse(parts[1], CultureInfo.InvariantCulture)) / scale.Horizontal,
@@ -90,13 +172,34 @@ public sealed partial class PlayAudit
                 for (int i = 0; i < Math.Abs(Integer(1)); i++)
                     Gesture(Integer(1) > 0 ? MouseButton.WheelDown : MouseButton.WheelUp, Vector2.Zero);
                 break;
+            case "actor" or "lookactor":
+                var worldCamera = GetViewport().GetCamera3D() ?? throw new InvalidOperationException("No world camera.");
+                var people = (player.HexActors?.Invoke() ?? []).Where(actor => !worldCamera.IsPositionBehind(actor.GlobalPosition))
+                    .OrderBy(actor => actor.GlobalPosition.DistanceSquaredTo(player.GlobalPosition)).ToArray();
+                var person = people[parts.Length > 1 ? Integer(1) : 0];
+                var chest = person.GlobalPosition + Vector3.Up * (parts.Length > 2 ? Number(2) : 1.1f);
+                var cursor = worldCamera.UnprojectPosition(chest);
+                GD.Print($"OPENNV_WALK_SPEAKER screen={cursor} actor={person.Name} point={chest}");
+                if (!GetViewport().GetVisibleRect().HasPoint(cursor)) throw new InvalidOperationException("Speaker is off-screen.");
+                if (parts[0] == "actor") ClickAt(cursor);
+                else GetViewport().PushInput(new InputEventMouseMotion { Position = cursor, GlobalPosition = cursor }, true);
+                break;
+            case "point":
+                var scene = GetViewport().GetCamera3D() ?? throw new InvalidOperationException("No world camera.");
+                var pos = new Vector3(Number(1), Number(2), Number(3));
+                var pointer = scene.UnprojectPosition(pos);
+                if (scene.IsPositionBehind(pos) || !GetViewport().GetVisibleRect().HasPoint(pointer))
+                    throw new InvalidOperationException("Point is off-screen.");
+                GD.Print($"OPENNV_WALK_POINT at={pos} screen={pointer}");
+                ClickAt(pointer);
+                break;
             case "click": ClickAt(new(Number(1), Number(2))); break;
             case "audio":
                 foreach (var source in GetTree().Root.FindChildren("*", "AudioStreamPlayer", true, false)
                     .Concat(GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false)))
                 {
                     if (source is AudioStreamPlayer { Playing: true } voice)
-                        GD.Print($"OPENNV_WALK_AUDIO {voice.Name} gain={voice.VolumeDb} at={voice.GetPlaybackPosition():F1} stream={voice.Stream?.GetMeta("opennv_owned_media_path", "").AsString()} owner={voice.GetParent()?.Name}");
+                        GD.Print($"OPENNV_WALK_AUDIO {voice.Name} gain={voice.VolumeDb} at={voice.GetPlaybackPosition():F1} stream={voice.Stream?.GetMeta("opennv_owned_media_path", "").AsString()} owner={voice.GetPath()}");
                     if (source is AudioStreamPlayer3D { Playing: true } live)
                         GD.Print($"OPENNV_WALK_AUDIO {live.Name} gain={live.VolumeDb} at={live.GetPlaybackPosition():F1} stream={live.Stream?.GetMeta("opennv_owned_media_path", "").AsString()} distance={player.GlobalPosition.DistanceTo(live.GlobalPosition):F1} owner={live.GetParent()?.Name}");
                 }
@@ -120,12 +223,12 @@ public sealed partial class PlayAudit
                     var side = parts[1] == "ahead"
                         ? NativeHexFloor.Sides.MaxBy(s => NativeHexFloor.Center(s).Dot(-camera.GlobalBasis.Z))
                         : NativeHexFloor.Sides[Integer(1) - 1];
-                    address = (origin?.Address ?? NativeHexFloor.Nearest(player.GlobalPosition)) + side;
+                    address = (origin?.Address ?? board.Floor.AddressFor(player.GlobalPosition)) + side;
                 }
                 else if (parts[0] == "tile") address = new(Integer(1), Integer(2));
-                else address = NativeHexFloor.Nearest(new(Number(1), 0, Number(2)));
+                else address = board.Floor.AddressFor(new(Number(1), 0, Number(2)));
                 var tile = board.Floor.At(address, player.GlobalPosition.Y, 1.65f);
-                var target = tile?.Center ?? NativeHexFloor.Center(address) + Vector3.Up * player.GlobalPosition.Y;
+                var target = tile?.Center ?? board.Floor.Ground(address) + Vector3.Up * player.GlobalPosition.Y;
                 var point = camera.UnprojectPosition(target);
                 if (camera.IsPositionBehind(target) || !GetViewport().GetVisibleRect().HasPoint(point))
                     throw new InvalidOperationException($"Requested hex is not visible on screen at {point}.");

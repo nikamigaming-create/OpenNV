@@ -47,14 +47,14 @@ internal static class ManualSavePreparationContracts
                 "Save preparation wrote within its input phase.");
             Require(!queue.DrainPrepared(session, source, 11, 1010, () => [voice], () => Finite(voice), Write) &&
                 queue.Pending && writes == 0 && File.ReadAllBytes(canonical).SequenceEqual(previous) &&
-                !RuntimeManualSaveFeedback.Describe(queue.Receipt!).Contains("committed.", StringComparison.Ordinal),
+                !RuntimeManualSaveFeedback.Describe(queue.Receipt!).Contains("Game saved.", StringComparison.Ordinal),
                 "Finite save preparation reported creation, changed Continue or wrote active audio.");
             Reject(() => world.Capture());
             state.AnimationSoundEvents.Complete(generation, FalloutAnimationSoundEnd.NativeFinished);
             Require(queue.DrainPrepared(session, source, 12, 1020, () => [], () => new(RuntimeManualSaveAdmissionKind.Ready), Write) &&
                 writes == 1 && queue.Receipt!.Preparation?.Phase == RuntimeManualSavePreparationPhase.Completed &&
                 queue.Receipt.AwaitedVoices?.Single() == voice && catalog.ReadSlots().Single().Id == request.Slot.ToString("N") &&
-                RuntimeManualSaveFeedback.Describe(queue.Receipt).StartsWith("New save committed.", StringComparison.Ordinal),
+                RuntimeManualSaveFeedback.Describe(queue.Receipt).StartsWith("Game saved.", StringComparison.Ordinal),
                 "Genuine completion did not commit exactly one shared complete slot and receipt.");
             Require(!queue.DrainPrepared(session, source, 13, 1030, () => throw new InvalidDataException("Native lease replayed."),
                 () => throw new InvalidDataException("Admission replayed."), Write) && writes == 1,
@@ -90,10 +90,28 @@ internal static class ManualSavePreparationContracts
     {
         var initializing = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "actor-procedure-initialization");
         Require(RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 101) &&
-            !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 2100) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 15100) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, true, 100, 101) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "unknown-audio"), false, 100, 101),
-            "Manual save waited on a paused, expired, or unsupported admission rather than only running actor initialization.");
+            "Manual save waited on a paused, expired, or unsupported actor initialization.");
+        var script = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "script-in-progress");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 5000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, true, 0, 5000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 15000),
+            "A yielding quest needs a bounded wait in a running session before an ordered save.");
+        var speaking = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "spoken-line-playing");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90009) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, true, 10, 11) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "speech"), false, 10, 11),
+            "Only an active finite line may wait for speech completion in the running session.");
+        var sample = queue.History.First() with { CommittedSlot = null, Preparation = null };
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 8100) &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "pending", WaitingFor = "spoken-line-playing" }) == "Saving after dialogue..." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "failed", Error = "speech" }) == "Game not saved. Try again after dialogue." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "failed", Error = "unknown-diagnostic", CleanupError = "private-data" }) == "Could not save the game." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "cancelled", Error = "internal" }) == "Save cancelled.",
+            "Player feedback leaked diagnostics or lost the failed save.");
         var written = writes;
         RuntimeSaveSlotMetadata NoWrite(Guid id) => throw new InvalidDataException("Refused prepared state reached its writer.");
         queue.Request(session, source, 20); queue.Prepare(20, 2000, Finite(voice), [voice], 20);

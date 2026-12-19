@@ -304,6 +304,11 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             }
             var snapshotHeld = AdvanceIdleSnapshot(delta);
             var idleDelta = snapshotHeld ? 0 : PreparePackageIdle(delta);
+            // Expiring the collection wait can start a new snapshot after
+            // this tick's transition pass. Its remainder belongs to the
+            // blend, never to the held incoming KF or its next text key.
+            if (idleDelta > 0 && IdleSnapshotActive && AdvanceIdleSnapshot(idleDelta))
+                idleDelta = 0;
             while (_animation is { } idle && idleDelta > 0)
             {
                 var clock = _idlePlayback ?? throw new InvalidOperationException("The active IDLE has no source playback clock.");
@@ -363,7 +368,8 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         foreach (var item in _animationObjects) item.Free();
         _animationObjects.Clear();
         _idleObjectBindings = [];
-        if (owner == "package-idle") _packageIdles!.Finish();
+        if (owner == "package-idle")
+            (_currentIdleRequest?.Collection ?? throw new InvalidOperationException("Package idle lost its selection owner.")).Finish();
         // Finished one-shots release their bone and ANIO ownership. The base
         // procedure continues on its existing clock on the next publication.
         if (publishBasePose && _baseAnimation is not null) _baseAnimation.ApplySourceTime(_baseAnimationSeconds);

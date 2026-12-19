@@ -19,6 +19,9 @@ internal partial class RuntimeNativeNpc
         internal string? Sha256 { get; private set; }
         internal FalloutActorPackageIdleAnimation? Saved { get; init; }
         internal bool RestoreCompletePose { get; init; }
+        // A different AI package can become active while this pose is fading.
+        // Keep the playback that selected it, even after a package re-evaluation.
+        internal FalloutIdleCollectionPlayback? Collection { get; init; }
         internal string? Procedure { get; init; }
         internal Action? ProcedureActivation { get; set; }
         internal Func<bool>? ProcedureOwnerValid { get; init; }
@@ -65,11 +68,18 @@ internal partial class RuntimeNativeNpc
     private object? _failedIdleRequest;
     private readonly List<(FalloutPluginStack Stack, FalloutFormKey Form, string Owner,
         FalloutActorPackageIdleAnimation? Saved, bool CompletePose)> _deferredIdleInputs = [];
+    internal string DescribeAnimationLayers() =>
+        $"sequence={_animation?.Sequence.Name} owner={_idleOwner} time={_animationSeconds:F3} state={_currentIdleRequest?.SequenceState} " +
+        $"snapshot={_idleSnapshotTransition?.Factors.IncomingWeight:F3} in={_idleEaseIn?.Weight:F3} out={_currentIdleEaseOut?.Weight:F3} " +
+        $"retiring={string.Join(',', _outgoingIdles.Select(item => $"{item.Animation.Sequence.Name}@{item.Deactivation.Weight:F3}"))} " +
+        $"base={_baseAnimation?.Sequence.Name}";
+
     private bool IdleRequestsReady => _queuedIdleRequest is null &&
         (_currentIdleRequest is null || _currentIdleRequest is { State: 3, Sequence: not null });
 
     private void PlayIdle(FalloutPluginStack stack, FalloutFormKey form, string owner,
-        FalloutActorPackageIdleAnimation? saved = null, bool restoreCompletePose = false)
+        FalloutActorPackageIdleAnimation? saved = null, bool restoreCompletePose = false,
+        FalloutIdleCollectionPlayback? selectedBy = null)
     {
         // Reject an invalid typed argument before touching an existing queue.
         var history = FalloutActorLastIdleRequest.Requested(stack, form);
@@ -79,7 +89,13 @@ internal partial class RuntimeNativeNpc
         // Retiring a pending request does not activate or redraw it. The actual
         // source bindings/clocks are acquired only on queued promotion.
         _queuedIdleRequest?.Inactivate();
-        _queuedIdleRequest = new(stack, form, owner) { Saved = saved, RestoreCompletePose = restoreCompletePose };
+        _queuedIdleRequest = new(stack, form, owner)
+        {
+            Saved = saved, RestoreCompletePose = restoreCompletePose,
+            Collection = restoreCompletePose ? selectedBy : owner == "package-idle"
+                ? _packageIdles ?? throw new InvalidOperationException("Package idle request has no selection owner.")
+                : null
+        };
         // Native history changes when the request enters the queue, before
         // processing can defer or reject its animation. Hydration is not a new request.
         if (saved is null)

@@ -25,6 +25,7 @@ internal partial class RuntimeNativePlayer
     private CellNavigationGraph? _furnitureGraph;
     private Vector3[]? _furniturePath;
     private int _furnitureWaypoint;
+    private Vector3 _furnitureVelocity;
     private readonly FalloutSoundRandomState _furnitureRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     internal Func<RuntimeNativeNpc>? CreateFurnitureBody { get; set; }
     internal FalloutFormKey? CurrentFurniture => _furniturePhase >= 2 ? _furnitureReference : null;
@@ -51,7 +52,7 @@ internal partial class RuntimeNativePlayer
         approach = _furniturePhase == 0 ? null : new[] { _approach.Origin.X, _approach.Origin.Y, _approach.Origin.Z },
         waypoints = _furniturePath?.Length ?? 0,
         waypoint = _furnitureWaypoint,
-        camera = "owned-first-person-idle; third-person-transition-unbound",
+        camera = HexWorldView ? "hex-owned-furniture-body" : "owned-first-person-idle",
     };
 
     private sealed record PlayerFurnitureClip(FalloutNifControllerSequence Sequence, RuntimeNativeNifAnimation Animation,
@@ -150,11 +151,12 @@ internal partial class RuntimeNativePlayer
             // Resource/clock preparation precedes publication of the interaction.
             _furnitureSeat = seat; _furnitureReference = reference.FormKey; _furniturePhase = 1;
             _furnitureLookYaw = 0;
+            _furnitureVelocity = Vector3.Zero;
             body.Visible = false;
             body.SetProcess(false);
             AddChild(body);
             _furnitureInteractionOrdinal = checked(_furnitureInteractionOrdinal + 1);
-            GD.Print($"OPENNV_NATIVE_PLAYER_FURNITURE_BEGIN reference={reference.FormKey} marker={seat.Index} source=owned-furn-idle-kf camera=first-person-only parity=unverified");
+            GD.Print($"OPENNV_NATIVE_PLAYER_FURNITURE_BEGIN reference={reference.FormKey} marker={seat.Index} source=owned-furn-idle-kf camera={(HexWorldView ? "hex" : "first-person")} parity=unverified");
         }
         catch
         {
@@ -220,6 +222,7 @@ internal partial class RuntimeNativePlayer
                 var step = _configuration.Player.MoveSpeedMetersPerSecond * (float)delta;
                 var motion = target - GlobalPosition;
                 if (distance > step) motion = motion.Normalized() * step;
+                var before = GlobalPosition;
                 if (MoveAndCollide(motion) is { } collision)
                 {
                     // NAVM points lie on the authored floor. Let the capsule
@@ -230,6 +233,9 @@ internal partial class RuntimeNativePlayer
                         throw new NotSupportedException($"Player furniture NAVM approach was obstructed by {((Node)collision.GetCollider()).GetPath()} " +
                             $"at {collision.GetPosition()} normal={collision.GetNormal()} motion={motion} target={target}; dynamic avoidance is unbound.");
                 }
+                _furnitureVelocity = delta > 0 ? (GlobalPosition - before) / (float)delta : Vector3.Zero;
+                if (HexWorldView && _furnitureVelocity.LengthSquared() > .01f)
+                    Rotation = new(0, Mathf.Atan2(-_furnitureVelocity.X, -_furnitureVelocity.Z), 0);
                 return;
             }
             while (delta > 0)

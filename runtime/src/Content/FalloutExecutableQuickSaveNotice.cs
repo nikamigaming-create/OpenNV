@@ -30,6 +30,26 @@ internal static partial class FalloutExecutableStringTable
                 throw new NotSupportedException("Owned quicksave HUD declaration has no actual icon/lifetime.");
             declarations.Add(new(setting, icon, seconds));
         }
+        // The optimized HUD passes five fields. The display time is an
+        // immediate Float32 stack slot and the message comes directly from
+        // the string slot of the setting descriptor.
+        for (var at = 21; at <= code.Length - 12; at++)
+        {
+            if (code[at - 2] != 0xff || code[at - 1] != 0x35 || code[at + 4] != 0xe8 ||
+                !code.Slice(at + 9, 3).SequenceEqual(new byte[] { 0x83, 0xc4, 20 }) ||
+                !code.Slice(at - 21, 4).SequenceEqual(new byte[] { 0x51, 0xc7, 4, 0x24 }) ||
+                code[at - 13] != 0x8b ||
+                !code.Slice(at - 11, 3).SequenceEqual(new byte[] { 0x6a, 0, 0x68 }) ||
+                code[at - 4] != 0x6a || code[at - 3] != 0) continue;
+            var slot = U32(code, at);
+            if (slot < 4 || !settings.TryGetValue(slot - 4, out var setting) || setting != "sQuickSaving") continue;
+            var icon = literal(U32(code, at - 8));
+            var seconds = BitConverter.Int32BitsToSingle(unchecked((int)U32(code, at - 17)));
+            if (icon is null || !icon.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ||
+                !float.IsFinite(seconds) || seconds <= 0)
+                throw new NotSupportedException("Owned quicksave HUD declaration has no actual icon/lifetime.");
+            declarations.Add(new(setting, icon, seconds));
+        }
         var unique = declarations.Distinct().ToArray();
         return unique.Length == 1 ? unique[0] :
             throw new NotSupportedException("Owned quicksave HUD declaration is absent or ambiguous.");

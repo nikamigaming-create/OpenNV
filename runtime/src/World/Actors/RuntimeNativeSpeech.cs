@@ -99,16 +99,35 @@ internal partial class RuntimeNativeSpeech : Node
     internal event Action<FalloutSpeechCompletionReceipt>? SayToCompleted;
     internal Action<FalloutSpeechSubtitle>? PrepareSubtitle { get; set; }
     internal Action<string> ReportDivergence { get; set; } = GD.PushError;
-    // Overlapping audio is actor-owned. HUD subtitle arbitration is a separate
-    // contract: retain every candidate and expose ambiguity rather than guess.
-    internal FalloutSpeechSubtitle? Subtitle
+    // Subtitle focus never stops a channel. Keep every concurrent candidate
+    // in telemetry, and give the ongoing conversation first claim on the HUD.
+    internal Func<Vector3>? ListenerPosition { get; set; }
+    internal FalloutSpeechSubtitle? Subtitle => SelectedVoice() is { } voice ? SubtitleFor(voice) : null;
+    internal Node3D? SpeakingActor => SelectedVoice() is { Radio: null } voice ? voice.Presentation : null;
+
+    private Voice? SelectedVoice()
     {
-        get
+        if (Error is not null) return null;
+        if (_conversationVoice is { Info: not null, Topic: not null }) return _conversationVoice;
+        Voice? selected = null;
+        var priority = -1;
+        var distance = float.MaxValue;
+        var listener = ListenerPosition?.Invoke();
+        foreach (var voice in _channels.Values)
         {
-            if (Error is not null) return null;
-            var candidates = SubtitleCandidates();
-            return candidates.Length == 1 ? candidates[0] : null;
+            if (voice.Info is null || voice.Topic is null || voice.Radio is not null && voice.RadioAudible != true)
+                continue;
+            var score = (voice.Radio is null ? 4 : 0) + (voice.Command?.ForceSubtitles == true ? 2 : 0) +
+                (voice.Listener == _stack.RuntimeFormKey(0x14) ? 1 : 0);
+            if (score < priority) continue;
+            var range = listener is { } origin && voice.Mouth() is { } mouth ?
+                origin.DistanceSquaredTo(mouth) : float.MaxValue;
+            if (score == priority && range >= distance) continue;
+            selected = voice;
+            priority = score;
+            distance = range;
         }
+        return selected;
     }
     private FalloutSpeechSubtitle[] SubtitleCandidates() => _channels.Values.Select(SubtitleFor)
         .OfType<FalloutSpeechSubtitle>().ToArray();
@@ -117,6 +136,10 @@ internal partial class RuntimeNativeSpeech : Node
         new(voice.Reference, voice.Info.Record.FormKey, topic, voice.Info.Responses[voice.ResponseIndex].Text,
             voice.Command!.ForceSubtitles) : null;
     internal string? Error { get; private set; }
+    internal bool PlayingFiniteLine => Error is null &&
+        (_emptyCompletions.Active || _deferredRequests.Count != 0 || _channels.Values.Any(voice =>
+            voice.Info is not null && (voice.Radio is null || !CanCaptureRadioVoice(voice)) &&
+            (voice.SourcePlaying || voice.Advance || voice.Unrecorded is not null)));
     internal bool Active => Error is not null || _deferredRequests.Count != 0 || _npcDialogueParticipants.Count != 0 || _channels.Values.Any(voice => voice.Info is not null) || _emptyCompletions.Active;
     internal bool IsTalking(FalloutFormKey reference)
     {
@@ -232,6 +255,8 @@ internal partial class RuntimeNativeSpeech : Node
                 { speaker = request.Speaker.ToString(), topic = request.Topic.ToString(), target = request.Target?.ToString() }).ToArray(),
                 radio = RadioState,
                 subtitleCandidates = SubtitleCandidates(),
+                subtitleFocus = SelectedVoice()?.Reference.ToString(),
+                subtitlePolicy = "conversation-local-forced-directed-nearest",
                 error = Error,
             };
         }
@@ -392,6 +417,7 @@ internal partial class RuntimeNativeSpeech : Node
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {
+            GD.Print($"OPENNV_NATIVE_SPEECH_REQUEST_FAILURE speaker={speaker} topic={topic} target={target} package={packageEvent?.Package} npcConversation={npcConversation}");
             Fail(error); throw;
         }
     }
@@ -538,8 +564,6 @@ internal partial class RuntimeNativeSpeech : Node
         var response = info.Responses[voice.ResponseIndex];
         if (SubtitleFor(voice) is { } subtitle)
             (PrepareSubtitle ?? throw new NotSupportedException("SayTo has no subtitle presentation owner."))(subtitle);
-        if (SubtitleCandidates().Length > 1 && _unbound.Add("concurrent-subtitle-selection"))
-            GD.PushWarning("OPENNV_NATIVE_SPEECH_UNBOUND concurrent-subtitle-selection candidates=retained-in-telemetry");
         RetireRadioPcm(voice);
         voice.StopSpatial();
         voice.Binding = null; voice.Unrecorded = null; voice.LipSha256 = null; voice.Advance = false;

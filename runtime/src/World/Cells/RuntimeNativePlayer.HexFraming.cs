@@ -1,0 +1,133 @@
+using Godot;
+using OpenNV.Runtime.World.Actors;
+
+namespace OpenNV.Runtime.World.Cells;
+
+internal partial class RuntimeNativePlayer
+{
+    internal Func<bool>? HexInterior { get; init; }
+    internal bool ResumeHexProjection { get; init; }
+    internal Func<CharacterBody3D?>? HexSpeaker { get; set; }
+    private static readonly StringName CutPlane = "opennv_tactical_cut";
+    private static readonly StringName CutSubject = "opennv_tactical_subject";
+    private static readonly StringName CutPartner = "opennv_tactical_partner";
+    private Vector3? _previousHexOrigin;
+    private CharacterBody3D? _scenePartner;
+    private bool _composingScene;
+    private bool _manualSceneCamera;
+    private float? _shotYaw;
+    private float _panelOffset;
+
+    private void CheckHexOrigin()
+    {
+        var at = GlobalPosition;
+        if (_previousHexOrigin is { } previous && previous.DistanceSquaredTo(at) > 49)
+        {
+            // A scripted relocation can stay inside the same loaded cell. A
+            // pan from the old room would put the entire next scene off screen.
+            ResetHexFocus();
+            _talkBlend = 0;
+            _scenePartner = null;
+            _manualSceneCamera = false;
+        }
+        _previousHexOrigin = at;
+    }
+
+    private bool NearbyPartner(CharacterBody3D? actor, float maxDistance)
+    {
+        if (!IsInstanceValid(actor) || !actor!.IsVisibleInTree() || actor == this) return false;
+        var offset = actor.GlobalPosition - GlobalPosition;
+        return Math.Abs(offset.Y) < 1.35f && offset.LengthSquared() <= maxDistance * maxDistance;
+    }
+
+    private Vector3? ScenePoint()
+    {
+        if (_movementEnabled || FurnitureActive || _sourceCamera is not null)
+        {
+            _manualSceneCamera = false;
+            _scenePartner = null;
+            return null;
+        }
+        if (_manualSceneCamera) return null;
+        var partner = HexSpeaker?.Invoke();
+        if (!NearbyPartner(partner, 4.8f))
+        {
+            // Keep the shot through gaps in the same exchange. A distant
+            // radio, PA, or voice behind another floor cannot pull the camera.
+            partner = _scenePartner;
+            if (!NearbyPartner(partner, 4.8f))
+            {
+                partner = null;
+                var nearest = 3.2f;
+                if (HexActors is not null)
+                    foreach (var actor in HexActors())
+                        if (NearbyPartner(actor, nearest))
+                        {
+                            nearest = GlobalPosition.DistanceTo(actor.GlobalPosition);
+                            partner = actor;
+                        }
+            }
+        }
+        if (_scenePartner != partner) _talkYaw = null;
+        _scenePartner = partner;
+        return partner switch
+        {
+            RuntimeNativeNpc npc => npc.HeadTargetPoint ?? npc.GlobalPosition + Vector3.Up * 1.5f,
+            RuntimeNativeCreature creature => creature.Combat?.DialogueTargetPoint ?? creature.GlobalPosition + Vector3.Up,
+            _ => null
+        };
+    }
+
+    private void ComposeHexShot(ref Basis basis, ref Vector3 pivot, ref float distance)
+    {
+        var panel = _dialogueViewPoint.HasValue;
+        var focus = _dialogueViewPoint ?? ScenePoint();
+        var delta = Math.Min(.075f, (float)GetProcessDeltaTime());
+        if (focus is { } target)
+        {
+            if (_composingScene == panel) _talkYaw = null;
+            _composingScene = !panel;
+            _talkPoint = _talkBlend <= 0 ? target : _talkPoint.Lerp(target, 1 - Mathf.Exp(-delta * 7));
+        }
+        else if (_talkBlend <= 0)
+        {
+            _talkYaw = _shotYaw = null;
+            return;
+        }
+        _talkBlend = Mathf.MoveToward(_talkBlend, focus.HasValue ? 1 : 0, delta * 2.8f);
+        _panelOffset = Mathf.MoveToward(_panelOffset, panel ? .137f : 0, delta * .44f);
+        float blend = Mathf.SmoothStep(0, 1, _talkBlend);
+        var feet = GlobalPosition;
+        var between = _talkPoint - feet;
+        between.Y = 0;
+        var span = between.Length();
+        var yaw = _hexYaw;
+        if (span > .05f)
+        {
+            var side = between.Normalized().Cross(Vector3.Up);
+            if (side.Dot(basis.Z) < 0) side = -side;
+            yaw = Mathf.Atan2(side.X, side.Z);
+        }
+        float pitch = _composingScene ? .55f : .69f;
+        var separation = _composingScene ? Math.Max(3.6f, 2.6f + span * .84f) : Math.Max(4.7f, 2.8f + span * 1.18f);
+        var center = feet + between * .5f + Vector3.Up * Mathf.Clamp((_talkPoint.Y - feet.Y) * .54f, .45f, 1.25f);
+        _talkYaw ??= ChooseConversationSide(yaw, center, separation, pitch, panel ? .137f : 0);
+        _shotYaw = _shotYaw is { } old ? Mathf.LerpAngle(old, _talkYaw.Value, 1 - Mathf.Exp(-delta * 5)) : _talkYaw;
+        var angle = new Basis(Vector3.Up, _shotYaw.Value) * new Basis(Vector3.Right, -pitch);
+        pivot = pivot.Lerp(center - angle.Y * separation * _panelOffset, blend);
+        basis = basis.Slerp(angle, blend);
+        distance = Mathf.Lerp(distance, separation, blend);
+    }
+
+    private void PublishHexCutaway(Vector3 eye)
+    {
+        var feet = GlobalPosition;
+        RenderingServer.GlobalShaderParameterSet(CutPlane, new Vector4(eye.X, eye.Y, eye.Z, CutHeight));
+        RenderingServer.GlobalShaderParameterSet(CutSubject, new Vector4(feet.X, feet.Y, feet.Z, PhysicalHeight));
+        var speaker = _talkBlend > 0 ? _talkPoint : HexSpeaker?.Invoke() is { } actor && NearbyPartner(actor, 6)
+            ? actor.GlobalPosition + Vector3.Up * 1.65f : (Vector3?)null;
+        RenderingServer.GlobalShaderParameterSet(CutPartner, speaker is { } head
+            ? new Vector4(head.X, feet.Y, head.Z, Mathf.Clamp(head.Y - feet.Y + .2f, .55f, 2.2f)) : Vector4.Zero);
+        _hexCutPublished = true;
+    }
+}

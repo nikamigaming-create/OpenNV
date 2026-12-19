@@ -26,7 +26,7 @@ internal sealed partial class RuntimeNativeActorCombat
         PackagePortalContact(door) is { } point && InteractionOrigin.DistanceSquaredTo(point) <=
             PackageActivationRange * PackageActivationRange;
     private int _doorActivations;
-    private object DoorNavigationObservation => new
+    internal object DoorNavigationObservation => new
     {
         reference = _routeDoor?.Reference.ToString(),
         portal = _routeDoor?.Portal,
@@ -35,6 +35,18 @@ internal sealed partial class RuntimeNativeActorCombat
         seconds = _routeDoor?.Seconds,
         error = _routeDoor?.Error,
         activations = _doorActivations,
+        routeError = _routeError,
+        movement = _movementBlock,
+        step = _stepBlock,
+        waypoints = _pursuitPath.Length,
+        cursor = _pursuitCursor,
+        waypoint = _pursuitCursor < _pursuitPath.Length ? _pursuitPath[_pursuitCursor].ToString() : null,
+        forward = (-_actor.GlobalBasis.Orthonormalized().Z).ToString(),
+        headingScale = _pathHeadingMotionScale,
+        facing = _routeFacingPending,
+        turning = _routeTurning,
+        stall = _routeStall,
+        approach = _routeDoor is null ? null : ContactObservation(_routeDoor.Contact),
         corridorContact = ContactObservation(_routeProbe?.CorridorContact),
         rejectedContact = ContactObservation(_routeProbe?.RejectedContact),
         rejectedContacts = _routeProbe?.RejectedContacts.Select(ContactObservation).ToArray(),
@@ -73,19 +85,22 @@ internal sealed partial class RuntimeNativeActorCombat
         _waypointDistance = float.PositiveInfinity;
         _routeStall = 0;
         _routeError = door.Error;
+        _routeFacingPending = true;
         if (door.Portal && door.Error is null)
             GD.Print($"OPENNV_NATIVE_PORTAL_APPROACH reference={_state.Reference} door={reference} waypoints={_pursuitPath.Length} owner=collision-validated-parent-package-approach");
     }
 
-    private bool RetireStalledPortalApproach(RouteDoor procedure)
+    private bool RetireStalledApproach(RouteDoor procedure)
     {
         // Only a failed, unrequested physical approach is a disposable query.
         // A source-binding fault or an admitted door event retains its owner.
-        if (!ReferenceEquals(_routeDoor, procedure) || !procedure.Portal || procedure.Requested ||
-            procedure.Error is not null || _routeSearch is not null ||
-            _state.PackageMotion?.Travel is not { Complete: false, PortalDoor: { } door } || door != procedure.Reference)
+        if (!ReferenceEquals(_routeDoor, procedure) || procedure.Requested ||
+            procedure.Error is not null || _routeSearch is not null) return false;
+        if (procedure.Portal &&
+            (_state.PackageMotion?.Travel is not { Complete: false, PortalDoor: { } door } || door != procedure.Reference))
             return false;
-        _routeError = "NPC cannot reach the collision-validated portal approach.";
+        _routeError = procedure.Portal ? "NPC cannot reach the collision-validated portal approach." :
+            "NPC cannot reach the collision-validated route-door approach.";
         _routeFailures = Math.Min(4, _routeFailures + 1);
         _routeClock = .5 * _routeFailures;
         _routeDoor = null;
@@ -97,6 +112,40 @@ internal sealed partial class RuntimeNativeActorCombat
 
     // Returns ownership while approaching, awaiting the source event/motion,
     // or retaining a refusal. A request is never interpreted as open collision.
+    // A blocked route gives us a door identity, never permission to use it.
+    // Re-trace from the actor's live sight origin to the actual door surface.
+    // A sliding door can have separate upper and lower collision bodies and
+    // its source pivot can be well beyond the usable face.
+    private ulong? ReachOrdinaryDoor(RouteDoor door)
+    {
+        if (door.Portal || _mover?.IsOnFloor() != true || _context?.CollisionReference is not { } resolve ||
+            _context.ActivationDistanceMeters is not > 0 || !door.Contact.Point.IsFinite()) return null;
+        var origin = InteractionOrigin;
+        var offset = door.Contact.Point - origin;
+        var range = PackageActivationRange;
+        if (offset.X * offset.X + offset.Z * offset.Z > (range + _radius) * (range + _radius)) return null;
+        var excluded = new Godot.Collections.Array<Rid>(CollisionRids);
+        using var owner = (Godot.Collections.Array)excluded;
+        using var query = PhysicsRayQueryParameters3D.Create(origin, door.Contact.Point,
+            _mover.CollisionMask | _mover.CollisionLayer, excluded);
+        query.CollideWithAreas = true;
+        query.HitBackFaces = false;
+        var space = _mover.GetWorld3D().DirectSpaceState;
+        for (var ray = 0; ray < 3; ++ray)
+        {
+            var aim = ray == 0 ? offset : ray == 1 ? new Vector3(offset.X, 0, offset.Z) :
+                -new Vector3(door.Contact.Normal.X, 0, door.Contact.Normal.Z);
+            if (aim.LengthSquared() < .000001f) continue;
+            query.To = origin + aim.Normalized() * range;
+            using var hit = space.IntersectRay(query);
+            if (hit.TryGetValue("collider", out var value) && value.AsGodotObject() is Node contact &&
+                resolve(contact.GetInstanceId()) == door.Reference &&
+                hit["position"].AsVector3().DistanceSquaredTo(origin) <= range * range)
+                return contact.GetInstanceId();
+        }
+        return null;
+    }
+
     private bool AdvanceDoorNavigation(double delta)
     {
         var procedure = _routeDoor!;
@@ -108,7 +157,7 @@ internal sealed partial class RuntimeNativeActorCombat
             if (procedure.Error is not null) { _routeError = procedure.Error; _pursuitPath = []; return true; }
             if (_pursuitCursor < _pursuitPath.Length && _routeStall >= .75)
             {
-                if (!RetireStalledPortalApproach(procedure))
+                if (!RetireStalledApproach(procedure))
                 {
                     procedure.Error = _routeError = "NPC cannot reach the collision-validated portal approach.";
                     _pursuitPath = [];
@@ -127,9 +176,26 @@ internal sealed partial class RuntimeNativeActorCombat
             return false; // A fresh capsule route must still prove clearance.
         }
         if (procedure.Error is not null) { _routeError = procedure.Error; _pursuitPath = []; return true; }
+        if (!procedure.Requested && !door.Pending && !door.Moving && ReachOrdinaryDoor(procedure) is { } collider)
+        {
+            door = _context.RouteDoor(_state.Reference, collider, true);
+            if (door.Error is not null || !door.Admitted)
+            {
+                procedure.Error = door.Error ?? "NPC route-door activation was not admitted.";
+                return true;
+            }
+            procedure.Requested = true;
+            procedure.Seconds = 0;
+            _doorActivations++;
+            _pursuitPath = [];
+            _pursuitCursor = 0;
+            _routeStall = 0;
+            return true;
+        }
         if (_pursuitCursor < _pursuitPath.Length)
         {
-            if (_routeStall >= .75) procedure.Error = "NPC cannot reach the collision-validated route-door approach.";
+            if (_routeStall >= .75 && !door.Moving && !door.Pending && !RetireStalledApproach(procedure))
+                procedure.Error = "NPC cannot reach the collision-validated route-door approach.";
             return true;
         }
         if (!procedure.Requested)

@@ -10,7 +10,7 @@ internal partial class RuntimeNativePlayer
     {
         active = _dialogueViewTarget is not null,
         target = _dialogueViewPoint is { } point ? new[] { point.X, point.Y, point.Z } : null,
-        projection = _xr is null ? "flat-speaker-focus;zoom-unbound" : "OpenXR-tracked",
+        projection = HexWorldView ? "overhead-speaker-and-player" : _xr is null ? "flat-speaker-focus;zoom-unbound" : "OpenXR-tracked",
     };
 
     internal Action AcquireDialogueView(Func<Vector3> target)
@@ -33,10 +33,56 @@ internal partial class RuntimeNativePlayer
         };
     }
 
+    private float ChooseConversationSide(float yaw, Vector3 center, float distance, float pitch, float panelOffset)
+    {
+        // Test the unobstructed segment between each body and the overhead
+        // cut plane. The ceiling is absent from this projection, so testing
+        // from the camera itself would always reject both angles indoors.
+        if (!IsInsideTree()) return yaw;
+        var space = GetWorld3D().DirectSpaceState;
+        var offsets = new[] { 0f, .45f, -.45f, Mathf.Pi, Mathf.Pi - .45f, Mathf.Pi + .45f };
+        var best = yaw;
+        float bestScore = float.NegativeInfinity;
+        using var ray = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Up, CollisionMask, SelfQueryBodies);
+        ray.HitBackFaces = false;
+        foreach (float offset in offsets)
+        {
+            float angle = yaw + offset;
+            var basis = new Basis(Vector3.Up, angle) * new Basis(Vector3.Right, -pitch);
+            var eye = center + (basis.Z - basis.Y * panelOffset) * distance;
+            float score = -Math.Abs(offset) * .11f;
+            foreach (var body in new[] { GlobalPosition, _talkPoint })
+            {
+                foreach (float height in new[] { .48f, 1.14f })
+                {
+                    var target = new Vector3(body.X, GlobalPosition.Y + height, body.Z);
+                    var direction = (target - eye).Normalized();
+                    ray.From = eye.Y > CutHeight && direction.Y < -.01f
+                        ? eye + direction * ((CutHeight - eye.Y) / direction.Y) : eye;
+                    ray.To = target;
+                    using var hit = space.IntersectRay(ray);
+                    if (!hit.TryGetValue("position", out var point) || point.AsVector3().DistanceSquaredTo(target) < .28f)
+                        score += height > 1 ? 2 : 1;
+                }
+            }
+            if (score <= bestScore) continue;
+            best = angle;
+            bestScore = score;
+            if (score == 6) break;
+        }
+        return best;
+    }
+
     internal void PublishDialogueView()
     {
         if (_dialogueViewTarget is null || _xr is not null) return;
         var target = _dialogueViewTarget();
+        if (HexWorldView)
+        {
+            if (!target.IsFinite()) throw new InvalidDataException("Speaker has no finite position.");
+            _dialogueViewPoint = target;
+            return;
+        }
         var direction = target - _camera.GlobalPosition;
         if (!target.IsFinite() || !direction.IsFinite() || direction.LengthSquared() <= .000001f ||
             direction.Normalized().Cross(Vector3.Up).LengthSquared() <= .000001f)

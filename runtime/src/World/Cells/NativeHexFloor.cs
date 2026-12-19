@@ -4,11 +4,15 @@ using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.World.Cells;
 
-// A stable one-metre axial lattice shared across resident CELL boundaries.
+// A stable player-sized axial lattice shared across resident CELL boundaries.
 // Several storeys may occupy one column. A NAVM triangle supplies a candidate
 // surface only. Collision against the live character still admits every move.
-internal sealed class NativeHexFloor
+internal sealed class NativeHexFloor(float spacing = 1f)
 {
+    internal float Spacing { get; } = spacing > 0 && float.IsFinite(spacing)
+        ? spacing : throw new ArgumentOutOfRangeException(nameof(spacing));
+    internal Vector3 Ground(Vector2I address) => Center(address) * Spacing;
+    internal Vector2I AddressFor(Vector3 point) => Nearest(point / Spacing);
     internal static readonly Vector2I[] Sides =
         [new(0, -1), new(-1, 0), new(-1, 1), new(0, 1), new(1, 0), new(1, -1)];
 
@@ -61,7 +65,7 @@ internal sealed class NativeHexFloor
 
     internal Tile? Near(Vector3 position, float reach)
     {
-        var address = Nearest(position);
+        var address = AddressFor(position);
         var best = At(address, position.Y, reach);
         float distance = reach * reach;
         if (best is not null)
@@ -81,19 +85,19 @@ internal sealed class NativeHexFloor
 
     internal IEnumerable<Tile> Around(Vector3 focus, float radius)
     {
-        if (Count < radius * radius * 4)
+        if (Count * Spacing * Spacing < radius * radius * 4)
         {
             foreach (var tile in Tiles)
                 if (Math.Abs(tile.Center.X - focus.X) < radius && Math.Abs(tile.Center.Z - focus.Z) < radius)
                     yield return tile;
             yield break;
         }
-        int first = Mathf.CeilToInt((focus.X - radius) / Fo1HexMath.ColumnSpacingMeters);
-        int last = Mathf.FloorToInt((focus.X + radius) / Fo1HexMath.ColumnSpacingMeters);
+        int first = Mathf.CeilToInt((focus.X - radius) / (Fo1HexMath.ColumnSpacingMeters * Spacing));
+        int last = Mathf.FloorToInt((focus.X + radius) / (Fo1HexMath.ColumnSpacingMeters * Spacing));
         for (int q = first; q <= last; q++)
         {
-            int end = Mathf.FloorToInt(focus.Z + radius - q * .5f);
-            for (int r = Mathf.CeilToInt(focus.Z - radius - q * .5f); r <= end; r++)
+            int end = Mathf.FloorToInt((focus.Z + radius) / Spacing - q * .5f);
+            for (int r = Mathf.CeilToInt((focus.Z - radius) / Spacing - q * .5f); r <= end; r++)
                 if (_columns.TryGetValue(new(q, r), out var column))
                     foreach (var tile in column) yield return tile;
         }
@@ -112,24 +116,51 @@ internal sealed class NativeHexFloor
         if (det == 0) return;
         var lo = a.Min(b).Min(c);
         var hi = a.Max(b).Max(c);
-        int first = Mathf.CeilToInt(lo.X / Fo1HexMath.ColumnSpacingMeters);
-        int last = Mathf.FloorToInt(hi.X / Fo1HexMath.ColumnSpacingMeters);
+        int first = Mathf.CeilToInt(lo.X / (Fo1HexMath.ColumnSpacingMeters * Spacing));
+        int last = Mathf.FloorToInt(hi.X / (Fo1HexMath.ColumnSpacingMeters * Spacing));
         for (int q = first; q <= last; q++)
         {
-            int end = Mathf.FloorToInt(hi.Z - q * .5f);
-            for (int r = Mathf.CeilToInt(lo.Z - q * .5f); r <= end; r++)
+            int end = Mathf.FloorToInt(hi.Z / Spacing - q * .5f);
+            for (int r = Mathf.CeilToInt(lo.Z / Spacing - q * .5f); r <= end; r++)
             {
                 Vector2I address = new(q, r);
-                var p = Center(address);
+                var p = Ground(address);
                 double x = p.X - a.X, z = p.Z - a.Z;
                 var j = (x * v.Z - z * v.X) / det;
                 var k = (z * u.X - x * u.Z) / det;
                 if (j < -1e-6 || k < -1e-6 || j + k > 1.000001) continue;
                 p.Y = a.Y + (float)(j * u.Y + k * v.Y);
-                if (!_columns.TryGetValue(address, out var column)) _columns.Add(address, column = []);
-                else if (At(address, p.Y, .06f) is not null) continue;
-                column.Add(new(address, p, normal));
-                Count++;
+                AddFloor(address, p, normal);
+            }
+        }
+    }
+
+    internal Tile? AddFloor(Vector2I address, Vector3 point, Vector3 normal)
+    {
+        if (!_columns.TryGetValue(address, out var column)) _columns.Add(address, column = []);
+        else if (At(address, point.Y, .06f) is not null) return null;
+        var tile = new Tile(address, point, normal);
+        column.Add(tile);
+        Count++;
+        return tile;
+    }
+
+    // The AI mesh can leave holes in real floors, for example alongside
+    // furniture. Only the physics thread can admit those tiles. Gather their
+    // borders off-thread, irrespective of the current view or player position.
+    private readonly List<Tile> _border = [];
+    internal IReadOnlyList<Tile> Border => _border;
+    internal void FindBorders(CancellationToken cancellation)
+    {
+        _border.Clear();
+        foreach (var tile in Tiles)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            foreach (var side in Sides)
+            {
+                if (At(tile.Address + side, tile.Center.Y, Spacing) is not null) continue;
+                _border.Add(tile);
+                break;
             }
         }
     }

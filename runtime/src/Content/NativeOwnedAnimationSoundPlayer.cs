@@ -220,6 +220,12 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
         // actual emitter and the world listener, including a moving source scene.
         var position = voice is AudioStreamPlayer3D positioned ? positioned.GlobalPosition :
             _voices[voice].SourceScene?.Position(_voices[voice].Emitter) ?? _voices[voice].Emitter.GlobalPosition;
+        if (listener is not null && _actor is NativeOwnedPlacedSound placed)
+        {
+            position = placed.EmitterPosition(listener.GlobalPosition);
+            if (voice is AudioStreamPlayer3D emitter && !emitter.GlobalPosition.IsEqualApprox(position))
+                emitter.GlobalPosition = position;
+        }
         var gain = listener is null ? float.NegativeInfinity : selected.GainDb +
             selected.Source.AttenuationDbAtDistanceGameUnits(position.DistanceTo(listener.GlobalPosition) / _unitsToMetres);
         if (voice is AudioStreamPlayer3D spatial) spatial.VolumeDb = gain;

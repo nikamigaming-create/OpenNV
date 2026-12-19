@@ -34,7 +34,8 @@ internal partial class RuntimeNativePlayer
     internal object PresentationState => new
     {
         thirdPerson = _thirdPersonMode,
-        hexView = HexViewActive,
+        hexView = HexWorldView,
+        hexInput = HexViewActive,
         hexTarget = _hexTarget?.ToString(),
         zoomMeters = _thirdPersonDistance,
         appearanceRevision = _presentationAppearanceRevision,
@@ -73,13 +74,25 @@ internal partial class RuntimeNativePlayer
         _playerPolicy = playerPolicy;
         ConfigurePipBoyLight(records);
         if (playerPolicy is not null) ApplySourceScale(playerPolicy().PlayerScale);
-        _weaponHandling = new(inventory);
+        _weaponHandling = FalloutWeaponHandling.CreatePlayer(inventory);
         if (handling is not null) _weaponHandling.Restore(handling, key => FalloutWeaponPresentation.Read(records, key, formLists: formLists),
             (key, mods) => FalloutWeaponPresentation.Read(records, key, weaponMods: mods, formLists: formLists));
+        ApplyFightingPermission();
+    }
+
+    private void ApplyFightingPermission()
+    {
+        if (_weaponHandling?.LowerIfFightingDisabled(SourceControls.Fighting) != true) return;
+        Activity.SetWeaponDrawn(false);
+        _firstPerson?.SetDrawn(false);
+        _thirdPerson?.SetDrawn(false);
     }
 
     private bool PresentationInput(InputEvent input)
     {
+        // Scripted speech can allow looking while holding locomotion.
+        // Keep orbit and zoom independent of the walk/activate permission.
+        if (!_movementEnabled && HexCanLook && input is InputEventMouse && HexPointerInput(input)) return true;
         if (_modalInput || !_movementEnabled || _furniturePhase != 0 || _sourceCamera is not null) return false;
         if (_inputControls is not null && input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(8), allowEcho: false))
         {
@@ -172,8 +185,9 @@ internal partial class RuntimeNativePlayer
         if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !HexViewActive && !_thirdPersonMode && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
         if (_thirdPerson is not null)
         {
-            _thirdPerson.Visible = _presentationError is null && (_xr is not null || _sourceCamera is null && _furniturePhase == 0);
-            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode || HexViewActive, true);
+            _thirdPerson.Visible = _presentationError is null && (_xr is not null || _sourceCamera is null &&
+                (_furniturePhase == 0 || _furniturePhase == 1 && HexWorldView));
+            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView, true);
         }
         if (_xr is not null && _firstPerson is not null) _firstPerson.Visible = _presentationError is null;
         var equipment = _presentationEquipment is not null && _presentationInventoryRevision == _presentationInventory!.Revision
@@ -222,6 +236,9 @@ internal partial class RuntimeNativePlayer
         }
         if (!active && _xr is null && !(_firstPerson is { Toddler: true } && !_modalInput && _sourceCamera is null && _furniturePhase == 0))
         {
+            if (HexWorldView && _presentationError is null && !GetTree().Paused && _furniturePhase < 2)
+                _thirdPerson?.Advance(delta, _furniturePhase == 1 ? GlobalBasis.Inverse() * _furnitureVelocity : Vector3.Zero,
+                    _furniturePhase == 1 || IsOnFloor(), false);
             PublishThirdPersonCamera();
             PublishSoundPoseBoundary();
             return;
@@ -290,7 +307,7 @@ internal partial class RuntimeNativePlayer
             third.Actor.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             third.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             first.SetViewPolicy(true, false);
-            third.SetViewPolicy(_xr is not null || _thirdPersonMode || HexViewActive, true);
+            third.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView, true);
             if (_firstPersonView is null && _xr is null)
             {
                 var settings = FalloutInstallationSettings.Read(content);

@@ -69,11 +69,9 @@ internal static class NativeNifEffectMaterial
             if (alpha_test_function == 6) return alpha >= alpha_threshold;
             return false;
         }
-        global uniform vec4 opennv_tactical_cut;
+        {{NativeNifMaterialEnvironment.TacticalVisibility}}
         void fragment() {
-            if (dot(opennv_tactical_cut.xyz, opennv_tactical_cut.xyz) > 0.0 &&
-                    distance(INV_VIEW_MATRIX[3].xyz, opennv_tactical_cut.xyz) < 0.1 &&
-                    (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y > opennv_tactical_cut.w) discard;
+            if (owned_tactical_clip((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz)) discard;
             vec4 sampled = source_has_texture ? __SAMPLE__ : vec4(1.0);
             float alpha = sampled.a * source_color_multiplier.a;
             if (vertex_alpha_enabled) alpha *= COLOR.a;

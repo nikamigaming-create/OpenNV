@@ -19,7 +19,8 @@ internal sealed record FalloutAnimationSoundBoneEmitterSnapshot(FalloutFormKey R
     }
 }
 internal sealed record FalloutAnimationSoundPlaybackSnapshot(FalloutPcmPlaybackSnapshot Samples, string EmitterPath,
-    bool FollowEmitter, FalloutAnimationSoundBoneEmitterSnapshot? SourceBone = null, string? SourceScene = null);
+    bool FollowEmitter, FalloutAnimationSoundBoneEmitterSnapshot? SourceBone = null, string? SourceScene = null,
+    bool PlayerCamera = false);
 internal sealed record FalloutAnimationSoundPlaybackDiagnostic(bool Ready, string? Error);
 internal sealed record FalloutAnimationSoundFault(string TextKey, string Error);
 
@@ -74,6 +75,9 @@ internal sealed record FalloutAnimationSoundEventsSnapshot(FalloutSpatialReferen
                 if (playback.SourceScene is { } scene &&
                     (string.IsNullOrWhiteSpace(scene) || scene.Length > 128 || scene.Any(char.IsControl)))
                     throw new InvalidDataException("Saved sound source-scene identity is invalid.");
+                if (playback.PlayerCamera && (Reference.Source?.ObjectId != 0x14 || playback.SourceScene is null ||
+                    !playback.FollowEmitter || playback.Samples.Loop.Mode == FalloutSoundLoopMode.None))
+                    throw new InvalidDataException("Player camera audio has no live loop or player scene.");
                 playback.SourceBone?.Validate(Reference.RequireSource());
             }
             else if (entry.Playback is not null) throw new InvalidDataException("Ended sound retains active PCM continuation.");
@@ -110,6 +114,9 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         _cancelledGenerations.Count == 0 && _unreceiptedFaults.Count == 0;
     internal FalloutSpatialReferenceId Identity => reference;
     internal FalloutFormKey Reference => reference.RequireSource();
+    // Presentation-only staging can also visit the disable hook. Only the
+    // effective source state (including XESP) may retire an emitter's loops.
+    internal bool SourceEmitterDisabled => referenceEnabled?.Invoke() == false;
     internal void RequireEnabledSourceEmitter()
     {
         if (referenceEnabled is null)

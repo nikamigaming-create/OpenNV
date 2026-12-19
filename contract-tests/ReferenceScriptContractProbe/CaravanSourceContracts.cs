@@ -62,6 +62,28 @@ internal static class CaravanSourceContracts
         quickCode[1] = 1;
         Reject(() => FalloutExecutableStringTable.ReadQuickSaveNotice(quickCode, Literal,
             new Dictionary<uint, string> { [1] = "sQuickSaving" }, _ => 2));
+        var inline = new byte[33];
+        new byte[] { 0x51, 0xc7, 4, 0x24 }.CopyTo(inline, 0);
+        BitConverter.GetBytes(3.25f).CopyTo(inline, 4);
+        new byte[] { 0x8b, 0xf1, 0x6a, 0, 0x68 }.CopyTo(inline, 8);
+        U32(3).CopyTo(inline, 13);
+        new byte[] { 0x6a, 0, 0xff, 0x35 }.CopyTo(inline, 17);
+        U32(5).CopyTo(inline, 21);
+        inline[25] = 0xe8;
+        new byte[] { 0x83, 0xc4, 20 }.CopyTo(inline, 30);
+        FalloutQuickSaveNotice Notice(byte[] form) => FalloutExecutableStringTable.ReadQuickSaveNotice(form, Literal,
+            new Dictionary<uint, string> { [1] = "sQuickSaving" }, _ => throw new InvalidDataException());
+        if (Notice(inline) != new FalloutQuickSaveNotice("sQuickSaving", "icon.dds", 3.25f))
+            throw new InvalidDataException("Direct HUD notice lost its inline duration or bound setting.");
+        Reject(() => Notice(inline[..^1]));
+        var variant = (byte[])inline.Clone();
+        BitConverter.GetBytes(1.5f).CopyTo(variant, 4);
+        Reject(() => Notice(variant.Concat(inline).ToArray()));
+        inline[21]++;
+        Reject(() => Notice(inline));
+        inline[21]--;
+        BitConverter.GetBytes(float.NaN).CopyTo(inline, 4);
+        Reject(() => Notice(inline));
         var menuCode = new byte[512];
         byte[] openingCall = [0x6a, 0, 0x51, 0xd9, 0x45, 0xfc, 0xd9, 0x1c, 0x24,
             0x8b, 0x4d, 0xf8, 0x51, 0x8b, 0x55, 0xec, 0x52, 0x8b, 0x45, 0xf4, 0x50, 0xe8];

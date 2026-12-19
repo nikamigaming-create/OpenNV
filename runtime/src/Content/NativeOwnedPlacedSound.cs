@@ -12,6 +12,8 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
     private readonly FalloutAnimationSoundEvents _events;
     private readonly NativeOwnedAnimationSoundPlayer _sounds;
     private readonly Action<string> _failure;
+    private readonly FalloutReferencePrimitive? _volume;
+    private readonly float _unitsToMetres;
     private bool _started;
     private bool _sourceRetired;
     private string? _retirementError;
@@ -23,6 +25,7 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         reference = _reference.ToString(),
         sound = _source.FormKey.ToString(),
         sourceLoop = _source.IsLooping,
+        volume = _volume,
         started = _started,
         generation = _generation,
         error = _error,
@@ -35,8 +38,8 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         _world = world; _reference = reference.FormKey; _failure = failure;
         if (records.GetEffective(reference.Base).Signature != "SOUN")
             throw new InvalidDataException("Placed sound has no actual SOUN base.");
-        if (records.GetEffective(reference.FormKey).ReadSubrecords().Any(field => field.Signature == "XPRM"))
-            throw new NotSupportedException("Placed SOUN primitive-volume positioning needs its source volume owner.");
+        _volume = FalloutReferencePrimitive.ReadSound(records.GetEffective(reference.FormKey));
+        _unitsToMetres = unitsToMetres;
         _source = FalloutSoundRecordReader.Read(records, reference.Base);
         if (_source.RandomChancePercent != 0)
             throw new NotSupportedException("Placed SOUN autonomous chance scheduling needs its native producer.");
@@ -47,6 +50,14 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         _sounds = new(records, content, this, unitsToMetres, state.SoundRandom, _events, referenceLoopOwner: true)
         { Name = "OwnedPlacedSounds" };
         AddChild(_sounds);
+    }
+
+    internal Vector3 EmitterPosition(Vector3 listener)
+    {
+        if (_volume is null) return GlobalPosition;
+        var local = ToLocal(listener) / _unitsToMetres;
+        var nearest = _volume.ClosestSoundPoint(local.X, -local.Z, local.Y);
+        return ToGlobal(new Vector3(nearest.X, nearest.Z, -nearest.Y) * _unitsToMetres);
     }
 
     public override void _Ready()

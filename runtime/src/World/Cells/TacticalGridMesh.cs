@@ -63,12 +63,12 @@ internal static class TacticalGridMesh
         mesh.VisibleInstanceCount = count;
     }
 
-    internal static void Set(MultiMesh mesh, int index, Vector3 ground, Vector3 normal, Color tint)
+    internal static void Set(MultiMesh mesh, int index, Vector3 ground, Vector3 normal, Color tint, float spacing = 1f)
     {
         // Shear the local plane along Y rather than turning the hex sideways.
         // This leaves adjoining XZ coordinates and ray selection coincident.
         var plane = new Basis(new(1, -normal.X / normal.Y, 0), Vector3.Up, new(0, -normal.Z / normal.Y, 1));
-        mesh.SetInstanceTransform(index, new(plane, ground + Vector3.Up * .024f));
+        mesh.SetInstanceTransform(index, new(plane.Scaled(Vector3.One * spacing), ground + Vector3.Up * .024f));
         mesh.SetInstanceColor(index, tint);
     }
 }

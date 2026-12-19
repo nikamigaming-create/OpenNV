@@ -19,7 +19,8 @@ internal static class EditorTravelContracts
                 Package(0x400, 6, 3, 0x1006, legacy: true), Package(0x401, 6, 2, 0x1006),
                 Package(0x402, 8, 3, 0x1006), Package(0x403, 6, 3, 0x100e),
                 Package(0x404, 6, 3, 0x1006, radius: -1), Package(0x405, 6, 3, 0x1006, search: true),
-                Package(0x406, 6, 3, 0x1006)));
+                Package(0x406, 6, 3, 0x1006), Package(0x407, 6, 3, 0x1000, behavior: 0x20),
+                Package(0x408, 6, 3, 0, behavior: 0x20)));
             File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(Header("Base.esm"), Actors([7, 8, 9, .4f, .5f, .6f])));
             using var records = FalloutPluginStack.Load(directory, ["Base.esm", "Patch.esp"]);
             FalloutFormKey Key(uint id) => new("Base.esm", id);
@@ -30,7 +31,9 @@ internal static class EditorTravelContracts
                 "Short and long source declarations changed identical editor travel flags.");
             Require(package.Radius == 16 && package.MustComplete && !package.Running && !package.WeaponDrawn,
                 "Editor travel lost source procedure or movement declarations.");
-            foreach (var id in new uint[] { 0x401, 0x402, 0x403, 0x404, 0x405 })
+            Require(FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x407))).Flags == 0x1000,
+                "Skip Fallout Behavior must suppress the optional behavior word on editor Travel.");
+            foreach (var id in new uint[] { 0x401, 0x402, 0x403, 0x404, 0x405, 0x408 })
                 Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(id))));
             var progress = package.Start(world, actor);
             Require(progress.Cell == Key(0x800) && progress.Location.SequenceEqual([7f, 8f, 9f]) && !progress.Complete,
@@ -90,9 +93,10 @@ internal static class EditorTravelContracts
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
         reference.CopyTo(group, 24); return group;
     }
-    private static byte[] Package(uint id, byte procedure, int locationType, uint flags, int radius = 16, bool search = false, bool legacy = false)
+    private static byte[] Package(uint id, byte procedure, int locationType, uint flags, int radius = 16, bool search = false, bool legacy = false, ushort behavior = 0)
     {
         var data = new byte[legacy ? 8 : 12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = procedure; data[5] = 0xcd;
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
         if (!legacy) data[10] = data[11] = 0xcd;
         var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);

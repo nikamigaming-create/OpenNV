@@ -19,6 +19,49 @@ internal static class NativeNifMaterialEnvironment
         vec3 owned_environment_fog_range() { return source_exterior_environment ? opennv_exterior_fog_range.xyz : source_fog_range; }
         float owned_environment_fog_units() { return source_exterior_environment ? opennv_exterior_fog_range.w : source_fog_game_units_per_meter; }
         """;
+    // Keep the ordinary camera, shadow maps and actors intact. At the height of
+    // this fragment, project the subject's feet and head toward the tactical eye.
+    // Only scenery crossing that strip can obscure the subject on screen.
+    internal const string TacticalVisibility = """
+        global uniform vec4 opennv_tactical_cut;
+        global uniform vec4 opennv_tactical_subject;
+        global uniform vec4 opennv_tactical_partner;
+        instance uniform bool opennv_tactical_actor : instance_index(8) = false;
+        bool owned_obstructs_body(vec3 p, vec3 eye, vec4 body) {
+            float h = p.y - body.y;
+            if (body.w <= 0.0 || h <= 0.16 || p.y >= eye.y) return false;
+            float rise = max(eye.y - body.y, 0.001);
+            vec2 toward_eye = eye.xz - body.xz;
+            vec2 foot = toward_eye * ((h - 0.16) / max(rise - 0.16, 0.001));
+            vec2 head = toward_eye * (max(h - body.w, 0.0) / max(rise - body.w, 0.001));
+            vec2 delta = p.xz - body.xz;
+            vec2 span = foot - head;
+            float t = clamp(dot(delta - head, span) / max(dot(span, span), 0.0001), 0.0, 1.0);
+            float radius = clamp(body.w * 0.33, 0.34, 0.62);
+            return (h > body.w || dot(delta, delta) > 0.12) &&
+                length(delta - (head + span * t)) < radius;
+        }
+        bool owned_tactical_clip(vec3 p, vec3 eye) {
+            if (opennv_tactical_actor || opennv_tactical_subject.w <= 0.0 ||
+                    distance(eye, opennv_tactical_cut.xyz) >= 0.1) return false;
+            return p.y > opennv_tactical_cut.w ||
+                owned_obstructs_body(p, eye, opennv_tactical_subject) ||
+                owned_obstructs_body(p, eye, opennv_tactical_partner);
+        }
+        """;
+
+    private static readonly StringName TacticalActor = "opennv_tactical_actor";
+
+    internal static void RetainActor(Node3D actor)
+    {
+        foreach (var child in actor.FindChildren("*", "GeometryInstance3D", true, false))
+        {
+            if (child is not GeometryInstance3D mesh) continue;
+            var (lit, effect) = Roles(mesh);
+            if (lit || effect) mesh.SetInstanceShaderParameter(TacticalActor, true);
+        }
+    }
+
     private static readonly StringName AmbientParameter = "source_ambient";
     private static readonly StringName FogParameter = "source_fog_color";
     private static readonly StringName RangeParameter = "source_fog_range";
@@ -64,7 +107,8 @@ internal static class NativeNifMaterialEnvironment
         {
             var material = mesh is MeshInstance3D model ? model.GetActiveMaterial(index) : mesh.MaterialOverride ?? geometry.SurfaceGetMaterial(index);
             var name = material?.ResourceName;
-            lit |= name is NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity or NativeNifLodMaterial.ResourceIdentity;
+            lit |= name is NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity
+                or NativeNifLodMaterial.ResourceIdentity or World.Actors.NativeToddlerRig.ClothIdentity;
             effect |= name == NativeNifEffectMaterial.ResourceIdentity;
         }
         return (lit, effect);

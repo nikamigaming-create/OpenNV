@@ -30,7 +30,7 @@ internal sealed record RuntimeManualSaveReceipt(ulong Generation, Guid Slot, Gui
     IReadOnlyList<FalloutFiniteSoundVoice>? AwaitedVoices = null,
     RuntimeManualSaveOrigin Origin = RuntimeManualSaveOrigin.PlayerInput,
     RuntimeManualSavePreparationReceipt? Preparation = null, string? CleanupError = null,
-    FalloutScriptManualSaveReceipt? OrderedSourceSave = null);
+    FalloutScriptManualSaveReceipt? OrderedSourceSave = null, string? WaitingFor = null);
 
 // Player/manual requests wait for a genuine later, fully captureable phase.
 // Source ForceSave retains its separate invocation/cursor and ordering owner.

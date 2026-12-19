@@ -6,7 +6,8 @@ namespace OpenNV.Runtime.Content;
 // Movement transports an owned package goal. It never substitutes a Travel
 // PACK for a parent procedure or completes its interaction at a cell boundary.
 internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, FalloutActorSleepProgress? Sleep = null,
-    FalloutActorEatPackageProgress? Eat = null, FalloutFormKey? Furniture = null)
+    FalloutActorEatPackageProgress? Eat = null, FalloutFormKey? Furniture = null,
+    FalloutFormKey? ActorDestination = null)
 {
     internal FalloutFormKey Form => Movement.Form;
     internal int LocationType => Sleep is null && Eat is null ? Movement.LocationType : 1;
@@ -38,11 +39,20 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
         if (sleep is null)
         {
             var movement = FalloutTravelPackage.Read(package, ownsIdleCollection: true);
-            if (movement.LocationType == 0 && movement.Reference is { } reference &&
-                records.GetEffective(world.Get(reference).Base).Signature == "FURN")
+            if (movement.LocationType == 0 && movement.Reference is { } reference)
             {
-                if (movement.Radius != 0) throw new NotSupportedException("Furniture Travel requires its location-radius owner.");
-                return new(movement, Furniture: reference);
+                var kind = records.GetEffective(world.Get(reference).Base).Signature;
+                if (kind == "FURN")
+                {
+                    if (movement.Radius != 0) throw new NotSupportedException("Furniture Travel requires its location-radius owner.");
+                    return new(movement, Furniture: reference);
+                }
+                if (kind is "NPC_" or "CREA")
+                {
+                    if (actor == reference) throw new InvalidDataException("Actor Travel cannot target itself.");
+                    if (movement.Radius <= 0) throw new NotSupportedException("Exact Travel to another body needs a contact endpoint.");
+                    return new(movement, ActorDestination: reference);
+                }
             }
             return new(movement);
         }
@@ -56,6 +66,19 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
     internal FalloutTravelProgress Start(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey actor,
         float[]? currentLocation = null)
     {
+        if (ActorDestination is { } targetActor)
+        {
+            var state = world.Get(targetActor);
+            if (state.Deleted || state.DeletePending || Movement.Reference != targetActor || targetActor == actor ||
+                records.GetEffective(state.Base).Signature is not ("NPC_" or "CREA"))
+                throw new InvalidDataException("Actor Travel lost its destination reference.");
+            var placed = world.Placement(targetActor);
+            var anchor = state.QuerySpatialPlacement?.Invoke() ?? placed;
+            anchor.Validate();
+            if (anchor.Cell != placed.Cell)
+                throw new InvalidDataException("Actor Travel observed a body outside its authoritative cell.");
+            return new(anchor.Cell, (float[])anchor.Position.Clone(), false, ActorAnchor: targetActor);
+        }
         if (Furniture is { } furniture)
         {
             var state = world.Get(furniture);
@@ -82,6 +105,19 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
 
     internal void Validate(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey actor, FalloutTravelProgress progress)
     {
+        if (progress.ActorAnchor != ActorDestination)
+            throw new InvalidDataException("Saved Travel actor differs from its package destination.");
+        if (ActorDestination is not null)
+        {
+            progress.Validate();
+            // A finished leg retains its observed location. The other body may
+            // walk away afterwards. An unfinished leg samples it again on tick.
+            var observed = Start(records, world, actor);
+            if (progress.Cell != observed.Cell && !progress.Complete)
+                throw new NotSupportedException("Actor Travel destination changed cells outside the saved portal leg.");
+            FalloutTravelPackage.ValidateNativeNpcRoute(records, world, actor, progress);
+            return;
+        }
         if (Sleep is null && Eat is null && Furniture is null) { Movement.Validate(records, world, actor, progress); return; }
         if (Sleep?.Furniture == true || Eat?.Furniture == true)
             throw new InvalidDataException("Physical resting/eating retained a cell-approach route.");

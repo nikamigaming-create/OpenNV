@@ -20,6 +20,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_scripts.References.PendingHitEventCount != 0) return new(RuntimeManualSaveAdmissionKind.Refused, "reference-hit-event");
         if (StageResultsSaveBlocker is { } stage) return new(RuntimeManualSaveAdmissionKind.Refused, stage);
         var blocker = SaveContinuationBlocker;
+        if (blocker == "speech" && _speech?.PlayingFiniteLine == true)
+            return new(RuntimeManualSaveAdmissionKind.Refused, "spoken-line-playing");
         if (blocker is not null and not "actor-procedure-initialization")
             return new(RuntimeManualSaveAdmissionKind.Refused, blocker);
         var voices = new List<OpenNV.Runtime.Content.FalloutFiniteSoundVoice>();
@@ -37,7 +39,10 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_playerPackage?.AudioCaptureReady == false)
         {
             if (_playerPackage.PendingFiniteAudio is not { Count: > 0 } playerVoices)
+            {
+                _playerPackage.ReportAudioBlocker();
                 return new(RuntimeManualSaveAdmissionKind.Refused, "player-audio-continuation");
+            }
             voices.AddRange(playerVoices);
         }
         if (voices.Count == 0)

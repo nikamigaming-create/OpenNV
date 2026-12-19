@@ -43,6 +43,7 @@ internal static partial class FurnitureContracts
                 SleepFixture(0x01000406, 1, 0x800), SleepFixture(0x01000407, 0, 0x905, 5),
                 SleepFixture(0x01000408, 2, 0, 5), SleepFixture(0x01000409, 3, 0, 5),
                 SleepFixture(0x0100040a, 4, 0), SleepFixture(0x0100040b, 1, 0x800, flags: 0x40000000),
+                EatFixture(0x010004a0, flags: 0x1002, behavior: 0xcc31), EatFixture(0x010004a1, behavior: 0xcc31),
                 EatFixture(0x0100040c), EatFixture(0x0100040d, foodType: 1, food: 0x715),
                 EatFixture(0x0100040e, foodType: 0, food: 0x901), EatFixture(0x0100040f, count: 1),
                 EatFixture(0x01000410, location: 4), SleepFixture(0x01000411, 1, 0x800, flags: 0x88),

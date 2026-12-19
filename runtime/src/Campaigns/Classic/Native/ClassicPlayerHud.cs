@@ -6,6 +6,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed partial class ClassicPlayerHud : Control
 {
     private ClassicArtCache _art = null!;
+    private ClassicSwitchSounds _switches = null!;
     private ClassicOwnedFont _font = null!;
     private ClassicPlayerSession _player = null!;
     private ClassicWorldPreview _world = null!;
@@ -23,6 +24,7 @@ internal sealed partial class ClassicPlayerHud : Control
     {
         Name = "ClassicPlayerHud"; _art = art; _player = player; _world = world; Size = new(640, 100);
         TextureFilter = TextureFilterEnum.Nearest;
+        _switches = new(art);
         _font = new(art.Read("font1.aaf"), art.Read("color.pal"), 992);
         // Source IFACE.FRM positions remain in their original 640x100 canvas.
         Button("PlayerCharacter", "chaup.frm", "chadn.frm", new(526, 59), ShowCharacter, "Character");
@@ -48,6 +50,8 @@ internal sealed partial class ClassicPlayerHud : Control
             TexturePressed = _art.Frame("art/intrface/" + down).Texture,
             TooltipText = tooltip
         };
+        button.ButtonDown += () => _switches.Play(this, 1, true);
+        button.ButtonUp += () => _switches.Play(this, 1, false);
         AddChild(button); button.Pressed += action;
     }
 

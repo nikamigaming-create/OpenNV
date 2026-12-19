@@ -19,6 +19,18 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
     internal bool Drawn { get; private set; } = true;
     internal void SetDrawn(bool drawn) => Drawn = drawn;
 
+    // Combat processes can start ready. The player starts relaxed unless a
+    // saved state or a draw action puts the weapon (including fists) in hand.
+    internal static FalloutWeaponHandling CreatePlayer(FalloutPlayerInventory inventory)
+        => new(inventory) { Drawn = false };
+
+    internal bool LowerIfFightingDisabled(bool fighting)
+    {
+        if (fighting || !Drawn) return false;
+        Drawn = false;
+        return true;
+    }
+
     private FalloutMagazineSnapshot? Magazine(FalloutFormKey weapon)
     {
         if (inventory.Item(weapon) is null) return null;

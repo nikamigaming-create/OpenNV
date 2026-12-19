@@ -38,11 +38,26 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     private int _modalInputLeases;
     private Transform3D? _sourceCamera;
     private float _sourceScale = 1;
+    private float _growthScale = 1;
     internal void ApplySourceScale(float scale)
     {
-        if (_sourceScale == scale && Scale.IsEqualApprox(Vector3.One * scale)) return;
+        var bodyScale = ToddlerView ? Math.Min(1f, scale) : 1f;
+        if (_sourceScale == scale && _growthScale == bodyScale && Scale.IsEqualApprox(Vector3.One * scale)) return;
         if (FalloutScriptSession.PlayerScaleValue(scale) != scale) throw new InvalidDataException("Player presentation scale is not source-valid.");
-        var sourceShape = _sourceEnvelope?.CreateShape(scale);
+        // Referenced adults have a fixed world-space controller. A scripted
+        // growth phase needs its own smaller hull, support probes and step.
+        var envelope = _sourceEnvelope;
+        if (bodyScale != _growthScale && envelope is not null)
+            envelope = new NativeHumanoidMovementEnvelope(UnitsToMeters * bodyScale);
+        var sourceShape = envelope?.CreateShape(scale);
+        if (bodyScale != _growthScale)
+        {
+            _growthScale = bodyScale;
+            _sourceEnvelope = envelope;
+            FloorSnapLength = PhysicalRadius;
+            RetireSurvey();
+            GD.Print($"OPENNV_PLAYER_HULL scale={bodyScale:R} height={PhysicalHeight:R} radius={PhysicalRadius:R} step={PhysicalStepHeight:R}");
+        }
         _sourceScale = scale;
         Scale = Vector3.One * scale;
         if (sourceShape is not null) _physicalShape.Shape = sourceShape;
@@ -239,7 +254,14 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         SetMeta("opennv_source_pipboy_enabled", state.PipBoy);
         SetMeta("opennv_source_fighting_enabled", state.Fighting);
         SetMeta("opennv_source_pointofview_enabled", state.PointOfView);
-        if (!state.Fighting) { _reloadPressed = false; _weaponTriggerHeld = false; _pendingShotCount = 0; CancelWeaponAction(); }
+        if (!state.Fighting)
+        {
+            _reloadPressed = _weaponTriggerHeld = _holdHandled = _aiming = false;
+            _reloadHeld = 0;
+            _pendingShotCount = 0;
+            CancelWeaponAction();
+        }
+        ApplyFightingPermission();
         SetMeta("opennv_source_looking_enabled", state.Looking);
     }
 

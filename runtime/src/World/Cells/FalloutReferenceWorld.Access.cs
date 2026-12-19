@@ -242,7 +242,10 @@ internal sealed partial class FalloutReferenceWorld
             throw new NotSupportedException("Lock/Unlock public-CELL side effects require their CELL access owner.");
     }
 
-    internal FalloutReferenceOwnership Ownership(FalloutFormKey reference)
+    internal FalloutReferenceOwnership Ownership(FalloutFormKey reference) =>
+        Ownership(reference, inheritRank: true);
+
+    private FalloutReferenceOwnership Ownership(FalloutFormKey reference, bool inheritRank)
     {
         var source = Access(reference);
         var local = LocalOwnership(source);
@@ -280,12 +283,12 @@ internal sealed partial class FalloutReferenceWorld
             var instance = Get(reference);
             var cell = LocalOwnership(AccessRecord(ReferenceSpatialCell(instance)));
             var rank = local.FactionRank;
-            if (rank is null or -1 && ReferenceEncounterZone(instance) is { } zone)
+            if (inheritRank && rank is null or -1 && ReferenceEncounterZone(instance) is { } zone)
             {
                 var zoneRank = FalloutEncounterZone.Read(records.GetEffective(zone)).Rank;
                 if (zoneRank != -1) rank = zoneRank;
             }
-            if (rank is null or -1) rank = cell.FactionRank;
+            if (inheritRank && rank is null or -1) rank = cell.FactionRank;
             local = local with { FactionRank = rank is -1 ? null : rank, Global = local.Global ?? cell.Global };
         }
         return local;

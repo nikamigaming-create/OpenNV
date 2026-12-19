@@ -88,6 +88,8 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         FalloutTravelProgress progress)
     {
         progress.Validate();
+        if (progress.ActorAnchor is not null)
+            throw new InvalidDataException("Non-actor Travel cannot contain an actor anchor.");
         if (LocationType == 2)
         {
             // Current location is latched when this package starts, then owns

@@ -75,7 +75,7 @@ internal sealed partial class NativeOwnedTraitMenu : Control
         })
         {
             var font = _tiles.Font(tile.Descendants("text").First());
-            var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { DrawText = false, FocusMode = FocusModeEnum.All };
+            var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { Name = (string)tile.Attribute("name")!, DrawText = false, FocusMode = FocusModeEnum.All };
             button.Pressed += () => Try(action);
             button.MouseEntered += () => { _tiles.Bind(tile, "mouseover", 1); QueueRedraw(); };
             button.MouseExited += () => { _tiles.Bind(tile, "mouseover", 0); QueueRedraw(); };

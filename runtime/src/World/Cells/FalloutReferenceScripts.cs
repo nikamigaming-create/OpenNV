@@ -305,7 +305,17 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         return safe;
     }
 
-    internal void ExecutePackageEvent(FalloutPackageEvent program, FalloutFormKey actor)
+    internal void ExecutePackageEvent(FalloutPackageEvent program, FalloutFormKey actor) =>
+        ExecutePackageResults(program, actor, unloaded: false);
+
+    internal FalloutFormKey? ExecuteUnloadedPackageEvent(FalloutPackageEvent program, FalloutFormKey actor)
+    {
+        if (world.IsResident(actor))
+            throw new NotSupportedException("A resident actor requires its native package event owner.");
+        return ExecutePackageResults(program, actor, unloaded: true);
+    }
+
+    private FalloutFormKey? ExecutePackageResults(FalloutPackageEvent program, FalloutFormKey actor, bool unloaded)
     {
         program.ValidateScript();
         var reference = records.GetEffective(actor);
@@ -328,9 +338,15 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         {
             if (records.GetEffective(topic).Signature != "DIAL")
                 throw new InvalidDataException("Package event topic is not DIAL.");
+            // Background assignment has no high-process body on which to start
+            // a local utterance. Keep the event, script and topic identity,
+            // without selecting INFO, running response results or queuing a
+            // stale greeting to replay when the cell eventually streams in.
+            if (unloaded) return topic;
             host.Apply(new(FalloutReferenceEffectKind.PackageEventTopic, actor, actor,
                 program.Package.FormKey, Topic: topic, PackageEvent: program.Kind));
         }
+        return null;
     }
 
     internal void ExecuteStage(FalloutPluginRecord quest, IReadOnlyList<FalloutPluginSubrecord> fields, string source)

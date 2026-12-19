@@ -6,7 +6,7 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
     int State, int SequenceState, string? Resource = null, string? Sha256 = null,
     FalloutActorPackageIdleAnimation? Animation = null, FalloutIdleDeactivationSnapshot? Ease = null,
     FalloutActorIdleSnapshotTransition? SnapshotBlend = null, FalloutFurnitureClipSnapshot? TransitionOther = null,
-    string? Procedure = null)
+    string? Procedure = null, FalloutActorPackageIdleState? Selection = null)
 {
     internal void Validate(FalloutPluginStack? records = null, bool outgoing = false)
     {
@@ -15,6 +15,14 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
             throw new InvalidDataException("Saved idle request identity or lifecycle is invalid.");
         Ease?.Validate(); SnapshotBlend?.Validate();
         TransitionOther?.Validate();
+        if (Selection is { } selection)
+        {
+            if (Owner != "package-idle" || State == 3 || Procedure is not null || outgoing ||
+                selection.Collection is not { Cursor: > 0, Complete: false, WaitSeconds: 0 } ||
+                selection.Cooldowns is not { Count: 0 } || selection.Error is not null || selection.ActiveAnimation is not null)
+                throw new InvalidDataException("Idle selection has conflicting ownership.");
+            if (records is not null) selection.Validate(records, selection.Package);
+        }
         if (Procedure is not (null or "furniture" or "eat") || Procedure is not null &&
             (outgoing || Animation is not null || Ease is not null || SnapshotBlend is not null || TransitionOther is not null))
             throw new InvalidDataException("Procedure idle request has conflicting physical owners.");
@@ -46,7 +54,7 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
     }
 
     internal FalloutActorIdleRequestSnapshot Copy() => this with
-    { Animation = Animation?.Copy(), SnapshotBlend = SnapshotBlend?.Copy() };
+    { Animation = Animation?.Copy(), SnapshotBlend = SnapshotBlend?.Copy(), Selection = Selection?.Copy() };
 }
 
 internal sealed record FalloutActorIdleRequestsSnapshot(FalloutActorIdleRequestSnapshot? Current,

@@ -59,6 +59,15 @@ public partial class NativeLocomotionAudit
             if (floor.Count != floor.Columns * 2 || floor.Columns < 150 ||
                 floor.Tiles.Any(t => NativeHexFloor.Nearest(t.Center) != t.Address))
                 throw new InvalidOperationException("Overlapping floors lost height or axial identity.");
+            var shortStride = new NativeHexFloor(.4f);
+            shortStride.AddTriangle(new(-42, 1, 74), new(-32, 1, 74), new(-37, 1, 88), .8f);
+            var middle = new Vector3(-37, 1, 79);
+            var local = shortStride.Around(middle, 1.33f).ToHashSet();
+            if (shortStride.Count < 450 || local.Count < 40 ||
+                shortStride.Tiles.Any(t => shortStride.AddressFor(t.Center) != t.Address ||
+                    shortStride.Near(t.Center, .1f) != t ||
+                    local.Contains(t) != (Math.Abs(t.Center.X - middle.X) < 1.33f && Math.Abs(t.Center.Z - middle.Z) < 1.33f)))
+                throw new InvalidOperationException("Short-stride floor diverged between projection, support and picking.");
             player.SetHexFloor(floor);
             await Tick(10);
             if (!player.IsOnFloor() || GetViewport().GetCamera3D()?.Name != "HexCamera")

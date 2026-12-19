@@ -81,6 +81,7 @@ internal sealed partial class ClassicPlayerController
         if (turn.Options.Length == 0) { FinishResponse(turn, null); return; }
         if ((uint)index >= turn.Options.Length) return;
         var option = turn.Options[index];
+        _talk.Remember(Player.Choice.Character.Name, option.Line.Text);
         _pendingAnswer = index;
         Speak(int.MaxValue, option.Line, $"{option.Source.MessageList}/{option.Source.MessageId}");
         if (!_speaking.TryGetValue(int.MaxValue, out var output))

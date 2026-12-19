@@ -1,9 +1,10 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed partial class NativeOwnedAnimationSoundPlayer
+internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferenceEnableLifecycle
 {
     private sealed record Voice(Node3D Emitter, bool FollowEmitter, FalloutSoundLoop Loop, AudioStream? OwnedStream, Action? Completed, long? Generation)
     {
@@ -11,6 +12,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         internal NativeOwnedSoundSourceScene? SourceScene { get; init; }
         internal NativeOwnedPcmStream? Pcm { get; init; }
         internal bool Releasing { get; set; }
+        internal bool PlayerCamera { get; set; }
         internal IDisposable? Registration { get; set; }
         internal NativeOwnedFiniteSoundHost.Attachment? Attachment { get; set; }
         internal FalloutFiniteSoundCompletionWait? CompletionWait { get; set; }
@@ -75,7 +77,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         var sourceScene = _emitterScenes.GetValueOrDefault(emitter);
         sourceScene?.RequireEmitter(emitter);
         var state = new Voice(emitter, followEmitter, loop, loop.Mode == FalloutSoundLoopMode.None ? null : stream, completed, generation)
-        { Pcm = pcm, SourceScene = sourceScene };
+        { Pcm = pcm, SourceScene = sourceScene, PlayerCamera = _cameraKey };
         var entry = generation is { } boundGeneration ? _events!.Events.Single(value => value.Generation == boundGeneration) : null;
         var retain = loop.Mode == FalloutSoundLoopMode.None && entry is { End: FalloutAnimationSoundEnd.Active, Played: true } &&
             stream is not null && double.IsFinite(stream.GetLength()) && stream.GetLength() > 0 &&
@@ -172,15 +174,24 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     internal static void UnloadSourceLoops(Node root)
     {
         foreach (var owner in OpenNV.Runtime.SceneGraph.NodeTraversal.SelfAndDescendants<NativeOwnedAnimationSoundPlayer>(root))
+            owner.RetireAttachedLoops();
+    }
+
+    void IGamebryoReferenceEnableLifecycle.BeforeReferenceDisabled()
+    {
+        if (_voices.Count == 0 || _events?.SourceEmitterDisabled != true) return;
+        RetireAttachedLoops();
+    }
+
+    private void RetireAttachedLoops(bool cameraOnly = false)
+    {
+        // Disabling the source removes the emitter just as a cell unload
+        // does. Never send a Finished callback or disturb a retained one-shot.
+        foreach (var (node, voice) in _voices.ToArray())
         {
-            // A committed cell/reference unload ends its attached loops. Finite
-            // voices retain their independent host until actual playback ends.
-            foreach (var (node, voice) in owner._voices.ToArray())
-            {
-                if (voice.Loop.Mode == FalloutSoundLoopMode.None) continue;
-                StopVoice(node);
-                owner.FinishVoice(node, FalloutAnimationSoundEnd.SourceUnloaded);
-            }
+            if (voice.Loop.Mode == FalloutSoundLoopMode.None || cameraOnly && !voice.PlayerCamera) continue;
+            StopVoice(node);
+            FinishVoice(node, FalloutAnimationSoundEnd.SourceUnloaded);
         }
     }
 

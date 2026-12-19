@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Presentation.Ui;
 internal sealed partial class NativeTacticalConsole : Control
 {
     internal const int PanelWidth = 1280;
-    private const int PanelHeight = 164;
+    private const int PanelHeight = 200;
     private readonly RuntimeNativePlayer _player;
     private readonly FalloutPluginStack _records;
     private readonly Func<bool> _show;
@@ -19,7 +19,8 @@ internal sealed partial class NativeTacticalConsole : Control
     private readonly Func<FalloutFormKey?> _cell;
     private readonly Func<FalloutQuestState> _quests;
     private readonly FontFile _font;
-    private readonly Texture2D _base;
+    private NativeTacticalHardware? _hardware;
+    private NativeTacticalLettering? _letters;
     private readonly Color _ink, _cream;
     private readonly bool _amber;
     private TacticalAction? _hover, _pressed;
@@ -41,14 +42,16 @@ internal sealed partial class NativeTacticalConsole : Control
 
     private static readonly (TacticalAction Id, Rect2 Bounds)[] Zones =
     [
-        (TacticalAction.Data, new Rect2(55, 32, 319, 105)),
-        (TacticalAction.Inventory, new Rect2(406, 29, 110, 48)),
-        (TacticalAction.Stats, new Rect2(406, 91, 110, 48)),
-        (TacticalAction.Use, new Rect2(552, 23, 242, 118)),
-        (TacticalAction.Vats, new Rect2(1015, 29, 163, 48)),
-        (TacticalAction.Eye, new Rect2(1015, 91, 163, 48)),
-        (TacticalAction.Center, new Rect2(1203, 25, 52, 52)),
-        (TacticalAction.Grid, new Rect2(1203, 92, 52, 52))
+        (TacticalAction.Center, new Rect2(425, 10, 68, 67)),
+        (TacticalAction.Inventory, new Rect2(427, 82, 64, 45)),
+        (TacticalAction.Options, new Rect2(427, 133, 64, 51)),
+        (TacticalAction.Use, new Rect2(524, 45, 369, 120)),
+        (TacticalAction.Grid, new Rect2(1032, 10, 68, 67)),
+        (TacticalAction.Data, new Rect2(1029, 81, 81, 35)),
+        (TacticalAction.Stats, new Rect2(1029, 117, 81, 35)),
+        (TacticalAction.Pip, new Rect2(1029, 153, 81, 35)),
+        (TacticalAction.Vats, new Rect2(1113, 10, 148, 59)),
+        (TacticalAction.Eye, new Rect2(1120, 78, 135, 104))
     ];
 
     internal NativeTacticalConsole(RuntimeNativePlayer player, FalloutPluginStack records, Func<bool> show,
@@ -62,11 +65,17 @@ internal sealed partial class NativeTacticalConsole : Control
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         ProcessMode = ProcessModeEnum.Always;
         _amber = RuntimeLiveContentSource.Current!.Game == RuntimeLiveContentSource.FalloutNewVegasGame;
-        _ink = new Color(_amber ? "ffc358" : "72ff96");
+        _ink = new Color(_amber ? "f3b850" : "84ef50");
         _cream = new Color(_amber ? "fff0c5" : "d9ffe2");
-        _base = GD.Load<Texture2D>($"res://assets/interface/{(_amber ? "mojave" : "capital")}.png");
         _font = NativeBitmapFontAsset.Read(FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!), 3).CreateFontFile();
-        MouseExited += () => { _hover = null; QueueRedraw(); };
+        MouseEntered += _player.LeaveHexMap;
+        MouseExited += () =>
+        {
+            if (_pressed is { } pressed) Click(pressed, false);
+            _hover = _pressed = null;
+            _hardware?.Press(null, null);
+            QueueRedraw();
+        };
     }
 
     private NativeViewportLayout? _layout;
@@ -76,7 +85,7 @@ internal sealed partial class NativeTacticalConsole : Control
     private void ResizePanel()
     {
         var screen = GetViewportRect().Size;
-        float ratio = Math.Min(screen.X / PanelWidth, screen.Y / 855);
+        float ratio = Math.Min(screen.X / PanelWidth, screen.Y / 960);
         Size = new(PanelWidth, PanelHeight);
         Scale = Vector2.One * ratio;
         Position = new Vector2((screen.X - Size.X * ratio) * .5f, screen.Y - Size.Y * ratio).Round();
@@ -122,11 +131,19 @@ internal sealed partial class NativeTacticalConsole : Control
             {
                 Visible = show;
                 _hover = _pressed = null;
+                MoveKey();
                 _readIn = 0;
                 QueueRedraw();
             }
             if (!show || (_readIn -= delta) > 0) return;
             _readIn = .065;
+            if (_hardware is null)
+            {
+                _letters = NativeTacticalLettering.For(RuntimeLiveContentSource.Current!);
+                _hardware = new(_amber);
+                AddChild(_hardware);
+                _hardware.Press(null, null);
+            }
             var next = Read();
             if (_frame == next) return;
             _frame = next;
@@ -142,11 +159,21 @@ internal sealed partial class NativeTacticalConsole : Control
 
     private bool Enabled(TacticalAction id) => id switch
     {
-        TacticalAction.Inventory or TacticalAction.Stats or TacticalAction.Data => _frame?.Inspect == true,
+        TacticalAction.Inventory or TacticalAction.Stats or TacticalAction.Data or TacticalAction.Pip => _frame?.Inspect == true,
         TacticalAction.Vats => _frame?.Targeting == true,
         TacticalAction.Use => _frame?.Target is not null,
         _ => true
     };
+
+    private void Click(TacticalAction id, bool down) =>
+        _letters?.Switches?.Play(this, id switch
+        {
+            TacticalAction.Center or TacticalAction.Grid => 2,
+            TacticalAction.Use or TacticalAction.Eye or TacticalAction.Vats => 3,
+            _ => 1,
+        }, down);
+
+    private void MoveKey() => _hardware?.Press(_hover is { } id && Enabled(id) ? id : null, _pressed);
 
     public override void _GuiInput(InputEvent input)
     {
@@ -159,7 +186,9 @@ internal sealed partial class NativeTacticalConsole : Control
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
             var request = !button.Pressed && id == _pressed ? id : null;
-            _pressed = button.Pressed ? id : null;
+            if (!button.Pressed && _pressed is { } prior) Click(prior, false);
+            _pressed = button.Pressed && id is { } press && Enabled(press) ? id : null;
+            if (_pressed is { } depressed) Click(depressed, true);
             QueueRedraw();
             if (request is { } command && Enabled(command))
             {
@@ -168,6 +197,7 @@ internal sealed partial class NativeTacticalConsole : Control
                 _readIn = 0;
             }
         }
+        MoveKey();
         AcceptEvent();
     }
 
@@ -196,134 +226,116 @@ internal sealed partial class NativeTacticalConsole : Control
         DrawSetTransform(Vector2.Zero);
     }
 
-    private void Journal(Frame frame)
+    private void Readout(string text, Rect2 area, int rows, Color tint, bool centered = false)
     {
-        string title = frame.Location.ToUpperInvariant();
-        Print(title, 66, 47, 294, 24, _cream);
-        DrawLine(new(66, 61), new(362, 61), new Color(_ink, .38f), 1);
-        var objective = string.IsNullOrWhiteSpace(frame.Objective) ? "Select a hex to walk" :
-            frame.Objective.Replace('\n', ' ').Replace('\r', ' ');
-        int split = objective.Length;
-        while (split > 0 && LengthOf(objective[..split], 22) > 296)
+        if (_letters?.Font is { } font)
         {
-            int space = objective.LastIndexOf(' ', split - 1);
-            if (space <= 0) break;
-            split = space;
+            DrawSetTransform(area.Position, 0, Vector2.One * 2);
+            var bounds = new Rect2(Vector2.Zero, area.Size * .5f);
+            var align = centered ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            var vertical = centered ? VerticalAlignment.Center : VerticalAlignment.Top;
+            if (centered) font.Draw(this, text, new Rect2(Vector2.Down, bounds.Size), align, vertical, rows, Colors.Black);
+            font.Draw(this, text, bounds, align, vertical, rows, tint);
+            DrawSetTransform(Vector2.Zero);
+            return;
         }
-        Print(objective[..split], 66, 76, 296, 22, _ink);
-        Print(split == objective.Length ? "" : objective[split..].TrimStart(), 66, 97, 296, 22, _ink);
-        var hint = _hover switch
+        var y = area.Position.Y + 11;
+        var lines = new List<string>();
+        foreach (string section in text.Split('\n'))
         {
-            TacticalAction.Stats or TacticalAction.Data or TacticalAction.Inventory when !frame.Inspect => "Pip-Boy unavailable",
-            TacticalAction.Inventory => "Pip-Boy  /  Items",
-            TacticalAction.Stats => "Pip-Boy  /  Statistics",
-            TacticalAction.Data => "Pip-Boy  /  Data",
-            TacticalAction.Use => frame.Target?.Action ?? "Face an object to interact",
-            TacticalAction.Vats => frame.Targeting ? "Select a combat target" : "Targeting unavailable",
-            TacticalAction.Grid => "G  /  Toggle grid",
-            TacticalAction.Center => "Home  /  Center on player",
-            TacticalAction.Eye => "F6  /  Return to ground view",
-            _ => "Wheel  Zoom     Middle  Pan"
-        };
-        Print(hint, 66, 121, 296, 20, new Color(_ink, .8f));
+            string line = "";
+            foreach (var word in section.Split(' '))
+            {
+                var joined = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && LengthOf(joined, 22) > area.Size.X)
+                { lines.Add(line); line = word; }
+                else line = joined;
+            }
+            lines.Add(line);
+        }
+        if (centered) y += (area.Size.Y - 22 * Math.Min(lines.Count, rows)) * .5f;
+        foreach (var line in lines.Take(rows)) { Print(line, area.Position.X, y, area.Size.X, 22, tint, centered); y += 22; }
     }
 
-    private void Meter(string key, int value, int maximum, int y)
+    private void Journal(Frame frame)
     {
-        var c = key == "HP" && (long)value * 4 < maximum ? new Color("ff7950") : _ink;
-        Print(key, 843, y, 44, 23, c);
-        Print($"{value} / {maximum}", 882, y, 99, 25, _cream, true);
-        float charge = Math.Clamp((float)value / Math.Max(1, maximum), 0, 1);
-        for (int i = 0; i < 16; i++)
+        string tip = _hover switch
         {
-            float x = 843 + i * 8.6f;
-            DrawRect(new(x, y + 15, 7, 4), new Color(c, .12f));
-            float span = Math.Clamp(charge * 16 - i, 0, 1);
-            if (span > 0) DrawRect(new(x, y + 15, span * 7, 4), c);
+            TacticalAction.Stats or TacticalAction.Data or TacticalAction.Inventory or TacticalAction.Pip when !frame.Inspect =>
+                "Pip-Boy unavailable",
+            TacticalAction.Pip => "Open Pip-Boy",
+            TacticalAction.Inventory => "Equipment and supplies",
+            TacticalAction.Stats => "Character",
+            TacticalAction.Data => "Map and journal",
+            TacticalAction.Options => "Game options",
+            TacticalAction.Use => frame.Target?.Action ?? "Click a person or object.",
+            TacticalAction.Vats => frame.Targeting ? "Select a combat target" : "Targeting unavailable",
+            TacticalAction.Grid => frame.Grid ? "G   Hide grid" : "G   Show grid",
+            TacticalAction.Center => "Home   Find player",
+            TacticalAction.Eye => "F6   Return to ground view",
+            _ => frame.Status
+        };
+        var log = string.IsNullOrWhiteSpace(frame.Objective) ? "Click a hex to move." : frame.Objective;
+        Readout(frame.Location + "\n" + log, new(52, 51, 324, 82), 4, _ink);
+        if (tip.Length > 0) Readout(tip, new(52, 134, 324, 22), 1, _cream);
+    }
+
+    private void Meter(int value, int maximum, int y)
+    {
+        var c = y == 85 && (long)value * 4 < maximum ? new Color("e4633e") : new Color("d6d2c4");
+        if (_letters?.Numbers is { } digits && value is >= 0 and <= 999)
+        {
+            for (int i = 2; i >= 0; --i)
+            {
+                DrawTextureRectRegion(digits, new Rect2(936 + 21 * i, y - 13, 16, 27), new Rect2((value % 10) * 9, 0, 9, 17), c);
+                value /= 10;
+            }
         }
+        else Print(value.ToString("D3", System.Globalization.CultureInfo.InvariantCulture), 928, y - 1, 75, 29, c, true);
     }
 
     private void Command(Frame frame)
     {
-        for (int i = 0; i < 10; i++)
+        int lights = frame.MaxPoints == 0 ? 0 : (int)Math.Ceiling(10.0 * frame.Points / frame.MaxPoints);
+        for (int i = 0; i < Math.Min(10, lights); i++)
         {
-            var at = new Vector2(581 + i * 20.5f, 41);
-            bool lit = (long)i * frame.MaxPoints < frame.Points * 10L;
-            if (lit) DrawCircle(at, 7, new Color(_ink, .13f));
-            DrawCircle(at, 4.2f, new Color(_ink, lit ? 1 : .13f));
-            if (lit) DrawCircle(at + Vector2.Up, 2, _cream);
+            var at = new Vector2(628 + i * 19, 28);
+            if (_letters?.Light is { } lamp && !_amber)
+                DrawTextureRect(lamp, new Rect2(at - new Vector2(7, 7), new(14, 14)), false);
+            else
+            {
+                DrawCircle(at, 5.4f, _ink.Darkened(.36f));
+                DrawCircle(at + new Vector2(-1, -1), 3.5f, _ink);
+                DrawCircle(at + new Vector2(-2, -2), 1.6f, _cream);
+            }
         }
-        string top, middle;
+        string message;
         if (frame.Target is { } target)
-        {
-            top = target.Action;
-            middle = target.Name;
-        }
-        else if (!frame.Toddler && frame.Weapon is { } weapon)
-        {
-            top = frame.Ammo is { } ammo ? $"{ammo.Loaded} / {ammo.Reserve}    CND {weapon.Fraction:P0}" : $"CND {weapon.Fraction:P0}";
-            middle = Title(weapon.Weapon);
-        }
-        else
-        {
-            top = frame.Toddler ? "MOVEMENT" : "EQUIPMENT";
-            middle = frame.Toddler ? "Walk" : "Unarmed";
-        }
-        string detail = frame.Notice ?? frame.Target?.Lock ?? frame.Status;
-        if (string.IsNullOrWhiteSpace(detail)) detail = frame.Grid ? "GRID   ON" : "GRID   OFF";
-        Print(top.ToUpperInvariant(), 563, 62, 220, 21, _ink, true);
-        Print(middle, 563, 87, 220, 29, _cream, true);
-        Print(detail, 563, 117, 220, 22, _ink, true);
+            message = (target.Lock ?? target.Action) + "\n" + target.Name;
+        else if (frame.Weapon is { } weapon && !frame.Toddler)
+            message = Title(weapon.Weapon) + "\n" + (frame.Ammo is { } ammo ? $"{ammo.Loaded} / {ammo.Reserve}   " : "") +
+                $"CND {weapon.Fraction:P0}";
+        else message = frame.Toddler ? "Walk" : "Unarmed";
+        if (!string.IsNullOrWhiteSpace(frame.Notice)) message = frame.Notice;
+        else if (_hover is null && !string.IsNullOrEmpty(frame.Status) && frame.Target is null)
+            message += "\n" + frame.Status;
+        Readout(message, new(551, 63, 316, 83), 4, _hover == TacticalAction.Use ? _cream : _ink, true);
     }
 
     public override void _Draw()
     {
-        if (_frame is not { } frame) return;
-        DrawTextureRect(_base, new Rect2(Vector2.Zero, Size), false);
+        if (_frame is not { } frame || _hardware is null) return;
+        MoveKey();
+        DrawTextureRect(_hardware.GetTexture(), new Rect2(Vector2.Zero, Size), false);
         Journal(frame);
         Command(frame);
-        Meter("HP", frame.Health, frame.MaxHealth, 49);
-        Meter("AP", frame.Points, frame.MaxPoints, 109);
+        Meter(frame.Health, frame.MaxHealth, 85);
+        Meter(frame.Points, frame.MaxPoints, 151);
         foreach (var (id, bounds) in Zones)
         {
-            bool enabled = Enabled(id);
-            bool hot = enabled && _hover == id;
-            bool down = hot && _pressed == id;
-            var ink = hot ? _cream : _ink;
-            if (!enabled) ink = new Color(_cream, .47f);
-            var point = bounds.GetCenter();
-            if (id is TacticalAction.Grid or TacticalAction.Center)
-            {
-                if (hot || (id == TacticalAction.Grid && frame.Grid))
-                    DrawCircle(point, 17, new Color(_ink, down ? .4f : .14f));
-                if (id == TacticalAction.Center)
-                {
-                    DrawArc(point, 8.5f, 0, Mathf.Tau, 28, ink, 2, true);
-                    for (int i = 0; i < 4; i++)
-                    {
-                        var direction = Vector2.Right.Rotated(i * MathF.PI / 2);
-                        DrawLine(point + direction * 5, point + direction * 13, ink, 2, true);
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < 6; i++)
-                        DrawLine(point + Vector2.Up.Rotated(Mathf.Tau * i / 6) * 11,
-                            point + Vector2.Up.Rotated(Mathf.Tau * (i + 1) / 6) * 11, ink, 2, true);
-                    if (frame.Grid) DrawCircle(point, 4, ink);
-                }
-                continue;
-            }
-            if (hot) DrawRect(bounds.Grow(-6), new Color(ink, down ? .27f : .11f));
-            string label = id switch
-            {
-                TacticalAction.Inventory => "INV",
-                TacticalAction.Stats => "STAT",
-                TacticalAction.Vats => "V.A.T.S.",
-                TacticalAction.Eye => "VIEW  F6",
-                _ => ""
-            };
-            Print(label, bounds.Position.X + 6, point.Y + (down ? 2 : 0), bounds.Size.X - 12, 27, ink, true);
+            if (id is TacticalAction.Use or TacticalAction.Grid or TacticalAction.Center) continue;
+            if (!Enabled(id)) DrawRect(bounds.Grow(-6), new Color(0, 0, 0, .36f));
+            else if (_hover == id) DrawRect(bounds.Grow(-7), new Color(_cream, .10f));
         }
     }
 }

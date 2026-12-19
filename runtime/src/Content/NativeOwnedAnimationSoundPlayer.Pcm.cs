@@ -33,7 +33,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         if (bone is not null) _events!.RequireEnabledSourceEmitter();
         else if (RuntimeNativeNifSoundEmitters.HasAnonymousPath(path))
             throw new NotSupportedException("Anonymous source sound emitter has no typed continuation identity.");
-        return new(voice.Pcm.Capture(), path, voice.FollowEmitter, bone, voice.SourceScene?.Identity);
+        return new(voice.Pcm.Capture(), path, voice.FollowEmitter, bone, voice.SourceScene?.Identity, voice.PlayerCamera);
     }
 
     public override void _Ready()
@@ -113,6 +113,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             var node = CreateOutput(pcm.Stream, selected);
             if (sourceScene is not null) _emitterScenes[emitter] = sourceScene;
             TrackVoice(node, emitter, saved.Samples.Loop, entry.Sound, null, entry.Generation, saved.FollowEmitter, pcm);
+            _voices[node].PlayerCamera = saved.PlayerCamera;
             _voices[node].Releasing = saved.Samples.Releasing;
             if (!source.IsTwoDimensional) ApplyListener(node, selected);
             PlayVoice(node);

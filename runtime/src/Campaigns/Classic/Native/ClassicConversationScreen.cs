@@ -14,9 +14,12 @@ internal sealed partial class ClassicConversationScreen : Control
     private string[][] _answers = [];
     private int _highlight, _first, _offset;
     private readonly List<(int Index, Rect2 Bounds)> _hits = [];
-    private bool _running, _previousPause;
+    private bool _running, _previousPause, _ownPause;
+    private readonly List<(string Name, string Line)> _transcript = [];
+    private string[]? _beforeReview;
+    private int _beforePage;
     private const int Width = 476, WindowHeight = 115;
-    private readonly Color _green = new("86f498"), _cream = new("fbeabc"), _dim = new("96b6a0");
+    private Color _green = new("86f498"), _cream = new("fbeabc"), _dim = new("96b6a0");
     internal int AnswerCount => _answers.Length;
     internal Action<double>? Animate { get; set; }
     public override void _Process(double delta)
@@ -24,20 +27,25 @@ internal sealed partial class ClassicConversationScreen : Control
         if (_running) Animate?.Invoke(delta);
     }
 
-    internal void Configure(ClassicArtCache art)
+    internal void Configure(ClassicArtCache art) =>
+        Configure(art.Frame("art/intrface/di_talk.frm").Texture, new(art.Read("font1.aaf"), art.Read("color.pal"), 32767), true);
+
+    internal void Configure(Texture2D panel, ClassicOwnedFont font, bool pause, Color? ink = null)
     {
-        Name = "ClassicConversation";
+        _ownPause = pause;
+        if (ink.HasValue) _green = ink.Value;
+        Name = pause ? "ClassicConversation" : "HexDialogue";
         ProcessMode = ProcessModeEnum.Always;
         TextureFilter = TextureFilterEnum.Nearest;
         MouseFilter = MouseFilterEnum.Stop;
-        _plate = art.Frame("art/intrface/di_talk.frm").Texture;
+        _plate = panel;
         if (_plate.GetWidth() != 640 || _plate.GetHeight() != 190)
             throw new InvalidDataException("Unknown classic dialogue panel extent.");
-        _font = new(art.Read("font1.aaf"), art.Read("color.pal"), 32767);
+        _font = font;
         _previousPause = GetTree().Paused;
         GetViewport().SizeChanged += Resize;
         _running = true;
-        GetTree().Paused = true;
+        if (_ownPause) GetTree().Paused = true;
     }
 
     internal void Display(string speaker, string line, IReadOnlyList<string> options, string note,
@@ -45,11 +53,38 @@ internal sealed partial class ClassicConversationScreen : Control
     {
         _speaker = speaker;
         _note = note;
+        _beforeReview = null;
+        Remember(speaker, line);
         _words = _font.Wrap(line, Width - 54).Select(row => row.Text).ToArray();
         _answers = options.Select(option => _font.Wrap(option, 348).Select(row => row.Text).ToArray()).ToArray();
         _select = select;
         _replay = replay;
         _first = _highlight = _offset = 0;
+        Resize();
+        QueueRedraw();
+    }
+
+    internal void Remember(string name, string line)
+    {
+        if (line.Length > 0 && (_transcript.Count == 0 || _transcript[^1] != (name, line))) _transcript.Add((name, line));
+    }
+
+    private void Review()
+    {
+        if (_beforeReview is not null)
+        {
+            _words = _beforeReview;
+            _offset = _beforePage;
+            _beforeReview = null;
+        }
+        else
+        {
+            _beforeReview = _words;
+            _beforePage = _offset;
+            _words = _transcript.SelectMany(turn => _font.Wrap(turn.Name + "   " + turn.Line, Width - 54))
+                .Select(row => row.Text).ToArray();
+            _offset = Math.Max(0, (_words.Length - 1) / 8 * 8);
+        }
         Resize();
         QueueRedraw();
     }
@@ -81,8 +116,8 @@ internal sealed partial class ClassicConversationScreen : Control
         var y = (int)Size.Y - 190;
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("0d1514f4"));
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("847557"), false);
-        Text(_speaker, 25, 7, 236, _cream);
-        Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : _note,
+        Text(_beforeReview is null ? _speaker : "Conversation   [Tab]   Back", 25, 7, 236, _cream);
+        Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : _note + "   [Tab] Review",
             260, 7, Width - 285, _dim, HorizontalAlignment.Right);
         for (var n = 0; n < 8 && n + _offset < _words.Length; n++)
             Text(_words[n + _offset], 27, 23 + n * _font.LineHeight, Width - 54, Colors.White);
@@ -126,6 +161,14 @@ internal sealed partial class ClassicConversationScreen : Control
     public override void _GuiInput(InputEvent input)
     {
         if (!_running) return;
+        if (_beforeReview is not null && input is InputEventMouseButton { Pressed: true } review)
+        {
+            if (review.ButtonIndex == MouseButton.Left) Review();
+            else if (review.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+                Page(review.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
+            AcceptEvent();
+            return;
+        }
         if (input is InputEventMouseMotion move)
         {
             foreach (var hit in _hits)
@@ -153,6 +196,14 @@ internal sealed partial class ClassicConversationScreen : Control
         if (!_running || input is not InputEventKey { Pressed: true, Echo: false } key) return;
         var code = key.Keycode == Key.None ? key.PhysicalKeycode : key.Keycode;
         GetViewport().SetInputAsHandled();
+        if (code == Key.Tab) { Review(); return; }
+        if (_beforeReview is not null)
+        {
+            if (code is Key.Up or Key.Pageup) Page(-1);
+            else if (code is Key.Down or Key.Pagedown) Page(1);
+            else if (code is Key.Escape or Key.Enter) Review();
+            return;
+        }
         switch (code)
         {
             case Key.Up: Move(-1); break;
@@ -172,13 +223,13 @@ internal sealed partial class ClassicConversationScreen : Control
     {
         if (!_running) return;
         _running = false;
-        GetTree().Paused = _previousPause;
+        if (_ownPause) GetTree().Paused = _previousPause;
         QueueFree();
     }
 
     public override void _ExitTree()
     {
         GetViewport().SizeChanged -= Resize;
-        if (_running) GetTree().Paused = _previousPause;
+        if (_running && _ownPause) GetTree().Paused = _previousPause;
     }
 }

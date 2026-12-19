@@ -1,101 +1,29 @@
-"""Original hardware for the overhead controls. No data files are inputs.
+"""Model the shared mechanical control deck. Original geometry, no game files.
 
-The layout below uses a 1280 by 164 canvas in logical game pixels. Godot
-renders the readouts and buttons at runtime, including their pressed state.
-Both industrial designs and both renders come from this same recipe.
+Coordinates are hundredths of a metre on a 1280 x 200 design grid. The two
+cases have different castings, fasteners, guards and type. Each named switch
+is a separate part so Godot can depress it in the same lit 3D scene.
 """
 import bpy
 from math import pi, sin, cos, tau
 from mathutils import Vector
 from pathlib import Path
 from random import Random
-import sys
 
 studio = Path(__file__).resolve().parent
-dest = studio.parents[1] / 'runtime/assets/interface'
+dest = studio.parents[1] / "runtime/assets/interface"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
-scene.render.engine = 'CYCLES'
-scene.cycles.samples = 14
-scene.cycles.use_denoising = True
-scene.cycles.max_bounces = 3
-scene.render.threads_mode = 'FIXED'
-scene.render.threads = 6
-scene.render.resolution_x, scene.render.resolution_y = 2560, 328
-scene.render.resolution_percentage = 100
-scene.render.film_transparent = True
-scene.render.image_settings.file_format = 'PNG'
-scene.render.image_settings.color_mode = 'RGBA'
-scene.view_settings.view_transform = 'AgX'
-scene.view_settings.look = 'AgX - Medium High Contrast'
-
-camera = bpy.data.cameras.new('Ortho')
-camera.type = 'ORTHO'
-camera.ortho_scale = 12.8
-camera_obj = bpy.data.objects.new('Camera', camera)
-scene.collection.objects.link(camera_obj)
-camera_obj.location = (6.4, -.82, 16)
-scene.camera = camera_obj
-scene.world = bpy.data.worlds.new('Overcast')
-scene.world.color = (.21, .22, .24)
-def light(name, p, energy, width, height, tint):
-    l = bpy.data.lights.new(name, 'AREA')
-    l.shape = 'RECTANGLE'
-    l.energy, l.size, l.size_y = energy, width, height
-    l.color = tint
-    o = bpy.data.objects.new(name,l)
-    scene.collection.objects.link(o)
-    o.location = p
-    o.rotation_euler = (Vector((6.4,-.82,0))-o.location).to_track_quat('-Z','Y').to_euler()
-
-
-light('Window',(5,2.75,4.5),630,12,2.3,(1,.935,.79))
-light('Bounce',(7.7,-4.5,3.1),172,12,.9,(.66,.79,1))
-light('Edge',(12.4,.81,1.1),63,1,1,(1,.78,.57))
 
 def material(name, color, rough, metallic, wear=0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
-    mat.diffuse_color = (*color,1)
-    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
-    p = nodes.get("Principled BSDF")
+    mat.diffuse_color = (*color, 1)
+    p = mat.node_tree.nodes.get('Principled BSDF')
     p.inputs['Roughness'].default_value = rough
     p.inputs['Metallic'].default_value = metallic
     p.inputs['Base Color'].default_value = (*color,1)
-    if not wear:
-        return mat
-    coord = nodes.new("ShaderNodeTexCoord")
-    coord.location = -1080,-121
-    grain = nodes.new("ShaderNodeTexNoise")
-    link(coord.outputs['Object'],grain.inputs['Vector'])
-    grain.location = -812,-220
-    grain.inputs['Scale'].default_value = 63
-    grain.inputs['Detail'].default_value = 4
-    grain.inputs['Roughness'].default_value = .73
-    blemish = nodes.new('ShaderNodeTexNoise')
-    blemish.location = -810,170
-    link(coord.outputs['Object'],blemish.inputs['Vector'])
-    blemish.inputs['Scale'].default_value = 4.7
-    blemish.inputs['Detail'].default_value = 6
-    blemish.inputs['Roughness'].default_value = .79
-    ramp = nodes.new("ShaderNodeValToRGB")
-    ramp.location = -483,201
-    marks = ramp.color_ramp.elements
-    marks[0].position = .305
-    marks[0].color = (.013,.009,.008,1)
-    marks[1].position = .735
-    marks[1].color = (*(min(1,c*1.52+.034) for c in color),1)
-    marks.new(.532).color = (*color,1)
-    marks.new(.39).color = (.062,.033,.018,1)
-    link(blemish.outputs['Fac'],ramp.inputs[0])
-    link(ramp.outputs[0],p.inputs['Base Color'])
-    bump = nodes.new('ShaderNodeBump')
-    bump.location = -300,-251
-    bump.inputs['Strength'].default_value = wear
-    bump.inputs['Distance'].default_value = .011
-    link(grain.outputs[0],bump.inputs['Height'])
-    link(bump.outputs[0],p.inputs['Normal'])
     return mat
 
 black = material('Vulcanized gasket',(.012,.012,.012),.61,.18)
@@ -120,11 +48,12 @@ def object_mesh(name, verts, faces, pos, mat, bevel, angle=0):
     obj.rotation_euler.z = angle
     if bevel:
         modifier = obj.modifiers.new('Rounded','BEVEL')
-        modifier.segments = 3
+        modifier.segments = 2
         modifier.width = bevel/100
         modifier.harden_normals = True
         modifier.limit_method = 'ANGLE'
         obj.modifiers.new('Corner normals','WEIGHTED_NORMAL')
+    parts.setdefault(part, []).append(obj)
     return obj
 
 
@@ -166,122 +95,207 @@ def ring(mat,x,y,r,th,z):
         bolt(m,x,y,radius,at,n=48,slot=False)
 
 
-def recess(x,y,w,h,z,mat=shadow,corner=5):
-    block(black,x-8,y-8,w+16,h+16,z+1.3,3,.9,corner+3)
-    block(trim,x-6,y-6,w+12,h+12,z+3.5,4,1.75,corner+2)
-    block(steel,x-4,y-4,w+8,h+8,z+4.05,2.6,1.2,corner+1)
-    block(black,x-2,y-2,w+4,h+4,z+4.75,1.9,.85,corner)
-    block(mat,x,y,w,h,z+5.1,.8,.32,corner)
-    block(steel,x+corner,y+h-1,w-corner*2,1,z+5.34,.54,.2)
+
+# Nested contour loops give the glass a proper lip and a recessed seat.
+def surround(name, x, y, w, h, r, rings, mats, barrel=0):
+    verts, faces = [], []
+    res = 8
+    for inset,z in rings:
+        sx,sy,cr = w/2-inset,h/2-inset,max(1,r-inset)
+        for q in range(4):
+            for i in range(res+1):
+                a=(q+i/res)*pi/2
+                dx=(1 if q in [0,3] else -1)*(sx-cr) + cr*cos(a)
+                dy=(1 if q in [0,1] else -1)*(sy-cr) + cr*sin(a)
+                verts.append((dx/100,dy/100,(z+barrel*(1-(dx/sx)**2))/100))
+    n=4*(res+1)
+    for j in range(len(rings)-1):
+        for i in range(n):
+            a,b=n*j+i,n*j+(i+1)%n
+            faces.append((a,b,b+n,a+n))
+    ob=object_mesh(name,verts,faces,(x,y,0),mats[0],0)
+    for mat in mats[1:]:
+        ob.data.materials.append(mat)
+    for face in ob.data.polygons:
+        face.material_index=face.index//n
+        face.use_smooth = True
 
 
-def key(x,y,w,h,z):
-    recess(x,y,w,h,z,black,4)
-    block(steel,x+1,y+2,w-2,h-4,z+7.5,3,1.4,3)
-    block(switch,x+3,y+3,w-6,h-7,z+10,4,1.95,2)
-    for sy in [y+6,y+h-9]:
-        block(trim,x+9,sy,w-18,.72,z+10.12,.32,.1)
-    for sx in [x+7,x+w-10]:
-        block(shadow,sx,y+11,3,h-22,z+10.16,.25,.09)
+def text_mesh(label, x, y, z, w, h, mat, italic=0):
+    data = bpy.data.curves.new('Stamp','FONT')
+    data.body = label
+    data.align_x, data.align_y = 'CENTER','CENTER'
+    data.resolution_u = 4
+    data.space_character = 1.10
+    data.extrude = .004
+    data.bevel_depth = .002
+    data.bevel_resolution = 0
+    data.shear = italic
+    obj = bpy.data.objects.new('Lettering',data)
+    group.objects.link(obj)
+    data.materials.append(mat)
+    obj.location = (x/100,-y/100,z/100)
+    bpy.context.view_layer.update()
+    obj.scale = (w*.01/obj.dimensions.x, h*.01/obj.dimensions.y,1)
+    parts.setdefault(part,[]).append(obj)
+
+def cap(name,label,x,y,w,h,tone,letter,italic=0):
+    global part
+    block(shadow,x-3,y-3,w+6,h+6,8,9,2,3)
+    surround('Switch well',x+w/2,y+h/2,w+10,h+10,6,
+        [(0,4),(2,11),(4,11),(6,3)], [steel,trim,black])
+    part = name
+    block(black,x+2,y+2,w-4,h-4,14,13,2.1,2)
+    block(tone,x+3,y+3,w-6,h-6,19,9,3.4,3)
+    block(tone,x+7,y+6,w-14,h-12,19.7,3,.9,2)
+    if label:
+        text_mesh(label,x+w/2,y+h/2+1,20.25,w*.67,min(h*.49,22),letter,italic)
+    part = 'Frame'
 
 
-def ridge(x,y,h,brass=False):
-    block(black,x-2,y-2,20,h+4,16,14,3,4)
-    block(copper if brass else steel,x,y,16,h,20,11,4,4)
-    for yoff in [0,h-11]:
-        block(trim,x-1,y+yoff,18,11,21,7,2,2)
-    for i in range(6):
-        block(rust if brass else steel,x-1,y+18+i*(h-40)/5,18,5.2,21,3,1.2)
+def knob(name,x,y):
+    global part
+    bolt(black,x,y,38,9,n=40,slot=False)
+    surround('Collar',x,y,73,73,36.5,[(0,8),(3,12),(6,14),(9,13),(11,5)],
+             [steel,trim,pewter,black])
+    part=name
+    bolt(ruby,x,y,25,17,n=44,slot=False)
+    surround('Enamel',x,y,50,50,25,[(0,15),(2,20),(8,22),(18,23),(24,23.2)],
+             [ruby,ruby,ruby,ruby])
+    part='Frame'
 
 
-for index in range(2):
-    rng = Random(4365+index)
-    vegas = index == 1
-    prefix = 'mojave' if vegas else 'capital'
-    group = bpy.data.collections.new(prefix)
+def join_parts():
+    for name, members in parts.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for obj in members:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active=members[0]
+        bpy.ops.object.convert(target='MESH')
+        bpy.ops.object.join()
+        merged=bpy.context.object
+        merged.name=name
+        merged.data.name=name+' surface'
+        bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+        print('FIELD UNIT',name,len(merged.data.vertices),len(merged.data.materials))
+
+ruby=material('Carmine enamel',(.255,.005,.002),.23,.115)
+paint=material('Ivory paint',(.69,.599,.416),.72,.135)
+oxide=material('Black oxide',(.021,.019,.016),.66,.38)
+lens=material('Unlit glass',(.008,.011,.009),.42,.21)
+paper=material('Zinc',(.242,.231,.187),.61,.38)
+for i,prefix in enumerate(['capital','mojave']):
+    vegas = i == 1
+    part,parts='Frame',{}
+    group=bpy.data.collections.new(prefix)
     scene.collection.children.link(group)
-    body = material(prefix+' lacquer', (.204,.103,.049) if vegas else (.102,.15,.142), .54,.43,.47)
-    glass = material(prefix+' cathode', (.016,.008,.003) if vegas else (.003,.013,.009), .87,.02)
-    switch = material(prefix+' bakelite', (.091,.043,.022) if vegas else (.029,.058,.055), .52,.26,.17)
-    trim = copper if vegas else pewter
-    # Continuous backplane behind the separate readout and equipment castings.
-    block(black,7,29,1266,128,0,10,4,16)
-    block(steel,13,19,1254,138,4,11,4,20)
-    for y in [18,146]:
-        block(trim,53,y,1169,10,7,9,4,2)
-        block(steel,84,y+1,1090,7,10,8,3)
-    for x,w in [(25,376),(390,143),(524,306),(817,190),(998,199)]:
-        block(black,x,18,w,138,10,10,4,11)
-        block(body,x+2,16,w-4,137,14,10,4,12 if vegas else 8)
-    # Message tube, switches, weapon card and paired counter windows.
-    recess(55,32,319,105,14,glass,10 if not vegas else 6)
-    key(411,34,100,39,14)
-    key(411,96,100,39,14)
-    block(body,532,5,283,151,16,14,5,15)
-    block(trim,541,10,265,142,18,7,3,12)
-    block(steel,545,14,257,134,20,5,2,10)
-    recess(557,28,232,108,20,glass,6)
-    for y in (33,93):
-        recess(837,y,150,42,14,glass,5)
-    key(1021,34,151,39,14)
-    key(1021,96,151,39,14)
-    for x in (39,390,527,820,1004,1186):
-        for y in (31,137):
-            screw(x,y,16,3.8)
-    for x in [542,804]:
-        for y in [18,145]:
-            screw(x,y,22,3.1)
-    for x in (423,450,477):
-        block(shadow,x,82,20,5,14.1,1,.46,1)
-        block(pewter,x,86.5,20,.61,14.2,.44,.1)
-    for x in range(1028,1162,12):
-        block(shadow,x,81,8,6,14.1,1,.44,1)
-    # The left guard and right hand control differ by shop and era.
+    rng=Random(246+i)
+    body=material(prefix+' shell',(.094,.072,.047) if vegas else (.08,.089,.082),.58,.39)
+    trim=material(prefix+' nickel',(.271,.204,.108) if vegas else (.32,.324,.302),.43,.47)
+    switch=material(prefix+' bakelite',(.096,.061,.036) if vegas else (.064,.061,.055),.55,.27)
+    glass=material(prefix+' glass',(.013,.009,.004) if vegas else (.004,.015,.008),.37,.052)
+    # One continuous casting, held between a dark gasket and a crimped edge.
+    block(shadow,1,7,1278,191,-1,30,6,9)
+    block(steel,1,4,1277,191,2,20,7,6)
+    block(body,5,5,1269,187,6,15,5,7)
+    for y in [4,187]:
+        block(steel,23,y,1227,8,9,7,2)
+        block(trim,38,y,1187,1.8,9.7,1,.4)
+    # CRT casing with a rolled, rounded edge and soft black grommet.
+    block(black,11,18,408,166,8,11,5,19)
+    block(glass,32,41,365,125,10,5,1,13)
+    surround('Curved visor',214,100,405,171,32,
+        [(0,7),(3,13),(7,20),(13,26),(19,28),(25,26),(30,22),(32,15),(33,9)],
+        [black,body,trim,trim,trim,pewter,black,black],2)
     if vegas:
-        for i in [0,1]:
-            block(copper,9+i*14,39,12,87,16,8,3,4)
-        for x in [18,404,518,831,991,1192]:
-            for y in [48,105]:
-                bolt(trim,x,y,5,17,.75,4,False)
-                bolt(black,x,y,3.2,17.2,.75,4,False)
-                bolt(copper,x,y,1.6,17.7,.75,4,False)
-        for i in range(6):
-            block(rust,36+i*2,71+i*4,1.3,4.5,17,1,.36,angle=.41)
+        for x in [16,377]:
+            block(body,x,17,35,11,23,14,2.7,4)
+        for x in [133,245]:
+            block(steel,x,12,50,15,30,17,3,3)
+        for x in [135,247]:
+            block(trim,x,13,45,6,32,5,2)
     else:
-        ridge(7,33,102)
-        for x in [31,397,1182]:
-            for j in range(9):
-                block(shadow,x,57+j*6,11,3.4,15,.66,.25,angle=-.26)
-    block(steel,1189,19,83,135,10,12,5,18)
-    block(body,1192,22,77,127,14,10,4,20)
-    for y in [51,118]:
-        ring(pewter if not vegas else copper,1229,y,27.3,3,16)
-        ring(steel,1229,y,24,4,19)
-        bolt(switch,1229,y,19,22,n=40,slot=False)
-        for i in range(10):
-            a = tau*i/10
-            bolt(pewter,1229+22*cos(a),y+22*sin(a),.96,19.5,n=8,slot=False)
-    ridge(1256,43,84,vegas)
-    if vegas:
-        for x in (63,357,1030,1154):
-            for y in (20,146):
-                for i in (-1,0,1):
-                    bolt(trim,x+i*7,y,3.3 if i == 0 else 2.1,15,pi/4,4,False)
-    else:
-        for x in (70,321,1030,1124):
-            for i in range(6):
-                block(yellow if not i%2 else black,x+i*6,143,5.6,8.1,15,1,.21,angle=-.39)
-    # Small abrasions on the exposed lips. Never put marks over the text.
-    for x,span in [(50,322),(414,88),(561,229),(840,144),(1026,144)]:
-        for i in range(int(span*.09)):
-            y = rng.choice([20,146])
-            block(rng.choice([pewter,black,steel]),x+rng.uniform(0,span-5),y+rng.uniform(-1.8,1.8),
-                  rng.uniform(1,6),rng.uniform(.28,.82),21,.2,0,angle=rng.uniform(-.5,.5),name='Patina')
+        for x in [7,389]:
+            block(body,x,96,31,55,29,24,7,12)
+            screw(x+15,119,30,8.3)
+    for x in [17,410]:
+        for y in [17,179]:
+            screw(x,y,12,6)
+    knob('Center',459,44)
+    cap('Inventory','INV',431,87,56,36,switch,paint)
+    cap('Options','',431,137,56,42,steel,trim)
+    part='Options'
+    ring(trim,459,158,16,3,21)
+    for j in range(-2,3):
+        m=20-abs(j)*3
+        block(switch,459-m/2,157+j*4,m,2,22,1,.5)
+    part='Frame'
+    # Long press bar and ten jewel sockets.
+    block(steel,505,9,411,174,8,10,4,5)
+    block(oxide,512,14,397,159,10,9,4,5)
+    block(switch,552,15,315,25,13,6,2.4,2)
+    for x in [580,846]:
+        screw(x,27,14,6)
+    for j in range(10):
+        x=628+j*19
+        ring(trim,x,28,9,2,14)
+        bolt(lens,x,28,6,16,slot=False)
+    block(black,521,42,376,128,13,8,2,4)
+    surround('Press bar rim',709,105,389,139,8,
+        [(0,10),(3,13),(8,18),(12,20),(16,8)],[steel,trim,trim,black])
+    part='Use'
+    block(steel,534,55,350,99,21,12,6,6)
+    block(body,536,55,346,97,23,8,4,5)
+    for x in [562,667,771,864]:
+        for y in (55,148):
+            block(oxide,x,y,5,7,23.2,1,.3,angle=-.5)
+    part='Frame'
+    # Recessed number wheels with separate labels.
+    for y,caption in [(85,'HP'),(151,'AP')]:
+        text_mesh(caption,965,y-32,6.5,46,16,trim)
+        block(oxide,916,y-20,99,40,9,7,2,9)
+        block(shadow,927,y-16,77,32,10,4,1,3)
+        for x in [919,1011]:
+            screw(x,y,11,3.3)
+        for j in range(3):
+            x=934+21*j
+            block(black,x,y-14,20,28,11,5,1)
+            block(oxide,x,y-9,20,19,11.5,3,.3)
+    knob('Grid',1066,44)
+    for key,lab,y in [('Data','MAP',85),('Stats','CHA',121),('Pip','PIP',157)]:
+        cap(key,lab,1034,y,71,28,switch,paint)
+    cap('Vats','V.A.T.S.',1117,16,139,46,oxide,paint,.26 if vegas else 0)
+    # Guarded mode rocker with diagonal painted stripes.
+    cap('Eye','',1126,84,124,96,switch,paint)
+    part='Eye'
+    block(oxide,1133,106,110,36,21,5,1.3)
+    for j in range(4):
+        block(yellow,1145+j*24,103,12,39,21.6,1,.2,angle=-.64)
+    text_mesh('F6',1188,158,21,35,16,paint)
+    part='Frame'
+    for x in [1116,1257]:
+        for y in [77,184]:
+            if vegas:
+                bolt(trim,x,y,6.3,12,.4,6,False)
+                bolt(black,x,y,3.7,12.3,.4,6,False)
+            else:
+                screw(x,y,9,5.5)
+    for x in [495,1022]:
+        for y in [18,179]:
+            screw(x,y,10,4)
+    for j in range(6):
+        block(black,923,9+j*4,84,2,7,3,.46,angle=(-.02 if vegas else 0))
+    join_parts()
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in group.objects:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(dest/(prefix+'.glb')),export_format='GLB',
+        use_selection=True,export_apply=True,export_yup=True,export_cameras=False,
+        export_lights=False,export_extras=False,export_texcoords=False)
+    for obj in group.objects:
+        obj.name=prefix+'_'+obj.name
+    group.hide_viewport=group.hide_render=True
 
-    for other in scene.collection.children:
-        other.hide_render = other != group
-        other.hide_viewport = other != group
-    scene.render.filepath = str(dest / (prefix+'.png'))
-    bpy.ops.render.render(write_still=True)
-
-bpy.ops.wm.save_as_mainfile(filepath=str(studio / 'instruments.blend'), compress=True)
+for child in scene.collection.children:
+    child.hide_viewport=child.hide_render=child.name!='capital'
+bpy.ops.wm.save_as_mainfile(filepath=str(studio/'instruments.blend'),compress=True)

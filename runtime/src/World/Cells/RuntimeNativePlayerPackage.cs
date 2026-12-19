@@ -48,6 +48,8 @@ internal sealed class RuntimeNativePlayerPackage
         {
             if (_soundRandom is not null && _soundRandom.State != audio.RandomState)
                 throw new InvalidDataException("Player package and audio random state disagree.");
+            if (_package is null && audio.Events.Events.Any(entry => entry.Playback?.PlayerCamera == true))
+                throw new InvalidDataException("Saved camera sound lacks an assigned player package.");
             _soundRandom = new(audio.RandomState);
             _soundEvents.Restore(audio.Events, stack);
             if (_soundEvents.Events.Count != 0 || _soundEvents.OwnedLanes.Any()) EnsureSounds();
@@ -63,6 +65,18 @@ internal sealed class RuntimeNativePlayerPackage
         _sounds?.CanAwaitFiniteCompletion == true ? _sounds.PendingFiniteVoices : null;
     internal string? AudioSaveBlocker => AudioCaptureReady ? null :
         PendingFiniteAudio is { Count: > 0 } ? "source-finite-audio" : "player-audio-continuation";
+
+    internal void ReportAudioBlocker()
+    {
+        var diagnostic = _soundEvents.ObserveCaptureDiagnostic(false);
+        GD.Print($"OPENNV_SAVE_AUDIO_PLAYER owner={_package?.Form} ready={_soundEvents.CanCapture} " +
+            $"capture={_sounds?.CaptureDiagnostic} reason={diagnostic.OpaqueError} " +
+            $"voices={string.Join(',', diagnostic.Unsettled.Select(voice =>
+                $"{voice.Sound}/{voice.Generation}/{voice.End}/{voice.Error ?? _soundEvents.PlaybackBlocker(voice.Generation)}"))}");
+        foreach (var entry in _soundEvents.ActiveEvents)
+            GD.Print($"OPENNV_SAVE_AUDIO_KEY id={entry.Generation} sound={entry.Sound} key={entry.TextKey} " +
+                $"bound={_soundEvents.HasPlaybackBinding(entry.Generation)} live={_soundEvents.HasLivePlayback(entry.Generation)}");
+    }
 
     internal FalloutPlayerPackageAudioSnapshot CaptureAudio()
     {
@@ -115,6 +129,7 @@ internal sealed class RuntimeNativePlayerPackage
             _animation = null; _playback = null;
             _idle = null;
             _cursor = 0; _eventKind = null; _complete = false; _elapsed = 0; _wait = 0;
+            _sounds?.EndPlayerCamera();
             _player.ReleaseSourceCamera();
             _session.PublishPlayerPackage(null);
             return;
@@ -447,7 +462,7 @@ internal sealed class RuntimeNativePlayerPackage
                 if (!structural && (value.StartsWith("Sound:", StringComparison.OrdinalIgnoreCase) ||
                     value.StartsWith("Enum: StopSounds", StringComparison.OrdinalIgnoreCase)))
                 {
-                    disposition = EnsureSounds().Dispatch(new FalloutNifTextKeyEvent(_playback!.CompletedRepeats, index, key.Time, value));
+                    disposition = EnsureSounds().DispatchPlayerCamera(value);
                 }
                 if (disposition.Contains("unbound", StringComparison.Ordinal)) _unboundTextKeys.Add(value);
                 _textKeyEvents.Add(new

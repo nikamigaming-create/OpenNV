@@ -43,8 +43,10 @@ internal sealed partial class FalloutReferenceWorld
             if ((BinaryPrimitives.ReadUInt32LittleEndian(flags.Span) & 0x00400000) != 0) return false;
         }
         if (GetLocked(reference) == 0) return true;
-        var owner = Ownership(reference);
-        // A declared NPC/base or exact actor owner can use its own door.
+        // A zone's default faction rank belongs to the zone. An explicitly
+        // named NPC owns its own door independently of the zone's rank.
+        // Keep direct and reciprocal XRNK, XGLB and owner overrides intact.
+        var owner = Ownership(reference, inheritRank: false);
         // This permission does not unlock it for another caller. Conditional
         // faction/global ownership and NPC key use need their separate owners.
         return owner.Global is null && owner.FactionRank is null &&

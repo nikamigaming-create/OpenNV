@@ -37,6 +37,7 @@ internal partial class RuntimeNativeNpc
     private int _sitting;
     private FalloutScriptPackage? _packageIdleSource;
     private FalloutPackageEvents? _packageEvents;
+    private IdleRequest? _packageChangeIdle;
     internal Action<FalloutPackageEvent, FalloutFormKey>? ExecutePackageEvent { get; set; }
     private FalloutIdleCollectionPlayback? _packageIdles;
     private FalloutIdleConditions? _idleConditions;
@@ -451,6 +452,8 @@ internal partial class RuntimeNativeNpc
 
     private void DispatchPackageActions(FalloutScriptPackage package, string kind)
     {
+        var changeIdle = _packageChangeIdle;
+        _packageChangeIdle = null;
         if ((package.Flags & FalloutScriptPackage.DoorStartEndFlags) != 0)
             (_aiWorld ?? throw new NotSupportedException("Package door actions have no reference world."))
                 .RequirePackageDoorActions(Appearance.Reference!.Value, package, kind);
@@ -474,9 +477,16 @@ internal partial class RuntimeNativeNpc
         }
         if (package.Events.GetValueOrDefault(kind) is { } idle)
         {
-            // A change event selects its source pose without an invented completion
-            // barrier. Its IDLE may loop forever; a later event can replace it.
-            PlayIdle(_aiStack!, idle, "package-event");
+            // POCA and the next POBA can name the same clip at the same boundary.
+            // Both programs run. Preserve the live instance and its timed keys
+            // only if neither the script nor a later selection superseded it.
+            var live = _queuedIdleRequest ?? _currentIdleRequest;
+            if (changeIdle is null || !ReferenceEquals(changeIdle, live) ||
+                !FalloutIdleTransition.ContinuesPackageIdle(kind, changeIdle.Idle, idle,
+                    changeIdle.State, changeIdle.SequenceState, _idlePlayback?.Complete == true))
+                PlayIdle(_aiStack!, idle, "package-event");
+            if (kind == "POCA" && !_restoringIdleRequests)
+                _packageChangeIdle = _queuedIdleRequest ?? _currentIdleRequest;
         }
         GD.Print($"OPENNV_NATIVE_PACKAGE_EVENT reference={Appearance.Reference} package={package.Form} event={kind} owner=actor-procedure");
     }
@@ -586,6 +596,7 @@ internal partial class RuntimeNativeNpc
                     return;
                 }
                 CancelIdle();
+                _packageChangeIdle = null;
                 _packageEvents!.Change(null);
                 Combat?.RetirePackageMotionNavigation(_aiPackage.FormKey);
                 ClearSandboxMarker();
@@ -685,6 +696,7 @@ internal partial class RuntimeNativeNpc
         }
         finally
         {
+            _packageChangeIdle = null;
             if (_requestedSelection is null && _aiError is null && _pendingPackage is null &&
                 _aiPackage?.FormKey == _selectedSourcePackage) ClearSelectionCapture();
         }

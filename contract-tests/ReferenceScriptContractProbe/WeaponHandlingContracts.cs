@@ -17,6 +17,18 @@ internal static class WeaponHandlingContracts
         { DefaultUnarmed = true, EquipmentType = 4, WeaponAnimationType = 0 };
         Require(!state.CanUse(bare), "Unarmed fallback superseded an equipped physical weapon.");
         var empty = new FalloutPlayerInventory();
+        var player = FalloutWeaponHandling.CreatePlayer(empty);
+        Require(!player.Drawn && !player.CanFire(bare), "New player started in a fighting stance.");
+        player.SetDrawn(true);
+        Require(!player.LowerIfFightingDisabled(true) && player.CanFire(bare), "A permitted attack lost its ready state.");
+        var returningPlayer = FalloutWeaponHandling.CreatePlayer(empty);
+        returningPlayer.Restore(player.Capture(), _ => throw new InvalidOperationException("Unexpected weapon."));
+        Require(returningPlayer.Drawn && returningPlayer.LowerIfFightingDisabled(false) && !returningPlayer.CanFire(bare) &&
+            !returningPlayer.Capture().Drawn && !returningPlayer.LowerIfFightingDisabled(false),
+            "A saved fighting pose survived the scripted combat lock.");
+        Require(!returningPlayer.LowerIfFightingDisabled(true) && !returningPlayer.Drawn, "Restoring control raised the player's fists.");
+        returningPlayer.SetDrawn(true);
+        Require(returningPlayer.CanFire(bare), "Unarmed attack could not resume.");
         var bareHandling = new FalloutWeaponHandling(empty);
         var emptyRevision = empty.Revision;
         Require(bareHandling.CanUse(bare) && bareHandling.CanFire(bare) && !bareHandling.CanReload(bare) &&

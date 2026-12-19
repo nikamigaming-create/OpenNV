@@ -32,6 +32,21 @@ internal static class IdleCollectionProbe
         catch (NotSupportedException) { rejected = true; }
         Require(rejected, "An unowned random collection silently chose an idle.");
 
+        var resumed = new FalloutIdleCollectionPlayback(source with { Idles = [first] }, replay,
+            _ => throw new InvalidOperationException("Re-admitted a saved idle."));
+        resumed.ResumeSelection(first, null);
+        resumed.Finish();
+        Require(resumed.WaitSeconds == source.IdleTimer && single.WaitSeconds == 0 && !single.Complete,
+            "Completion of a resumed pose affected another collection.");
+        var savedOrder = new FalloutIdleCollectionPlayback(source, replay, _ => true);
+        savedOrder.ResumeSelection(first, queue.Capture());
+        savedOrder.Finish();
+        Require(savedOrder.Select() == second, "Restoring a live idle lost the next ordered selection.");
+        rejected = false;
+        try { new FalloutIdleCollectionPlayback(source, replay, _ => true).ResumeSelection(second, null); }
+        catch (InvalidDataException) { rejected = true; }
+        Require(rejected, "An ambiguous old collection guessed an idle cursor.");
+
         replay.Started(first, 12);
         replay.Advance(2);
         // A response may interrupt the pose, or an AI transition may replace

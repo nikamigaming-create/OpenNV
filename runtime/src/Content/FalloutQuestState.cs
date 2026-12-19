@@ -269,8 +269,20 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     internal FalloutFormKey? ActiveQuest => _states.Where(pair => pair.Value.Active).Select(pair => (FalloutFormKey?)pair.Key).SingleOrDefault();
     internal string? ActiveObjectiveText()
     {
-        if (ActiveQuest is not { } key) return null;
-        var current = Require(key);
+        // Before a map marker is selected, tutorials often have one visible
+        // objective. Never choose a quest on the player's behalf.
+        State? current = ActiveQuest is { } key ? Require(key) : null;
+        if (current is null)
+        {
+            foreach (var candidate in _states.Values)
+            {
+                if (!candidate.Running || candidate.Completed || candidate.Failed ||
+                    !candidate.Objectives.Values.Any(objective => objective.Displayed && !objective.Completed)) continue;
+                if (current is not null) return null;
+                current = candidate;
+            }
+            if (current is null) return null;
+        }
         if (current.Completed || current.Failed) return null;
         foreach (var objective in current.Objectives.Values)
             if (objective.Displayed && !objective.Completed) return current.ObjectiveText[objective.Index];
