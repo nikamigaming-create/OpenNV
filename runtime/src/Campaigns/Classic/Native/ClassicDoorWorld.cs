@@ -145,21 +145,26 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         return WorldScriptEvent(level, row, program, state, action, initializeModule, combatActive, acceptAnimations);
     }
 
-    internal ClassicIntProcedureResult MapUpdateEvent(ClassicIntProgram program, ClassicIntProcedureState state,
-        Action<IReadOnlyList<ClassicIntAnimationCommand>> acceptAnimations) =>
-        WorldScriptEvent(player.Level, null, program, state, 23, false, player.CombatActive?.Invoke(), acceptAnimations);
+    internal ClassicIntProcedureResult MapHeaderEvent(ClassicIntProgram program, ClassicIntProcedureState? state,
+        bool entering, bool firstVisit, Action<IReadOnlyList<ClassicIntAnimationCommand>> acceptAnimations)
+    {
+        var initial = state ?? new ClassicIntProcedureState(new Dictionary<int, int>(), new Dictionary<int, int>(),
+            new Dictionary<int, int>(), new Dictionary<int, int>(), _globals, [], null);
+        return WorldScriptEvent(player.Level, null, program, initial, entering ? 15 : 23, state is null,
+            player.CombatActive?.Invoke(), acceptAnimations, firstVisit: firstVisit);
+    }
 
     internal ClassicIntProcedureResult ActorEvent(ClassicMapLevel level, Fallout1NativeMapObject row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
         int? fixedParameter, int sourceObject, ClassicIntTimerState? timers, int? hitPoints) =>
         WorldScriptEvent(level, row, program, state, action, initializeModule, player.CombatActive?.Invoke(),
-            commands => { if (commands.Count != 0) throw new NotSupportedException("Actor script animation sequence is unbound."); },
+            acceptAnimations: null,
             actorEvent: true, fixedParameter: fixedParameter, sourceObject: sourceObject, timerState: timers, actorHitPoints: hitPoints);
 
     private ClassicIntProcedureResult WorldScriptEvent(ClassicMapLevel level, Fallout1NativeMapObject? row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
-        bool? combatActive, Action<IReadOnlyList<ClassicIntAnimationCommand>> acceptAnimations,
-        bool actorEvent = false, int? fixedParameter = null, int sourceObject = int.MaxValue, ClassicIntTimerState? timerState = null, int? actorHitPoints = null)
+        bool? combatActive, Action<IReadOnlyList<ClassicIntAnimationCommand>>? acceptAnimations,
+        bool actorEvent = false, int? fixedParameter = null, int sourceObject = int.MaxValue, ClassicIntTimerState? timerState = null, int? actorHitPoints = null, bool? firstVisit = null)
     {
         if (level.Path != player.MapPath) throw new InvalidOperationException("Script event belongs to an inactive map.");
         const int dude = int.MaxValue;
@@ -194,19 +199,34 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
                 stats[(actor.Serial + 1, 35)], (int)((actor.Fid >> 16) & 0xff));
         }
 
+        var metarules = new Dictionary<(int, int), int>();
+        // These events are dispatched on a live session. Cold restoration
+        // validates the retained prefix without reissuing map-enter callbacks.
+        if (player.Choice.Campaign == "fallout-2") metarules[(22, 0)] = 0;
+        if (firstVisit is { } first) metarules[(14, 0)] = first ? 1 : 0;
         var context = new ClassicIntExpressionContext(state.ProgramVariables, state.LocalVariables, state.ScriptLocalVariables,
             state.MapVariables, state.GlobalVariables, dude, row is null ? mapController : row.Serial + 1, null, null,
-            stats, new Dictionary<(int, int), int>(), new Dictionary<int, int>(), new Dictionary<(int, int), int>(),
+            stats, metarules, new Dictionary<int, int>(), new Dictionary<(int, int), int>(),
             _externals, TimerContract is null ? null : _timers.CurrentTick,
             TimerContract is { } clock ? ClassicIntTimerOwner.GameTimeHour(clock, _timers.CurrentTick) : null, null,
             new ClassicIntObjectHandleTable(new Dictionary<ClassicIntObjectCreation, int>()),
             SourceObject: sourceObject, TimerContract: TimerContract, CurrentMapIndex: level.Map.MapIndex,
             FixedParameter: fixedParameter, Traits: actorEvent ? player.Actors.TraitValues : null,
-            ScriptAction: action, MessageSource: _messages, ExternalOwners: _externalOwners, CritterStates: critterStates);
+            ScriptAction: action, MessageSource: _messages, ExternalOwners: _externalOwners, CritterStates: critterStates,
+            PartyMembersByPid: player.Choice.Campaign == "fallout-2" ? player.PartyMembersByPid : null);
         var result = ClassicIntEvents.Execute(program, player.Choice.Campaign, action, state, context, world, player.RandomContract,
             initializeModule: initializeModule);
         var changed = result.WorldObjects;
-        Validate(result with { WorldObjects = changed with { AnimationCommands = [], Movements = [], TraitAssignments = actorEvent ? [] : changed.TraitAssignments } }, level.Path);
+        if (row is null && changed.LightLevel is < 0 or > 100)
+            throw new InvalidDataException("Map header set a light percentage outside 0 through 100.");
+        Validate(result with
+        {
+            WorldObjects = changed with
+            {
+                AnimationCommands = [], Movements = [], TraitAssignments = actorEvent ? [] : changed.TraitAssignments,
+                LightLevel = row is null ? null : changed.LightLevel
+            }
+        }, level.Path);
         if ((!actorEvent && changed.ScriptOverrides) || changed.CombatActive != combatActive || changed.ItemInstances.Count != 0 ||
             !changed.Objects.OrderBy(item => item.Key).SequenceEqual(objects.OrderBy(item => item.Key)) ||
             !changed.Doors.OrderBy(item => item.Key).SequenceEqual(doors.OrderBy(item => item.Key)) ||
@@ -217,9 +237,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         // All effects must validate before either owner changes. The callback
         // prepares the entire command list before publishing its replacement.
         var commitTraits = actorEvent ? player.Actors.PrepareTraits(changed.TraitAssignments) : null;
-        var commitWalks = player.ActorMotion.Prepare(changed.Movements);
+        var commitWalks = player.ActorMotion.Prepare(changed.Movements, actorEvent ? changed.AnimationCommands : []);
         player.ValidateRandomCommit(result.State.RandomState);
-        acceptAnimations(changed.AnimationCommands);
+        if (!actorEvent)
+            (acceptAnimations ?? throw new InvalidOperationException("Scenery animation owner is missing."))(changed.AnimationCommands);
         commitTraits?.Invoke();
         commitWalks();
         if (actorEvent) _timers = changed.Timers;

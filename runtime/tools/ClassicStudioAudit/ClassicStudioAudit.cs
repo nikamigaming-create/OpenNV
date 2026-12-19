@@ -20,8 +20,8 @@ public sealed partial class ClassicStudioAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--encounter"))
-                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk or --encounter.");
+            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--encounter" or "--interior"))
+                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --interior or --encounter.");
             var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
             if (campaign == "fallout-1")
             {
@@ -78,7 +78,7 @@ public sealed partial class ClassicStudioAudit : Node
                 var origin = player.Tile;
                 var blocked = world.Navigation.Blocked.Order().ToArray();
                 var candidates = ClassicHexGrid.Neighbors(origin).Where(player.Walkable.Contains)
-                    .Select(tile => new { Tile = tile, Point = world.Camera.UnprojectPosition(Fo1HexMath.Center(tile)) })
+                    .Select(tile => new { Tile = tile, Point = world.Camera.UnprojectPosition(world.Relief.Foot(Fo1HexMath.Center(tile))) })
                     .Where(row => GetViewport().GetVisibleRect().Grow(-16).HasPoint(row.Point) &&
                         row.Point.Y < GetViewport().GetVisibleRect().Size.Y - controller.Hud.Size.Y * controller.Hud.Scale.Y &&
                         ClassicWorldPicking.Item(world, player, row.Point) is null).ToArray();
@@ -101,12 +101,16 @@ public sealed partial class ClassicStudioAudit : Node
                 }
                 if (!blocked.SequenceEqual(world.Navigation.Blocked.Order()) || player.CompletedSteps == 0)
                     throw new InvalidOperationException("Movement changed the source blocking field or skipped the native step owner.");
-                await Settle(); Directory.CreateDirectory(args[3]);
-                using (var image = GetViewport().GetTexture().GetImage())
+                await Settle();
+                if (args[3] != "-")
+                {
+                    Directory.CreateDirectory(args[3]);
+                    using var image = GetViewport().GetTexture().GetImage();
                     if (image.SavePng(Path.Combine(args[3], campaign + "-walk.png")) != Error.Ok)
                         throw new IOException("Native walk image could not be saved.");
+                }
                 GD.Print($"OPENNV_CLASSIC_NATIVE_WALK_PASS campaign={campaign} sourceStart=true sourcePremade=true pointer=true from={origin} to={player.Tile} steps={player.CompletedSteps} blocking=unchanged presentationFailures={world.Unresolved.Count} campaignComplete=false");
-                if (args[4] == "--encounter")
+                if (args[4] is "--encounter" or "--interior")
                 {
                     async Task MoveTo(int tile, bool expectExit = false)
                     {
@@ -114,18 +118,28 @@ public sealed partial class ClassicStudioAudit : Node
                             ?? throw new InvalidOperationException("Native player controller disappeared.");
                         var scene = active.GetParent() as ClassicWorldPreview
                             ?? throw new InvalidOperationException("Native controller has no source world.");
-                        scene.Camera.StopShot(); scene.Camera.Focus = Fo1HexMath.Center(tile) + Vector3.Up * .7f;
+                        var foot = scene.Relief.Foot(Fo1HexMath.Center(tile));
+                        scene.Camera.StopShot(); scene.Camera.Focus = foot + Vector3.Up * .7f;
                         await Settle();
-                        var point = scene.Camera.UnprojectPosition(Fo1HexMath.Center(tile));
+                        var point = scene.Camera.UnprojectPosition(foot);
+                        if (scene.Relief.Pick(scene.Camera.ProjectRayOrigin(point), scene.Camera.ProjectRayNormal(point)) != tile)
+                            throw new InvalidDataException("Projected floor does not round-trip to the requested source tile.");
                         foreach (var pressed in new[] { true, false }) GetViewport().PushInput(new InputEventMouseButton
                         { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
                         var deadline = Time.GetTicksMsec() + 90000;
+                        var peak = active.PlayerPosition.Y;
                         while (IsInstanceValid(active) && active.IsInsideTree() && (active.Player.Tile != tile || active.Player.Moving))
                         {
                             if (Time.GetTicksMsec() >= deadline) throw new InvalidOperationException("Ordinary source approach timed out: " + active.Player.Status);
+                            peak = Math.Max(peak, active.PlayerPosition.Y);
                             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                         }
-                        if (expectExit) for (var frame = 0; frame < 12; frame++) await Settle();
+                        if (expectExit)
+                        {
+                            if (peak + .01f < foot.Y) throw new InvalidOperationException("The player crossed below the visible landing.");
+                            GD.Print($"OPENNV_CLASSIC_EXIT_WALK tile={tile} rise={foot.Y} peak={peak} pointer=true");
+                            for (var frame = 0; frame < 12; frame++) await Settle();
+                        }
                     }
                     var exits = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == player.Elevation &&
                         Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) && row.InstanceValues.Count == 4 && row.InstanceValues[0] > 0)
@@ -141,6 +155,27 @@ public sealed partial class ClassicStudioAudit : Node
                         ?? throw new InvalidOperationException("Source exit did not publish its next player controller.");
                     if (live.Player.MapPath != next.Destination.Path) throw new InvalidOperationException("Source exit did not reach its authored destination.");
                     var combatWorld = (ClassicWorldPreview)live.GetParent();
+                    if (args[4] == "--interior")
+                    {
+                        var arrivedAt = live.Player.Tile;
+                        foreach (var mode in new[] { "hex", "eye" })
+                        {
+                            await Settle();
+                            if (combatWorld.Camera.FirstPerson != (mode == "eye") || live.Player.Tile != arrivedAt)
+                                throw new InvalidDataException("Camera change affected the active player.");
+                            if (args[3] != "-")
+                            {
+                                using var frame = GetViewport().GetTexture().GetImage();
+                                if (frame.SavePng(Path.Combine(args[3], campaign + "-" + mode + ".png")) != Error.Ok)
+                                    throw new IOException("Cannot capture the requested interior view.");
+                            }
+                            Key(Godot.Key.V);
+                        }
+                        await Settle();
+                        if (combatWorld.Camera.FirstPerson) throw new InvalidDataException("V did not restore overhead view.");
+                        GD.Print($"OPENNV_CLASSIC_INTERIOR_PASS map={live.Player.MapPath} tile={arrivedAt} modelsMissing={combatWorld.MissingModels} errors={combatWorld.Unresolved.Count} cameras=hex,eye,hex first={combatWorld.Unresolved.FirstOrDefault()}");
+                        GetTree().Quit(); return;
+                    }
                     var targets = live.Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
                         row.Elevation == live.Player.Elevation && row.Inventory.Count == 0 && row.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(row).Dead)
                         .Select(row => (Source: row, Actor: live.Player.Combat.SourceParticipant(row.Serial)))
@@ -150,12 +185,46 @@ public sealed partial class ClassicStudioAudit : Node
                         .Where(row => row.Path.Length > 0).OrderBy(row => row.Path.Length).ToArray();
                     if (targets.Length == 0) throw new NotSupportedException("No source target has an ordinary reachable frontal hex.");
                     var chosen = targets[0]; await MoveTo(chosen.Front);
+                    // A timed source walk can finish while the player approaches.
+                    // Follow the live actor using the same ordinary click path.
+                    for (var approach = 0; approach < 3; approach++)
+                    {
+                        var untilStill = Time.GetTicksMsec() + 8000;
+                        while (live.Player.ActorMotion.Moving(chosen.Source.Serial) && Time.GetTicksMsec() < untilStill)
+                            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        var now = live.Player.Combat.SourceParticipant(chosen.Source.Serial);
+                        var front = ClassicHexGrid.Neighbor(now.Tile, now.Rotation);
+                        GD.Print($"OPENNV_ENCOUNTER_APPROACH actor={now.Serial} location={now.Tile} front={front} player={live.Player.Tile} " +
+                            $"moving={live.Player.ActorMotion.Moving(now.Serial)} failures={string.Join(" | ", live.Player.Actors.Failures.Distinct().Take(3))}");
+                        if (live.Player.Tile == front) break;
+                        if (!live.Player.Walkable.Contains(front)) throw new NotSupportedException("Live actor has turned to a blocked frontal hex.");
+                        await MoveTo(front);
+                    }
                     var actorRoot = combatWorld.GetChildren().OfType<Node3D>().First(row => row.HasMeta("source_serial") &&
                         row.GetMeta("source_serial").AsInt32() == chosen.Source.Serial && row is not Sprite3D);
-                    var bounds = ClassicSceneryPlacement.Bounds(actorRoot);
+                    Aabb? posed = null;
+                    foreach (var mesh in actorRoot.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+                    {
+                        if (!mesh.IsVisibleInTree() || mesh.Skin is null) continue;
+                        using var baked = mesh.BakeMeshFromCurrentSkeletonPose();
+                        var box = mesh.GlobalTransform * baked.GetAabb();
+                        posed = posed?.Merge(box) ?? box;
+                    }
+                    var bounds = posed ?? ClassicSceneryPlacement.Bounds(actorRoot);
                     var aim = combatWorld.Camera.UnprojectPosition(bounds.GetCenter());
-                    if (ClassicWorldPicking.Actor(combatWorld, live.Player, aim)?.Serial != chosen.Source.Serial)
-                        throw new NotSupportedException("The source target is not visible through the actual geometry pick.");
+                    var picked = ClassicWorldPicking.Actor(combatWorld, live.Player, aim);
+                    // Players can orbit around pillars. Keep the real camera,
+                    // skeleton bake and full occlusion check for every angle.
+                    foreach (var heading in new[] { -.45f, .97f, -1.45f, 2.25f, -2.8f })
+                    {
+                        if (picked?.Serial == chosen.Source.Serial) break;
+                        combatWorld.Camera.InspectOrbit(heading, 1.1f);
+                        await Settle();
+                        aim = combatWorld.Camera.UnprojectPosition(bounds.GetCenter());
+                        picked = ClassicWorldPicking.Actor(combatWorld, live.Player, aim);
+                    }
+                    if (picked?.Serial != chosen.Source.Serial)
+                        throw new NotSupportedException($"The source target is not visible through the geometry pick. Expected {chosen.Source.Serial}, hit {picked?.Serial}, visible={actorRoot.IsVisibleInTree()}, center={bounds.GetCenter()}, screen={aim}.");
                     foreach (var pressed in new[] { true, false }) GetViewport().PushInput(new InputEventMouseButton
                     { Position = aim, GlobalPosition = aim, ButtonIndex = MouseButton.Left, Pressed = pressed, CtrlPressed = true }, true);
                     await Settle();
@@ -172,10 +241,15 @@ public sealed partial class ClassicStudioAudit : Node
                         live.Player.MapPath,
                         target = chosen.Source.Serial,
                         live.Player.HitPoints,
+                        clock = live.Player.Doors.CurrentGameTime,
+                        light = live.Player.CampaignEvents.AmbientPercent,
+                        mapFailures = live.Player.CampaignEvents.Failures,
+                        timerFailures = live.Player.Doors.Failures.Take(3),
                         phase = encounter.Phase.ToString(),
                         encounter.Failure,
                         sourceActorFailures = live.Player.Actors.Failures.ToArray(),
-                        actorWalks = live.Player.ActorMotion.Save(),
+                        actorWalks = live.Player.ActorMotion.Save().Length,
+                        activeFloors = live.Player.ActorMotion.Save().Select(row => row.Elevation).Distinct().ToArray(),
                         actions = encounter.Actions?.Length,
                         deaths = encounter.Deaths?.Length,
                         live.Player.Experience

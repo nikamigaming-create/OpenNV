@@ -5,6 +5,8 @@ param(
     [string]$Configuration = "Release",
     [switch]$ValidateOnly,
     [switch]$Vr,
+    [ValidateSet('hex-tactical','first-person','openxr')]
+    [string]$Presentation,
     [ValidateSet('none')][string]$NativePlugins = 'none',
     [ValidateSet('vanilla', 'installed')][string]$ContentSelection = 'vanilla',
     [ValidateSet('newvegas', 'fallout3', 'fallout1', 'fallout2')][string]$Game = 'newvegas',
@@ -127,7 +129,16 @@ if ([string]::IsNullOrWhiteSpace($ProfileRoot)) {
 }
 $ProfileRoot = [IO.Path]::GetFullPath($ProfileRoot)
 
-if ($Direct) {
+if ($Vr -and $Presentation -and $Presentation -ne 'openxr') {
+    throw 'Use -Vr only with the openxr presentation.'
+}
+if (!$Presentation) {
+    $Presentation = if ($Vr) { 'openxr' } elseif ($Game -in 'fallout1','fallout2') { 'hex-tactical' } else { 'first-person' }
+}
+$Vr = $Presentation -eq 'openxr'
+
+function Resolve-OpenNVInstallation {
+    param([string]$Game, [string]$DataRoot)
     if ([string]::IsNullOrWhiteSpace($DataRoot)) {
         $profilesJsonPath = Join-Path $ProfileRoot 'launcher/profiles-v1.json'
         if (-not (Test-Path -LiteralPath $profilesJsonPath -PathType Leaf)) {
@@ -191,6 +202,11 @@ if ($Direct) {
         }
     }
 
+    return $DataRoot
+}
+
+if ($Direct) {
+    $DataRoot = Resolve-OpenNVInstallation $Game $DataRoot
     if ([string]::IsNullOrWhiteSpace($DataRoot)) {
         throw "Could not automatically resolve installation for $Game. Pass -DataRoot explicitly or run without -Direct to use the launcher."
     }
@@ -227,8 +243,20 @@ if ($Direct) {
     $engineArgs += @('--xr-mode', $(if ($Vr) { 'on' } else { 'off' }))
     $launchArguments = $engineArgs + @('--',
         '--data-root', $DataRoot, '--campaign', $campaignName, '--save-path', $SavePath,
-        '--presentation', $(if ($Vr) { 'openxr' } else { 'first-person' }),
+        '--presentation', $Presentation,
         '--native-plugins', $NativePlugins, '--content-selection', $ContentSelection, '--profile-root', $ProfileRoot)
+    if ($Game -in 'fallout1','fallout2') {
+        foreach ($donor in @(
+            @{ Game = 'newvegas'; Master = 'FalloutNV.esm'; Option = '--appearance-data-root' },
+            @{ Game = 'fallout3'; Master = 'Fallout3.esm'; Option = '--world-fallout3-data-root' }
+        )) {
+            $root = Resolve-OpenNVInstallation $donor.Game ''
+            if ($root -and ((Test-Path -LiteralPath (Join-Path $root "Data/$($donor.Master)") -PathType Leaf) -or
+                (Test-Path -LiteralPath (Join-Path $root $donor.Master) -PathType Leaf))) {
+                $launchArguments += @($donor.Option, $root)
+            } else { Write-Warning "Optional $($donor.Game) presentation library unavailable." }
+        }
+    }
     if ($Mo2Profile) {
         $launchArguments += @('--mo2-profile', $Mo2Profile)
     }
@@ -242,8 +270,13 @@ if ($Direct) {
     }
     $engineArgs += @('--xr-mode', $(if ($Vr) { 'on' } else { 'off' }))
     $launchArguments = $engineArgs + @('--', '--launcher',
-        '--launcher-game', $Game, '--presentation', $(if ($Vr) { 'openxr' } else { 'first-person' }),
         '--native-plugins', $NativePlugins, '--profile-root', $ProfileRoot)
+    if ($PSBoundParameters.ContainsKey('Game')) {
+        $launchArguments += @('--launcher-game', $Game)
+    }
+    if ($Vr -or $PSBoundParameters.ContainsKey('Presentation')) {
+        $launchArguments += @('--presentation', $Presentation)
+    }
     # Leave the default to the in-process launcher, which knows the enabled stack.
     if ($PSBoundParameters.ContainsKey('ContentSelection')) {
         $launchArguments += @('--content-selection', $ContentSelection)

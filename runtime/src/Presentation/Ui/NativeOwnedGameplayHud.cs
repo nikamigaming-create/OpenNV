@@ -80,7 +80,9 @@ internal partial class NativeOwnedGameplayHud : Control
             source.Elements().Where(element => element.Attribute("name") is null).Select(element => new XElement(element)));
         XElement Branch(string name)
         {
-            var tile = new XElement(source.Elements().Single(element => (string?)element.Attribute("name") == name));
+            var declaration = source.Elements().SingleOrDefault(element => (string?)element.Attribute("name") == name)
+                ?? throw new InvalidDataException($"HUDMainMenu is missing the required {name} branch.");
+            var tile = new XElement(declaration);
             menu.Add(tile); return tile;
         }
         _reticle = Branch("ReticleCenter"); _info = Branch("Info");
@@ -111,8 +113,12 @@ internal partial class NativeOwnedGameplayHud : Control
                 _tiles.Bind(_ammo, "visible", 0); _tiles.Bind(_ammo, "alpha", 255);
             }
         }
+        // The FO3 HUD has a condition meter without New Vegas' arrow overlay.
+        // Honor an installed HUD which supplies the overlay on either engine.
+        var wantsArrows = !records.IsStandaloneFallout3 ||
+            source.Elements().Any(element => (string?)element.Attribute("name") == "CNDArrows");
         InitializeMeterDetails(records, Template, condition,
-            condition is not null && _ap is not null ? Branch("CNDArrows") : null);
+            condition is not null && _ap is not null && wantsArrows ? Branch("CNDArrows") : null);
         if (notice is not null)
         {
             _warning = Template("template_justify_center_text", menu);

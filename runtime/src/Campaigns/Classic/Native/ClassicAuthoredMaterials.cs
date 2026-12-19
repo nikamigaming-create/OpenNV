@@ -12,21 +12,21 @@ internal sealed record ClassicAuthoredMaterialRecipe(float PaintStrength, float 
 
 internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe recipe)
 {
-    private readonly record struct ProjectionKey(string Model, Basis Orientation, float Scale, float PixelsPerMeter, int Width, int Height);
+    private readonly record struct ProjectionKey(string Model, Basis Orientation, float Scale, float PixelsPerMeter, int Width, int Height, Vector2? PaintCenter);
     private readonly Dictionary<string, ImageTexture> _paint = [];
     private readonly Dictionary<ProjectionKey, ImageTexture> _depth = [];
     private readonly Dictionary<(string Art, ProjectionKey Projection, string Material, Transform3D Meters, Transform3D Source), ShaderMaterial> _materials = [];
     private readonly Shader _shader = GD.Load<Shader>("res://assets/classic/materials/source-surface.gdshader");
 
     internal void Apply(Node3D instance, Transform3D orientation, ClassicAuthoredSceneryBinding binding,
-        ImageTexture sourceTexture, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
+        ClassicArtCache art, Fallout1NativeFrmFrame frame, float pixelsPerMeter, Vector2? paintCenter)
     {
-        using var image = sourceTexture.GetImage();
+        using var image = art.Decode(frame);
         var colorKey = $"{frame.Width}x{frame.Height}:" + Convert.ToHexString(SHA256.HashData(image.GetData()));
-        var key = new ProjectionKey(binding.Model, orientation.Basis, instance.Scale.X, pixelsPerMeter, frame.Width, frame.Height);
+        var key = new ProjectionKey(binding.Model, orientation.Basis, instance.Scale.X, pixelsPerMeter, frame.Width, frame.Height, paintCenter);
         _depth.TryGetValue(key, out var depth);
         var projection = new ClassicSceneryPaintProjection(instance, orientation, pixelsPerMeter, frame.Width, frame.Height,
-            recipe.DepthTolerancePixels, depth);
+            recipe.DepthTolerancePixels, depth, paintCenter);
         if (depth is null) _depth.Add(key, projection.Depth);
         if (!_paint.TryGetValue(colorKey, out var paint)) _paint.Add(colorKey, paint = PaddedTexture(image));
         foreach (var part in projection.Parts)

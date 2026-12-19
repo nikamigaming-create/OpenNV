@@ -126,6 +126,11 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal IReadOnlyList<FalloutPluginContext> Plugins => _plugins;
     internal RuntimeLiveContentSource? OwnedSource { get; }
+    // TTW mounts both games' records, but its executable and base master
+    // still select the New Vegas rules.
+    internal bool IsStandaloneFallout3 => OwnedSource is { } source
+        ? source.Game == RuntimeLiveContentSource.Fallout3Game
+        : Plugins[0].Plugin.Name.Equals("Fallout3.esm", StringComparison.OrdinalIgnoreCase);
     internal bool IsPluginLoaded(string name) => _loadOrderIndices.ContainsKey(name);
     internal int WinnerRecordCount => _winners.Count;
     internal int EffectiveRecordCount => _effectiveRecordCount;

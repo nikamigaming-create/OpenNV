@@ -46,7 +46,12 @@ internal sealed partial class ClassicWorldPreview
         var edge = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.25f, 0.23f), Roughness = 0.9f };
         // Every animation frame uses the closed frame's ground plane. Source
         // offsets move the panel within that plane without moving its hex.
-        var model = ClassicArtExtrusion.Build(decoded.Frame, anchor, Policy, edge, face, reference.Frame);
+        var model = _interior?.Binding(placed.Prototype.ObjectType, definition.Art) is { } fitted
+            ? _interior.Build(fitted, decoded.Frame, pose.Frame, anchor, placed.Tile)
+            : _authored?.Prop(definition.Art, art, decoded.Frame, Policy.PixelsPerMeter,
+                _assets, placed.Rotation, frameIndex: pose.Frame);
+        if (model is null) model = ClassicArtExtrusion.Build(decoded.Frame, anchor, Policy, edge, face, reference.Frame);
+        else model.Position = anchor;
         root.AddChild(model);
         var sprite = new Sprite3D
         {

@@ -59,23 +59,66 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 navigation.FloorBacked.Contains(neighbor) && !blocked.Contains(neighbor)))).ToHashSet();
     }
 
-    internal Action Prepare(IReadOnlyList<ClassicIntMovement> movements)
+    internal static int? ValidateRegistration(IReadOnlyList<ClassicIntMovement> movements,
+        IReadOnlyList<ClassicIntAnimationCommand> commands)
     {
-        if (movements.Count == 0) return () => { };
+        if (commands.Count == 0) return null;
+        if (commands.All(row => row.SuppressedByCombat) && movements.Count == 0) return null;
+        var begin = commands.Count - 2;
+        if (movements.Count == 0 && commands.All(row => !row.SuppressedByCombat && row.ObjectHandle == 0))
+        {
+            // A source condition can decline the walk after registration has
+            // already opened. An earlier clear still takes effect.
+            if (commands is [{ Command: 1, Parameter: 1 }, { Command: 3, Parameter: 0 }]) return null;
+            if (commands is [{ Command: 2, Parameter: > 0 }, { Command: 1, Parameter: 1 }, { Command: 3, Parameter: 0 }]
+                or [{ Command: 2, Parameter: > 0 }]) return commands[0].Parameter;
+        }
+        if (movements is not [var walk] || begin is not (0 or 1) ||
+            commands.Any(row => row.SuppressedByCombat || row.ObjectHandle != 0) ||
+            commands[begin] is not { Command: 1, Parameter: 1 } ||
+            commands[^1] is not { Command: 3, Parameter: 0 } ||
+            walk.PriorAnimationCommands != begin + 1 || walk.Speed != 0 || walk.DestinationElevation is not null ||
+            (begin == 1 && (commands[0].Command != 2 || commands[0].Parameter != walk.ObjectHandle)))
+            throw new NotSupportedException("Unsupported actor animation transaction. Commands=" +
+                string.Join(",", commands.Select(row => $"{row.Command}/{row.Parameter}/{row.ObjectHandle}/{row.SuppressedByCombat}")) +
+                " movements=" + string.Join(",", movements.Select(row => $"{row.ObjectHandle}/{row.Speed}/{row.PriorAnimationCommands}")));
+        return begin == 1 ? walk.ObjectHandle : null;
+    }
+
+    internal Action Prepare(IReadOnlyList<ClassicIntMovement> movements, IReadOnlyList<ClassicIntAnimationCommand> commands)
+    {
+        var clear = ValidateRegistration(movements, commands);
+        if (movements.Count == 0 && clear is null) return () => { };
         if (player.Combat.Active != false)
             throw new NotSupportedException("Script walk during combat requires its AP/turn movement owner.");
+        if (movements.Count == 0 && clear is { } handle)
+        {
+            if (!player.Level.Objects.TopLevelObjects.Any(row => row.Serial + 1 == handle && row.Prototype.ObjectType == 1))
+                throw new NotSupportedException("Actor animation clear requires a source critter.");
+            var key = (player.MapPath, handle - 1);
+            if (!_walks.TryGetValue(key, out var previous)) return () => { };
+            var stopped = previous with
+            {
+                Remaining = [], Destination = previous.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Failure = null, Started = false
+            };
+            return () => { _walks[key] = stopped; Changed?.Invoke(); };
+        }
         var prepared = new Dictionary<(string, int), ClassicActorWalk>();
         foreach (var command in movements)
         {
             var source = player.Level.Objects.TopLevelObjects.SingleOrDefault(row => row.Serial + 1 == command.ObjectHandle)
                 ?? throw new InvalidDataException("Script walk target is absent from the active MAP.");
-            if (source.Prototype.ObjectType != 1 || source.Elevation != player.Elevation ||
+            // MAP timers run for every resident elevation. A walk stays on
+            // the mover's floor even while the player's camera is elsewhere.
+            if (source.Prototype.ObjectType != 1 || !player.Level.Map.Elevations.ContainsKey(source.Elevation) ||
                 (source.Flags & 1) != 0 || command.Speed != 0 || command.DestinationElevation is not null || command.DestinationTile is < 0 or >= ClassicHexGrid.Count)
-                throw new NotSupportedException("Script movement requires a visible same-elevation critter walk; run/teleport remain separate.");
+                throw new NotSupportedException("Script movement requires a visible critter walking on its source floor.");
             if (ClassicCritterInstance.Read(source) is { Results: not 0 } or { Dead: true } || ((source.Fid >> 16) & 0xff) != 0)
                 throw new NotSupportedException("Actor status or stored action requires its own locomotion admission.");
             var key = (player.MapPath, source.Serial);
-            if (prepared.ContainsKey(key) || Moving(source.Serial))
+            // CLEAR cancels the pending motion at its last authoritative tile.
+            // Build and validate the entire replacement before publishing it.
+            if (prepared.ContainsKey(key) || (Moving(source.Serial) && clear != command.ObjectHandle))
                 throw new NotSupportedException("Replacing an active actor animation sequence requires its cancellation owner.");
             var tile = Tile(player.MapPath, source);
             if (command.SourceTile != tile || player.Combat.Dead(source.Serial))

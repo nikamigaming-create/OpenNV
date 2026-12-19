@@ -158,7 +158,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         RuntimeLiveContentSource? contentSource = null,
         Action<FalloutNifGeometry>? unboundPropertyFreeLod = null,
         IReadOnlySet<string>? externalTransformTargets = null, HashSet<uint>? addonAncestors = null, bool autoStartManagedLoops = true,
-        bool shareImmutableGeometry = false)
+        bool shareImmutableGeometry = false, bool visualDonor = false)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0.0f)
             throw new ArgumentOutOfRangeException(
@@ -171,13 +171,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             root.Name = "NativeNif";
             root.SetMeta("opennv_nif_fixed_strings", source.Strings.ToArray());
             var state = new BuildState(source, unitsToMetres, preferredTextureArchive, externalSkeleton: externalTransformTargets is not null, contentSource: contentSource)
-            { AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
+            { VisualDonor = visualDonor, AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
             foreach (var rootIndex in source.Roots)
                 if (unboundPropertyFreeLod is not null && source.Blocks[rootIndex].TypeName is ("NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") &&
                     source.ReadGeometry(rootIndex) is { } unbound && unbound.Properties.All(index => index == -1))
                     unboundPropertyFreeLod(unbound);
                 else root.AddChild(state.Build(rootIndex));
-            state.BuildModelConstraints(root);
+            if (!visualDonor) state.BuildModelConstraints(root);
             state.BuildControllerPlayers(root);
             state.BindEmbeddedSkins();
             return new RuntimeNativeNifScene(root, state.NodeCount, state.SurfaceCount,
@@ -375,6 +375,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         internal bool AutoStartManagedLoops { get; init; } = true;
         internal bool ShareImmutableGeometry { get; init; }
+        // A classic prop borrows visual geometry only. MAP/PRO owns every
+        // blocking hex and no donor body or joint may simulate in that world.
+        internal bool VisualDonor { get; init; }
 
         internal BuildState(
             FalloutNifFile source,
@@ -775,7 +778,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 return BuildOneBoneSkeleton(source, skinInstance);
             }
             RequirePlainVisualState(source.Block, -1, [], [], -1);
-            var collision = ValidateVisualCollision(source.Block, source.CollisionObject);
+            var collision = VisualDonor ? null : ValidateVisualCollision(source.Block, source.CollisionObject);
             if (source.Effects.Any(reference => reference != -1))
                 throw new NotSupportedException(
                     $"NIF node {source.Block.Index} has unsupported dynamic effects.");
@@ -1552,7 +1555,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         {
             var geometryMorph = ReadManagedMorph(source);
             RequirePlainVisualState(source.Block, source.Controller, [], [], -1, geometryMorph?.ControllerBlocks);
-            var collision = ValidateVisualCollision(source.Block, source.CollisionObject);
+            var collision = VisualDonor ? null : ValidateVisualCollision(source.Block, source.CollisionObject);
             _ = ValidateExtraData(
                 source.Block,
                 source.ExtraData,

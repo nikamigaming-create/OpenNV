@@ -13,6 +13,8 @@ internal static class MovementSpeedContracts
             File.WriteAllBytes(Path.Combine(directory.FullName, "Movement.esm"), Fixture());
             using var records = FalloutPluginStack.Load(directory.FullName, ["Movement.esm"]);
             CheckCreatureTurning(records);
+            File.WriteAllBytes(Path.Combine(directory.FullName, "Fallout3.esm"), Fixture(standalone: true));
+            using var capital = FalloutPluginStack.Load(directory.FullName, ["Fallout3.esm"]);
             var inventory = new FalloutPlayerInventory();
             inventory.Restore(new(Enumerable.Range(0, 14).Select(type => Item((uint)(1000 + type), "WEAP"))
                 .Concat(new[] { Item(20, "ARMO"), Item(21, "ARMO"), Item(22, "ARMO") }).ToArray(), null), []);
@@ -22,6 +24,8 @@ internal static class MovementSpeedContracts
             FalloutPlayerMovement Speed(bool run = true, bool drawn = true, bool sneak = false,
                 IReadOnlyList<FalloutPerkEntry>? perks = null) => owner.Calculate(run, sneak, drawn, vitals,
                     value => values[value], perks ?? [], _ => throw new InvalidDataException("Unexpected condition."));
+            var capitalOwner = new FalloutPlayerMovementSpeed(capital, new FalloutPlayerInventory());
+            Near(capitalOwner.Calculate(true, false, false, vitals, value => values[value], [], _ => throw new InvalidOperationException()).Speed, 220);
             Near(Speed().Speed, 200); Near(Speed(false).Speed, 100); Near(Speed(drawn: false).Speed, 220);
             Near(Speed(sneak: true).Speed, 100);
             values[21] = 125; Near(Speed().Speed, 250); values[21] = 100;
@@ -105,7 +109,7 @@ internal static class MovementSpeedContracts
         Console.WriteLine($"OPENNV_OWNED_MOVEMENT_SPEED_PASS speedMult={values.Source.SpeedMultiplier} walk={walk.Speed:R} run={run.Speed:R} sourceReadonly=true vanillaSelection=true parity=unverified");
     }
 
-    private static byte[] Fixture()
+    private static byte[] Fixture(bool standalone = false)
     {
         var settings = new (string Name, float Value)[] { ("fMoveBaseSpeed", 100), ("fMoveRunMult", 2),
             ("fMoveSneakMult", .5f), ("fMoveNoWeaponMult", 1.1f), ("fMoveOneCrippledLegSpeedMult", .8f),
@@ -128,7 +132,8 @@ internal static class MovementSpeedContracts
             Record("ARMO", 20, Field("BMDT", [4, 0, 0, 0, 0x80, 0, 0, 0])),
             Record("ARMO", 21, Field("BMDT", [4, 0, 0, 0, 8, 0, 0, 0])),
             Record("ARMO", 22, Field("BMDT", [4, 0, 0, 0, 0, 0, 0, 0])),
-            Join(settings.Select((setting, index) => Record("GMST", (uint)(100 + index), Field("EDID", Text(setting.Name)), Field("DATA", BitConverter.GetBytes(setting.Value)))).ToArray()),
+            Join(settings.Where(setting => !standalone || !setting.Name.EndsWith("Penalty", StringComparison.Ordinal))
+                .Select((setting, index) => Record("GMST", (uint)(100 + index), Field("EDID", Text(setting.Name)), Field("DATA", BitConverter.GetBytes(setting.Value)))).ToArray()),
             Join(Enumerable.Range(0, 14).Select(type => Weapon((uint)type)).ToArray()),
             Creature(300, 0), Creature(301, 60, 2), Creature(302, 70, 64), Creature(303, -1), Creature(304, float.NaN),
             Record("CREA", 305, Field("ACBS", new byte[24]), Field("TNAM", new byte[3])),

@@ -91,7 +91,7 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
                 // Native ordinary reference startup only creates a voice for
                 // Loop; a finite SOUN declaration is not an ambient scheduler.
                 if (_sounds.DispatchSound(_source.FormKey, this) == "unbound-source-sound")
-                    throw new NotSupportedException("Placed SOUN playback retained an explicit source failure.");
+                    throw new NotSupportedException($"Placed SOUN {_source.FormKey} failed: {string.Join(" | ", _sounds.Unbound)}");
                 _generation = _events.Events.Last().Generation;
             }
             _started = true;

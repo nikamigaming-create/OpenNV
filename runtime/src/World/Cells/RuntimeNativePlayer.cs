@@ -209,6 +209,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         _modalInput = modal;
         if (modal)
         {
+            _hexTarget = null;
+            _hexClick = null;
             ReleaseGrab();
             _weaponTriggerHeld = false;
             _pendingShotCount = 0;
@@ -301,6 +303,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
 
     internal void Teleport(Transform3D authoredFloorTransform)
     {
+        _hexTarget = null;
         ReleaseGrab();
         if (_furniturePhase != 0) throw new NotSupportedException("Teleporting an active furniture interaction needs interruption/phase restoration.");
         if (_configuration is null)
@@ -331,6 +334,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         GlobalTransform = new Transform3D(
             new Basis(quaternion).Scaled(Vector3.One * _sourceScale),
             new Vector3(position[0], position[1], position[2]));
+        _hexTarget = null;
+        _hexClick = null;
         _pitchRadians = viewPitchRadians;
         if (_xr is null) _camera.Rotation = new Vector3(_pitchRadians, 0, 0);
         Velocity = Vector3.Zero;
@@ -483,6 +488,11 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         forward.Y = 0.0f;
         right.Y = 0.0f;
         var direction = right.Normalized() * movement.X + forward.Normalized() * movement.Y;
+        if (HexPresentation)
+        {
+            direction = HexDirection(direction, alive && !_modalInput && !VatsExecuting, (float)delta);
+            movement = new(direction.X, direction.Z);
+        }
         var requestedRunning = _xr is not null ? !_xr.Sprint : _inputControls is not null
             ? _inputControls.AlwaysRun ^ Input.IsActionPressed(RuntimeNativeInputControls.Action(9))
             : !Input.IsActionPressed(input.Sprint.Action);
@@ -490,6 +500,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         var speed = movement.LengthSquared() > 0 ? MovementSpeed(Running) : 0;
         Activity.SetMovement(Running, Activity.Sneaking);
         var knockback = AdvanceHitKnockback(delta);
+        if (_hexTarget is { } target && delta > 0)
+            speed = Math.Min(speed, HorizontalDistance(target) / (float)delta);
         var velocity = direction * speed;
         velocity.Y = IsOnFloor()
             ? MathF.Min(Velocity.Y, 0.0f)

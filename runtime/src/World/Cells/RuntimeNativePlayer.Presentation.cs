@@ -34,6 +34,8 @@ internal partial class RuntimeNativePlayer
     internal object PresentationState => new
     {
         thirdPerson = _thirdPersonMode,
+        hexView = HexViewActive,
+        hexTarget = _hexTarget?.ToString(),
         zoomMeters = _thirdPersonDistance,
         appearanceRevision = _presentationAppearanceRevision,
         sourceScale = _sourceScale,
@@ -84,10 +86,16 @@ internal partial class RuntimeNativePlayer
             if (SourceControls.Sneaking) Activity.SetMovement(Running, !Activity.Sneaking);
             return true;
         }
+        if (HexPresentation && HexPointerInput(input)) return true;
         if (WeaponInput(input)) return true;
         if ((_inputControls is not null ? input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(13), allowEcho: false)
             : input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F }) && GetMeta("opennv_source_pointofview_enabled", true).AsBool())
-        { _thirdPersonMode = !_thirdPersonMode; PublishThirdPersonCamera(); return true; }
+        {
+            if (HexPresentation) _hexSuspended = !_hexSuspended;
+            else _thirdPersonMode = !_thirdPersonMode;
+            PublishThirdPersonCamera();
+            return true;
+        }
         if (_inputControls is not null && (input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(6), allowEcho: false) ||
             input.IsActionReleased(InputSystem.RuntimeNativeInputControls.Action(6))))
         { _aiming = input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(6), allowEcho: false); return true; }
@@ -96,6 +104,11 @@ internal partial class RuntimeNativePlayer
             if (_inputControls is null && mouse.ButtonIndex == MouseButton.Right) { _aiming = mouse.Pressed; return true; }
             if (mouse.Pressed && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && GetMeta("opennv_source_pointofview_enabled", true).AsBool())
             {
+                if (HexPresentation)
+                {
+                    _hexDistance = Math.Clamp(_hexDistance + (mouse.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 2, 15);
+                    return true;
+                }
                 if (mouse.ButtonIndex == MouseButton.WheelDown)
                 { _thirdPersonDistance = _thirdPersonMode ? Math.Min(5, _thirdPersonDistance + .25f) : .5f; _thirdPersonMode = true; }
                 else if (_thirdPersonMode)
@@ -156,15 +169,16 @@ internal partial class RuntimeNativePlayer
 
     private void AdvancePlayerPresentation(double delta)
     {
+        if (HexPresentation) UpdateHexView();
         if (!GetTree().Paused) AdvancePendingProjectileImpacts((float)delta);
         if (_presentationRecords is null) return;
         if (FatigueOwnsPose) { PublishPlayerFatiguePose(); return; }
         var active = !_modalInput && _sourceCamera is null && _furniturePhase == 0 && _movementEnabled;
-        if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !_thirdPersonMode && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
+        if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !HexViewActive && !_thirdPersonMode && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
         if (_thirdPerson is not null)
         {
             _thirdPerson.Visible = _presentationError is null && (_xr is not null || _sourceCamera is null && _furniturePhase == 0);
-            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode, true);
+            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode || HexViewActive, true);
         }
         if (_xr is not null && _firstPerson is not null) _firstPerson.Visible = _presentationError is null;
         var equipment = _presentationEquipment is not null && _presentationInventoryRevision == _presentationInventory!.Revision

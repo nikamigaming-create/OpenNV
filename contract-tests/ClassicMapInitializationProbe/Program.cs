@@ -1,5 +1,23 @@
 using System.Text.Json;
 using OpenNV.Runtime.Campaigns.Classic;
+using OpenNV.Runtime.Campaigns.Classic.Native;
+
+if (ClassicCombatLight.Ambient(0) != 16384 || ClassicCombatLight.Ambient(50) != 40960 ||
+    ClassicCombatLight.Ambient(100) != 65536 ||
+    !new[] { 26214, 26215, 39321, 39322, 52428, 52429 }.Select(ClassicCombatLight.Penalty)
+        .SequenceEqual([40, 25, 25, 10, 10, 0]) ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 1)]) != 10 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 0)]) != 0 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 4)]) != 10 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 1), new(65536, 3, 1)]) != 0)
+    throw new InvalidOperationException("Classic light threshold or first-ring attenuation changed.");
+try
+{
+    ClassicCombatLight.Resolve(0, [new(65536, 3, 2)]);
+    throw new InvalidOperationException("Ambiguous illumination selected a combat roll.");
+}
+catch (NotSupportedException) { }
+Console.WriteLine("OPENNV_CLASSIC_COMBAT_LIGHT_PASS boundary=true adjacent=true ambiguous=refused");
 
 using var document = JsonDocument.Parse("""
     {
@@ -208,6 +226,66 @@ if (intInitialization.EngineInterleavingTransported ||
 using var randomDocument = JsonDocument.Parse(File.ReadAllBytes(
     Path.Combine("runtime", "config", "classic-retail-random-fo2-1.02-v1.json")));
 var randomContract = ClassicRetailRandomContract.Parse(randomDocument.RootElement);
+using var firstGamePolicy = JsonDocument.Parse(File.ReadAllBytes(
+    Path.Combine("runtime", "config", "classic-retail-random-fo1-v1.json")));
+var firstGameRandom = ClassicRetailRandomContract.Parse(firstGamePolicy.RootElement);
+foreach (var (policy, campaign, other) in new[]
+{
+    (firstGameRandom, "fallout-1", "fallout-2"),
+    (randomContract, "fallout-2", "fallout-1")
+})
+{
+    policy.RequireCampaign(campaign);
+    try
+    {
+        policy.RequireCampaign(other);
+        throw new InvalidOperationException("Classic campaign accepted another game's random contract.");
+    }
+    catch (NotSupportedException) { }
+    var processSeed = ClassicRetailSeedOwner.Initialize(1234567, policy);
+    var newGame = ClassicRetailSeedOwner.ResetForNewGame(processSeed.SeedState, policy);
+    var loaded = ClassicRetailSeedOwner.ResetForLoad(newGame.SeedState, policy);
+    if (processSeed.Seed != 13385745 || processSeed.SeedState.MixerState != 1074874845U ||
+        loaded.Seed != 30095676 || loaded.SeedState.MixerState != 3107738659U ||
+        newGame.Seed != 1 || newGame.SeedState.MixerState != processSeed.SeedState.MixerState)
+        throw new InvalidOperationException("Classic per-process seed, new-game reset or load sequence changed.");
+    var stream = newGame.RandomState;
+    foreach (var expected in new[] { 11, 50, 100, 17, 27, 70 })
+    {
+        var roll = ClassicRetailRandom.Next(stream, 1, 100, policy);
+        if (roll.Value != expected) throw new InvalidOperationException("Classic shuffle/range changed.");
+        stream = roll.State;
+    }
+    try
+    {
+        (policy.ExternalSeed with { CombinedMask = 17 }).Validate();
+        throw new InvalidOperationException("Classic seed accepted a sparse mask.");
+    }
+    catch (InvalidOperationException error) when (error.Message.StartsWith("Classic retail external-seed", StringComparison.Ordinal)) { }
+}
+{
+    var walk = new ClassicIntMovement(83, 101, 104, 0) { PriorAnimationCommands = 2 };
+    ClassicIntAnimationCommand[] sequence = [new(2, 83), new(1, 1), new(3, 0)];
+    if (ClassicActorMotion.ValidateRegistration([], sequence) != 83 ||
+        ClassicActorMotion.ValidateRegistration([], sequence[1..]) is not null ||
+        ClassicActorMotion.ValidateRegistration([walk], sequence) != 83 ||
+        ClassicActorMotion.ValidateRegistration([walk with { PriorAnimationCommands = 1 }], sequence[1..]) is not null ||
+        ClassicActorMotion.ValidateRegistration([], [new(2, 83, SuppressedByCombat: true)]) is not null)
+        throw new InvalidOperationException("Actor walk clear or registration order changed.");
+    void RefuseAnimation(ClassicIntMovement move, ClassicIntAnimationCommand[] commands)
+    {
+        try { ClassicActorMotion.ValidateRegistration([move], commands); }
+        catch (NotSupportedException) { return; }
+        throw new InvalidOperationException("Actor walk accepted an invalid animation transaction.");
+    }
+    RefuseAnimation(walk with { PriorAnimationCommands = 0 }, sequence);
+    RefuseAnimation(walk with { PriorAnimationCommands = 3 }, sequence);
+    RefuseAnimation(walk with { ObjectHandle = 42 }, sequence);
+    RefuseAnimation(walk with { Speed = 1 }, sequence);
+    RefuseAnimation(walk, [sequence[0], new(1, 1, SuppressedByCombat: true), sequence[2]]);
+    RefuseAnimation(walk, [sequence[0], sequence[1]]);
+    Console.WriteLine("OPENNV_ACTOR_WALK_REGISTRATION_PASS ordering=true clear=true mixedSuppressionRejected=true");
+}
 var randomState = ClassicRetailRandomLifecycle.Initialize(1, randomContract);
 using var timerDocument = JsonDocument.Parse(File.ReadAllBytes(
     Path.Combine("runtime", "config", "classic-int-time-v1.json")));

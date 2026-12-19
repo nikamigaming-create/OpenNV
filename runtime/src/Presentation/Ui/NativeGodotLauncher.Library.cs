@@ -120,7 +120,7 @@ internal sealed partial class NativeGodotLauncher
         if (!FalloutModInstallation.IsMod(campaign.Id))
         {
             _selectedGameId = campaign.Id;
-            if (!campaign.Presentations.ContainsKey(_selectedPresentation))
+            if (!_modeChosen || !campaign.Presentations.ContainsKey(_selectedPresentation))
                 _selectedPresentation = campaign.DefaultPresentation;
         }
         _toast.Text = string.Empty;
@@ -139,6 +139,7 @@ internal sealed partial class NativeGodotLauncher
             return false;
         }
         _selectedPresentation = mode;
+        _modeChosen = true;
         _toast.Text = string.Empty;
         Refresh();
         return true;
@@ -151,8 +152,7 @@ internal sealed partial class NativeGodotLauncher
             _presentationList.RemoveChild(child);
             child.QueueFree();
         }
-        var modes = campaign.Id is "fallout1" or "fallout2"
-            ? new[] { "hex-tactical", "first-person", "openxr" } : new[] { "first-person", "openxr" };
+        var modes = InstrumentModes(campaign);
         foreach (var mode in modes)
         {
             campaign.Presentations.TryGetValue(mode, out var presentation);
@@ -232,8 +232,8 @@ internal sealed partial class NativeGodotLauncher
 
     private static string RouteLabel(string mode) => mode switch
     {
-        "hex-tactical" => "Classic",
-        "first-person" => "Desktop",
+        "hex-tactical" => "Hex",
+        "first-person" => "First person",
         "openxr" => "VR",
         _ => mode,
     };

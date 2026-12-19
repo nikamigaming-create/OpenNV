@@ -5,7 +5,7 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicAuthoredSceneryBinding(string Art, string Model, float YawDegrees = 0, bool UseSourcePalette = true,
-    string? OwnedSurface = null, ClassicAuthoredVisualPlacement? VisualPlacement = null);
+    string? OwnedSurface = null, ClassicAuthoredVisualPlacement? VisualPlacement = null, ClassicAssemblyMount? Mount = null);
 internal sealed record ClassicAuthoredReferenceCanvas(float X, float Y, float Width, float Height);
 internal sealed record ClassicAuthoredSourceFrame(int Width, int Height, int DirectionX, int DirectionY,
     int FrameX, int FrameY, int FramesPerDirection, int Rotation);
@@ -23,6 +23,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
     private readonly string _modelRoot;
     private readonly Dictionary<string, (Node3D Root, Aabb Bounds)> _models = [];
     private readonly Dictionary<ulong, ShaderMaterial> _linearVertexMaterials = [];
+    private readonly Dictionary<(ulong, ulong), ShaderMaterial> _finishes = [];
 
     internal ClassicAuthoredScenery(ClassicAuthoredSceneryRecipe? recipe = null,
         string modelRoot = "res://assets/classic")
@@ -47,8 +48,8 @@ internal sealed class ClassicAuthoredScenery : IDisposable
         _materials = new(material);
     }
 
-    internal Node3D? Prop(string artPath, ImageTexture sourceTexture, Fallout1NativeFrmFrame frame, float pixelsPerMeter,
-        ClassicOwnedWorldAssets? ownedAssets = null, int sourceRotation = 0)
+    internal Node3D? Prop(string artPath, ClassicArtCache art, Fallout1NativeFrmFrame frame, float pixelsPerMeter,
+        ClassicOwnedWorldAssets? ownedAssets = null, int sourceRotation = 0, Material? stone = null, int frameIndex = 0)
     {
         var name = Path.GetFileName(artPath.Replace('\\', '/'));
         var binding = _recipe.Bindings.FirstOrDefault(row => row.Art.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -58,15 +59,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             QualifyVisualPlacement(binding, qualification, frame, pixelsPerMeter, sourceRotation);
         if (!_models.TryGetValue(binding.Model, out var prototype))
         {
-            using var document = new GltfDocument();
-            using var state = new GltfState();
-            // Godot's resource namespace works in both development and a PCK.
-            var resourcePath = _modelRoot.PathJoin(binding.Model);
-            var bytes = Godot.FileAccess.GetFileAsBytes(resourcePath);
-            if (bytes.Length == 0) throw new FileNotFoundException("Classic authored mesh is absent: " + resourcePath);
-            var error = document.AppendFromBuffer(bytes, resourcePath.GetBaseDir(), state);
-            if (error != Error.Ok) throw new InvalidDataException($"Classic authored mesh could not load: {binding.Model} ({error}).");
-            var model = document.GenerateScene(state) as Node3D ?? throw new InvalidDataException("Classic authored mesh has no scene.");
+            var model = LoadModel(_modelRoot.PathJoin(binding.Model));
             try
             {
                 prototype = (model, ClassicSceneryPlacement.Bounds(model));
@@ -81,6 +74,25 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             var instance = ClassicDonorPresentation.CanShareStatic(prototype.Root)
                 ? ClassicDonorPresentation.CloneStatic(prototype.Root) : (Node3D)prototype.Root.Duplicate();
             assembly.AddChild(instance);
+            if (binding.Mount is { } mount)
+            {
+                if (binding.VisualPlacement is not null || binding.UseSourcePalette || ownedAssets is null)
+                    throw new InvalidDataException("Physical assembly and projected placements are mutually exclusive.");
+                var surface = binding.OwnedSurface switch
+                {
+                    "vault" => ownedAssets.Recipe.VaultWall,
+                    "outdoor" when ownedAssets.Recipe.OutdoorStone is { } rock => rock,
+                    _ => throw new InvalidDataException("Unknown architectural surface."),
+                };
+                ClassicAssembly.Pose(instance, mount, frame, sourceRotation, frameIndex);
+                ClassicAssembly.Dress(instance, ownedAssets.Material(surface), _finishes);
+                result.SetMeta("source_art", artPath);
+                result.SetMeta("authored_model", binding.Model);
+                result.SetMeta("physical_item_anchor", true);
+                result.SetMeta("source_pose", frameIndex);
+                if (mount.AnimatedOverlay) result.SetMeta("source_animated_overlay", true);
+                return result;
+            }
             var bounds = prototype.Bounds;
             var orientation = new Transform3D(new Basis(Vector3.Up, -sourceRotation * Mathf.Pi / 3), Vector3.Zero);
             var visual = binding.VisualPlacement;
@@ -92,6 +104,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Classic authored mesh scale is invalid.");
             instance.Scale = Vector3.One * scale;
             instance.Position = new(-bounds.GetCenter().X * scale, -bounds.Position.Y * scale, -bounds.GetCenter().Z * scale);
+            Vector2? paintCenter = null;
             if (visual is not null)
             {
                 if (!prototype.Root.Transform.IsEqualApprox(Transform3D.Identity) ||
@@ -107,15 +120,18 @@ internal sealed class ClassicAuthoredScenery : IDisposable
                     ClassicSceneryPlacement.ScreenY(pixelsPerMeter).Dot(translation));
                 if (!referenceCenter.IsFinite()) throw new InvalidDataException("Authored reference-canvas center is nonfinite.");
                 result.SetMeta("authored_reference_center_px", referenceCenter);
+                result.SetMeta("authored_reference_offset", translation);
+                paintCenter = referenceCenter;
             }
             if (binding.UseSourcePalette)
-                _materials.Apply(instance, orientation * assembly.Transform, binding, sourceTexture, frame, pixelsPerMeter);
+                _materials.Apply(instance, orientation * assembly.Transform, binding, art, frame, pixelsPerMeter, paintCenter);
             else if (binding.OwnedSurface is null) BindLinearVertexMaterials(instance);
             if (binding.OwnedSurface is not null)
             {
                 var material = binding.OwnedSurface switch
                 {
                     "cave" => ownedAssets!.Material(ownedAssets.Recipe.CaveWall),
+                    "stone" => stone ?? ownedAssets!.Material(ownedAssets.Recipe.CaveWall),
                     _ => throw new InvalidDataException("Unknown authored scenery surface: " + binding.OwnedSurface),
                 };
                 void Apply(Node3D node)
@@ -130,6 +146,30 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             return result;
         }
         catch { result.Free(); throw; }
+    }
+
+    internal static Node3D LoadModel(string path)
+    {
+        // Godot exports a remap and a packed scene in place of the original GLB.
+        // Source checkouts and authoring tools also work before the editor's first import.
+        if (!Godot.FileAccess.FileExists(path))
+        {
+            if (!ResourceLoader.Exists(path, "PackedScene"))
+                throw new FileNotFoundException("Classic authored mesh is absent: " + path);
+            var scene = ResourceLoader.Load<PackedScene>(path)
+                ?? throw new InvalidDataException("Classic authored scene could not load: " + path);
+            var root = scene.Instantiate();
+            if (root is Node3D model) return model;
+            root?.Free();
+            throw new InvalidDataException("Classic authored scene needs a 3D root: " + path);
+        }
+        using var document = new GltfDocument();
+        using var state = new GltfState();
+        var bytes = Godot.FileAccess.GetFileAsBytes(path);
+        if (bytes.Length == 0) throw new InvalidDataException("Classic authored mesh is empty: " + path);
+        var error = document.AppendFromBuffer(bytes, path.GetBaseDir(), state);
+        if (error != Error.Ok) throw new InvalidDataException($"Classic authored mesh could not load: {path} ({error}).");
+        return document.GenerateScene(state) as Node3D ?? throw new InvalidDataException("Classic authored mesh has no scene.");
     }
 
     private void BindLinearVertexMaterials(Node3D root)
@@ -182,16 +222,12 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             sourceRotation != visual.SourceRotation || MathF.Abs(binding.YawDegrees - visual.YawDegrees) > .0001f ||
             MathF.Abs(pixelsPerMeter - visual.PixelsPerMeter) > .0001f)
             throw new NotSupportedException("Authored reference canvas does not qualify this source frame, rotation or projection; original FRM required.");
-        // Source-paint projection still uses actual visible mesh bounds. Do not
-        // silently apply that different projection to a reference-canvas model.
-        if (binding.UseSourcePalette)
-            throw new NotSupportedException("Reference-canvas placement requires original model materials; live source-paint projection is unbound.");
     }
 
     public void Dispose()
     {
         foreach (var model in _models.Values) model.Root.Free();
-        _linearVertexMaterials.Clear();
+        _linearVertexMaterials.Clear(); _finishes.Clear();
         _models.Clear(); _materials.Clear();
     }
 }

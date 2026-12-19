@@ -40,6 +40,13 @@ internal sealed record ClassicRetailRandomContract(
         return result;
     }
 
+    internal void RequireCampaign(string campaign)
+    {
+        Validate();
+        if ((campaign, ExactBuild) is not (("fallout-1", "fallout1-retail-observed/v1") or ("fallout-2", "fallout2-retail-1.02")))
+            throw new NotSupportedException("Campaign RNG contract belongs to another source build.");
+    }
+
     internal void Validate()
     {
         if (Schema != ExpectedSchema || string.IsNullOrWhiteSpace(ExactBuild) ||
@@ -72,6 +79,7 @@ internal sealed record ClassicRetailExternalSeedContract(
     uint OutputMask,
     int WordsPerSeed,
     int HighWordShift,
+    uint CombinedMask,
     uint NewGameSeedUnsigned,
     string NewGamePolicy,
     string LoadPolicy)
@@ -86,6 +94,7 @@ internal sealed record ClassicRetailExternalSeedContract(
         source.GetProperty("outputMask").GetUInt32(),
         source.GetProperty("wordsPerSeed").GetInt32(),
         source.GetProperty("highWordShift").GetInt32(),
+        source.GetProperty("combinedMask").GetUInt32(),
         source.GetProperty("newGameSeedUnsigned").GetUInt32(),
         source.GetProperty("newGamePolicy").GetString() ?? "",
         source.GetProperty("loadPolicy").GetString() ?? "");
@@ -98,6 +107,7 @@ internal sealed record ClassicRetailExternalSeedContract(
             OutputShift < 0 || OutputShift >= unsignedBitCount || OutputMask == 0 ||
             WordsPerSeed != 2 || HighWordShift < 0 || HighWordShift >= signedBitCount ||
             ((ulong)OutputMask << HighWordShift | OutputMask) > int.MaxValue ||
+            CombinedMask is 0 or > int.MaxValue || (CombinedMask & (CombinedMask + 1)) != 0 ||
             NewGameSeedUnsigned <= int.MaxValue ||
             NewGamePolicy != "explicit-seed-minimum-clamp" ||
             LoadPolicy != "next-two-mixer-words")
@@ -140,7 +150,7 @@ internal static class ClassicRetailSeedOwner
         if (!OperatingSystem.IsWindows() ||
             contract.ExternalSeed.Source != ClassicRetailExternalSeedContract.WinmmTimeGetTime)
             throw new PlatformNotSupportedException(
-                "The FO2 exact-build seed clock is available only through WinMM.");
+                "The classic exact-build seed clock is available only through WinMM.");
         return Initialize(TimeGetTime(), contract);
     }
 
@@ -182,7 +192,8 @@ internal static class ClassicRetailSeedOwner
         var mixer = state.MixerState;
         var first = NextMixerWord(ref mixer, contract.ExternalSeed);
         var second = NextMixerWord(ref mixer, contract.ExternalSeed);
-        var seed = checked((int)((first << contract.ExternalSeed.HighWordShift) + second));
+        var combined = checked((first << contract.ExternalSeed.HighWordShift) + second);
+        var seed = checked((int)(combined & contract.ExternalSeed.CombinedMask));
         return new ClassicRetailSeededRandom(
             new ClassicRetailSeedState(mixer, checked(state.ResetCount + 1)),
             ClassicRetailRandom.Reset(seed, contract),

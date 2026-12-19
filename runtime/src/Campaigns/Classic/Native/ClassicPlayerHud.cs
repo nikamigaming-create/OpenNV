@@ -31,7 +31,7 @@ internal sealed partial class ClassicPlayerHud : Control
         Button("PlayerMap", "mapup.frm", "mapdn.frm", new(526, 40), () => FocusRequested?.Invoke(), "Center on player");
         Button("PlayerOptions", "optiup.frm", "optidn.frm", new(210, 62), () => MenuRequested?.Invoke(), "Menu · Escape");
         _models = new ClassicInventoryModels(); AddChild(_models); _models.Configure(_font);
-        Message($"{player.Choice.Character.Name}\nClick a hex to walk.\nSpace stops. F5 saves.");
+        Message($"{player.Choice.Character.Name}\nV changes view.\nSpace stops. F5 saves.");
         _player.Changed += Refresh;
         _player.Inventory.Changed += RefreshInventory;
         _world.RepresentationChanged += RefreshInventory;
@@ -97,6 +97,8 @@ internal sealed partial class ClassicPlayerHud : Control
         var held = _player.Inventory.Held;
         var status = held is null ? _player.Status : held.Definition.Name +
             (held.Definition.Weapon is { Capacity: > 0 } weapon ? $"\n{held.Object.InstanceValues[0]}/{weapon.Capacity}" : "");
+        if (held is null && status == "Click a floor hex to walk." && _world.Camera.FirstPerson)
+            status = "WASD walk    V hex";
         if (held is not null && !_world.ShowModels && held.Definition.Icon is { } icon)
         {
             var texture = _art.Frame(icon).Texture;

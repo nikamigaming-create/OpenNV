@@ -11,6 +11,7 @@ internal sealed record ClassicInitialItem(ClassicItemOrigin Origin, Fallout1Nati
 internal sealed record ClassicCampaignInitialization(string Identity, string Map, string? Program, int? Light,
     ClassicIntMapStartOverride? Arrival, IReadOnlyList<ClassicInitialItem> Items, ClassicIntProcedureState? ScriptState)
 {
+    internal string? PreviousIdentity { get; init; }
     internal IReadOnlyDictionary<string, int> ExternalVariables { get; init; } = new Dictionary<string, int>();
     internal IReadOnlyDictionary<string, string> ExternalOwners { get; init; } = new Dictionary<string, string>();
     /// <summary>Runs the actual campaign entry program, with no prepared program or item list.</summary>
@@ -19,6 +20,7 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         var firstGame = catalog.Campaign == "fallout-1";
         if (!firstGame && catalog.Campaign != "fallout-2") throw new NotSupportedException("This campaign still requires its own source initialization contract.");
         if (!firstGame && randomContract is null) throw new NotSupportedException("FO2 initialization requires its source random owner.");
+        randomContract?.RequireCampaign(catalog.Campaign);
         var level = catalog.Load(catalog.StartingMap);
         if (level.Map.MapScriptIndex == 0)
             return new(ClassicPremadeReader.Hash(Encoding.UTF8.GetBytes(level.Sha256)), level.Path, null, null, null, [], null);
@@ -32,7 +34,8 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         var globals = Variables(globalsBytes, "GAME_GLOBAL_VARS");
         var mapBytes = catalog.Read(level.Path, out _);
         var mapVariables = MapVariables(mapBytes);
-        var random = firstGame ? null : ClassicRetailRandomLifecycle.ResetForNewGame(ClassicRetailRandomLifecycle.Initialize(0, randomContract!), randomContract!);
+        var random = randomContract is null ? null : ClassicRetailRandomLifecycle.ResetForNewGame(
+            ClassicRetailRandomLifecycle.Initialize(0, randomContract), randomContract);
         var state = new ClassicIntProcedureState(new Dictionary<int, int>(), new Dictionary<int, int>(), new Dictionary<int, int>(), mapVariables, globals, [], random);
         var factory = new ItemFactory(catalog, level, firstGame);
         const int dude = int.MaxValue;
@@ -96,20 +99,35 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
             throw new NotSupportedException("Campaign entry created world objects or non-player inventories requiring their runtime owner.");
         var items = world.Inventory.Select(entry => factory.Item(entry.ObjectHandle, entry.Quantity,
             firstGame ? world.ItemInstances[entry.ObjectHandle] : null)).ToArray();
-        var identity = ClassicPremadeReader.Hash(JsonSerializer.SerializeToUtf8Bytes(new
+        string IdentityFor(ClassicIntProcedureState entryState) => ClassicPremadeReader.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
             level.Path,
             level.Sha256,
             script = path,
             scriptSha256 = ClassicPremadeReader.Hash(bytes),
             globalsSha256 = ClassicPremadeReader.Hash(globalsBytes),
-            state,
+            state = entryState,
             world = world.Save(),
             executed,
             creations = factory.Requests,
         }));
-        return new(identity, level.Path, path, world.LightLevel, world.MapStartOverride, items, state)
-        { ExternalVariables = context.ExternalVariables, ExternalOwners = context.ExternalOwners! };
+        // Older saves include the old process mixer in their entry hash. New game
+        // always resets the shuffle using the explicit seed. Only reconstruct the
+        // obsolete book-keeping for hash comparison, never for a gameplay roll.
+        string? previousIdentity = null;
+        if (state.RandomState is { } current)
+        {
+            if (firstGame && current.Events.Count == 2)
+                previousIdentity = IdentityFor(state with { RandomState = null });
+            else if (!firstGame && current.Phase == ClassicRetailRandomLifecyclePhase.NewGameReset)
+            {
+                const uint previousMixer = unchecked(2531011U * 214013U + 2531011U);
+                var previous = current with { SeedState = current.SeedState with { MixerState = previousMixer } };
+                previousIdentity = IdentityFor(state with { RandomState = previous });
+            }
+        }
+        return new(IdentityFor(state), level.Path, path, world.LightLevel, world.MapStartOverride, items, state)
+        { ExternalVariables = context.ExternalVariables, ExternalOwners = context.ExternalOwners!, PreviousIdentity = previousIdentity };
     }
 
     internal static Dictionary<int, int> Variables(byte[] bytes, string section)

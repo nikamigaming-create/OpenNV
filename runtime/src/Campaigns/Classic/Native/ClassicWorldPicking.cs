@@ -7,7 +7,10 @@ internal sealed record ClassicWorldPick(int? Serial = null, string? ItemId = nul
 /// <summary>Resolve visible static item geometry to its original MAP object, without donor physics.</summary>
 internal static class ClassicWorldPicking
 {
-    internal static ClassicWorldPick? Actor(ClassicWorldPreview world, ClassicPlayerSession player, Vector2 point)
+    internal static ClassicWorldPick? Actor(ClassicWorldPreview world, ClassicPlayerSession player, Vector2 point) =>
+        Actor(world, player, world.Camera.ProjectRayOrigin(point), world.Camera.ProjectRayNormal(point));
+
+    internal static ClassicWorldPick? Actor(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction)
     {
         // Original sprites need their own alpha/pose pick contract. Do not
         // replace missing visible geometry with a tile, AABB or metadata hit.
@@ -15,7 +18,6 @@ internal static class ClassicWorldPicking
         var eligible = player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && player.Combat.IsLivingTarget(row.Serial))
             .Select(row => row.Serial).ToHashSet();
-        var origin = world.Camera.ProjectRayOrigin(point); var direction = world.Camera.ProjectRayNormal(point);
         var nearest = float.PositiveInfinity; Node3D? selectedRoot = null; int? selected = null;
         foreach (var root in world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial") && node.IsVisibleInTree()))
         {
@@ -38,13 +40,15 @@ internal static class ClassicWorldPicking
         return new(Serial: selected);
     }
 
-    internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector2 point)
+    internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector2 point) =>
+        Item(world, player, world.Camera.ProjectRayOrigin(point), world.Camera.ProjectRayNormal(point));
+
+    internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction)
     {
         if (!world.ShowModels) return null;
         var eligible = player.Level.Objects.TopLevelObjects.Where(row => (ClassicInventory.IsLootHost(row) || player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row)) &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && !player.Inventory.Taken(player.MapPath, row.Serial))
             .Select(row => row.Serial).ToHashSet();
-        var origin = world.Camera.ProjectRayOrigin(point); var direction = world.Camera.ProjectRayNormal(point);
         var ground = player.Inventory.GroundItems.Select(row => row.Id).ToHashSet();
         var nearest = float.PositiveInfinity; ClassicWorldPick? selected = null; Node3D? selectedRoot = null;
         foreach (var root in world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial")))

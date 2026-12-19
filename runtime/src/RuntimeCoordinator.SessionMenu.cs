@@ -357,7 +357,7 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private async void QuitNativeSession()
+    private async void QuitNativeSession(int exitCode = 0)
     {
         if (_nativeSessionTransitioning) return;
         CancelNativeManualSave("Native session transition started before the pending manual save could commit.");
@@ -374,14 +374,15 @@ public partial class RuntimeCoordinator
             RetireNativeSessionBindings();
             PrepareNativeOpenXrExit();
             GD.Print($"OPENNV_NATIVE_SESSION_QUIT prototypes={_nativeNifPrototypes.Count} sourceReaders=drained");
-            GetTree().Quit();
+            GetTree().Quit(exitCode);
             GD.Print("OPENNV_NATIVE_SESSION_QUIT_FLAG_SET");
         }
         catch (Exception error)
         {
             _nativeSessionTransitioning = false;
             GD.PushError($"OPENNV_NATIVE_SESSION_QUIT_FAILURE {error}");
-            ShowNativeSessionTransitionFailure(error.Message);
+            if (exitCode != 0 || DisplayServer.GetName() == "headless") GetTree().Quit(1);
+            else ShowNativeSessionTransitionFailure(error.Message);
         }
     }
 }

@@ -25,13 +25,10 @@ foreach (var (game, campaign) in campaigns)
         MustReject<ArgumentException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
     }
     options["campaign"] = campaign;
-    if (game is not (NativeGame.Fallout1 or NativeGame.Fallout2))
-        continue;
-    foreach (var mode in new[] { "first-person", "unknown" })
-    {
-        options["presentation"] = mode;
-        MustReject<NotSupportedException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
-    }
+    options["presentation"] = "unknown";
+    MustReject<NotSupportedException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
+    options["presentation"] = "first-person";
+    RuntimeLaunchValidator.ValidateInstallation(options, installation);
     options["presentation"] = "openxr";
     RuntimeLaunchValidator.NormalizePresentation(options);
     RuntimeLaunchValidator.ValidateInstallation(options, installation);

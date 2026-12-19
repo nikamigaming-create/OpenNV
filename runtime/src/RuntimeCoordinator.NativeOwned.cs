@@ -363,7 +363,7 @@ public partial class RuntimeCoordinator
         {
             if (_pendingSaveActivation is not null) RejectNativePendingLoad(failure);
             GD.PushError($"OPENNV_GODOT_RUNTIME_FAIL {failure}");
-            GetTree().Quit(1);
+            QuitNativeSession(1);
         }
     }
 
@@ -380,8 +380,15 @@ public partial class RuntimeCoordinator
         if (headlessLive) GD.Print("OPENNV_NATIVE_HEADLESS_LIVE route=ordinary-session harness=explicit");
         if ((headless && !headlessLive) || _options.ContainsKey("new-game"))
         {
+            if (_options.ContainsKey("new-game"))
+            {
+                GetTree().AutoAcceptQuit = false;
+                AttachNativeCloseRequest();
+            }
             _nativeMenuRead = Task.Run(() => IndexNativeLiveStack(source.PluginSources));
-            await _nativeMenuRead;
+            try { await _nativeMenuRead; }
+            catch (OperationCanceledException) when (_nativeSessionTransitioning) { return; }
+            if (_nativeSessionTransitioning) return;
             if (_options.ContainsKey("new-game"))
             {
                 InitializeNativePlayerInventory();
@@ -393,8 +400,10 @@ public partial class RuntimeCoordinator
                 _nativeMenuRead = LoadNativeInitialCell();
                 await _nativeMenuRead;
             }
+            // A direct start owns the same detached prototypes, readers, actors
+            // and audio as a session entered through the title menu.
             if (headless && !headlessLive)
-                GetTree().Quit(0);
+                QuitNativeSession();
             return;
         }
         ShowNativeLiveMenu(source.PluginSources);
@@ -1571,7 +1580,7 @@ public partial class RuntimeCoordinator
             initialCell) : null;
         var transform = startupPlacement is not null ? NativePlayerPlacementTransform(startupPlacement) :
             start is not null ? ReferenceTransform(start.Reference) : Transform3D.Identity;
-        _nativePlayer = new RuntimeNativePlayer();
+        _nativePlayer = new RuntimeNativePlayer { HexPresentation = _options.GetValueOrDefault("presentation") == "hex-tactical" };
         _nativePlayer.CreateFurnitureBody = () => RuntimeNativeNpc.Create(
             (_nativeOpeningStageDriver ?? throw new InvalidOperationException("Player appearance owner is absent.")).PlayerAppearance
                 with

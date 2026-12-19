@@ -38,6 +38,32 @@
       "Remaining": "vault number, fitted silhouette, individual NPC face"
     },
     {
+      "ArtBases": ["nmover"],
+      "Female": false,
+      "Outfit": "VaultSuit101",
+      "FaceDonor": 1213830,
+      "HairColor": "aba493",
+      "Idle": "idleanims/dynamicidle_chairsit.kf",
+      "Station": "cell_operator",
+      "Remaining": "individual face, chair pose, vault number and fit"
+    },
+    {
+      "ArtBases": ["hmbjmp"],
+      "Female": false,
+      "Outfit": "VaultSuit101",
+      "FaceDonor": 1310331,
+      "HairColor": "16120b",
+      "Remaining": "individual face, vault number and jumpsuit fit"
+    },
+    {
+      "ArtBases": ["nfvred"],
+      "Female": true,
+      "Outfit": "VaultSuit101",
+      "FaceDonor": 678372,
+      "HairColor": "982414",
+      "Remaining": "individual face, vault number and hair shape"
+    },
+    {
       "ArtBases": [
         "hmwarr",
         "nmwarr"

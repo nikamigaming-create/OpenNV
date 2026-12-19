@@ -89,6 +89,13 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
         if (_split.Visible) Compare();
         _world.ToggleRepresentation();
     }
+    internal void EnterGameplay()
+    {
+        if (_split.Visible) Compare();
+        _bar.Visible = false;
+        Refresh();
+    }
+
     private void ToggleChrome()
     {
         _bar.Visible = !_bar.Visible;

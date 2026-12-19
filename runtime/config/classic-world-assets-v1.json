@@ -2,7 +2,7 @@
   "Schema": "opennv-classic-owned-world/v1",
   "CaveWallPattern": "^ca[0-9]+\\.frm$",
   "VaultWallPattern": "^(?:va|vb|vcn|vt|vtx|ve|dv|mmb)[0-9]+\\.frm$",
-  "VaultFramePattern": "^(?:vd[0-9]+|velvdr[0-9]+)\\.frm$",
+  "VaultFramePattern": "^(?:vd[0-9]+|velvdr[0-9]+|v13secr3)\\.frm$",
   "RockPattern": "^rock[0-9]+\\.frm$",
   "StalagmitePattern": "^cstalag[0-9]+\\.frm$",
   "RockModel": "meshes/dungeons/caves/rocks/rockcave01.nif",
@@ -11,8 +11,8 @@
   "CaveWall": {
     "Albedo": "textures/dungeons/caves/caverockwall03.dds",
     "Normal": "textures/dungeons/caves/caverockwall03_n.dds",
-    "Tint": "b8b09e",
-    "RepeatMeters": 1.85,
+    "Tint": "d2e2ff",
+    "RepeatMeters": 2.65,
     "Roughness": 0.96,
     "NormalScale": 0.96
   },
@@ -35,12 +35,26 @@
   "WallShape": {
     "SmoothPasses": 5,
     "SmoothStrength": 0.24,
-    "Layers": 7,
-    "BulgeMeters": 0.14,
-    "HeightNoiseMeters": 0.12,
+    "Layers": 14,
+    "BulgeMeters": 0.225,
+    "HeightNoiseMeters": 0.32,
     "NoiseWavelength": 3.2
   },
   "Props": [
+    {
+      "ArtPattern": "^doorcomp\\.frm$",
+      "Model": "meshes/dungeons/vault/accessories/controlpanelvault01.nif"
+    },
+    {
+      "ArtPattern": "^weed(?:0[1-9]|1[0-9]|2[0-6])\\.frm$",
+      "Model": "meshes/landscape/grass/grasswasteland01.nif",
+      "TallGrass": true
+    },
+    {
+      "ArtPattern": "^firpit0[12]\\.frm$",
+      "Model": "meshes/clutter/camps/campfire01.nif",
+      "AnimatedOverlay": true
+    },
     {
       "ArtPattern": "^knife\\.frm$",
       "Pids": [
@@ -2211,7 +2225,163 @@
       "Model": "meshes/weapons/1handmelee/switchblade.nif"
     }
   ],
+  "IndustrialFinish": {
+    "Albedo": "textures/dungeons/vault/vmetal01.dds",
+    "Normal": "textures/dungeons/vault/vmetal01_n.dds",
+    "Tint": "cccccc",
+    "RepeatMeters": 1.64,
+    "Roughness": 0.57,
+    "NormalScale": 0.48
+  },
+  "OutdoorStone": {
+    "Albedo": "textures/landscape/rockcanyon01.dds",
+    "Normal": "textures/landscape/rockcanyon01_n.dds",
+    "Tint": "e4d1b3",
+    "RepeatMeters": 2.45,
+    "Roughness": 0.88,
+    "NormalScale": 0.75
+  },
+  "FloorAssemblies": [
+    {
+      "Model": "architecture/terrace.glb",
+      "Series": [{"Prefix":"TPLA", "Count":67}, {"Prefix":"TPLB", "Count":49}],
+      "PivotScreenX": 292,
+      "PivotScreenY": 4,
+      "Flights": [
+        {"Left":-9.5, "Right":7.1, "Back":-7.04, "Front":2.16, "Height":1.08},
+        {"Left":-7.45, "Right":3.49, "Back":2.159, "Front":5.04, "Height":1.08, "Steps":6, "Tread":0.48},
+        {"Left":-9.52, "Right":-7.44, "Back":2.16, "Front":5.47, "Height":0.78},
+        {"Left":3.48, "Right":6.48, "Back":2.16, "Front":5.47, "Height":0.78}
+      ]
+    }
+  ],
   "GroundLayers": [
+    {
+      "ArtPattern": "^capb[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/office/hotelcarpet.dds",
+        "Normal": "textures/dungeons/office/hotelcarpet_n.dds",
+        "Tint": "975c48",
+        "RepeatMeters": 3.4,
+        "Roughness": 0.94,
+        "NormalScale": 0.44
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.25,
+      "GrainStrength": 0.46,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.61,
+      "Metallic": 0
+    },
+    {
+      "ArtPattern": "^(rst|plt)[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/vault/vfloor02.dds",
+        "Normal": "textures/dungeons/vault/vfloor02_n.dds",
+        "Tint": "c6c2b3",
+        "RepeatMeters": 2.95,
+        "Roughness": 0.59,
+        "NormalScale": 0.74
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.3,
+      "GrainStrength": 0.37,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.69,
+      "Metallic": 0.37
+    },
+    {
+      "ArtPattern": "^(grt)[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/vault/vfloor03.dds",
+        "Normal": "textures/dungeons/vault/vfloor03_n.dds",
+        "Tint": "c6c2b3",
+        "RepeatMeters": 2.95,
+        "Roughness": 0.59,
+        "NormalScale": 0.74
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.3,
+      "GrainStrength": 0.37,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.75,
+      "Metallic": 0.37
+    },
+    {
+      "ArtPattern": "^tepflr[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/rockcanyon01.dds",
+        "Normal": "textures/landscape/rockcanyon01_n.dds",
+        "Tint": "b59780",
+        "RepeatMeters": 2.3,
+        "Roughness": 0.71,
+        "NormalScale": 0.94
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.9,
+      "SourceMipBias": 1.23,
+      "GravelDensity": 0.39,
+      "FinishWeight": 0.39,
+      "GrainStrength": 0.56
+    },
+    {
+      "ArtPattern": "^cav[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/caves/cavesmoothfloor01.dds",
+        "Normal": "textures/dungeons/caves/cavesmoothfloor01_n.dds",
+        "Tint": "d7d8db",
+        "RepeatMeters": 2.2,
+        "Roughness": 0.8,
+        "NormalScale": 0.98
+      },
+      "Enclosed": true,
+      "GravelDensity": 0.42,
+      "SourceMipBias": 1.42,
+      "GrainStrength": 0.82,
+      "DustStrength": 0.11,
+      "FinishWeight": 0.54
+    },
+    {
+      "ArtPattern": "^tpl[ab][0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/rockcanyon01.dds",
+        "Normal": "textures/landscape/rockcanyon01_n.dds",
+        "Tint": "ffffff",
+        "RepeatMeters": 2.65,
+        "Roughness": 0.92,
+        "NormalScale": 0.44
+      },
+      "SourceMipBias": 0.15,
+      "GrainStrength": 0.65,
+      "DustStrength": 0.1
+    },
     {
       "ArtPattern": "^edg[0-9s][0-9]+\\.frm$",
       "Surface": {
@@ -2222,9 +2392,10 @@
         "Roughness": 0.96,
         "NormalScale": 0.58
       },
-      "SourceMipBias": 0.3,
-      "GrainStrength": 0.7,
-      "DustStrength": 0.16
+      "GravelDensity": 0.61,
+      "SourceMipBias": 0.95,
+      "GrainStrength": 0.49,
+      "DustStrength": 0.25
     }
   ]
 }

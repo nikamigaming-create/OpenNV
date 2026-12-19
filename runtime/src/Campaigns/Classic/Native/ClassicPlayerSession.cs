@@ -39,6 +39,12 @@ internal sealed class ClassicPlayerSession
     private int? _redirect;
     private byte[]? _sourceRecoveryBackup;
     internal ClassicCharacterDraft Choice { get; }
+
+    // OpenNV sessions begin with the player. Joining and dismissal are
+    // unsupported script mutations and must fail before changing the roster.
+    // A matching PID among occupants alone does not make a companion.
+    internal IReadOnlyDictionary<int, int> PartyMembersByPid { get; } =
+        new Dictionary<int, int> { [0x01000000] = int.MaxValue };
     internal ClassicStartingStats Stats { get; }
     internal string MapPath { get; private set; }
     internal int Elevation { get; private set; }
@@ -118,13 +124,11 @@ internal sealed class ClassicPlayerSession
         HasCampaignClock = choice.Campaign == "fallout-1" || freshCampaign || savedDoors?.Clock?.Timers.CurrentTick >= 302400;
         if (randomContract is not null)
         {
-            randomContract.Validate();
-            if (randomContract.ExactBuild != "fallout2-retail-1.02" || choice.Campaign != "fallout-2")
-                throw new NotSupportedException("Campaign RNG contract belongs to another source build.");
+            randomContract.RequireCampaign(choice.Campaign);
             if (freshCampaign) CampaignRandom = initialization?.ScriptState?.RandomState;
-            else if (savedRandom is not null)
+            else if (savedRandom is not null || (choice.Campaign == "fallout-1" && initialization is not null))
             {
-                savedRandom.Validate(randomContract);
+                savedRandom?.Validate(randomContract);
                 // Retail load resets the stream. A prepared action retains its
                 // resolved roll/result; it must never reroll after restoration.
                 CampaignRandom = ClassicRetailRandomLifecycle.ResetForLoad(
@@ -191,7 +195,9 @@ internal sealed class ClassicPlayerSession
         Doors.Leave(next.Path);
         _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
         MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
-        Doors.Enter(); Actors.Enter(); Animations.Enter(); RefreshNavigation();
+        Doors.Enter();
+        if (previousMap != MapPath) CampaignEvents.EnteredMap();
+        Actors.Enter(); Animations.Enter(); RefreshNavigation();
         CampaignEvents.CommittedElevation(previousMap, previousElevation);
         Status = "Click a floor hex to walk."; Changed?.Invoke(); LevelChanged?.Invoke();
     }
@@ -314,7 +320,8 @@ internal sealed class ClassicPlayerSession
         {
             if (initializationContract is null && campaign != "fallout-1") throw new NotSupportedException("This save requires its campaign initialization contract.");
             initialization = ClassicCampaignInitialization.Execute(sourceCatalog, save.Choice, initializationContract);
-            if (save.InitializationHash is not null && save.InitializationHash != initialization.Identity)
+            if (save.InitializationHash is not null && save.InitializationHash != initialization.Identity &&
+                save.InitializationHash != initialization.PreviousIdentity)
                 throw new InvalidDataException("Campaign initialization source or results changed.");
         }
         if (save.Schema is SaveSchema or AnimationSaveSchema && save.Animations is null) throw new InvalidDataException("The current save requires its scenery animation/event state.");

@@ -16,6 +16,9 @@ internal sealed partial class NativeXrCanvas : Node3D
     private long _scrollEvents;
     private Vector2 _pointer = new(-1, -1);
     internal bool PointerInside => _panel.Visible && _pointer.X >= 0 && _pointer.Y >= 0;
+    // The nonmodal surface surrounds a mostly transparent viewport. Only an
+    // actual HUD control consumes a click there. Modal menus own all input.
+    internal bool BlocksWorldPointer => _modal || PointerInside && _view.GuiGetHoveredControl() is not null;
     private float Width => 1.8f * _scale;
     private float Height => Width * 900 / 1400;
     private float _scale = 1;
@@ -95,8 +98,16 @@ internal sealed partial class NativeXrCanvas : Node3D
         {
             // Classic screens release modal state in _ExitTree. Redirect their
             // canvas without reparenting and prematurely closing that state.
+            var previous = layer.CustomViewport ?? layer.GetViewport();
             layer.CustomViewport = _view;
-            layer.TreeExiting += () => _layers.Remove(layer);
+            layer.TreeExiting += () =>
+            {
+                // The parent order callback belongs to the viewport that
+                // originally admitted the layer, even after a live redirect.
+                if (IsInstanceValid(previous) && layer.CustomViewport == _view)
+                    layer.CustomViewport = previous;
+                _layers.Remove(layer);
+            };
             return;
         }
         var owner = layer.GetParent();

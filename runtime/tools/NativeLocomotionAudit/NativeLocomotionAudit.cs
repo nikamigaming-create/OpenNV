@@ -13,6 +13,10 @@ public partial class NativeLocomotionAudit : Node3D
             GD.Print($"OPENNV_NATIVE_NAVIGATION_OWNER_BUILD ownerBuild={typeof(NativeCapsuleNavigation).Module.ModuleVersionId} " +
                 "fixture=selected-by-arguments gameplay=separate parity=unverified");
             var arguments = OS.GetCmdlineUserArgs();
+            if (arguments is ["--owned-hex", var root, var campaign])
+            {
+                await CheckOwnedHex(root, campaign); GetTree().Quit(); return;
+            }
             if (arguments is ["--airborne-contact"])
             {
                 await CheckAirborneContact(); GetTree().Quit(); return;

@@ -44,7 +44,7 @@ internal sealed record ClassicActionClip(string Path, string Sha256, int Frames,
     }
 }
 
-internal sealed record ClassicActionPose(string Path, int Frame, int Rotation);
+internal sealed record ClassicActionPose(string Path, int Frame, int Rotation, int Animation, double Phase);
 internal sealed record ClassicCombatAction(long Sequence, string Map, int TargetSerial,
     int PlayerRotation, int TargetRotation, int HitPointsBefore, int HitPointsAfter,
     int ActionPointsBefore, int ActionPointsAfter, int AmmunitionSpent,
@@ -54,9 +54,12 @@ internal sealed record ClassicCombatAction(long Sequence, string Map, int Target
 {
     internal bool Hit => HitRoll <= Chance;
     internal double Duration => Math.Max(Attack.Duration, ReactionDelay + Reaction.Duration);
-    internal ClassicActionPose PlayerPose => new(Attack.Path, Attack.Frame(Elapsed), PlayerRotation);
+    internal ClassicActionPose PlayerPose => AttackPose(PlayerRotation);
+    internal ClassicActionPose AttackPose(int rotation) => new(Attack.Path, Attack.Frame(Elapsed), rotation,
+        16, Math.Min(1, Elapsed / Attack.Duration));
     internal ClassicActionPose? TargetPose => Elapsed < ReactionDelay ? null :
-        new(Reaction.Path, Reaction.Frame(Elapsed - ReactionDelay), ActorHandle == int.MaxValue ? TargetRotation : PlayerRotation);
+        new(Reaction.Path, Reaction.Frame(Elapsed - ReactionDelay), ActorHandle == int.MaxValue ? TargetRotation : PlayerRotation,
+            !Hit ? 13 : HitPointsAfter == 0 ? 20 : 14, Math.Min(1, (Elapsed - ReactionDelay) / Reaction.Duration));
 
     internal void Validate(ClassicCombatContracts contracts, int maximumAp, int maximumDamage)
     {
@@ -107,10 +110,7 @@ internal sealed record ClassicCombatAction(long Sequence, string Map, int Target
         var clock = player.Doors.CurrentGameTime ?? throw new NotSupportedException("Attack has no shared campaign clock.");
         if (clock / contracts.Critical.TicksPerDay >= contracts.Critical.CriticalUpgradeEnabledAfterDays)
             throw new NotSupportedException("Critical/status execution is not yet bound; no attack roll consumed.");
-        // Full ambient source light bounds local light from below. No renderer
-        // light value is substituted for the missing source tile-light owner.
-        if (player.Initialization?.Map != player.MapPath || player.Initialization.Light != 100)
-            throw new NotSupportedException("Source attack light requires full admitted ambient light or a tile-light owner.");
+        var lightPenalty = ClassicCombatLight.PlayerPenalty(player, target.Tile);
         var random = player.CampaignRandom ?? throw new NotSupportedException("Attack has no shared campaign RNG.");
         var randomContract = player.RandomContract ?? throw new NotSupportedException("Campaign RNG contract is absent.");
         var source = player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial);
@@ -148,7 +148,7 @@ internal sealed record ClassicCombatAction(long Sequence, string Map, int Target
         var threshold = Stat(17); var resistance = Stat(24);
         if (threshold < 0 || resistance is < 0 or > 100 || Stat(9) < 0)
             throw new InvalidDataException("Target source armor values are invalid.");
-        var chance = Math.Min(95, checked(skill - Stat(9) - target.ActionPoints));
+        var chance = Math.Min(95, checked(skill - Stat(9) - target.ActionPoints - lightPenalty));
         var roll = ClassicRetailAttackRollOwner.Roll(random.RandomState, randomContract, contracts.Critical, chance, player.Stats.Special[6], clock);
         if (roll.UpgradeRoll is not null) throw new InvalidOperationException("Unexpected critical RNG consumption.");
         var hitRoll = chance - roll.Margin;

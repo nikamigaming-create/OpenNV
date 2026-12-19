@@ -18,6 +18,43 @@ internal static class ClassicModuleInitializerProbe
         ClassicIntProcedureResult Run(ClassicIntProgram code, ClassicIntExpressionContext game, int budget = 100) =>
             ClassicIntProcedureVm.Execute(code, code.StartupProcedure!, state, game, world, null, budget, initializeModule: true);
         var result = Run(program, context);
+        var traits = ClassicNativeIntReader.Read(Source(traits: true), "trait-statements");
+        var actorWorld = world with { Objects = new Dictionary<int, ClassicIntWorldObject> { [9] = new(9, 1, 100, 0, true) } };
+        var applied = ClassicIntEvents.Execute(traits, "fallout-1", 1, state, context, actorWorld, null, initializeModule: true);
+        if (applied.WorldObjects.TraitAssignments.Count != 2 || applied.State.ValueStack.Count != 0)
+            throw new InvalidOperationException("FO1 consecutive trait assignments lost state or left a value.");
+        try
+        {
+            ClassicIntEvents.Execute(traits, "fallout-2", 1, state, context, actorWorld, null, initializeModule: true);
+            throw new Exception("FO2 accepted an unbound trait return value.");
+        }
+        catch (Exception error) when (error.Message.Contains("opcode-result-is-observed", StringComparison.Ordinal)) { }
+        // A helper may return a live handle or null before the final
+        // compiler epilogue. Preserve the caller's values in both cases.
+        const int companion = 0x01000017;
+        var partyCode = ClassicNativeIntReader.Read(Source(partyPid: companion), "party-query");
+        var present = context with { PartyMembersByPid = new Dictionary<int, int> { [companion] = 62 } };
+        var room = world with { Objects = new Dictionary<int, ClassicIntWorldObject>
+        {
+            [62] = new(62, companion, 117, 0, true), [61] = new(61, companion, 119, 0, true)
+        } };
+        ClassicIntProcedureResult Query(ClassicIntExpressionContext game, int budget = 90) =>
+            ClassicIntProcedureVm.Execute(partyCode, partyCode.StartupProcedure!, state, game, room, null, budget);
+        var member = Query(present);
+        var absent = Query(context with { PartyMembersByPid = new Dictionary<int, int>() });
+        if (member.ReturnValue != 62 || absent.ReturnValue != 0 ||
+            member.State.ValueStack.Count != 0 || absent.State.ValueStack.Count != 0)
+            throw new InvalidOperationException("Party object lookup leaked a local or selected an unaffiliated critter.");
+        void RejectQuery(ClassicIntExpressionContext game, string reason, int budget = 90)
+        {
+            try { _ = Query(game, budget); }
+            catch (InvalidOperationException error) when (error.Message.Contains(reason, StringComparison.Ordinal)) { return; }
+            throw new Exception($"Party query accepted {reason}.");
+        }
+        RejectQuery(context with { PartyMembersByPid = null }, "missing-party-roster");
+        RejectQuery(context with { PartyMembersByPid = new Dictionary<int, int> { [companion] = 999 } }, "missing-world-object");
+        RejectQuery(present, "instruction-budget", 8);
+        Console.WriteLine("OPENNV_CLASSIC_PARTY_QUERY_PASS roster=true absent=true earlyReturn=true stack=true budget=true");
         var capitalized = (byte[])bytes.Clone(); capitalized[74] = (byte)'S';
         var capitalizedProgram = ClassicNativeIntReader.Read(capitalized, program.Identity);
         if (capitalizedProgram.StartupProcedure != "Start" || Run(capitalizedProgram, context).State.ProgramVariables[0] != 12)
@@ -94,7 +131,7 @@ internal static class ClassicModuleInitializerProbe
         Console.WriteLine("OPENNV_CLASSIC_MODULE_INITIALIZER_PASS sourceInstructions=true globalFrame=true exports=true ownership=true rollback=true budget=true");
     }
 
-    private static byte[] Source(bool declareShared = true)
+    private static byte[] Source(bool declareShared = true, bool traits = false, int? partyPid = null)
     {
         // Synthetic INT, including an export used only by the initializer and
         // non-contiguous globals. No owned script bytes enter this fixture.
@@ -120,6 +157,17 @@ internal static class ClassicModuleInitializerProbe
         Op(0xc001, 0); Op(0xc001, 21); Op(0x8003);
         var jumpPointer = (int)stream.Position + 2; Op(0xc001, 0); Op(0x8004);
         var body = (int)stream.Position;
+        if (partyPid is { } pid)
+        {
+            Op(0x802b); Op(0xc001, 72);
+            Op(0xc001, pid); Op(0x814b);
+            Op(0x800d); Op(0x8019); Op(0x802a); Op(0x8029); Op(0x800c); Op(0x801c);
+        }
+        if (traits)
+            foreach (var trait in new[] { 5, 6 })
+            {
+                Op(0xc001, 9); Op(0xc001, 1); Op(0xc001, trait); Op(0xc001, 3); Op(0x8102);
+            }
         Op(0x9001, 17); Op(0x8014); Op(0xc001, 1); Op(0x8013); Op(0x801c);
         var bytes = stream.ToArray();
         BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(bodyPointer), body);

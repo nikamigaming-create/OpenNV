@@ -5,7 +5,8 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicHumanBinding(string[] ArtBases, bool Female, string Outfit, uint FaceDonor, string Remaining, string? HairColor = null,
-    float ShoulderWidth = 1, float WaistWidth = 1, ClassicPropPalette[]? Palette = null);
+    float ShoulderWidth = 1, float WaistWidth = 1, ClassicPropPalette[]? Palette = null,
+    string? Idle = null, string? Station = null);
 internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceDonor);
 internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string Pose, string Socket, string? Grip = null);
 internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null);
@@ -64,7 +65,12 @@ internal sealed class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : I
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
         {
-            body.Configure(source, _records, appearance, binding.Palette);
+            body.Configure(source, _records, appearance, binding.Palette, binding.Idle);
+            if (binding.Station is not null)
+            {
+                if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
+                body.SetMeta("station_model", binding.Station);
+            }
             if (choice?.Appearance is null) body.ConfigureShape(binding.ShoulderWidth, binding.WaistWidth);
             if (held is not null) body.BindHeldItem(source, held);
             body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");

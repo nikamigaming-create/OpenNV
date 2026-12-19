@@ -15,6 +15,7 @@ internal sealed partial class ClassicInventoryScreen : Control
     private ClassicOwnedFont _font = null!;
     private int? _host;
     private string? _containerId;
+    private ClassicScenerySprite? _lid;
     private bool Looting => _host.HasValue || _containerId is not null;
     private IReadOnlyList<ClassicInventoryEntry> LootItems => _containerId is { } id ? _player.Inventory.ContainerContents(id) : _player.Inventory.Contents(_host!.Value);
     private string LootName => _containerId is { } id ? _player.Inventory.CheckContainerAccess(id).Definition.Name : _player.Inventory.HostName(_host!.Value);
@@ -94,6 +95,12 @@ internal sealed partial class ClassicInventoryScreen : Control
         };
         _mode.AddThemeFontSizeOverride("font_size", 10); _mode.Pressed += world.ToggleRepresentation; AddChild(_mode);
         _previousPause = GetTree().Paused; GetTree().Paused = true;
+        if (_containerId is { } container)
+        {
+            var visible = world.GetChildren().OfType<ClassicScenerySprite>().SingleOrDefault(sprite =>
+                sprite.HasMeta("source_item_id") && sprite.GetMeta("source_item_id").AsString() == container);
+            if (visible?.ShowContainer(true) == true) _lid = visible;
+        }
         _message = Looting ? "Click loot to take it.\nClick carried items to deposit." : "Choose an item.\nClick a slot to equip.";
         player.Inventory.Changed += Refresh;
         world.RepresentationChanged += RefreshModels;
@@ -312,6 +319,7 @@ internal sealed partial class ClassicInventoryScreen : Control
     {
         if (_player is null) return;
         _player.Inventory.Changed -= Refresh; GetViewport().SizeChanged -= Resize; GetTree().Paused = _previousPause;
+        if (_lid is not null && IsInstanceValid(_lid) && _lid.IsInsideTree()) _lid.ShowContainer(false);
         _world.RepresentationChanged -= RefreshModels;
     }
 }

@@ -69,16 +69,15 @@ internal static class RuntimeLaunchValidator
             throw new ArgumentException(
                 $"The selected installation is {expectedCampaign}; --campaign must match before loading its state.");
 
-        if (installation.Game is not (NativeGame.Fallout1 or NativeGame.Fallout2))
-            return;
+        var classic = installation.Game is NativeGame.Fallout1 or NativeGame.Fallout2;
         var presentation = options.GetValueOrDefault("presentation",
-            options.GetValueOrDefault("fo1-start-presentation", "hex-tactical"));
+            classic ? options.GetValueOrDefault("fo1-start-presentation", "hex-tactical") : "first-person");
         if (options.TryGetValue("fo1-start-presentation", out var previousPresentation) &&
-            previousPresentation != presentation)
+            (!classic || previousPresentation != presentation))
             throw new ArgumentException("Conflicting classic presentation selections.");
-        if (presentation is not ("hex-tactical" or "openxr") || options.ContainsKey("vr") && presentation != "openxr")
+        if (presentation is not ("hex-tactical" or "first-person" or "openxr") || options.ContainsKey("vr") && presentation != "openxr")
             throw new NotSupportedException(
                 $"{expectedCampaign} {presentation} is unavailable in the current native runtime; " +
-                "select hex-tactical or the experimental OpenXR world preview.");
+                "select hex-tactical, first-person or openxr.");
     }
 }

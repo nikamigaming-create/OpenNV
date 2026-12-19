@@ -16,6 +16,14 @@ internal sealed partial class ClassicPlayerBody : Node3D
     private RuntimeNativeNifAnimation? _heldPose;
     private RuntimeNativeNifAnimation? _heldGrip;
     private double _idleSeconds;
+    private Node3D? _station;
+
+    internal void AttachStation(Node3D assembly)
+    {
+        _station = assembly;
+        AddChild(assembly);
+        assembly.Basis = _actor.Basis.Orthonormalized();
+    }
     private ClassicHumanoidShape? _shape;
     internal void ConfigureShape(float shoulders, float waist)
     {
@@ -44,7 +52,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("unbound", "vault13-clothing-texture,retail-stride-and-turn-blending");
     }
 
-    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null)
+    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null)
     {
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
         _actor = RuntimeNativeNpc.Create(resolved, source, units,
@@ -74,7 +82,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
             SetMeta(moving ? "walk_source" : "idle_source", identity);
             return animation;
         }
-        _idle = Load(directory + "/locomotion/mtidle.kf", false);
+        _idle = Load(directory + "/" + (idle ?? "locomotion/mtidle.kf"), false);
         _walk = Load(directory + $"/locomotion/{(resolved.Female ? "female" : "male")}/mtforward.kf", true);
         Publish(false, 0, Vector3.Forward);
     }
@@ -92,6 +100,11 @@ internal sealed partial class ClassicPlayerBody : Node3D
         else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
         _shape?.Apply();
         if (facing.LengthSquared() > 0) _actor.Basis = Basis.LookingAt(facing.Normalized(), Vector3.Up).Scaled(_actor.Scale);
+        if (_station is not null)
+        {
+            _station.Visible = !moving;
+            _station.Basis = _actor.Basis.Orthonormalized();
+        }
         SetMeta("classic_pose_moving", moving);
         SetMeta("classic_pose_phase", phase);
         SetMeta("classic_pose_facing", facing);

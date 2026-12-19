@@ -21,7 +21,7 @@ internal sealed class ClassicSceneryPaintProjection
     private readonly Vector2 _size;
 
     internal ClassicSceneryPaintProjection(Node3D instance, Transform3D orientation, float pixelsPerMeter,
-        int width, int height, float depthTolerancePixels, ImageTexture? sharedDepth = null)
+        int width, int height, float depthTolerancePixels, ImageTexture? sharedDepth = null, Vector2? paintCenter = null)
     {
         var parts = new List<Part>();
         void Visit(Node3D node, Transform3D parent)
@@ -36,7 +36,9 @@ internal sealed class ClassicSceneryPaintProjection
         _screenX = ClassicSceneryPlacement.ScreenX;
         _screenY = ClassicSceneryPlacement.ScreenY(pixelsPerMeter);
         _size = new(width, height);
-        _center = ClassicSceneryPlacement.Project(instance, pixelsPerMeter, orientation).GetCenter();
+        // A multipart model uses the same qualified FRM rectangle for placement,
+        // UVs and the depth atlas. Cropping each part to its mesh bounds breaks seams.
+        _center = paintCenter ?? ClassicSceneryPlacement.Project(instance, pixelsPerMeter, orientation).GetCenter();
         View = orientation.Basis.Inverse() * _screenX.Cross(_screenY).Normalized();
         DepthTolerance = depthTolerancePixels / Math.Min(_screenX.Length(), _screenY.Length());
         Depth = sharedDepth ?? BuildDepth(width, height);

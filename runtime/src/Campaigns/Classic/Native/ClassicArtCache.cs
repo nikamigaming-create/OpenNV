@@ -26,6 +26,55 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         var key = $"{path.ToLowerInvariant()}:{rotation}:{index}";
         if (_frames.TryGetValue(key, out var result)) return result;
         var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index);
+        using var image = Decode(frame);
+        result = (ImageTexture.CreateFromImage(image), frame);
+        _frames.Add(key, result);
+        return result;
+    }
+
+    // Keep the changing pixels of a source animation over an owned 3D base.
+    // Compare in the shared FRM anchor space, including trimmed frame edges.
+    internal (ImageTexture Texture, Vector2 Offset)[] AnimatedOverlay(string path, int rotation)
+    {
+        var first = Frame(path, rotation).Frame;
+        var frames = Enumerable.Range(0, first.FramesPerDirection).Select(i => Frame(path, rotation, i).Frame).ToArray();
+        static int Left(Fallout1NativeFrmFrame f) => f.DirectionX + f.FrameX - f.Width / 2;
+        static int Top(Fallout1NativeFrmFrame f) => f.DirectionY + f.FrameY - f.Height;
+        var stable = new Dictionary<(int X, int Y), byte>();
+        for (var i = 0; i < first.PaletteIndexes.Length; i++)
+            if (first.PaletteIndexes[i] != 0)
+                stable.Add((Left(first) + i % first.Width, Top(first) + i / first.Width), first.PaletteIndexes[i]);
+        foreach (var frame in frames.Skip(1))
+            foreach (var (point, color) in stable.ToArray())
+            {
+                var x = point.X - Left(frame);
+                var y = point.Y - Top(frame);
+                if (x < 0 || x >= frame.Width || y < 0 || y >= frame.Height || frame.PaletteIndexes[y * frame.Width + x] != color)
+                    stable.Remove(point);
+            }
+        if (stable.Count == 0) throw new NotSupportedException($"Animation has no stable base: {path}");
+        var center = (stable.Keys.Min(point => point.X) + stable.Keys.Max(point => point.X) + 1) * 0.5f;
+        var bottom = int.MinValue;
+        var changes = frames.Select(frame =>
+        {
+            var pixels = frame.PaletteIndexes.ToArray();
+            foreach (var point in stable.Keys)
+                pixels[(point.Y - Top(frame)) * frame.Width + point.X - Left(frame)] = 0;
+            var last = Array.FindLastIndex(pixels, value => value != 0);
+            if (last >= 0) bottom = Math.Max(bottom, Top(frame) + last / frame.Width + 1);
+            return frame with { PaletteIndexes = pixels };
+        }).ToArray();
+        if (bottom == int.MinValue) throw new NotSupportedException($"Animation has no changing pixels: {path}");
+        return changes.Select(frame =>
+        {
+            using var image = Decode(frame);
+            var offset = new Vector2(Left(frame) + frame.Width * 0.5f - center, bottom - Top(frame) - frame.Height * 0.5f);
+            return (ImageTexture.CreateFromImage(image), offset);
+        }).ToArray();
+    }
+
+    internal Image Decode(Fallout1NativeFrmFrame frame)
+    {
         if (_palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
         var rgba = new byte[frame.PaletteIndexes.Length * 4];
         for (var pixel = 0; pixel < frame.PaletteIndexes.Length; pixel++)
@@ -35,21 +84,24 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
                 rgba[pixel * 4 + channel] = (byte)Math.Min(255, _palette[color * 3 + channel] * 4);
             rgba[pixel * 4 + 3] = color == 0 ? (byte)0 : (byte)255;
         }
-        using var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba);
-        result = (ImageTexture.CreateFromImage(image), frame);
-        _frames.Add(key, result);
-        return result;
+        return Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba);
     }
 
     internal ImageTexture Floor(string path, int size, bool extendPadding = true)
     {
         var key = $"{path.ToLowerInvariant()}:{size}:{extendPadding}";
         if (_floors.TryGetValue(key, out var cached)) return cached;
+        using var result = FloorImage(path, size, extendPadding);
+        cached = ImageTexture.CreateFromImage(result); _floors.Add(key, cached); return cached;
+    }
+
+    internal Image FloorImage(string path, int size, bool extendPadding = true)
+    {
         if (size < 4) throw new InvalidDataException("Classic floor sampling extent is invalid.");
-        using var source = Frame(path).Texture.GetImage();
+        using var source = Decode(Frame(path).Frame);
         if (source.GetWidth() != 80 || source.GetHeight() != 36)
             throw new InvalidDataException($"Source floor has an unsupported projection extent: {path}");
-        using var result = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        var result = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
         var filled = new bool[size * size]; var queue = new Queue<int>();
         // The source diamond's four tips map to the world quad's four corners.
         // Drawing its bounding rectangle would leave holes between every tile.
@@ -78,14 +130,14 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             }
         }
         result.GenerateMipmaps();
-        cached = ImageTexture.CreateFromImage(result); _floors.Add(key, cached); return cached;
+        return result;
     }
 
     internal ImageTexture FloorNormal(string path, int size)
     {
         var key = $"{path.ToLowerInvariant()}:{size}";
         if (_floorNormals.TryGetValue(key, out var cached)) return cached;
-        using var albedo = Floor(path, size).GetImage();
+        using var albedo = FloorImage(path, size);
         using var normals = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
         float Height(int x, int y)
         {

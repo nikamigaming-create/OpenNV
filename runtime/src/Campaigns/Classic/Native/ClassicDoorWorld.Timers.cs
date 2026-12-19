@@ -69,6 +69,7 @@ internal sealed partial class ClassicDoorWorld
             var budget = 100000;
             while (_timers.Pending.Count != 0 && _timers.Pending[0].DueTick <= through)
             {
+                if (budget <= 0) throw new NotSupportedException("Script timer callbacks exceeded the per-tick execution budget.");
                 var delivery = ClassicIntTimerOwner.TakeNextDue(_timers, through);
                 if (player.Actors.Contains(delivery.Event.TargetHandle - 1))
                 {

@@ -2,13 +2,13 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal enum ClassicMapUpdateOrigin { CommittedElevation, CommittedCombatExit }
+internal enum ClassicMapUpdateOrigin { CommittedElevation, CommittedCombatExit, EnteredMap }
 internal sealed record ClassicCampaignEventReceipt(long Sequence, ClassicMapUpdateOrigin Origin, string Map,
     string MapSha256, int Elevation, bool HeaderConsumed, uint[] ConsumedScripts, string? Failure,
     long? BlockedBySequence = null);
 internal sealed record ClassicCampaignEventSave(string Schema, long NextSequence,
     ClassicCampaignEventReceipt[] Events, IReadOnlyDictionary<string, ClassicIntProcedureState> MapStates,
-    IReadOnlyDictionary<string, string> ProgramHashes);
+    IReadOnlyDictionary<string, string> ProgramHashes, IReadOnlyDictionary<string, int>? MapLights = null);
 
 /// <summary>Ordered source update delivery from committed native events. No polling timer.</summary>
 internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
@@ -17,7 +17,17 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
     private readonly List<ClassicCampaignEventReceipt> _events = [];
     private readonly Dictionary<string, ClassicIntProcedureState> _mapStates = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _programHashes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _mapLights = new(StringComparer.Ordinal);
     private long _nextSequence;
+    internal int? AmbientPercent => _mapLights.TryGetValue(player.MapPath, out var light)
+        ? light : player.Initialization?.Map == player.MapPath ? player.Initialization.Light : null;
+
+    internal void EnteredMap()
+    {
+        if (player.Choice.Campaign == "fallout-2" && player.Level.Map.MapScriptIndex > 0)
+            Dispatch(ClassicMapUpdateOrigin.EnteredMap);
+    }
+
     internal IReadOnlyList<string> Failures => _events.Where(row => row.Failure is not null).Select(row => row.Failure!).ToArray();
 
     internal void CommittedElevation(string previousMap, int previousElevation)
@@ -60,16 +70,20 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
             if (level.Map.MapScriptIndex > 0)
             {
                 var program = ReadProgram(level.Map.MapScriptIndex - 1);
-                if (!_mapStates.TryGetValue(level.Path, out var state))
-                {
-                    if (player.Initialization is not { ScriptState: { } initial } entry || entry.Map != level.Path || entry.Program != program.Identity)
-                        throw new NotSupportedException("Map-update header requires this map's completed source entry state.");
+                var entering = origin == ClassicMapUpdateOrigin.EnteredMap;
+                if (!_mapStates.TryGetValue(level.Path, out var state) &&
+                    player.Initialization is { ScriptState: { } initial } entry && entry.Map == level.Path && entry.Program == program.Identity)
                     state = initial;
-                }
-                var result = player.Doors.MapUpdateEvent(program, state, player.Animations.AcceptEventCommands);
+                if (!entering && state is null)
+                    throw new NotSupportedException("Map-update header requires this map's completed source entry state.");
+                var firstVisit = state is null &&
+                    (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(player.Catalog.Read(level.Path, out _).AsSpan(40)) & 1) == 0;
+                var result = player.Doors.MapHeaderEvent(program, state, entering, firstVisit, player.Animations.AcceptEventCommands);
                 _mapStates[level.Path] = result.State;
+                if (result.WorldObjects.LightLevel is { } percent) _mapLights[level.Path] = percent;
             }
             receipt = receipt with { HeaderConsumed = true }; Publish(receipt);
+            if (origin == ClassicMapUpdateOrigin.EnteredMap) return;
             foreach (var slot in level.Map.LiveScripts)
             {
                 var program = ReadProgram(slot.ScriptProgramIndex);
@@ -107,7 +121,8 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
 
     internal ClassicCampaignEventSave Save() => new(Schema, _nextSequence, _events.ToArray(),
         new Dictionary<string, ClassicIntProcedureState>(_mapStates, StringComparer.Ordinal),
-        new Dictionary<string, string>(_programHashes, StringComparer.Ordinal));
+        new Dictionary<string, string>(_programHashes, StringComparer.Ordinal),
+        new Dictionary<string, int>(_mapLights, StringComparer.Ordinal));
 
     internal void Restore(ClassicCampaignEventSave saved)
     {
@@ -127,7 +142,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
             if (receipt.Sequence != sequence++ || !Enum.IsDefined(receipt.Origin) ||
                 level.Path != receipt.Map || level.Sha256 != receipt.MapSha256 || !level.Map.Elevations.ContainsKey(receipt.Elevation) ||
                 receipt.ConsumedScripts is null || receipt.ConsumedScripts.Distinct().Count() != receipt.ConsumedScripts.Length ||
-                !receipt.HeaderConsumed && receipt.ConsumedScripts.Length != 0 ||
+                (!receipt.HeaderConsumed || receipt.Origin == ClassicMapUpdateOrigin.EnteredMap) && receipt.ConsumedScripts.Length != 0 ||
                 receipt.BlockedBySequence != firstFailure || firstFailure is not null &&
                 (receipt.HeaderConsumed || receipt.ConsumedScripts.Length != 0 || receipt.Failure is null))
                 throw new InvalidDataException("Saved campaign source event/prefix is invalid.");
@@ -149,6 +164,13 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                 throw new InvalidDataException("Saved map script has no committed event prefix.");
             _mapStates.Add(map, state);
         }
+        if (saved.MapLights is not null)
+            foreach (var (map, percent) in saved.MapLights)
+            {
+                if (!_mapStates.ContainsKey(map) || percent is < 0 or > 100)
+                    throw new InvalidDataException("Saved map light requires a committed header and a valid percentage.");
+                _mapLights.Add(map, percent);
+            }
         _nextSequence = saved.NextSequence;
     }
 }

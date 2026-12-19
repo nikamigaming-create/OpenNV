@@ -3,7 +3,8 @@ using Godot;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicGroundBinding(string ArtPattern, ClassicSurfaceProfile Surface,
-    float SourceMipBias = 1.7f, float GrainStrength = 0.65f, float DustStrength = 0.12f);
+    float SourceMipBias = 1.7f, float GrainStrength = 0.65f, float DustStrength = 0.12f, float GravelDensity = 0, bool Enclosed = false,
+    float CeilingHeight = 0, float FinishWeight = .28f, float Metallic = 0, ClassicSurfaceProfile? CeilingSurface = null);
 
 /// <summary>Original tile colour and boundaries under meter-scaled soil, relief and dust.</summary>
 internal static class ClassicGroundLayers
@@ -11,14 +12,21 @@ internal static class ClassicGroundLayers
     private static readonly Shader Shader = new() { Code = """
         shader_type spatial;
         render_mode cull_back;
+        uniform sampler2D contact_map : hint_default_black, filter_linear_mipmap, repeat_disable;
+        uniform float contact_width = 1.;
+        uniform float contact_origin = 0.;
         uniform sampler2D source_tiles : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D soil_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform float repeat_meters;
+        uniform vec4 material_tint : source_color = vec4(1.0);
+        uniform float roughness;
         uniform float source_mip_bias;
         uniform float grain_strength;
         uniform float dust_strength;
         uniform float relief_strength;
+        uniform float finish_weight;
+        uniform float metal;
         varying vec3 ground_position;
         varying vec2 palette_uv;
         void vertex() {
@@ -28,21 +36,41 @@ internal static class ClassicGroundLayers
         void fragment() {
             vec2 ground_uv = ground_position.xz / repeat_meters;
             vec3 original = texture(source_tiles, palette_uv, source_mip_bias).rgb;
-            vec3 soil = texture(soil_color, ground_uv).rgb;
-            vec3 grain = texture(soil_color, ground_uv * 4.13 + vec2(0.27, 0.49)).rgb;
-            float relief = dot(soil, vec3(0.2126, 0.7152, 0.0722));
-            float fine = dot(grain, vec3(0.2126, 0.7152, 0.0722));
-            // Colour comes from the exact source tile, while spatial frequency
-            // comes from real soil. World coordinates cross tile boundaries.
-            vec3 ground = original * mix(1.0, clamp(0.55 + relief * 2.4 + fine * 0.25, 0.6, 1.65), grain_strength);
-            float drift = texture(soil_color, ground_uv * 0.19 + vec2(0.39, 0.71)).r;
-            float dust = smoothstep(0.10, 0.38, drift) * dust_strength;
-            ALBEDO = mix(ground, original * vec3(1.10, 1.05, 0.95), dust);
-            vec3 normal = texture(soil_normal, ground_uv).rgb * 2.0 - 1.0;
-            normal.xy *= relief_strength * (1.0 - dust);
-            NORMAL = normalize((VIEW_MATRIX * vec4(normal.x, normal.z, -normal.y, 0.0)).xyz);
-            ROUGHNESS = mix(0.90, 0.99, dust);
-            SPECULAR = 0.16;
+            // Mix two orientations at different scales. The same slowly changing
+            // weights and rotation apply to the diffuse and normal samples.
+            mat2 turn = mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6));
+            vec2 second = turn * ground_uv * 0.63 + vec2(0.35, 0.67);
+            float patch = (metal > .01) ? 0. : smoothstep(0.07, 0.31, texture(soil_color, ground_uv * 0.119).r);
+            vec3 soil = mix(texture(soil_color, ground_uv).rgb, texture(soil_color, second).rgb, patch);
+            vec3 grit = texture(soil_color, ground_uv * 3.67 + vec2(0.27, 0.49)).rgb;
+            vec3 detail = max(vec3(0.14), soil * 3.9 + grit * 1.2);
+            vec3 dressed = original * mix(vec3(1.0), detail, grain_strength);
+            // Preserve the dark and light bands of the assembled floor art.
+            vec3 weathered = (soil * 0.84 + grit * 0.16) * material_tint.rgb;
+            float lightness = dot(original, vec3(0.213, 0.715, 0.072));
+            ALBEDO = mix(dressed, weathered, min(.92, finish_weight + dust_strength * patch))
+                * (0.76 + 0.65 * smoothstep(0.0, 0.15, lightness));
+
+            vec2 a = texture(soil_normal, ground_uv).xy * 2.0 - 1.0;
+            vec2 b = transpose(turn) * (texture(soil_normal, second).xy * 2.0 - 1.0);
+            vec2 slope = mix(a, b, patch) * relief_strength;
+            // The original paved joints supply large-scale relief. A tiny
+            // offset in the atlas keeps the derivative continuous over seams.
+            vec2 texel = 1.0 / vec2(textureSize(source_tiles, 0));
+            vec2 slope_source = vec2(
+                texture(source_tiles, palette_uv - vec2(texel.x,0), source_mip_bias).g -
+                texture(source_tiles, palette_uv + vec2(texel.x,0), source_mip_bias).g,
+                texture(source_tiles, palette_uv + vec2(0,texel.y), source_mip_bias).g -
+                texture(source_tiles, palette_uv - vec2(0,texel.y), source_mip_bias).g);
+            slope += slope_source * (1.-finish_weight) * 2.9;
+            NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, -slope.y, 0.0)).xyz);
+            ROUGHNESS = clamp(roughness + (grit.g - 0.15) * 0.3, 0.5, 1.0);
+            METALLIC = metal;
+            SPECULAR = .37;
+            float contact = texture(contact_map, (ground_position.xz - contact_origin) / contact_width).r;
+            ALBEDO *= 1.-.44*contact;
+            AO = (.74 + .26*smoothstep(0.,.11,lightness))*(1.-.82*contact);
+            AO_LIGHT_AFFECT = .36;
         }
         """ };
 
@@ -52,6 +80,10 @@ internal static class ClassicGroundLayers
         material.SetShaderParameter("source_tiles", original);
         material.SetShaderParameter("soil_color", surface.AlbedoTexture);
         material.SetShaderParameter("soil_normal", surface.NormalTexture);
+        material.SetShaderParameter("material_tint", surface.AlbedoColor);
+        material.SetShaderParameter("roughness", surface.Roughness);
+        material.SetShaderParameter("finish_weight", binding.FinishWeight);
+        material.SetShaderParameter("metal", binding.Metallic);
         material.SetShaderParameter("repeat_meters", binding.Surface.RepeatMeters);
         material.SetShaderParameter("source_mip_bias", binding.SourceMipBias);
         material.SetShaderParameter("grain_strength", binding.GrainStrength);
@@ -70,8 +102,7 @@ internal static class ClassicGroundLayers
         foreach (var group in Enumerable.Range(0, tiles.Length).Where(index => tiles[index] != 1).GroupBy(index => tiles[index]))
         {
             if (group.Key >= names.Count) throw new InvalidDataException("Ground palette tile exceeds the original tile list.");
-            using var image = art.Floor("art/tiles/" + names[group.Key], 128).GetImage();
-            image.Resize(tilePixels, tilePixels, Image.Interpolation.Trilinear);
+            using var image = art.FloorImage("art/tiles/" + names[group.Key], tilePixels);
             foreach (var index in group)
                 atlas.BlitRect(image, new Rect2I(0, 0, tilePixels, tilePixels), new Vector2I(index % side * tilePixels, index / side * tilePixels));
         }

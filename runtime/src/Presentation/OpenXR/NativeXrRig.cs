@@ -30,8 +30,10 @@ internal sealed partial class NativeXrRig : Node3D
     internal float MaximumSnapPivotError { get; private set; }
     internal Func<bool>? Modal { get; set; }
     internal Func<bool>? GameplayCanvasVisible { get; set; }
+    internal Func<bool>? GridLocomotionActive { get; set; }
     internal bool PreserveCanvasParents { get; set; }
-    internal bool CanvasPointerActive => _canvas.PointerInside;
+    internal Action<Transform3D, bool>? GridPoint { get; set; }
+    internal Action<Key>? GridCommand { get; set; }
     private Func<Transform3D, bool, bool, Vector3?>? _pointAtPipBoy;
     internal Func<Transform3D, bool, bool, Vector3?>? PointAtPipBoy
     {
@@ -169,7 +171,8 @@ internal sealed partial class NativeXrRig : Node3D
         var modal = Modal?.Invoke() ?? _player is null;
         if (modal) _player?.XrReleaseGrab();
         var stick = left ? LeftGrip.GetVector2(NativeXrActions.Move) : Vector2.Zero;
-        Movement = tracked && _calibrated && !modal && stick.Length() >= _configuration.Xr.MovementDeadzone ? stick.LimitLength() : Vector2.Zero;
+        var gridMovement = _player is null && GridLocomotionActive?.Invoke() == true;
+        Movement = tracked && (_calibrated || gridMovement) && !modal && stick.Length() >= _configuration.Xr.MovementDeadzone ? stick.LimitLength() : Vector2.Zero;
         Sprint = left && LeftGrip.IsButtonPressed(NativeXrActions.Sprint);
         JumpRequested |= Edge("jump", left && LeftGrip.IsButtonPressed(NativeXrActions.Jump)) && !modal;
         SamplePipBoyInput(tracked && left);
@@ -186,6 +189,24 @@ internal sealed partial class NativeXrRig : Node3D
         {
             if (WorldPointer) _player?.XrActivate();
         }
+        if (GridLocomotionActive is not null)
+        {
+            // Sample held buttons even over menus, so closing a panel never
+            // synthesizes another action from the press which dismissed it.
+            var inventory = Edge("grid-inventory", left && LeftGrip.IsButtonPressed(NativeXrActions.Save));
+            var stop = Edge("grid-stop", left && LeftGrip.IsButtonPressed(NativeXrActions.Jump));
+            var hand = Edge("grid-hand", right && RightGrip.IsButtonPressed(NativeXrActions.Grab));
+            var magazine = Edge("grid-reload", right && RightGrip.IsButtonPressed(NativeXrActions.Reload));
+            if (gridMovement && tracked && !modal && PointAtPipBoy is null && GridLocomotionActive())
+            {
+                if (inventory) GridCommand?.Invoke(Key.I);
+                else if (stop) GridCommand?.Invoke(Key.Space);
+                else if (hand && _rightInputReady) GridCommand?.Invoke(Key.B);
+                else if (magazine && _rightInputReady) GridCommand?.Invoke(Key.R);
+                else if (fireEdge && aimTracked && !_canvas.BlocksWorldPointer)
+                    GridPoint?.Invoke(RightAim.GlobalTransform, WorldPointer);
+            }
+        }
         if (Edge("grab", right && aimTracked && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Grab)) &&
             !modal && _player?.VatsExecuting != true && PointAtPipBoy is null) _player?.XrToggleGrab();
         var reload = right && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Reload);
@@ -198,13 +219,15 @@ internal sealed partial class NativeXrRig : Node3D
         var degrees = smooth ? Preferences!.Current.SmoothDegrees(turn, _configuration.Xr.MovementDeadzone, delta) :
             _snapReady && MathF.Abs(turn) >= _configuration.Xr.SnapTurnActivationThreshold ?
                 MathF.Sign(turn) * _configuration.Xr.SnapTurnDegrees : 0;
-        if (_player is not null && _calibrated && degrees != 0)
+        if ((_player is not null && _calibrated || gridMovement) && degrees != 0)
         {
             var before = Camera.GlobalPosition;
-            _player.RotateY(-Mathf.DegToRad(degrees));
+            var pivot = gridMovement ? (Node3D)Origin : _player!;
+            pivot.RotateY(-Mathf.DegToRad(degrees));
             var correction = before - Camera.GlobalPosition; correction.Y = 0;
             // Rotate the reference space about the HMD, preserving room offset.
-            GlobalPosition += correction;
+            var referenceSpace = gridMovement ? Origin : (Node3D)this;
+            referenceSpace.GlobalPosition += correction;
             MaximumSnapPivotError = MathF.Max(MaximumSnapPivotError, new Vector2(Camera.GlobalPosition.X - before.X, Camera.GlobalPosition.Z - before.Z).Length());
             if (!smooth) { SnapTurns++; _snapReady = false; }
         }

@@ -72,7 +72,13 @@ internal sealed record ClassicIntMovement(
     int SourceTile,
     int DestinationTile,
     int? Speed,
-    int? DestinationElevation = null);
+    int? DestinationElevation = null)
+{
+    // A registration may include a movement between BEGIN and END. Keep its
+    // position relative to the animation list even when a procedure branches.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int PriorAnimationCommands { get; init; }
+}
 
 internal sealed record ClassicIntTraitAssignment(
     int ObjectHandle,
@@ -582,6 +588,7 @@ internal static class ClassicIntProcedureVm
     private const ushort ItemCapsAdjust = 0x8139;
     private const ushort DebugMessage = 0x8154;
     private const ushort DifficultyLevel = 0x812A;
+    private const ushort PartyMemberObject = 0x814B;
     private const ushort CombatDifficulty = 0x814F;
     private const ushort SfallArrayLength = 0x8231;
     private const ushort PushInteger = 0xC001;
@@ -668,7 +675,7 @@ internal static class ClassicIntProcedureVm
         var stack = source.ValueStack.ToList();
         var addressStack = new Stack<int>();
         var bases = new Stack<int>();
-        var calls = new Stack<(int Offset, ClassicIntProcedure Procedure)>();
+        var calls = new Stack<(int Offset, ClassicIntProcedure Procedure, int BaseDepth, int AddressDepth)>();
         var random = source.RandomState;
         var messageEffects = new List<ClassicIntMessageEffect>();
         var soundEffects = new List<string>();
@@ -770,6 +777,37 @@ internal static class ClassicIntProcedureVm
                 case DataToA:
                     addressStack.Push(Pop(stack, program, procedure, offset));
                     break;
+                case SwapReturn:
+                    {
+                        // An explicit return can occur in any branch, before
+                        // the trailing compiler-generated return-zero block.
+                        // We hold return addresses in calls instead of on A.
+                        // Accept only an entire value-return sequence, including
+                        // its matching base, and leave caller data intact.
+                        var unwind = current.Instructions.Where(row => row.Offset >= offset - 2)
+                            .Take(6).ToArray();
+                        var parentBases = calls.Count > 0 ? calls.Peek().BaseDepth : 0;
+                        var parentAddresses = calls.Count > 0 ? calls.Peek().AddressDepth : 0;
+                        if (initializing && calls.Count == 0 ||
+                            !unwind.Select(row => row.Opcode).SequenceEqual(new ushort[]
+                            { DataToA, SwapReturn, PopToBase, PopBase, AToData, Return }) ||
+                            unwind.Where((row, index) => row.Offset != offset - 2 + index * 2).Any() ||
+                            bases.Count != parentBases + 1 || addressStack.Count != parentAddresses + 1 ||
+                            stack.Count < bases.Peek())
+                            throw Failure(program, procedure, offset, "value-return-abi");
+                        if (executed > instructionBudget - 4)
+                            throw Failure(program, procedure, offset, "instruction-budget");
+                        executed += 4;
+                        returnValue = addressStack.Pop();
+                        var start = bases.Pop();
+                        stack.RemoveRange(start, stack.Count - start);
+                        if (calls.Count == 0) return Result();
+                        var caller = calls.Pop();
+                        stack.Add(returnValue);
+                        next = caller.Offset;
+                        current = caller.Procedure;
+                        break;
+                    }
                 case AToData:
                     if (!addressStack.TryPop(out var addressValue))
                         throw Failure(program, procedure, offset,
@@ -1185,7 +1223,9 @@ internal static class ClassicIntProcedureVm
                         traitAssignments[(handle, traitType, trait)] =
                             new ClassicIntTraitAssignment(
                                 handle, traitType, trait, amount);
-                        next = DiscardUnobservedResult(next);
+                        // FO1 emits consecutive trait statements without a result slot.
+                        // FO2 callers must still discard an unimplemented return value.
+                        if (!game.VoidCritterAddTrait) next = DiscardUnobservedResult(next);
                         break;
                     }
                 case GetMonth:
@@ -1256,7 +1296,8 @@ internal static class ClassicIntProcedureVm
                         var handle = Pop(stack, program, procedure, offset);
                         var worldObject = WorldObject(handle);
                         movements.Add(new ClassicIntMovement(
-                            handle, worldObject.Tile, destination, speed));
+                            handle, worldObject.Tile, destination, speed)
+                        { PriorAnimationCommands = animationCommands.Count });
                         // Registering a walk is not a teleport. The live actor
                         // owner publishes each reached hex on its source clock.
                         break;
@@ -1275,6 +1316,16 @@ internal static class ClassicIntProcedureVm
                 case DialogueSystemEnter:
                     dialogueSystemEntered = true;
                     break;
+                case PartyMemberObject:
+                    {
+                        var pid = Pop(stack, program, procedure, offset);
+                        var party = game.PartyMembersByPid ?? throw Failure(program, procedure, offset, "missing-party-roster");
+                        var handle = party.GetValueOrDefault(pid);
+                        if (party.ContainsKey(pid) && (handle <= 0 || (uint)pid >> 24 != 1 || WorldObject(handle).Pid != pid))
+                            throw Failure(program, procedure, offset, "invalid-party-member");
+                        stack.Add(handle);
+                        break;
+                    }
                 case ObjectPid:
                     stack.Add(WorldObject(
                         Pop(stack, program, procedure, offset)).Pid ?? throw Failure(
@@ -1474,7 +1525,7 @@ internal static class ClassicIntProcedureVm
                             returnOffset != next)
                             throw Failure(program, procedure, offset,
                                 "call-return-address");
-                        calls.Push((returnOffset, current));
+                        calls.Push((returnOffset, current, bases.Count, addressStack.Count));
                         current = called;
                         next = called.BodyOffset;
                         break;

@@ -13,14 +13,15 @@ internal sealed record ClassicObjectAnimationSave(string Schema, ClassicObjectAn
 /// <summary>Source scenery event transactions and frame poses, independent of the renderer.</summary>
 internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
 {
-    private const string Schema = "opennv-classic-object-animation/v1";
+    private const string LegacySchema = "opennv-classic-object-animation/v1";
+    private const string Schema = "opennv-classic-object-animation/v2";
     private sealed record Definition(string Art, string Identity, int Frames, int Fps, ClassicIntProgram Program);
     private sealed record Entry(ClassicMapLevel Level, Fallout1NativeMapObject Source, Definition? Definition,
         ClassicObjectAnimationPose Pose, ClassicIntProcedureState? State, ClassicObjectAnimationEvent[] Events,
         bool Entered, int? FailedAction, string? Failure);
     private Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private static string Key(string map, int serial) => map + ":" + serial;
-    private static bool HasOwner(Fallout1NativeMapObject row) => row.Prototype.ObjectType == 2 &&
+    private static bool HasOwner(Fallout1NativeMapObject row) => row.Prototype.ObjectType is 0 or 2 &&
         !ClassicDoorWorld.IsDoor(row) && row.ScriptId != uint.MaxValue;
     private IEnumerable<Entry> Current => _entries.Values.Where(row => row.Level.Path == player.MapPath);
     internal IReadOnlyList<string> Failures => Current.Where(row => row.Failure is not null).Select(row => row.Failure!).ToArray();
@@ -227,7 +228,7 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
 
     internal void Restore(ClassicObjectAnimationSave save)
     {
-        if (save.Schema != Schema || save.Entries is null) throw new InvalidDataException("Unsupported scenery animation save.");
+        if (save.Schema is not (LegacySchema or Schema) || save.Entries is null) throw new InvalidDataException("Unsupported scenery animation save.");
         var restored = new Dictionary<string, Entry>(StringComparer.Ordinal);
         foreach (var saved in save.Entries)
         {
@@ -258,6 +259,17 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                     Failure = saved.Failure
                 }))
                 throw new InvalidDataException("Saved scenery animation/event prefix is invalid or its owned source changed.");
+        }
+        if (save.Schema == LegacySchema)
+        {
+            // Old saves never ran item script events. Preserve that missing
+            // prefix explicitly instead of replaying startup during Continue.
+            foreach (var item in player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 0 && HasOwner(row)))
+            {
+                var entry = Discover(player.Level, item);
+                restored.Add(Key(player.MapPath, item.Serial), entry with
+                { Failure = entry.Failure ?? "Saved item has no source script event history." });
+            }
         }
         var expected = player.Level.Objects.TopLevelObjects.Where(HasOwner).Select(row => Key(player.MapPath, row.Serial)).ToHashSet();
         if (!expected.SetEquals(restored.Where(row => row.Value.Level.Path == player.MapPath).Select(row => row.Key)))

@@ -30,28 +30,45 @@ internal sealed partial class ClassicWorldBrowser : Node
     private Control _panel = null!;
     private Button _resume = null!, _save = null!;
     private bool _menuOpen;
+    private bool _firstPerson;
     internal ClassicPlayerController? PlayerController { get; private set; }
     private NativeXrRig? _xr;
-    private bool _xrTrigger;
-    private bool _xrTurnReady = true;
     private Vector3 _xrEntry;
 
+    private bool _desktopSmoothing;
     internal void Configure(IFalloutClassicOwnedSource source, string savePath, string? appearanceRoot, string campaign = "fallout-1",
-        string? fallout3WorldRoot = null, NativeXrRig? xr = null)
+        string? fallout3WorldRoot = null, NativeXrRig? xr = null, bool firstPerson = false)
     {
+        if (xr is null && DisplayServer.GetName() != "headless" &&
+            GetViewport().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Disabled)
+        {
+            _desktopSmoothing = true;
+            GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;
+        }
+        _firstPerson = firstPerson;
         _xr = xr;
         if (_xr is not null)
         {
             _xr.PreserveCanvasParents = true;
             _xr.Modal = () => _menuOpen || _error.Visible || GetTree().Paused;
             _xr.GameplayCanvasVisible = () => PlayerController is not null;
+            _xr.GridLocomotionActive = () => PlayerController is not null && !_menuOpen && !_error.Visible && !GetTree().Paused;
             _xr.MenuRequested = () => SetMenuOpen(!_menuOpen);
+            _xr.GridPoint = (aim, attack) => PlayerController?.Point(aim.Origin, -aim.Basis.Z, attack);
+            _xr.GridCommand = key => PlayerController?.Command(key);
         }
         _campaign = campaign; _source = new ClassicMapCatalog(source, campaign);
+        var policy = campaign switch
+        {
+            "fallout-1" => "res://config/classic-retail-random-fo1-v1.json",
+            "fallout-2" => "res://config/classic-retail-random-fo2-1.02-v1.json",
+            _ => throw new NotSupportedException("No classic campaign random policy for " + campaign)
+        };
+        using var contract = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString(policy));
+        _initializationContract = ClassicRetailRandomContract.Parse(contract.RootElement);
+        _initializationContract.RequireCampaign(campaign);
         if (campaign == "fallout-2")
         {
-            using var contract = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-retail-random-fo2-1.02-v1.json"));
-            _initializationContract = ClassicRetailRandomContract.Parse(contract.RootElement);
             using var modes = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-attack-modes-fo2-1.02-v1.json"));
             _combatModes = ClassicAttackModeCatalog.Parse(modes.RootElement);
             using var skill = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-skill-fo2-1.02-v1.json"));
@@ -127,8 +144,8 @@ internal sealed partial class ClassicWorldBrowser : Node
             PlayerController!.Player.Save(_savePath);
             _world!.RemoveChild(PlayerController); PlayerController.Free(); PlayerController = null;
             if (_sounds is not null) { RemoveChild(_sounds); _sounds.Free(); _sounds = null; }
-            _menuOpen = false;
-            Select(_selectedMap, _elevation.GetSelectedId()); RefreshActions();
+            Select(_selectedMap, _elevation.GetSelectedId());
+            SetMenuOpen(_xr is not null);
         });
         _map.ItemSelected += index => Select(_maps[(int)index]);
         _elevation.ItemSelected += index => Select(_selectedMap, _elevation.GetItemId((int)index));
@@ -136,7 +153,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (File.Exists(savePath + ".character.json"))
             Try(() => _choice = ClassicCharacterDraft.Read(savePath + ".character.json", _campaign, source.ProfileId,
                 ClassicPremadeReader.Load(_campaign, path => _source.Read(path, out _))));
-        RefreshActions();
+        SetMenuOpen(_xr is not null);
         if (DisplayServer.GetName() != "headless" && File.Exists(_savePath))
             Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatModes: _combatModes, combatContracts: _combatContracts)));
     }
@@ -168,7 +185,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_selectedMap != player.MapPath || _world!.GetMeta("source_elevation").AsInt32() != player.Elevation)
             throw new InvalidOperationException("Player map or elevation could not be presented.");
         var controller = new ClassicPlayerController(); _world!.AddChild(controller);
-        try { controller.Configure(_source, _world, player, _savePath, _appearanceRoot); }
+        try { controller.Configure(_source, _world, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null); }
         catch { _world.RemoveChild(controller); controller.Free(); throw; }
         PlayerController = controller; BindSounds(player.Sounds); SetMenuOpen(false);
         controller.ExitRequested += exit => Callable.From(() => Try(() => Transition(exit))).CallDeferred();
@@ -222,7 +239,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         {
             player.ChangeLevel(exit.MapPath, exit.Elevation, exit.Tile, exit.Rotation);
             controller = new ClassicPlayerController(); next.AddChild(controller);
-            controller.Configure(_source, next, player, _savePath, _appearanceRoot);
+            _firstPerson = _world?.Camera.FirstPerson ?? _firstPerson;
+            controller.Configure(_source, next, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null);
             controller.ExitRequested += destination => Callable.From(() => Try(() => Transition(destination))).CallDeferred();
             controller.MenuRequested += () => SetMenuOpen(true);
             player.Save(_savePath);
@@ -245,7 +263,13 @@ internal sealed partial class ClassicWorldBrowser : Node
 
     public override void _ExitTree()
     {
-        if (_xr is not null && IsInstanceValid(_xr)) { _xr.Modal = null; _xr.MenuRequested = null; _xr.GameplayCanvasVisible = null; }
+        if (_xr is not null && IsInstanceValid(_xr))
+        {
+            _xr.Modal = null; _xr.MenuRequested = null; _xr.GameplayCanvasVisible = null;
+            _xr.GridLocomotionActive = null; _xr.GridPoint = null; _xr.GridCommand = null;
+        }
+        if (_desktopSmoothing && GetViewport().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Smaa)
+            GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
         _worldAssets?.Dispose(); _authoredScenery?.Dispose(); _source?.Dispose();
     }
 
@@ -253,33 +277,16 @@ internal sealed partial class ClassicWorldBrowser : Node
     {
         if (_xr is null || _world is null) return;
         _xr.Position = PlayerController?.PlayerPosition ?? _xrEntry;
-        _xr.Camera.CullMask = _world.Camera.CullMask;
+        _xr.Camera.CullMask = _world.EyeMask;
         _xr.Camera.MakeCurrent();
-        var tracked = _xr.RightAim.GetHasTrackingData() && _xr.RightGrip.GetHasTrackingData();
-        var pressed = tracked && _xr.RightGrip.GetFloat(NativeXrActions.Fire) >= 0.6f;
-        if (!_menuOpen && !_error.Visible && !_xr.CanvasPointerActive && PlayerController is { } controller && pressed && !_xrTrigger)
+        var movement = _xr.Movement;
+        if (_xr.GridLocomotionActive?.Invoke() == true && PlayerController is { } active &&
+            !active.Player.Moving && movement != Vector2.Zero)
         {
-            var origin = _xr.RightAim.GlobalPosition;
-            var direction = -_xr.RightAim.GlobalBasis.Z;
-            if (direction.Y < -0.00001f)
-            {
-                var tile = Fo1HexMath.NearestTile(origin + direction * (-origin.Y / direction.Y));
-                if (controller.Player.Walkable.Contains(tile))
-                {
-                    try { controller.Player.RequestMove(tile); }
-                    catch (InvalidOperationException error) { controller.Hud.Message(error.Message); }
-                }
-            }
-        }
-        _xrTrigger = pressed;
-        var turn = tracked ? _xr.RightGrip.GetVector2(NativeXrActions.Turn).X : 0;
-        if (Math.Abs(turn) < 0.2f) _xrTurnReady = true;
-        if (!_menuOpen && _xrTurnReady && Math.Abs(turn) >= 0.7f)
-        {
-            var before = _xr.Camera.GlobalPosition;
-            _xr.Origin.RotateY(-Math.Sign(turn) * Mathf.Pi / 6);
-            var correction = before - _xr.Camera.GlobalPosition; correction.Y = 0;
-            _xr.Origin.GlobalPosition += correction; _xrTurnReady = false;
+            var back = _xr.Camera.GlobalBasis.Z;
+            if (back.X * back.X + back.Z * back.Z < 0.001f) return;
+            try { active.WalkRelative(new(movement.X, 0, -movement.Y), Mathf.Atan2(back.X, back.Z)); }
+            catch (InvalidOperationException error) { active.Hud.Message(error.Message); }
         }
     }
 
@@ -299,9 +306,9 @@ internal sealed partial class ClassicWorldBrowser : Node
             _world = next;
             if (_xr is not null)
             {
-                _xrEntry = Fo1HexMath.Center(map.EnteringTile);
+                _xrEntry = next.Relief.Foot(Fo1HexMath.Center(map.EnteringTile));
                 _xr.Position = _xrEntry;
-                _xr.Camera.CullMask = next.Camera.CullMask;
+                _xr.Camera.CullMask = next.EyeMask;
                 _xr.Camera.MakeCurrent();
                 GD.Print($"OPENNV_CLASSIC_XR_READY campaign={_campaign} map={path} sourceTile={map.EnteringTile} mode=world-preview");
             }

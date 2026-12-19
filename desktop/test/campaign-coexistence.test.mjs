@@ -31,14 +31,12 @@ test("the shipped manifest retains every campaign and launches all four standalo
   assert.equal(merged.campaigns.find(({ id }) => id === "ttw").ready, false);
 });
 
-test("classic previews retain incomplete campaign status and block unsupported FPS/VR", () => {
+test("classic previews retain incomplete campaign status across views", () => {
   const merged = mergeRuntimeState(createOfflineState(), shippedManifest, profiles);
   for (const id of ["fallout1", "fallout2"]) {
     const campaign = merged.campaigns.find((entry) => entry.id === id);
     assert.equal(campaign.previewOnly, true);
-    assert.deepEqual(campaign.presentations, ["hex-tactical"]);
-    assert.equal(campaign.presentationStatus["first-person"].launchable, false);
-    assert.equal(campaign.presentationStatus.openxr.launchable, false);
+    assert.deepEqual(campaign.presentations, ["hex-tactical", "first-person", "openxr"]);
     assert.match(campaign.readiness, /remain incomplete/);
   }
 });
@@ -92,8 +90,16 @@ test("switching campaigns and requested views retains each game's source and sav
   const hex = createRuntimeArguments(validateLaunchRequest({ campaign: "fallout1", presentation: "hex-tactical" }), profiles);
   const fps = createRuntimeArguments(validateLaunchRequest({ campaign: "fallout1", presentation: "first-person" }), profiles);
   assert.equal(hex[hex.indexOf("--save-path") + 1], fps[fps.indexOf("--save-path") + 1]);
-  // Request construction preserves identity; installed availability still blocks FPS.
-  assert.equal(resolveRuntimeCampaign(shippedManifest, CAMPAIGNS[0]).presentations["first-person"].launchable, false);
+  for (const campaign of ["fallout1", "fallout2", "fallout3", "newvegas"]) {
+    const saves = new Set();
+    for (const presentation of ["hex-tactical", "first-person", "openxr"]) {
+      const args = createRuntimeArguments(validateLaunchRequest({ campaign, presentation }), profiles);
+      assert.equal(args[args.indexOf("--presentation") + 1], presentation);
+      assert.equal(args[args.indexOf("--xr-mode") + 1], presentation === "openxr" ? "on" : "off");
+      saves.add(args[args.indexOf("--save-path") + 1]);
+    }
+    assert.equal(saves.size, 1);
+  }
 });
 
 // Opt-in owned-data checks exercise the exact arguments emitted by the launcher.
@@ -126,7 +132,7 @@ for (const [id, profileKey, environmentKey, marker] of [
       const args = createRuntimeArguments(validateLaunchRequest({ campaign: id }), {
         [profileKey]: { ready: true, dataRoot: installRoot, savePath }
       });
-      const result = spawnSync(godot, ["--headless", "--path", runtimeRoot, ...args,
+      const result = spawnSync(godot, ["--headless", "--log-file", path.join(temporary, "godot.log"), "--path", runtimeRoot, ...args,
         "--settings-path", path.join(temporary, "settings.json")], {
         encoding: "utf8", timeout: 45000, windowsHide: true
       });

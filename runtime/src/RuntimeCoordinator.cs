@@ -180,8 +180,7 @@ public partial class RuntimeCoordinator : Node3D
                 return;
 
             throw new ArgumentException(
-                "OpenNV requires a live --data-root and --campaign. " +
-                "OpenNV requires a live --data-root and --campaign.");
+                "Use --launcher or select a live --data-root, --campaign and --save-path.");
         }
         catch (Exception exception)
         {
@@ -1075,6 +1074,14 @@ public partial class RuntimeCoordinator : Node3D
     private static Dictionary<string, string> ParseOptions(string[] arguments)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Opening the installed executable from Explorer has no user arguments.
+        // Explicit command lines still go through the normal preflight checks.
+        if (arguments.Length == 0)
+        {
+            result.Add("launcher", "true");
+            if (OperatingSystem.IsWindows())
+                result.Add("profile-root", ProjectSettings.GlobalizePath("user://vanilla"));
+        }
         for (var index = 0; index < arguments.Length; index++)
         {
             var argument = arguments[index];

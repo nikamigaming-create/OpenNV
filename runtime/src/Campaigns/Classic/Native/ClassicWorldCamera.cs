@@ -12,7 +12,36 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     internal float FramePadding = 1.15f;
     internal float SubjectHeight = 1.875f;
     internal DirectionalLight3D? ShadowLight;
-    private float _yaw;
+    private float _yaw = Mathf.Pi / 7;
+    internal bool FirstPerson { get; private set; }
+
+    internal void EnterFirstPerson(Vector3 feet, Vector3 facing)
+    {
+        StopShot();
+        FirstPerson = true;
+        Fov = 70;
+        Pitch = 0;
+        _yaw = Mathf.Atan2(-facing.X, -facing.Z);
+        FollowPlayer(feet);
+    }
+
+    internal void EnterTactical(ClassicBlockoutPolicy settings)
+    {
+        StopShot();
+        FirstPerson = false;
+        Fov = settings.CameraFieldOfView;
+        Distance = settings.CameraDistance;
+        Pitch = settings.CameraPitch;
+        _yaw = Mathf.Pi / 7;
+        UpdateCamera();
+    }
+
+    internal void FollowPlayer(Vector3 feet)
+    {
+        Position = feet + Vector3.Up * (SubjectHeight * 0.9f);
+        Rotation = new(Pitch, _yaw, 0);
+        Focus = Position - Basis.Z;
+    }
     private (Vector3 Focus, float Distance, float Pitch, float Yaw, float SubjectHeight)? _savedView;
     private double _shotSeconds = -1;
     internal void SaveView() { _savedView = (Focus, Distance, Pitch, _yaw, SubjectHeight); _shotSeconds = -1; }
@@ -37,6 +66,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     public override void _Process(double delta)
     {
+        if (FirstPerson) return;
         if (_shotSeconds >= 0 && _savedView is { } view)
         {
             _shotSeconds = Math.Min(22, _shotSeconds + delta);
@@ -65,6 +95,16 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     {
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G }) ToggleGrid?.Invoke();
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }) ToggleRoofs?.Invoke();
+        if (FirstPerson)
+        {
+            if (input is InputEventMouseMotion look && (look.ButtonMask & MouseButtonMask.Right) != 0)
+            {
+                _yaw -= look.Relative.X * 0.005f;
+                Pitch = Math.Clamp(Pitch - look.Relative.Y * 0.004f, -1.5f, 1.5f);
+                Rotation = new(Pitch, _yaw, 0);
+            }
+            return;
+        }
         if (input is InputEventMouseButton { Pressed: true } button)
         {
             if (button.ButtonIndex == MouseButton.WheelUp) Distance = Math.Clamp(Distance * 0.86f, MinimumDistance, MaximumDistance);

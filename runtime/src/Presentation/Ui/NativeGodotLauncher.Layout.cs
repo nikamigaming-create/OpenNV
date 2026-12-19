@@ -321,6 +321,11 @@ internal sealed partial class NativeGodotLauncher
             }).CallDeferred();
         };
         summary.AddChild(_quickSetup);
+        _mo2 = ActionButton("Connect MO2", 32);
+        _mo2.Name = "TogglePortableProfile";
+        _mo2.AddThemeFontSizeOverride("font_size", 12);
+        _mo2.Pressed += TogglePortableProfile;
+        summary.AddChild(_mo2);
         var loadOrder = ActionButton("Mod order · Automatic", 32);
         loadOrder.Name = "OpenModLoadOrder";
         loadOrder.AddThemeFontSizeOverride("font_size", 12);

@@ -17,7 +17,7 @@ internal sealed partial class ClassicWorldPreview
         }
         var path = Fallout1NativePrototypeReader.ResolveArt(player.Catalog, placed.Fid);
         var decoded = art.Frame(path, placed.Rotation, placed.Frame);
-        return _authored?.Prop(path, decoded.Texture, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation)
+        return _authored?.Prop(path, art, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation)
             ?? _assets?.Prop(path, decoded.Frame, Policy.PixelsPerMeter, placed.Rotation, placed.Pid, player.Choice.Campaign);
     }
 

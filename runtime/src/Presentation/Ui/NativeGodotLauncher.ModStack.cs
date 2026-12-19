@@ -24,13 +24,24 @@ internal sealed partial class NativeGodotLauncher
     private void RefreshStackLaunch(NativeGodotLauncherCampaign campaign)
     {
         var enabled = _profiles.EnabledMods(campaign.Id);
+        var portable = _profiles.TryGet(campaign.Id, out var stored) ? stored.Mo2Profile : null;
+        _mo2.Visible = campaign.Id is "newvegas" or "fallout3";
+        _mo2.Disabled = _launching || stored is null || enabled.Count > 0;
+        _mo2.Text = portable is null ? "Connect MO2" : "Disconnect MO2";
+        _mo2.TooltipText = portable ?? (enabled.Count > 0 ? "Disable individual mods first."
+            : "Choose a portable Mod Organizer profile. Uses its plugin order and a separate save folder.");
         if (FindChild("OpenModLoadOrder", true, false) is Button loadOrder)
         {
             loadOrder.Text = _profiles.AutomaticModOrder("newvegas") ? "Mod order · Automatic" : "Mod order · Custom";
-            loadOrder.Visible = campaign.Id == "newvegas";
+            loadOrder.Visible = campaign.Id == "newvegas" && portable is null;
         }
         _launchGameTitle.Text = LibraryTitle(campaign) + (enabled.Count == 0 ? "" : $"  ·  {enabled.Count} mods enabled");
         var setupReady = TryGetValidatedProfile(campaign.Id, out var profile, out var message);
+        if (setupReady && portable is not null)
+        {
+            try { _ = FalloutMo2Profile.Read(portable); }
+            catch (Exception error) { setupReady = false; message = error.Message; }
+        }
         if (setupReady && enabled.Count != 0)
         {
             try { _ = _profiles.ModStack(campaign.Id)!.Resolve(profile!.InstallRoot); }
@@ -42,7 +53,7 @@ internal sealed partial class NativeGodotLauncher
         _stackStatus.Text = !setupReady ? message
             : !campaign.Launchable || route?.Launchable != true ? route?.Status ?? campaign.Status
             : _selectedPresentation == "openxr" && !XrAvailable ? "Start OpenNV VR with your headset runtime active to use this mode."
-            : string.Empty;
+            : portable is not null ? $"MO2 · {Path.GetFileName(portable)} · Native plugins disabled" : string.Empty;
         _stackStatus.Visible = _stackStatus.Text.Length != 0;
         _launch.Disabled = !launchable || _launching;
         _launch.Text = _launching ? "Opening…" : !setupReady ? "Finish setup" : !launchable

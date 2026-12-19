@@ -19,12 +19,12 @@
       "detail": "Register the owned Fallout installation. The installed runtime declares which views and gameplay features are currently available.",
       "jam": false,
       "ttw": false,
-      "openXr": false,
+      "openXr": true,
       "assetRequirement": "Licensed Fallout data",
       "desktopRenderingMethod": "forward_plus",
       "defaultPresentation": "hex-tactical",
-      "presentations": ["hex-tactical", "first-person"],
-      "pendingPresentations": ["openxr"]
+      "presentations": ["hex-tactical", "first-person", "openxr"],
+      "pendingPresentations": []
     },
     {
       "id": "fallout2",
@@ -37,12 +37,12 @@
       "detail": "Register the owned Fallout 2 installation. Original and custom characters, source hex movement and inventory can be saved; campaign scripts and combat remain incomplete.",
       "jam": false,
       "ttw": false,
-      "openXr": false,
+      "openXr": true,
       "assetRequirement": "Licensed Fallout 2 data",
       "desktopRenderingMethod": "forward_plus",
       "defaultPresentation": "hex-tactical",
-      "presentations": ["hex-tactical"],
-      "pendingPresentations": ["first-person", "openxr"]
+      "presentations": ["hex-tactical", "first-person", "openxr"],
+      "pendingPresentations": []
     },
     {
       "id": "newvegas",
@@ -58,8 +58,8 @@
       "openXr": true,
       "assetRequirement": "Licensed New Vegas data",
       "defaultPresentation": "first-person",
-      "presentations": ["first-person", "openxr"],
-      "pendingPresentations": ["hex-tactical"]
+      "presentations": ["first-person", "openxr", "hex-tactical"],
+      "pendingPresentations": []
     },
     {
       "id": "fallout3",
@@ -69,14 +69,14 @@
       "launcherSummary": "FPS · Hex · VR",
       "launcherDetail": "Owned menu and CG00 through stage 62 · FPS world pending",
       "character": "A separate Capital Wasteland character",
-      "detail": "The owned frontend reaches persistent stage 62. FPS, Hex, and VR stay disabled until Vault 101 world progression exists.",
+      "detail": "The owned opening supports experimental views. Vault 101 progression remains incomplete.",
       "jam": false,
       "ttw": false,
-      "openXr": false,
+      "openXr": true,
       "assetRequirement": "Licensed Fallout 3 data",
       "defaultPresentation": "first-person",
-      "presentations": ["first-person"],
-      "pendingPresentations": ["hex-tactical", "openxr"]
+      "presentations": ["first-person", "hex-tactical", "openxr"],
+      "pendingPresentations": []
     },
     {
       "id": "ttw",

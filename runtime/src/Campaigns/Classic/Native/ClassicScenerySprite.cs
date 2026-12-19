@@ -13,8 +13,26 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     private double _clock;
     private ClassicObjectAnimation? _owner;
     private int _serial;
+    private int? _lidDestination;
+    private int _lidRest;
+    private ProcessModeEnum _previousMode;
     private bool _autonomous;
+    private ShaderMaterial? _overlay;
+    private ClassicInteriorAssembly? _assembly;
 
+    internal void BindAssembly(ClassicInteriorAssembly assembly) => _assembly = assembly;
+    private (ImageTexture Texture, Vector2 Offset)[]? _overlayFrames;
+
+    internal void BindAnimatedOverlay(Node3D model)
+    {
+        var bounds = ClassicSceneryPlacement.Bounds(model);
+        var socket = bounds.GetCenter();
+        socket.Y = bounds.End.Y;
+        _overlayFrames = _art!.AnimatedOverlay(_path, _rotation);
+        var local = model.Transform.AffineInverse() * socket;
+        model.SetMeta("fire_socket", local);
+        _overlay = ClassicFlame.Attach(model, local, Math.Min(1.45f, bounds.Size.X * .83f), _serial, _overlayFrames[_frame].Texture);
+    }
 
     internal void Configure(ClassicArtCache art, string path, Fallout1NativeMapObject placed)
     {
@@ -28,6 +46,31 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         if (frame.StoredFps == 0 || frame.FramesPerDirection <= 1) return;
         _art = art; _path = path; _rotation = placed.Rotation; _frame = placed.Frame;
         _fps = frame.StoredFps; _count = frame.FramesPerDirection; _autonomous = true;
+    }
+
+    internal bool ShowContainer(bool open)
+    {
+        if (_owner is not null || _autonomous || _art is null || _assembly is null) return false;
+        var source = _art.Frame(_path, _rotation, _frame).Frame;
+        if (source.FramesPerDirection <= 1) return false;
+        // The inventory screen owns this temporary, reversible pose. The
+        // locked/scripted checks run before it opens. The scene pauses under
+        // the modal, so only this unscripted lid takes the screen's clock.
+        if (open && _lidDestination is null)
+        {
+            _lidRest = _frame;
+            _previousMode = ProcessMode;
+            ProcessMode = ProcessModeEnum.Always;
+        }
+        _clock = 0;
+        _fps = source.StoredFps == 0 ? (ushort)10 : source.StoredFps;
+        _lidDestination = open ? source.FramesPerDirection - 1 : _lidRest;
+        if (!open && _frame == _lidRest)
+        {
+            _lidDestination = null;
+            ProcessMode = _previousMode;
+        }
+        return true;
     }
 
     internal void BindOwner(ClassicObjectAnimation owner)
@@ -44,6 +87,11 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         var image = _art.Frame(_path, _rotation, _frame); Texture = image.Texture;
         Offset = new(image.Frame.DirectionX + image.Frame.FrameX,
             image.Frame.Height / 2f - image.Frame.DirectionY - image.Frame.FrameY);
+        _assembly?.Pose(_frame, image.Frame.FramesPerDirection);
+        if (_overlay is not null)
+        {
+            _overlay.SetShaderParameter("source_frame", _overlayFrames![_frame].Texture);
+        }
     }
 
     public override void _Process(double delta)
@@ -55,13 +103,26 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
             if (frame != _frame) Publish(frame);
             return;
         }
+        if (_lidDestination is { } target)
+        {
+            if (target == _frame) return;
+            _clock += delta;
+            while (_clock >= 1.0 / _fps && _frame != target)
+            {
+                _clock -= 1.0 / _fps;
+                Publish(_frame + Math.Sign(target - _frame));
+            }
+            if (_frame == _lidRest && target == _lidRest)
+            {
+                _lidDestination = null;
+                ProcessMode = _previousMode;
+            }
+            return;
+        }
         if (!_autonomous) return;
         _clock += delta;
         if (_clock < 1.0 / _fps) return;
         var steps = (int)(_clock * _fps); _clock -= steps / (double)_fps;
-        _frame = (_frame + steps) % _count;
-        var image = _art.Frame(_path, _rotation, _frame); Texture = image.Texture;
-        Offset = new(image.Frame.DirectionX + image.Frame.FrameX,
-            image.Frame.Height / 2f - image.Frame.DirectionY - image.Frame.FrameY);
+        Publish((_frame + steps) % _count);
     }
 }

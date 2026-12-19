@@ -64,7 +64,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         if (_art is null || _world.Camera is null) return;
         var action = _combat?.ActorActionPose(_placed.Serial);
         var walk = _motion?.Pose(_placed.Serial);
-        var walking = walk is { Remaining.Length: > 0 } && action is null;
+        var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
         if (!walking && _wasWalking) { _frame = 0; _clock = 0; }
         _wasWalking = walking;
         var currentTile = walk?.Tile ?? _placed.Tile;
@@ -75,11 +75,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         if (_analog is not null) _analog.Position = _analogPosition + displacement;
         var path = action?.Path ?? (walking ? walk!.Path : _path);
         var frame = action?.Frame ?? (walking ? walk!.Frame : _frame);
-        if (_combat is not null) Layers = action is null && (!walking || _body is not null) ? _restLayers : ClassicWorldPreview.ModelLayer | ClassicWorldPreview.SpriteLayer;
         if (_body is not null) _body.Visible = action is null;
-        // A donor idle is not a walk. Keep actual source walk art visible until
-        // a matching skinned walk has its own admitted binding.
-        if (_creature is not null) _creature.Visible = action is null && !walking;
         if (_idle && action is null && !walking)
         {
             _clock += delta;
@@ -93,7 +89,15 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             _idle ? (_frame + _clock * _fps) / _frames : (_frames <= 1 ? 0 : (double)_frame / (_frames - 1));
         _body?.Publish(walking, phase, facing);
         _creature?.Face(facing);
-        _creature?.PublishPhase(phase);
+        if (_creature is not null)
+            _creature.Visible = _creature.PublishPhase(action?.Animation ?? (walking ? 1 : null), action?.Phase ?? phase);
+        if (_combat is not null)
+        {
+            // No guessed role for absent clips. Keep the real source frame
+            // visible in the model view until a corresponding motion exists.
+            var fallback = (walking || action is not null) && _creature?.Visible != true && _body?.Visible != true;
+            Layers = fallback ? ClassicWorldPreview.ModelLayer | ClassicWorldPreview.SpriteLayer : _restLayers;
+        }
         var camera = _world.Camera;
         var projected = camera.UnprojectPosition(GlobalPosition + facing) - camera.UnprojectPosition(GlobalPosition);
         Vector2[] directions = [new(16, -12), new(32, 0), new(16, 12), new(-16, 12), new(-32, 0), new(-16, -12)];

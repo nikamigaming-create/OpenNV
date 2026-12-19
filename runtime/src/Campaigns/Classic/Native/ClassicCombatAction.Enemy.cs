@@ -11,8 +11,7 @@ internal static class ClassicEnemyAttack
         ClassicCombatAction.RequirePlayerTraits(player);
         if (player.Inventory.Held is not null || player.Inventory.Worn is not null)
             throw new NotSupportedException("Enemy attack needs the player's held/armor/trait combat owner.");
-        if (player.Initialization?.Map != player.MapPath || player.Initialization.Light != 100)
-            throw new NotSupportedException("Enemy attack requires the source tile-light owner outside full ambient light.");
+        // The player-only target brightness adjustment does not apply to NPC rolls.
         var clock = player.Doors.CurrentGameTime ?? throw new NotSupportedException("Enemy attack has no campaign clock.");
         if (clock / contracts.Critical.TicksPerDay >= contracts.Critical.CriticalUpgradeEnabledAfterDays)
             throw new NotSupportedException("Enemy critical/status execution is unsupported.");

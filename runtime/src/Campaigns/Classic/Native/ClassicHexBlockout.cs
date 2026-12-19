@@ -37,6 +37,19 @@ internal static class ClassicHexBlockout
             adjacency[a].Add(b); adjacency[b].Add(a);
             if (count == 1) { boundary[a].Add(b); boundary[b].Add(a); }
         }
+        // Accumulate actual outward face normals. The mean of neighboring
+        // hex corners points the wrong way in a concave joint.
+        var facings = new Vector2[keys.Length];
+        foreach (var tile in walls.Keys)
+            for (var index = 0; index < 6; index++)
+            {
+                var a = Corner(tile, index); var b = Corner(tile, (index + 1) % 6);
+                if (edgeCounts[Edge(a, b)] != 1) continue;
+                var edge = original[lookup[b]] - original[lookup[a]];
+                var face = new Vector2(edge.Y, -edge.X).Normalized();
+                facings[lookup[a]] += face;
+                facings[lookup[b]] += face;
+            }
         var heights = keys.Select(key => points[key]).ToArray();
         if (shape is not null)
             for (var pass = 0; pass < shape.SmoothPasses; pass++)
@@ -62,16 +75,22 @@ internal static class ClassicHexBlockout
         for (var index = 0; index < keys.Length; index++)
         {
             var position = original[index];
-            var inward = adjacency[index].Count == 0 ? Vector2.Zero :
-                adjacency[index].Aggregate(Vector2.Zero, (sum, neighbor) => sum + original[neighbor]) / adjacency[index].Count - position;
-            var outward = boundary[index].Count == 2 ? -inward.Normalized() : Vector2.Zero;
+            var outward = facings[index].Normalized();
+            var vein = MathF.Sin(2.7f * position.X - 1.6f * position.Y);
             for (var level = 0; level < levels; level++)
             {
                 var fraction = level / (float)(levels - 1);
                 var planar = position.Lerp(smooth[index], Math.Min(1, fraction * 4));
                 var noise = shape is null ? 0 : MathF.Sin((position.X + position.Y * 0.73f) / shape.NoiseWavelength * Mathf.Tau);
-                if (shape is not null) planar += outward * MathF.Sin(fraction * Mathf.Pi) * shape.BulgeMeters * (0.65f + 0.35f * noise);
-                var height = heights[index] + (shape?.HeightNoiseMeters ?? 0) * noise;
+                if (shape is not null)
+                {
+                    var crease = MathF.Sin(fraction * 18f + vein + 0.5f * noise);
+                    var band = MathF.Cos(fraction * 31f + noise - vein);
+                    var foot = Mathf.Pow(1 - fraction, 6);
+                    var ledge = Mathf.Pow(fraction, 5);
+                    planar += outward * shape.BulgeMeters * (foot + .65f * ledge + .35f * noise + .46f * crease + .22f * band);
+                }
+                var height = heights[index] + (shape?.HeightNoiseMeters ?? 0) * (.69f * noise + .31f * vein);
                 vertices[index * levels + level] = new(planar.X, Mathf.Lerp(-0.08f, height, fraction), planar.Y);
             }
         }
@@ -115,7 +134,45 @@ internal static class ClassicHexBlockout
         return result;
     }
 
-    internal static MeshInstance3D Floor(IEnumerable<int> tiles, Material material)
+    // The inward-facing canopy follows the existing cave occupancy and rock
+    // heights. It supplies no collision, roof flags or authored light sources.
+    internal static MeshInstance3D CaveCeiling(IEnumerable<int> tiles, IReadOnlyDictionary<int, float> walls,
+        Material material, float clearance, float height)
+    {
+        var distance = new int[Fo1HexMath.Width * Fo1HexMath.Height];
+        Array.Fill(distance, 6);
+        var pending = new Queue<int>();
+        foreach (var tile in walls.Keys)
+        {
+            pending.Enqueue(tile);
+            distance[tile] = 0;
+        }
+        while (pending.TryDequeue(out var tile))
+            for (var side = 0; side < 6; side++)
+            {
+                var next = Fo1HexMath.TileInDirection(tile, side);
+                if (next < 0 || distance[next] <= distance[tile] + 1) continue;
+                distance[next] = distance[tile] + 1;
+                pending.Enqueue(next);
+            }
+        using var rock = new FastNoiseLite { Frequency = 0.38f };
+        float Elevation(Vector3 point)
+        {
+            var index = Fo1HexMath.NearestTile(point);
+            var span = index < 0 ? 0 : distance[index];
+            var rise = Mathf.SmoothStep(0, 5, span);
+            var roughness = rock.GetNoise2D(point.X, point.Z);
+            return clearance - 0.16f + (height - clearance + 0.8f) * rise + roughness * (0.16f + 0.54f * rise);
+        }
+        var roof = HorizontalSurface(tiles.Concat(walls.Keys).Distinct(), material, Elevation);
+        roof.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        roof.SetMeta("source_cave_walls", walls.Count);
+        return roof;
+    }
+
+    internal static MeshInstance3D Floor(IEnumerable<int> tiles, Material material) => HorizontalSurface(tiles, material, null);
+
+    private static MeshInstance3D HorizontalSurface(IEnumerable<int> tiles, Material material, Func<Vector3, float>? ceiling)
     {
         var vertices = new List<Vector3>(); var indices = new List<int>();
         var corners = new Dictionary<Vector2I, int>();
@@ -133,11 +190,35 @@ internal static class ClassicHexBlockout
             }
             for (var side = 0; side < 6; side++) { indices.Add(center); indices.Add(ring[side]); indices.Add(ring[(side + 1) % 6]); }
         }
+        var normals = new Vector3[vertices.Count];
+        if (ceiling is null) Array.Fill(normals, Vector3.Up);
+        else
+        {
+            for (var index = 0; index < vertices.Count; index++)
+            {
+                var point = vertices[index];
+                point.Y = ceiling(point);
+                vertices[index] = point;
+            }
+            for (var at = 0; at < indices.Count; at += 3)
+            {
+                var a = indices[at];
+                var b = indices[at + 1];
+                var c = indices[at + 2];
+                var normal = (vertices[b] - vertices[a]).Cross(vertices[c] - vertices[a]);
+                normals[a] += normal;
+                normals[b] += normal;
+                normals[c] += normal;
+                indices[at + 1] = c;
+                indices[at + 2] = b;
+            }
+            for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
+        }
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, vertices.Count).ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh(); if (indices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return new MeshInstance3D { Name = "ClassicContinuousGround", Mesh = mesh, MaterialOverride = material };
+        return new MeshInstance3D { Name = ceiling is null ? "ClassicContinuousGround" : "ClassicCaveCeiling", Mesh = mesh, MaterialOverride = material };
     }
 
     internal static ArrayMesh FloorPatch(Material material)
@@ -170,7 +251,7 @@ internal static class ClassicHexBlockout
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
     }
 
-    internal static MeshInstance3D Grid(IEnumerable<int> tiles)
+    internal static MeshInstance3D Grid(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
     {
         var vertices = new List<Vector3>();
         foreach (var tile in tiles)
@@ -178,8 +259,9 @@ internal static class ClassicHexBlockout
             var corners = Fo1HexMath.Corners(tile, 0.98f);
             for (var index = 0; index < 6; index++)
             {
-                vertices.Add(corners[index] + Vector3.Up * 0.04f);
-                vertices.Add(corners[(index + 1) % 6] + Vector3.Up * 0.04f);
+                var a = corners[index]; var b = corners[(index + 1) % 6];
+                vertices.Add((relief?.Foot(a) ?? a) + Vector3.Up * 0.04f);
+                vertices.Add((relief?.Foot(b) ?? b) + Vector3.Up * 0.04f);
             }
         }
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);

@@ -11,14 +11,21 @@ internal sealed partial class ClassicWorldPreview
 
     internal void ApplyCampaignInitialization(ClassicPlayerSession player)
     {
-        if (player.Initialization is not { } initialization || initialization.Map != player.MapPath) return;
-        SetMeta("campaign_initialization", initialization.Identity);
-        SetMeta("script_execution", "campaign-start-header; object-events-and-world-clock-unbound");
-        if (initialization.Light is not { } light) return;
+        if (player.Initialization is { } initialization && initialization.Map == player.MapPath)
+            SetMeta("campaign_initialization", initialization.Identity);
+        if (player.CampaignEvents.AmbientPercent is not { } light) return;
         if (light is < 0 or > 100) throw new InvalidDataException("Source campaign light percentage is invalid.");
         var factor = light / 100f;
-        foreach (var environment in GetChildren().OfType<WorldEnvironment>()) environment.Environment.AmbientLightEnergy = Policy.AmbientEnergy * factor;
-        foreach (var sun in GetChildren().OfType<DirectionalLight3D>()) sun.LightEnergy *= factor;
+        foreach (var environment in GetChildren().OfType<WorldEnvironment>())
+        {
+            if (!environment.HasMeta("base_ambient")) environment.SetMeta("base_ambient", environment.Environment.AmbientLightEnergy);
+            environment.Environment.AmbientLightEnergy = environment.GetMeta("base_ambient").AsSingle() * factor;
+        }
+        foreach (var sun in GetChildren().OfType<DirectionalLight3D>())
+        {
+            if (!sun.HasMeta("base_energy")) sun.SetMeta("base_energy", sun.LightEnergy);
+            sun.LightEnergy = sun.GetMeta("base_energy").AsSingle() * factor;
+        }
         SetMeta("source_script_light_percent", light);
     }
 
@@ -52,11 +59,13 @@ internal sealed partial class ClassicWorldPreview
             var placed = item.Object with { Tile = item.Location.Tile!.Value, Elevation = item.Location.Elevation!.Value, PixelX = 0, PixelY = 0 };
             var path = Fallout1NativePrototypeReader.ResolveArt(player.Catalog, placed.Fid);
             var decoded = art.Frame(path, placed.Rotation, placed.Frame);
-            var anchor = Fo1HexMath.Center(placed.Tile);
+            var anchor = Relief.Foot(Fo1HexMath.Center(placed.Tile));
             Node3D? model = null;
             try
             {
-                model = _authored?.Prop(path, decoded.Texture, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation)
+                model = _interior?.Binding(placed.Prototype.ObjectType, path) is { } fitted
+                    ? _interior.Build(fitted, decoded.Frame, placed.Frame, anchor, placed.Tile)
+                    : _authored?.Prop(path, art, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation, frameIndex: placed.Frame)
                     ?? _assets?.Prop(path, decoded.Frame, Policy.PixelsPerMeter, placed.Rotation, placed.Pid, player.Choice.Campaign);
             }
             catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
@@ -80,13 +89,13 @@ internal sealed partial class ClassicWorldPreview
                     Offset = new(decoded.Frame.DirectionX + decoded.Frame.FrameX, decoded.Frame.Height / 2f - decoded.Frame.DirectionY - decoded.Frame.FrameY),
                     Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                     Shaded = false,
-                    Layers = SpriteLayer,
+                    Layers = SharedLayer,
                     AlphaCut = SpriteBase3D.AlphaCutMode.OpaquePrepass,
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                 };
                 AddChild(original); original.Configure(art, path, placed); sprite = original;
-                ReportPresentationFailure($"item={id} art={path}: 3D item model unavailable; original art is available in sprite view.");
+                ReportPresentationFailure($"item={id} art={path}: 3D item model unavailable; original art retained.");
             }
             foreach (var node in new Node3D?[] { model, sprite })
             {

@@ -10,6 +10,9 @@ internal sealed partial class ClassicCreatureBody : Node3D
 {
     private RuntimeNativeNifSkeleton _skeleton = null!;
     private RuntimeNativeNifAnimation _animation = null!;
+    private Dictionary<int, RuntimeNativeNifAnimation> _actions = [];
+    private ClassicCreatureBinding _binding = null!;
+    private int _restState;
     private double _phase;
     private double _cycleSeconds;
     private bool _idle;
@@ -59,6 +62,9 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _skeleton.Node.Position = Vector3.Up * -bounds.Position.Y * scale;
         PresentationHeight = bounds.Size.Y * scale;
         ClassicDonorPresentation.BindEnvironment(part.Root, new Vector3(0.22f, 0.23f, 0.20f));
+        _binding = binding;
+        _restState = (int)((placed.Fid >> 16) & 0xff);
+        _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);
         _animation = animations[role];
         _idle = role == "idle" && frame.StoredFps > 0 && frame.FramesPerDirection > 1;
         _staticSourceIdle = role == "idle" && !_idle;
@@ -94,14 +100,28 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _skeleton.Node.Basis = (Basis.LookingAt(facing, Vector3.Up) * new Basis(Vector3.Up, _forwardYaw)).Scaled(scale);
     }
 
-    internal void PublishPhase(double phase)
+    internal bool PublishPhase(int? action, double phase)
     {
-        // A one-frame original standing pose still permits the owned 3D idle
-        // to breathe. Its clock changes no classic action or source sprite.
-        _phase = _staticSourceIdle && IsInsideTree()
+        var state = action ?? _restState;
+        if (!_actions.TryGetValue(state, out var next)) return false;
+        if (!ReferenceEquals(next, _animation))
+        {
+            // An action can omit bones animated by its predecessor. Restore
+            // the source bind pose before applying the next clip's channels.
+            _skeleton.ResetSourceBonePoses();
+            _skeleton.Node.SetBonePose(_skeleton.BoneIndex(next.Sequence.TargetName), Transform3D.Identity);
+            _animation = next;
+            _phase = 0;
+            SetMeta("owned_animation", _binding.Animations[_binding.SourceAnimations[state]]);
+            SetMeta("source_animation", state);
+        }
+        // Only a static standing source pose permits a free-running 3D idle.
+        // Walk, attack and reaction timing belong to the original FRM clock.
+        _phase = action is null && _staticSourceIdle && IsInsideTree()
             ? (_phase + GetProcessDeltaTime() / (_animation.Sequence.StopTime - _animation.Sequence.StartTime)) % 1
-            : phase;
+            : Math.Clamp(phase, 0, 1);
         Publish();
+        return true;
     }
 
     private Aabb PosedBounds(Node3D part)

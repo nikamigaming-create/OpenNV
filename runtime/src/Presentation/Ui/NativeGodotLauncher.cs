@@ -27,7 +27,8 @@ internal sealed record NativeGodotLauncherLaunchRequest(
     string? AppearanceDataRoot,
     string? Fallout3WorldRoot,
     FalloutModStackSelection? ModSelection = null,
-    NativeGodotLauncherEntry Entry = NativeGodotLauncherEntry.Menu);
+    NativeGodotLauncherEntry Entry = NativeGodotLauncherEntry.Menu,
+    string? Mo2Profile = null);
 
 /// <summary>
 /// Godot-native product entry point. The launcher deliberately consumes the
@@ -53,6 +54,8 @@ internal sealed partial class NativeGodotLauncher : Control
     private string _selectedId = "newvegas";
     private string _selectedGameId = "newvegas";
     private string _selectedPresentation = "first-person";
+    private bool _modeChosen;
+    private Button _mo2 = null!;
     private readonly Font _interfaceFont = new SystemFont { FontNames = ["Segoe UI", "Inter", "Noto Sans"] };
     private readonly Font _headingFont = new SystemFont { FontNames = ["Segoe UI", "Inter", "Noto Sans"], FontWeight = 600 };
     private readonly Dictionary<string, Button> _campaignButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -113,12 +116,14 @@ internal sealed partial class NativeGodotLauncher : Control
             _selectedId = _selectedGameId = game.ToLowerInvariant();
         else if (campaignId is not null)
             throw new ArgumentException("Select a base game from the launcher manifest.", nameof(campaignId));
+        _selectedPresentation = LaunchCampaign().DefaultPresentation;
         if (presentation is not null)
         {
             if (!_campaigns.Single(row => row.Id.Equals(_selectedGameId, StringComparison.OrdinalIgnoreCase))
                 .Presentations.ContainsKey(presentation))
                 throw new ArgumentException("The selected presentation is absent from this game's launcher manifest.", nameof(presentation));
             _selectedPresentation = presentation;
+            _modeChosen = true;
         }
         _configured = true;
     }
@@ -198,6 +203,39 @@ internal sealed partial class NativeGodotLauncher : Control
         _toast.AddThemeColorOverride("font_color", new Color(0.84f, 0.7f, 0.39f));
     }
 
+    private void TogglePortableProfile()
+    {
+        var game = LaunchCampaign().Id;
+        if (_fileDialog is not null) return;
+        if (_profiles.TryGet(game, out var profile) && profile.Mo2Profile is not null)
+        {
+            SelectProfile(null);
+            return;
+        }
+        _fileDialog = new FileDialog
+        {
+            Name = "PortableProfilePicker",
+            FileMode = FileDialog.FileModeEnum.OpenDir,
+            Access = FileDialog.AccessEnum.Filesystem,
+            Title = "Choose a Mod Organizer profile folder containing plugins.txt and modlist.txt",
+        };
+        _fileDialog.DirSelected += SelectProfile;
+        _fileDialog.Canceled += CloseFileDialog;
+        AddChild(_fileDialog);
+        _fileDialog.PopupCentered(new Vector2I(900, 600));
+
+        void SelectProfile(string? path)
+        {
+            try
+            {
+                _profiles.SetMo2Profile(game, path);
+                _toast.Text = string.Empty;
+            }
+            catch (Exception error) { ShowToast(error.Message); }
+            finally { CloseFileDialog(); Refresh(); }
+        }
+    }
+
     private void ChooseInstallation() => ChooseFolder(dependency: false);
 
     private void ChooseFolder(bool dependency, bool baseGame = false)
@@ -264,7 +302,7 @@ internal sealed partial class NativeGodotLauncher : Control
                 _profiles.Save(detected, installation.InstallRoot);
                 _profiles.SelectGame(detected);
                 _selectedId = _selectedGameId = detected;
-                if (!LaunchCampaign().Presentations.ContainsKey(_selectedPresentation))
+                if (!_modeChosen || !LaunchCampaign().Presentations.ContainsKey(_selectedPresentation))
                     _selectedPresentation = LaunchCampaign().DefaultPresentation;
             }
             _toast.Text = "Folder saved. Your original files stay in place.";
@@ -329,9 +367,9 @@ internal sealed partial class NativeGodotLauncher : Control
                 _profiles.LaunchSavePath(campaign.Id),
                 ValidProfileRoot("newvegas"),
                 ValidProfileRoot("fallout3"),
-                selection, entry);
+                selection, entry, profile.Mo2Profile);
             GD.Print($"OPENNV_GODOT_LAUNCH_REQUEST campaign={campaign.Id} presentation={_selectedPresentation} " +
-                $"source={profile.InstallRoot} save={profile.SavePath} mode=in-process");
+                $"source={profile.InstallRoot} save={request.SavePath} mode=in-process");
             Refresh();
             if (LaunchRequested is not { } launch) throw new NotSupportedException("The launcher has no runtime launch owner.");
             launch(request);

@@ -50,6 +50,7 @@ internal static class ClassicIntEvents
         ClassicRetailRandomContract? randomContract, int instructionBudget = 100000, bool initializeModule = false)
     {
         _ = Name(campaign, action);
+        context = context with { VoidCritterAddTrait = campaign == "fallout-1" };
         ClassicIntProcedureResult? initialized = null;
         if (initializeModule)
         {

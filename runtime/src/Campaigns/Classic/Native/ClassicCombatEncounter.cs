@@ -51,7 +51,7 @@ internal sealed class ClassicCombatEncounter
     {
         if (Phase == ClassicCombatPhase.AttackPending && PendingAction is { } action && action.Map == _player.MapPath)
         {
-            if (action.ActorHandle == serial + 1) return new(action.Attack.Path, action.Attack.Frame(action.Elapsed), action.TargetRotation);
+            if (action.ActorHandle == serial + 1) return action.AttackPose(action.TargetRotation);
             if (action.ActorHandle == PlayerHandle && action.TargetSerial == serial) return action.TargetPose;
         }
         return Dead(serial) ? _actions.Last(row => row.Map == _player.MapPath && row.TargetSerial == serial && row.Committed && row.HitPointsAfter == 0).TargetPose : null;
