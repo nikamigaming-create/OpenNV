@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicActorWalk(string Map, string MapSha256, int Serial, int Pid,
     uint Fid, int Tile, int Elevation, int Rotation, int Destination, string Path, string PathSha256,
-    int[] Remaining, double Fraction, int Frame, double FrameSeconds, string? Failure, bool Started);
+    int[] Remaining, double Fraction, int Frame, double FrameSeconds, string? Failure, bool Started, int? ObstacleSerial = null);
 
 /// <summary>Source script walking owns the live hex and FRM clock; presentation only consumes it.</summary>
 internal sealed class ClassicActorMotion(ClassicPlayerSession player)
@@ -14,14 +14,33 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     internal event Action? Changed;
     internal IEnumerable<string> Failures => _walks.Values.Where(row => row.Map == player.MapPath && row.Failure is not null)
         .Select(row => $"Actor {row.Serial} walk: {row.Failure}");
+    internal IEnumerable<ClassicActorWalk> ObstacleContacts => _walks.Values.Where(row =>
+        row.Map == player.MapPath && row.ObstacleSerial.HasValue);
+
+    // An idle walk can request a blocked target. Preserve that request and
+    // its collider, but never let it move the actor or cross a static wall or fixture.
+    private static int? ObstacleAt(ClassicMapLevel level, int elevation, int target) =>
+        level.Objects.TopLevelObjects.FirstOrDefault(row => row.Elevation == elevation && row.Tile >= 0 &&
+            row.Prototype.ObjectType is 2 or 3 && !ClassicDoorWorld.IsDoor(row) && (row.Flags & 0x11) == 0 &&
+            (row.Tile == target || (row.Flags & 0x800) != 0 && ClassicHexGrid.Distance(row.Tile, target) == 1))?.Serial;
+
     internal int Tile(string map, Fallout1NativeMapObject source) =>
-        _walks.TryGetValue((map, source.Serial), out var row) ? row.Tile : source.Tile;
+        _walks.TryGetValue((map, source.Serial), out var row) ? row.Tile : player.Actors?.Tile(map, source) ?? source.Tile;
+    internal int CurrentTile(Fallout1NativeMapObject actor) => Tile(player.MapPath, actor);
+    internal void Relocate(Fallout1NativeMapObject source, int tile)
+    {
+        var key = (player.MapPath, source.Serial);
+        if (_walks.TryGetValue(key, out var walk))
+            _walks[key] = walk with { Tile = tile, Remaining = [], Destination = tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Started = false, Failure = null, ObstacleSerial = null };
+        player.Combat.PublishActorLocation(source.Serial, tile, Rotation(player.MapPath, source));
+    }
     internal int Rotation(string map, Fallout1NativeMapObject source) =>
         _walks.TryGetValue((map, source.Serial), out var row) ? row.Rotation :
             player.Actors?.Trait(map, source.Serial, 10, source.Rotation) ?? source.Rotation;
     internal void Rotate(string map, int serial, int rotation)
     { if (_walks.TryGetValue((map, serial), out var row)) _walks[(map, serial)] = row with { Rotation = rotation }; }
     internal ClassicActorWalk? Pose(int serial) => _walks.GetValueOrDefault((player.MapPath, serial));
+    internal bool Visible(Fallout1NativeMapObject actor) => player.Actors.Visible(player.MapPath, actor);
     internal bool Moving(int serial) => Pose(serial) is { Remaining.Length: > 0, Failure: null };
 
     private Fallout1NativeFrmFrame[][] Frames(string path, string hash)
@@ -40,24 +59,57 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         _frames.Add(path, result); return result;
     }
 
-    internal IReadOnlySet<int> Walkable(Fallout1NativeMapObject mover)
+    private sealed record Floor(ClassicMapNavigation Passages, Fallout1NativeMapObject[] Actors);
+    private readonly Dictionary<int, Floor> _floors = [];
+    internal void InvalidatePassages() => _floors.Clear();
+
+    private Floor At(int elevation)
     {
+        if (_floors.TryGetValue(elevation, out var floor)) return floor;
         var level = player.Level;
-        var navigation = new ClassicMapNavigation(level.Map, level.Objects, mover.Elevation,
+        var passages = new ClassicMapNavigation(level.Map, level.Objects, elevation,
             source => source.Prototype.ObjectType == 1 ? false : player.Doors.Blocks(source));
-        var blocked = navigation.Blocked.ToHashSet();
-        foreach (var actor in level.Objects.TopLevelObjects.Where(source => source.Serial != mover.Serial &&
-            source.Elevation == mover.Elevation && source.Prototype.ObjectType == 1 && (source.Flags & 0x11) == 0))
-        {
-            if (player.Combat.Dead(actor.Serial)) continue;
-            var tile = Tile(level.Path, actor); blocked.Add(tile);
-            if ((actor.Flags & 0x800) != 0) blocked.UnionWith(ClassicHexGrid.Neighbors(tile));
-        }
-        if (player.Elevation == mover.Elevation) blocked.Add(player.Tile);
-        return navigation.FloorBacked.Where(tile => !blocked.Contains(tile) &&
-            ((mover.Flags & 0x800) == 0 || ClassicHexGrid.Neighbors(tile).All(neighbor =>
-                navigation.FloorBacked.Contains(neighbor) && !blocked.Contains(neighbor)))).ToHashSet();
+        var actors = level.Objects.TopLevelObjects.Where(source => source.Elevation == elevation &&
+            source.Prototype.ObjectType == 1 && source.Tile >= 0 && (source.Flags & 0x11) == 0).ToArray();
+        return _floors[elevation] = new(passages, actors);
     }
+
+    private HashSet<int> Occupied(Floor floor, Fallout1NativeMapObject? mover)
+    {
+        var occupied = new HashSet<int>();
+        foreach (var actor in floor.Actors)
+        {
+            if (actor.Serial == mover?.Serial || player.Combat.Dead(actor.Serial)) continue;
+            var tile = Tile(player.MapPath, actor);
+            occupied.Add(tile);
+            if ((actor.Flags & 0x800) != 0) occupied.UnionWith(ClassicHexGrid.Neighbors(tile));
+        }
+        if (mover is not null && player.Elevation == mover.Elevation)
+        {
+            occupied.Add(player.Tile);
+            if (player.Moving) occupied.Add(player.NextTile);
+        }
+        return occupied;
+    }
+
+    internal ClassicMapNavigation PlayerNavigation()
+    {
+        var floor = At(player.Elevation);
+        return new(floor.Passages, Occupied(floor, null));
+    }
+
+    private Func<int, bool> Clearance(Fallout1NativeMapObject mover)
+    {
+        var floor = At(mover.Elevation);
+        var occupied = Occupied(floor, mover);
+        bool Free(int tile) => floor.Passages.Walkable.Contains(tile) && !occupied.Contains(tile);
+        if ((mover.Flags & 0x800) == 0) return Free;
+        return tile => Free(tile) && ClassicHexGrid.Neighbors(tile).All(Free);
+    }
+
+    // A normal animate_move_obj_to_tile cannot interrupt a busy sequence.
+    // Keep the incumbent walk and still commit the script's timer and roll.
+    internal int BusyRequests { get; private set; }
 
     internal static int? ValidateRegistration(IReadOnlyList<ClassicIntMovement> movements,
         IReadOnlyList<ClassicIntAnimationCommand> commands)
@@ -103,6 +155,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             };
             return () => { _walks[key] = stopped; Changed?.Invoke(); };
         }
+        var busy = 0;
         var prepared = new Dictionary<(string, int), ClassicActorWalk>();
         foreach (var command in movements)
         {
@@ -118,25 +171,34 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             var key = (player.MapPath, source.Serial);
             // CLEAR cancels the pending motion at its last authoritative tile.
             // Build and validate the entire replacement before publishing it.
-            if (prepared.ContainsKey(key) || (Moving(source.Serial) && clear != command.ObjectHandle))
-                throw new NotSupportedException("Replacing an active actor animation sequence requires its cancellation owner.");
+            if (prepared.ContainsKey(key))
+                throw new NotSupportedException("Multiple walk commands for the same actor require ordered animation registration.");
             var tile = Tile(player.MapPath, source);
             if (command.SourceTile != tile || player.Combat.Dead(source.Serial))
                 throw new InvalidOperationException("Actor walk source pose is stale or dead.");
+            if (Moving(source.Serial) && clear != command.ObjectHandle)
+            { busy++; continue; }
             var fid = (source.Fid & ~0x00ff0000u) | 0x00010000u;
             var path = ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), fid, 0).Path;
             if (!path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException("Split-direction walking requires a retained per-direction art identity.");
             var bytes = player.Catalog.Read(path, out _); var hash = ClassicPremadeReader.Hash(bytes);
             Frames(path, hash);
-            var walkable = Walkable(source);
+            var walkable = Clearance(source);
             var route = ClassicHexGrid.Path(tile, command.DestinationTile, walkable);
-            var failure = tile != command.DestinationTile && route.Length == 0 ? "No legal source hex path to the requested tile." : null;
+            var refused = tile != command.DestinationTile && route.Length == 0;
+            var obstacle = refused && At(source.Elevation).Passages.Blocked.Contains(command.DestinationTile)
+                ? ObstacleAt(player.Level, source.Elevation, command.DestinationTile) : null;
+            var failure = refused && obstacle is null ? "No legal source hex path to the requested tile." : null;
             prepared.Add(key, new(player.MapPath, player.Level.Sha256, source.Serial, source.Pid, source.Fid,
                 tile, source.Elevation, route.Length == 0 ? Rotation(player.MapPath, source) : ClassicHexGrid.Rotation(tile, route[0]),
-                command.DestinationTile, path, hash, route, 0, 0, 0, failure, false));
+                command.DestinationTile, path, hash, route, 0, 0, 0, failure, false, obstacle));
         }
-        return () => { foreach (var (key, value) in prepared) _walks[key] = value; Changed?.Invoke(); };
+        return () =>
+        {
+            BusyRequests += busy;
+            foreach (var (key, value) in prepared) _walks[key] = value;
+        };
     }
 
     internal void Advance(double seconds)
@@ -148,23 +210,41 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (row.Failure is not null || row.Remaining.Length == 0) continue;
             if (!row.Started) { _walks[key] = row with { Started = true }; continue; }
             if (player.Combat.Dead(row.Serial))
-            { _walks[key] = row with { Remaining = [], Fraction = 0 }; Changed?.Invoke(); continue; }
+            { _walks[key] = row with { Remaining = [], Destination = row.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0 }; Changed?.Invoke(); continue; }
             if (player.Combat.Active != false) continue;
-            var source = player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var frames = Frames(row.Path, row.PathSha256); var elapsed = row.FrameSeconds + seconds;
+            if (elapsed < 1.0 / frames[row.Rotation][row.Frame].StoredFps)
+            { _walks[key] = row with { FrameSeconds = elapsed }; continue; }
+            var source = At(row.Elevation).Actors.SingleOrDefault(item => item.Serial == row.Serial) ??
+                player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
+            var free = Clearance(source);
             while (elapsed >= 1.0 / frames[row.Rotation][row.Frame].StoredFps && row.Remaining.Length != 0)
             {
+                if (!free(row.Remaining[0]))
+                {
+                    var rerouted = ClassicHexGrid.Path(row.Tile, row.Destination, free);
+                    if (rerouted.Length == 0)
+                    {
+                        row = row with
+                        {
+                            Failure = "A live blocker prevented this walk.", Remaining = [], Frame = 0, Fraction = 0
+                        };
+                        break;
+                    }
+                    row = row with
+                    {
+                        Remaining = rerouted, Rotation = ClassicHexGrid.Rotation(row.Tile, rerouted[0]),
+                        Fraction = 0, Frame = 0
+                    };
+                }
                 var frame = frames[row.Rotation][row.Frame]; elapsed -= 1.0 / frame.StoredFps;
                 var fraction = row.Fraction + Math.Abs((int)frame.FrameX) / (row.Rotation is 1 or 4 ? 32.0 : 16.0);
-                if (!Walkable(source).Contains(row.Remaining[0]))
-                { row = row with { Failure = "A live source blocker now occupies the next hex." }; break; }
                 while (fraction >= 1 && row.Remaining.Length != 0)
                 {
                     row = row with { Tile = row.Remaining[0], Remaining = row.Remaining[1..] }; fraction -= 1;
                     if (row.Remaining.Length != 0) row = row with { Rotation = ClassicHexGrid.Rotation(row.Tile, row.Remaining[0]) };
                     _walks[key] = row; player.Combat.PublishActorLocation(row.Serial, row.Tile, row.Rotation); Changed?.Invoke();
-                    if (row.Remaining.Length != 0 && !Walkable(source).Contains(row.Remaining[0]))
-                    { row = row with { Failure = "A live source blocker now occupies the next hex." }; break; }
+                    if (row.Remaining.Length != 0 && !free(row.Remaining[0])) { fraction = 0; break; }
                 }
                 row = row with
                 {
@@ -182,7 +262,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     {
         foreach (var row in saved)
         {
-            var level = player.Catalog.Load(row.Map);
+            var level = player.Residents.Load(row.Map);
             var source = level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var frames = Frames(row.Path, row.PathSha256);
             var expectedPath = ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _),
@@ -196,7 +276,10 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 !row.Started && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length == 0 && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length != 0 && row.Rotation != ClassicHexGrid.Rotation(row.Tile, row.Remaining[0]) ||
-                row.Failure is null && (row.Remaining.Length == 0 ? row.Tile : row.Remaining[^1]) != row.Destination ||
+                row.ObstacleSerial is { } blocker && (row.Tile == row.Destination || row.Failure is not null || row.Started ||
+                    row.Remaining.Length != 0 || ObstacleAt(level, row.Elevation, row.Destination) != blocker) ||
+                row.Failure is not null && row.Remaining.Length != 0 ||
+                row.Failure is null && row.ObstacleSerial is null && (row.Remaining.Length == 0 ? row.Tile : row.Remaining[^1]) != row.Destination ||
                 row.Remaining.Prepend(row.Tile).Zip(row.Remaining).Any(pair => ClassicHexGrid.Distance(pair.First, pair.Second) != 1) ||
                 !_walks.TryAdd((row.Map, row.Serial), row with { Remaining = [.. row.Remaining] }))
                 throw new InvalidDataException("Actor walk source, clock or route receipt is invalid.");

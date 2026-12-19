@@ -8,6 +8,16 @@ internal sealed partial class ClassicInteriorAssembly : Node3D
     private readonly List<(Node3D Part, Transform3D Neutral, ClassicMovingPart Motion)> _parts = [];
     private ShaderMaterial? _sheet;
     private int _frames;
+    private IReadOnlyList<float>? _travel;
+
+    internal void SetTravel(IReadOnlyList<float> travel, int frames)
+    {
+        if (frames < 2 || travel.Count != frames || travel[0] != 0 || travel[^1] != 1 ||
+            travel.Any(value => !float.IsFinite(value)) ||
+            travel.Zip(travel.Skip(1)).Any(pair => pair.First >= pair.Second))
+            throw new InvalidDataException("Travel must have one increasing position per source pose, from closed to open.");
+        _travel = travel;
+    }
     internal bool HasMotion => _parts.Count > 0 || _sheet is not null;
 
     internal void AddPart(Node3D part, ClassicMovingPart motion)
@@ -23,7 +33,7 @@ internal sealed partial class ClassicInteriorAssembly : Node3D
         if (frame < 0 || frame >= frames || HasMotion && frames < 2 || _frames != 0 && frames != _frames)
             throw new InvalidDataException("Source frame is incompatible with the interior assembly.");
         _frames = frames;
-        var extension = frames <= 1 ? 0 : frame / (float)(frames - 1);
+        var extension = _travel?[frame] ?? (frames <= 1 ? 0 : frame / (float)(frames - 1));
         foreach (var (part, rest, motion) in _parts)
         {
             var pivot = new Vector3(motion.HingeX, motion.HingeY, motion.HingeZ);

@@ -85,6 +85,7 @@ internal sealed partial class ClassicPlayerHud : Control
     public override void _Draw()
     {
         if (_art is null) return;
+        DrawCaptions();
         DrawTexture(_art.Frame("art/intrface/iface.frm").Texture, Vector2.Zero);
         DrawTexture(_art.Frame("art/intrface/sattkbup.frm").Texture, new(267, 26));
         Number(_player.HitPoints, new(473, 40)); Number(_player.ArmorClass, new(473, 75));

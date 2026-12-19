@@ -24,6 +24,7 @@ internal static class ClassicInteractionProbe
         var admitted = 0; var scriptFailures = 0; var empty = 0; var errors = new List<string>(); var descriptions = 0;
         try
         {
+            if (maps is ["--controls"]) return CheckControls(catalog, choice, temporary);
             if (campaign == "fallout-1" && !all)
             {
                 var sourcePlayer = new ClassicPlayerSession(catalog, catalog.StartingMap, choice);
@@ -160,6 +161,217 @@ internal static class ClassicInteractionProbe
             return 0;
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    private static void VerifyLiveWalks(ClassicMapCatalog catalog, ClassicCharacterDraft choice, string temporary, ClassicRetailRandomContract contract)
+    {
+        var player = ClassicPlayerSession.Begin(catalog, choice, contract);
+        var start = player.Doors.CurrentGameTime;
+        for (var tick = 0; tick < 1200; tick++)
+        {
+            player.Doors.Advance(.1);
+            player.ActorMotion.Advance(.1);
+            player.Animations.Advance(.1);
+            if (tick == 599)
+            {
+                player.Save(temporary);
+                var saved = JsonSerializer.Serialize(player.ActorMotion.Save());
+                player = ClassicPlayerSession.Restore(catalog, temporary, contract);
+                if (JsonSerializer.Serialize(player.ActorMotion.Save()) != saved)
+                    throw new InvalidDataException("Loading changed the active walk.");
+            }
+            if (player.Doors.CurrentGameTime is null)
+                throw new InvalidDataException(string.Join(", ", player.Doors.Failures));
+        }
+        var walks = player.ActorMotion.Save();
+        Console.WriteLine($"CONTROL_CLOCK time={player.Doors.CurrentGameTime} actors={walks.Length} busy={player.ActorMotion.BusyRequests} refused={walks.Count(move => move.Failure is not null)}");
+        foreach (var contact in player.ActorMotion.ObstacleContacts)
+        {
+            var blocker = player.Level.Objects.TopLevelObjects.Single(obstacle => obstacle.Serial == contact.ObstacleSerial);
+            if (blocker.Prototype.ObjectType is not (2 or 3) || ClassicDoorWorld.IsDoor(blocker) ||
+                (blocker.Flags & 0x11) != 0 || blocker.Elevation != contact.Elevation ||
+                (blocker.Tile != contact.Destination && ((blocker.Flags & 0x800) == 0 || ClassicHexGrid.Distance(blocker.Tile, contact.Destination) != 1)) || contact.Tile == contact.Destination ||
+                contact.Remaining.Length != 0 || player.Walkable.Contains(contact.Destination))
+                throw new InvalidDataException("Wandering critter crossed a solid source obstacle.");
+            Console.WriteLine($"OBSTACLE_CONTACT actor={contact.Serial} target={contact.Destination} blocker={blocker.Serial} pid={blocker.Pid}");
+        }
+        if (player.ActorMotion.ObstacleContacts.Any())
+        {
+            player.Save(temporary);
+            var restored = ClassicPlayerSession.Restore(catalog, temporary, contract);
+            if (JsonSerializer.Serialize(player.ActorMotion.ObstacleContacts) != JsonSerializer.Serialize(restored.ActorMotion.ObstacleContacts))
+                throw new InvalidDataException("A recorded collision changed across cold restore.");
+        }
+        foreach (var row in walks.Where(row => row.Failure is not null).Take(4))
+            Console.WriteLine($"BLOCKED actor={row.Serial} source={row.Tile} target={row.Destination} reason={row.Failure}");
+        if (start is null || player.Doors.CurrentGameTime != start + 1200 || !walks.Any(row =>
+            row.Tile != player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial).Tile) ||
+            walks.Any(row => row.Tile == player.Tile && row.Elevation == player.Elevation) || walks.Length == 0 || player.Actors.Failures.Any())
+            throw new InvalidDataException("Missing active actor schedule. " + string.Join(", ", player.Actors.Failures.Take(3)));
+    }
+
+    private static int CheckControls(ClassicMapCatalog catalog, ClassicCharacterDraft choice, string temporary)
+    {
+        using var policy = JsonDocument.Parse(File.ReadAllBytes("runtime/config/classic-retail-random-fo1-v1.json"));
+        var contract = ClassicRetailRandomContract.Parse(policy.RootElement);
+        contract.RequireCampaign(choice.Campaign);
+        VerifyLiveWalks(catalog, choice, temporary, contract);
+        // Exercise a full day of the control's own timer without also
+        // scheduling a day of independent ambient actor events.
+        var player = ClassicPlayerSession.Begin(catalog, choice);
+        if (player.Combat.Active != false) throw new InvalidDataException("A fresh campaign has not entered exploration.");
+        var origin = player.Tile;
+        var controls = player.Level.Objects.TopLevelObjects.Where(row => player.Animations.Interactive(row.Serial))
+            .OrderBy(row => ClassicHexGrid.Distance(row.Tile, origin)).ToArray();
+        if (controls.Length == 0) throw new InvalidOperationException("No source controls expose a use handler.");
+        var control = controls.First();
+        if (ClassicHexGrid.Distance(origin, control.Tile) > 1)
+        {
+            try { player.Animations.Interact(control.Serial); throw new InvalidDataException("Remote control use bypassed the approach."); }
+            catch (InvalidOperationException) { }
+        }
+        var approach = ClassicHexGrid.Neighbors(control.Tile).Where(player.Walkable.Contains)
+            .Select(tile => (tile, path: ClassicHexGrid.Path(player.Tile, tile, player.Walkable)))
+            .Where(row => row.path.Length > 0 || row.tile == player.Tile).MinBy(row => row.path.Length);
+        if (approach.path is null || !player.RequestMove(approach.tile))
+            throw new InvalidOperationException("No player path to the control.");
+        while (player.Moving) player.Advance(1);
+        _ = player.Doors.TakeMessages();
+        player.Animations.Interact(control.Serial, examine: true);
+        var description = player.Doors.TakeMessages();
+        if (description.Length == 0) throw new InvalidOperationException("No examination message reached the player.");
+        var doors = player.Doors.Serials.ToDictionary(serial => serial, player.Doors.Pose);
+        player.Animations.Interact(control.Serial);
+        var early = player.Doors.TakeMessages();
+        var floaters = player.Doors.TakeFloatingMessages();
+        Console.WriteLine($"CONTROL_FIRST from={origin} at={player.Tile} object={control.Serial} time={player.Doors.CurrentGameTime} " +
+            $"descriptions={description.Length} messages={early.Length} overhead={floaters.Length} sounds={player.Sounds.ActiveCount}");
+        if (early.Length + floaters.Length == 0 || doors.Any(pair => player.Doors.Pose(pair.Key) != pair.Value) ||
+            floaters.Any(effect => effect.ObjectHandle != control.Serial + 1 || effect.Text is null || effect.Color is null))
+            throw new InvalidOperationException("The initial timed refusal was not retained.");
+        player.Save(temporary);
+        var prefix = JsonSerializer.Serialize(player.Animations.Save());
+        var resumed = ClassicPlayerSession.Restore(catalog, temporary);
+        if (JsonSerializer.Serialize(resumed.Animations.Save()) != prefix || resumed.Doors.TakeMessages().Length != 0 ||
+            resumed.Doors.TakeFloatingMessages().Length != 0 || resumed.Sounds.ActiveCount != 0)
+            throw new InvalidOperationException("Control restore changed script locals or replayed effects.");
+        // Exercise the ordinary decisecond clock through one full day without
+        // overriding the clock, the script's condition, or the door's state.
+        for (var i = 0; i < 864000; i++)
+        {
+            resumed.Doors.Advance(.1);
+            if (resumed.Doors.CurrentGameTime is null) throw new InvalidDataException(string.Join(", ", resumed.Doors.Failures));
+        }
+        resumed.Animations.Interact(control.Serial);
+        var opened = doors.Keys.Where(serial => !doors[serial].Open && resumed.Doors.Pose(serial).Open).ToArray();
+        var late = resumed.Doors.TakeMessages();
+        var floats = resumed.Doors.TakeFloatingMessages();
+        Console.WriteLine($"CONTROL_LATER time={resumed.Doors.CurrentGameTime} messages={late.Length} overhead={floats.Length} " +
+            $"voices={resumed.Sounds.ActiveCount} doors={opened.Length}");
+        if (opened.Length != 1 || resumed.Doors.Pose(opened[0]).Direction != 1)
+            throw new InvalidOperationException("Nested door event did not open the expected single linked door.");
+        var door = opened[0];
+        resumed.Doors.Advance(.11);
+        resumed.Save(temporary);
+        var loaded = ClassicPlayerSession.Restore(catalog, temporary, contract);
+        if (loaded.Doors.Pose(door) != resumed.Doors.Pose(door) || loaded.Sounds.ActiveCount != 0 ||
+            loaded.Doors.TakeFloatingMessages().Length != 0 || loaded.Doors.TakeMessages().Length != 0)
+            throw new InvalidOperationException("Nested use was not stable through a mid-animation load.");
+        for (var i = 0; i < 150; i++) loaded.Doors.Advance(.1);
+        var end = loaded.Doors.Pose(door);
+        if (!end.Open || end.Direction != 0 || end.Frame != loaded.Doors.Definition(door).Frames - 1 ||
+            !loaded.Walkable.Contains(loaded.Doors.Definition(door).Object.Tile))
+            throw new InvalidOperationException("Door did not reach an open, passable final frame.");
+        var path = loaded.Level.Objects.TopLevelObjects.Where(row => row.Elevation == loaded.Elevation && row.InstanceValues.Count == 4 &&
+                row.InstanceValues[0] > 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype))
+            .Select(row => ClassicHexGrid.Path(loaded.Tile, row.Tile, loaded.Walkable))
+            .Where(route => route.Length > 0).MinBy(route => route.Length);
+        if (path is null || !loaded.RequestMove(path[^1])) throw new InvalidDataException("No route through the opened control.");
+        while (loaded.Moving) loaded.Advance(.1);
+        var exit = loaded.ExitAtPlayer() ?? throw new InvalidDataException("Source exit never reached.");
+        var previousMap = loaded.MapPath;
+        var previousExports = loaded.Doors.Save().Externals;
+        loaded.ChangeLevel(exit.MapPath, exit.Elevation, exit.Tile, exit.Rotation);
+        var failures = loaded.CampaignEvents.Failures.Concat(loaded.Doors.Failures)
+            .Concat(loaded.Actors.Failures).Concat(loaded.Animations.Failures).ToArray();
+        Console.WriteLine($"CONTROL_EXIT map={loaded.MapPath} tile={loaded.Tile} elevation={loaded.Elevation} gridTarget={exit.Tile} residents={loaded.Level.Residents.Count} failures={failures.Length}");
+        foreach (var failure in failures.Take(5)) Console.WriteLine(failure);
+        foreach (var resident in loaded.Level.Residents)
+            Console.WriteLine($"RESIDENT serial={resident.Object.Serial} elevation={resident.Object.Elevation} tile={resident.Object.Tile} gear={resident.Object.Inventory.Count} fid={resident.Object.Fid:X} script={resident.ScriptIndex}");
+        if (failures.Length != 0) throw new InvalidDataException("Unresolved source events after entering the next map.");
+        loaded.Save(temporary);
+        var arrived = ClassicPlayerSession.Restore(catalog, temporary, contract);
+        if (arrived.Doors.Save().InactiveExports?.GetValueOrDefault(previousMap) is not { } scope ||
+            !scope.Values.OrderBy(row => row.Key).SequenceEqual(previousExports.OrderBy(row => row.Key)) ||
+            arrived.MapPath != exit.MapPath || arrived.Tile != loaded.Tile || arrived.Elevation != loaded.Elevation ||
+            arrived.Rotation != loaded.Rotation || JsonSerializer.Serialize(arrived.Level.Residents) != JsonSerializer.Serialize(loaded.Level.Residents) ||
+            catalog.Load(exit.MapPath).Residents.Count != 0 || arrived.CampaignEvents.Failures.Count != 0)
+            throw new InvalidDataException("Source exit did not survive cold load.");
+        CheckElevator(arrived, catalog, contract, temporary);
+        Console.WriteLine($"CLASSIC_CONTROL_PASS serial={control.Serial} target={door} frames={end.Frame + 1} coldLoads=3");
+        return 0;
+    }
+
+    private static void CheckElevator(ClassicPlayerSession player, ClassicMapCatalog catalog,
+        ClassicRetailRandomContract contract, string temporary)
+    {
+        var level = player.Level;
+        var route = player.Spatial.Current.Where(site => site.Radius == 0 && site.Elevation == player.Elevation &&
+            player.Spatial.Current.Count(other => other.Slot.ScriptProgramIndex == site.Slot.ScriptProgramIndex) == 3).Single();
+        var planning = new ClassicMapNavigation(level.Map, level.Objects, player.Elevation, row =>
+            ClassicDoorWorld.IsDoor(row) && player.Doors.Definition(row.Serial).CanUse ? false : null);
+        var path = ClassicHexGrid.Path(player.Tile, route.Tile, planning.Walkable);
+        if (path.Length == 0) throw new InvalidDataException("No conditional path from the scripted entrance to a lift.");
+        Console.WriteLine($"CABIN_ROUTE from={player.Tile} to={route.Tile} steps={path.Length}");
+        foreach (var tile in path)
+        {
+            if (!player.Walkable.Contains(tile))
+            {
+                var door = player.Doors.Serials.Single(serial => player.Doors.Definition(serial).Object.Tile == tile);
+                player.Doors.Use(door);
+                for (var frame = 0; frame < 120 && player.Doors.Pose(door).Direction != 0; frame++)
+                    player.Doors.Advance(.1);
+                Console.WriteLine($"CABIN_DOOR serial={door} tile={tile} open={player.Doors.Pose(door).Open}");
+            }
+            if (!player.RequestMove(tile)) throw new InvalidDataException($"Cabin path failed at {tile}: {player.Status}");
+            player.Advance(1);
+        }
+        var lift = player.Spatial.Elevator ?? throw new InvalidDataException("No elevator signal. " + string.Join(", ", player.Spatial.Failures));
+        if (lift.Current != player.Elevation || lift.Stops.Length != 3) throw new InvalidDataException("Lift stops mismatch.");
+        var target = player.Spatial.Select(lift.Stops.Length - 1) ?? throw new InvalidOperationException("Elevator target missing.");
+        player.ChangeLevel(target.MapPath, target.Elevation, target.Tile, target.Rotation);
+        var failures = player.Doors.Failures.Concat(player.Spatial.Failures).Concat(player.Actors.Failures)
+            .Concat(player.Animations.Failures).Concat(player.CampaignEvents.Failures).ToArray();
+        Console.WriteLine($"LIFT_MOVED family={lift.Type} elevation={player.Elevation} tile={player.Tile} failures={failures.Length}");
+        foreach (var failure in failures.Take(6)) Console.WriteLine(failure);
+        if (failures.Length != 0) throw new InvalidDataException("Unresolved spatial/elevation update.");
+        player.Save(temporary);
+        var saved = ClassicPlayerSession.Restore(catalog, temporary, contract);
+        if (saved.Elevation != target.Elevation || saved.Tile != target.Tile || saved.Spatial.Elevator is not null ||
+            JsonSerializer.Serialize(saved.Spatial.Save()) != JsonSerializer.Serialize(player.Spatial.Save()) ||
+            saved.Level.Residents.Count == 0 || !saved.Level.Residents.Any(row => row.Object.Elevation == saved.Elevation &&
+                row.Object.Inventory.Count != 0 && saved.Actors.Contains(row.Object.Serial) && !saved.Walkable.Contains(row.Object.Tile)))
+            throw new InvalidDataException("Cold load did not retain the lift destination, resident or spatial scripts.");
+        static void Reject(Action load)
+        {
+            try { load(); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidDataException("A stale or altered source event was accepted on restoration.");
+        }
+        var batch = saved.Residents.Save().Single();
+        var trigger = saved.Spatial.Save().First(site => site.Activations > 0);
+        Reject(() => new ClassicMapResidents(catalog).Restore([batch with { MapSha256 = "" }]));
+        Reject(() => new ClassicMapResidents(catalog).Restore([batch with { ProgramSha256 = "" }]));
+        Reject(() => new ClassicMapResidents(catalog).Restore([batch with { SourceIdentity = "" }]));
+        Reject(() => new ClassicMapResidents(catalog).Restore([batch with { Births = [.. batch.Births.Select(birth =>
+            birth.Instance is null ? birth with { Tile = -1 } : birth)] }]));
+        Reject(() => new ClassicSpatialTriggers(saved).Restore([trigger, trigger]));
+        Reject(() => new ClassicSpatialTriggers(saved).Restore([trigger with { MapSha256 = "" }]));
+        Reject(() => new ClassicSpatialTriggers(saved).Restore([trigger with { ProgramSha256 = "" }]));
+        Reject(() => new ClassicSpatialTriggers(saved).Restore([trigger with { Activations = -1 }]));
+        if (catalog.Load(batch.Map).Residents.Count != 0)
+            throw new InvalidDataException("A restoration modified the shared, immutable MAP.");
+        Console.WriteLine($"CLASSIC_ELEVATOR_PASS steps={path.Length} stops={lift.Stops.Length} cold=true rejected=8");
     }
 
     private static void CheckLazyLocals(ClassicPlayerSession player, int serial, string temporary, ClassicMapCatalog catalog)

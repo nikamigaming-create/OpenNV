@@ -205,7 +205,9 @@ internal static class NativeNifLightingMaterial
             // Specular remains a separate source lane. This is the NIF gloss core;
             // native variant/constant and per-light selection still require matching.
             code.Replace("    DIFFUSE_LIGHT +=", "    SPECULAR_LIGHT += source_specular * source_specular_mask * (LIGHT_COLOR / PI) * retail_attenuation * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), source_glossiness);\n    DIFFUSE_LIGHT +=");
-            compiled = new Shader { Code = code.ToString() };
+            var pass = new NativeSurfacePass(modeText, textureRepeat,
+                state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
+            compiled = pass.Describe(new Shader { Code = code.ToString() });
             Shaders.Add(key, compiled);
         }
         return compiled!;

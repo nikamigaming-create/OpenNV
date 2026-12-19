@@ -47,7 +47,8 @@ internal sealed record ClassicIntExpressionContext(
     IReadOnlyDictionary<(int Object, int Skill), int>? Skills = null,
     IReadOnlyDictionary<int, int>? CritterStates = null,
     bool VoidCritterAddTrait = false,
-    IReadOnlyDictionary<int, int>? PartyMembersByPid = null);
+    IReadOnlyDictionary<int, int>? PartyMembersByPid = null,
+    Action<int>? RequestElevator = null);
 
 /// <summary>Dispatches nested source use in the caller's unpublished transaction.</summary>
 internal interface IClassicIntObjectUseDispatcher

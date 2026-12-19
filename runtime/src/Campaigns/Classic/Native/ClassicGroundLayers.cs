@@ -4,7 +4,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicGroundBinding(string ArtPattern, ClassicSurfaceProfile Surface,
     float SourceMipBias = 1.7f, float GrainStrength = 0.65f, float DustStrength = 0.12f, float GravelDensity = 0, bool Enclosed = false,
-    float CeilingHeight = 0, float FinishWeight = .28f, float Metallic = 0, ClassicSurfaceProfile? CeilingSurface = null);
+    float CeilingHeight = 0, float FinishWeight = .28f, float Metallic = 0, ClassicSurfaceProfile? CeilingSurface = null,
+    bool Corbelled = false, float Dampness = 0);
 
 /// <summary>Original tile colour and boundaries under meter-scaled soil, relief and dust.</summary>
 internal static class ClassicGroundLayers
@@ -27,6 +28,7 @@ internal static class ClassicGroundLayers
         uniform float relief_strength;
         uniform float finish_weight;
         uniform float metal;
+        uniform float dampness;
         varying vec3 ground_position;
         varying vec2 palette_uv;
         void vertex() {
@@ -63,12 +65,28 @@ internal static class ClassicGroundLayers
                 texture(source_tiles, palette_uv + vec2(0,texel.y), source_mip_bias).g -
                 texture(source_tiles, palette_uv - vec2(0,texel.y), source_mip_bias).g);
             slope += slope_source * (1.-finish_weight) * 2.9;
-            NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, -slope.y, 0.0)).xyz);
-            ROUGHNESS = clamp(roughness + (grit.g - 0.15) * 0.3, 0.5, 1.0);
-            METALLIC = metal;
-            SPECULAR = .37;
             float contact = texture(contact_map, (ground_position.xz - contact_origin) / contact_width).r;
-            ALBEDO *= 1.-.44*contact;
+            // Dust gathers in joints and sheltered corners. Worn high points
+            // of steel grating return sharper highlights than painted recesses.
+            float dust = clamp(1.8*contact + (1.-smoothstep(.035,.18,soil.g))*.52, 0., 1.);
+            float wear = smoothstep(.04,.31,soil.g) * (1.-dust);
+            float smooth_metal = step(.01,metal)*wear;
+            float wet = 0.;
+            if (dampness > 0.) {
+                vec3 deposit = texture(soil_color, second*.281 + vec2(.07,.31)).rgb;
+                float basin = .92*deposit.r + .35*soil.g + .15*grit.g - .12*contact;
+                // Damp rock gathers run-off. Exposed stretches stay rough.
+                float seepage = .32 + .68*smoothstep(.007,.18,contact);
+                wet = dampness * seepage * (1.-smoothstep(.048,.14,basin));
+                slope *= 1.-.72*wet;
+                CLEARCOAT = .84*wet;
+                CLEARCOAT_ROUGHNESS = .2+.36*(1.-wet);
+            }
+            NORMAL = normalize((VIEW_MATRIX * vec4(slope.x, 1.0, -slope.y, 0.0)).xyz);
+            ROUGHNESS = clamp(roughness + (grit.g-.15)*.34 + dust*.09 - .24*smooth_metal - .51*wet,.18,.98);
+            METALLIC = clamp(metal*(.59 + 1.45*wear),0.,.98);
+            SPECULAR = .4;
+            ALBEDO *= (1.-.48*contact) * (1.-wet*.35);
             AO = (.74 + .26*smoothstep(0.,.11,lightness))*(1.-.82*contact);
             AO_LIGHT_AFFECT = .36;
         }
@@ -76,6 +94,8 @@ internal static class ClassicGroundLayers
 
     internal static Material Build(Texture2D original, StandardMaterial3D surface, ClassicGroundBinding binding)
     {
+        if (!float.IsFinite(binding.Dampness) || binding.Dampness is < 0 or > 1)
+            throw new InvalidDataException("Ground dampness is outside [0, 1].");
         var material = new ShaderMaterial { Shader = Shader };
         material.SetShaderParameter("source_tiles", original);
         material.SetShaderParameter("soil_color", surface.AlbedoTexture);
@@ -84,6 +104,7 @@ internal static class ClassicGroundLayers
         material.SetShaderParameter("roughness", surface.Roughness);
         material.SetShaderParameter("finish_weight", binding.FinishWeight);
         material.SetShaderParameter("metal", binding.Metallic);
+        material.SetShaderParameter("dampness", binding.Dampness);
         material.SetShaderParameter("repeat_meters", binding.Surface.RepeatMeters);
         material.SetShaderParameter("source_mip_bias", binding.SourceMipBias);
         material.SetShaderParameter("grain_strength", binding.GrainStrength);

@@ -118,38 +118,61 @@ internal sealed partial class ClassicPlayerBody : Node3D
         _ = _actor.Skeleton.BoneIndex(item.Socket);
         var file = FalloutNifFile.Read(Read(item.Pose));
         var sequence = file.Roots.Select(file.ReadControllerSequence).Single();
-        var model = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(Read(item.Model)),
-            RuntimeConfiguration.Load().World.GameUnitsToMeters, contentSource: source).Root;
+        var nif = FalloutNifFile.Read(Read(item.Model));
+        var skeleton = _actor.Skeleton;
+        var declared = nif.Blocks.Where(block => block.TypeName is "NiNode" or "NiTriShape" or "NiTriStrips")
+            .Select(block => nif.ReadObject(block.Index) is FalloutNifNode node ? node.Name : nif.ReadGeometry(block.Index).Name)
+            .ToHashSet(StringComparer.Ordinal);
+        var model = RuntimeNativeNifMeshBuilder.Build(nif, skeleton.UnitsToMetres,
+            externalTransformTargets: declared, contentSource: source).Root;
         var committed = false;
+        List<BoneAttachment3D> attachments = [];
         try
         {
             ClassicDonorPresentation.Prepare(model);
-            // Shared weapon groups include targets for other models. Supply
-            // the selected model's source names, just as the native actor path
-            // does. Present targets without a channel owner still fail closed.
-            var targets = model.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(model)
-                .Where(node => node.HasMeta("opennv_nif_source_name"))
-                .Select(node => node.GetMeta("opennv_nif_source_name").AsString()).ToHashSet(StringComparer.Ordinal);
-            var pose = new RuntimeNativeNifAnimation(file, sequence, _actor.Skeleton, externalObjectTargets: targets);
+            ClassicDonorPresentation.BindEnvironment(model, new Vector3(.22f, .24f, .22f));
+            var objects = model.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(model)
+                .Where(node => node.HasMeta("opennv_nif_source_name")).ToArray();
+            var targets = objects.Select(node => node.GetMeta("opennv_nif_source_name").AsString()).ToHashSet(StringComparer.Ordinal);
+            foreach (var mesh in objects.OfType<MeshInstance3D>())
+            {
+                if (!mesh.HasMeta("opennv_nif_geometry_block")) continue;
+                var geometry = nif.ReadGeometry(mesh.GetMeta("opennv_nif_geometry_block").AsInt32());
+                var materials = Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial).Distinct().ToArray();
+                foreach (var property in geometry.Properties.Where(index => index >= 0).Select(nif.ReadObject))
+                    skeleton.MaterialChannels.Add(geometry.Name, nif, property, materials, owner: model);
+            }
+            NativeActorWeaponAttachment.BindBodyAttachments(nif, skeleton, objects, attachments);
+            RuntimeNativeNifAnimation Clip(FalloutNifFile owner, FalloutNifControllerSequence clip) =>
+                new(owner, clip, skeleton, link => NativeActorWeaponAttachment.BindModelChannel(owner, link, objects, skeleton.UnitsToMetres),
+                    externalObjectTargets: targets);
+            var pose = Clip(file, sequence);
             if (pose.UnboundChannels.Count != 0) throw new NotSupportedException("Held-item pose has unbound skeleton channels: " +
                 string.Join("; ", pose.UnboundChannels.Select(row => row.Source.NodeName + ": " + row.Reason)));
             RuntimeNativeNifAnimation? grip = null;
             if (item.Grip is { } gripPath)
             {
                 var gripFile = FalloutNifFile.Read(Read(gripPath));
-                grip = new RuntimeNativeNifAnimation(gripFile, gripFile.Roots.Select(gripFile.ReadControllerSequence).Single(),
-                    _actor.Skeleton, externalObjectTargets: targets);
+                grip = Clip(gripFile, gripFile.Roots.Select(gripFile.ReadControllerSequence).Single());
                 if (grip.UnboundChannels.Count != 0) throw new NotSupportedException("Held item grip has unbound source channels.");
             }
             var socket = new BoneAttachment3D { Name = "ClassicHeldItemSocket", BoneIdx = _actor.Skeleton.BoneIndex(item.Socket) };
             _actor.Skeleton.Node.AddChild(socket); socket.AddChild(model); committed = true;
             _heldPose = pose; _heldGrip = grip;
+            SetMeta("held_body_attachments", attachments.Select(part => part.BoneName.ToString()).ToArray());
             SetMeta("held_source_targets", targets.Order(StringComparer.Ordinal).ToArray());
             SetMeta("held_absent_source_targets", pose.AbsentSourceTargets.Select(row => row.NodeName).Distinct().ToArray());
             SetMeta("classic_held_item", item.Pid); SetMeta("held_model", item.Model); SetMeta("held_pose", item.Pose);
             if (item.Grip is { } selectedGrip) SetMeta("held_grip", selectedGrip);
         }
-        finally { if (!committed) model.Free(); }
+        finally
+        {
+            if (!committed)
+            {
+                foreach (var attachment in attachments) attachment.Free();
+                model.Free();
+            }
+        }
     }
 
     public override void _ExitTree() { _records?.Dispose(); _ownedSource?.Dispose(); }

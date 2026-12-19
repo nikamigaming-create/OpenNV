@@ -238,6 +238,12 @@ internal sealed partial class ClassicWorldBrowser : Node
         try
         {
             player.ChangeLevel(exit.MapPath, exit.Elevation, exit.Tile, exit.Rotation);
+            if (player.Elevation != exit.Elevation)
+            {
+                var actual = ClassicWorldPreview.Build(this, _source, player.MapPath, player.Elevation,
+                    sharedAssets: _worldAssets, sharedAuthored: _authoredScenery);
+                RemoveChild(next); next.Free(); next = actual;
+            }
             controller = new ClassicPlayerController(); next.AddChild(controller);
             _firstPerson = _world?.Camera.FirstPerson ?? _firstPerson;
             controller.Configure(_source, next, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null);

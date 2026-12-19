@@ -91,7 +91,10 @@ internal sealed class ClassicCombatEncounter
         PlayerActionPoints = player.Stats.ActionPoints;
         // A newly created campaign has no previous encounter. Continue must
         // restore one; legacy saves cannot silently acquire an idle combat flag.
-        Phase = freshCampaign && modes is not null ? ClassicCombatPhase.Exploration : ClassicCombatPhase.Unknown;
+        // A new campaign is exploring before its first encounter. Attack
+        // rules are a separate capability. Without this distinction normal
+        // scenery/actor timers see an unknown encounter and stop the clock.
+        Phase = freshCampaign ? ClassicCombatPhase.Exploration : ClassicCombatPhase.Unknown;
         Failure = Phase == ClassicCombatPhase.Unknown ? "Combat lifecycle requires an admitted fresh campaign or saved encounter." : null;
         if (saved is not null) Restore(saved);
     }
@@ -236,6 +239,7 @@ internal sealed class ClassicCombatEncounter
 
     internal string RequestPlayerAttack(int serial)
     {
+        if (_modes is null) throw new NotSupportedException("Attack rules for this campaign are unavailable.");
         if (_player.ActorMotion.Pose(serial) is { Remaining.Length: > 0 } walk)
             throw new InvalidOperationException(walk.Failure ?? "Actor is still completing its source walk.");
         if (_player.Moving) throw new InvalidOperationException("Finish the current hex before attacking.");
@@ -434,7 +438,7 @@ internal sealed class ClassicCombatEncounter
         var originals = new Dictionary<string, ClassicCombatParticipant>(StringComparer.Ordinal);
         foreach (var row in saved.Participants)
         {
-            var level = _player.Catalog.Load(row.Map);
+            var level = _player.Residents.Load(row.Map);
             var source = level.Objects.TopLevelObjects.SingleOrDefault(item => item.Serial == row.Serial)
                 ?? throw new InvalidDataException("Saved combat participant disappeared.");
             var original = ReadParticipant(level, source);

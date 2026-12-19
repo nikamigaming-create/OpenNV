@@ -144,22 +144,91 @@ for s in (-1,1):
 m.export("cell_worktable",(0,0,2.1))
 
 # Bed base, bent rails, pillow and creased bedcover.
+# Sewn shells. Each parameterized face has a matching underside and a
+# stitched border, so the overhang stays solid from below and in stereo.
+def shell(mesh,mat,w,h,profile):
+    points=[]
+    faces=[]
+    n=(w+1)*(h+1)
+    for side in (1,-1):
+        for j in range(h+1):
+            for i in range(w+1):
+                points.append(profile(2*i/w-1,j/h,side))
+    for j in range(h):
+        for i in range(w):
+            a=j*(w+1)+i
+            quad=[a,a+1,a+w+2,a+w+1]
+            faces.append(quad)
+            faces.append([k+n for k in reversed(quad)])
+    rim=[*range(w),*(w+j*(w+1) for j in range(h)),
+         *range(n-1,n-1-w,-1),*(j*(w+1) for j in range(h,0,-1))]
+    for i,a in enumerate(rim):
+        b=rim[(i+1)%len(rim)]
+        faces.append([a,b,b+n,a+n])
+    mesh.parts(mat,points,faces,(0,0,0),(0,0,0),0.,smooth=True)
+
+
+def cushion(u,t,side):
+    v=t*2-1
+    edge=max(0.,(1-u*u)*(1-v*v))**.55
+    loft=.092*edge+.019
+    wrinkles=.01*sin(19*u+v*2)*v*v+.009*sin(v*7+3*u)*u*u
+    return (.62*u*(.946+.05*v*v)+.028*v, .75+side*loft+wrinkles-.033*v-.015*cos(5*u)*edge,
+            -1.027+.273*v*(.923+.069*u*u)-.019*u)
+
+
+def quilt(u,v,side):
+    # The mattress supports the middle and the cloth turns over its edge.
+    s=-1 if u<0 else 1
+    w=abs(u)
+    fall=max(0,(w-.694)/.306)
+    over=max(0,(w-.745)/.255)
+    fold=.014*cos(22*v+2.1*u)+.011*sin(16*u+7.8*v)+.015*sin(12*u-2*v)
+    roll=.019*abs(sin(6.9*v-1.2*u))**6
+    wrinkle=.012*sin(57*v+4*u)+.009*cos(36*v+3*u)
+    drop=.352*fall**1.43
+    angle=min(1.,fall*2.9)*pi*.5
+    x=min(w,.692)*1.116+.13*(1.-(1.-fall)**3)+over*wrinkle
+    y=.719+fold+roll-drop+side*.018*cos(angle)
+    x+=side*.018*sin(angle)
+    z=-.615+1.914*v+.043*sin(3*u+.6)+.018*cos(6.8*u+v)
+    return (s*x,y,z)
+
+
+def trim(mesh,color,start,span,height):
+    def band(u,t,side):
+        v=start+span*t
+        x,y,z=quilt(u,v,1)
+        a=min(1.,max(0.,(abs(u)-.694)/.306)*2.9)*pi*.5
+        dist=.002+(side+1)*.5*height
+        return (x+(-1 if u<0 else 1)*dist*sin(a),y+dist*cos(a),z)
+    shell(mesh,color,36,max(2,int(span*48)),band)
+
+
 m=Assembly()
 m.box(iron,(0,.225,0),(1.647,.452,2.89),.054)
 m.box(enamel,(0,.347,0),(1.693,.257,3.011),.036)
 m.box(fabric,(0,.541,0),(1.605,.25,2.788),.089)
-m.box(fabric,(0,.723,-1.04),(1.137,.176,.51),.08)
-m.box(wool,(0,.639,.323),(1.672,.161,1.961),.073)
-m.box(pale,(0,.719,-.598),(1.639,.063,.223),.024)
+shell(m,fabric,26,14,cushion)
+shell(m,wool,36,48,quilt)
+trim(m,fabric,0.,.105,.022)
+trim(m,fabric,.79,.013,.006)
+trim(m,fabric,.823,.028,.007)
+trim(m,fabric,.87,.013,.006)
 for sign in (-1,1):
     m.box(iron,(0,.473,1.411*sign),(1.713,.487,.137),.027)
     m.box(enamel,(0,.491,1.438*sign),(1.611,.357,.167),.023)
     for i in range(14):
         m.box(iron,((i-6.5)*.068,.49,sign*1.523),(.038,.248,.027),.006)
-    m.box(wool,(sign*.826,.524,.33),(.083,.335,1.901),.035)
     m.disk(iron,(sign*.749,.856,-1.398),.026,.489,.005,n=10,rotation=up)
     m.disk(copper,(sign*.749,1.124,-1.381),.075,.19,.014,n=12,rotation=up)
     m.disk(white,(sign*.749,1.064,-1.316),.04,.064,.01,n=12)
+    m.disk(iron,(sign*.749,1.064,-1.33),.059,.049,.005,n=12)
+    m.lathe(green,(sign*.749,1.064,-1.3),[(.056,-.045),(.098,.062),(.092,.064),(.051,-.042)],n=20)
+    m.disk(white,(sign*.749,1.064,-1.25),.069,.013,.004,n=16)
+    m.disk(alloy,(sign*.749,.697,-1.396),.049,.116,.006,n=12,rotation=up)
+    m.disk(iron,(sign*.746,.491,1.529),.034,.022,.004,n=12)
+    m.disk(alloy,(sign*.746,.491,1.542),.019,.014,.004,n=6)
 m.export("cell_bunk",(2.4,0,2.3))
 
 m=Assembly()

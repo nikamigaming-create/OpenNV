@@ -15,7 +15,16 @@ internal sealed partial class ClassicWorldPreview
             SetMeta("campaign_initialization", initialization.Identity);
         if (player.CampaignEvents.AmbientPercent is not { } light) return;
         if (light is < 0 or > 100) throw new InvalidDataException("Source campaign light percentage is invalid.");
-        var factor = light / 100f;
+        // A source light percentage controls the ambient range. Even the
+        // darkest sector retains the bottom of the palette's lighting ramp.
+        var factor = ClassicCombatLight.Ambient(light) / 65536f;
+        if (_roomLighting is not null)
+        {
+            _roomLighting.SetLight(factor);
+            _roomLighting.Update(Fo1HexMath.Center(player.Tile));
+            SetMeta("source_script_light_percent", light);
+            return;
+        }
         foreach (var environment in GetChildren().OfType<WorldEnvironment>())
         {
             if (!environment.HasMeta("base_ambient")) environment.SetMeta("base_ambient", environment.Environment.AmbientLightEnergy);

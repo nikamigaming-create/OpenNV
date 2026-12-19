@@ -99,7 +99,12 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
     {
         if (size < 4) throw new InvalidDataException("Classic floor sampling extent is invalid.");
         using var source = Decode(Frame(path).Frame);
-        if (source.GetWidth() != 80 || source.GetHeight() != 36)
+        // Some decoded diamonds omit the bottom padding row. Keep the
+        // 80 by 36 projection and sample the last stored texel at the tip.
+        var lastRow = source.GetHeight() - 1;
+        var marker = source.GetWidth() == 42 && source.GetHeight() == 18;
+        if (marker) extendPadding = false;
+        else if (source.GetWidth() != 80 || source.GetHeight() is not (35 or 36))
             throw new InvalidDataException($"Source floor has an unsupported projection extent: {path}");
         var result = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
         var filled = new bool[size * size]; var queue = new Queue<int>();
@@ -110,7 +115,12 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             {
                 var u = x / (float)(size - 1); var v = y / (float)(size - 1);
                 var sample = ClassicMapProjection.FloorSample(u, v);
-                var color = source.GetPixel(Math.Clamp((int)Math.Round(sample.X), 0, 79), Math.Clamp((int)Math.Round(sample.Y), 0, 35));
+                var column = Math.Clamp((int)Math.Round(sample.X), 0, 79);
+                var row = Math.Clamp((int)Math.Round(sample.Y), 0, 35);
+                // Retain the diagnostic art in its own pixel rectangle. Do
+                // not stretch text or fill its transparent raster borders.
+                if (marker && (column >= source.GetWidth() || row > lastRow)) continue;
+                var color = source.GetPixel(column, Math.Min(row, lastRow));
                 result.SetPixel(x, y, color);
                 if (color.A > 0.99f) { filled[y * size + x] = true; queue.Enqueue(y * size + x); }
             }

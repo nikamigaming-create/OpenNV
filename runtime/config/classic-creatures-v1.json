@@ -61,6 +61,9 @@
         "idle": "meshes/creatures/brahmin/mtidle.kf",
         "move": "meshes/creatures/brahmin/locomotion/mtforward.kf"
       },
+      "SequenceNames": {
+        "move": "Forward"
+      },
       "SourceAnimations": {
         "0": "idle",
         "1": "move"

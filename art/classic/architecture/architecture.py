@@ -38,7 +38,7 @@ class Assembly:
         self.palette = []
         self.geometry = bmesh.new()
 
-    def parts(self, color, points, faces, origin, rotation, bevel):
+    def parts(self, color, points, faces, origin, rotation, bevel, smooth=False):
         if color not in self.palette:
             self.palette.append(color)
         idx = self.palette.index(color)
@@ -60,6 +60,7 @@ class Assembly:
         for face in mesh.faces:
             out = self.geometry.faces.new([copied[v] for v in face.verts])
             out.material_index = idx
+            out.smooth = smooth
         mesh.free()
 
     def prism(self, color, center, contour, depth, bevel=0., rotation=(0,0,0)):

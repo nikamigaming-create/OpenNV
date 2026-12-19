@@ -9,6 +9,19 @@ internal sealed class ClassicMapNavigation
     internal IReadOnlySet<int> Blocked { get; }
     internal IReadOnlySet<int> FloorBacked { get; }
 
+    // The floor and source obstacles stay immutable between passage changes.
+    // Only the small set of live critter hexes changes as they move.
+    internal ClassicMapNavigation(ClassicMapNavigation passages, HashSet<int> occupied)
+    {
+        FloorBacked = passages.FloorBacked;
+        var blocked = new HashSet<int>(passages.Blocked);
+        blocked.UnionWith(occupied);
+        Blocked = blocked;
+        var legal = new HashSet<int>(passages.Walkable);
+        legal.ExceptWith(occupied);
+        Walkable = legal;
+    }
+
     internal ClassicMapNavigation(Fallout1NativeMap map, Fallout1NativeObjectGraph graph, int elevation,
         Func<Fallout1NativeMapObject, bool?>? dynamicBlock = null,
         Func<Fallout1NativeMapObject, int>? currentTile = null)

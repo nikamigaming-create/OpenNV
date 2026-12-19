@@ -154,7 +154,7 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         return Enumerable.Range(0, count).ToDictionary(index => index, index => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(0xec + index * 4)));
     }
 
-    private sealed class ItemFactory(ClassicMapCatalog catalog, ClassicMapLevel level, bool bindInstances) : IClassicIntObjectFactory
+    internal sealed class ItemFactory(ClassicMapCatalog catalog, ClassicMapLevel level, bool bindInstances) : IClassicIntObjectFactory
     {
         private readonly Dictionary<int, ClassicIntObjectCreationRequest> _requests = [];
         private readonly ClassicItemDefinitions _definitions = new(catalog);

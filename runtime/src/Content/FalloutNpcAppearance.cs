@@ -129,15 +129,11 @@ internal static class FalloutNpcAppearanceResolver
                 (part.BipedSlots & (primarySlots & ~armor.BipedSlots)) == 0)).ToArray();
             foreach (var armorPart in armorParts.Where(part => part.ModelPath is null && part.BipedSlots != 0))
                 blockers.Add($"sex-specific-equipped-model-absent:{armorPart.Source}");
-            var slots = armorParts.Aggregate(0u, (mask, part) => mask | part.BipedSlots);
+            var slots = armorParts.Where(part => part.ModelPath is not null).Aggregate(0u, (mask, part) => mask | part.BipedSlots);
             occupied |= slots;
             parts.AddRange(armorParts.Where(part => part.ModelPath is not null));
         }
-        // Body slots are explicit in both RACE INDX and ARMO/ARMA BMDT.
-        // Head-addon hiding needs the runtime's head-part policy; do not guess.
-        if ((occupied & 1) != 0)
-            blockers.Add("head-equipment-visibility-policy-required");
-        if ((occupied & 2) != 0) parts.RemoveAll(part => part.Role == "hair");
+        parts.RemoveAll(part => ReplacesHeadPart(part, occupied));
         parts.RemoveAll(part => Same(part.Source, race.FormKey) &&
             part.Role is "body" or "hand-left" or "hand-right" && (part.BipedSlots & occupied) != 0);
         return new FalloutNpcAppearance(npc.FormKey, reference, traits.FormKey, model.FormKey, inventoryOwner.FormKey,
@@ -147,6 +143,16 @@ internal static class FalloutNpcAppearanceResolver
             appearanceState?.HairColor ?? Bytes(model, "HCLR", 4), appearanceState?.HairLength ?? OptionalBytes(model, "LNAM", 4),
             appearanceState?.FaceGen ?? ReadFaceGen(model, model.ReadSubrecords().ToArray()),
             raceFace, raceParts, parts, inventory, armors, selected, blockers, hair, eye, appearanceState is not null, appearanceState?.Height);
+    }
+
+    // BMDT bit 0 replaces the race head. The face meshes, recursive HDPT
+    // attachments and hair need that head, even when the helmet omits bit 1.
+    // Hair-only equipment leaves the race face and its attachments in place.
+    internal static bool ReplacesHeadPart(FalloutNpcAppearancePart part, uint occupied)
+    {
+        if (part.Role is "armor" or "armor-addon") return false;
+        if (part.Role == "hair") return (occupied & 3) != 0;
+        return (occupied & 1) != 0 && (part.Role == "head-addon" || (part.BipedSlots & 1) != 0);
     }
 
     internal static FalloutPluginRecord TemplateOwner(FalloutPluginStack stack, FalloutPluginRecord record, ushort group)

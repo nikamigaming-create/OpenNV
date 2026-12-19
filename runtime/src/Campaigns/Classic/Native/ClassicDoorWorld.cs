@@ -17,11 +17,14 @@ internal sealed record ClassicDoorPose(bool Open, bool Locked, int Frame, int Di
 }
 internal sealed record ClassicDoorSave(string Map, string MapSha256, int Serial, int Pid, string Identity,
     ClassicDoorPose Pose, ClassicIntProcedureState? ScriptState, string? Failure);
+internal sealed record ClassicMapExports(string MapSha256, IReadOnlyDictionary<string, int> Values,
+    IReadOnlyDictionary<string, string> Owners);
 internal sealed record ClassicDoorWorldSave(ClassicDoorSave[] Doors, IReadOnlyDictionary<string, int> Externals,
     IReadOnlyDictionary<int, int> Globals, IReadOnlyDictionary<string, Dictionary<int, int>> MapVariables,
     ClassicDoorClockSave? Clock = null)
 {
     public IReadOnlyDictionary<string, string>? ExternalOwners { get; init; }
+    public IReadOnlyDictionary<string, ClassicMapExports>? InactiveExports { get; init; }
 }
 
 /// <summary>Live source doors, their INT events and FRM clock. No donor collision or animation owns passage.</summary>
@@ -34,6 +37,25 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     private readonly Queue<string> _pendingMessages = [];
     private Dictionary<string, int> _externals = new(player.Initialization?.ExternalVariables ?? new Dictionary<string, int>(), StringComparer.Ordinal);
     private Dictionary<string, string> _externalOwners = new(player.Initialization?.ExternalOwners ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+    private readonly Dictionary<string, ClassicMapExports> _inactiveExports = new(StringComparer.Ordinal);
+
+    // A program export is shared by modules in the active map. Unloading
+    // their namespace frees those names for the destination's startup.
+    private void SwitchExports(string destination)
+    {
+        _inactiveExports[player.MapPath] = new(player.Level.Sha256, _externals, _externalOwners);
+        _inactiveExports.Remove(destination, out var scope);
+        _externals = scope is null ? new(StringComparer.Ordinal) : new(scope.Values, StringComparer.Ordinal);
+        _externalOwners = scope is null ? new(StringComparer.Ordinal) : new(scope.Owners, StringComparer.Ordinal);
+    }
+
+    private static void ValidateExports(IReadOnlyDictionary<string, int> values, IReadOnlyDictionary<string, string> owners)
+    {
+        if (owners.Any(row => !values.ContainsKey(row.Key) || string.IsNullOrWhiteSpace(row.Value)) ||
+            values.Keys.Any(name => values.Keys.Count(other => ClassicIntExportNames.Equal(name, other)) != 1))
+            throw new InvalidDataException("Saved exported-variable ownership is invalid.");
+    }
+
     private Dictionary<int, int> _globals = new(player.Initialization?.ScriptState?.GlobalVariables ??
         ClassicCampaignInitialization.Variables(player.Catalog.Read("data/vault13.gam", out _), "GAME_GLOBAL_VARS"));
     private Dictionary<string, Dictionary<int, int>> _mapVariables = player.Initialization?.ScriptState is { } initial
@@ -49,6 +71,33 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     private Entry Get(int serial) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) ? entry : throw new InvalidDataException("Door is absent from the active map.");
     internal ClassicDoorDefinition Definition(int serial) => Get(serial).Definition;
     internal ClassicDoorPose Pose(int serial) => Get(serial).Pose;
+    private readonly Queue<ClassicIntMessageEffect> _floating = [];
+    internal ClassicIntMessageEffect[] TakeFloatingMessages()
+    {
+        var messages = _floating.ToArray();
+        _floating.Clear();
+        return messages;
+    }
+
+    private void PublishMessages(IReadOnlyList<ClassicIntMessageEffect> effects)
+    {
+        foreach (var effect in effects)
+        {
+            if (effect.ObjectHandle is not null) _floating.Enqueue(effect);
+            else _pendingMessages.Enqueue(effect.Text!);
+        }
+    }
+
+    internal void DescribeScenery(Fallout1NativeMapObject source)
+    {
+        var pro = player.Catalog.Read(source.Prototype.LogicalPath!, out _);
+        var id = BinaryPrimitives.ReadInt32BigEndian(pro.AsSpan(4));
+        var messages = ClassicNativeScriptMessages.ReadMessages(player.Catalog.Read("text/english/game/pro_scen.msg", out _));
+        if (!messages.TryGetValue(checked(id + 1), out var description))
+            throw new InvalidDataException("Scenery prototype description is absent from its source message list.");
+        _pendingMessages.Enqueue(description);
+    }
+
     internal string[] TakeMessages()
     {
         var result = _pendingMessages.ToArray(); _pendingMessages.Clear(); return result;
@@ -57,7 +106,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     internal bool? BlocksAt(string map, Fallout1NativeMapObject row) => _entries.TryGetValue(Key(map, row.Serial), out var entry)
         ? entry.Failure is not null || entry.Pose.Blocked(entry.Definition) : null;
 
-    internal void Enter()
+    internal void Enter(Action? beforeObjectEvents = null)
     {
         var level = player.Level;
         // Preserve MAP script-list ordering for source door entry events.
@@ -74,6 +123,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         }
         // All source handles and door states exist before the first script can
         // refer to another door later in the MAP object section.
+        // The system program declares the exports needed by the resident
+        // door scripts. All doors must already exist before it runs.
+        beforeObjectEvents?.Invoke();
         // Complete the startup pass before any map-entry handler. Later source
         // modules may declare exports that earlier objects read during entry.
         foreach (var action in new[] { 1, 15 })
@@ -122,13 +174,15 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             (BinaryPrimitives.ReadUInt32BigEndian(pro.AsSpan(24)) & 0x800) != 0, path, program);
     }
 
-    // Scenery shares this authority with doors. It owns only its script-local
-    // state and animation poses; globals, map variables, exports and clock stay
-    // here. No scenery event can acquire door, inventory or timer authority.
+    // Scenery owns its script locals and animation poses. A user interaction
+    // may call a linked door, but only the door transaction commits that
+    // target's script state, locks and movement.
     internal ClassicIntProcedureState InitialSceneryState(ClassicMapLevel level, Fallout1NativeMapObject row)
     {
         if (!_mapVariables.TryGetValue(level.Path, out var variables))
             _mapVariables.Add(level.Path, variables = ClassicCampaignInitialization.MapVariables(player.Catalog.Read(level.Path, out _)));
+        if (level.Residents.Any(resident => resident.Object == row && resident.ScriptIndex >= 0))
+            return new(new Dictionary<int, int>(), new Dictionary<int, int>(), new Dictionary<int, int>(), variables, _globals, [], null);
         var slot = level.Map.LiveScripts.Single(item => item.ScriptId == row.ScriptId);
         if (slot.ObjectId != row.ObjectId) throw new InvalidDataException("Scenery script owner differs from its MAP object.");
         var bytes = player.Catalog.Read(level.Path, out _);
@@ -137,6 +191,20 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         return new(new Dictionary<int, int>(), new Dictionary<int, int>(), ClassicMapScriptLocals.Read(bytes, offset, count),
             variables, _globals, [], null);
     }
+
+    internal ClassicIntProcedureState InitialSpatialState(ClassicSpatialSite site)
+    {
+        var source = player.Catalog.Read(player.MapPath, out _);
+        var offset = BinaryPrimitives.ReadInt32BigEndian(source.AsSpan(site.Slot.SourceOffset + 32));
+        var count = BinaryPrimitives.ReadInt32BigEndian(source.AsSpan(site.Slot.SourceOffset + 36));
+        return new(new Dictionary<int, int>(), new Dictionary<int, int>(), ClassicMapScriptLocals.Read(source, offset, count),
+            new Dictionary<int, int>(), _globals, [], null);
+    }
+
+    internal ClassicIntProcedureResult SpatialEvent(ClassicSpatialSite site, ClassicIntProgram program,
+        ClassicIntProcedureState state, bool initialize, Action<int> request) =>
+        WorldScriptEvent(player.Level, null, program, state, 2, initialize, player.CombatActive?.Invoke(),
+            player.Animations.AcceptEventCommands, spatial: site, requestElevator: request);
 
     internal ClassicIntProcedureResult SceneryEvent(ClassicMapLevel level, Fallout1NativeMapObject row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
@@ -151,7 +219,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         var initial = state ?? new ClassicIntProcedureState(new Dictionary<int, int>(), new Dictionary<int, int>(),
             new Dictionary<int, int>(), new Dictionary<int, int>(), _globals, [], null);
         return WorldScriptEvent(player.Level, null, program, initial, entering ? 15 : 23, state is null,
-            player.CombatActive?.Invoke(), acceptAnimations, firstVisit: firstVisit);
+            player.CombatActive?.Invoke(), acceptAnimations, firstVisit: firstVisit,
+            fixedParameter: player.Choice.Campaign == "fallout-1" && entering ? firstVisit ? 1 : 0 : null);
     }
 
     internal ClassicIntProcedureResult ActorEvent(ClassicMapLevel level, Fallout1NativeMapObject row,
@@ -164,9 +233,11 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     private ClassicIntProcedureResult WorldScriptEvent(ClassicMapLevel level, Fallout1NativeMapObject? row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
         bool? combatActive, Action<IReadOnlyList<ClassicIntAnimationCommand>>? acceptAnimations,
-        bool actorEvent = false, int? fixedParameter = null, int sourceObject = int.MaxValue, ClassicIntTimerState? timerState = null, int? actorHitPoints = null, bool? firstVisit = null)
+        bool actorEvent = false, int? fixedParameter = null, int sourceObject = int.MaxValue, ClassicIntTimerState? timerState = null, int? actorHitPoints = null, bool? firstVisit = null,
+        ClassicSpatialSite? spatial = null, Action<int>? requestElevator = null)
     {
         if (level.Path != player.MapPath) throw new InvalidOperationException("Script event belongs to an inactive map.");
+        level = player.Level;
         const int dude = int.MaxValue;
         var objects = level.Objects.TopLevelObjects.ToDictionary(item => item.Serial + 1,
             item => new ClassicIntWorldObject(item.Serial + 1, item.Pid, player.ActorMotion.Tile(level.Path, item), item.Elevation, (item.Flags & 1) == 0));
@@ -174,9 +245,14 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         // Source map scripts have an internal system-script object, not a
         // presented actor or hand-placed gameplay entity.
         const int mapController = int.MaxValue - 1;
-        if (row is null) objects.Add(mapController, new(mapController, -1, 1, 0, false));
+        if (row is null) objects.Add(mapController, new(mapController, -1, spatial?.Tile ?? 1, spatial?.Elevation ?? 0, false));
         var doors = _entries.Values.Where(item => item.Definition.Level.Path == level.Path)
             .ToDictionary(item => item.Definition.Object.Serial + 1, item => new ClassicIntDoorObjectState(item.Pose.Open, item.Pose.Locked));
+        // Item containers share lock and lid queries with doors. A no-op
+        // close still requires a real source lid. Changed lid or lock state
+        // remains rejected below until the inventory owner can commit it.
+        if (row?.Prototype is { ObjectType: 0, Subtype: 1 })
+            doors.Add(row.Serial + 1, new(row.Frame != 0 || (row.InstanceFlags & 1) != 0, (row.InstanceFlags & 0x02000000) != 0));
         var world = ClassicIntWorldObjectState.Empty with { Objects = objects, Doors = doors, Timers = timerState ?? _timers, CombatActive = combatActive };
         if (!_mapVariables.TryGetValue(level.Path, out var variables))
             _mapVariables.Add(level.Path, variables = ClassicCampaignInitialization.MapVariables(player.Catalog.Read(level.Path, out _)));
@@ -204,19 +280,44 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         // validates the retained prefix without reissuing map-enter callbacks.
         if (player.Choice.Campaign == "fallout-2") metarules[(22, 0)] = 0;
         if (firstVisit is { } first) metarules[(14, 0)] = first ? 1 : 0;
+        var interaction = row?.Prototype.ObjectType == 2 && action is 3 or 6 && !initializeModule;
+        var use = interaction ? new UseTransaction(this, level.Path, row!.Serial + 1) : null;
+        ClassicMapResidents.Creation? residents = row is null && action == 15 ? new(player.Catalog, level, program) : null;
         var context = new ClassicIntExpressionContext(state.ProgramVariables, state.LocalVariables, state.ScriptLocalVariables,
             state.MapVariables, state.GlobalVariables, dude, row is null ? mapController : row.Serial + 1, null, null,
             stats, metarules, new Dictionary<int, int>(), new Dictionary<(int, int), int>(),
             _externals, TimerContract is null ? null : _timers.CurrentTick,
             TimerContract is { } clock ? ClassicIntTimerOwner.GameTimeHour(clock, _timers.CurrentTick) : null, null,
-            new ClassicIntObjectHandleTable(new Dictionary<ClassicIntObjectCreation, int>()),
+            residents is null ? new ClassicIntObjectHandleTable(new Dictionary<ClassicIntObjectCreation, int>()) : residents,
             SourceObject: sourceObject, TimerContract: TimerContract, CurrentMapIndex: level.Map.MapIndex,
             FixedParameter: fixedParameter, Traits: actorEvent ? player.Actors.TraitValues : null,
-            ScriptAction: action, MessageSource: _messages, ExternalOwners: _externalOwners, CritterStates: critterStates,
-            PartyMembersByPid: player.Choice.Campaign == "fallout-2" ? player.PartyMembersByPid : null);
+            ScriptAction: action, MessageSource: _messages, ObjectUse: use, ExternalOwners: _externalOwners, CritterStates: critterStates,
+            PartyMembersByPid: player.Choice.Campaign == "fallout-2" ? player.PartyMembersByPid : null,
+            RequestElevator: requestElevator);
         var result = ClassicIntEvents.Execute(program, player.Choice.Campaign, action, state, context, world, player.RandomContract,
             initializeModule: initializeModule);
         var changed = result.WorldObjects;
+        Action? placement = null;
+        var movements = changed.Movements;
+        if (actorEvent && row is not null && changed.Objects.TryGetValue(row.Serial + 1, out var self) &&
+            objects.TryGetValue(row.Serial + 1, out var previous))
+        {
+            if (movements is [{ Speed: null, DestinationElevation: not null } move] &&
+                move.ObjectHandle == self.Handle && move.SourceTile == previous.Tile &&
+                move.DestinationTile == self.Tile && move.DestinationElevation == self.Elevation)
+            {
+                placement = player.Actors.PreparePlacement(row, self);
+                objects[row.Serial + 1] = self;
+                movements = [];
+            }
+            else if (previous.Visible != self.Visible)
+            {
+                placement = player.Actors.PreparePlacement(row, self);
+                objects[row.Serial + 1] = previous with { Visible = self.Visible };
+            }
+        }
+        var commitResidents = residents?.Prepare(player, changed);
+        var commitArrival = residents is not null && changed.MapStartOverride is { } start ? player.PrepareMapStart(start, changed) : null;
         if (row is null && changed.LightLevel is < 0 or > 100)
             throw new InvalidDataException("Map header set a light percentage outside 0 through 100.");
         Validate(result with
@@ -224,31 +325,48 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             WorldObjects = changed with
             {
                 AnimationCommands = [], Movements = [], TraitAssignments = actorEvent ? [] : changed.TraitAssignments,
-                LightLevel = row is null ? null : changed.LightLevel
+                MapStartOverride = commitArrival is null ? changed.MapStartOverride : null,
+                CreatedObjects = residents is null ? changed.CreatedObjects : new Dictionary<int, ClassicIntCreatedObject>(),
+                Inventory = residents is null ? changed.Inventory : [],
+                LightLevel = row is null && spatial is null ? null : changed.LightLevel
             }
         }, level.Path);
-        if ((!actorEvent && changed.ScriptOverrides) || changed.CombatActive != combatActive || changed.ItemInstances.Count != 0 ||
-            !changed.Objects.OrderBy(item => item.Key).SequenceEqual(objects.OrderBy(item => item.Key)) ||
-            !changed.Doors.OrderBy(item => item.Key).SequenceEqual(doors.OrderBy(item => item.Key)) ||
-            (!actorEvent && (changed.Timers.CurrentTick != _timers.CurrentTick || changed.Timers.NextSequence != _timers.NextSequence ||
+        if ((!actorEvent && !interaction && changed.ScriptOverrides) || changed.CombatActive != combatActive || residents is null && changed.ItemInstances.Count != 0 ||
+            changed.Objects.Count != objects.Count + changed.CreatedObjects.Count ||
+            objects.Any(item => !changed.Objects.TryGetValue(item.Key, out var live) || live != item.Value) ||
+            (!interaction && !changed.Doors.OrderBy(item => item.Key).SequenceEqual(doors.OrderBy(item => item.Key))) ||
+            (!actorEvent && !interaction && (changed.Timers.CurrentTick != _timers.CurrentTick || changed.Timers.NextSequence != _timers.NextSequence ||
             !changed.Timers.Pending.SequenceEqual(_timers.Pending))) || changed.DialogueReplies.Count != 0 ||
             changed.DialogueOptions.Count != 0 || changed.DialogueReady)
-            throw new NotSupportedException("Scenery event requires an unbound world-effect owner.");
+            throw new NotSupportedException("Unbound script effect for " + program.Identity +
+                $" objects={objects.Count}/{changed.Objects.Count} differences=" +
+                string.Join(", ", objects.Where(entry => !changed.Objects.TryGetValue(entry.Key, out var updated) || entry.Value != updated)
+                    .Take(2).Select(entry => $"{entry.Key}: {entry.Value} => {changed.Objects.GetValueOrDefault(entry.Key)}")) +
+                $" moves={changed.Movements.Count} doors={changed.Doors.Count}/{doors.Count}");
         // All effects must validate before either owner changes. The callback
         // prepares the entire command list before publishing its replacement.
+        var doorChanges = use is null ? null : PrepareDoorChanges(level.Path, result, use.States);
+        var sounds = result.SoundEffects.Count == 0 ? null : player.Sounds.Prepare(result.SoundEffects);
         var commitTraits = actorEvent ? player.Actors.PrepareTraits(changed.TraitAssignments) : null;
-        var commitWalks = player.ActorMotion.Prepare(changed.Movements, actorEvent ? changed.AnimationCommands : []);
+        var commitWalks = player.ActorMotion.Prepare(movements, actorEvent ? changed.AnimationCommands : []);
         player.ValidateRandomCommit(result.State.RandomState);
         if (!actorEvent)
             (acceptAnimations ?? throw new InvalidOperationException("Scenery animation owner is missing."))(changed.AnimationCommands);
+        commitResidents?.Invoke();
+        commitArrival?.Invoke();
+        placement?.Invoke();
         commitTraits?.Invoke();
         commitWalks();
-        if (actorEvent) _timers = changed.Timers;
+        if (sounds is not null) player.Sounds.Commit(sounds);
+        doorChanges?.Invoke();
+        if (actorEvent || interaction) _timers = changed.Timers;
         player.CommitRandom(result.State.RandomState);
         _globals = new(result.State.GlobalVariables); _mapVariables[level.Path] = new(result.State.MapVariables);
         _externals = new(result.ExternalVariables, StringComparer.Ordinal);
         _externalOwners = new(result.ExternalOwners, StringComparer.Ordinal);
-        foreach (var message in result.MessageEffects) _pendingMessages.Enqueue(message.Text!);
+        PublishMessages(result.MessageEffects);
+        if (interaction && !doors.OrderBy(item => item.Key).SequenceEqual(changed.Doors.OrderBy(item => item.Key)))
+            PassageChanged?.Invoke();
         return result with { State = result.State with { RandomState = null } };
     }
 
@@ -315,7 +433,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     {
         player.ValidateRandomCommit(result.State.RandomState);
         var world = result.WorldObjects;
-        if (world.AnimationCommands.Count != 0 || result.State.ValueStack.Count != 0 || result.MessageEffects.Any(row => row.Text is null || row.ObjectHandle is not null || row.Color is not null) ||
+        if (world.AnimationCommands.Count != 0 || result.State.ValueStack.Count != 0 || result.MessageEffects.Any(row =>
+                row.Text is null || row.ObjectHandle.HasValue != row.Color.HasValue ||
+                row.ObjectHandle is { } handle && (!world.Objects.ContainsKey(handle) || row.Color is < -2 or > 12)) ||
             world.CreatedObjects.Count != 0 || world.Inventory.Count != 0 || world.MapStartOverride is not null ||
             world.AttackRequests.Count != 0 || world.Movements.Count != 0 || world.TraitAssignments.Count != 0 ||
             world.DialogueSystemEntered || world.DialogueStart is not null || world.LightLevel is not null)
@@ -331,32 +451,44 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
                 throw new NotSupportedException("Script timer target has no native event owner.");
     }
 
-    private void Commit(Entry entry, Execution execution)
+    private Action PrepareDoorChanges(string map, ClassicIntProcedureResult result,
+        IReadOnlyDictionary<string, ClassicIntProcedureState> states)
     {
-        var result = execution.Result;
         // A script is one transaction: validate every target before applying
         // its locals, locks, map/global writes and open/close requests.
         var updates = new List<(string Key, Entry Entry)>();
         foreach (var (handle, state) in result.WorldObjects.Doors)
         {
-            var key = Key(entry.Definition.Level.Path, handle - 1);
+            var key = Key(map, handle - 1);
             var target = _entries[key];
             if (state.Open != target.Pose.Open && !state.Open) CheckClear(target.Definition.Object);
             var pose = target.Pose with { Locked = state.Locked };
             if (state.Open != pose.Open) pose = pose with { Open = state.Open, Direction = state.Open ? 1 : -1, Elapsed = 0 };
             updates.Add((key, target with { Pose = pose }));
         }
+        if (states.Keys.Any(key => !_entries.ContainsKey(key)))
+            throw new InvalidOperationException("Nested object-use event has an unknown door target.");
+        return () =>
+        {
+            foreach (var (key, update) in updates) _entries[key] = update;
+            foreach (var (key, state) in states)
+                _entries[key] = _entries[key] with { State = state with { RandomState = null }, Failure = null };
+        };
+    }
+
+    private void Commit(Entry entry, Execution execution)
+    {
+        var result = execution.Result;
+        var applyDoors = PrepareDoorChanges(entry.Definition.Level.Path, result, execution.States);
         var sounds = player.Sounds.Prepare(result.SoundEffects);
         player.Sounds.Commit(sounds);
-        foreach (var (key, update) in updates) _entries[key] = update;
-        foreach (var (key, state) in execution.States)
-            _entries[key] = _entries[key] with { State = state with { RandomState = null }, Failure = null };
+        applyDoors();
         player.CommitRandom(result.State.RandomState);
         _timers = result.WorldObjects.Timers;
         _globals = new(result.State.GlobalVariables); _mapVariables[entry.Definition.Level.Path] = new(result.State.MapVariables);
         _externals = new(result.ExternalVariables, StringComparer.Ordinal);
         _externalOwners = new(result.ExternalOwners, StringComparer.Ordinal);
-        foreach (var message in result.MessageEffects) _pendingMessages.Enqueue(message.Text!);
+        PublishMessages(result.MessageEffects);
         PassageChanged?.Invoke();
     }
 
@@ -403,12 +535,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             var result = Execute(entry, 3); Validate(result.Result, player.MapPath); Commit(entry, result);
             if (result.Result.WorldObjects.ScriptOverrides) return;
         }
-        var pro = player.Catalog.Read(source.Prototype.LogicalPath!, out _);
-        var id = BinaryPrimitives.ReadInt32BigEndian(pro.AsSpan(4));
-        var messages = ClassicNativeScriptMessages.ReadMessages(player.Catalog.Read("text/english/game/pro_scen.msg", out _));
-        if (!messages.TryGetValue(checked(id + 1), out var description))
-            throw new InvalidDataException("Door prototype description is absent from its source message list.");
-        _pendingMessages.Enqueue(description);
+        DescribeScenery(source);
     }
 
     private void CheckClear(Fallout1NativeMapObject door)
@@ -441,14 +568,20 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     internal ClassicDoorWorldSave Save() => new(_entries.Values.Select(row => new ClassicDoorSave(row.Definition.Level.Path,
         row.Definition.Level.Sha256, row.Definition.Object.Serial, row.Definition.Object.Pid, row.Definition.Identity, row.Pose, row.State, row.Failure)).ToArray(),
         _externals, _globals, _mapVariables, SaveClock())
-    { ExternalOwners = _externalOwners };
+    { ExternalOwners = _externalOwners, InactiveExports = new Dictionary<string, ClassicMapExports>(_inactiveExports) };
 
     internal void Restore(ClassicDoorWorldSave save)
     {
         var owners = save.ExternalOwners ?? new Dictionary<string, string>();
-        if (owners.Any(row => !save.Externals.ContainsKey(row.Key) || string.IsNullOrWhiteSpace(row.Value)) ||
-            save.Externals.Keys.Any(name => save.Externals.Keys.Count(other => ClassicIntExportNames.Equal(name, other)) != 1))
-            throw new InvalidDataException("Saved exported-variable ownership is invalid.");
+        ValidateExports(save.Externals, owners);
+        _inactiveExports.Clear();
+        foreach (var (path, scope) in save.InactiveExports ?? new Dictionary<string, ClassicMapExports>())
+        {
+            if (player.MapPath == path || ClassicMapCatalog.Canonical(path) != path || player.Catalog.Load(path).Sha256 != scope.MapSha256)
+                throw new InvalidDataException("An inactive export namespace does not match its source map.");
+            ValidateExports(scope.Values, scope.Owners);
+            _inactiveExports.Add(path, scope);
+        }
         var restored = new Dictionary<string, Entry>();
         foreach (var row in save.Doors)
         {

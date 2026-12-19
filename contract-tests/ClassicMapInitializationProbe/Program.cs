@@ -2,6 +2,7 @@ using System.Text.Json;
 using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 
+ClassicSpatialProbe.Run();
 if (ClassicCombatLight.Ambient(0) != 16384 || ClassicCombatLight.Ambient(50) != 40960 ||
     ClassicCombatLight.Ambient(100) != 65536 ||
     !new[] { 26214, 26215, 39321, 39322, 52428, 52429 }.Select(ClassicCombatLight.Penalty)

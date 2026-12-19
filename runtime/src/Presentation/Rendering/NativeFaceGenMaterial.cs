@@ -107,7 +107,10 @@ internal static class NativeFaceGenMaterial
         }
         var code = BuildShader(string.Join(", ", modes), repeats, alphaTest);
         if (!Shaders.TryGetValue(code, out var compiled))
-            Shaders.Add(code, compiled = new Shader { Code = code });
+        {
+            var pass = new NativeSurfacePass(string.Join(", ", modes), repeats, alphaTest, FalloutNifBlendMode.Opaque, Face: true);
+            Shaders.Add(code, compiled = pass.Describe(new Shader { Code = code }));
+        }
         var result = new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity };
         result.SetShaderParameter("base_map", Load(content, inputs.BaseTexturePath));
         result.SetShaderParameter("normal_map", Load(content, inputs.NormalTexturePath));

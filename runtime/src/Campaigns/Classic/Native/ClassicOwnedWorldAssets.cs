@@ -11,7 +11,7 @@ internal sealed record ClassicSurfaceProfile(string Albedo, string Normal, strin
 internal sealed record ClassicWallShape(int SmoothPasses, float SmoothStrength, int Layers, float BulgeMeters, float HeightNoiseMeters, float NoiseWavelength);
 internal sealed record ClassicPropBinding(string ArtPattern, string Model, int Count = 1, float YawDegrees = 0, string? SourceGame = null,
     float PitchDegrees = 0, float RollDegrees = 0, ClassicPropPalette[]? Palette = null, int[]? Pids = null, bool FitSourceArt = true,
-    string[]? Campaigns = null, bool TallGrass = false, bool AnimatedOverlay = false);
+    string[]? Campaigns = null, bool TallGrass = false, bool AnimatedOverlay = false, bool Vegetation = false);
 internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPattern, string VaultWallPattern, string RockPattern, string StalagmitePattern,
     string RockModel, string StalagmiteModel, float GroundSinkFraction, ClassicSurfaceProfile CaveWall, ClassicSurfaceProfile VaultWall,
     ClassicSurfaceProfile CaveFloor, ClassicWallShape WallShape, ClassicPropBinding[]? Props = null,
@@ -26,6 +26,7 @@ internal sealed class ClassicOwnedWorldAssets : IDisposable
     private readonly List<RuntimeLiveContentSource> _sources = [];
     private readonly Dictionary<ClassicSurfaceProfile, StandardMaterial3D> _materials = [];
     private readonly Dictionary<string, (Node3D Root, Aabb Bounds, bool Live)> _models = [];
+    private readonly Dictionary<(ClassicPropBinding, int, int, int, float), (Vector3 Scale, Vector2 Center)> _plants = [];
     private readonly ClassicOwnedCreatures _creatures = new();
     private ClassicOwnedHumanoids? _humanoids;
     private RuntimeLiveContentSource? _appearanceSource;
@@ -127,7 +128,7 @@ internal sealed class ClassicOwnedWorldAssets : IDisposable
             Regex.IsMatch(name, Recipe.RockPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.RockModel : null);
         if (model is null) return null;
         var library = Source(model, binding?.SourceGame);
-        var key = library.Game + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.TallGrass });
+        var key = library.Game + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.TallGrass, binding?.Vegetation });
         (Node3D Root, Aabb Bounds, bool Live) BuildPrototype()
         {
             var root = new Node3D { RotationDegrees = new(binding?.PitchDegrees ?? 0, 0, binding?.RollDegrees ?? 0) };
@@ -168,7 +169,7 @@ internal sealed class ClassicOwnedWorldAssets : IDisposable
                 {
                     if (!node.Visible) return;
                     transform *= node.Transform;
-                    if (node is MeshInstance3D mesh && mesh.Mesh is not null)
+                    if (node is MeshInstance3D { Layers: not 0, Mesh: not null } mesh)
                     {
                         var box = transform * ClassicSceneryPlacement.MeshBounds(mesh); bounds = first ? box : bounds.Merge(box); first = false;
                     }
@@ -178,7 +179,7 @@ internal sealed class ClassicOwnedWorldAssets : IDisposable
                 if (first || bounds.Size.Y <= 0 || Math.Max(bounds.Size.X, bounds.Size.Z) <= 0)
                     throw new InvalidDataException("Owned cave prop has no complete 3D bounds: " + model);
                 var live = !ClassicDonorPresentation.CanShareStatic(root);
-                ClassicDonorPresentation.BindEnvironment(root, new Vector3(0.22f, 0.23f, 0.20f));
+                ClassicDonorPresentation.BindEnvironment(root, new Vector3(0.22f, 0.23f, 0.20f), binding?.Vegetation == true);
                 return (root, bounds, live);
             }
             catch { root.Free(); throw; }
@@ -201,15 +202,29 @@ internal sealed class ClassicOwnedWorldAssets : IDisposable
         var scale = binding is { FitSourceArt: false } ? 1 : Math.Min(frame.Width / projected.Size.X, frame.Height / projected.Size.Y);
         if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Owned scenery scale is invalid: " + model);
         var center = prototype.Bounds.GetCenter();
+        var fit = Vector3.One * scale;
+        if (binding is { Vegetation: true })
+        {
+            var measurement = (binding, sourceRotation, frame.Width, frame.Height, pixelsPerMeter);
+            if (!_plants.TryGetValue(measurement, out var plant))
+            {
+                plant = ClassicSceneryPlacement.FitPlant(prototype.Root, prototype.Bounds, frame,
+                    pixelsPerMeter, orientation * assembly.Transform);
+                if (!prototype.Live) _plants.Add(measurement, plant);
+            }
+            fit = plant.Scale;
+            result.SetMeta("authored_reference_center_px", plant.Center);
+            result.SetMeta("vegetation_fit", fit);
+        }
         for (var index = 0; index < count; index++)
         {
             // Godot duplicates node properties, not a C# controller's bound
             // delegates. Animated appearances need their own live assembly.
             var meshRoot = prototype.Live ? BuildPrototype().Root : ClassicDonorPresentation.CloneStatic(prototype.Root); assembly.AddChild(meshRoot);
-            meshRoot.Scale = Vector3.One * scale;
-            meshRoot.Position = new(-center.X * scale,
-                (-prototype.Bounds.Position.Y + size.Y * index) * scale -
-                (binding is null ? frame.Height / pixelsPerMeter * Recipe.GroundSinkFraction : 0), -center.Z * scale);
+            meshRoot.Scale = fit;
+            meshRoot.Position = new(-center.X * fit.X,
+                (-prototype.Bounds.Position.Y + size.Y * index) * fit.Y -
+                (binding is null ? frame.Height / pixelsPerMeter * Recipe.GroundSinkFraction : 0), -center.Z * fit.Z);
         }
         result.SetMeta("owned_model", model); result.SetMeta("source_art", artPath);
         if (binding?.AnimatedOverlay == true) result.SetMeta("source_animated_overlay", true);

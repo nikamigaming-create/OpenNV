@@ -57,11 +57,11 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
 
     private Fallout1NativeMapObject FindHost(string map, int serial) => serial < 0
         ? _originals.TryGetValue(map + ":" + serial, out var created) ? created.Object : throw new InvalidDataException("Created source owner is absent.")
-        : FindObject(player.Catalog.Load(map).Objects.TopLevelObjects, serial);
+        : FindObject(player.Residents.Load(map).Objects.TopLevelObjects, serial);
 
     private (Fallout1NativeMapObject Object, ClassicItemLocation Location) Original(ClassicItemOrigin origin)
     {
-        var level = player.Catalog.Load(origin.Map);
+        var level = player.Residents.Load(origin.Map);
         if (origin.Map != level.Path || origin.Sha256 != level.Sha256) throw new InvalidDataException("Item source map changed or is not canonical.");
         if (_originals.TryGetValue(Key(origin), out var cached))
         { if (cached.Object.Pid != origin.Pid) throw new InvalidDataException("Item source PID changed."); return cached; }
@@ -116,7 +116,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
     {
         if (location.Kind == "player") return [];
         if (location.Map is null) throw new InvalidDataException("World item owner has no map.");
-        var level = player.Catalog.Load(location.Map);
+        var level = player.Residents.Load(location.Map);
         if (location.Kind == "ground") return level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 0 &&
             row.Prototype.LogicalPath is not null && row.Tile == location.Tile && row.Elevation == location.Elevation && (row.Flags & 1) == 0);
         if (location.Kind != "container" || location.Host is null) throw new InvalidDataException("Item owner is invalid.");
@@ -129,7 +129,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
             if (!_changes.ContainsKey(Key(origin)) && Initial(origin) is { Amount: > 0 } initial && initial.Location == location) result.Add(Entry(initial));
         if (location.Kind != "player")
         {
-            var level = player.Catalog.Load(location.Map!);
+            var level = player.Residents.Load(location.Map!);
             foreach (var row in SourceRows(location))
             {
                 var origin = new ClassicItemOrigin(level.Path, level.Sha256, row.Serial, row.Pid);

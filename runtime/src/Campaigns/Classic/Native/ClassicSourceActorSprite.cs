@@ -62,12 +62,17 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
     public override void _Process(double delta)
     {
         if (_art is null || _world.Camera is null) return;
+        if (_motion is not null)
+        {
+            Visible = _motion.Visible(_placed);
+            if (!Visible) { if (_analog is not null) _analog.Visible = false; return; }
+        }
         var action = _combat?.ActorActionPose(_placed.Serial);
         var walk = _motion?.Pose(_placed.Serial);
         var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
         if (!walking && _wasWalking) { _frame = 0; _clock = 0; }
         _wasWalking = walking;
-        var currentTile = walk?.Tile ?? _placed.Tile;
+        var currentTile = _motion?.CurrentTile(_placed) ?? _placed.Tile;
         var center = Fo1HexMath.Center(currentTile);
         if (walking) center = center.Lerp(Fo1HexMath.Center(walk!.Remaining[0]), (float)walk.Fraction);
         var displacement = center - Fo1HexMath.Center(_placed.Tile);

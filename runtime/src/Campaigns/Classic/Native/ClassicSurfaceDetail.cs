@@ -43,6 +43,32 @@ internal sealed class ClassicSurfaceDetail
         }
     }
 
+    internal void AddMasonry(int tile, Aabb wall, IReadOnlySet<int> covered)
+    {
+        // Eroded aggregate collects at the exposed margin of a stone course.
+        // Project fragments only onto equal-height, covered paving.
+        for (var face = 0; face < 4; face++)
+        {
+            var random = new Random(tile * 17 + face);
+            if (random.NextSingle() < .49f) continue;
+            var xFace = face < 2;
+            var normal = (face % 2 == 0 ? 1 : -1) * (xFace ? Vector3.Right : Vector3.Back);
+            var tangent = normal.Cross(Vector3.Up);
+            var width = xFace ? wall.Size.Z : wall.Size.X;
+            var origin = wall.GetCenter() + normal * (xFace ? wall.Size.X : wall.Size.Z) * .5f;
+            origin.Y = 0;
+            for (var i = 0; i < 13; i++)
+            {
+                var r = .012f + .137f * Mathf.Pow(random.NextSingle(), 3);
+                var from = origin + tangent * (width * (random.NextSingle() - .5f));
+                var at = from + normal * (.02f + .48f * Mathf.Pow(random.NextSingle(), 2) - r * .34f);
+                var nearest = Fo1HexMath.NearestTile(at);
+                if (nearest < 0 || !covered.Contains(Fo1HexMath.FloorIndex(nearest))) continue;
+                Fragment(random, at + Vector3.Down * (.085f * r), new(r, .58f * r, r * .81f));
+            }
+        }
+    }
+
     internal void AddFractures(IReadOnlyDictionary<int, float> walls)
     {
         foreach (var (tile, height) in walls)

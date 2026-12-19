@@ -47,10 +47,18 @@ internal static class ClassicWallCutaway
                 vec3 nx = texture(normal_map, p.zy).xyz * 2.0 - 1.0;
                 vec3 ny = texture(normal_map, p.xz).xyz * 2.0 - 1.0;
                 vec3 nz = texture(normal_map, p.xy).xyz * 2.0 - 1.0;
-                vec3 mapped = vec3(nx.z * sign(n.x), nx.y, nx.x) * weights.x +
-                    vec3(ny.x, ny.z * sign(n.y), ny.y) * weights.y +
-                    vec3(nz.x, nz.y, nz.z * sign(n.z)) * weights.z;
-                NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(n, mapped, normal_strength)), 0.0)).xyz);
+                // Project tangent slopes onto the actual surface. Blending
+                // absolute axis normals flattened diagonal cave faces.
+                vec3 slope = vec3(0., nx.y, nx.x) * weights.x +
+                    vec3(ny.x, 0., ny.y) * weights.y +
+                    vec3(nz.x, nz.y, 0.) * weights.z;
+                slope -= n * dot(n,slope);
+                vec3 mapped = normalize(n + slope*normal_strength);
+                NORMAL = normalize((VIEW_MATRIX * vec4(mapped, 0.0)).xyz);
+                float minerals = texture(albedo_map, vec2(p.x+.7*p.z,p.y*.26)*.79).g;
+                float damp = (1.-smoothstep(.03,.18,minerals)) * (1.-smoothstep(.02,1.53,world_position.y));
+                ROUGHNESS = clamp(roughness_value - .47*damp - .14*smoothstep(.12,.48,color.g),.31,.97);
+                ALBEDO *= 1.-.27*damp;
             }
         }
         """ };

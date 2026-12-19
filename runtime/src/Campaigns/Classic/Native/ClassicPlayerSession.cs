@@ -8,7 +8,8 @@ internal sealed record ClassicPlayerSave(string Schema, string Campaign, string 
     ClassicItemOrigin[]? Inventory = null, ClassicInventoryState? Items = null, string? InitializationHash = null,
     ClassicDoorWorldSave? Doors = null, ClassicObjectAnimationSave? Animations = null,
     ClassicCombatEncounterSave? Combat = null, ClassicCampaignEventSave? CampaignEvents = null,
-    ClassicRetailRandomLifecycleState? CampaignRandom = null, int Experience = 0, ClassicActorScriptsSave? ActorScripts = null);
+    ClassicRetailRandomLifecycleState? CampaignRandom = null, int Experience = 0, ClassicActorScriptsSave? ActorScripts = null,
+    ClassicSpatialSave[]? Spatial = null);
 
 /// <summary>The classic player owns movement and persistence; cameras, meshes and HUDs consume it.</summary>
 internal sealed class ClassicPlayerSession
@@ -63,9 +64,16 @@ internal sealed class ClassicPlayerSession
     internal event Action? Arrived;
     internal event Action? LevelChanged;
     internal ClassicMapCatalog Catalog => _catalog;
+    internal ClassicMapResidents Residents { get; }
+    internal void RefreshResidents()
+    {
+        _level = Actors.Project(Residents.Load(MapPath));
+        RefreshPassages();
+    }
     internal ClassicMapLevel Level => _level;
     internal ClassicInventory Inventory { get; }
     internal ClassicDoorWorld Doors { get; }
+    internal ClassicSpatialTriggers Spatial { get; }
     internal ClassicActorScripts Actors { get; }
     internal ClassicActorMotion ActorMotion { get; }
     internal ClassicObjectAnimation Animations { get; }
@@ -135,7 +143,9 @@ internal sealed class ClassicPlayerSession
                     ClassicRetailRandomLifecycle.InitializeFromExactBuildClock(randomContract), randomContract);
             }
         }
-        _level = _catalog.Load(mapPath); MapPath = _level.Path; _mapSha256 = _level.Sha256;
+        Residents = new ClassicMapResidents(_catalog);
+        Residents.Restore(savedActors?.Created ?? []);
+        _level = Residents.Load(mapPath); MapPath = _level.Path; _mapSha256 = _level.Sha256;
         var map = _level.Map;
         Elevation = elevation ?? map.EnteringElevation; Tile = tile ?? map.EnteringTile; Rotation = rotation ?? map.EnteringRotation;
         _navigation = new(map, _level.Objects, Elevation);
@@ -146,23 +156,49 @@ internal sealed class ClassicPlayerSession
         Doors = new ClassicDoorWorld(this);
         if (savedDoors is null) Doors.Enter(); else Doors.Restore(savedDoors);
         Actors = new ClassicActorScripts(this);
-        if (savedActors is null) Actors.Enter(); else Actors.Restore(savedActors);
+        if (savedActors is null) Actors.Enter(); else { Actors.Restore(savedActors); RefreshResidents(); }
         if (savedCombat is not null) Combat.Restore(savedCombat);
         Animations = new ClassicObjectAnimation(this);
         if (savedAnimations is null) Animations.Enter(); else Animations.Restore(savedAnimations);
+        Spatial = new(this);
         CampaignEvents = new ClassicCampaignEvents(this);
         if (savedCampaignEvents is not null) CampaignEvents.Restore(savedCampaignEvents);
         Combat.CommittedExit += CampaignEvents.CommittedCombatExit;
         Combat.WorldChanged += RefreshNavigation;
         ActorMotion.Changed += RefreshNavigation;
-        Doors.PassageChanged += RefreshNavigation; RefreshNavigation();
+        Doors.PassageChanged += RefreshPassages; RefreshPassages();
         if (!Walkable.Contains(Tile)) throw new InvalidDataException("Source MAP entry is blocked; map initialization must resolve it before player admission.");
+    }
+
+    internal Action PrepareMapStart(ClassicIntMapStartOverride arrival, ClassicIntWorldObjectState proposed)
+    {
+        if (arrival.TileX is < 0 or >= ClassicHexGrid.Width || arrival.TileY is < 0 or >= ClassicHexGrid.Width ||
+            arrival.Rotation is < 0 or >= 6 || !_level.Map.Elevations.ContainsKey(arrival.Elevation))
+            throw new InvalidDataException("Invalid start override from the destination map.");
+        var destination = checked(arrival.TileY * ClassicHexGrid.Width + arrival.TileX);
+        var grid = new ClassicMapNavigation(_level.Map, _level.Objects, arrival.Elevation,
+            row => Combat.Dead(row.Serial) ? false : Doors.Blocks(row), row => ActorMotion.Tile(MapPath, row));
+        if (!grid.Walkable.Contains(destination) || proposed.CreatedObjects.Keys.Select(handle => proposed.Objects[handle])
+            .Any(row => row.Pid >> 24 == 1 && row.Elevation == arrival.Elevation && row.Tile == destination))
+            throw new InvalidOperationException($"Map script requested an occupied starting hex {destination} on floor {arrival.Elevation}.");
+        return () =>
+        {
+            Elevation = arrival.Elevation;
+            Tile = destination;
+            Rotation = arrival.Rotation;
+            _navigation = grid;
+        };
+    }
+
+    private void RefreshPassages()
+    {
+        ActorMotion.InvalidatePassages();
+        RefreshNavigation();
     }
 
     private void RefreshNavigation()
     {
-        _navigation = new(_level.Map, _level.Objects, Elevation, row => Combat.Dead(row.Serial) ? false : Doors.Blocks(row),
-            row => ActorMotion.Tile(MapPath, row));
+        _navigation = ActorMotion.PlayerNavigation();
         if (Moving && StepFraction == 0 && !Walkable.Contains(NextTile))
         { _path.Clear(); _redirect = null; Status = "The passage is blocked."; }
         Changed?.Invoke();
@@ -186,18 +222,24 @@ internal sealed class ClassicPlayerSession
         if (Moving) throw new InvalidOperationException("A map transition must occur at a completed hex.");
         Combat.RequireExploration();
         var previousMap = MapPath; var previousElevation = Elevation;
-        var next = _catalog.Load(mapPath);
+        var next = Actors.Project(Residents.Load(mapPath));
         if (!next.Map.Elevations.ContainsKey(elevation) || rotation is < 0 or >= 6)
             throw new InvalidDataException("Source exit destination elevation or rotation is invalid.");
-        var navigation = new ClassicMapNavigation(next.Map, next.Objects, elevation, row => Combat.Dead(next.Path, row.Serial) ? false : Doors.BlocksAt(next.Path, row));
+        var navigation = new ClassicMapNavigation(next.Map, next.Objects, elevation, row => Combat.Dead(next.Path, row.Serial) ? false : Doors.BlocksAt(next.Path, row),
+            row => ActorMotion.Tile(next.Path, row));
         if (!navigation.Walkable.Contains(tile)) throw new InvalidDataException("Source exit arrival is blocked; its map initialization is still required.");
         Animations.Leave(next.Path);
         Doors.Leave(next.Path);
         _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
         MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
-        Doors.Enter();
-        if (previousMap != MapPath) CampaignEvents.EnteredMap();
-        Actors.Enter(); Animations.Enter(); RefreshNavigation();
+        ActorMotion.InvalidatePassages();
+        Doors.Enter(previousMap != MapPath ? CampaignEvents.EnteredMap : null);
+        if (previousMap != MapPath)
+        {
+            Actors.Enter();
+            Animations.Enter();
+        }
+        RefreshNavigation();
         CampaignEvents.CommittedElevation(previousMap, previousElevation);
         Status = "Click a floor hex to walk."; Changed?.Invoke(); LevelChanged?.Invoke();
     }
@@ -271,7 +313,7 @@ internal sealed class ClassicPlayerSession
         while (Moving && StepFraction >= 1)
         {
             Tile = _path.Dequeue(); CompletedSteps++; StepFraction -= 1;
-            if (_level.Objects.TopLevelObjects.Any(row => row.Tile == Tile && row.Elevation == Elevation &&
+            if (Spatial.Step() || _level.Objects.TopLevelObjects.Any(row => row.Tile == Tile && row.Elevation == Elevation &&
                 (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)))
             { _path.Clear(); _redirect = null; break; }
             if (_redirect is { } target) Plan(target);
@@ -287,10 +329,11 @@ internal sealed class ClassicPlayerSession
 
     internal void Save(string path)
     {
+        if (Spatial.Elevator is not null) throw new InvalidOperationException("Finish elevator selection before saving.");
         if (Moving) throw new InvalidOperationException("Finish the current walk before saving.");
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
-            Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save());
+            Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save());
         var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (_sourceRecoveryBackup is { } recovered)
         {
@@ -330,6 +373,7 @@ internal sealed class ClassicPlayerSession
         var result = new ClassicPlayerSession(sourceCatalog, save.MapPath, save.Choice, save.Elevation, save.Tile, save.Rotation,
             save.Doors, initialization, save.Animations, combatActive, combatModes, savedCombat: save.Combat,
             savedCampaignEvents: save.CampaignEvents, randomContract: initializationContract, savedRandom: save.CampaignRandom, combatContracts: combatContracts, savedActors: save.ActorScripts);
+        result.Spatial.Restore(save.Spatial ?? []);
         if (sourceChanged) result._sourceRecoveryBackup = originalBytes;
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema or DoorSaveSchema && save.Doors is null) throw new InvalidDataException("The current save requires its complete door state.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema && save.Doors?.ExternalOwners is null) throw new InvalidDataException("The current save requires exported-variable ownership.");

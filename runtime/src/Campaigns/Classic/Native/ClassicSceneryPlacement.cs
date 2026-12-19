@@ -42,7 +42,7 @@ internal static class ClassicSceneryPlacement
         {
             if (!node.Visible) return;
             transform *= node.Transform;
-            if (node is MeshInstance3D mesh && mesh.Mesh is not null)
+            if (node is MeshInstance3D { Layers: not 0, Mesh: not null } mesh)
             {
                 var bounds = transform * MeshBounds(mesh);
                 result = result is null ? bounds : result.Value.Merge(bounds);
@@ -75,7 +75,7 @@ internal static class ClassicSceneryPlacement
         {
             if (!node.Visible) return;
             var placed = parent * node.Transform;
-            if (node is MeshInstance3D mesh && mesh.Mesh is not null)
+            if (node is MeshInstance3D { Layers: not 0, Mesh: not null } mesh)
             {
                 if (mesh.Skin is not null)
                 {
@@ -109,6 +109,39 @@ internal static class ClassicSceneryPlacement
         return result ?? throw new InvalidDataException("Classic scenery has no projected mesh bounds.");
     }
 
+    // Narrow stalks and broad clumps can be the same height. Measure the
+    // actual projected crown and soil line once per static source shape.
+    // Preserve X/Z proportions and keep the root on the ground plane.
+    internal static (Vector3 Scale, Vector2 Center) FitPlant(Node3D root, Aabb bounds,
+        Fallout1NativeFrmFrame frame, float pixelsPerMeter, Transform3D orientation)
+    {
+        var offset = -bounds.GetCenter();
+        offset.Y = -bounds.Position.Y;
+        Rect2 Measure(Vector3 size) => Project(root, pixelsPerMeter,
+            orientation * new Transform3D(Basis.Identity.Scaled(size), offset * size));
+        var measure = Measure(Vector3.One);
+        var horizontal = frame.Width / measure.Size.X;
+        var height = frame.Height / (bounds.Size.Y * pixelsPerMeter);
+        if (!float.IsFinite(horizontal + height) || horizontal <= 0 || height <= 0)
+            throw new InvalidDataException("Plant footprint has no finite projection.");
+        // The ground footprint itself projects onto the vertical image axis.
+        // Solve for stem height after horizontal coverage has been fixed.
+        var low = .1f * height;
+        var high = height * 1.7f;
+        var scale = Vector3.One;
+        for (var step = 0; step < 10; step++)
+        {
+            var guess = (low + high) * .5f;
+            scale = new(horizontal, guess, horizontal);
+            measure = Measure(scale);
+            if (measure.Size.Y < frame.Height) low = guess;
+            else high = guess;
+        }
+        if (Math.Abs(measure.Size.Y - frame.Height) > .5f || Math.Abs(measure.Size.X - frame.Width) > .5f)
+            throw new InvalidDataException("Canopy or stem does not fit the source frame.");
+        return (scale, measure.GetCenter());
+    }
+
     internal static Vector3 ArtOffset(Node3D prop, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
     {
         // A physical item is already bottom-centered on its authoritative hex.
@@ -117,16 +150,12 @@ internal static class ClassicSceneryPlacement
         // The original art rectangle is centered at DirectionX, with its
         // bottom at DirectionY. A model centered blindly on the hex drops
         // these offsets (bed5 alone has X=-35), moving the entire prop.
-        var bounds = Project(prop, pixelsPerMeter);
-        if (prop.HasMeta("authored_reference_center_px"))
-        {
-            var center = prop.GetMeta("authored_reference_center_px").AsVector2();
-            if (!center.IsFinite()) throw new InvalidDataException("Classic scenery reference center is nonfinite.");
-            bounds = new Rect2(center, Vector2.Zero);
-        }
+        var center = prop.HasMeta("authored_reference_center_px")
+            ? prop.GetMeta("authored_reference_center_px").AsVector2() : Project(prop, pixelsPerMeter).GetCenter();
+        if (!center.IsFinite()) throw new InvalidDataException("Classic scenery reference center is nonfinite.");
         var desiredCenter = new Vector2(frame.DirectionX + frame.FrameX,
             frame.DirectionY + frame.FrameY - frame.Height / 2f);
-        var delta = desiredCenter - bounds.GetCenter();
+        var delta = desiredCenter - center;
         var world = ClassicMapProjection.World(4816 + delta.X, 11 + delta.Y);
         return new((float)world.X, 0, (float)world.Z);
     }

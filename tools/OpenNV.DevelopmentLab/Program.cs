@@ -56,7 +56,7 @@ if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or 
         "classic-fo1-start <Fallout 1 installation>\n" +
         "classic-inventory <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-item-systems <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
-        "classic-interactions <Fallout 1/2 installation> <fallout-1|fallout-2> [MAP paths | --all]\n" +
+        "classic-interactions <Fallout 1/2 installation> <fallout-1|fallout-2> [MAP paths | --all | --controls]\n" +
         "classic-audio <Fallout 1/2 installation> <fallout-1|fallout-2> [ACM paths; defaults to all owned audio]\n" +
         "classic-modules <Fallout 1/2 installation> <fallout-1|fallout-2> [INT paths; defaults to scripts.lst]\n" +
         "classic-items <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +

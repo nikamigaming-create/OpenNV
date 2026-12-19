@@ -31,6 +31,7 @@ internal sealed partial class ClassicDoorWorld
         // Source transition cleanup removes script events. Changing elevation
         // within the same MAP does not leave that map.
         _timers = _timers with { Pending = [] };
+        SwitchExports(destination);
     }
 
     private ClassicDoorClockSave SaveClock() => new(player.MapPath, _timers, _timerElapsed, _timerFailure);
@@ -98,7 +99,7 @@ internal sealed partial class ClassicDoorWorld
         }
     }
 
-    private sealed class UseTransaction(ClassicDoorWorld owner, string map) : IClassicIntObjectUseDispatcher
+    private sealed class UseTransaction(ClassicDoorWorld owner, string map, int? sceneryCaller = null) : IClassicIntObjectUseDispatcher
     {
         internal Dictionary<string, ClassicIntProcedureState> States { get; } = [];
         private int _depth;
@@ -110,11 +111,12 @@ internal sealed partial class ClassicDoorWorld
                 throw new InvalidOperationException("Classic INT nested use exceeded its execution budget.");
             var sourceKey = Key(map, sourceObject - 1);
             var targetKey = Key(map, targetObject - 1);
-            if (!owner._entries.ContainsKey(sourceKey) || !owner._entries.TryGetValue(targetKey, out var target))
+            var fromScenery = _depth == 0 && sourceObject == sceneryCaller;
+            if ((!fromScenery && !owner._entries.ContainsKey(sourceKey)) || !owner._entries.TryGetValue(targetKey, out var target))
                 throw new NotSupportedException("Script use target has no native interaction owner.");
             if (target.Failure is not null) throw new NotSupportedException(target.Failure);
             if (target.Pose.Direction != 0) throw new NotSupportedException("Script use requires an unbound overlapping door animation.");
-            States[sourceKey] = current.State;
+            if (!fromScenery) States[sourceKey] = current.State;
             var state = States.GetValueOrDefault(targetKey) ?? target.State;
             if (target.Definition.Program is not null && state is null)
                 throw new NotSupportedException("Script use target has not completed source initialization.");
@@ -151,7 +153,7 @@ internal sealed partial class ClassicDoorWorld
                         result = result with { WorldObjects = result.WorldObjects with { Doors = doors } };
                     }
                 }
-                var caller = States[sourceKey];
+                var caller = fromScenery ? current.State : States[sourceKey];
                 return current with
                 {
                     State = current.State with

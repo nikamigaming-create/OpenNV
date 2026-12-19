@@ -5,7 +5,14 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal sealed record ClassicMapLevel(string Path, string Sha256, Fallout1NativeMap Map, Fallout1NativeObjectGraph Objects);
+internal sealed record ClassicMapLevel(string Path, string Sha256, Fallout1NativeMap Map, Fallout1NativeObjectGraph Objects)
+{
+    internal IReadOnlyList<ClassicResident> Residents { get; init; } = [];
+    internal IEnumerable<(uint ScriptId, int? ObjectId, int ScriptProgramIndex)> BoundScripts =>
+        Map.LiveScripts.Select(row => (row.ScriptId, row.ObjectId, row.ScriptProgramIndex))
+            .Concat(Residents.Where(row => row.ScriptIndex >= 0).Select(row =>
+                (row.Object.ScriptId, (int?)row.Object.ObjectId, row.ScriptIndex)));
+}
 
 /// <summary>One live namespace for either classic campaign, with reusable decoded map and prototype data.</summary>
 internal sealed class ClassicMapCatalog : IFalloutClassicOwnedSource

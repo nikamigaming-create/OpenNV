@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>Classic MAP/PRO state owns collision and movement, including held inventory.</summary>
 internal static class ClassicDonorPresentation
 {
-    internal static void BindEnvironment(Node3D root, Vector3 ambient)
+    internal static void BindEnvironment(Node3D root, Vector3 ambient, bool plant = false)
     {
         // BuildState owns these material objects and its controller channels
         // retain their identity. Replace only their shared compiled shader;
@@ -19,8 +19,9 @@ internal static class ClassicDonorPresentation
         {
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
-                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material || !converted.Add(material) ||
-                    !material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material || !converted.Add(material)) continue;
+                if (ClassicSurfaceLighting.Bind(material, plant)) continue;
+                if (!material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
                 var code = Regex.Replace(material.Shader.Code,
                     @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",
                     match => "uniform " + match.Groups[1].Value + " " + match.Groups[2].Value + match.Groups[3].Value + ";",
@@ -118,10 +119,8 @@ internal static class ClassicDonorPresentation
             using var image = ((Texture2D)source.GetShaderParameter("base_map").AsGodotObject()).GetImage();
             if (image.IsCompressed() && image.Decompress() != Error.Ok || image.DetectAlpha() != Image.AlphaMode.None) return material;
         }
-        const string alphaOutput = "ALPHA *= base.a;";
-        if (!source.Shader.Code.Contains(alphaOutput, StringComparison.Ordinal)) return material;
+        if (NativeSurfacePass.For(source.Shader)?.Blend != FalloutNifBlendMode.SourceAlpha) return material;
         var result = (ShaderMaterial)source.Duplicate();
-        result.Shader = new Shader { Code = source.Shader.Code.Replace(alphaOutput, "", StringComparison.Ordinal) };
         result.SetMeta("classic_opaque_coverage", "constant-material-alpha;opaque-texture;no-vertex-alpha-or-controller");
         return result;
     }

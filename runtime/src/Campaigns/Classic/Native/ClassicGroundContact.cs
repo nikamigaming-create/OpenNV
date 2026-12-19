@@ -52,6 +52,14 @@ internal static class ClassicGroundContact
             var bounds = ClassicSceneryPlacement.Bounds(fixture);
             if (bounds.Size.X < 3 && bounds.Size.Z < 3) Stamp(bounds);
         }
+        foreach (var plant in parent.GetChildren().OfType<Node3D>().Where(node => node.Visible && node.HasMeta("vegetation_fit")))
+        {
+            // The leaf canopy is broader than the root cluster.
+            var size = plant.GetMeta("vegetation_fit").AsVector3();
+            var radius = Math.Clamp(.19f * (size.X + size.Z), .14f, .37f);
+            var extent = new Vector3(radius, 0, radius);
+            Stamp(new Aabb(plant.Position - extent, extent * 2 + Vector3.Up * .32f));
+        }
         using var bitmap = Image.CreateFromData(Side, Side, false, Image.Format.R8, contacts);
         bitmap.GenerateMipmaps();
         var map = ImageTexture.CreateFromImage(bitmap);

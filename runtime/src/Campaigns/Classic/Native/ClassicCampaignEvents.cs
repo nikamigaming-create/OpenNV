@@ -24,7 +24,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
 
     internal void EnteredMap()
     {
-        if (player.Choice.Campaign == "fallout-2" && player.Level.Map.MapScriptIndex > 0)
+        if (player.Level.Map.MapScriptIndex > 0)
             Dispatch(ClassicMapUpdateOrigin.EnteredMap);
     }
 
@@ -65,7 +65,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         }
         try
         {
-            if (player.Choice.Campaign != "fallout-2")
+            if (player.Choice.Campaign != "fallout-2" && origin == ClassicMapUpdateOrigin.CommittedCombatExit)
                 throw new NotSupportedException("This campaign's native map-update origin contract is not yet qualified.");
             if (level.Map.MapScriptIndex > 0)
             {
@@ -84,7 +84,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
             }
             receipt = receipt with { HeaderConsumed = true }; Publish(receipt);
             if (origin == ClassicMapUpdateOrigin.EnteredMap) return;
-            foreach (var slot in level.Map.LiveScripts)
+            foreach (var slot in level.BoundScripts)
             {
                 var program = ReadProgram(slot.ScriptProgramIndex);
                 if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 23)) continue;
@@ -138,7 +138,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         long? firstFailure = null;
         foreach (var receipt in saved.Events)
         {
-            var level = player.Catalog.Load(receipt.Map);
+            var level = player.Residents.Load(receipt.Map);
             if (receipt.Sequence != sequence++ || !Enum.IsDefined(receipt.Origin) ||
                 level.Path != receipt.Map || level.Sha256 != receipt.MapSha256 || !level.Map.Elevations.ContainsKey(receipt.Elevation) ||
                 receipt.ConsumedScripts is null || receipt.ConsumedScripts.Distinct().Count() != receipt.ConsumedScripts.Length ||
@@ -146,7 +146,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                 receipt.BlockedBySequence != firstFailure || firstFailure is not null &&
                 (receipt.HeaderConsumed || receipt.ConsumedScripts.Length != 0 || receipt.Failure is null))
                 throw new InvalidDataException("Saved campaign source event/prefix is invalid.");
-            var order = level.Map.LiveScripts.Select(slot => slot.ScriptId).ToArray();
+            var order = level.BoundScripts.Select(slot => slot.ScriptId).ToArray();
             var previous = -1;
             foreach (var id in receipt.ConsumedScripts)
             {

@@ -6,7 +6,8 @@ using OpenNV.Runtime.Formats.Gamebryo;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame, string Skeleton, string Model,
-    float ForwardYawDegrees, Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations);
+    float ForwardYawDegrees, Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
+    Dictionary<string, string>? SequenceNames = null);
 internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
@@ -23,8 +24,23 @@ internal sealed class ClassicOwnedCreatures
             Godot.FileAccess.GetFileAsString("res://config/classic-creatures-v1.json"))
             ?? throw new InvalidDataException("Classic creature recipe is absent.");
         if (_recipe.Schema != "opennv-classic-owned-creatures/v1" ||
+            _recipe.Bindings.Any(row => row.SequenceNames?.Any(link =>
+                !row.Animations.ContainsKey(link.Key) || string.IsNullOrWhiteSpace(link.Value)) == true) ||
             _recipe.Bindings.Select(row => row.ArtBase).Distinct(StringComparer.OrdinalIgnoreCase).Count() != _recipe.Bindings.Length)
             throw new InvalidDataException("Classic creature bindings are unsupported or ambiguous.");
+    }
+
+    internal static int SelectSequence(IReadOnlyList<string> names, string? expected, string path)
+    {
+        var match = -1;
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (expected is not null && !string.Equals(names[i], expected, StringComparison.OrdinalIgnoreCase)) continue;
+            if (match >= 0) throw new InvalidDataException($"Ambiguous source animation {expected ?? "(unnamed)"} in {path}.");
+            match = i;
+        }
+        if (match < 0) throw new InvalidDataException($"Missing source animation {expected ?? "(unnamed)"} in {path}.");
+        return match;
     }
 
     internal ClassicCreatureBody? Create(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed,
@@ -48,7 +64,9 @@ internal sealed class ClassicOwnedCreatures
             foreach (var (key, path) in binding.Animations)
             {
                 var file = FalloutNifFile.Read(Read(path));
-                var sequence = file.Roots.Select(file.ReadObject).OfType<FalloutNifControllerSequence>().Single();
+                var clipsInFile = file.Roots.Select(file.ReadObject).OfType<FalloutNifControllerSequence>().ToArray();
+                var sequence = clipsInFile[SelectSequence(clipsInFile.Select(clip => clip.Name).ToArray(),
+                    binding.SequenceNames?.GetValueOrDefault(key), path)];
                 if (!float.IsFinite(sequence.StartTime) || !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime)
                     throw new InvalidDataException("Creature clip has no complete source duration: " + path);
                 clips.Add(key, (file, sequence));

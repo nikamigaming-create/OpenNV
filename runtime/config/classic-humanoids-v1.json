@@ -38,7 +38,9 @@
       "Remaining": "vault number, fitted silhouette, individual NPC face"
     },
     {
-      "ArtBases": ["nmover"],
+      "ArtBases": [
+        "nmover"
+      ],
       "Female": false,
       "Outfit": "VaultSuit101",
       "FaceDonor": 1213830,
@@ -48,7 +50,9 @@
       "Remaining": "individual face, chair pose, vault number and fit"
     },
     {
-      "ArtBases": ["hmbjmp"],
+      "ArtBases": [
+        "hmbjmp"
+      ],
       "Female": false,
       "Outfit": "VaultSuit101",
       "FaceDonor": 1310331,
@@ -56,7 +60,9 @@
       "Remaining": "individual face, vault number and jumpsuit fit"
     },
     {
-      "ArtBases": ["nfvred"],
+      "ArtBases": [
+        "nfvred"
+      ],
       "Female": true,
       "Outfit": "VaultSuit101",
       "FaceDonor": 678372,
@@ -141,6 +147,48 @@
       "Outfit": "ArmorCombat",
       "FaceDonor": 678372,
       "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
+    },
+    {
+      "ArtBases": [
+        "napowr"
+      ],
+      "Female": false,
+      "Outfit": "ArmorPowerBrotherhoodOfSteelT51B",
+      "Helmet": "ArmorPowerT51bHelmet",
+      "FaceDonor": 1346087,
+      "Remaining": "armor silhouette, helmet markings, individual identity"
+    },
+    {
+      "ArtBases": [
+        "nabrwn"
+      ],
+      "Female": false,
+      "Outfit": "OutfitBoSScribe",
+      "FaceDonor": 1213830,
+      "Palette": [
+        {
+          "TexturePattern": "^textures/armor/bosscribe/outfitm[0-9]*\\.dds$",
+          "Color": "753f36",
+          "Brightness": 0.79
+        }
+      ],
+      "Remaining": "robe details, hood and individual identity"
+    },
+    {
+      "ArtBases": [
+        "nablue"
+      ],
+      "Female": false,
+      "Outfit": "OutfitBoSScribe",
+      "FaceDonor": 1346087,
+      "Palette": [
+        {
+          "TexturePattern": "^textures/armor/bosscribe/outfitm[0-9]*\\.dds$",
+          "Color": "2a4c72",
+          "Brightness": 0.79
+        }
+      ],
+      "Remaining": "robe details, hood and individual identity"
     }
   ],
   "Premades": [
@@ -211,6 +259,20 @@
       "WeaponAnimation": 1,
       "Model": "meshes/weapons/1handmelee/combatknife.nif",
       "Pose": "meshes/characters/_male/1hmaim.kf",
+      "Socket": "Weapon"
+    },
+    {
+      "Pid": 12,
+      "WeaponAnimation": 9,
+      "Model": "meshes/weapons/2handhandle/minigun.nif",
+      "Pose": "meshes/characters/_male/2hhaim.kf",
+      "Socket": "Weapon"
+    },
+    {
+      "Pid": 28,
+      "WeaponAnimation": 9,
+      "Model": "meshes/weapons/2handhandle/lasergatling.nif",
+      "Pose": "meshes/characters/_male/2hhaim.kf",
       "Socket": "Weapon"
     }
   ]

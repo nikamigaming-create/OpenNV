@@ -159,6 +159,114 @@
       "YawDegrees": 120
     },
     {
+      "ArtPattern": "^corn1\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Vegetation": true,
+      "YawDegrees": 5
+    },
+    {
+      "ArtPattern": "^corn2\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "YawDegrees": 55
+    },
+    {
+      "ArtPattern": "^corn3\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Vegetation": true,
+      "YawDegrees": 113
+    },
+    {
+      "ArtPattern": "^corn4\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered_group1.nif",
+      "Vegetation": true,
+      "YawDegrees": 4
+    },
+    {
+      "ArtPattern": "^corn5\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
+      "Vegetation": true,
+      "YawDegrees": 30
+    },
+    {
+      "ArtPattern": "^corn6\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Vegetation": true,
+      "YawDegrees": 37
+    },
+    {
+      "ArtPattern": "^corn7\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Vegetation": true,
+      "YawDegrees": 113
+    },
+    {
+      "ArtPattern": "^corn8\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthyp.nif",
+      "Vegetation": true,
+      "YawDegrees": 71
+    },
+    {
+      "ArtPattern": "^corn9\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "YawDegrees": -9
+    },
+    {
+      "ArtPattern": "^tree1\\.frm$",
+      "Model": "meshes/landscape/trees/treestump01.nif",
+      "Vegetation": true,
+      "YawDegrees": 33
+    },
+    {
+      "ArtPattern": "^tree2\\.frm$",
+      "Model": "meshes/landscape/trees/treewastelandhardwoodstump01.nif",
+      "Vegetation": true,
+      "YawDegrees": 78
+    },
+    {
+      "ArtPattern": "^tree3\\.frm$",
+      "Model": "meshes/landscape/trees/treewastelandevergreenstump01.nif",
+      "Vegetation": true,
+      "YawDegrees": 121
+    },
+    {
+      "ArtPattern": "^tree4\\.frm$",
+      "Model": "meshes/landscape/trees/treedead01.nif",
+      "Vegetation": true,
+      "YawDegrees": 0
+    },
+    {
+      "ArtPattern": "^tree5\\.frm$",
+      "Model": "meshes/landscape/trees/treedead04.nif",
+      "Vegetation": true,
+      "YawDegrees": 83
+    },
+    {
+      "ArtPattern": "^tree6\\.frm$",
+      "Model": "meshes/landscape/trees/treedead05.nif",
+      "Vegetation": true,
+      "YawDegrees": 145
+    },
+    {
+      "ArtPattern": "^bush1\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": 67
+    },
+    {
+      "ArtPattern": "^bush2\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": 125
+    },
+    {
+      "ArtPattern": "^bush3\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": 241
+    },
+    {
       "ArtPattern": "^tree7\\.frm$",
       "Model": "meshes/landscape/trees/treedead03.nif"
     },
@@ -2257,7 +2365,7 @@
   ],
   "GroundLayers": [
     {
-      "ArtPattern": "^capb[0-9]+\\.frm$",
+      "ArtPattern": "^(capb|carpet)[0-9]+\\.frm$",
       "Surface": {
         "Albedo": "textures/dungeons/office/hotelcarpet.dds",
         "Normal": "textures/dungeons/office/hotelcarpet_n.dds",
@@ -2289,7 +2397,7 @@
         "Normal": "textures/dungeons/vault/vfloor02_n.dds",
         "Tint": "c6c2b3",
         "RepeatMeters": 2.95,
-        "Roughness": 0.59,
+        "Roughness": 0.53,
         "NormalScale": 0.74
       },
       "Enclosed": true,
@@ -2309,13 +2417,13 @@
       "Metallic": 0.37
     },
     {
-      "ArtPattern": "^(grt)[0-9]+\\.frm$",
+      "ArtPattern": "^(grt|stlflr)[0-9]+\\.frm$",
       "Surface": {
         "Albedo": "textures/dungeons/vault/vfloor03.dds",
         "Normal": "textures/dungeons/vault/vfloor03_n.dds",
         "Tint": "c6c2b3",
         "RepeatMeters": 2.95,
-        "Roughness": 0.59,
+        "Roughness": 0.53,
         "NormalScale": 0.74
       },
       "Enclosed": true,
@@ -2346,8 +2454,10 @@
       },
       "Enclosed": true,
       "CeilingHeight": 2.9,
+        "Corbelled": true,
       "SourceMipBias": 1.23,
       "GravelDensity": 0.39,
+      "Dampness": 0.42,
       "FinishWeight": 0.39,
       "GrainStrength": 0.56
     },
@@ -2363,6 +2473,7 @@
       },
       "Enclosed": true,
       "GravelDensity": 0.42,
+      "Dampness": 0.96,
       "SourceMipBias": 1.42,
       "GrainStrength": 0.82,
       "DustStrength": 0.11,

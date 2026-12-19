@@ -32,6 +32,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private ClassicRoofPresentation? _roofs;
     private readonly List<ShaderMaterial> _wallMaterials = [];
     private Vector3? _playerPosition;
+    private ReflectionProbe? _roomReflection;
+    private ClassicRoomLighting? _roomLighting;
+    private const uint StaticReflectionLayer = 16;
     internal int PresentedObjects { get; private set; }
     internal int WallHexes { get; private set; }
     internal int VisibleWallObjects { get; private set; }
@@ -104,14 +107,19 @@ internal sealed partial class ClassicWorldPreview : Node3D
         GD.Print($"OPENNV_CLASSIC_REPRESENTATION map={MapName} models={ShowModels} pairs={_analogs.Count} remaining={SpriteFallbackObjects}");
     }
 
+    // A source node may be needed by the skeleton or a controller even
+    // though it has no render pass. Never opt it into either camera.
+    internal static void Layer(Node node, uint layer)
+    {
+        if (node is VisualInstance3D { Layers: not 0 } visual) visual.Layers = layer;
+        foreach (var child in node.GetChildren()) Layer(child, layer);
+    }
+
     internal void RegisterPair(Node3D sprite, Node3D model)
     {
-        void Layer(Node node, uint layer)
-        {
-            if (node is VisualInstance3D visual) visual.Layers = layer;
-            foreach (var child in node.GetChildren()) Layer(child, layer);
-        }
-        Layer(sprite, SpriteLayer); Layer(model, ModelLayer); _analogs.Add((sprite, model));
+        Layer(sprite, SpriteLayer);
+        Layer(model, model is ClassicInteriorAssembly { HasMotion: false } ? ModelLayer | StaticReflectionLayer : ModelLayer);
+        _analogs.Add((sprite, model));
     }
 
     private Sprite3D PairOriginal(Node3D model, ClassicArtCache art, Fallout1NativeMapObject placed,
@@ -165,6 +173,47 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
         RegisterPair(sprite, model);
         return sprite;
+    }
+
+    private bool PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor)
+    {
+        if (_assets is null) return false;
+        Node3D? model = _assets.Creature(path, art, placed, Policy);
+        if (model is null && ((placed.Fid >> 16) & 0xff) == 0)
+            model = _assets.Humanoid(path, placed: placed);
+        if (model is null) return false;
+        model.Name = $"SourceCreature_{placed.Serial}";
+        model.Position = Relief.Foot(anchor);
+        try
+        {
+            if (model is ClassicPlayerBody body && body.HasMeta("station_model"))
+                _interior!.BindStation(body, body.GetMeta("station_model").AsString());
+            ClassicGroundContact.Follow(model);
+            AddChild(model);
+            PairOriginal(model, art, placed, path, frame, anchor);
+        }
+        catch { model.Free(); throw; }
+        PresentedObjects++;
+        return true;
+    }
+
+    internal void PresentResidents(ClassicPlayerSession player, ClassicArtCache art)
+    {
+        var original = player.Catalog.Load(player.MapPath);
+        foreach (var actor in player.Level.Objects.TopLevelObjects.Where(row =>
+            row.Prototype.ObjectType == 1 && row.Elevation == player.Elevation && row.Tile >= 0 && (row.Flags & 1) == 0))
+        {
+            if (_actors.Any(entry => entry.Serial == actor.Serial) || original.Objects.TopLevelObjects.Any(row =>
+                row.Serial == actor.Serial && (row.Flags & 1) == 0)) continue;
+            var (path, frame) = art.Critter(actor.Fid, actor.Frame);
+            var offset = ClassicMapProjection.World(4816 + actor.PixelX, 11 + actor.PixelY);
+            var anchor = Fo1HexMath.Center(actor.Tile) + new Vector3((float)offset.X, 0, (float)offset.Z);
+            if (!PresentActor(art, actor, path, frame, anchor))
+                throw new NotSupportedException($"Resident {actor.Serial} has no bound body for {path}.");
+            ClassicSourceLighting.Add(this, actor, path, Policy);
+            _actors.Add((actor.Serial, anchor, path));
+            GD.Print($"OPENNV_CLASSIC_RESIDENT map={player.MapPath} serial={actor.Serial} elevation={actor.Elevation} tile={actor.Tile} inventory={actor.Inventory.Count} model=true");
+        }
     }
 
     internal void ReportPresentationFailure(string failure)
@@ -266,6 +315,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result._roofs = new ClassicRoofPresentation(); result.AddChild(result._roofs);
             result._roofs.Build(tiles, tileNames, art, policy.RoofHeight, policy.FloorTexturePixels);
             if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);
+            var covered = new bool[floorIds.Length];
+            var corbels = new Dictionary<int, float>();
             var dressedFloors = new List<ShaderMaterial>();
             var drops = result._interior?.BuildRecesses(result, source,
                 graph.TopLevelObjects.Where(row => row.Elevation == elevation), tileNames, floorIds);
@@ -277,8 +328,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
             {
                 if (group.Key.Id >= tileNames.Count) throw new InvalidDataException("Floor art index exceeds tiles.lst.");
                 var floorPath = $"art/tiles/{tileNames[group.Key.Id]}";
-                if (!art.Frame(floorPath).Frame.PaletteIndexes.Any(color => color != 0)) continue;
+                var tileFrame = art.Frame(floorPath).Frame;
+                if (!tileFrame.PaletteIndexes.Any(color => color != 0)) continue;
                 var indices = group.ToArray();
+                var marker = tileFrame is { Width: 42, Height: 18 };
+                if (marker) result._unresolved.Add($"Floor art marker {floorPath} covers {indices.Length} square(s). Missing finished surface.");
                 var soilPath = "art/tiles/" + tileNames[substrate[indices[0]]];
                 var layered = groundPalette is null ? null : assets?.Ground(soilPath, groundPalette);
                 var overhead = floorProfiles[group.Key.Id];
@@ -297,7 +351,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     layered = bed;
                 }
                 if (layered is ShaderMaterial dressed) dressedFloors.Add(dressed);
-                if (overhead is { CeilingHeight: > 0 } roof && assets is not null)
+                if (overhead is { Corbelled: true, CeilingHeight: > 0 } vaulted && assets is not null)
+                {
+                    foreach (var index in indices) corbels.Add(index, vaulted.CeilingHeight);
+                }
+                else if (overhead is { CeilingHeight: > 0 } roof && assets is not null)
                 {
                     var canopy = new MultiMesh
                     {
@@ -306,8 +364,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         InstanceCount = indices.Length
                     };
                     for (var i = 0; i < indices.Length; i++)
+                    {
+                        covered[indices[i]] = true;
                         canopy.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Right, Mathf.Pi),
                             Fo1HexMath.FloorPatchCenter(indices[i]) + Vector3.Up * roof.CeilingHeight));
+                    }
                     result.AddChild(new MultiMeshInstance3D
                     {
                         Name = $"SourceCeiling_{group.Key.Id}", Multimesh = canopy, Layers = CaveCeilingLayer,
@@ -323,9 +384,10 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     Mesh = ClassicHexBlockout.FloorPatch(layered ?? new StandardMaterial3D
                     {
                         AlbedoTexture = art.Floor(floorPath, policy.FloorTexturePixels),
+                        Transparency = marker ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled,
                         Roughness = 0.95f,
-                        NormalEnabled = true,
-                        NormalTexture = art.FloorNormal(floorPath, policy.FloorTexturePixels),
+                        NormalEnabled = !marker,
+                        NormalTexture = marker ? null : art.FloorNormal(floorPath, policy.FloorTexturePixels),
                         NormalScale = policy.FloorRelief,
                         MetallicSpecular = 0.15f,
                         CullMode = BaseMaterial3D.CullModeEnum.Back,
@@ -368,22 +430,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     {
                         try
                         {
-                            Node3D? analog = assets.Creature(path.Item1, art, placed, policy);
-                            if (analog is null && ((placed.Fid >> 16) & 0xff) == 0)
-                                analog = assets.Humanoid(path.Item1, placed: placed);
-                            if (analog is { } creature)
-                            {
-                                creature.Name = $"SourceCreature_{placed.Serial}"; creature.Position = result.Relief.Foot(anchor);
-                                if (creature is ClassicPlayerBody body && body.HasMeta("station_model"))
-                                {
-                                    try { result._interior!.BindStation(body, body.GetMeta("station_model").AsString()); }
-                                    catch { body.Free(); throw; }
-                                }
-                                ClassicGroundContact.Follow(creature);
-                                result.AddChild(creature);
-                                result.PairOriginal(creature, art, placed, path.Item1, path.Item2, anchor);
-                                result.PresentedObjects++; continue;
-                            }
+                            if (result.PresentActor(art, placed, path.Item1, path.Item2, anchor)) continue;
                         }
                         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                         { result._unresolved.Add($"serial={placed.Serial} 3D creature unavailable; original FRM retained: {error.Message}"); }
@@ -491,9 +538,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     result._unresolved.Add($"serial={placed.Serial} fid={placed.Fid:x8}: {error.Message}");
                 }
             }
+            var roofHeight = result._interior?.Cover(result, corbels, surfaceDetail, drops?.Keys) ?? 0;
             result.WallHexes = levelWalls.Select(row => row.Tile).Where(tile => tile >= 0).Distinct().Count();
-            if (caveWalls.Count > 0) result.AddChild(ClassicHexBlockout.Build(caveWalls, new Color(policy.StoneColor), assets!.Recipe.WallShape,
-                WallMaterial(assets.Material(assets.Recipe.CaveWall))));
+            MeshInstance3D? cavernRoof = null;
             if (stone is not null)
             {
                 surfaceDetail.AddFractures(caveWalls);
@@ -504,12 +551,15 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 // A rough overhead surface must clear the underside of the
                 // built ceilings, even at wall cells and noisy low points.
                 var soffit = floorProfiles.Values.Select(row => row?.CeilingHeight ?? 0f).DefaultIfEmpty().Max();
-                var clearance = Math.Max(policy.MinimumWallHeight, soffit + .42f);
+                var clearance = Math.Max(policy.MinimumWallHeight, Math.Max(soffit, roofHeight) + .42f);
                 var ceiling = ClassicHexBlockout.CaveCeiling(result.Navigation.FloorBacked, caveWalls,
                     assets!.Material(assets.Recipe.CaveWall), clearance, Math.Max(clearance, policy.RoofHeight));
                 ceiling.Layers = CaveCeilingLayer;
                 result.AddChild(ceiling);
+                cavernRoof = ceiling;
             }
+            if (caveWalls.Count > 0) result.AddChild(ClassicHexBlockout.Build(caveWalls, new Color(policy.StoneColor), assets!.Recipe.WallShape,
+                WallMaterial(assets.Material(assets.Recipe.CaveWall)), cavernRoof));
             if (vaultShells.Count > 0)
             {
                 var joins = ClassicWallJoiner.Build(vaultShells, vaultMaterial!, policy.WallJoinTolerance);
@@ -528,7 +578,10 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var grid = ClassicHexBlockout.Grid(result.Navigation.Walkable, result.Relief);
             grid.Visible = false;
             result.AddChild(grid);
-            var builtInterior = floorProfiles.Values.Any(row => row?.CeilingSurface is not null);
+            var hasRooms = caveGround && covered.Contains(true);
+            var masonry = corbels.Count > 0;
+            var desktopLighting = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" &&
+                !parent.GetViewport().UseXR && !(XRServer.PrimaryInterface?.IsInitialized() ?? false);
             var environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
@@ -536,15 +589,22 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightSkyContribution = 0,
                 AmbientLightColor = new Color(caveGround ? "c8d6f6" : "bfcee0"),
-                AmbientLightEnergy = policy.AmbientEnergy * (builtInterior ? .44f : 1),
+                AmbientLightEnergy = policy.AmbientEnergy * (masonry ? .57f : caveGround ? .83f : 1),
                 TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                TonemapExposure = caveGround ? 1.86f : 1.14f,
+                TonemapExposure = !caveGround ? 1.14f : masonry ? 1.86f : 2.16f,
                 GlowEnabled = true,
                 GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
                 GlowIntensity = caveGround ? .38f : .17f,
                 GlowBloom = .02f,
                 GlowHdrThreshold = 1.2f,
                 TonemapWhite = 3.25f,
+                SsilEnabled = desktopLighting && (hasRooms || masonry),
+                SsilRadius = 2.15f,
+                SsilIntensity = .83f,
+                SsilSharpness = .72f,
+                SsrEnabled = desktopLighting && caveGround,
+                SsrMaxSteps = 36,
+                SsrDepthTolerance = .12f,
                 SsaoEnabled = true,
                 SsaoRadius = policy.AmbientOcclusionRadius,
                 SsaoIntensity = 2.6f,
@@ -572,11 +632,34 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 };
             }
             result.AddChild(new WorldEnvironment { Environment = environment });
+            // A room-sized reflection supplements direct light. Include the
+            // physical ceiling even in overhead view. Exclude actors, swinging
+            // doors and billboards so a frozen pose cannot appear in a floor.
+            if (caveGround && assets is not null && DisplayServer.GetName() != "headless")
+            {
+                result._roomReflection = new ReflectionProbe
+                {
+                    Name = "RoomReflection",
+                    Interior = true,
+                    BoxProjection = true,
+                    Size = new Vector3(21, masonry ? 5.1f : 8f, 21),
+                    AmbientMode = ReflectionProbe.AmbientModeEnum.Disabled,
+                    EnableShadows = desktopLighting,
+                    Intensity = .83f,
+                    MaxDistance = 22,
+                    BlendDistance = 2.8f,
+                    CullMask = SharedLayer | StaticReflectionLayer | CaveCeilingLayer,
+                    ReflectionMask = SharedLayer | ModelLayer | CaveCeilingLayer,
+                    UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+                    Position = Fo1HexMath.Center(map.EnteringTile) + Vector3.Up * 1.35f
+                };
+                result.AddChild(result._roomReflection);
+            }
             var sun = new DirectionalLight3D
             {
                 RotationDegrees = caveGround ? new(-32, 56, 0) : new(-36, 62, 0),
                 LightColor = new Color(caveGround ? "c9daf3" : "ffe0b2"),
-                LightEnergy = builtInterior ? .24f : caveGround ? .71f : 1.52f,
+                LightEnergy = masonry ? .29f : caveGround ? .71f : 1.52f,
                 ShadowEnabled = true,
                 DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
                 DirectionalShadowMaxDistance = 65,
@@ -589,16 +672,22 @@ internal sealed partial class ClassicWorldPreview : Node3D
             // Broad, low grazing light represents diffuse bounce on the
             // sheltered side. No additional source object or gameplay light.
             if (caveGround)
-                result.AddChild(new DirectionalLight3D
+            {
+                var bounce = new DirectionalLight3D
                 {
                     Name = "EnclosureBounce",
                     RotationDegrees = new(-18, -128, 0),
                     LightColor = new Color("ffd2a0"),
-                    LightEnergy = builtInterior ? .13f : .29f,
+                    LightEnergy = masonry ? .16f : .29f,
                     LightSpecular = .23f,
                     LightVolumetricFogEnergy = 0,
                     ShadowEnabled = false
-                });
+                };
+                result.AddChild(bounce);
+                if (hasRooms)
+                    result._roomLighting = new ClassicRoomLighting(covered, environment, sun, bounce,
+                        result._roomReflection, policy.AmbientEnergy, masonry);
+            }
             result.Camera = new ClassicWorldCamera
             {
                 Name = "ClassicWorldCamera",
@@ -668,7 +757,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
     public override void _Process(double delta)
     {
         if (Camera is null) return;
-        _roofs?.Reveal(_playerPosition ?? Camera.Focus);
+        var focus = _playerPosition ?? Camera.Focus;
+        _roofs?.Reveal(focus);
+        _roomLighting?.Update(focus);
+        if (_roomReflection is { } probe && new Vector2(probe.Position.X - focus.X, probe.Position.Z - focus.Z).LengthSquared() > 36)
+            probe.Position = new Vector3(focus.X, 1.35f, focus.Z);
         foreach (var material in _wallMaterials)
         {
             material.SetShaderParameter("reveal_player", _playerPosition.HasValue && Camera.Current && !Camera.FirstPerson);

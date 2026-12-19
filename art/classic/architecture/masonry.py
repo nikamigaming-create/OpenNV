@@ -24,25 +24,61 @@ up = (-pi/2,0,0)
 height = 2.92
 
 
-def block(label, depth, col, carved, offset, seed):
-    wall = Assembly()
-    rng = random.Random(seed)
-    wall.box(silt,(0,height*.5,0),(.948,height-.078,depth-.094))
-    for i in range(6):
-        h = height/6
-        w = 1.008 if col else 1.003
-        pieces = 2 if i in (1,4) and not col else 1
+def hewn(model,finish,rng,origin,size,chipped=False):
+    # Two chisel cuts per corner, an uneven outer lip and a slightly recessed
+    # bevel. Keep the bed joints closed against the interior mortar course.
+    x,y,z=(v*.5 for v in size)
+    edge=min(.028,x*.19,y*.15)
+    points=[]
+    rings=[]
+    for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1)):
+        cut=rng.uniform(.015,.062)
+        if chipped and rng.random()<.48:cut+=rng.uniform(.025,.115)
+        a=min(x*.44,cut)
+        b=min(y*.55,cut*rng.uniform(.42,1.4))
+        corner=[(dx*(x-a),dy*y),(dx*x,dy*(y-b))]
+        if dx*dy>0:corner.reverse()
+        rings.extend(corner)
+    for level in range(4):
+        face=level in (0,3)
+        for u,v in rings:
+            inset=edge*rng.uniform(.57,1.45) if face else 0.
+            tip=(z+rng.uniform(-.009,.009)) if face else z-edge*1.3
+            points.append((u*(1-inset/x),v*(1-inset/y),tip if level>1 else -tip))
+    faces=[list(range(7,-1,-1)),list(range(24,32))]
+    for j in range(3):
+        for i in range(8):
+            a,b=j*8+i,j*8+(i+1)%8
+            faces.append((a,b,b+8,a+8))
+    model.parts(finish,points,faces,origin,(0,0,0),0.)
+
+
+def block(label, depth, col, carved, offset, seed, pattern='0', damaged=False):
+    wall=Assembly()
+    rng=random.Random(seed)
+    wall.box(silt,(0,height*.5,0),(.986,height-.028,depth-.123))
+    # Unequal courses, interrupted vertical joints and mixed limestone.
+    # Each bond retains the overall width, height and hex pivot.
+    courses=[int(n) for n in pattern] if pattern!='0' else [1]*5
+    weights=[1.+rng.uniform(-.046,.046) for _ in courses]
+    if len(weights)==7:weights[1]=weights[5]=.54
+    y=0.
+    for i,pieces in enumerate(courses):
+        h=height*weights[i]/sum(weights)
+        x=-.5
+        widths=[1.+rng.uniform(-.24,.24) for j in range(pieces)]
         for j in range(pieces):
-            extent = w/pieces
-            center = (j-(pieces-1)/2)*extent
-            d = depth + rng.uniform(-.014,.028)
-            if col and i in (0,5):
-                d += .089
-                extent += .08
-            wall.box(cap if i in (0,5) else stone,(center,h*(i+.5),0),
-                     (extent-.003,h-.005,d),rng.uniform(.022,.039),(0,rng.uniform(-.012,.012),0))
-    wall.box(silt,(0,.093,0),(1.,.169,depth+.088),.015)
-    wall.box(cap,(0,2.763,0),(1.,.077,depth+.084),.013)
+            w=widths[j]/sum(widths)
+            d=depth+rng.uniform(-.043,.045)
+            if col and i in (0,len(courses)-1):
+                d+=.052
+            mat=cap if rng.random()<.33 else stone
+            hewn(wall,mat,rng,(x+w*.5,y+h*.5,0),(w-.006,h-.011,d),damaged)
+            x+=w
+        y+=h
+    if col:
+        wall.box(silt,(0,.05,0),(1.054,.095,depth+.083),.014)
+        wall.box(cap,(0,height-.055,0),(1.092,.112,depth+.112),.023)
     if carved:
         for sign in (1,-1):
             for y in (1.46,2.41):
@@ -53,9 +89,42 @@ def block(label, depth, col, carved, offset, seed):
     wall.export(label,offset)
 
 
-block("masonry_course",.46,False,False,(0,0,0),31)
+block("masonry_course",.46,False,False,(0,0,0),31,'121211')
 block("masonry_pier",1.,True,False,(2,0,0),11)
-block("masonry_carved",.46,False,True,(4,0,0),46)
+block("masonry_carved",.46,False,True,(4,0,0),46,'121211')
+block("masonry_coursed",.46,False,False,(6,0,0),230,'1121112')
+block("masonry_bond",.46,False,False,(8,0,0),76,'211212')
+block("masonry_head",.46,False,False,(10,0,0),264,'111111')
+block("masonry_long",.46,False,False,(12,0,0),144,'11111')
+block("masonry_corner",1.,True,False,(14,0,0),167,'111211')
+block("masonry_chip",.46,False,False,(16,0,0),204,'121211',True)
+block("masonry_spall",.46,False,False,(18,0,0),89,'2121121',True)
+block("masonry_worn",.46,False,False,(20,0,0),113,'11111',True)
+block("masonry_flake",1.,True,False,(22,0,0),53,'11111',True)
+block("masonry_eroded",1.,True,False,(24,0,0),50,'111111',True)
+
+
+# One floor square spans sqrt(3) by 2 m in the projected map. The roof is a
+# bonded shell with a deep mortar backing. The runtime raises the courses
+# according to their distance from structural supports.
+def corbel(n):
+    size=3**.5
+    roof=Assembly()
+    rng=random.Random(37+n)
+    roof.box(silt,(0,.263,0),(size+.006,.445,2.006))
+    start=-1.
+    for j in range(3):
+        h=(.588,.754,.658)[j]
+        count=(2 if j==1 else 1) if n==1 else (1 if j==0 else 2)
+        for k in range(count):
+            center=(-size*.5+(k+.5)*size/count,.112+rng.uniform(-.022,.017),start+h*.5)
+            # The quarried faces point downwards, with hairline joints.
+            hewn(roof,stone if j!=1 else cap,rng,center,(size/count-.018,.249,h-.019),True)
+        start+=h
+    roof.export("masonry_soffit_"+str(n),(2.25*n,3.25,0))
+
+corbel(1)
+corbel(2)
 
 # Each open arch is formed by two independent source half spans. Both
 # backs are modeled, with a recessed ceiling and clasped ring voussoirs.

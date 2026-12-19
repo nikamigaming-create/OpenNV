@@ -39,6 +39,14 @@ public sealed partial class ClassicHeldItemAudit : Node
                         if (socket.FindChildren("*", "", true, false).OfType<CollisionObject3D>().Any())
                             throw new InvalidDataException("Dropped-item donor physics entered the held socket.");
                         var skeleton = body.Actor.Skeleton.Node;
+                        ClassicWorldPreview.Layer(body, ClassicWorldPreview.ModelLayer);
+                        var parts = socket.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+                        var helpers = parts.Where(mesh => mesh.GetActiveMaterial(0)?.HasMeta("opennv_nif_no_render_shader") == true).ToArray();
+                        if (helpers.Any(mesh => mesh.Layers != 0) || !parts.Any(mesh => mesh.Layers == ClassicWorldPreview.ModelLayer))
+                            throw new InvalidDataException("Held model lost a visible draw or exposed an unrendered source helper.");
+                        var bodySockets = body.GetMeta("held_body_attachments").AsStringArray();
+                        if (bodySockets.Any(name => !body.Actor.Skeleton.TryBoneIndex(name, out _)))
+                            throw new InvalidDataException("A secondary attachment has no anatomical socket.");
                         Transform3D[] Pose() => Enumerable.Range(0, skeleton.GetBoneCount()).Select(skeleton.GetBonePose).ToArray();
                         body.Publish(true, .1, Vector3.Forward); var first = Pose();
                         body.Publish(true, .6, Vector3.Right); var second = Pose();
@@ -59,6 +67,8 @@ public sealed partial class ClassicHeldItemAudit : Node
                             held.Pose,
                             held.Grip,
                             targets = targets.Length,
+                            shaderless = helpers.Length,
+                            bodySockets,
                             absent = absent.Length,
                             socket = held.Socket,
                             movementSamples = 2,

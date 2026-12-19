@@ -47,7 +47,7 @@ internal sealed partial class NativeActorWeaponAttachment
             Nodes = Root.FindChildren("*", "", true, false).OfType<Node3D>().ToArray();
             _sourceNodes = Root.FindChildren("*", "", true, false).ToArray();
             Targets = Nodes.Select(node => node.GetMeta("opennv_nif_source_name", "").AsString()).ToHashSet(StringComparer.Ordinal);
-            BindBodyAttachments(source, skeleton);
+            BindBodyAttachments(source, skeleton, Nodes, _bodyAttachments);
             Root.VisibilityChanged += () =>
             {
                 // Combat and package owners alternate their weapon models.
@@ -71,13 +71,14 @@ internal sealed partial class NativeActorWeaponAttachment
         }
     }
 
-    private void BindBodyAttachments(FalloutNifFile source, RuntimeNativeNifSkeleton skeleton)
+    internal static void BindBodyAttachments(FalloutNifFile source, RuntimeNativeNifSkeleton skeleton,
+        IEnumerable<Node3D> nodes, List<BoneAttachment3D> bodyAttachments)
     {
         // Equipped NIF subtrees can name a different anatomical parent in
         // their export metadata (heavy-weapon packs, for example). Keep their
         // authored local transforms, but bind them to that bone rather than
         // carrying the entire model on the primary hand.
-        foreach (var node in Nodes.Where(node => node.HasMeta("opennv_nif_block")))
+        foreach (var node in nodes.Where(node => node.HasMeta("opennv_nif_block")))
         {
             if (source.ReadObject(node.GetMeta("opennv_nif_block").AsInt32()) is not FalloutNifNode authored) continue;
             var parents = authored.ExtraData.Where(index => index >= 0).Select(source.ReadObject)
@@ -86,16 +87,20 @@ internal sealed partial class NativeActorWeaponAttachment
             if (parents.Length == 0 || parents is ["Weapon"]) continue;
             if (parents.Length != 1) throw new InvalidDataException("Equipped model has ambiguous anatomical parents.");
             var attachment = new BoneAttachment3D { Name = "EquippedBodyPart", BoneName = parents[0] };
-            skeleton.Node.AddChild(attachment); _bodyAttachments.Add(attachment);
+            skeleton.Node.AddChild(attachment); bodyAttachments.Add(attachment);
             node.Reparent(attachment, keepGlobalTransform: false);
             foreach (var mesh in node.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
                 mesh.SetMeta("opennv_weapon_body_attachment", parents[0]);
         }
     }
 
-    internal Action<float>? Bind(FalloutNifFile source, FalloutNifControllerLink link)
+    internal Action<float>? Bind(FalloutNifFile source, FalloutNifControllerLink link) =>
+        BindModelChannel(source, link, Nodes, _units);
+
+    internal static Action<float>? BindModelChannel(FalloutNifFile source, FalloutNifControllerLink link,
+        IEnumerable<Node3D> objects, float units)
     {
-        var nodes = Nodes.Where(node => node.GetMeta("opennv_nif_source_name", "").AsString() == link.NodeName).ToArray();
+        var nodes = objects.Where(node => node.GetMeta("opennv_nif_source_name", "").AsString() == link.NodeName).ToArray();
         if (nodes.Length > 1)
         {
             var rendered = nodes.Where(node => node is MeshInstance3D || node.FindChildren("*", "MeshInstance3D", true, false).Count != 0).ToArray();
@@ -116,7 +121,7 @@ internal sealed partial class NativeActorWeaponAttachment
         return time =>
         {
             var sample = sampler.Sample(time);
-            if (sample.Translation is { } position) nodes[0].Position = GamebryoCoordinate.ConvertVector(new(position.X, position.Y, position.Z)) * _units;
+            if (sample.Translation is { } position) nodes[0].Position = GamebryoCoordinate.ConvertVector(new(position.X, position.Y, position.Z)) * units;
             if (sample.Rotation is { } rotation) nodes[0].Quaternion = new Quaternion(rotation.X, rotation.Z, -rotation.Y, rotation.W).Normalized();
             if (sample.Scale is { } scale) nodes[0].Scale = Vector3.One * scale;
         };

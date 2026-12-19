@@ -35,9 +35,12 @@ internal static class ClassicHexGrid
 
     // Results exclude the occupied start and include the destination. Equal-cost
     // ties preserve source rotation order, so save/replay never depends on hashes.
-    internal static int[] Path(int start, int destination, IReadOnlySet<int> walkable)
+    internal static int[] Path(int start, int destination, IReadOnlySet<int> walkable) =>
+        Path(start, destination, walkable.Contains);
+
+    internal static int[] Path(int start, int destination, Func<int, bool> canEnter)
     {
-        if (!walkable.Contains(start) || !walkable.Contains(destination) || start == destination) return [];
+        if (!canEnter(start) || !canEnter(destination) || start == destination) return [];
         var queue = new PriorityQueue<int, (int Score, int Order)>();
         var previous = new Dictionary<int, int>(); var costs = new Dictionary<int, int> { [start] = 0 }; var order = 0;
         queue.Enqueue(start, (Distance(start, destination), order++));
@@ -52,7 +55,7 @@ internal static class ClassicHexGrid
             foreach (var next in Neighbors(current))
             {
                 var cost = costs[current] + 1;
-                if (!walkable.Contains(next) || costs.TryGetValue(next, out var known) && known <= cost) continue;
+                if (!canEnter(next) || costs.TryGetValue(next, out var known) && known <= cost) continue;
                 costs[next] = cost; previous[next] = current;
                 queue.Enqueue(next, (cost + Distance(next, destination), order++));
             }

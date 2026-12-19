@@ -52,7 +52,7 @@ internal sealed class ClassicOwnedFont
             VerticalAlignment.Top, lines);
 
     internal int Draw(Control canvas, string text, Rect2 bounds, HorizontalAlignment horizontal = HorizontalAlignment.Left,
-        VerticalAlignment vertical = VerticalAlignment.Top, int maximumLines = int.MaxValue)
+        VerticalAlignment vertical = VerticalAlignment.Top, int maximumLines = int.MaxValue, Color? tint = null)
     {
         var capacity = Math.Min(maximumLines, (int)(bounds.Size.Y - Height) / LineHeight + 1);
         if (bounds.Size.X <= 0 || bounds.Size.Y < Height || capacity <= 0) return 0;
@@ -71,7 +71,7 @@ internal sealed class ClassicOwnedFont
                 {
                     var rect = new Rect2(new(x, top + index * LineHeight + Height - glyph.Height), new(glyph.Width, glyph.Height));
                     var clipped = rect.Intersection(bounds);
-                    if (clipped.HasArea()) canvas.DrawTextureRectRegion(glyph.Texture, clipped, new Rect2(clipped.Position - rect.Position, clipped.Size));
+                    if (clipped.HasArea()) canvas.DrawTextureRectRegion(glyph.Texture, clipped, new Rect2(clipped.Position - rect.Position, clipped.Size), tint ?? Colors.White);
                 }
                 x += Advance(character);
             }

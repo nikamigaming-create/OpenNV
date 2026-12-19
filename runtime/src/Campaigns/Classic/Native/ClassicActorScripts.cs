@@ -4,8 +4,10 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicActorScriptSave(string Map, string MapSha256, int Serial, string Program,
     string ProgramSha256, ClassicIntProcedureState State, int[] Events, string? Failure, bool Retired = false);
+internal sealed record ClassicActorPlacement(string Map, string MapSha256, int Serial, int Pid, bool Visible, int Tile, int Elevation);
 internal sealed record ClassicActorScriptsSave(ClassicActorScriptSave[] Entries,
-    IReadOnlyDictionary<string, ClassicIntTraitAssignment[]> Traits, ClassicActorWalk[]? Walks = null);
+    IReadOnlyDictionary<string, ClassicIntTraitAssignment[]> Traits, ClassicActorWalk[]? Walks = null,
+    ClassicResidentBatch[]? Created = null, ClassicActorPlacement[]? Placement = null);
 
 /// <summary>Source actor event prefixes. Shared globals, timers and RNG remain in DoorWorld/session.</summary>
 internal sealed class ClassicActorScripts(ClassicPlayerSession player)
@@ -13,6 +15,43 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
     private sealed record Entry(ClassicMapLevel Level, Fallout1NativeMapObject Source, ClassicIntProgram Program,
         string Path, string Hash, ClassicIntProcedureState State, int[] Events, string? Failure, bool Retired = false);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Map, int Serial), ClassicActorPlacement> _placements = [];
+    internal bool Visible(string map, Fallout1NativeMapObject actor) =>
+        _placements.TryGetValue((map, actor.Serial), out var state) ? state.Visible : (actor.Flags & 1) == 0;
+    internal int Tile(string map, Fallout1NativeMapObject actor) =>
+        _placements.TryGetValue((map, actor.Serial), out var state) ? state.Tile : actor.Tile;
+    internal ClassicMapLevel Project(ClassicMapLevel level)
+    {
+        if (!_placements.Keys.Any(row => row.Map == level.Path)) return level;
+        return level with
+        {
+            Objects = level.Objects with
+            {
+                TopLevelObjects = level.Objects.TopLevelObjects.Select(actor =>
+                    _placements.TryGetValue((level.Path, actor.Serial), out var state)
+                        ? actor with { Tile = state.Tile, Elevation = state.Elevation, Flags = state.Visible ? actor.Flags & ~1u : actor.Flags | 1u } : actor).ToArray()
+            }
+        };
+    }
+
+    internal Action PreparePlacement(Fallout1NativeMapObject actor, ClassicIntWorldObject target)
+    {
+        if (actor.Prototype.ObjectType != 1 || player.ActorMotion.Moving(actor.Serial))
+            throw new NotSupportedException("A scripted placement during an active walk requires animation cancellation.");
+        var map = player.MapPath;
+        if (target.Tile is < 0 or >= ClassicHexGrid.Count || !player.Level.Map.Elevations.ContainsKey(target.Elevation) ||
+            target.Elevation != actor.Elevation || target.Handle != actor.Serial + 1 || target.Pid != actor.Pid)
+            throw new NotSupportedException("Actor placement must stay on the source elevation.");
+        var state = new ClassicActorPlacement(map, player.Level.Sha256, actor.Serial, actor.Pid, target.Visible, target.Tile, target.Elevation);
+        if (target.Visible && target.Elevation == player.Elevation && target.Tile == player.Tile)
+            throw new InvalidOperationException("Cannot reveal an actor on the player hex.");
+        return () =>
+        {
+            player.ActorMotion.Relocate(actor, target.Tile);
+            _placements[(map, actor.Serial)] = state;
+            player.RefreshResidents();
+        };
+    }
     private readonly Dictionary<(string Map, int Handle, int Type, int Trait), ClassicIntTraitAssignment> _traits = [];
     private static string Key(string map, int serial) => map + ":" + serial;
     internal IEnumerable<string> Failures => _entries.Values.Where(row => row.Level.Path == player.MapPath && row.Failure is not null).Select(row => row.Failure!);
@@ -25,7 +64,7 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
 
     private Entry Read(ClassicMapLevel level, Fallout1NativeMapObject source)
     {
-        var slot = level.Map.LiveScripts.Single(row => row.ScriptId == source.ScriptId && row.ObjectId == source.ObjectId);
+        var slot = level.BoundScripts.Single(row => row.ScriptId == source.ScriptId && row.ObjectId == source.ObjectId);
         var names = Fallout1NativeLists.Read(player.Catalog.Read("scripts/scripts.lst", out _));
         var path = ClassicMapCatalog.Canonical("scripts/" + Path.ChangeExtension(names[slot.ScriptProgramIndex], ".int"));
         var bytes = player.Catalog.Read(path, out _);
@@ -35,7 +74,7 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
 
     internal void Enter()
     {
-        var sources = player.Level.Map.LiveScripts.Select(slot => player.Level.Objects.TopLevelObjects.SingleOrDefault(row =>
+        var sources = player.Level.BoundScripts.Select(slot => player.Level.Objects.TopLevelObjects.SingleOrDefault(row =>
             row.ScriptId == slot.ScriptId && row.ObjectId == slot.ObjectId && row.Prototype.ObjectType == 1)).Where(row => row is not null).ToArray();
         foreach (var source in sources)
         {
@@ -98,13 +137,13 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
     }
 
     internal ClassicActorScriptsSave Save() => new(_entries.Values.Select(row => new ClassicActorScriptSave(
-        row.Level.Path, row.Level.Sha256, row.Source.Serial, row.Path, row.Hash, row.State, row.Events, row.Failure, row.Retired)).ToArray(), _traits.GroupBy(row => row.Key.Map).ToDictionary(group => group.Key, group => group.Select(row => row.Value).ToArray()), player.ActorMotion.Save());
+        row.Level.Path, row.Level.Sha256, row.Source.Serial, row.Path, row.Hash, row.State, row.Events, row.Failure, row.Retired)).ToArray(), _traits.GroupBy(row => row.Key.Map).ToDictionary(group => group.Key, group => group.Select(row => row.Value).ToArray()), player.ActorMotion.Save(), player.Residents.Save(), [.. _placements.Values]);
 
     internal void Restore(ClassicActorScriptsSave saved)
     {
         foreach (var row in saved.Entries)
         {
-            var level = player.Catalog.Load(row.Map);
+            var level = player.Residents.Load(row.Map);
             var entry = Read(level, level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial));
             if (level.Sha256 != row.MapSha256 || entry.Path != row.Program || entry.Hash != row.ProgramSha256 ||
                 row.Retired && row.Events.LastOrDefault() != 18 || row.State.RandomState is not null || row.State.ValueStack.Count != 0 || row.Events.Any(action => action is < 0 or >= 28) ||
@@ -112,6 +151,15 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
                 throw new InvalidDataException("Actor script source or consumed prefix changed.");
         }
         foreach (var (map, traits) in saved.Traits) PrepareTraits(traits, map)();
+        foreach (var row in saved.Placement ?? [])
+        {
+            var level = player.Residents.Load(row.Map);
+            if (level.Path != row.Map || level.Sha256 != row.MapSha256 ||
+                !level.Objects.TopLevelObjects.Any(actor => actor.Serial == row.Serial && actor.Pid == row.Pid &&
+                    actor.Elevation == row.Elevation && actor.Prototype.ObjectType == 1) || row.Tile is < 0 or >= ClassicHexGrid.Count || !level.Map.Elevations.ContainsKey(row.Elevation) ||
+                !_placements.TryAdd((row.Map, row.Serial), row))
+                throw new InvalidDataException("A source visibility target changed or is repeated.");
+        }
         player.ActorMotion.Restore(saved.Walks ?? []);
     }
 }

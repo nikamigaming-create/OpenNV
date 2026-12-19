@@ -4,7 +4,12 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed partial class ClassicWorldCamera : Camera3D
 {
-    internal Vector3 Focus;
+    private Vector3 _focus;
+    internal Vector3 Focus
+    {
+        get => _focus;
+        set { _followHex = false; _focus = value; }
+    }
     internal float Distance = 26;
     internal float Pitch = 0.8f;
     internal float MaximumDistance = 320;
@@ -15,9 +20,27 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     private float _yaw = Mathf.Pi / 7;
     internal bool FirstPerson { get; private set; }
 
+    // Keep a player's walking body in view until the user pans away.
+    // Zoom and rotation retain the anchor. Home attaches it again.
+    private bool _followHex;
+    internal void FocusHex(Vector3 feet)
+    {
+        if (FirstPerson) return;
+        StopShot();
+        Focus = feet + Vector3.Up * .4f;
+        _followHex = true;
+        UpdateCamera();
+    }
+
+    internal void TrackHex(Vector3 feet)
+    {
+        if (_followHex && !FirstPerson && !Focus.IsEqualApprox(feet + Vector3.Up * .4f)) FocusHex(feet);
+    }
+
     internal void EnterFirstPerson(Vector3 feet, Vector3 facing)
     {
         StopShot();
+        _followHex = false;
         FirstPerson = true;
         Fov = 70;
         Pitch = 0;
@@ -56,6 +79,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     {
         if (!float.IsFinite(yaw) || !float.IsFinite(pitch) || pitch is <= 0 or >= MathF.PI / 2)
             throw new ArgumentOutOfRangeException(nameof(pitch));
+        _followHex = false;
         _shotSeconds = -1; _yaw = yaw; Pitch = pitch; UpdateCamera();
     }
     internal event Action? ToggleGrid;
@@ -87,7 +111,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         if (Input.IsPhysicalKeyPressed(Key.D)) movement.X++;
         if (Input.IsPhysicalKeyPressed(Key.Q)) _yaw -= (float)delta;
         if (Input.IsPhysicalKeyPressed(Key.E)) _yaw += (float)delta;
-        Focus += movement.Rotated(Vector3.Up, _yaw) * (float)delta * Distance * 0.45f;
+        if (movement != Vector3.Zero) Focus += movement.Rotated(Vector3.Up, _yaw) * (float)delta * Distance * 0.45f;
         UpdateCamera();
     }
 
@@ -118,7 +142,9 @@ internal sealed partial class ClassicWorldCamera : Camera3D
                 Pitch = Math.Clamp(Pitch + motion.Relative.Y * 0.004f, 0.28f, 1.45f);
             }
             if ((motion.ButtonMask & MouseButtonMask.Middle) != 0)
+            {
                 Focus += new Vector3(-motion.Relative.X, 0, -motion.Relative.Y).Rotated(Vector3.Up, _yaw) * Distance * 0.0015f;
+            }
         }
     }
 

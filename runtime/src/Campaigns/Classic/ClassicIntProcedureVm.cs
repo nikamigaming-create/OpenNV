@@ -148,6 +148,15 @@ internal interface IClassicIntObjectFactory
     ClassicIntItemInstance? DescribeItem(int handle) => null;
 }
 
+// A transaction may provide placement, facing and equipment for actors
+// it just created. These effects stay private until the entire event commits.
+internal interface IClassicIntActorCreation : IClassicIntObjectFactory
+{
+    void Wield(int actor, int item, IReadOnlyList<ClassicIntInventoryEntry> inventory);
+    void Face(int actor, int rotation);
+    int Place(int actor, int tile, int elevation, IReadOnlyDictionary<int, ClassicIntWorldObject> objects);
+}
+
 internal sealed record ClassicIntObjectHandleTable(
     IReadOnlyDictionary<ClassicIntObjectCreation, int> Handles) :
     IClassicIntObjectFactory
@@ -948,6 +957,12 @@ internal static class ClassicIntProcedureVm
                     {
                         var argument = Pop(stack, program, procedure, offset);
                         var rule = Pop(stack, program, procedure, offset);
+                        if (rule == 15 && game.RequestElevator is not null)
+                        {
+                            next = DiscardUnobservedResult(next);
+                            game.RequestElevator(argument);
+                            break;
+                        }
                         stack.Add(Read(game.MetaruleValues,
                             (rule, argument),
                             program, procedure, offset, "metarule"));
@@ -1014,6 +1029,38 @@ internal static class ClassicIntProcedureVm
                             itemInstances.Add(handle, instance with { Data = (int[])instance.Data.Clone() });
                         }
                         stack.Add(handle);
+                        break;
+                    }
+                case 0x80da: // wield_obj_critter
+                    {
+                        var item = Pop(stack, program, procedure, offset);
+                        var actor = Pop(stack, program, procedure, offset);
+                        if (game.ObjectFactory is not IClassicIntActorCreation creation)
+                            throw Failure(program, procedure, offset, "unbound-wield-owner");
+                        creation.Wield(actor, item, inventory);
+                        break;
+                    }
+                case 0x80ff: // critter_attempt_placement
+                    {
+                        var elevation = Pop(stack, program, procedure, offset);
+                        var tile = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        var actor = WorldObject(handle);
+                        if (game.ObjectFactory is not IClassicIntActorCreation creation)
+                            throw Failure(program, procedure, offset, "unbound-critter-placement");
+                        var destination = creation.Place(handle, tile, elevation, objects);
+                        objects[handle] = actor with { Tile = destination, Elevation = elevation };
+                        next = DiscardUnobservedResult(next);
+                        break;
+                    }
+                case 0x810c: // anim(obj, 1000, direction) changes its facing
+                    {
+                        var direction = Pop(stack, program, procedure, offset);
+                        var animation = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (game.ObjectFactory is not IClassicIntActorCreation creation || animation != 1000)
+                            throw Failure(program, procedure, offset, "unbound-animation-" + animation);
+                        creation.Face(handle, direction);
                         break;
                     }
                 case TileContainsPidObject:

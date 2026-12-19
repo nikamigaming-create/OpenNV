@@ -20,8 +20,8 @@ public sealed partial class ClassicStudioAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--encounter" or "--interior"))
-                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --interior or --encounter.");
+            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--encounter" or "--interior" or "--control" or "--lift"))
+                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --interior, --control --lift or --encounter.");
             var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
             if (campaign == "fallout-1")
             {
@@ -110,7 +110,7 @@ public sealed partial class ClassicStudioAudit : Node
                         throw new IOException("Native walk image could not be saved.");
                 }
                 GD.Print($"OPENNV_CLASSIC_NATIVE_WALK_PASS campaign={campaign} sourceStart=true sourcePremade=true pointer=true from={origin} to={player.Tile} steps={player.CompletedSteps} blocking=unchanged presentationFailures={world.Unresolved.Count} campaignComplete=false");
-                if (args[4] is "--encounter" or "--interior")
+                if (args[4] is "--encounter" or "--interior" or "--control" or "--lift")
                 {
                     async Task MoveTo(int tile, bool expectExit = false)
                     {
@@ -141,21 +141,108 @@ public sealed partial class ClassicStudioAudit : Node
                             for (var frame = 0; frame < 12; frame++) await Settle();
                         }
                     }
+                    if (args[4] is "--control" or "--lift")
+                    {
+                        var control = player.Level.Objects.TopLevelObjects.Where(row => player.Animations.Interactive(row.Serial))
+                            .OrderBy(row => ClassicHexGrid.Distance(player.Tile, row.Tile)).First();
+                        var root = world.GetChildren().OfType<Node3D>().Single(item => item.HasMeta("source_serial") &&
+                            item.GetMeta("source_serial").AsInt32() == control.Serial && item is not Sprite3D);
+                        var extent = ClassicSceneryPlacement.Bounds(root);
+                        async Task Trigger(bool examine)
+                        {
+                            world.Camera.StopShot();
+                            world.Camera.Focus = extent.GetCenter();
+                            foreach (var rotation in new[] { -.45f, .97f, -1.45f, 2.25f, -2.8f })
+                            {
+                                world.Camera.InspectOrbit(rotation, .89f); await Settle();
+                                foreach (var fraction in new[] { .55f, .24f, .73f })
+                                {
+                                    var at = extent.GetCenter(); at.Y = extent.Position.Y + extent.Size.Y * fraction;
+                                    var point = world.Camera.UnprojectPosition(at);
+                                    if (ClassicWorldPicking.Item(world, player, point)?.Serial != control.Serial) continue;
+                                    var previous = player.Animations.Save().Entries.Single(e => e.Map == player.MapPath && e.Serial == control.Serial).ConsumedEvents.Length;
+                                    foreach (var pressed in new[] { true, false })
+                                        GetViewport().PushInput(new InputEventMouseButton
+                                        {
+                                            Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left,
+                                            Pressed = pressed, ShiftPressed = examine
+                                        }, true);
+                                    await Settle();
+                                    var until = Time.GetTicksMsec() + 30000;
+                                    while (player.Moving && Time.GetTicksMsec() < until) await Settle();
+                                    if (player.Moving) throw new InvalidDataException("The scripted control was unreachable.");
+                                    var entry = player.Animations.Save().Entries.Single(e => e.Map == player.MapPath && e.Serial == control.Serial);
+                                    var last = entry.ConsumedEvents.LastOrDefault();
+                                    if (last?.Action != (examine ? 3 : 6) || entry.ConsumedEvents.Length != previous + 1)
+                                        throw new InvalidDataException($"The pointer did not dispatch control {control.Serial} examine={examine} last={last?.Action} tile={player.Tile} status={player.Status}. {entry.Failure}");
+                                    return;
+                                }
+                            }
+                            throw new InvalidDataException("The active control has no unobstructed mesh pick.");
+                        }
+                        void Report(string phase)
+                        {
+                            var state = player.Animations.Save().Entries.Single(e => e.Map == player.MapPath && e.Serial == control.Serial);
+                            var elapsed = player.Doors.CurrentGameTime;
+                            GD.Print($"OPENNV_CONTROL_PICK_{phase} clock={elapsed} localKeys={state.ScriptState?.ScriptLocalVariables.Count} " +
+                                $"effects={player.Sounds.ActiveCount} floating={controller.Hud.FloatingCount} doors=" +
+                                string.Join(",", player.Doors.Serials.Select(s => $"{s}={player.Doors.Pose(s).Open}/{player.Doors.Pose(s).Direction}")) +
+                                $" failed={string.Join(", ", player.Doors.Failures.Take(2))} scripted={string.Join(", ", player.Actors.Failures.Take(1))}");
+                        }
+                        var before = player.Doors.Serials.ToDictionary(serial => serial, player.Doors.Pose);
+                        Report("BEFORE");
+                        await Trigger(true);
+                        await Trigger(false);
+                        Report("EARLY");
+                        if (ClassicHexGrid.Distance(player.Tile, control.Tile) > 1 || before.Any(pair => player.Doors.Pose(pair.Key) != pair.Value))
+                            throw new InvalidDataException("The initial control transaction was not gated by game time.");
+                        // Test the second mouse transaction with an elapsed-time
+                        // fixture. Shift pending timers by the same interval, so the
+                        // next actor callback still runs after the original delay.
+                        // ClassicInteractionProbe exercises every individual tick.
+                        const int day = 864000;
+                        var saved = player.Doors.Save();
+                        var clock = saved.Clock ?? throw new InvalidDataException("No active game clock.");
+                        if (clock.Failure is not null || player.Actors.Failures.Any())
+                            throw new InvalidDataException("Ambient scripts stopped before the interaction.");
+                        player.Doors.Restore(saved with
+                        {
+                            Clock = clock with
+                            {
+                                Timers = clock.Timers with
+                                {
+                                    CurrentTick = checked(clock.Timers.CurrentTick + day),
+                                    Pending = clock.Timers.Pending.Select(timer => timer with { DueTick = checked(timer.DueTick + day) }).ToArray()
+                                }
+                            }
+                        });
+                        Report("TOMORROW");
+                        await Trigger(false);
+                        Report("LATE");
+                        var opened = before.Keys.Single(serial => !before[serial].Open && player.Doors.Pose(serial).Open);
+                        var doorDeadline = Time.GetTicksMsec() + 12000;
+                        while (player.Doors.Pose(opened).Direction != 0 && Time.GetTicksMsec() < doorDeadline)
+                            await Settle();
+                        if (player.Doors.Pose(opened).Direction != 0 || !player.Walkable.Contains(player.Doors.Definition(opened).Object.Tile))
+                            throw new InvalidDataException("Target door did not reach its passable final pose.");
+                        GD.Print($"OPENNV_CONTROL_PICK_PASS serial={control.Serial} door={opened} firstRefused=true elapsedDayFixture=true player={player.Tile} " +
+                            $"frames={player.Doors.Definition(opened).Frames} errors={world.Unresolved.Count}");
+                    }
                     var exits = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == player.Elevation &&
                         Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) && row.InstanceValues.Count == 4 && row.InstanceValues[0] > 0)
                         .Where(row => player.Walkable.Contains(row.Tile))
                         .Select(row => (Object: row, Path: ClassicHexGrid.Path(player.Tile, row.Tile, player.Walkable),
                             Destination: player.Catalog.Load(player.Catalog.ResolveMap(row.InstanceValues[0]))))
-                        .Where(row => row.Path.Length > 0 && row.Destination.Objects.TopLevelObjects.Any(actor =>
-                            actor.Prototype.ObjectType == 1 && actor.Inventory.Count == 0 && actor.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(actor).Dead))
+                        .Where(row => row.Path.Length > 0 && (args[4] != "--encounter" || row.Destination.Objects.TopLevelObjects.Any(actor =>
+                            actor.Prototype.ObjectType == 1 && actor.Inventory.Count == 0 && actor.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(actor).Dead)))
                         .OrderBy(row => row.Path.Length).ToArray();
-                    if (exits.Length == 0) throw new NotSupportedException("No ordinary source exit reaches the next combat area.");
+                    if (exits.Length == 0) throw new NotSupportedException("No ordinary walkable exit reaches a destination matching the test.");
                     var next = exits[0]; await MoveTo(next.Object.Tile, expectExit: true);
                     var live = GetTree().Root.FindChild("ClassicPlayerController", true, false) as ClassicPlayerController
                         ?? throw new InvalidOperationException("Source exit did not publish its next player controller.");
                     if (live.Player.MapPath != next.Destination.Path) throw new InvalidOperationException("Source exit did not reach its authored destination.");
                     var combatWorld = (ClassicWorldPreview)live.GetParent();
-                    if (args[4] == "--interior")
+                    if (args[4] is "--interior" or "--control" or "--lift")
                     {
                         var arrivedAt = live.Player.Tile;
                         foreach (var mode in new[] { "hex", "eye" })
@@ -172,6 +259,11 @@ public sealed partial class ClassicStudioAudit : Node
                             Key(Godot.Key.V);
                         }
                         await Settle();
+                        if (args[4] == "--lift")
+                        {
+                            await CheckLift(live, args[3], Settle, Key, Click);
+                            GetTree().Quit(); return;
+                        }
                         if (combatWorld.Camera.FirstPerson) throw new InvalidDataException("V did not restore overhead view.");
                         GD.Print($"OPENNV_CLASSIC_INTERIOR_PASS map={live.Player.MapPath} tile={arrivedAt} modelsMissing={combatWorld.MissingModels} errors={combatWorld.Unresolved.Count} cameras=hex,eye,hex first={combatWorld.Unresolved.FirstOrDefault()}");
                         GetTree().Quit(); return;

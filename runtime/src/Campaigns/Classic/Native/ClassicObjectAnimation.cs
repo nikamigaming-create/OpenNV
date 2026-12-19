@@ -121,13 +121,37 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
         if (!Dispatch(entry, 23)) throw new NotSupportedException(_entries[Key(player.MapPath, serial)].Failure);
     }
 
+    internal bool Interactive(int serial, bool examine = false)
+        => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) &&
+            entry.Source.Prototype.ObjectType == 2 && entry.Source.Elevation == player.Elevation && (entry.Source.Flags & 1) == 0 &&
+            (entry.Failure is not null || entry.Definition is { } definition &&
+                (ClassicIntEvents.HasHandler(definition.Program, player.Choice.Campaign, 6) ||
+                examine && ClassicIntEvents.HasHandler(definition.Program, player.Choice.Campaign, 3)));
+
+    internal void Interact(int serial, bool examine = false)
+    {
+        player.Combat.RequireExploration();
+        if (!Interactive(serial, examine)) throw new InvalidOperationException("This object has no active scenery interaction.");
+        var entry = _entries[Key(player.MapPath, serial)];
+        if (!entry.Entered || entry.Failure is not null)
+            throw new NotSupportedException(entry.Failure ?? "Scenery has no completed map-entry state.");
+        if (!examine && (player.Moving || ClassicHexGrid.Distance(player.Tile, entry.Source.Tile) > 1))
+            throw new InvalidOperationException("Move next to the control first.");
+        var overrides = false;
+        if (!Dispatch(entry, examine ? 3 : 6, onOverride: value => overrides = value))
+            throw new NotSupportedException("The scenery event could not be delivered.");
+        if (examine && !overrides) player.Doors.DescribeScenery(entry.Source);
+    }
+
     internal void AcceptEventCommands(IReadOnlyList<ClassicIntAnimationCommand> commands) => AcceptCommands(commands);
 
-    private bool Dispatch(Entry entry, int action, bool initializeModule = false)
+    private bool Dispatch(Entry entry, int action, bool initializeModule = false, Action<bool>? onOverride = null)
     {
         if (entry.Failure is not null || entry.Definition is null) return false;
         var key = Key(entry.Level.Path, entry.Source.Serial);
-        if (!initializeModule && !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, action)) return true;
+        // Explicit examine and use dispatch the native fallback procedure
+        // when a named entry is absent, just like source door callbacks.
+        if (!initializeModule && action is not (3 or 6) && !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, action)) return true;
         try
         {
             var state = entry.State ?? player.Doors.InitialSceneryState(entry.Level, entry.Source);
@@ -139,10 +163,13 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 State = result.State,
                 Events = [.. current.Events, new(action, result.WorldObjects.AnimationCommands.ToArray())]
             };
+            onOverride?.Invoke(result.WorldObjects.ScriptOverrides);
             return true;
         }
         catch (Exception error) when (OwnedFailure(error))
         {
+            if (action is 3 or 6)
+                throw new NotSupportedException($"{entry.Level.Path}:{entry.Source.Serial} action={action}: {error.Message}", error);
             // The failed event publishes no partial effects. Earlier events,
             // their consumed commands and running poses remain authoritative.
             _entries[key] = _entries[key] with { FailedAction = action, Failure = $"{entry.Level.Path}:{entry.Source.Serial} action={action}: {error.Message}" };
@@ -247,7 +274,10 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 saved.FailedAction is not null && saved.Failure is null || saved.Entered && saved.ConsumedEvents.Length == 0 ||
                 saved.FailedAction is not (null or 1 or 15 or 16 or 23) ||
                 entry.Definition is null && (entry.Failure != saved.Failure || saved.ScriptState is not null || saved.ConsumedEvents.Length != 0) ||
-                saved.ConsumedEvents.Any(row => row.Action is not (1 or 15 or 16 or 23) || row.Commands is null ||
+                saved.ConsumedEvents.Any(row => row.Action is not (1 or 3 or 6 or 15 or 16 or 23) || row.Commands is null ||
+                    row.Action is 3 or 6 && (source.Prototype.ObjectType != 2 || entry.Definition is null ||
+                        !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, 6) &&
+                        !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, row.Action)) ||
                     row.Commands.Any(command => command.Command is < 1 or > 4)) ||
                 !restored.TryAdd(Key(saved.Map, saved.Serial), entry with
                 {

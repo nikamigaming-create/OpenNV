@@ -43,10 +43,10 @@ internal static class ClassicWorldPicking
     internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector2 point) =>
         Item(world, player, world.Camera.ProjectRayOrigin(point), world.Camera.ProjectRayNormal(point));
 
-    internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction)
+    internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction, bool examine = false)
     {
         if (!world.ShowModels) return null;
-        var eligible = player.Level.Objects.TopLevelObjects.Where(row => (ClassicInventory.IsLootHost(row) || player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row)) &&
+        var eligible = player.Level.Objects.TopLevelObjects.Where(row => (ClassicInventory.IsLootHost(row) || player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row) || player.Animations.Interactive(row.Serial, examine)) &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && !player.Inventory.Taken(player.MapPath, row.Serial))
             .Select(row => row.Serial).ToHashSet();
         var ground = player.Inventory.GroundItems.Select(row => row.Id).ToHashSet();

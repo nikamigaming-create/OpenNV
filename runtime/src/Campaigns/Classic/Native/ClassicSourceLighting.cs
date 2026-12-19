@@ -22,23 +22,29 @@ internal static class ClassicSourceLighting
                 for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
                     var surface = mesh.GetActiveMaterial(i).ResourceName;
-                    if (surface is not ("Milk glass" or "Cathode phosphor")) continue;
+                    if (surface is not ("Milk glass" or "Cathode phosphor" or "Alarm lens")) continue;
                     var lamp = surface == "Milk glass";
                     var points = mesh.Mesh.SurfaceGetArrays(i)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                     if (points.Length == 0) continue;
+                    var alarm = surface == "Alarm lens";
+                    // A bank of warning tubes can light the surrounding room.
+                    // A single control LED is too small to need a point light.
+                    if (alarm && points.Max(v => v.Y) - points.Min(v => v.Y) < .63f) continue;
                     foreach (var cluster in points.GroupBy(point => lamp && point.X > 0))
                     {
                         var center = cluster.Aggregate(Vector3.Zero, (accum, point) => accum + point) / cluster.Count();
                         var origin = mesh.GlobalTransform * center;
                         var facing = mesh.GlobalBasis.Z.Normalized();
+                        var screen = !alarm && !lamp;
+                        var offset = lamp ? .086f : alarm ? .23f : .29f;
                         var light = new OmniLight3D
                         {
-                            Name = lamp ? "LampSpill" : "ScreenSpill",
-                            LightColor = new Color(lamp ? "ffbf79" : "6fe7bd"),
-                            LightEnergy = lamp ? .98f : .36f,
+                            Name = lamp ? "LampSpill" : alarm ? "WarningSpill" : "ScreenSpill",
+                            LightColor = new Color(lamp ? "ffbf79" : alarm ? "ff562c" : "82f4ce"),
+                            LightEnergy = lamp ? .98f : alarm ? .66f : .81f,
                             LightVolumetricFogEnergy = .16f,
                             LightSpecular = .63f,
-                            OmniRange = lamp ? 3.27f : 1.94f,
+                            OmniRange = lamp ? 3.27f : alarm ? 2.32f : 2.64f,
                             OmniAttenuation = .93f,
                             DistanceFadeEnabled = true,
                             DistanceFadeBegin = 18,
@@ -47,7 +53,7 @@ internal static class ClassicSourceLighting
                             ShadowEnabled = lamp,
                             ShadowBlur = 1.33f,
                             ShadowNormalBias = .23f,
-                            Position = root.ToLocal(origin + facing * (lamp ? .086f : .124f))
+                            Position = root.ToLocal(origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
                         };
                         root.AddChild(light);
                     }

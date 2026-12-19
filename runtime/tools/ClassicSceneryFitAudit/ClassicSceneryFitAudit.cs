@@ -17,7 +17,16 @@ public sealed partial class ClassicSceneryFitAudit : Node
             var args = OS.GetCmdlineUserArgs();
             Synthetic();
             CheckPivot();
-            GD.Print("OPENNV_CLASSIC_SCENERY_FIT_CONTRACT_PASS indexed=true transformed=true hiddenExcluded=true articulation=true");
+            CheckRoof();
+            CheckCeilingJoint();
+            CheckRoomLighting();
+            CheckCreatureClips();
+            GD.Print("OPENNV_CLASSIC_SCENERY_FIT_CONTRACT_PASS indexed=true transformed=true hiddenExcluded=true articulation=true supportedRoof=true");
+            if (args.Length > 0 && args[0] == "--survey")
+            {
+                GetTree().Quit(await Survey(args));
+                return;
+            }
             if (args.Length > 0 && args[0] == "--rooms")
             {
                 GetTree().Quit(await Rooms(args));
@@ -94,7 +103,9 @@ public sealed partial class ClassicSceneryFitAudit : Node
                 checkedLevels++;
                 var (articulations, frames) = CheckAssemblies(world, catalog, map);
                 var visibleWalls = world.VisibleWallObjects;
-                var skipped = world.MissingModels + world.Unresolved.Count;
+                ClassicCaveJointAudit.Check(world, elevation);
+                var gaps = ClassicWallSpanAudit.Check(world, map, elevation);
+                var skipped = world.MissingModels + world.Unresolved.Count + gaps;
                 missing += skipped;
                 var roles = world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_art") &&
                     node is Sprite3D && node is not null && node.HasMeta("presentation")).GroupBy(node =>
@@ -102,17 +113,20 @@ public sealed partial class ClassicSceneryFitAudit : Node
                 GD.Print($"OPENNV_ROOM_CHECK map={map.Path} level={elevation} visibleWalls={visibleWalls} " +
                     $"walls={world.GetMeta("interior_wall_models")} seams={world.GetMeta("closed_masonry_seams")} " +
                     $"mounted={world.GetMeta("mounted_fittings", 0)} lowered={world.GetMeta("lowered_squares", 0)} " +
+                    $"stoneRoof={world.GetMeta("ceiling_stone_squares", 0)} rise={world.GetMeta("ceiling_rise", 0).AsSingle():F2} " +
                     $"articulations={articulations} frames={frames} missing={world.MissingModels} errors={world.Unresolved.Count} sprites={JsonSerializer.Serialize(roles)}");
-                if (args.Length == 8)
+                if (args.Length == 8 || DisplayServer.GetName() != "headless")
                 {
-                    var tile = int.Parse(args[6], System.Globalization.CultureInfo.InvariantCulture);
+                    var tile = args.Length == 8 ? int.Parse(args[6], System.Globalization.CultureInfo.InvariantCulture)
+                        : world.Navigation.Walkable.MinBy(value => Fo1HexMath.Center(value)
+                            .DistanceSquaredTo(Fo1HexMath.Center(map.Map.EnteringTile)));
                     if (!world.Navigation.Walkable.Contains(tile)) throw new InvalidDataException("Inspection tile is blocked.");
                     var foot = world.Relief.Foot(Fo1HexMath.Center(tile));
                     world.Camera.Focus = foot + Vector3.Up;
                     world.Camera.Distance = 15;
                     world.GetChildren().OfType<ClassicPresentationControls>().Single().EnterGameplay();
                     world.ShowPresentationChrome(false);
-                    Directory.CreateDirectory(args[7]);
+                    if (args.Length == 8) Directory.CreateDirectory(args[7]);
                     foreach (var suffix in new[] { "hex", "eye" })
                     {
                         if (suffix == "eye")
@@ -121,10 +135,12 @@ public sealed partial class ClassicSceneryFitAudit : Node
                             world.Camera.EnterFirstPerson(foot, Vector3.Forward);
                         }
                         for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        if (args.Length != 8) continue;
                         using var image = GetViewport().GetTexture().GetImage();
                         if (image.SavePng(Path.Combine(args[7], args[1] + "-" + suffix + ".png")) != Error.Ok)
                             throw new IOException("Room diagnostic could not be saved.");
                     }
+                    GD.Print($"OPENNV_ROOM_DRAWS level={elevation} frames=2");
                 }
             }
             finally { RemoveChild(world); world.Free(); }
@@ -182,6 +198,88 @@ public sealed partial class ClassicSceneryFitAudit : Node
         return (assemblies, poses);
     }
 
+    private static void CheckRoof()
+    {
+        var covered = Enumerable.Range(32, 13).SelectMany(y => Enumerable.Range(26, 13).Select(x => y * 100 + x)).ToHashSet();
+        var center = 3832;
+        var open = ClassicStoneCeiling.Span(covered, []);
+        var pillar = new Aabb(Fo1HexMath.FloorPatchCenter(center) - new Vector3(.32f, 0, .32f), new(.64f, 2.91f, .64f));
+        var supported = ClassicStoneCeiling.Span(covered, [pillar]);
+        if (open[center] != 5 || supported[center] != 0 || supported[center + 1] != 1 || supported[center + 100] != 1)
+            throw new InvalidDataException("Ceiling failed to return to wall height at an interior support.");
+        covered.Remove(center);
+        var outside = ClassicStoneCeiling.Span(covered, []);
+        if (outside.ContainsKey(center) || outside[center - 1] != 0 || outside[center + 100] != 0)
+            throw new InvalidDataException("The roof inferred an unsupported square outside its footprint.");
+        foreach (var (key, step) in supported)
+            foreach (var delta in new[] { 1, 100 })
+                if (supported.TryGetValue(key + delta, out var adjacent) && Math.Abs(step - adjacent) > 1)
+                    throw new InvalidDataException("Unsupported corbel step between adjacent squares.");
+    }
+
+    private static void CheckCreatureClips()
+    {
+        static int Select(string[] names, string? expected) => ClassicOwnedCreatures.SelectSequence(names, expected, "fixture");
+        static void Reject(string[] names, string? expected)
+        {
+            try { _ = Select(names, expected); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("Ambiguous or absent creature animation was silently accepted.");
+        }
+        if (Select(["FastForward", "Forward"], "forward") != 1 || Select(["Idle"], null) != 0)
+            throw new InvalidDataException("Creature animation binding used source order instead of the requested sequence.");
+        Reject(["Forward", "FastForward"], null);
+        Reject(["FastForward"], "Forward");
+        Reject(["Forward", "FORWARD"], "Forward");
+        Reject([], null);
+    }
+
+    private static void CheckRoomLighting()
+    {
+        var covered = new bool[Fo1HexMath.FloorWidth * Fo1HexMath.FloorHeight];
+        var index = 37 * Fo1HexMath.FloorWidth + 45;
+        covered[index] = true;
+        covered[Fo1HexMath.FloorWidth - 1] = true;
+        var inside = Fo1HexMath.FloorPatchCenter(index);
+        var outside = Fo1HexMath.FloorPatchCenter(index + 1);
+        static void Check(float weight, float expected)
+        {
+            if (Math.Abs(weight - expected) > .0001f)
+                throw new InvalidDataException($"Room exposure weight {weight} differs from {expected}.");
+        }
+        Check(ClassicRoomLighting.Cover(covered, inside), 1);
+        Check(ClassicRoomLighting.Cover(covered, inside + Vector3.Up * 12), 1);
+        Check(ClassicRoomLighting.Cover(covered, outside), 0);
+        Check(ClassicRoomLighting.Cover(covered, inside.Lerp(outside, .5f)), .5f);
+        Check(ClassicRoomLighting.Cover(covered, inside.Lerp(Fo1HexMath.FloorPatchCenter(index + 101), .5f)), .25f);
+        Check(ClassicRoomLighting.Cover(covered, Fo1HexMath.FloorPatchCenter(100) - Vector3.Right * 1.73f), 0);
+    }
+
+    private static void CheckCeilingJoint()
+    {
+        var a = new Vector3(0, 2.4f, 0); var b = new Vector3(.7f, 2.7f, .25f); var c = new Vector3(1, 4.5f, .7f);
+        using var stone = new StandardMaterial3D();
+        var joint = ClassicHexBlockout.Seal([(a, b), (b, c)], 4.2f, stone);
+        try
+        {
+            // Check the indexed surface directly. Physics face extraction can
+            // reorder or quantize vertices and cannot prove shared columns.
+            using var arrays = joint.Mesh.SurfaceGetArrays(0);
+            var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if (points.Length != 6 || !indices.SequenceEqual(new[] { 0, 3, 1, 0, 2, 3, 2, 5, 3, 2, 4, 5 }))
+                throw new InvalidDataException($"Detached cave rim. Points={points.Length}, faces={string.Join(",", indices)}.");
+            foreach (var (expected, index) in new[] { (a, 0), (b, 2), (c, 4) })
+            {
+                var top = points[index + 1];
+                if (!points[index].IsEqualApprox(expected) || !top.IsEqualApprox(expected with { Y = top.Y }) ||
+                    top.Y < 4.2f || top.Y <= expected.Y)
+                    throw new InvalidDataException($"Cave seal column {index} expected {expected}, found {points[index]} to {top}.");
+            }
+        }
+        finally { joint.Free(); }
+    }
+
     private static void CheckPivot()
     {
         var root = new ClassicInteriorAssembly { Position = new(-2, 1, 3) };
@@ -190,12 +288,21 @@ public sealed partial class ClassicSceneryFitAudit : Node
             var leaf = new Node3D { Position = new Vector3(0, 1, 1) };
             root.AddChild(leaf);
             root.AddPart(leaf, new ClassicMovingPart("hinge", Pitch: -90, HingeY: 1));
+            foreach (float[] invalid in new float[][] { [0, 1], [0, 0, 1], [.2f, .5f, 1], [0, float.NaN, 1] })
+            {
+                try { root.SetTravel(invalid, 3); }
+                catch (InvalidDataException) { continue; }
+                throw new InvalidOperationException("Invalid source travel curve was accepted.");
+            }
+            root.SetTravel([0, .25f, 1], 3);
             var rest = leaf.Transform;
             root.Pose(2, 3);
             if (!leaf.Position.IsEqualApprox(new Vector3(0, 2, 0)))
                 throw new InvalidDataException("Hinged lid departed from its hinge.");
             root.Pose(1, 3);
             var middle = leaf.Transform;
+            if (!Mathf.IsEqualApprox(leaf.Position.Y, 1 + Mathf.Sin(Mathf.Pi / 8)))
+                throw new InvalidDataException("Motion failed to follow its source pose fraction.");
             root.Pose(0, 3);
             if (leaf.Transform != rest) throw new InvalidDataException("Closure did not restore the lid.");
             root.Pose(1, 3);
@@ -298,7 +405,14 @@ public sealed partial class ClassicSceneryFitAudit : Node
             }
             catch (InvalidDataException) { }
             root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 100 }, Visible = false });
+            var baseline = ExactProjection(root);
+            var helper = new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 170 }, Layers = 0 };
+            root.AddChild(helper);
+            ClassicWorldPreview.Layer(root, ClassicWorldPreview.ModelLayer);
+            if (helper.Layers != 0 || child.Layers != ClassicWorldPreview.ModelLayer)
+                throw new InvalidDataException("Switching cameras changed the source render eligibility.");
             var exact = ExactProjection(root);
+            if (!exact.IsEqualApprox(baseline)) throw new InvalidDataException("Camera helper changed projected reference geometry.");
             var measured = ClassicSceneryPlacement.Project(root, 32);
             if (exact.Position.DistanceTo(measured.Position) > 0.0001f || exact.Size.DistanceTo(measured.Size) > 0.0001f)
                 throw new InvalidDataException("Projected scenery includes empty box corners, unused vertices or hidden geometry.");
@@ -313,7 +427,7 @@ public sealed partial class ClassicSceneryFitAudit : Node
         {
             if (!node.Visible) return;
             var placed = parent * node.Transform;
-            if (node is MeshInstance3D mesh)
+            if (node is MeshInstance3D { Layers: not 0 } mesh)
                 for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
                 {
                     var arrays = mesh.Mesh.SurfaceGetArrays(surface);

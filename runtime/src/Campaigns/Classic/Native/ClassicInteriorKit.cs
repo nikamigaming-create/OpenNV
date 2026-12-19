@@ -9,7 +9,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicInteriorBinding(int Type, string Art, string Model, float X = 0, float Y = 0, float Z = 0,
     float Yaw = 0, float Width = 1, float Depth = 1, float Height = 1, int Frames = 1, bool Sconce = false,
     ClassicMovingPart[]? Parts = null, bool Water = false, bool Structural = true, string? Joint = "masonry_course", string? LoweredFloor = null,
-    float? Back = null, string? Follows = null);
+    float? Back = null, string? Follows = null, float[]? Extension = null);
 internal sealed record ClassicMovingPart(string Model, float X = 0, float Y = 0, float Z = 0,
     float Pitch = 0, float Yaw = 0, float HingeX = 0, float HingeY = 0, float HingeZ = 0);
 internal sealed record ClassicInteriorRecipe(string Schema, ClassicInteriorBinding[] Bindings);
@@ -71,6 +71,64 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         return ClassicDonorPresentation.CloneStatic(prototype);
     }
 
+    // Determine which parts of the footprint extend through the standing
+    // height of a wall. Caps and kick plates are not load-bearing ends. Work
+    // in the kit's own basis once per reusable module, before its MAP pose.
+    private readonly Dictionary<string, Aabb> _profiles = [];
+    private readonly Dictionary<int, Aabb> _cores = [];
+
+    private Aabb WallBody(string name, Node3D mount, Transform3D world)
+    {
+        if (!_profiles.TryGetValue(name, out var body))
+        {
+            var module = mount.GetChild<Node3D>(0);
+            var complete = ClassicSceneryPlacement.Bounds(module);
+            var slices = new Rect2?[24];
+            void Section(Vector3 a, Vector3 b)
+            {
+                if (a.Y == b.Y) return;
+                if (a.Y > b.Y) (a, b) = (b, a);
+                for (var row = 0; row < slices.Length; row++)
+                {
+                    var y = .125f + row * .095f;
+                    if (y < a.Y || y >= b.Y) continue;
+                    var point = a.Lerp(b, (y - a.Y) / (b.Y - a.Y));
+                    var plane = new Vector2(point.X, point.Z);
+                    slices[row] = slices[row]?.Expand(plane) ?? new Rect2(plane, Vector2.Zero);
+                }
+            }
+            void Visit(Node3D part, Transform3D transform)
+            {
+                transform *= part.Transform;
+                if (part is MeshInstance3D mesh)
+                {
+                    var triangles = mesh.Mesh.GetFaces();
+                    for (var i = 0; i < triangles.Length; i += 3)
+                    {
+                        var a = transform * triangles[i];
+                        var b = transform * triangles[i + 1];
+                        var c = transform * triangles[i + 2];
+                        Section(a, b); Section(b, c); Section(c, a);
+                    }
+                }
+                foreach (var child in part.GetChildren().OfType<Node3D>()) Visit(child, transform);
+            }
+            Visit(module, Transform3D.Identity);
+            var footprint = new Rect2(complete.Position.X, complete.Position.Z, complete.Size.X, complete.Size.Z);
+            foreach (var slice in slices)
+                footprint = footprint.Intersection(slice ?? throw new InvalidDataException($"No upright section in {name}."));
+            if (!footprint.HasArea()) throw new InvalidDataException($"No common wall footprint for {name}.");
+            // An asymmetric span which opens wider towards the floor (an
+            // arch) has an intentional void. Never run a joint into that void.
+            body = footprint.Size.X < complete.Size.X * .55f || footprint.Size.Y < complete.Size.Z * .45f
+                ? complete
+                : new(new(footprint.Position.X, complete.Position.Y, footprint.Position.Y),
+                    new(footprint.Size.X, complete.Size.Y, footprint.Size.Y));
+            _profiles.Add(name, body);
+        }
+        return world * mount.Transform * body;
+    }
+
     internal Node3D Build(ClassicInteriorBinding binding, Fallout1NativeFrmFrame frame, int frameIndex, Vector3 anchor, int tile)
     {
         if (frame.FramesPerDirection != binding.Frames || frameIndex < 0 || frameIndex >= binding.Frames ||
@@ -89,6 +147,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             result.AddChild(mount);
             if (binding.Parts is { } leaves)
             {
+                if (binding.Extension is { } extension) result.SetTravel(extension, binding.Frames);
                 // Do not interpolate from elapsed time. A reversed or restored
                 // source pose has the same geometry at the same frame index.
                 if (binding.Frames < 2 || leaves.Length == 0) throw new InvalidDataException("Empty segmented door.");
@@ -110,6 +169,12 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 Walls++;
                 var bounds = ClassicSceneryPlacement.Bounds(result);
                 _seams[tile] = binding.Joint;
+                if (binding.Joint is not null)
+                {
+                    result.SetMeta("joint_material", binding.Joint);
+                    var core = WallBody(binding.Model, mount, result.Transform);
+                    _cores[tile] = _cores.TryGetValue(tile, out var previous) ? previous.Merge(core) : core;
+                }
                 _walls[tile] = _walls.TryGetValue(tile, out var other) ? other.Merge(bounds) : bounds;
             }
             result.SetMeta("physical_item_anchor", true);
@@ -268,6 +333,16 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         }
     }
 
+    internal float Cover(Node3D parent, Dictionary<int, float> overhead, ClassicSurfaceDetail detail, IEnumerable<int>? drops)
+    {
+        if (overhead.Count == 0) return 0;
+        var floor = overhead.Keys.ToHashSet();
+        if (drops is not null) floor.ExceptWith(drops);
+        foreach (var (tile, bound) in _walls)
+            if (_seams[tile] == "masonry_course") detail.AddMasonry(tile, bound, floor);
+        return ClassicStoneCeiling.Build(parent, overhead, _walls.Values, Copy);
+    }
+
     internal void BindStation(ClassicPlayerBody body, string model) => body.AttachStation(Copy(model));
 
     // A blocked seam between two visible pieces can have one transparent
@@ -277,30 +352,32 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
     {
         var joins = new Node3D { Name = "SourceMasonryJoints" };
         parent.AddChild(joins);
-        foreach (var (tile, a) in _walls)
+        foreach (var (tile, shell) in _walls)
             foreach (var stride in new[] { 1, ClassicHexGrid.Width })
                 for (var distance = 1; distance <= 2; distance++)
                 {
                     var next = tile + distance * stride;
                     if (stride == 1 && next / ClassicHexGrid.Width != tile / ClassicHexGrid.Width) break;
-                    if (!_walls.TryGetValue(next, out var b))
+                    if (!_walls.TryGetValue(next, out var otherShell))
                     {
                         if (!wallBlocks.Contains(next)) break;
                         continue;
                     }
                     if (_seams[tile] is not { } joint || _seams[next] != joint) break;
+                    var a = _cores[tile];
+                    var b = _cores[next];
                     var alongX = stride == 1;
                     var gap = alongX ? b.Position.X - a.End.X : b.Position.Z - a.End.Z;
-                    var low = alongX ? Math.Max(a.Position.Z, b.Position.Z) : Math.Max(a.Position.X, b.Position.X);
-                    var high = alongX ? Math.Min(a.End.Z, b.End.Z) : Math.Min(a.End.X, b.End.X);
-                    if (gap <= .002f || gap > 1.4f || high - low < .09f) break;
+                    var low = alongX ? Math.Max(shell.Position.Z, otherShell.Position.Z) : Math.Max(shell.Position.X, otherShell.Position.X);
+                    var high = alongX ? Math.Min(shell.End.Z, otherShell.End.Z) : Math.Min(shell.End.X, otherShell.End.X);
+                    if (gap <= .0005f || high - low < .07f) break;
                     var middle = (low + high) * .5f;
                     var cover = Copy(joint);
                     cover.Position = alongX ? new(a.End.X + gap / 2, 0, middle) : new(middle, 0, a.End.Z + gap / 2);
                     cover.RotationDegrees = new(0, alongX ? 0 : 90, 0);
                     // The sleeve is slightly recessed so its skins never
                     // occupy the exact same plane as the dressed ends.
-                    cover.Scale = new(gap + .077f, .998f, Math.Clamp((high - low) / .62f, .62f, .947f));
+                    cover.Scale = new(gap + .098f, .998f, Math.Clamp((high - low) / .62f, .62f, .947f));
                     foreach (var piece in cover.FindChildren("*", "MeshInstance3D", true, false).Prepend(cover).OfType<MeshInstance3D>())
                         piece.Layers = ClassicWorldPreview.ModelLayer;
                     cover.SetMeta("from_tile", tile);

@@ -8,7 +8,8 @@ internal static class ClassicHexBlockout
 {
     private static readonly Vector2I[] CornerOffsets = [new(2, 0), new(1, 1), new(-1, 1), new(-2, 0), new(-1, -1), new(1, -1)];
 
-    internal static MeshInstance3D Build(IReadOnlyDictionary<int, float> walls, Color stone, ClassicWallShape? shape = null, Material? material = null)
+    internal static MeshInstance3D Build(IReadOnlyDictionary<int, float> walls, Color stone, ClassicWallShape? shape = null, Material? material = null,
+        MeshInstance3D? canopy = null)
     {
         var points = new Dictionary<Vector2I, float>();
         var edgeCounts = new Dictionary<(Vector2I, Vector2I), int>();
@@ -95,6 +96,7 @@ internal static class ClassicHexBlockout
             }
         }
         var triangles = new List<int>();
+        var rim = new List<(Vector3 A, Vector3 B)>();
         void Triangle(int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
         foreach (var tile in walls.Keys)
         {
@@ -108,6 +110,7 @@ internal static class ClassicHexBlockout
             {
                 if (edgeCounts[Edge(Corner(tile, index), Corner(tile, (index + 1) % 6))] != 1) continue;
                 var a = corners[index]; var b = corners[(index + 1) % 6];
+                if (canopy is not null) rim.Add((vertices[a + levels - 1], vertices[b + levels - 1]));
                 for (var level = 0; level < levels - 1; level++)
                 { Triangle(a + level, b + level + 1, a + level + 1); Triangle(a + level, b + level, b + level + 1); }
             }
@@ -128,10 +131,58 @@ internal static class ClassicHexBlockout
         if (triangles.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         material ??= new StandardMaterial3D { AlbedoColor = stone, Roughness = 0.96f, CullMode = BaseMaterial3D.CullModeEnum.Back };
         var result = new MeshInstance3D { Name = "SourceJoinedWallBlockout", Mesh = mesh, MaterialOverride = material };
+        if (canopy is not null && rim.Count > 0)
+            result.AddChild(Seal(rim, canopy.GetAabb().End.Y, material));
         result.SetMeta("source_wall_hexes", walls.Count);
         result.SetMeta("boundary_edges", edgeCounts.Count(row => row.Value == 1));
         result.SetMeta("presentation", shape is null ? "joined-source-hex-shell" : "molded-source-boundary-with-world-material");
         return result;
+    }
+
+    // The overhead shell follows the original silhouettes. At eye height
+    // carry each exposed rim edge through the actual highest canopy vertex.
+    // The lower edge shares the final smoothed, displaced wall coordinates.
+    internal static MeshInstance3D Seal(IReadOnlyList<(Vector3 A, Vector3 B)> rim, float canopyTop, Material stone)
+    {
+        if (!float.IsFinite(canopyTop) || rim.Count == 0) throw new InvalidDataException("Missing cave canopy or rim.");
+        var vertices = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var indices = new List<int>();
+        var lookup = new Dictionary<Vector3, int>();
+        int Column(Vector3 point)
+        {
+            if (lookup.TryGetValue(point, out var index)) return index;
+            index = vertices.Count;
+            lookup.Add(point, index);
+            vertices.Add(point);
+            vertices.Add(new Vector3(point.X, Math.Max(point.Y + .025f, canopyTop + .1f), point.Z));
+            normals.Add(Vector3.Zero); normals.Add(Vector3.Zero);
+            return index;
+        }
+        foreach (var edge in rim)
+        {
+            var a = Column(edge.A); var b = Column(edge.B);
+            if (a == b) throw new InvalidDataException("Degenerate cave wall boundary.");
+            var normal = Vector3.Up.Cross(edge.B - edge.A);
+            normals[a] += normal; normals[a + 1] += normal;
+            normals[b] += normal; normals[b + 1] += normal;
+            indices.Add(a); indices.Add(b + 1); indices.Add(a + 1);
+            indices.Add(a); indices.Add(b); indices.Add(b + 1);
+        }
+        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return new MeshInstance3D
+        {
+            Name = "RockCeilingJoint",
+            Mesh = mesh,
+            MaterialOverride = stone,
+            Layers = ClassicWorldPreview.CaveCeilingLayer,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
     }
 
     // The inward-facing canopy follows the existing cave occupancy and rock
@@ -164,7 +215,7 @@ internal static class ClassicHexBlockout
             var roughness = rock.GetNoise2D(point.X, point.Z);
             return clearance - 0.16f + (height - clearance + 0.8f) * rise + roughness * (0.16f + 0.54f * rise);
         }
-        var roof = HorizontalSurface(tiles.Concat(walls.Keys).Distinct(), material, Elevation);
+        var roof = HorizontalSurface(tiles.Concat(walls.Keys).Concat(walls.Keys.SelectMany(ClassicHexGrid.Neighbors)).Distinct(), material, Elevation);
         roof.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         roof.SetMeta("source_cave_walls", walls.Count);
         return roof;

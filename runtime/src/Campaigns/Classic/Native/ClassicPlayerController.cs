@@ -98,12 +98,18 @@ internal sealed partial class ClassicPlayerController : Node3D
         world.Caption.Visible = false;
         world.GetNode<ClassicPresentationControls>("ClassicPresentationControls").EnterGameplay();
         world.ApplyCampaignInitialization(player);
+        world.PresentResidents(player, _art);
         BindScenery(world);
         player.Combat.BindActionArt(() => _animation.IdlePath, fid => _art.Critter(fid, 0).Path);
         player.Combat.ActionChanged += CombatActionChanged;
         ReportSceneryFailures();
-        _animation.Tick(player, 0); Publish(); Focus();
         _trackedView = trackedView;
+        // The map browser fits non-entry floors to their entire bounds.
+        // Reset its orbit before the player's first frame on any elevation.
+        if (!trackedView) EnterHex();
+        _animation.Tick(player, 0);
+        Publish();
+        Focus();
         if (firstPerson || trackedView)
         {
             _position.Visible = false;
@@ -131,18 +137,59 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     private void ReportSceneryFailures()
     {
+        foreach (var contact in Player.ActorMotion.ObstacleContacts)
+        {
+            var reason = $"actor={contact.Serial} from={contact.Tile} target={contact.Destination} obstacle={contact.ObstacleSerial}";
+            if (_reportedSceneryFailures.Add(reason)) GD.Print("OPENNV_CLASSIC_WALK_COLLISION " + reason);
+        }
         foreach (var failure in Player.Actors.Failures.Concat(Player.Animations.Failures).Concat(Player.ActorMotion.Failures))
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Source scenery event: " + failure);
     }
 
+    private void EnterHex()
+    {
+        _world.Camera.CullMask = ClassicWorldPreview.SharedLayer |
+            (_world.ShowModels ? ClassicWorldPreview.ModelLayer : ClassicWorldPreview.SpriteLayer);
+        _world.Camera.EnterTactical(_world.Policy);
+    }
+
     private void Focus()
     {
-        _world.Camera.StopShot();
         _world.Camera.SubjectHeight = 1.875f;
-        _world.Camera.Focus = _world.Relief.Foot(Fo1HexMath.Center(Player.Tile)) + Vector3.Up * 2.25f;
+        if (!_trackedView) _world.Camera.FocusHex(PlayerPosition);
     }
+    private void OpenElevator(ClassicElevator lift)
+    {
+        var layer = new CanvasLayer { Layer = 8, ProcessMode = ProcessModeEnum.Always };
+        AddChild(layer);
+        var panel = new ClassicElevatorScreen();
+        layer.AddChild(panel);
+        try
+        {
+            panel.Configure(_art, lift, selection =>
+            {
+                var target = Player.Spatial.Select(selection);
+                if (target is not null) ExitRequested?.Invoke(target);
+            });
+            panel.TreeExiting += layer.QueueFree;
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or FileNotFoundException or NotSupportedException)
+        {
+            layer.QueueFree();
+            Player.Spatial.Select(null);
+            Hud.Message(error.Message);
+            _world.ReportPresentationFailure(error.Message);
+        }
+    }
+
     private void Arrived()
     {
+        if (Player.Spatial.Elevator is { } lift)
+        {
+            _pendingLoot = null;
+            OpenElevator(lift);
+            return;
+        }
         if (_pendingLoot is { } host) { _pendingLoot = null; Loot(host); return; }
         if (_menuRequested) { _menuRequested = false; MenuRequested?.Invoke(); return; }
         try
@@ -212,6 +259,12 @@ internal sealed partial class ClassicPlayerController : Node3D
                 if (!PublishMessages()) Hud.Message(Player.Doors.Pose(door).Direction switch { 1 => "Opening door.", -1 => "Closing door.", _ => "The door did not move." });
                 return;
             }
+            if (target.Serial is { } scenery && Player.Animations.Interactive(scenery))
+            {
+                Player.Animations.Interact(scenery);
+                PublishMessages();
+                return;
+            }
             if (target.ItemId is { } id)
             {
                 var item = Player.Inventory.GroundItems.Single(row => row.Id == id);
@@ -262,7 +315,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         Player.Animations.Advance(delta);
         Player.Combat.AdvanceAction(delta);
         ReportSceneryFailures();
-        foreach (var failure in Player.CampaignEvents.Failures)
+        foreach (var failure in Player.CampaignEvents.Failures.Concat(Player.Spatial.Failures))
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Campaign source event: " + failure);
         PublishMessages();
         _animation.Tick(Player, delta); Publish();
@@ -283,7 +336,9 @@ internal sealed partial class ClassicPlayerController : Node3D
     {
         var messages = Player.Doors.TakeMessages();
         foreach (var message in messages) Hud.Message(message);
-        return messages.Length != 0;
+        var floats = Player.Doors.TakeFloatingMessages();
+        foreach (var effect in floats) Hud.FloatingMessage(effect);
+        return messages.Length != 0 || floats.Length != 0;
     }
 
     private void Publish()
@@ -298,6 +353,7 @@ internal sealed partial class ClassicPlayerController : Node3D
             _world.Camera.FollowPlayer(PlayerPosition);
             return;
         }
+        if (!_trackedView) _world.Camera.TrackHex(PlayerPosition);
         _selection.Position = fromFloor + Vector3.Up * 0.04f;
         var neighbor = Fo1HexMath.TileInDirection(Player.Tile, Player.Rotation);
         var facing = neighbor < 0 ? Vector3.Forward : Fo1HexMath.Center(neighbor) - start;
@@ -333,7 +389,7 @@ internal sealed partial class ClassicPlayerController : Node3D
                 return;
             }
             var tile = PointerTile(origin, direction);
-            var picked = ClassicWorldPicking.Item(_world, Player, origin, direction);
+            var picked = ClassicWorldPicking.Item(_world, Player, origin, direction, examine);
             if (picked is null && !_world.ShowModels)
             {
                 var ground = Player.Inventory.GroundItems.FirstOrDefault(row => row.Location.Tile == tile);
@@ -341,7 +397,7 @@ internal sealed partial class ClassicPlayerController : Node3D
                 else
                 {
                     var host = Player.Level.Objects.TopLevelObjects.FirstOrDefault(row => row.Tile == tile && row.Elevation == Player.Elevation &&
-                        (ClassicInventory.IsLootHost(row) || Player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row)) && (row.Flags & 1) == 0 && !Player.Inventory.Taken(Player.MapPath, row.Serial));
+                        (ClassicInventory.IsLootHost(row) || Player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row) || Player.Animations.Interactive(row.Serial, examine)) && (row.Flags & 1) == 0 && !Player.Inventory.Taken(Player.MapPath, row.Serial));
                     if (host is not null) picked = new(Serial: host.Serial);
                 }
             }
@@ -349,6 +405,11 @@ internal sealed partial class ClassicPlayerController : Node3D
             {
                 try { Player.Doors.Examine(door); PublishMessages(); }
                 catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { Hud.Message(error.Message); }
+            }
+            else if (examine && picked?.Serial is { } scenery && Player.Animations.Interactive(scenery, true))
+            {
+                Player.Animations.Interact(scenery, true);
+                PublishMessages();
             }
             else if (picked is not null) Interact(picked);
             else if (tile >= 0) { _pendingLoot = null; Player.RequestMove(tile); }
@@ -396,10 +457,8 @@ internal sealed partial class ClassicPlayerController : Node3D
                 {
                     _position.Visible = true;
                     _selection.Visible = true;
-                    _world.Camera.CullMask = ClassicWorldPreview.SharedLayer |
-                        (_world.ShowModels ? ClassicWorldPreview.ModelLayer : ClassicWorldPreview.SpriteLayer);
+                    EnterHex();
                     Focus();
-                    _world.Camera.EnterTactical(_world.Policy);
                     Hud.Message("Click a hex to walk. V returns to first person.");
                 }
                 else
