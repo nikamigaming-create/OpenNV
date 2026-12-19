@@ -27,6 +27,21 @@ internal sealed partial class FalloutReferenceWorld
     // Every unsettled ledger blocks a complete save. Only exact retained
     // finite native voices may wait for Finished; an absent or looping owner
     // remains a visible continuation refusal without stopping later gameplay.
+    internal IEnumerable<FalloutAnimationSoundHistoryDiagnostic> PendingAudioDiagnostics() =>
+        _instances.Values.Where(item => !item.AnimationSoundsCaptureReady)
+            .Select(item => item.AnimationSoundEvents)
+            .Concat(_dynamicMines.Values.Where(mine => !mine.AnimationSoundEvents.CanCapture)
+                .Select(mine => mine.AnimationSoundEvents))
+            .Select(events =>
+            {
+                var state = events.ObserveCaptureDiagnostic(false);
+                return state with
+                {
+                    Unsettled = state.Unsettled.Select(voice => voice with
+                    { Error = voice.Error ?? events.PlaybackBlocker(voice.Generation) }).ToArray()
+                };
+            });
+
     internal string? AnimationSoundSaveBlocker => !HasPendingAnimationSoundCapture ? null :
         PendingAnimationSoundFiniteVoiceWait() is { Count: > 0 } ? "source-finite-audio" : "animation-sound-continuation";
 

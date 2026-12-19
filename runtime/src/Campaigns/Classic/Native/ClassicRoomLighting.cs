@@ -9,7 +9,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// as the visible ceiling. Never change source object lights or combat queries.
 /// </summary>
 internal sealed class ClassicRoomLighting(
-    bool[] covered, Godot.Environment environment, DirectionalLight3D sky, DirectionalLight3D bounce,
+    bool[] covered, Godot.Environment environment, DirectionalLight3D sky, DirectionalLight3D? bounce,
     ReflectionProbe? probe, float ambient, bool masonry)
 {
     private float _last = -1;
@@ -46,12 +46,22 @@ internal sealed class ClassicRoomLighting(
         if (Math.Abs(fraction - _last) < .002f) return;
         _last = fraction;
         float Blend(float outside, float inside) => Mathf.Lerp(outside, inside, fraction);
-        environment.AmbientLightEnergy = ambient * _script * Blend(masonry ? .57f : .83f, .38f);
-        environment.TonemapExposure = Blend(masonry ? 1.86f : 2.16f, 1.63f);
+        if (bounce is null)
+        {
+            // The sun remains outside. Real geometry casts moving shadows
+            // into openings while the viewer adapts to the shaded space.
+            environment.AmbientLightEnergy = ambient * _script * Blend(1, .57f);
+            environment.TonemapExposure = Blend(1.14f, 1.59f);
+            environment.VolumetricFogDensity = Blend(.004f, .0025f);
+            sky.LightEnergy = _script * 1.52f;
+            return;
+        }
+        environment.AmbientLightEnergy = ambient * _script * Blend(masonry ? .57f : .83f, .52f);
+        environment.TonemapExposure = Blend(masonry ? 1.86f : 2.16f, 1.86f);
         environment.VolumetricFogDensity = Blend(.017f, .005f);
         environment.GlowIntensity = Blend(.38f, .28f);
         sky.LightEnergy = _script * Blend(masonry ? .29f : .71f, .18f);
-        bounce.LightEnergy = _script * Blend(masonry ? .16f : .29f, .085f);
+        bounce.LightEnergy = _script * Blend(masonry ? .16f : .29f, .147f);
         if (probe is not null) probe.Intensity = Blend(.83f, .58f);
     }
 }

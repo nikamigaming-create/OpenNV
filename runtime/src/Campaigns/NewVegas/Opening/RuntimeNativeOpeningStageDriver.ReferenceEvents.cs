@@ -224,7 +224,8 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     internal FalloutNpcAppearance PlayerAppearance => FalloutNpcAppearanceResolver.Resolve(_pluginStack, _raceSexContract.Player,
         equippedArmor: _inventory.Equipped.Select(_pluginStack.RuntimeFormKey).Where(key => _pluginStack.GetEffective(key).Signature == "ARMO").ToArray(),
-        appearanceState: PlayerActorState, formLists: _scripts.References!.FormLists);
+        appearanceState: _scripts.Session.PlayerToddler ? FalloutPlayerAge.Toddler(_pluginStack, PlayerActorState) : PlayerActorState,
+        formLists: _scripts.References!.FormLists);
 
     internal int TakeMessageButton(FalloutFormKey caller) => _scripts.MessageResults.Take(caller);
     internal bool IsTalking(FalloutFormKey actor) => _speech?.IsTalking(actor) ??

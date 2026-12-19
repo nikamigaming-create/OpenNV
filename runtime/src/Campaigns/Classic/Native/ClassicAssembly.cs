@@ -62,6 +62,9 @@ internal static class ClassicAssembly
         uniform float glow;
         uniform float grain;
         uniform bool fixed_stone;
+        uniform bool cloth;
+        uniform bool aged_paper;
+        uniform bool joinery;
         uniform bool reveal_player = false;
         uniform vec3 camera_world;
         uniform vec3 player_world;
@@ -110,16 +113,35 @@ internal static class ClassicAssembly
             float grain_value = variation(p*46.0);
             float oxidation = smoothstep(.51,.88, .6*mottling + .31*grain_value + .45*stone.r);
             vec3 base = paint.rgb * clamp(0.58 + 1.37*stone + grain_value*.32, vec3(.38), vec3(1.62));
+            if (joinery) {
+                // The boards and their contents share a mesh but not a grain.
+                base = paint.rgb * clamp(.53 + 1.51*stone + grain_value*.23,vec3(.53), vec3(1.43));
+            }
+            vec3 fibres = vec3(0.);
+            if (cloth || aged_paper) {
+                // Fade the fine weave once it becomes smaller than a pixel.
+                vec3 thread = point * (cloth ? 242. : 85.);
+                vec3 coverage = 1. - smoothstep(vec3(.16), vec3(.49), fwidth(thread));
+                vec3 warp = sin(thread*6.283185)*coverage;
+                fibres = warp*(1.-w);
+                float lint = variation(point*vec3(126.,98.,115.));
+                float shade = .68 + .34*mottling + .32*lint + grain_value*.19;
+                base = paint.rgb * (shade + dot(fibres,vec3(.057)));
+                if (cloth) {
+                    RIM = .14;
+                    RIM_TINT = .63;
+                }
+            }
             if (fixed_stone) {
                 float soil = 1.0-smoothstep(0.0,.58,world.y + (mottling-.5)*.43);
                 float damp = variation(p*vec3(3.1,.67,3.1))*.69 + variation(p*8.3)*.31;
                 float wear = smoothstep(.48,.78,damp + soil*.38);
                 vec3 stained = mix(vec3(.36,.28,.24), vec3(.37,.45,.29),smoothstep(.51,.74,mottling));
-                base *= mix(vec3(.98), stained, wear) * (.69+stone.r*.95+grain_value*.24);
-                base *= .89 + .24*hash(floor(vec3(world.x*1.1547,world.y*2.06,world.z)));
+                base *= mix(vec3(.98), stained, wear*.83) * (.73+stone.r*.87+grain_value*.22);
+                base *= .91 + .18*variation(world*vec3(1.15,2.06,1.));
                 // Broken mineral seams follow the material, not the camera.
                 float veins = abs(variation(p*7.2 + .21*grain_value)-.54);
-                float fissure = 1.0-smoothstep(.002,.014+fwidth(veins)*.55,veins);
+                float fissure = (1.-smoothstep(.002,.017,veins)) * (1.-smoothstep(.01,.1,fwidth(veins)));
                 base *= 1.0 - fissure * smoothstep(.41,.76,mottling) * .38;
             }
             vec3 oxide = mix(vec3(.125,.045,.018), base * vec3(.66,.42,.24),.59);
@@ -129,24 +151,35 @@ internal static class ClassicAssembly
             ROUGHNESS = clamp(rough + .24*(grain_value-.45) + oxidation*.23,.25,1.0);
             METALLIC = metal * (1.0-.92*oxidation);
             SPECULAR = mix(.28,.53,metal);
+            if (cloth || aged_paper) {
+                SPECULAR = cloth ? .16 : .23;
+                ROUGHNESS = .86 + .13*grain_value;
+                AO = .93 + .07*mottling;
+            }
             EMISSION = paint.rgb * glow;
             // Keep the grain in the moving part's own coordinates.
             vec2 x = texture(normal_texture,p.zy).xy * 2.0 - 1.0;
             vec2 y = texture(normal_texture,p.xz).xy * 2.0 - 1.0;
             vec2 z = texture(normal_texture,p.xy).xy * 2.0 - 1.0;
             vec3 ridges = w.x * vec3(0.0,x.y,x.x) + w.y*vec3(y.x,0.0,y.y) + w.z*vec3(z,0.0);
+            if (cloth || aged_paper) ridges = fibres*.27;
             vec3 mapped = normalize(n + ridges*(.58-.48*metal));
             NORMAL = normalize(mat3(VIEW_MATRIX) * (fixed_stone ? mapped : object_normals * mapped));
         }
         """ };
 
-    internal static void Dress(Node3D instance, StandardMaterial3D source, Dictionary<(ulong, ulong), ShaderMaterial> cache)
+    internal static void Dress(Node3D instance, StandardMaterial3D substrate, Dictionary<(ulong, ulong), ShaderMaterial> cache,
+        StandardMaterial3D? hardware = null, StandardMaterial3D? wood = null)
     {
         foreach (var part in instance.FindChildren("*", "MeshInstance3D", true, false).Prepend(instance).OfType<MeshInstance3D>())
             for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
             {
                 var color = part.GetActiveMaterial(i) as StandardMaterial3D ??
                     throw new InvalidDataException("Architecture mesh needs a physical material.");
+                var timber = color.ResourceName is "Weathered wood" or "Varnished oak" or "Pine end grain" or "Dry edge" or "Oiled timber";
+                var cloth = color.ResourceName is "Frayed tweed" or "Worn teal wool" or "Mattress ticking" or "Coarse canvas";
+                var paper = color.ResourceName is "Yellowed paper";
+                var source = (timber ? wood : color.Metallic >= .32f ? hardware : null) ?? substrate;
                 var key = (color.GetInstanceId(), source.GetInstanceId());
                 if (!cache.TryGetValue(key, out var finish))
                 {
@@ -166,8 +199,11 @@ internal static class ClassicAssembly
                     finish.SetShaderParameter("texture_map", source.AlbedoTexture);
                     finish.SetShaderParameter("normal_texture", source.NormalTexture);
                     finish.SetShaderParameter("grain", source.Uv1Scale.X);
-                    finish.SetShaderParameter("fixed_stone", color.Metallic < .10f && emission == 0 &&
-                        color.ResourceName is not ("Weathered wood" or "Rubber" or "Wire glass") &&
+                    finish.SetShaderParameter("cloth", cloth);
+                    finish.SetShaderParameter("aged_paper", paper);
+                    finish.SetShaderParameter("joinery", timber);
+                    finish.SetShaderParameter("fixed_stone", !cloth && !paper && !timber && color.Metallic < .10f && emission == 0 &&
+                        color.ResourceName is not ("Rubber" or "Wire glass") &&
                         !source.ResourceName.EndsWith("/vmetal01.dds", StringComparison.OrdinalIgnoreCase));
                     cache.Add(key, finish);
                 }

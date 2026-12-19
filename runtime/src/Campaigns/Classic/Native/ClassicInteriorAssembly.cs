@@ -12,17 +12,29 @@ internal sealed partial class ClassicInteriorAssembly : Node3D
 
     internal void SetTravel(IReadOnlyList<float> travel, int frames)
     {
-        if (frames < 2 || travel.Count != frames || travel[0] != 0 || travel[^1] != 1 ||
+        if (_travel is not null || frames < 2 || travel.Count != frames || travel[0] != 0 || travel[^1] != 1 ||
             travel.Any(value => !float.IsFinite(value)) ||
             travel.Zip(travel.Skip(1)).Any(pair => pair.First >= pair.Second))
             throw new InvalidDataException("Travel must have one increasing position per source pose, from closed to open.");
         _travel = travel;
     }
+
+    // Oscillating scenery returns to the neutral pose across the last-to-first
+    // source frame. Door travel keeps its separate monotonicity contract.
+    internal void SetCycle(IReadOnlyList<float> poses, int frames)
+    {
+        if (_travel is not null || frames < 3 || poses.Count != frames || poses[0] != 0 || poses[^1] == 0 ||
+            poses.Any(value => !float.IsFinite(value) || Math.Abs(value) > 1) ||
+            poses.Zip(poses.Skip(1)).Any(pair => pair.First == pair.Second))
+            throw new InvalidDataException("A cycle needs finite, distinct positions per successive source frame.");
+        _travel = poses;
+    }
+
     internal bool HasMotion => _parts.Count > 0 || _sheet is not null;
 
     internal void AddPart(Node3D part, ClassicMovingPart motion)
     {
-        if (!float.IsFinite(motion.X + motion.Y + motion.Z + motion.Pitch + motion.Yaw +
+        if (!float.IsFinite(motion.X + motion.Y + motion.Z + motion.Pitch + motion.Yaw + motion.Roll +
             motion.HingeX + motion.HingeY + motion.HingeZ))
             throw new InvalidDataException("Assembly articulation is non-finite.");
         _parts.Add((part, part.Transform, motion));
@@ -37,7 +49,7 @@ internal sealed partial class ClassicInteriorAssembly : Node3D
         foreach (var (part, rest, motion) in _parts)
         {
             var pivot = new Vector3(motion.HingeX, motion.HingeY, motion.HingeZ);
-            var turn = Basis.FromEuler(new Vector3(motion.Pitch, motion.Yaw, 0) * (extension * Mathf.Pi / 180));
+            var turn = Basis.FromEuler(new Vector3(motion.Pitch, motion.Yaw, motion.Roll) * (extension * Mathf.Pi / 180));
             var travel = new Vector3(motion.X, motion.Y, motion.Z) * extension;
             part.Transform = new Transform3D(turn, pivot - turn * pivot + travel) * rest;
         }

@@ -64,10 +64,13 @@ internal static class FalloutAnimationSound
     }
 
     internal static FalloutAnimationSoundSelection Select(FalloutSoundRecord source,
-        IReadOnlyList<string> variants, FalloutSoundRandomState random, bool ownsLoopStop = false, bool stereoOutput = false)
+        IReadOnlyList<string> variants, FalloutSoundRandomState random, bool ownsLoopStop = false, bool stereoOutput = false,
+        bool supportsRadiusLoop = false)
     {
         var supported = SupportedFlags | (ownsLoopStop ? FalloutSoundFlags.Loop | FalloutSoundFlags.EnvelopeFast |
             FalloutSoundFlags.EnvelopeSlow : 0) | (stereoOutput ? FalloutSoundFlags.Lfe360 : 0);
+        if (supportsRadiusLoop && ownsLoopStop && source.IsLooping && !source.IsTwoDimensional)
+            supported |= FalloutSoundFlags.Radius2D;
         var unsupported = source.Flags & ~supported;
         if (unsupported != 0)
             throw FalloutSoundPlaybackContract.Unsupported(source, $"KF sound flags 0x{(ushort)unsupported:x4}, including any loop stop/envelope owner");

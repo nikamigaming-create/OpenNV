@@ -96,8 +96,15 @@ internal static class RuntimeNativePlacedLightBuilder
         var attachment = match is not null && match.GetMeta("opennv_nif_source_node", false).AsBool()
             ? match : sourceRoot;
         var subtree = new[] { attachment }.Concat(attachment.FindChildren("*", "", true, false).OfType<Node3D>());
-        if (subtree.Any(node => node.HasMeta("opennv_nif_unreferenced_point_light")))
-            throw new NotSupportedException("LIGH model requires its embedded NiPointLight reuse/controller owner.");
-        return attachment;
+        var points = subtree.Where(node => node.GetMeta("opennv_nif_unreferenced_point_light", false).AsBool()).ToArray();
+        if (points.Length == 0) return attachment;
+        // BuildPointLight has checked the effect lists and controller. Reuse the
+        // authored local transform (including a moving ancestor), leaving the
+        // winning LIGH record in charge of the single visible light's color/range.
+        if (points.Length != 1 || !points[0].GetMeta("opennv_nif_ambient_switch", false).AsBool() ||
+            points[0].GetMeta("opennv_nif_ambient_dimmer", -1.0f).AsSingle() != 1 ||
+            !points[0].HasMeta("opennv_nif_point_attenuation") || !points[0].Transform.IsFinite())
+            throw new NotSupportedException("LIGH model has ambiguous or unsupported embedded NiPointLight state.");
+        return points[0];
     }
 }

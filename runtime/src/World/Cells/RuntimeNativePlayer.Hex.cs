@@ -1,105 +1,249 @@
 using Godot;
-using OpenNV.Runtime.Campaigns.Classic.Native;
-using OpenNV.Runtime.Campaigns.Fallout1;
 
 namespace OpenNV.Runtime.World.Cells;
 
+internal enum TacticalAction { Inventory, Stats, Data, Use, Vats, Eye, Center, Grid }
+
 internal partial class RuntimeNativePlayer
 {
-    internal bool HexPresentation { get; init; }
+    internal bool HexPresentation { get; set; }
+    internal Func<NativeHexSurvey?>? ReadHexSurvey { get; init; }
+    internal Func<IEnumerable<CharacterBody3D>>? HexActors { get; init; }
+    internal NativeHexBoard? HexBoard { get; private set; }
+    internal float HexDistance => _hexDistance;
+    internal Vector3 HexFocus => GlobalPosition + _hexPan;
     private Camera3D? _hexCamera;
-    private readonly MeshInstance3D[] _hexRings = new MeshInstance3D[7];
+    private AudioListener3D? _hexListener;
+    private NativeHexSurvey? _survey;
+    private CancellationTokenSource? _surveyCancellation;
+    private Task<NativeHexFloor>? _surveyTask;
     private Vector3? _hexTarget;
-    private float _hexDistance = 7;
+    private float _hexDistance = 8;
+    private float _hexYaw;
+    private float _hexPitch = .95f;
+    private Vector3 _hexPan;
     private bool _hexSuspended;
     private float _hexBestDistance;
     private float _hexStalled;
-    internal bool HexViewActive => HexPresentation && !_hexSuspended && _xr is null && _movementEnabled &&
-        SourceControls.PointOfView && _sourceCamera is null && _furniturePhase == 0 && !_modalInput &&
-        !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose && !_aiming && IsDefeated?.Invoke() != true;
+    private bool _hexGrid = true;
+    private bool? _hexCutaway;
+    private bool _hexCutPublished;
+    private Vector2? _hexClick, _hexPointer;
+    private bool _hexPointerVisible;
+    private bool _hexOrbit, _hexDrag;
+    private float CutHeight => (_hexCutaway ?? _survey?.Exterior == false) ? HexFocus.Y + 2.1f : float.MaxValue;
 
-    // A world-aligned one-metre lattice. These are input targets only. The live
-    // capsule, slope, streaming and step owners decide where the player arrives.
-    private static Vector3 HexOffset(int side) =>
-        Vector3.Forward.Rotated(Vector3.Up, side * Mathf.Tau / 6) * Fo1HexMath.FlatToFlatMeters;
+    // A selected view is independent of gameplay's permission to change POV.
+    // Authored cameras, menus and seats own the screen when active.
+    internal bool HexViewActive => HexPresentation && !_hexSuspended && _xr is null && _movementEnabled &&
+        _sourceCamera is null && _furniturePhase == 0 && !_modalInput &&
+        !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose && !_aiming && IsDefeated?.Invoke() != true;
 
     private float HorizontalDistance(Vector3 target) =>
         new Vector2(target.X - GlobalPosition.X, target.Z - GlobalPosition.Z).Length();
 
-    private Vector2? _hexClick;
-    private bool _hexPointerVisible;
-
-    // A click selects one of the visible neighbours. Aiming or suspending the
-    // overhead view returns the pointer and trigger to the ordinary eye.
-    private bool HexPointerInput(InputEvent input)
+    private void RetireSurvey()
     {
-        if (!HexViewActive || input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse ||
-            _weaponTriggerHeld || _hexCamera?.Current != true)
-            return false;
-        if (mouse.Pressed && _hexTarget is null) _hexClick = mouse.Position;
-        return true;
+        _surveyCancellation?.Cancel();
+        _surveyCancellation?.Dispose();
+        _surveyCancellation = null;
+        _surveyTask = null;
+        _survey = null;
+        HexBoard?.Dispose();
+        HexBoard = null;
+        _hexTarget = null;
+        _hexClick = null;
     }
 
-    private Vector3? PickHexNeighbour(Vector2 pointer)
+    private void UpdateSurvey()
     {
-        if (_hexCamera?.Current != true) return null;
-        var origin = _hexCamera.ProjectRayOrigin(pointer);
-        var direction = _hexCamera.ProjectRayNormal(pointer);
-        using var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * (_hexDistance + 4), CollisionMask);
-        query.Exclude = SelfQueryBodies;
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (!hit.TryGetValue("position", out var point) || hit["normal"].AsVector3().Y < Mathf.Cos(FloorMaxAngle))
-            return null;
-        for (var i = 1; i < _hexRings.Length; i++)
+        var survey = ReadHexSurvey?.Invoke();
+        if (!ReferenceEquals(survey, _survey))
         {
-            var ring = _hexRings[i];
-            if (!ring.Visible) continue;
-            var local = ring.ToLocal(point.AsVector3());
-            // Flat-top regular hexagon, including the sloping outside edges.
-            var z = Math.Abs(local.Z);
-            if (Math.Abs(local.Y) <= 0.08f && z <= Fo1HexMath.FlatToFlatMeters * 0.5f &&
-                Math.Abs(local.X) * Mathf.Sqrt(3) + z <= Fo1HexMath.FlatToFlatMeters)
-                return GlobalPosition + HexOffset(i - 1);
+            RetireSurvey();
+            if (survey is null) return;
+            _survey = survey;
+            _surveyCancellation = new();
+            var cancellation = _surveyCancellation.Token;
+            var minUp = Mathf.Cos(FloorMaxAngle);
+            // Only source geometry is touched off the main thread. The result
+            // is published only while the same set of cells is still resident.
+            _surveyTask = Task.Run(() =>
+            {
+                var floor = new NativeHexFloor();
+                survey.Navigation.AddHexSurfaces(floor, survey.Cells, survey.Unit, minUp, cancellation);
+                return floor;
+            }, cancellation);
         }
-        return null;
+        if (_surveyTask is not { IsCompleted: true } ready) return;
+        _surveyTask = null;
+        if (ready.Exception is { } error)
+        {
+            GD.PushError($"OPENNV_HEX_SURVEY_FAILED {error.GetBaseException().Message}");
+            return;
+        }
+        if (!ready.IsCanceled) SetHexFloor(ready.Result);
+    }
+
+    internal void SetHexFloor(NativeHexFloor floor)
+    {
+        HexBoard?.Dispose();
+        HexBoard = new(this, floor);
+        GD.Print($"OPENNV_HEX_FLOOR tiles={floor.Count} columns={floor.Columns} cells={_survey?.Cells.Count} exterior={_survey?.Exterior}");
+    }
+
+    private void ResetHexFocus()
+    {
+        _hexPan = Vector3.Zero;
+        _hexYaw = (IsInsideTree() ? GlobalBasis : Basis).Orthonormalized().GetEuler().Y;
+    }
+
+    internal bool HexGridVisible => _hexGrid;
+    internal bool ToddlerView => _playerPolicy?.Invoke().PlayerToddler == true;
+    internal bool HexCanInspect => CanUsePipBoyButton;
+    internal bool HexCanActivate => _activationEnabled;
+    internal bool HexCanTarget => SourceControls.Fighting && _vatsVitals is not null;
+
+    internal void TacticalCommand(TacticalAction action)
+    {
+        if (!HexViewActive) return;
+        switch (action)
+        {
+            case TacticalAction.Center: ResetHexFocus(); break;
+            case TacticalAction.Grid: _hexGrid = !_hexGrid; break;
+            case TacticalAction.Stats when HexCanInspect:
+                OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Stats);
+                break;
+            case TacticalAction.Inventory when HexCanInspect:
+                OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Items);
+                break;
+            case TacticalAction.Data when HexCanInspect:
+                OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Data);
+                break;
+            case TacticalAction.Vats when HexCanTarget: OpenVats(); break;
+            case TacticalAction.Use when HexCanActivate:
+                var accepted = TryActivateLiveObject();
+                if (!accepted) RejectActivation();
+                GD.Print($"OPENNV_NATIVE_PLAYER_ACTION action=activate accepted={accepted} source=console");
+                break;
+            case TacticalAction.Eye: ToggleTacticalMode(); break;
+        }
+    }
+
+    private void ToggleTacticalMode()
+    {
+        var active = HexViewActive;
+        HexPresentation = true;
+        _hexSuspended = active;
+        _thirdPersonMode = false;
+        PublishThirdPersonCamera();
+        UpdateHexView();
+    }
+
+    private bool HexPointerInput(InputEvent input)
+    {
+        // F6 selects the desktop presentation, including during a forced
+        // first-person quest. F still follows the source POV permission.
+        if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F6 } &&
+            !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose && !_aiming && IsDefeated?.Invoke() != true)
+        {
+            ToggleTacticalMode();
+            return true;
+        }
+        if (!HexViewActive || _weaponTriggerHeld || _hexCamera?.Current != true) return false;
+        if (input is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            switch (key.PhysicalKeycode)
+            {
+                case Key.Home: ResetHexFocus(); return true;
+                case Key.G: _hexGrid = !_hexGrid; return true;
+                case Key.R when key.CtrlPressed: _hexCutaway = CutHeight == float.MaxValue; return true;
+            }
+        }
+        if (input is InputEventMouseMotion motion)
+        {
+            _hexPointer = motion.Position;
+            if (_hexOrbit)
+            {
+                _hexYaw -= motion.Relative.X * .006f;
+                _hexPitch = Math.Clamp(_hexPitch + motion.Relative.Y * .006f, .35f, 1.48f);
+            }
+            else if (_hexDrag)
+            {
+                var height = Math.Max(1, GetViewport().GetVisibleRect().Size.Y);
+                var scale = 2 * _hexDistance * Mathf.Tan(Mathf.DegToRad(_hexCamera.Fov) * .5f) / height;
+                _hexPan -= new Basis(Vector3.Up, _hexYaw) * new Vector3(motion.Relative.X, 0,
+                    motion.Relative.Y / Mathf.Sin(_hexPitch)) * scale;
+            }
+            return true;
+        }
+        if (input is not InputEventMouseButton mouse) return false;
+        _hexPointer = mouse.Position;
+        switch (mouse.ButtonIndex)
+        {
+            case MouseButton.Left:
+                if (mouse.Pressed && !_hexDrag && !_hexOrbit) _hexClick = mouse.Position;
+                return true;
+            case MouseButton.Middle: _hexDrag = mouse.Pressed; return true;
+            case MouseButton.Right: _hexOrbit = mouse.Pressed; return true;
+            case MouseButton.WheelUp or MouseButton.WheelDown:
+                if (mouse.Pressed)
+                    _hexDistance = Math.Clamp(_hexDistance * (mouse.ButtonIndex == MouseButton.WheelDown ? 1.16f : 1f / 1.16f), 2.5f, 30f);
+                return true;
+            default: return false;
+        }
     }
 
     private Vector3 HexDirection(Vector3 input, bool allowed, float delta)
     {
         var click = _hexClick;
         _hexClick = null;
-        if (!allowed || !HexViewActive || !IsOnFloor())
+        if (click is not null) _hexPointer = null;
+        if (!allowed || !HexViewActive)
         {
+            if (_hexTarget.HasValue || HexBoard?.Remaining > 0) HexBoard?.Cancel();
             _hexTarget = null;
             return allowed ? input : Vector3.Zero;
         }
+        UpdateSurvey();
+        if (_hexCamera?.Current != true || HexBoard is null || !IsOnFloor()) return Vector3.Zero;
         if (_hexTarget is { } previous)
         {
             var remaining = HorizontalDistance(previous);
-            if (remaining < _hexBestDistance - 0.001f)
+            if (remaining < _hexBestDistance - .001f)
             {
                 _hexBestDistance = remaining;
                 _hexStalled = 0;
             }
             else _hexStalled += delta;
-            if (remaining <= 0.01f || remaining > 1.1f || _hexStalled > 0.25f || !CollisionResident)
-                _hexTarget = null;
-        }
-        if (_hexTarget is null)
-        {
-            if (input != Vector3.Zero)
+            if (_hexStalled > .30f || !CollisionResident)
             {
-                var sector = Mathf.RoundToInt(Mathf.Atan2(-input.X, -input.Z) * 6 / Mathf.Tau);
-                _hexTarget = GlobalPosition + HexOffset(sector);
+                HexBoard.Stalled();
+                _hexStalled = 0;
             }
-            else if (click is { } pointer) _hexTarget = PickHexNeighbour(pointer);
-            _hexBestDistance = Fo1HexMath.FlatToFlatMeters;
-            _hexStalled = 0;
         }
-        if (_hexTarget is not { } target) return Vector3.Zero;
+        var next = HexBoard.Tick(_hexCamera, HexFocus, _hexDistance, CutHeight, _hexGrid,
+            _hexOrbit || _hexDrag ? null : _hexPointer, click, input);
+        if (next != _hexTarget)
+        {
+            _hexStalled = 0;
+            _hexBestDistance = float.MaxValue;
+        }
+        _hexTarget = next;
+        if (next is not { } target) return Vector3.Zero;
         var direction = target - GlobalPosition;
         direction.Y = 0;
+        if (direction.LengthSquared() < .00001f) return Vector3.Zero;
+        if (SourceControls.Looking)
+            Rotation = new(0, Mathf.Atan2(-direction.X, -direction.Z), 0);
         return direction.Normalized();
+    }
+
+    private void ClearHexCutaway()
+    {
+        if (!_hexCutPublished) return;
+        RenderingServer.GlobalShaderParameterSet("opennv_tactical_cut", Vector4.Zero);
+        _hexCutPublished = false;
     }
 
     internal void UpdateHexView()
@@ -107,7 +251,9 @@ internal partial class RuntimeNativePlayer
         if (!HexViewActive)
         {
             _hexTarget = null;
-            _hexClick = null;
+            _hexClick = _hexPointer = null;
+            _hexDrag = _hexOrbit = false;
+            ClearHexCutaway();
             if (_hexPointerVisible && !_modalInput && !VatsMenuActive && _movementEnabled && _sourceCamera is null)
             {
                 if (DisplayServer.GetName() != "headless") Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -115,8 +261,9 @@ internal partial class RuntimeNativePlayer
             }
             if (_hexCamera is not null)
             {
+                if (_hexListener?.IsCurrent() == true) _hexListener.ClearCurrent();
                 if (_hexCamera.Current) _camera.MakeCurrent();
-                foreach (var ring in _hexRings) ring.Visible = false;
+                HexBoard?.Hide();
             }
             return;
         }
@@ -127,61 +274,25 @@ internal partial class RuntimeNativePlayer
         {
             _hexCamera = new Camera3D
             {
-                Name = "HexCamera",
-                Fov = 52,
-                Far = _camera.Far,
-                Near = _camera.Near,
-                CullMask = _selfCameraSourceMask
+                Name = "HexCamera", TopLevel = true, Fov = 46,
+                Far = _camera.Far, Near = _camera.Near, CullMask = _selfCameraSourceMask
             };
             AddChild(_hexCamera);
-            var mesh = ClassicHexBlockout.HexRing(0.98f, 0.94f);
-            var material = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.55f, 1, 0.68f, 0.62f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled
-            };
-            for (var i = 0; i < _hexRings.Length; i++)
-            {
-                var ring = new MeshInstance3D
-                {
-                    Mesh = mesh,
-                    MaterialOverride = material,
-                    TopLevel = true,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-                };
-                AddChild(ring);
-                _hexRings[i] = ring;
-            }
+            _hexListener = new AudioListener3D { Name = "HexPlayerListener" };
+            _camera.AddChild(_hexListener);
+            ResetHexFocus();
         }
-        // Keep gameplay aiming, sound and interaction range at the normal eye.
-        var pivot = GlobalPosition + Vector3.Up * PhysicalCenterHeight;
-        var basis = GlobalBasis.Orthonormalized() * new Basis(Vector3.Right, -0.92f);
-        var distance = _hexDistance;
-        using var query = PhysicsRayQueryParameters3D.Create(pivot, pivot + basis.Z * distance, CollisionMask);
-        query.Exclude = SelfQueryBodies;
-        var space = GetWorld3D().DirectSpaceState;
-        using var hit = space.IntersectRay(query);
-        if (hit.TryGetValue("position", out var point))
-            distance = Math.Max(0, pivot.DistanceTo(point.AsVector3()) - 0.15f);
-        _hexCamera.GlobalTransform = new(basis, pivot + basis.Z * distance);
+        var pivot = HexFocus + Vector3.Up * .38f;
+        var basis = new Basis(Vector3.Up, _hexYaw) * new Basis(Vector3.Right, -_hexPitch);
+        var eye = pivot + basis.Z * _hexDistance;
+        _hexCamera.GlobalTransform = new(basis, eye);
         if (_camera.Current) _hexCamera.MakeCurrent();
-        var center = _hexTarget ?? GlobalPosition;
-        for (var i = 0; i < _hexRings.Length; i++)
+        if (_hexCamera.Current && !_hexListener!.IsCurrent()) _hexListener.MakeCurrent();
+        if (_hexCamera.Current && CutHeight < float.MaxValue)
         {
-            var ring = _hexRings[i];
-            var position = center + (i == 0 ? Vector3.Zero : HexOffset(i - 1));
-            query.From = position + Vector3.Up * PhysicalStepHeight;
-            query.To = position - Vector3.Up * (PhysicalStepHeight + FloorSnapLength);
-            using var floor = space.IntersectRay(query);
-            ring.Visible = floor.TryGetValue("position", out var surface) &&
-                floor["normal"].AsVector3().Y >= Mathf.Cos(FloorMaxAngle);
-            if (ring.Visible)
-            {
-                var normal = floor["normal"].AsVector3();
-                ring.GlobalTransform = new(new Basis(new Quaternion(Vector3.Up, normal)), surface.AsVector3() + normal * 0.018f);
-            }
+            RenderingServer.GlobalShaderParameterSet("opennv_tactical_cut", new Vector4(eye.X, eye.Y, eye.Z, CutHeight));
+            _hexCutPublished = true;
         }
+        else ClearHexCutaway();
     }
 }

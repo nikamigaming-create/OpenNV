@@ -53,12 +53,15 @@ internal static class ClassicWallSpanAudit
     {
         var blocks = level.Objects.TopLevelObjects.Where(row => row.Elevation == elevation &&
             row.Prototype.ObjectType == 3 && (row.Flags & 0x11) == 0).Select(row => row.Tile).ToHashSet();
+        var windows = new Dictionary<int, (int Other, float Reach)>();
         var meshes = new Dictionary<ulong, Vector3[]>();
         var segments = new Dictionary<int, (Section Body, string Kind, string Model)>();
         foreach (var piece in world.GetChildren().OfType<ClassicInteriorAssembly>().Where(node => node.HasMeta("joint_material")))
         {
             var tile = piece.GetMeta("source_tile").AsInt32();
             var kind = piece.GetMeta("joint_material").AsString();
+            if (piece.HasMeta("aperture_neighbor"))
+                windows.Add(tile, (piece.GetMeta("aperture_neighbor").AsInt32(), piece.GetMeta("aperture_extent").AsSingle()));
             var name = piece.GetMeta("authored_model").AsString();
             if (!segments.TryGetValue(tile, out var found))
                 segments.Add(tile, found = (new Section(), kind, name));
@@ -106,6 +109,13 @@ internal static class ClassicWallSpanAudit
                             cover.End[across] > Math.Max(a.Position[across], b.Position[across]) &&
                             cover.Position[across] < Math.Min(a.End[across], b.End[across]))
                             gap = Math.Max(cover.Position[along] - a.End[along], b.Position[along] - cover.End[along]);
+                        // Only two reciprocal window panels may have a gap
+                        // between their sill and lintel. The opening must be
+                        // the designed width. A solid infill would fail too.
+                        if (Heights[i] is > .97f and < 2.04f &&
+                            windows.TryGetValue(tile, out var one) && one.Other == next &&
+                            windows.TryGetValue(next, out var two) && two.Other == tile)
+                            gap = Math.Abs(gap - one.Reach - two.Reach);
                         if (gap > .002f) gaps[pair] = Math.Max(gaps.GetValueOrDefault(pair), gap);
                     }
                     break;

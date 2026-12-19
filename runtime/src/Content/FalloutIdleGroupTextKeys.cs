@@ -27,7 +27,7 @@ internal sealed class FalloutIdleGroupTextKeys
         var group = separator < 0 ? sequenceName : sequenceName[..separator];
         var specialIdle = group.All(value => value <= 127) && group.Equals("SpecialIdle", StringComparison.OrdinalIgnoreCase);
         byte blend = 0, blendIn = 0, blendOut = 0;
-        var metadata = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var metadata = new Dictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var synchronization = false;
         var expected = 0;
         var kinds = new List<IReadOnlyList<FalloutIdleGroupKeyKind>>(keys.Count);
@@ -48,9 +48,13 @@ internal sealed class FalloutIdleGroupTextKeys
                 if (field.Equals("Blend", StringComparison.OrdinalIgnoreCase) ||
                     field.Equals("BlendIn", StringComparison.OrdinalIgnoreCase) || field.Equals("BlendOut", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!metadata.Add(field) || !byte.TryParse(text.AsSpan(colon + 1).Trim(),
-                        System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var count))
-                        throw new NotSupportedException("Idle blend metadata requires one finite byte declaration per field.");
+                    // Some owned clips repeat the same declaration on separate keys.
+                    // Preserve both key indices for playback and reject ambiguous values.
+                    if (!byte.TryParse(text.AsSpan(colon + 1).Trim(), System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out var count) ||
+                        metadata.TryGetValue(field, out var prior) && prior != count)
+                        throw new NotSupportedException("Idle blend metadata needs a consistent byte value per field.");
+                    metadata[field] = count;
                     if (field.Equals("Blend", StringComparison.OrdinalIgnoreCase)) blend = count;
                     else if (field.Equals("BlendIn", StringComparison.OrdinalIgnoreCase)) blendIn = count;
                     else blendOut = count;

@@ -9,7 +9,6 @@ internal static class ClassicArtExtrusion
     internal static Node3D Build(Fallout1NativeFrmFrame frame, Vector3 anchor,
         ClassicBlockoutPolicy policy, Material edgeMaterial, Material faceMaterial, Fallout1NativeFrmFrame? alignmentFrame = null)
     {
-        bool Solid(int x, int y) => x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && frame.PaletteIndexes[y * frame.Width + x] != 0;
         var alignment = alignmentFrame ?? frame;
         var bottom = new List<(int X, int Y)>();
         for (var x = 0; x < alignment.Width; x++)
@@ -38,6 +37,46 @@ internal static class ClassicArtExtrusion
         var along = (Point(1, fit.Intercept + fit.Slope) - Point(0, fit.Intercept)).Normalized();
         var normal = along.Cross(Vector3.Up).Normalized();
         var extrusion = normal * (policy.VaultWallThickness / 2);
+        return Shell(frame, anchor, normal, extrusion, Point, edgeMaterial, faceMaterial);
+    }
+
+    // Wall lettering and cast insignia occupy a different projection from
+    // a door. Remove the painted shear, centre the opaque cutout and leave
+    // mounting height, thickness and rotation to the wall assembly.
+    internal static MeshInstance3D Plaque(Fallout1NativeFrmFrame frame, Texture2D original, float slope)
+    {
+        if (frame.FramesPerDirection != 1 || frame.Width == 0 || frame.Height == 0 ||
+            frame.PaletteIndexes.Length != frame.Width * frame.Height || slope is not (-.25f or .75f or 0f))
+            throw new InvalidDataException("Invalid relief projection.");
+        var min = float.PositiveInfinity;
+        var max = float.NegativeInfinity;
+        for (var i = 0; i < frame.PaletteIndexes.Length; i++)
+        {
+            if (frame.PaletteIndexes[i] == 0) continue;
+            var height = (i % frame.Width) * slope - i / frame.Width;
+            min = Math.Min(min, height);
+            max = Math.Max(max, height);
+        }
+        if (!float.IsFinite(min)) throw new InvalidDataException("Wall plate has no opaque source area.");
+        Vector3 Point(float x, float y) => new((x + .5f) / frame.Width - .5f,
+            (x * slope - y - (max + min) * .5f) / (max - min + 1 + Math.Abs(slope)), .5f);
+        var brass = new StandardMaterial3D
+        {
+            AlbedoColor = new Color("6b4a2a"), Metallic = .64f, Roughness = .44f
+        };
+        var enamel = new StandardMaterial3D
+        {
+            AlbedoTexture = original, AlbedoColor = new Color(1.34f, 1.33f, 1.31f),
+            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
+            TextureRepeat = false, AlphaScissorThreshold = .5f, Metallic = .16f, Roughness = .52f
+        };
+        return Shell(frame, Vector3.Zero, Vector3.Back, Vector3.Back * .5f, Point, brass, enamel);
+    }
+
+    private static MeshInstance3D Shell(Fallout1NativeFrmFrame frame, Vector3 anchor, Vector3 normal,
+        Vector3 extrusion, Func<float, float, Vector3> Point, Material edgeMaterial, Material faceMaterial)
+    {
+        bool Solid(int x, int y) => x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && frame.PaletteIndexes[y * frame.Width + x] != 0;
         var mesh = new ArrayMesh();
         void Surface(List<Vector3> vertices, List<Vector3> normals, List<Vector2> uv, List<int> indices, Material material)
         {
@@ -70,7 +109,7 @@ internal static class ClassicArtExtrusion
                 {
                     if (Solid(neighbors[side].X, neighbors[side].Y)) continue;
                     var a = Point(corners[side].X, corners[side].Y); var b = Point(corners[(side + 1) % 4].X, corners[(side + 1) % 4].Y);
-                    var outward = (Point(neighbors[side].X, neighbors[side].Y) - Point(x, y)).Normalized();
+                    var outward = (Point(neighbors[side].X, neighbors[side].Y) - Point(x, y)).Slide((b - a).Normalized()).Normalized();
                     Quad(a - extrusion, b - extrusion, b + extrusion, a + extrusion, outward, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero);
                 }
             }

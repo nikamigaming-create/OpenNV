@@ -18,6 +18,7 @@ internal sealed partial class NativeOwnedSubtitles : Control
     private long _uiRevision = -1;
     private FalloutSpeechSubtitle? _displayed;
     private NativeViewportLayout? _viewportLayout;
+    internal Func<bool>? TacticalVisible { get; set; }
     internal string? Error { get; private set; }
     internal object State => new
     {
@@ -103,6 +104,10 @@ internal sealed partial class NativeOwnedSubtitles : Control
         if (Error is not null) return;
         try
         {
+            var screen = GetViewportRect().Size;
+            Position = TacticalVisible?.Invoke() == true
+                ? Vector2.Up * MathF.Round(Math.Min(screen.X / NativeTacticalConsole.PanelWidth, screen.Y / 855) * 109)
+                : Vector2.Zero;
             var next = _speech();
             Visible = _shown() && Admitted(next);
             if (Admitted(next)) BindSource();

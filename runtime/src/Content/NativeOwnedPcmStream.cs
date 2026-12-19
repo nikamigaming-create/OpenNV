@@ -10,12 +10,22 @@ internal sealed class NativeOwnedPcmStream : IDisposable
     {
         private readonly object _gate = new();
         internal readonly List<FalloutPcmPlayback> Playbacks = [];
+        private bool _audible = true;
+        internal void SetAudible(bool audible)
+        {
+            lock (_gate)
+            {
+                _audible = audible;
+                foreach (var playback in Playbacks) playback.SetAudible(audible);
+            }
+        }
         internal FalloutPcmPlayback Allocate()
         {
             lock (_gate)
             {
                 var playback = new FalloutPcmPlayback(samples, channels, rate, outputRate, loop, saved);
                 playback.SetSuspended(suspended);
+                playback.SetAudible(_audible);
                 saved = null; Playbacks.Add(playback); return playback;
             }
         }
@@ -81,6 +91,7 @@ internal sealed class NativeOwnedPcmStream : IDisposable
 
     public void Dispose() => Stream.Dispose();
     internal void SetSuspended(bool suspended) => _source.SetSuspended(suspended);
+    internal void SetAudible(bool audible) => _source.SetAudible(audible);
 
     internal FalloutPcmPlaybackSnapshot Capture()
     {

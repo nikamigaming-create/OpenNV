@@ -100,6 +100,7 @@ public partial class RuntimeCoordinator
             paused = GetTree().Paused,
             playerPresentation = _nativePlayer.PresentationState,
             gameplayHud = _nativeGameplayHud?.State,
+            tacticalHud = _nativeTacticalConsole?.Snapshot,
             vats = _nativePlayer.VatsState,
             vatsMenu = _nativePlayer.VatsMenuObservation
         };
@@ -273,6 +274,7 @@ public partial class RuntimeCoordinator
             playerInventory = _nativeInventory.Items,
             ingestibles = _nativeOpeningStageDriver?.IngestibleState,
             gameplayHud = _nativeGameplayHud?.State,
+            tacticalHud = _nativeTacticalConsole?.Snapshot,
             hudMessages = _nativeHudMessages?.State,
             subtitles = _nativeSubtitles?.State,
             pipBoy = _nativePipBoy?.State,
@@ -1580,7 +1582,12 @@ public partial class RuntimeCoordinator
             initialCell) : null;
         var transform = startupPlacement is not null ? NativePlayerPlacementTransform(startupPlacement) :
             start is not null ? ReferenceTransform(start.Reference) : Transform3D.Identity;
-        _nativePlayer = new RuntimeNativePlayer { HexPresentation = _options.GetValueOrDefault("presentation") == "hex-tactical" };
+        _nativePlayer = new RuntimeNativePlayer
+        {
+            HexPresentation = _options.GetValueOrDefault("presentation") == "hex-tactical",
+            ReadHexSurvey = ReadHexSurvey,
+            HexActors = HexActors
+        };
         _nativePlayer.CreateFurnitureBody = () => RuntimeNativeNpc.Create(
             (_nativeOpeningStageDriver ?? throw new InvalidOperationException("Player appearance owner is absent.")).PlayerAppearance
                 with

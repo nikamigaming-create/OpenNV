@@ -436,9 +436,10 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
 
     internal static RuntimeNativeNpc Create(FalloutNpcAppearance appearance, RuntimeLiveContentSource source,
         float unitsToMetres,
-        Func<FalloutNpcAppearance, FalloutNpcAppearancePart, FalloutNifFile, FalloutNifGeometry, Material?>? materialOwner = null)
+        Func<FalloutNpcAppearance, FalloutNpcAppearancePart, FalloutNifFile, FalloutNifGeometry, Material?>? materialOwner = null, bool toddler = false)
     {
         var prepared = FalloutNpcPreparedGeometry.Read(appearance, source);
+        if (toddler) prepared = FalloutToddlerFace.Fit(prepared);
         using var assembly = new Assembly(prepared, source, unitsToMetres, materialOwner);
         while (!assembly.Advance()) { }
         return assembly.Take();

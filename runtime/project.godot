@@ -36,6 +36,11 @@ limits/global_shader_variables/buffer_size=1048576
 
 [shader_globals]
 
+opennv_tactical_cut={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 opennv_exterior_ambient={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

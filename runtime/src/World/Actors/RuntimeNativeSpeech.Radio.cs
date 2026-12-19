@@ -79,7 +79,15 @@ internal partial class RuntimeNativeSpeech
     private void UpdateRadioListener(Voice voice)
     {
         var station = voice.Radio!.Station!;
-        var audible = PhysicalRadioListeners(station.Base).Count != 0 || _references!.PipBoyRadio.CurrentStation == station.Reference;
+        var nearby = PhysicalRadioListeners(station.Base);
+        bool tuned = _references!.PipBoyRadio.CurrentStation == station.Reference;
+        var audible = nearby.Count != 0 || tuned;
+        if (voice.RadioAudible != audible)
+        {
+            voice.RadioAudible = audible;
+            voice.Pcm?.SetAudible(audible);
+            GD.Print($"OPENNV_RADIO_RECEIVERS station={station.Reference} tuned={tuned} physical={string.Join(',', nearby)} audible={audible}");
+        }
         // The transmitter clock continues without a receiver. Actual resident
         // ACTI radios and the player receiver determine whether it is audible.
         // Spatial attenuation and receiver toggle state remain explicit lanes.

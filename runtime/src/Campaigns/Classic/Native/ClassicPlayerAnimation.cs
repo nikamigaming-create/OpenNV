@@ -21,25 +21,29 @@ internal sealed class ClassicPlayerAnimation
     internal Fallout1NativeFrmFrame Frame => _actionFrame ?? (_moving ? _walk : _idle)[Rotation][FrameIndex];
     internal double Phase => (FrameIndex + _seconds * Frame.StoredFps) / Frame.FramesPerDirection;
 
-    internal ClassicPlayerAnimation(Func<string, byte[]> read, bool female, string campaign = "fallout-1", ClassicInventory? inventory = null)
+    internal static (string Prefix, int Weapon, int Index) SourceArt(Func<string, byte[]> read, bool female, string campaign, ClassicInventory? inventory)
     {
-        _read = read;
+        var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst")).Replace("\r", "", StringComparison.Ordinal).Split('\n');
         var prefix = campaign switch
         {
             "fallout-1" => female ? "hfjmps" : "hmjmps",
             "fallout-2" => female ? "hfprim" : "hmwarr",
             _ => throw new InvalidDataException("Unknown classic character animation campaign."),
         };
-        if (inventory?.Worn?.Definition.Armor is { } armor)
-        {
-            var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst")).Replace("\r", "", StringComparison.Ordinal).Split('\n');
-            var index = female ? armor.FemaleArt : armor.MaleArt;
-            if (index < 0 || index >= entries.Length) throw new NotSupportedException("Armor has no source art for this character.");
-            prefix = entries[index].Split(',')[0].Trim();
-        }
-        const string weapons = "adefghijklm";
+        var index = inventory?.Worn?.Definition.Armor is { } armor
+            ? female ? armor.FemaleArt : armor.MaleArt
+            : Array.FindIndex(entries, s => s.Split(',')[0].Trim().Equals(prefix, StringComparison.OrdinalIgnoreCase));
+        if (index < 0 || index >= entries.Length) throw new NotSupportedException("Character has no source art in the installed list.");
         var weapon = inventory?.Held?.Definition.Weapon?.Animation ?? 0;
-        if (weapon < 0 || weapon >= weapons.Length) throw new NotSupportedException("Held weapon has an unsupported source animation code.");
+        if (weapon is < 0 or > 10) throw new NotSupportedException("Held weapon has an unsupported source animation code.");
+        return (entries[index].Split(',')[0].Trim(), weapon, index);
+    }
+
+    internal ClassicPlayerAnimation(Func<string, byte[]> read, bool female, string campaign = "fallout-1", ClassicInventory? inventory = null)
+    {
+        _read = read;
+        var (prefix, weapon, _) = SourceArt(read, female, campaign, inventory);
+        const string weapons = "adefghijklm";
         IdlePath = $"art/critters/{prefix}{weapons[weapon]}a.frm"; WalkPath = $"art/critters/{prefix}{weapons[weapon]}b.frm";
         Fallout1NativeFrmFrame[][] Load(string path)
         {

@@ -61,6 +61,28 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidOperationException("Unowned embedded point-light reuse was silently replaced.");
             }
             catch (NotSupportedException error) when (error.Message.Contains("embedded NiPointLight", StringComparison.Ordinal)) { }
+            embedded.Position = new(0.25f, -0.1f, 0.2f);
+            embedded.SetMeta("opennv_nif_ambient_switch", true);
+            embedded.SetMeta("opennv_nif_ambient_dimmer", 1f);
+            embedded.SetMeta("opennv_nif_point_attenuation", Vector3.Right);
+            var anchor = RuntimeNativePlacedLightBuilder.ModelAttachment(model);
+            if (anchor != embedded)
+                throw new InvalidOperationException("Embedded point light lost its source transform.");
+            var lamp = RuntimeNativePlacedLightBuilder.Build(reference, source, Transform3D.Identity,
+                1f / 64, 1, 0, false, sourceModel: model);
+            anchor.AddChild(lamp);
+            if (lamp.Transform != Transform3D.Identity || lamp.GetParent() != embedded ||
+                lamp.OmniRange != 3.125f || lamp.LightEnergy != 1.5f)
+                throw new InvalidOperationException("Embedded light did not retain the LIGH radius, intensity and local offset.");
+            var other = new Node3D();
+            other.SetMeta("opennv_nif_unreferenced_point_light", true);
+            attach.AddChild(other);
+            try
+            {
+                _ = RuntimeNativePlacedLightBuilder.ModelAttachment(model);
+                throw new InvalidOperationException("Ambiguous embedded lamps silently selected one candidate.");
+            }
+            catch (NotSupportedException error) when (error.Message.Contains("embedded NiPointLight", StringComparison.Ordinal)) { }
         }
         finally { model.Free(); }
         try
@@ -71,6 +93,6 @@ public partial class NativeNifInstanceAudit
             throw new InvalidOperationException("A modeled LIGH was accepted without its source model owner.");
         }
         catch (NotSupportedException error) when (error.Message.Contains("actual source model owner", StringComparison.Ordinal)) { }
-        GD.Print("OPENNV_LIGHT_MODEL_BINDING_PASS sourceAttachment=true firstMatch=true fallback=true dynamicClassification=true embeddedUnknownRefused=true pixels=unverified");
+        GD.Print("OPENNV_LIGHT_MODEL_BINDING_PASS sourceAttachment=true firstMatch=true fallback=true dynamicClassification=true embeddedUnknownRefused=true embeddedReused=true pixels=unverified");
     }
 }

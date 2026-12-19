@@ -10,6 +10,7 @@
   "CameraFieldOfView": 42.0,
   "FloorTexturePixels": 128,
   "RoofHeight": 3.5,
+  "RoofSoffit": 2.45,
   "WallCutawayRadius": 1.25,
   "SourceLightEnergy": 5.6,
   "FixtureLightHeight": 2.4,

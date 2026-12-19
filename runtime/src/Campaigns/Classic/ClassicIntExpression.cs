@@ -48,7 +48,17 @@ internal sealed record ClassicIntExpressionContext(
     IReadOnlyDictionary<int, int>? CritterStates = null,
     bool VoidCritterAddTrait = false,
     IReadOnlyDictionary<int, int>? PartyMembersByPid = null,
-    Action<int>? RequestElevator = null);
+    Action<int>? RequestElevator = null,
+    Func<int, int>? ObjectArt = null,
+    Func<int, string>? ObjectName = null,
+    IClassicIntEquipment? Equipment = null);
+
+internal interface IClassicIntEquipment
+{
+    int ReadSlot(int owner, int slot);
+    int ItemSubtype(int pid);
+    ClassicIntWorldObject? Find(int handle);
+}
 
 /// <summary>Dispatches nested source use in the caller's unpublished transaction.</summary>
 internal interface IClassicIntObjectUseDispatcher
@@ -60,6 +70,7 @@ internal interface IClassicIntObjectUseDispatcher
 internal interface IClassicIntMessageSource
 {
     int Handle(int list, int id);
+    string? TextForHandle(int handle) => null;
     ClassicIntMessageEffect Resolve(int handle, int? objectHandle, int? color);
 }
 

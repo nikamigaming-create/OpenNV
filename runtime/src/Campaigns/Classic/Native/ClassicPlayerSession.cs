@@ -258,6 +258,7 @@ internal sealed class ClassicPlayerSession
 
     internal bool RequestMove(int destination)
     {
+        if (Doors.Conversation is not null) return false;
         try { Combat.RequireExploration(); }
         catch (NotSupportedException error) { Status = error.Message; Changed?.Invoke(); return false; }
         var from = Moving && StepFraction > 0 ? NextTile : Tile;
@@ -329,6 +330,7 @@ internal sealed class ClassicPlayerSession
 
     internal void Save(string path)
     {
+        if (Doors.Conversation is not null) throw new InvalidOperationException("Finish this conversation before saving.");
         if (Spatial.Elevator is not null) throw new InvalidOperationException("Finish elevator selection before saving.");
         if (Moving) throw new InvalidOperationException("Finish the current walk before saving.");
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,

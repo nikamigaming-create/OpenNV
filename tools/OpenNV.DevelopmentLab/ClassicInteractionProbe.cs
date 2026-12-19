@@ -25,6 +25,7 @@ internal static class ClassicInteractionProbe
         try
         {
             if (maps is ["--controls"]) return CheckControls(catalog, choice, temporary);
+            if (maps is ["--talk", .. var selected]) return ClassicConversationProbe.Run(catalog, choice, temporary, selected);
             if (campaign == "fallout-1" && !all)
             {
                 var sourcePlayer = new ClassicPlayerSession(catalog, catalog.StartingMap, choice);

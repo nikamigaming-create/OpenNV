@@ -41,7 +41,22 @@ internal partial class RuntimeNativeNpc
         _blink = new(FalloutFaceBlinkSettings.Read(records), _aiRandom.NextUnitFloat);
     }
 
-    private void AdvanceFaceAnimation(double delta)
+    internal bool HasSpeechShapes => _faceTargets.ContainsKey("Aah") && _faceTargets.ContainsKey("Oh");
+    internal void AnimateSpeechEnvelope(Presentation.Speech.SpeechShape shape)
+    {
+        if (shape == default) { ClearSpeechFace(); return; }
+        void Set(string name, float value)
+        {
+            if (_faceTargets.ContainsKey(name)) _speechFaceWeights[name] = value;
+        }
+        Set("Aah", .45f * shape.Open);
+        Set("Oh", .36f * shape.Round);
+        Set("Ee", .27f * shape.Wide);
+        Set("FV", .48f * shape.Friction);
+        PublishFace();
+    }
+
+    internal void AdvanceFaceAnimation(double delta)
     {
         var lookDown = Skeleton.NamedMorphWeights.Where(value => value.Name == "LookDown")
             .Select(value => value.Weight).DefaultIfEmpty(0).Max();

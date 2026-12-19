@@ -149,7 +149,7 @@ internal sealed partial class ClassicPlayerController : Node3D
     private void EnterHex()
     {
         _world.Camera.CullMask = ClassicWorldPreview.SharedLayer |
-            (_world.ShowModels ? ClassicWorldPreview.ModelLayer : ClassicWorldPreview.SpriteLayer);
+            (_world.ShowModels ? ClassicWorldPreview.ModelView : ClassicWorldPreview.SpriteLayer);
         _world.Camera.EnterTactical(_world.Policy);
     }
 
@@ -253,6 +253,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         try
         {
             Player.Combat.RequireExploration();
+            if (target.Serial is { } actor && Player.Combat.IsLivingTarget(actor)) { Talk(actor); return; }
             if (target.Serial is { } door && ClassicDoorWorld.IsDoor(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == door)))
             {
                 Player.Doors.Use(door);
@@ -278,7 +279,8 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     private void Interact(ClassicWorldPick target)
     {
-        var tile = target.ItemId is { } id ? Player.Inventory.GroundItems.Single(row => row.Id == id).Location.Tile!.Value : Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial).Tile;
+        var tile = target.ItemId is { } id ? Player.Inventory.GroundItems.Single(row => row.Id == id).Location.Tile!.Value :
+            Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial));
         if (!Player.Moving && ClassicHexGrid.Distance(Player.Tile, tile) <= 1) { Loot(target); return; }
         var from = Player.Moving ? Player.NextTile : Player.Tile;
         var paths = ClassicHexGrid.Neighbors(tile).Append(tile).Where(Player.Walkable.Contains)
@@ -337,7 +339,16 @@ internal sealed partial class ClassicPlayerController : Node3D
         var messages = Player.Doors.TakeMessages();
         foreach (var message in messages) Hud.Message(message);
         var floats = Player.Doors.TakeFloatingMessages();
-        foreach (var effect in floats) Hud.FloatingMessage(effect);
+        foreach (var effect in floats)
+        {
+            Hud.FloatingMessage(effect);
+            if (effect.ObjectHandle is { } handle && effect.Text is { } text)
+            {
+                var line = effect.MessageList > 0 ? Player.Doors.Messages.Line(effect.MessageList, effect.MessageId)
+                    : new ClassicMessageLine(text, null);
+                Speak(handle, line with { Text = text }, $"{effect.MessageList}/{effect.MessageId}");
+            }
+        }
         return messages.Length != 0 || floats.Length != 0;
     }
 
@@ -378,7 +389,7 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     internal void Point(Vector3 origin, Vector3 direction, bool attack, bool examine = false)
     {
-        if (!origin.IsFinite() || !direction.IsFinite() || direction.IsZeroApprox()) return;
+        if (_talk is not null || !origin.IsFinite() || !direction.IsFinite() || direction.IsZeroApprox()) return;
         direction = direction.Normalized();
         try
         {
@@ -386,6 +397,11 @@ internal sealed partial class ClassicPlayerController : Node3D
             {
                 var actor = ClassicWorldPicking.Actor(_world, Player, origin, direction);
                 Hud.Message(actor?.Serial is { } serial ? Player.Combat.RequestPlayerAttack(serial) : "No unobstructed living source actor selected.");
+                return;
+            }
+            if (!examine && ClassicWorldPicking.Actor(_world, Player, origin, direction) is { } speaker)
+            {
+                Interact(speaker);
                 return;
             }
             var tile = PointerTile(origin, direction);
@@ -438,6 +454,7 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     internal bool Command(Key command)
     {
+        if (_talk is not null) return true;
         switch (command)
         {
             case Key.Space:

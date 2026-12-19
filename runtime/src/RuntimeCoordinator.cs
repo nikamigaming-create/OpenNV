@@ -97,6 +97,8 @@ public partial class RuntimeCoordinator : Node3D
             else if (_options.ContainsKey("parity-capture"))
                 throw new ArgumentException("--parity-capture requires --parity-channel.");
             var launch = RuntimeLaunchRequest.Create(_options);
+            if (!_options.ContainsKey("parity-channel") && !_options.ContainsKey("parity-capture"))
+                Presentation.Speech.RuntimeVoiceStudio.Start(this);
             if (_options.TryGetValue("data-root", out var dataRoot))
             {
                 _nativeInstallation = NativeGameInstallation.Detect(dataRoot);

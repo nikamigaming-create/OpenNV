@@ -14,7 +14,7 @@ internal sealed record ClassicBlockoutPolicy(string Schema, float PixelsPerMeter
     float FloorRelief = 0.12f, float AmbientOcclusionRadius = 1.25f,
     float CameraMaximumDistance = 320, float CameraFramePadding = 1.15f,
     float VaultWallThickness = 0.18f, float WallBaselineTolerancePixels = 1.5f,
-    float VaultWallHeight = 2.5f, float WallJoinTolerance = 0.025f, float CameraMinimumDistance = 1.25f);
+    float VaultWallHeight = 2.5f, float WallJoinTolerance = 0.025f, float CameraMinimumDistance = 1.25f, float RoofSoffit = 2.45f);
 
 /// <summary>
 /// Source MAP/PRO/FRM presentation for any owned Fallout 1 map/elevation.
@@ -26,6 +26,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private readonly Dictionary<string, int> _spriteGaps = new(StringComparer.OrdinalIgnoreCase);
     private ClassicOwnedWorldAssets? _assets;
     private bool _ownsAssets;
+    internal MeshInstance3D? Contours { get; private set; }
     private ClassicAuthoredScenery? _authored;
     private ClassicInteriorKit? _interior;
     private bool _ownsAuthored;
@@ -54,6 +55,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private readonly List<(Node3D Sprite, Node3D Model)> _analogs = [];
     internal bool ShowModels => _assets?.Prefer3D ?? true;
     internal const uint SharedLayer = 1, ModelLayer = 2, SpriteLayer = 4, CaveCeilingLayer = 8;
+    // No pick, collision, contact map, shadow or reflection may consume
+    // distant scenery or the clip-space outline as physical geometry.
+    internal const uint PresentationLayer = 32, ModelView = ModelLayer | PresentationLayer;
     internal uint EyeMask => Camera.CullMask | (ShowModels ? CaveCeilingLayer : 0u);
     private readonly List<(int Serial, Vector3 Position, string Art)> _actors = [];
     private int _actorIndex = -1;
@@ -101,7 +105,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     {
         if (_assets is null) return;
         _assets.Prefer3D = !_assets.Prefer3D;
-        Camera.CullMask = SharedLayer | (ShowModels ? ModelLayer : SpriteLayer);
+        Camera.CullMask = SharedLayer | (ShowModels ? ModelView : SpriteLayer);
         if (Camera.FirstPerson) Camera.CullMask = EyeMask;
         RepresentationChanged?.Invoke();
         GD.Print($"OPENNV_CLASSIC_REPRESENTATION map={MapName} models={ShowModels} pairs={_analogs.Count} remaining={SpriteFallbackObjects}");
@@ -313,9 +317,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 ? assets.Recipe.CaveWall : assets.Recipe.OutdoorStone);
             var surfaceDetail = new ClassicSurfaceDetail();
             result._roofs = new ClassicRoofPresentation(); result.AddChild(result._roofs);
-            result._roofs.Build(tiles, tileNames, art, policy.RoofHeight, policy.FloorTexturePixels);
-            if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);
             var covered = new bool[floorIds.Length];
+            result._roofs.Build(tiles, tileNames, art, policy, assets, covered);
+            if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);
             var corbels = new Dictionary<int, float>();
             var dressedFloors = new List<ShaderMaterial>();
             var drops = result._interior?.BuildRecesses(result, source,
@@ -335,7 +339,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 if (marker) result._unresolved.Add($"Floor art marker {floorPath} covers {indices.Length} square(s). Missing finished surface.");
                 var soilPath = "art/tiles/" + tileNames[substrate[indices[0]]];
                 var layered = groundPalette is null ? null : assets?.Ground(soilPath, groundPalette);
-                var overhead = floorProfiles[group.Key.Id];
+                // A carpet in a courtyard does not supply its own ceiling.
+                // Exterior roofs are owned by the upper half of the MAP tile.
+                var overhead = caveGround ? floorProfiles[group.Key.Id] : null;
                 if (group.Key.Lowered && assets is not null)
                 {
                     // Carry the dominant surrounding finish over this opening,
@@ -437,7 +443,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     }
                     if (result._interior?.Binding(placed.Prototype.ObjectType, path.Item1) is { } fitted)
                     {
-                        var part = result._interior.Build(fitted, decoded.Frame, path.Item2, anchor, placed.Tile);
+                        var part = result._interior.Build(fitted, decoded.Frame, path.Item2, anchor, placed.Tile, decoded.Texture);
                         part.Name = $"SourceFitting_{placed.Serial}";
                         if (placed.Prototype.ObjectType is 2 or 3 && placed.ScriptId == uint.MaxValue && !ClassicDoorWorld.IsDoor(placed))
                             part.SetMeta("static_ground_contact", true);
@@ -578,7 +584,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var grid = ClassicHexBlockout.Grid(result.Navigation.Walkable, result.Relief);
             grid.Visible = false;
             result.AddChild(grid);
-            var hasRooms = caveGround && covered.Contains(true);
+            var hasRooms = covered.Contains(true);
             var masonry = corbels.Count > 0;
             var desktopLighting = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" &&
                 !parent.GetViewport().UseXR && !(XRServer.PrimaryInterface?.IsInitialized() ?? false);
@@ -607,9 +613,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 SsrDepthTolerance = .12f,
                 SsaoEnabled = true,
                 SsaoRadius = policy.AmbientOcclusionRadius,
-                SsaoIntensity = 2.6f,
-                SsaoPower = 1.9f,
-                SsaoLightAffect = 0.67f,
+                SsaoIntensity = 2.32f,
+                SsaoPower = 1.66f,
+                SsaoLightAffect = 0.54f,
                 VolumetricFogEnabled = true,
                 VolumetricFogDensity = caveGround ? 0.017f : 0.004f,
                 VolumetricFogAlbedo = new Color(caveGround ? "758eab" : "d3b891"),
@@ -617,20 +623,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 VolumetricFogAmbientInject = 0.14f,
                 VolumetricFogAnisotropy = 0.45f,
             };
-            if (groundPalette is not null && !caveGround)
-            {
-                environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-                environment.Sky = new Sky
-                {
-                    SkyMaterial = new ProceduralSkyMaterial
-                    {
-                        SkyTopColor = new Color("526e7e"),
-                        SkyHorizonColor = new Color("e8c99c"),
-                        GroundHorizonColor = new Color("e8c99c"),
-                        GroundBottomColor = new Color("7b6251")
-                    }
-                };
-            }
+
             result.AddChild(new WorldEnvironment { Environment = environment });
             // A room-sized reflection supplements direct light. Include the
             // physical ceiling even in overhead view. Exclude actors, swinging
@@ -669,6 +662,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 ShadowBlur = 1.45f
             };
             result.AddChild(sun);
+            if (groundPalette is not null && !caveGround && stone is not null && DisplayServer.GetName() != "headless")
+                ClassicHorizon.AddTo(result, environment, sun, stone);
             // Broad, low grazing light represents diffuse bounce on the
             // sheltered side. No additional source object or gameplay light.
             if (caveGround)
@@ -688,6 +683,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     result._roomLighting = new ClassicRoomLighting(covered, environment, sun, bounce,
                         result._roomReflection, policy.AmbientEnergy, masonry);
             }
+            else if (hasRooms)
+                result._roomLighting = new ClassicRoomLighting(covered, environment, sun, null,
+                    null, policy.AmbientEnergy, false);
             result.Camera = new ClassicWorldCamera
             {
                 Name = "ClassicWorldCamera",
@@ -704,6 +702,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result.Camera.ToggleGrid += () => grid.Visible = !grid.Visible;
             result.Camera.ToggleRoofs += result._roofs.Toggle;
             result.AddChild(result.Camera);
+            if (assets is not null && DisplayServer.GetName() != "headless")
+                result.Contours = Presentation.Rendering.Illustration.AddTo(result.Camera, PresentationLayer);
             result.LevelBounds = levelBounds ?? floorBounds ?? new Aabb(Fo1HexMath.Center(map.EnteringTile), Vector3.Zero);
             if (elevation != map.EnteringElevation || !result.Navigation.FloorBacked.Contains(map.EnteringTile))
                 result.FrameLevel();
@@ -716,7 +716,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     (result.Unresolved.Count == 0 ? "" : $"\n{result.Unresolved.Count} unresolved presentation bindings"),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             }; ui.AddChild(result.Caption);
-            result.Camera.CullMask = SharedLayer | (result.ShowModels ? ModelLayer : SpriteLayer);
+            result.Camera.CullMask = SharedLayer | (result.ShowModels ? ModelView : SpriteLayer);
             var presentation = new ClassicPresentationControls(); result.AddChild(presentation); presentation.Configure(result);
             result.SetMeta("source_map", mapPath);
             result.SetMeta("source_elevation", elevation);

@@ -26,7 +26,12 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_scripts.References.PendingAnimationSoundCaptureCount > 0)
         {
             if (_scripts.References.PendingAnimationSoundFiniteVoiceWait() is not { Count: > 0 } referenceVoices)
+            {
+                foreach (var diag in _scripts.References.PendingAudioDiagnostics())
+                    Godot.GD.Print($"OPENNV_SAVE_AUDIO_PENDING id={diag.Reference} reason={diag.OpaqueError} " +
+                        $"voices={string.Join(',', diag.Unsettled.Select(block => $"{block.Sound}/{block.Generation}/{block.End}/{block.Error}"))}");
                 return new(RuntimeManualSaveAdmissionKind.Refused, "animation-sound-continuation");
+            }
             voices.AddRange(referenceVoices);
         }
         if (_playerPackage?.AudioCaptureReady == false)

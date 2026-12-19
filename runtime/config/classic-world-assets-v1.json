@@ -8,6 +8,22 @@
   "RockModel": "meshes/dungeons/caves/rocks/rockcave01.nif",
   "StalagmiteModel": "meshes/dungeons/caves/rocks/cavestalagmite05.nif",
   "GroundSinkFraction": 0.08,
+  "Joinery": {
+    "Albedo": "textures/architecture/urban/farmwood01.dds",
+    "Normal": "textures/architecture/urban/farmwood01_n.dds",
+    "Tint": "ded5c4",
+    "RepeatMeters": 1.43,
+    "Roughness": 0.76,
+    "NormalScale": 0.47
+  },
+  "RoofLining": {
+    "Albedo": "textures/architecture/wasteland/concreteslab01.dds",
+    "Normal": "textures/architecture/wasteland/concreteslab01_n.dds",
+    "Tint": "bfb7ab",
+    "RepeatMeters": 2.45,
+    "Roughness": 0.8,
+    "NormalScale": 0.63
+  },
   "CaveWall": {
     "Albedo": "textures/dungeons/caves/caverockwall03.dds",
     "Normal": "textures/dungeons/caves/caverockwall03_n.dds",
@@ -2352,14 +2368,49 @@
   "FloorAssemblies": [
     {
       "Model": "architecture/terrace.glb",
-      "Series": [{"Prefix":"TPLA", "Count":67}, {"Prefix":"TPLB", "Count":49}],
+      "Series": [
+        {
+          "Prefix": "TPLA",
+          "Count": 67
+        },
+        {
+          "Prefix": "TPLB",
+          "Count": 49
+        }
+      ],
       "PivotScreenX": 292,
       "PivotScreenY": 4,
       "Flights": [
-        {"Left":-9.5, "Right":7.1, "Back":-7.04, "Front":2.16, "Height":1.08},
-        {"Left":-7.45, "Right":3.49, "Back":2.159, "Front":5.04, "Height":1.08, "Steps":6, "Tread":0.48},
-        {"Left":-9.52, "Right":-7.44, "Back":2.16, "Front":5.47, "Height":0.78},
-        {"Left":3.48, "Right":6.48, "Back":2.16, "Front":5.47, "Height":0.78}
+        {
+          "Left": -9.5,
+          "Right": 7.1,
+          "Back": -7.04,
+          "Front": 2.16,
+          "Height": 1.08
+        },
+        {
+          "Left": -7.45,
+          "Right": 3.49,
+          "Back": 2.159,
+          "Front": 5.04,
+          "Height": 1.08,
+          "Steps": 6,
+          "Tread": 0.48
+        },
+        {
+          "Left": -9.52,
+          "Right": -7.44,
+          "Back": 2.16,
+          "Front": 5.47,
+          "Height": 0.78
+        },
+        {
+          "Left": 3.48,
+          "Right": 6.48,
+          "Back": 2.16,
+          "Front": 5.47,
+          "Height": 0.78
+        }
       ]
     }
   ],
@@ -2369,10 +2420,10 @@
       "Surface": {
         "Albedo": "textures/dungeons/office/hotelcarpet.dds",
         "Normal": "textures/dungeons/office/hotelcarpet_n.dds",
-        "Tint": "975c48",
+        "Tint": "ac7358",
         "RepeatMeters": 3.4,
         "Roughness": 0.94,
-        "NormalScale": 0.44
+        "NormalScale": 0.31
       },
       "Enclosed": true,
       "CeilingHeight": 2.49,
@@ -2384,11 +2435,12 @@
         "Roughness": 0.68,
         "NormalScale": 0.74
       },
-      "SourceMipBias": 2.25,
+      "SourceMipBias": 2.7,
       "GrainStrength": 0.46,
       "DustStrength": 0.05,
-      "FinishWeight": 0.61,
-      "Metallic": 0
+      "FinishWeight": 0.58,
+      "Metallic": 0,
+      "Woven": true
     },
     {
       "ArtPattern": "^(rst|plt)[0-9]+\\.frm$",
@@ -2454,7 +2506,7 @@
       },
       "Enclosed": true,
       "CeilingHeight": 2.9,
-        "Corbelled": true,
+      "Corbelled": true,
       "SourceMipBias": 1.23,
       "GravelDensity": 0.39,
       "Dampness": 0.42,
@@ -2507,6 +2559,54 @@
       "SourceMipBias": 0.95,
       "GrainStrength": 0.49,
       "DustStrength": 0.25
+    },
+    {
+      "ArtPattern": "^road[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/asphalt03.dds",
+        "Normal": "textures/landscape/asphalt03_n.dds",
+        "Tint": "aca694",
+        "RepeatMeters": 2.94,
+        "Roughness": 0.84,
+        "NormalScale": 0.74
+      },
+      "Paved": true,
+      "SourceMipBias": 1.08,
+      "GrainStrength": 0.53,
+      "DustStrength": 0.03,
+      "FinishWeight": 0.44
+    },
+    {
+      "ArtPattern": "^curb[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/pavement.dds",
+        "Normal": "textures/landscape/pavement_n.dds",
+        "Tint": "d4c5b4",
+        "RepeatMeters": 2.5,
+        "Roughness": 0.82,
+        "NormalScale": 0.53
+      },
+      "Paved": true,
+      "SourceMipBias": 0.84,
+      "GrainStrength": 0.34,
+      "DustStrength": 0.03,
+      "FinishWeight": 0.29
+    },
+    {
+      "ArtPattern": "^tp1(?:5[3-9]|6[0-7])\\.frm$",
+      "Surface": {
+        "Albedo": "textures/architecture/urban/farmwood01.dds",
+        "Normal": "textures/architecture/urban/farmwood01_n.dds",
+        "Tint": "926143",
+        "RepeatMeters": 2.44,
+        "Roughness": 0.78,
+        "NormalScale": 0.46
+      },
+      "Paved": true,
+      "SourceMipBias": 1.5,
+      "GrainStrength": 0.49,
+      "DustStrength": 0.03,
+      "FinishWeight": 0.66
     }
   ]
 }

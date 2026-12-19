@@ -127,7 +127,12 @@ internal sealed class FalloutScriptSession(FalloutNoActivationSound? noActivatio
     internal bool PlayerYoung { get; private set; }
     internal bool PlayerToddler { get; private set; }
     internal float PlayerScale { get; private set; } = 1;
-    internal void SetPlayerToddler(bool enabled) => PlayerToddler = enabled;
+    internal void SetPlayerToddler(bool enabled)
+    {
+        if (PlayerToddler == enabled) return;
+        PlayerToddler = enabled;
+        PlayerAppearanceRevision++;
+    }
     internal void SetPlayerScale(double value) => PlayerScale = PlayerScaleValue(value);
     internal static float PlayerScaleValue(double value)
     {

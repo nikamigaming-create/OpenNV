@@ -17,19 +17,36 @@ public sealed partial class ClassicSceneryFitAudit : Node
             var args = OS.GetCmdlineUserArgs();
             Synthetic();
             CheckPivot();
+            CheckOscillation();
             CheckRoof();
             CheckCeilingJoint();
             CheckRoomLighting();
+            CheckCastInsignia();
+            CheckRoofViews();
+            var top = new Aabb(new(1, 0, 2), new(4, .8f, 1.2f));
+            var goods = new Aabb(new(3, .27f, 0), new(3.66f, .59f, .68f));
+            var shift = ClassicInteriorKit.TableOffset(top, goods);
+            if (Math.Abs(goods.Position.Y + shift.Y - top.End.Y) > .002f ||
+                (goods.GetCenter() + shift - top.GetCenter()).Cross(Vector3.Up).Length() > .0001f)
+                throw new InvalidDataException("Table goods are floating or outside their support.");
+            try
+            {
+                _ = ClassicInteriorKit.TableOffset(top, new Aabb(Vector3.Zero, new Vector3(1, .4f, 4)));
+                throw new InvalidOperationException("Crosswise merchandise projected through the wall.");
+            }
+            catch (InvalidDataException) { }
             CheckCreatureClips();
             GD.Print("OPENNV_CLASSIC_SCENERY_FIT_CONTRACT_PASS indexed=true transformed=true hiddenExcluded=true articulation=true supportedRoof=true");
-            if (args.Length > 0 && args[0] == "--survey")
+            if (args.Length > 0 && args[0] is "--survey" or "--rooms")
             {
-                GetTree().Quit(await Survey(args));
-                return;
-            }
-            if (args.Length > 0 && args[0] == "--rooms")
-            {
-                GetTree().Quit(await Rooms(args));
+                var status = args[0] == "--survey" ? await Survey(args) : await Rooms(args);
+                // Flush wrappers and native release queues after the batch's
+                // scene and resource owners have disposed. This runs only in
+                // the audit process, never between gameplay frames.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                GetTree().Quit(status);
                 return;
             }
             if (args.Length == 0) { GetTree().Quit(); return; }
@@ -217,6 +234,28 @@ public sealed partial class ClassicSceneryFitAudit : Node
                     throw new InvalidDataException("Unsupported corbel step between adjacent squares.");
     }
 
+    private static void CheckRoofViews()
+    {
+        var building = new Node3D();
+        try
+        {
+            var sprite = new MultiMeshInstance3D { Layers = ClassicWorldPreview.SpriteLayer };
+            var solid = new MultiMeshInstance3D { Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer };
+            building.AddChild(sprite);
+            building.AddChild(solid);
+            foreach (var exterior in new[] { false, true, false })
+            {
+                ClassicRoofPresentation.SetOverhead(building, exterior);
+                if (sprite.Visible != exterior || (solid.Layers & ClassicWorldPreview.ModelLayer) !=
+                    (exterior ? ClassicWorldPreview.ModelLayer : 0u) || !solid.Visible ||
+                    (solid.Layers & ClassicWorldPreview.CaveCeilingLayer) == 0 ||
+                    (solid.Layers & ClassicWorldPreview.SpriteLayer) != 0)
+                    throw new InvalidDataException("Roof cutaway hid the eye ceiling or leaked into the source layer.");
+            }
+        }
+        finally { building.Free(); }
+    }
+
     private static void CheckCreatureClips()
     {
         static int Select(string[] names, string? expected) => ClassicOwnedCreatures.SelectSequence(names, expected, "fixture");
@@ -232,6 +271,29 @@ public sealed partial class ClassicSceneryFitAudit : Node
         Reject(["FastForward"], "Forward");
         Reject(["Forward", "FORWARD"], "Forward");
         Reject([], null);
+    }
+
+    private static void CheckCastInsignia()
+    {
+        // Four outside edges per side and a central punched hole. Both the
+        // exterior rim and the four vertical faces of the hole must survive.
+        var frame = new Fallout1NativeFrmFrame(4, 10, 1, 0, 0, 0, 3, 3, 0, 0, [1, 1, 1, 1, 0, 1, 1, 1, 1]);
+        using var texture = new ImageTexture();
+        foreach (var slope in new[] { -.25f, 0, .75f })
+        {
+            var body = ClassicArtExtrusion.Plaque(frame, texture, slope);
+            try
+            {
+                var mesh = (ArrayMesh)body.Mesh;
+                if (mesh.GetSurfaceCount() != 2 || mesh.SurfaceGetArrayIndexLen(1) != 16 * 6 ||
+                    mesh.GetAabb().Position.Z != 0 || mesh.GetAabb().End.Z != 1)
+                    throw new InvalidDataException("Cast wall plate lost its face, wall thickness or pierced centre.");
+            }
+            finally { body.Free(); }
+        }
+        try { ClassicArtExtrusion.Plaque(frame with { PaletteIndexes = new byte[9] }, texture, 0).Free(); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidDataException("A transparent marker became a solid wall plate.");
     }
 
     private static void CheckRoomLighting()
@@ -278,6 +340,35 @@ public sealed partial class ClassicSceneryFitAudit : Node
             }
         }
         finally { joint.Free(); }
+    }
+
+    private static void CheckOscillation()
+    {
+        var root = new ClassicInteriorAssembly();
+        try
+        {
+            var hook = new Node3D();
+            var bag = new Node3D();
+            root.AddChild(hook);
+            root.AddChild(bag);
+            root.AddPart(bag, new ClassicMovingPart("swing", Roll: 10, HingeY: 2));
+            foreach (float[] invalid in new float[][] { [0, 1], [0, 1, 1, .5f], [0, .5f, float.NaN, .5f], [0, .3f, 2, 0] })
+            {
+                try { root.SetCycle(invalid, 4); }
+                catch (InvalidDataException) { continue; }
+                throw new InvalidOperationException("Invalid oscillation was accepted.");
+            }
+            root.SetCycle([0, .5f, 1, .5f], 4);
+            foreach (var i in new[] { 0, 3, 1, 2, 3, 0 })
+            {
+                root.Pose(i, 4);
+                var angle = Mathf.DegToRad(i == 2 ? 10 : i == 0 ? 0 : 5);
+                var expected = new Vector3(2 * Mathf.Sin(angle), 2 * (1 - Mathf.Cos(angle)), 0);
+                if (!bag.Position.IsEqualApprox(expected) || hook.Transform != Transform3D.Identity)
+                    throw new InvalidDataException("The suspended component or fixed stand left its pivot.");
+            }
+        }
+        finally { root.Free(); }
     }
 
     private static void CheckPivot()

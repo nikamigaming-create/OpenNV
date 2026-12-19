@@ -98,8 +98,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             else AddChild(voice);
             if (pcm is not null) voice.AddChild(new NativeOwnedPcmVoicePause(voice, pcm));
         }
-        catch { if (voice is AudioStreamPlayer3D spatialVoice) _spatial.Remove(spatialVoice); voice.Free(); throw; }
-        var reference = voice is AudioStreamPlayer3D && followEmitter ? NativeOwnedSoundVoice.Identity(_records, emitter) : null;
+        catch { _spatial.Remove(voice); voice.Free(); throw; }
+        var reference = _spatial.ContainsKey(voice) && followEmitter ? NativeOwnedSoundVoice.Identity(_records, emitter) : null;
         state.Registration = _records.SoundVoices.Register(sound, reference, "source-animation-or-response",
             () => GodotObject.IsInstanceValid(voice) && (voice is AudioStreamPlayer3D positioned ? positioned.Playing : ((AudioStreamPlayer)voice).Playing),
             () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.SourceStopped); },
@@ -108,7 +108,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             () => PrepareFiniteSaveDrain(voice, state),
             pcm is null ? null : () => ObservePcmVoice(voice, state).Ready);
         _voices.Add(voice, state);
-        if (sourceScene is not null && voice is AudioStreamPlayer3D && state.Attachment is null)
+        if (sourceScene is not null && _spatial.ContainsKey(voice) && state.Attachment is null)
         {
             // Moving the native voice into the correct audio viewport must not
             // silently extend an attached loop beyond its actual source node.
@@ -225,7 +225,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
 
     private void ForgetVoice(Node node)
     {
-        if (node is AudioStreamPlayer3D spatialVoice) _spatial.Remove(spatialVoice);
+        _spatial.Remove(node);
         if (!_voices.Remove(node, out var voice)) return;
         if (voice.SourceEmitterExiting is { } sourceExit && GodotObject.IsInstanceValid(voice.Emitter))
             voice.Emitter.TreeExiting -= sourceExit;

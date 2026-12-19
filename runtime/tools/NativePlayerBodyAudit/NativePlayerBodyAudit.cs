@@ -12,6 +12,12 @@ public partial class NativePlayerBodyAudit : Node3D
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            if (args is ["--growth", var root, var campaign])
+            {
+                await CheckGrowth(root, campaign);
+                GetTree().Quit(0);
+                return;
+            }
             if (args.Length != 2) throw new ArgumentException("Expected owned Data and an ordinary native save.");
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;

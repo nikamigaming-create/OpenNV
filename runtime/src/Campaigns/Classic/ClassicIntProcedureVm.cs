@@ -93,14 +93,20 @@ internal sealed record ClassicIntDialogueStart(
     int Head,
     int Background);
 
-internal sealed record ClassicIntDialogueReply(int MessageList, int MessageId);
+internal sealed record ClassicIntDialogueReply(int MessageList, int MessageId)
+{
+    public string? ComposedText { get; init; }
+}
 
 internal sealed record ClassicIntDialogueOption(
     int Intelligence,
     int MessageList,
     int MessageId,
     int TargetProcedureIndex,
-    int Reaction);
+    int Reaction)
+{
+    public string? ComposedText { get; init; }
+}
 
 internal interface IClassicIntActorQueries
 {
@@ -473,6 +479,12 @@ internal sealed record ClassicIntProcedureState(
     }
 }
 
+// Private interpreter frames. Only used while a conversation owns the
+// player's input. The dialogue UI never supplies an instruction address.
+internal sealed record ClassicIntDialogueFrame(ClassicIntProgram Program, string Entry, ClassicIntProcedure Procedure,
+    int Offset, int ReturnValue, int? GlobalBase, int[] Values, int[] Addresses, int[] Bases, Dictionary<int, string> Strings,
+    (int Offset, ClassicIntProcedure Procedure, int BaseDepth, int AddressDepth)[] Calls);
+
 internal sealed record ClassicIntProcedureResult(
     ClassicIntProcedureState State,
     int ExecutedInstructions,
@@ -484,6 +496,7 @@ internal sealed record ClassicIntProcedureResult(
     internal IReadOnlyDictionary<string, int> ExternalVariables { get; init; } = new Dictionary<string, int>();
     internal IReadOnlyDictionary<string, string> ExternalOwners { get; init; } = new Dictionary<string, string>();
     internal int ModuleInitializationInstructions { get; init; }
+    internal ClassicIntDialogueFrame? DialogueFrame { get; init; }
 }
 
 internal sealed record ClassicIntMessageEffect(
@@ -557,7 +570,9 @@ internal static class ClassicIntProcedureVm
     private const ushort TileNumber = 0x80D4;
     private const ushort ObjectCanSeeObject = 0x80DC;
     private const ushort SetObjectVisibility = 0x80E3;
+    private const ushort ObjectItemSubtype = 0x80C9;
     private const ushort CritterStat = 0x80CA;
+    private const ushort CritterInventoryObject = 0x8106;
     private const ushort Metarule = 0x810B;
     private const ushort MessageString = 0x8105;
     private const ushort AddMultipleToInventory = 0x8116;
@@ -565,6 +580,8 @@ internal static class ClassicIntProcedureVm
     private const ushort GetMonth = 0x8118;
     private const ushort FloatMessage = 0x810A;
     private const ushort PlaySound = 0x80A3;
+    private const ushort ObjectName = 0x80A4;
+    private const ushort ObjectArt = 0x8149;
     private const ushort HasTrait = 0x80F3;
     private const ushort SetLightLevel = 0x80E9;
     private const ushort GameTime = 0x80EA;
@@ -578,6 +595,7 @@ internal static class ClassicIntProcedureVm
     private const ushort FixedParameter = 0x80F7;
     private const ushort DialogueSystemEnter = 0x80F9;
     private const ushort ObjectPid = 0x8100;
+    private const ushort PrototypeData = 0x8104;
     private const ushort CurrentMapIndex = 0x8101;
     private const ushort CritterAddTrait = 0x8102;
     private const ushort DoorLock = 0x812E;
@@ -668,7 +686,7 @@ internal static class ClassicIntProcedureVm
         IClassicIntWorldObjectState sourceWorldObjects,
         ClassicRetailRandomContract? randomContract,
         int instructionBudget,
-        bool initializeModule = false)
+        bool initializeModule = false, bool yieldDialogue = false, ClassicIntDialogueFrame? resume = null)
     {
         if (!program.Procedures.TryGetValue(procedure, out var entry) || entry.ArgumentCount != 0 ||
             instructionBudget <= 0)
@@ -716,9 +734,24 @@ internal static class ClassicIntProcedureVm
         var initializing = initializeModule && program.ModuleInitializer is not null;
         if (initializeModule && (procedure != program.StartupProcedure || source.ValueStack.Count != 0))
             throw new InvalidOperationException("Module initialization requires its startup procedure and an empty value stack.");
+        var strings = new Dictionary<int, string>(resume?.Strings ?? []);
         var current = initializing ? program.ModuleInitializer! : entry;
         var offset = current.BodyOffset;
         int? globalBase = null;
+        if (resume is not null)
+        {
+            if (!yieldDialogue || initializeModule || !ReferenceEquals(program, resume.Program) ||
+                procedure != resume.Entry || stack.Count != 0 || dialogueStart is null || !dialogueReady)
+                throw new InvalidDataException("Invalid dialogue continuation owner.");
+            stack.AddRange(resume.Values);
+            foreach (var value in resume.Addresses) addressStack.Push(value);
+            foreach (var value in resume.Bases) bases.Push(value);
+            foreach (var value in resume.Calls) calls.Push(value);
+            offset = resume.Offset;
+            current = resume.Procedure;
+            globalBase = resume.GlobalBase;
+            returnValue = resume.ReturnValue;
+        }
         var executed = 0;
         var initializerInstructions = 0;
         while (true)
@@ -944,6 +977,29 @@ internal static class ClassicIntProcedureVm
                     stack.Add(game.DifficultyLevel ?? throw Failure(
                         program, procedure, offset, "missing-difficulty-level"));
                     break;
+                case CritterInventoryObject:
+                    {
+                        var slot = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        if (WorldObject(owner).Pid is not { } pid || pid >> 24 != 1)
+                            throw Failure(program, procedure, offset, "equipped-owner-not-critter");
+                        var equipment = game.Equipment ?? throw Failure(program, procedure, offset, "missing-equipment-view");
+                        var item = equipment.ReadSlot(owner, slot);
+                        if (item != 0 && slot >= 0 && WorldObject(item).Pid is not (>= 0 and < 0x01000000))
+                            throw Failure(program, procedure, offset, "equipped-object-not-item");
+                        stack.Add(item);
+                        break;
+                    }
+                case ObjectItemSubtype:
+                    {
+                        var item = Pop(stack, program, procedure, offset);
+                        if (item == 0) { stack.Add(-1); break; }
+                        if (WorldObject(item).Pid is not { } pid || pid >> 24 != 0)
+                            throw Failure(program, procedure, offset, "item-subtype-requires-item");
+                        var equipment = game.Equipment ?? throw Failure(program, procedure, offset, "missing-equipment-view");
+                        stack.Add(equipment.ItemSubtype(pid));
+                        break;
+                    }
                 case CritterStat:
                     {
                         var stat = Pop(stack, program, procedure, offset);
@@ -979,7 +1035,7 @@ internal static class ClassicIntProcedureVm
                 case GreaterThanOrEqual: Binary(stack, (left, right) => Bool(left >= right), program, procedure, offset); break;
                 case LessThan: Binary(stack, (left, right) => Bool(left < right), program, procedure, offset); break;
                 case GreaterThan: Binary(stack, (left, right) => Bool(left > right), program, procedure, offset); break;
-                case Add: Binary(stack, (left, right) => unchecked(left + right), program, procedure, offset); break;
+                case Add: Binary(stack, Sum, program, procedure, offset); break;
                 case Subtract: Binary(stack, (left, right) => unchecked(left - right), program, procedure, offset); break;
                 case Multiply: Binary(stack, (left, right) => unchecked(left * right), program, procedure, offset); break;
                 case Divide: Binary(stack, (left, right) => left / right, program, procedure, offset); break;
@@ -1164,6 +1220,17 @@ internal static class ClassicIntProcedureVm
                         dialogueReplies = changed.DialogueReplies.ToList();
                         dialogueOptions = changed.DialogueOptions.ToList();
                         dialogueReady = changed.DialogueReady;
+                        break;
+                    }
+                case ObjectArt:
+                case ObjectName:
+                    {
+                        var obj = Pop(stack, program, procedure, offset);
+                        _ = WorldObject(obj);
+                        if (instruction.Opcode == ObjectArt)
+                            stack.Add(game.ObjectArt?.Invoke(obj) ?? throw Failure(program, procedure, offset, "missing-object-art"));
+                        else
+                            stack.Add(Compose(game.ObjectName?.Invoke(obj) ?? throw Failure(program, procedure, offset, "missing-object-name")));
                         break;
                     }
                 case PlaySound:
@@ -1373,6 +1440,17 @@ internal static class ClassicIntProcedureVm
                         stack.Add(handle);
                         break;
                     }
+                case PrototypeData:
+                    {
+                        var member = Pop(stack, program, procedure, offset);
+                        var pid = Pop(stack, program, procedure, offset);
+                        // The selected character owns the runtime name of the player prototype.
+                        if (member != 1 || pid != 0x01000000 || WorldObject(game.DudeObject).Pid != pid)
+                            throw Failure(program, procedure, offset, $"unsupported-prototype-field-{pid:x8}-{member}");
+                        stack.Add(Compose(game.ObjectName?.Invoke(game.DudeObject) ??
+                            throw Failure(program, procedure, offset, "missing-object-name")));
+                        break;
+                    }
                 case ObjectPid:
                     stack.Add(WorldObject(
                         Pop(stack, program, procedure, offset)).Pid ?? throw Failure(
@@ -1421,7 +1499,7 @@ internal static class ClassicIntProcedureVm
                         var messageId = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
-                            messageList, messageId));
+                            messageList, messageId) { ComposedText = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GiqOption:
@@ -1438,7 +1516,7 @@ internal static class ClassicIntProcedureVm
                             throw Failure(program, procedure, offset,
                                 "dialogue-option-target");
                         dialogueOptions.Add(new ClassicIntDialogueOption(
-                            intelligence, messageList, messageId, target, reaction));
+                            intelligence, messageList, messageId, target, reaction) { ComposedText = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GsayMessage:
@@ -1450,20 +1528,32 @@ internal static class ClassicIntProcedureVm
                         var messageId = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
-                            messageList, messageId));
+                            messageList, messageId) { ComposedText = strings.GetValueOrDefault(messageId) });
                         dialogueReady = true;
+                        if (yieldDialogue) return Suspend(next);
                         break;
                     }
                 case GsayEnd:
+                    if (yieldDialogue && dialogueReady && dialogueStart is not null && dialogueReplies.Count == 0 && dialogueOptions.Count == 0)
+                        break;
                     if (dialogueStart is null || dialogueReplies.Count == 0)
                         throw Failure(program, procedure, offset,
                             "dialogue-sequence-end");
                     dialogueReady = true;
+                    if (yieldDialogue) return Suspend(next);
                     break;
                 case EndDialogue:
                     if (!dialogueReady)
                         throw Failure(program, procedure, offset,
                             "dialogue-end-before-ready");
+                    if (yieldDialogue)
+                    {
+                        if (dialogueReplies.Count != 0 || dialogueOptions.Count != 0)
+                            throw Failure(program, procedure, offset, "dialogue-end-with-unread-reply");
+                        dialogueStart = null;
+                        dialogueReady = false;
+                        dialogueSystemEntered = false;
+                    }
                     break;
                 case DisplayMessage:
                     {
@@ -1596,6 +1686,18 @@ internal static class ClassicIntProcedureVm
             offset = next;
         }
 
+        ClassicIntProcedureResult Suspend(int next)
+        {
+            if (initializing) throw Failure(program, procedure, offset, "dialogue-before-module-start");
+            var result = Result();
+            return result with
+            {
+                State = result.State with { ValueStack = [] },
+                DialogueFrame = new(program, procedure, current, next, returnValue, globalBase, stack.ToArray(),
+                    addressStack.Reverse().ToArray(), bases.Reverse().ToArray(), strings, calls.Reverse().ToArray()),
+            };
+        }
+
         ClassicIntProcedureResult Result() => new(
             new ClassicIntProcedureState(
                 programVariables, locals, scriptLocals, mapVariables, globals,
@@ -1655,7 +1757,7 @@ internal static class ClassicIntProcedureVm
         ClassicIntWorldObject WorldObject(int objectHandle) =>
             objects.TryGetValue(objectHandle, out var worldObject)
                 ? worldObject
-                : throw Failure(program, procedure, offset,
+                : game.Equipment?.Find(objectHandle) ?? throw Failure(program, procedure, offset,
                     "missing-world-object");
 
         int CurrencyTotal(int ownerHandle)
@@ -1738,11 +1840,32 @@ internal static class ClassicIntProcedureVm
             return NextOffset(current, resultConsumerOffset);
         }
 
+        int Compose(string value)
+        {
+            // The zero-list handle range is reserved for transient VM text.
+            if (strings.Count >= ushort.MaxValue || value.Length > ushort.MaxValue)
+                throw Failure(program, procedure, offset, "dynamic-text-overflow");
+            var handle = int.MinValue + strings.Count;
+            strings.Add(handle, value);
+            return handle;
+        }
+
+        int Sum(int left, int right)
+        {
+            var a = strings.GetValueOrDefault(left) ?? game.MessageSource?.TextForHandle(left);
+            var b = strings.GetValueOrDefault(right) ?? game.MessageSource?.TextForHandle(right);
+            if (a is null && b is null) return unchecked(left + right);
+            return Compose((a ?? left.ToString(CultureInfo.InvariantCulture)) +
+                (b ?? right.ToString(CultureInfo.InvariantCulture)));
+        }
+
         ClassicIntMessageEffect MessageEffect(
             int handle,
             int? objectHandle,
             int? color)
         {
+            if (strings.TryGetValue(handle, out var composed))
+                return new(0, 0, handle, objectHandle, color) { Text = composed };
             if (game.MessageSource is not null && handle < 0)
                 return game.MessageSource.Resolve(handle, objectHandle, color);
             var matches = game.MessageHandles

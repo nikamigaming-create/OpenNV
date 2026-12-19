@@ -59,6 +59,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
             (npc, part, nif, geometry) => ClassicPropMaterials.Surface(
                 NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, palette));
         AddChild(_actor); _actor.SetProcess(false);
+        _actor.ConfigureFaceAnimation(records);
+        _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));
         var skeleton = resolved.SkeletonPath.Replace('\\', '/'); var directory = skeleton[..skeleton.LastIndexOf('/')];
         RuntimeNativeNifAnimation Load(string path, bool moving)
@@ -87,19 +89,59 @@ internal sealed partial class ClassicPlayerBody : Node3D
         Publish(false, 0, Vector3.Forward);
     }
 
-    internal void Publish(bool moving, double phase, Vector3 facing)
+    private Action? _headSetup;
+    private bool _turning;
+    private int _releaseHead;
+    internal Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
+    internal void AttendTo(Vector3 target, double delta)
     {
+        _headSetup?.Invoke();
+        _headSetup = null;
+        var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
+        direction.Y = 0;
+        // A seated/anchored animation is local to its station. Never swing
+        // the furniture towards the camera when the player talks to its owner.
+        if (_station is null && direction.LengthSquared() > .0001f) _turning = true;
+        else direction = -_actor.Basis.Z;
+        Publish(false, 0, direction, delta);
+        _actor.PublishHeadTarget(target);
+        _releaseHead = 20;
+    }
+
+    internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
+    {
+        _actor.RestoreAuthoredHeadPose();
         _shape?.Restore();
         var animation = moving ? _walk : _idle;
         var duration = animation.Sequence.StopTime - animation.Sequence.StartTime;
         if (moving) _idleSeconds = 0;
-        else if (IsInsideTree()) _idleSeconds += GetProcessDeltaTime();
+        else if (IsInsideTree()) _idleSeconds += talkDelta ?? GetProcessDeltaTime();
         var seconds = animation.Sequence.StartTime + (moving ? (float)(phase % 1) * duration : (float)(_idleSeconds % duration));
         if (_heldPose is null) animation.ApplySourceTime(seconds);
         else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime));
         else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
         _shape?.Apply();
-        if (facing.LengthSquared() > 0) _actor.Basis = Basis.LookingAt(facing.Normalized(), Vector3.Up).Scaled(_actor.Scale);
+        if (facing.LengthSquared() > 0)
+        {
+            var desired = Basis.LookingAt(facing.Normalized(), Vector3.Up);
+            if (_turning && !moving)
+            {
+                var current = _actor.Basis.Orthonormalized();
+                var angle = current.GetRotationQuaternion().AngleTo(desired.GetRotationQuaternion());
+                var step = 7f * (float)(talkDelta ?? GetProcessDeltaTime());
+                if (angle > step && angle > .001f) desired = current.Slerp(desired, step / angle);
+                else _turning = talkDelta.HasValue;
+            }
+            if (moving) _turning = false;
+            _actor.Basis = desired.Scaled(_actor.Scale);
+        }
+        if (talkDelta.HasValue) _actor.AdvanceFaceAnimation(talkDelta.Value);
+        else if (_releaseHead > 0)
+        {
+            _actor.PublishHeadTarget(null);
+            _actor.AdvanceFaceAnimation(GetProcessDeltaTime());
+            _releaseHead--;
+        }
         if (_station is not null)
         {
             _station.Visible = !moving;

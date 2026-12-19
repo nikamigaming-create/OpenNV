@@ -17,7 +17,8 @@ internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPat
     ClassicSurfaceProfile CaveFloor, ClassicWallShape WallShape, ClassicPropBinding[]? Props = null,
     string VaultFramePattern = "^vd[0-9]+\\.frm$", ClassicGroundBinding[]? GroundLayers = null, ClassicSurfaceProfile? OutdoorStone = null,
     ClassicSurfaceProfile? IndustrialFinish = null,
-    ClassicFloorAssembly[]? FloorAssemblies = null);
+    ClassicFloorAssembly[]? FloorAssemblies = null, ClassicSurfaceProfile? RoofLining = null,
+    ClassicSurfaceProfile? Joinery = null);
 
 /// <summary>The older cave's materials and prop donors, decoded directly from owned NIF/DDS resources.</summary>
 internal sealed class ClassicOwnedWorldAssets : IDisposable

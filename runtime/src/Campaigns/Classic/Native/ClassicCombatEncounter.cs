@@ -205,8 +205,10 @@ internal sealed class ClassicCombatEncounter
     {
         var source = _player.Level.Objects.TopLevelObjects.SingleOrDefault(row => row.Serial == serial);
         if (source is null || source.Prototype.ObjectType != 1 || source.Elevation != _player.Elevation || (source.Flags & 1) != 0) return false;
-        var actor = SourceParticipant(serial);
-        return actor.HitPoints > 0 && (actor.Results & 0x80) == 0;
+        // Picking a resident for conversation must not create a combat
+        // participant or require the campaign's attack mode tables.
+        var initial = ClassicCritterInstance.Read(source);
+        return (ActorHitPoints(serial) ?? initial.HitPoints) > 0 && ((ActorResults(serial) ?? initial.Results) & 0x80) == 0;
     }
 
     private ClassicCombatParticipant ReadParticipant(ClassicMapLevel level, Fallout1NativeMapObject source)

@@ -5,7 +5,10 @@ namespace OpenNV.Runtime.Campaigns.Classic;
 
 internal sealed record ClassicSoundSettings(bool Enabled, int Master, int Effects)
 {
-    internal static ClassicSoundSettings Read(string configuration)
+    internal static ClassicSoundSettings Read(string configuration) => ReadMix(configuration, "sounds", "sndfx_volume");
+    internal static ClassicSoundSettings ReadSpeech(string configuration) => ReadMix(configuration, "speech", "speech_volume");
+
+    private static ClassicSoundSettings ReadMix(string configuration, string enabledKey, string volumeKey)
     {
         var values = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var sound = false;
@@ -15,15 +18,17 @@ internal sealed record ClassicSoundSettings(bool Enabled, int Master, int Effect
             if (line.StartsWith('[')) { sound = line.Equals("[sound]", StringComparison.OrdinalIgnoreCase); continue; }
             if (!sound) continue;
             var pair = line.Split('=', 2);
-            if (pair.Length != 2 || pair[0].Trim().ToLowerInvariant() is not ("initialize" or "sounds" or "master_volume" or "sndfx_volume")) continue;
+            if (pair.Length != 2) continue;
+            var key = pair[0].Trim().ToLowerInvariant();
+            if (key is not ("initialize" or "master_volume") && key != enabledKey && key != volumeKey) continue;
             if (!int.TryParse(pair[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
                 throw new InvalidDataException("Classic sound setting is not an integer.");
             values[pair[0].Trim()] = value;
         }
         int Required(string key) => values.TryGetValue(key, out var value) ? value : throw new InvalidDataException("Missing classic sound setting: " + key);
-        var master = Required("master_volume"); var effects = Required("sndfx_volume");
+        var master = Required("master_volume"); var effects = Required(volumeKey);
         if (master is < 0 or > 32767 || effects is < 0 or > 32767) throw new InvalidDataException("Classic sound volume is out of range.");
-        return new(Required("initialize") != 0 && Required("sounds") != 0, master, effects);
+        return new(Required("initialize") != 0 && Required(enabledKey) != 0, master, effects);
     }
 
     internal float Decibels

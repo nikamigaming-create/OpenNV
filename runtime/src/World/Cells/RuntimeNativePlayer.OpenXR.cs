@@ -124,6 +124,8 @@ internal partial class RuntimeNativePlayer
     }
     public override void _ExitTree()
     {
+        ClearHexCutaway();
+        RetireSurvey();
         if (_presentationRecords is not null) _hitReferences?.RetireOutgoingWeaponTarget(_presentationRecords.RuntimeFormKey(0x14));
         _stepQueries?.Dispose(); _stepQueries = null;
         ReleaseGrab();

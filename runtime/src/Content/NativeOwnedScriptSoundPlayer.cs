@@ -115,7 +115,7 @@ internal sealed partial class NativeOwnedScriptSoundPlayer(FalloutScriptSounds o
 
     private void ApplyListener(AudioStreamPlayer3D voice, FalloutAnimationSoundSelection selected)
     {
-        var listener = GetViewport().GetCamera3D();
+        var listener = (Node3D?)GetViewport().GetAudioListener3D() ?? GetViewport().GetCamera3D();
         voice.VolumeDb = listener is null ? float.NegativeInfinity : selected.GainDb +
             selected.Source.AttenuationDbAtDistanceGameUnits(voice.GlobalPosition.DistanceTo(listener.GlobalPosition) / unitsToMetres);
         voice.SetMeta("opennv_sound_listener", listener?.GetPath().ToString() ?? "unbound");

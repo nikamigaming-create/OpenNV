@@ -9,6 +9,69 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>Owned humanoid/held-pose component proof; no campaign items are granted.</summary>
 public sealed partial class ClassicHeldItemAudit : Node
 {
+    private int CheckFaces(ClassicHumanRecipe recipe, ClassicMapCatalog catalog, RuntimeLiveContentSource source)
+    {
+        // Recreate the presentation owner and change the live location and
+        // order of a source resident. These are appearance tests only.
+        var placed = catalog.Load("maps/vault13.map").Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1);
+        var count = 0;
+        var previous = new Dictionary<(string, int), string>();
+        for (var pass = 0; pass < 2; ++pass)
+        {
+            using var owner = new ClassicOwnedHumanoids(source);
+            foreach (var female in new[] { false, true })
+            {
+                var binding = recipe.Bindings.First(row => row.Female == female && row.VaryResidents);
+                var art = "art/critters/" + binding.ArtBases[0] + "aa.frm";
+                var faces = (female ? recipe.FemaleFaces : recipe.MaleFaces)!;
+                var seen = new HashSet<string>();
+                var ids = Enumerable.Range(1, faces.Length);
+                foreach (var id in pass == 0 ? ids : ids.Reverse())
+                {
+                    var row = placed with { ObjectId = id, Tile = placed.Tile + pass, Serial = placed.Serial + pass };
+                    var model = owner.Create(art, placed: row) ?? throw new InvalidDataException("Missing resident body.");
+                    try
+                    {
+                        var key = model.GetMeta("donor_face").AsString();
+                        if (!seen.Add(key) || pass != 0 && previous[(art, id)] != key)
+                            throw new InvalidDataException("Resident face source was duplicated or changed after rebuilding the actor.");
+                        previous[(art, id)] = key;
+                        if (pass == 0) count++;
+                    }
+                    finally { model.Free(); }
+                }
+            }
+        }
+        return count;
+    }
+
+    private static void InspectDonors(ClassicHumanRecipe recipe, RuntimeLiveContentSource source)
+    {
+        using var records = FalloutPluginStack.Load(source.PluginSources);
+        var used = recipe.MaleFaces!.Concat(recipe.FemaleFaces!).ToHashSet();
+        var outfit = FalloutDialogueTopic.Find(records, "ARMO", "VaultSuit101");
+        foreach (var entry in records.EffectiveRecordsInRegistrationOrder("NPC_"))
+        {
+            if (!entry.FormKey.OwnerPlugin.Equals("FalloutNV.esm", StringComparison.OrdinalIgnoreCase)) continue;
+            var id = entry.FormKey.ObjectId;
+            var field = entry.ReadSubrecords().FirstOrDefault(s => s.Signature == "EDID");
+            if (field.Data.IsEmpty) continue;
+            var edid = System.Text.Encoding.ASCII.GetString(field.Data.Span).TrimEnd('\0');
+            if (!used.Contains(id) && !System.Text.RegularExpressions.Regex.IsMatch(edid,
+                "(settler|farmer|citizen|trooper|traveler|wastelander|prospector|refugee|commoner|tribal)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+            try
+            {
+                var person = FalloutNpcAppearanceResolver.Resolve(records, entry.FormKey, equippedArmor: [outfit.FormKey]);
+                var head = person.RaceParts.SingleOrDefault(r => r.Role == "head")?.TexturePath;
+                var hand = person.RaceParts.SingleOrDefault(r => r.Role == "hand-left")?.TexturePath;
+                if (!used.Contains(id) && (person.ModelOwner != entry.FormKey || person.Blockers.Count > 0 || person.Hair is null)) continue;
+                GD.Print($"FACE {(used.Contains(id) ? "current" : "possible")} {id} {edid} {(person.Female ? "F" : "M")} {person.Race.ObjectId:x} {head} {hand}");
+            }
+            catch (Exception e) when (e is InvalidDataException or InvalidOperationException or NotSupportedException)
+            { GD.Print($"FACE unbound {id} {e.Message}"); }
+        }
+    }
+
     public override async void _Ready()
     {
         try
@@ -21,6 +84,12 @@ public sealed partial class ClassicHeldItemAudit : Node
             using var humans = new ClassicOwnedHumanoids(source);
             var recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-humanoids-v1.json"))!;
             var count = 0;
+            if (OS.GetEnvironment("OPENNV_DONOR_REVIEW") == "1") { InspectDonors(recipe, source); GetTree().Quit(); return; }
+            var definitions = new ClassicItemDefinitions(catalog);
+            foreach (var held in recipe.HeldItems!)
+                if (definitions.Read(held.Pid).Weapon?.Animation != held.WeaponAnimation)
+                    throw new InvalidDataException($"Held recipe disagrees with source weapon {held.Pid}.");
+            var faceCount = CheckFaces(recipe, catalog, source);
             foreach (var premade in ClassicPremadeReader.Load(catalog.Campaign, path => catalog.Read(path, out _)))
             {
                 var choice = new ClassicCharacterDraft(ClassicCharacterDraft.CurrentSchema, catalog.Campaign, catalog.ProfileId,
@@ -83,7 +152,7 @@ public sealed partial class ClassicHeldItemAudit : Node
             }
             GC.Collect(); GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            GD.Print($"OPENNV_CLASSIC_HELD_ITEM_AUDIT_PASS components={count} sourceTargets=true socket=true motion=true gameplay=false");
+            GD.Print($"OPENNV_CLASSIC_HELD_ITEM_AUDIT_PASS components={count} residentFaces={faceCount} sourceTargets=true socket=true motion=true gameplay=false");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }

@@ -305,7 +305,7 @@ internal sealed partial class RuntimeNativeActorCombat
             else
             {
                 if (PackageKeys(selected.Clip).HasSynchronization || PackageKeys(requested).HasSynchronization)
-                    throw new NotSupportedException("Synchronized package transition has no qualified phase owner.");
+                    throw new NotSupportedException($"Synchronized package transition has no qualified phase owner: {selected.Clip.Path} -> {requested.Path} slot={slot}.");
                 var ease = new FalloutIdleDeactivation(PackageKeys(selected.Clip).Blend, PackageBlendSettings(), PackageKeys(requested).Blend);
                 if (ease.DurationSeconds <= 0.009999999776482582)
                 { requested.Animation.RestoreAccumulationTime(null); owner = new(requested, 0, true); return; }
@@ -316,7 +316,7 @@ internal sealed partial class RuntimeNativeActorCombat
             }
         }
         if (PackageKeys(requested).HasSynchronization)
-            throw new NotSupportedException("Synchronized package activation has no qualified phase owner.");
+            throw new NotSupportedException($"Synchronized package activation has no qualified phase owner: {requested.Path} slot={slot}.");
         requested.Animation.RestoreAccumulationTime(null);
         owner = new(requested, 0, true);
         BeginPackageSnapshot(owner, slot);

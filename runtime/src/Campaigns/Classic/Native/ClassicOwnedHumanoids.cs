@@ -6,10 +6,11 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicHumanBinding(string[] ArtBases, bool Female, string Outfit, uint FaceDonor, string Remaining, string? HairColor = null,
     float ShoulderWidth = 1, float WaistWidth = 1, ClassicPropPalette[]? Palette = null,
-    string? Idle = null, string? Station = null, string? Helmet = null);
+    string? Idle = null, string? Station = null, string? Helmet = null, bool VaryResidents = false);
 internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceDonor);
 internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string Pose, string Socket, string? Grip = null);
-internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null);
+internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null,
+    uint[]? MaleFaces = null, uint[]? FemaleFaces = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
 internal sealed class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : IDisposable
@@ -18,6 +19,21 @@ internal sealed class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : I
     private readonly ClassicHumanRecipe _recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(
         Godot.FileAccess.GetFileAsString("res://config/classic-humanoids-v1.json"))
         ?? throw new InvalidDataException("Classic humanoid recipes are absent.");
+
+    // Many different people can use the same base FRM. Select only the
+    // presentation from stable MAP identity. Changing weapons, moving, or
+    // visiting the level in a different order must not change that choice.
+    internal static uint ResidentFace(ClassicHumanRecipe recipe, ClassicHumanBinding binding,
+        int prototype, int objectId, int serial)
+    {
+        if (!binding.VaryResidents) return binding.FaceDonor;
+        var faces = binding.Female ? recipe.FemaleFaces : recipe.MaleFaces;
+        if (faces is not { Length: > 0 } || faces.Contains(0u) || faces.Distinct().Count() != faces.Length)
+            throw new InvalidDataException("Resident appearance requires a nonempty list of distinct face sources.");
+        var id = objectId < 0 ? serial : objectId;
+        var key = unchecked((uint)prototype * 31u + (uint)id);
+        return faces[key % (uint)faces.Length];
+    }
 
     internal ClassicPlayerBody? Create(string artPath, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null)
     {
@@ -41,7 +57,9 @@ internal sealed class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : I
             }
             if (held is null) return null;
         }
-        var face = _recipe.Premades.SingleOrDefault(row => row.Campaign == choice?.Campaign && row.Id == choice?.PremadeId)?.FaceDonor ?? binding.FaceDonor;
+        var face = placed is not null && choice is null
+            ? ResidentFace(_recipe, binding, placed.Pid, placed.ObjectId, placed.Serial)
+            : _recipe.Premades.SingleOrDefault(row => row.Campaign == choice?.Campaign && row.Id == choice?.PremadeId)?.FaceDonor ?? binding.FaceDonor;
         var faceKey = new FalloutFormKey("FalloutNV.esm", face);
         var outfit = FalloutDialogueTopic.Find(_records, "ARMO", binding.Outfit);
         FalloutActorAppearanceState? state = null;

@@ -6,6 +6,9 @@ namespace OpenNV.Runtime.World.Cells;
 internal partial class RuntimeNativePlayer
 {
     private FalloutPlayerMovementSpeed? _movementSpeed;
+    // Walking in a toddler presentation uses the same source movement rules
+    // and actor effects, with distances scaled to the authored stride.
+    private float StrideScale => _playerPolicy?.Invoke().PlayerToddler == true ? _sourceScale : 1f;
     private FalloutPlayerMovement ResolveMovementSpeed(bool running)
     {
         var values = _combatActorValue ?? throw new NotSupportedException("Player movement has no actor-value owner.");
@@ -38,7 +41,7 @@ internal partial class RuntimeNativePlayer
     // Unlike fast travel, ordinary movement may have an overencumbered speed.
     internal float PredictMovementSpeedMeters(bool running)
     {
-        var speed = ResolveMovementSpeed(running).Speed * UnitsToMeters;
+        var speed = ResolveMovementSpeed(running).Speed * UnitsToMeters * StrideScale;
         return float.IsFinite(speed) && speed >= 0 ? speed :
             throw new InvalidDataException("Player movement speed is not finite and nonnegative.");
     }
@@ -62,7 +65,7 @@ internal partial class RuntimeNativePlayer
             _crippledLegSpeedMultiplier = result.LimbMultiplier;
             _crippledLegMovementError = null;
             PublishLimbMovementState();
-            return result.Speed * UnitsToMeters;
+            return result.Speed * UnitsToMeters * StrideScale;
         }
         catch (Exception error)
         {

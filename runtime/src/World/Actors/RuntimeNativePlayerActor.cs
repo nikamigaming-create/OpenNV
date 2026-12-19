@@ -33,6 +33,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
     internal FalloutNifSphereBound? CurrentLightingBound(MeshInstance3D mesh)
         => Actor.CurrentMeshWorldBound(_content, mesh);
     internal string? Error { get; private set; }
+    internal NativeToddlerRig? PlaySuit { get; }
     internal bool Toddler { get; private set; }
     internal void SetToddler(bool enabled)
     {
@@ -101,7 +102,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
 
     internal RuntimeNativePlayerActor(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutNpcAppearance appearance,
         FalloutFormKey? weapon, bool firstPerson, float units, Color ambient, byte weaponMods = 0,
-        IFalloutFormLists? formLists = null)
+        IFalloutFormLists? formLists = null, bool toddler = false)
     {
         Name = firstPerson ? "NativeFirstPersonBody" : "NativeThirdPersonBody";
         _records = records; _content = content; _first = firstPerson;
@@ -109,10 +110,13 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         appearance = FalloutWeaponBipedModels.Apply(records, appearance, weapon, formLists);
         var models = firstPerson ? appearance.Models.Where(part => part.Role is "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
             .Select(FirstPersonPart).ToArray() : appearance.Models;
+        var tailor = !firstPerson && toddler && FalloutRaceProperties.IsChild(records.GetEffective(appearance.Race)) &&
+            models.Any(part => part.Role == "body");
+        if (tailor) models = models.Where(part => part.Role != "body").ToArray();
         try
         {
             Actor = RuntimeNativeNpc.Create(appearance with { Models = models, SkeletonPath = firstPerson ? _directory + "/skeleton.nif" : appearance.SkeletonPath }, content, units,
-                (npc, part, nif, geometry) => NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, ambient));
+                (npc, part, nif, geometry) => NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, ambient), toddler: tailor);
             AddChild(Actor); Actor.SetProcess(false);
             var pipBoy = appearance.EquippedArmor.Any(key => (records.GetEffective(key).ReadSubrecords()
                 .Single(field => field.Signature == "BMDT").Data.Span[0] & 0x40) != 0);
@@ -148,6 +152,11 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
                             foreach (var mesh in part.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
                             { mesh.Layers = 0; mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
                 }
+            }
+            if (tailor)
+            {
+                PlaySuit = new(Skeleton);
+                Toddler = true;
             }
             if (firstPerson) NativePlayerSelfVisibility.Apply(Actor);
             SetAmbient(ambient);
@@ -238,7 +247,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             // Base idle and steady aim follow simulation time. The weapon's
             // animation multiplier belongs to the separate action-rate owner.
             _seconds += delta;
-            SelectMovement(delta, movement, grounded);
+            if (PlaySuit is null) SelectMovement(delta, movement, grounded);
             Skeleton.ResetSourceBonePoses();
             Skeleton.Node.SetBonePose(Skeleton.BoneIndex(_idle!.Sequence.TargetName), Transform3D.Identity);
             var count = 0;
@@ -248,6 +257,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (_drawn && _grip is not null) _animationLayers[count++] = (_grip, SourceTime(_grip, _seconds));
             if (_actionClip is not null) _animationLayers[count++] = (_actionClip, SourceTime(_actionClip, _actionSeconds));
             RuntimeNativeNifAnimation.ApplyLayers(_animationLayers.AsSpan(0, count));
+            PlaySuit?.Advance(delta, movement, grounded);
             PublishWeaponActionParent();
         }
         catch (Exception error) { Error = error.Message; GD.PushError("OPENNV_PLAYER_ANIMATION_UNBOUND " + error); }

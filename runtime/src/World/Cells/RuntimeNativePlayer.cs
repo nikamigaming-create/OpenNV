@@ -304,6 +304,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal void Teleport(Transform3D authoredFloorTransform)
     {
         _hexTarget = null;
+        _hexClick = null;
+        HexBoard?.Cancel();
         ReleaseGrab();
         if (_furniturePhase != 0) throw new NotSupportedException("Teleporting an active furniture interaction needs interruption/phase restoration.");
         if (_configuration is null)
@@ -336,6 +338,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             new Vector3(position[0], position[1], position[2]));
         _hexTarget = null;
         _hexClick = null;
+        HexBoard?.Cancel();
+        ResetHexFocus();
         _pitchRadians = viewPitchRadians;
         if (_xr is null) _camera.Rotation = new Vector3(_pitchRadians, 0, 0);
         Velocity = Vector3.Zero;
@@ -483,8 +487,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
                 input.MoveBackward.Action,
                 input.MoveForward.Action)
             : Vector2.Zero;
-        var forward = -_camera.GlobalBasis.Z;
-        var right = _camera.GlobalBasis.X;
+        var inputBasis = HexViewActive && _hexCamera is not null ? _hexCamera.GlobalBasis : _camera.GlobalBasis;
+        var forward = -inputBasis.Z;
+        var right = inputBasis.X;
         forward.Y = 0.0f;
         right.Y = 0.0f;
         var direction = right.Normalized() * movement.X + forward.Normalized() * movement.Y;

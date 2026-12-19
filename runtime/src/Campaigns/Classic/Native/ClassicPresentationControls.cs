@@ -36,7 +36,7 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
             {
                 Current = true,
                 CullMask = ClassicWorldPreview.SharedLayer |
-                (index == 0 ? ClassicWorldPreview.SpriteLayer : ClassicWorldPreview.ModelLayer)
+                (index == 0 ? ClassicWorldPreview.SpriteLayer : ClassicWorldPreview.ModelView)
             };
             view.AddChild(camera); _cameras.Add(camera);
             container.AddChild(new Label
@@ -105,13 +105,18 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
     public override void _Process(double delta)
     {
         if (_world is null) return;
-        foreach (var key in new[] { Key.F2, Key.F3, Key.F4 })
+        foreach (var key in new[] { Key.F2, Key.F3, Key.F4, Key.F7 })
         {
             if (!Input.IsPhysicalKeyPressed(key)) { _heldKeys.Remove(key); continue; }
             if (!_heldKeys.Add(key)) continue;
             if (key == Key.F2) ToggleChrome();
             if (key == Key.F3) Compare();
             if (key == Key.F4) ToggleModels();
+            if (key == Key.F7 && _world.Contours is { } ink)
+            {
+                ink.Visible = !ink.Visible;
+                GD.Print($"OPENNV_CONTOURS enabled={ink.Visible}");
+            }
         }
         if (!_split.Visible) return;
         var size = GetViewport().GetVisibleRect().Size;

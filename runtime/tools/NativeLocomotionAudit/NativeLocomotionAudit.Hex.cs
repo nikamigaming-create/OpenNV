@@ -50,6 +50,16 @@ public partial class NativeLocomotionAudit
                     player.UpdateHexView();
                 }
             }
+            var floor = new NativeHexFloor();
+            foreach (var y in new[] { 0f, 4f })
+            {
+                floor.AddTriangle(new(-6, y, -6), new(6, y, -6), new(6, y, 6), .8f);
+                floor.AddTriangle(new(-6, y, -6), new(-6, y, 6), new(6, y, 6), .8f);
+            }
+            if (floor.Count != floor.Columns * 2 || floor.Columns < 150 ||
+                floor.Tiles.Any(t => NativeHexFloor.Nearest(t.Center) != t.Address))
+                throw new InvalidOperationException("Overlapping floors lost height or axial identity.");
+            player.SetHexFloor(floor);
             await Tick(10);
             if (!player.IsOnFloor() || GetViewport().GetCamera3D()?.Name != "HexCamera")
                 throw new InvalidOperationException($"Hex view did not acquire a grounded player at {player.GlobalPosition}.");
@@ -78,15 +88,45 @@ public partial class NativeLocomotionAudit
             if (player.GlobalPosition.DistanceTo(diagonal) > 0.02f)
                 throw new InvalidOperationException($"Clicked neighbour missed: {player.GlobalPosition} expected {diagonal}.");
             Click(start); await Tick(90);
-            Click(start + Vector3.Back * 3); await Tick(5);
-            if (player.GlobalPosition.DistanceTo(start) > 0.02f)
-                throw new InvalidOperationException($"Hex return or distant click refusal failed: {player.GlobalPosition}.");
+            Click(start + Vector3.Back * 2); await Tick(90);
+            if (player.GlobalPosition.DistanceTo(start + Vector3.Back * 2) > .02f || player.HexBoard!.VisibleTiles < 100)
+                throw new InvalidOperationException($"Distant click missed on surveyed floor: {player.GlobalPosition}, visible={player.HexBoard?.VisibleTiles}.");
+            Click(start); await Tick(90);
+            void Mouse(MouseButton button, Vector2 relative)
+            {
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = true }, true);
+                GetViewport().PushInput(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative }, true);
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = false }, true);
+            }
+            Mouse(MouseButton.WheelDown, Vector2.Zero);
+            Mouse(MouseButton.Middle, new(150, 11));
+            await Tick(2);
+            if (player.HexDistance <= 8 || player.HexFocus.DistanceTo(start) < .1f)
+                throw new InvalidOperationException("Hex camera failed to pan and zoom.");
+            GetViewport().PushInput(new InputEventKey { PhysicalKeycode = Key.Home, Pressed = true }, true);
+            Mouse(MouseButton.Right, new(0, 82));
+            await Tick(2);
+            if (player.HexFocus.DistanceTo(start) > .02f) throw new InvalidOperationException("Recenter lost the player.");
+            // Keep the target in view above the wall at this pitch.
+            var far = start + Vector3.Forward * 4;
+            Click(far);
+            float maxX = 0;
+            for (var frame = 0; frame < 300; frame++)
+            {
+                await Tick(1);
+                maxX = Math.Max(maxX, Math.Abs(player.GlobalPosition.X));
+            }
+            if (maxX < 3f || player.GlobalPosition.DistanceTo(far) > .02f)
+                throw new InvalidOperationException($"Route did not go around wall: {player.GlobalPosition} maxX={maxX} status={player.HexBoard.Status} reason={player.HexBoard.Rejection}.");
+            Click(start); await Tick(300);
+            if (player.GlobalPosition.DistanceTo(start) > .02f)
+                throw new InvalidOperationException($"Return trip missed: {player.GlobalPosition}.");
             Input.ActionPress(forward); await Tick(1); Input.ActionRelease(forward); await Tick(90);
             if (Math.Abs(player.GlobalPosition.Z + 1) > 0.02f || Math.Abs(player.GlobalPosition.X) > 0.01f ||
                 !player.Camera.Transform.IsEqualApprox(eye))
                 throw new InvalidOperationException($"Single press changed eye or missed first hex: {player.GlobalPosition}.");
             Input.ActionPress(forward); await Tick(60); Input.ActionRelease(forward); await Tick(40);
-            if (player.GlobalPosition.Z >= -1.01f || player.GlobalPosition.Z <= -1.9f ||
+            if (Math.Abs(player.GlobalPosition.Z + 1) > .02f ||
                 Math.Abs(player.Velocity.Z) > 0.01f)
                 throw new InvalidOperationException($"Blocked hex did not stop at wall: {player.GlobalPosition}.");
             player.ApplySourceCamera(eye); await Tick(1);
@@ -95,7 +135,7 @@ public partial class NativeLocomotionAudit
             if (player.Camera.Current) throw new InvalidOperationException("Hex camera did not resume.");
             player.SetModalInput(true); await Tick(1);
             if (!player.Camera.Current) throw new InvalidOperationException("Modal camera lost ownership.");
-            GD.Print($"OPENNV_OWNED_HEX_PASS campaign={campaign} step=1 clickReturn=true distantRefused=true wallStop={player.GlobalPosition.Z} cameraRestore=true level=synthetic");
+            GD.Print($"OPENNV_OWNED_HEX_PASS campaign={campaign} step=1 clickReturn=true floor={floor.Count} visible={player.HexBoard.VisibleTiles} detour={maxX} zoom=true pan=true wallStop={player.GlobalPosition.Z} cameraRestore=true level=synthetic");
         }
         finally
         {

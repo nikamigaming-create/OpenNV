@@ -34,6 +34,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     private sealed record Execution(ClassicIntProcedureResult Result, IReadOnlyDictionary<string, ClassicIntProcedureState> States);
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly ClassicNativeScriptMessages _messages = new(path => player.Catalog.Read(path, out _));
+    internal ClassicNativeScriptMessages Messages => _messages;
     private readonly Queue<string> _pendingMessages = [];
     private Dictionary<string, int> _externals = new(player.Initialization?.ExternalVariables ?? new Dictionary<string, int>(), StringComparer.Ordinal);
     private Dictionary<string, string> _externalOwners = new(player.Initialization?.ExternalOwners ?? new Dictionary<string, string>(), StringComparer.Ordinal);
@@ -223,18 +224,19 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             fixedParameter: player.Choice.Campaign == "fallout-1" && entering ? firstVisit ? 1 : 0 : null);
     }
 
+    internal ClassicConversation? Conversation { get; private set; }
     internal ClassicIntProcedureResult ActorEvent(ClassicMapLevel level, Fallout1NativeMapObject row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
-        int? fixedParameter, int sourceObject, ClassicIntTimerState? timers, int? hitPoints) =>
+        int? fixedParameter, int sourceObject, ClassicIntTimerState? timers, int? hitPoints, int? choice = null) =>
         WorldScriptEvent(level, row, program, state, action, initializeModule, player.CombatActive?.Invoke(),
             acceptAnimations: null,
-            actorEvent: true, fixedParameter: fixedParameter, sourceObject: sourceObject, timerState: timers, actorHitPoints: hitPoints);
+            actorEvent: true, fixedParameter: fixedParameter, sourceObject: sourceObject, timerState: timers, actorHitPoints: hitPoints, dialogueChoice: choice);
 
     private ClassicIntProcedureResult WorldScriptEvent(ClassicMapLevel level, Fallout1NativeMapObject? row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
         bool? combatActive, Action<IReadOnlyList<ClassicIntAnimationCommand>>? acceptAnimations,
         bool actorEvent = false, int? fixedParameter = null, int sourceObject = int.MaxValue, ClassicIntTimerState? timerState = null, int? actorHitPoints = null, bool? firstVisit = null,
-        ClassicSpatialSite? spatial = null, Action<int>? requestElevator = null)
+        ClassicSpatialSite? spatial = null, Action<int>? requestElevator = null, int? dialogueChoice = null)
     {
         if (level.Path != player.MapPath) throw new InvalidOperationException("Script event belongs to an inactive map.");
         level = player.Level;
@@ -293,9 +295,25 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             FixedParameter: fixedParameter, Traits: actorEvent ? player.Actors.TraitValues : null,
             ScriptAction: action, MessageSource: _messages, ObjectUse: use, ExternalOwners: _externalOwners, CritterStates: critterStates,
             PartyMembersByPid: player.Choice.Campaign == "fallout-2" ? player.PartyMembersByPid : null,
-            RequestElevator: requestElevator);
-        var result = ClassicIntEvents.Execute(program, player.Choice.Campaign, action, state, context, world, player.RandomContract,
-            initializeModule: initializeModule);
+            RequestElevator: requestElevator,
+            ObjectArt: handle =>
+            {
+                if (handle != dude) return unchecked((int)level.Objects.TopLevelObjects.Single(o => o.Serial == handle - 1).Fid);
+                var art = ClassicPlayerAnimation.SourceArt(path => player.Catalog.Read(path, out _),
+                    player.Choice.Character.Female, player.Choice.Campaign, player.Inventory);
+                return 0x01000000 | (art.Weapon << 12) | art.Index;
+            },
+            ObjectName: handle => handle == dude ? player.Choice.Character.Name : player.Inventory.HostName(handle - 1),
+            Equipment: player.Inventory.ScriptEquipment());
+        var talking = actorEvent && row is not null && action == 11 && !initializeModule;
+        ClassicConversation? dialogue = null;
+        ClassicIntProcedureResult result;
+        if (talking)
+            (result, dialogue) = ClassicConversation.Execute(row!.Serial, player.Choice.Campaign, program, state, context,
+                world, player.RandomContract, _messages, stats[(dude, 4)], Conversation, dialogueChoice);
+        else
+            result = ClassicIntEvents.Execute(program, player.Choice.Campaign, action, state, context, world, player.RandomContract,
+                initializeModule: initializeModule);
         var changed = result.WorldObjects;
         Action? placement = null;
         var movements = changed.Movements;
@@ -364,6 +382,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         _globals = new(result.State.GlobalVariables); _mapVariables[level.Path] = new(result.State.MapVariables);
         _externals = new(result.ExternalVariables, StringComparer.Ordinal);
         _externalOwners = new(result.ExternalOwners, StringComparer.Ordinal);
+        if (talking) Conversation = dialogue;
         PublishMessages(result.MessageEffects);
         if (interaction && !doors.OrderBy(item => item.Key).SequenceEqual(changed.Doors.OrderBy(item => item.Key)))
             PassageChanged?.Invoke();

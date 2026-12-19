@@ -47,6 +47,15 @@ internal static class IdleTransitionContracts
             FalloutIdleGroupTextKeys.Read("SpecialIdle_Other", [new(0, "Attach"), new(1, "start")]).Kind(0, 0) == FalloutIdleGroupKeyKind.TimedAction,
             "Foreign-group or pre-start Attach was globally ignored.");
 
+        var repeated = FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture",
+            [new(0, "Blend:5\r\nBlendIn:2"), new(.5f, "bLeNd: 5\nBlendOut:3"), new(1, "end")]);
+        Require(repeated.Blend == new FalloutIdleTransition.Metadata(5, 2, 3) &&
+            repeated.Kind(0, 0) == FalloutIdleGroupKeyKind.TransitionMetadata &&
+            repeated.Kind(1, 0) == FalloutIdleGroupKeyKind.TransitionMetadata,
+            "Repeated equivalent metadata shifted the compiled key indices or corrupted the blend.");
+        Reject(() => FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture", [new(0, "Blend:5"), new(.1f, "blend:4")]));
+        Reject(() => FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture", [new(0, "BlendIn:256")]));
+
         var creature = new FalloutFormKey("Fixture.esm", 1); var sound = new FalloutFormKey("Fixture.esm", 2);
         var draws = 0;
         uint Draw(uint bound) { Require(bound == 100, "Sound gate changed the shared draw domain."); draws++; return 20; }

@@ -103,7 +103,8 @@ internal static class ClassicSurfaceLighting
     private const string SkinFinish = """
         ROUGHNESS = clamp(ROUGHNESS, .53, .82);
         SPECULAR *= .83;
-        SSS_STRENGTH = .12;
+        SSS_STRENGTH = .1;
+        BACKLIGHT = ALBEDO * vec3(.2, .065, .036);
         """;
 
     private static string SurfaceInputs(string tile) => $$"""

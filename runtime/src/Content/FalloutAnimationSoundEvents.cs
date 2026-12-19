@@ -145,6 +145,9 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         _activeEvents.Values.All(entry => entry.Played && entry.Path is not null && FalloutAnimationSoundEventsSnapshot.Hash(entry.MediaSha256));
     internal IEnumerable<FalloutAnimationSoundEvent> PendingNativeCompletion =>
         _activeEvents.Values.Where(entry => !CanCapturePlayback(entry.Generation));
+    internal string? PlaybackBlocker(long generation) => _playbackCaptures.TryGetValue(generation, out var capture)
+        ? ObservePlayback(capture).Error : "no retained sample cursor";
+
     internal bool HasPlaybackBinding(long generation) => _playbackCaptures.ContainsKey(generation);
     internal bool HasLivePlayback(long generation) => CanCapturePlayback(generation);
     internal IEnumerable<string> PartialLanes => _partialLanes;
@@ -266,7 +269,7 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
             if (!FalloutAnimationSound.Variants(source, entry.Variants).SequenceEqual(entry.Variants, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved sound variants are outside their source request.");
             var selected = FalloutAnimationSound.WithTextKeyContext(
-                FalloutAnimationSound.Select(source, entry.Variants, new(entry.RandomBefore), true, entry.StereoOutput), entry.TextKey);
+                FalloutAnimationSound.Select(source, entry.Variants, new(entry.RandomBefore), true, entry.StereoOutput, supportsRadiusLoop: true), entry.TextKey);
             if (selected.Play != entry.Played || selected.Path != entry.Path || selected.PitchScale != entry.PitchScale ||
                 selected.RandomAfter != entry.RandomAfter || !selected.Unbound.SequenceEqual(entry.PartialLanes))
                 throw new InvalidDataException("Saved audio selection or partial lanes differ from the consumed source request.");

@@ -125,7 +125,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             }
             if (binding.UseSourcePalette)
                 _materials.Apply(instance, orientation * assembly.Transform, binding, art, frame, pixelsPerMeter, paintCenter);
-            else if (binding.OwnedSurface is null) BindLinearVertexMaterials(instance);
+            else if (binding.OwnedSurface is null) BindAuthoredFinishes(instance);
             if (binding.OwnedSurface is not null)
             {
                 var material = binding.OwnedSurface switch
@@ -172,12 +172,24 @@ internal sealed class ClassicAuthoredScenery : IDisposable
         return document.GenerateScene(state) as Node3D ?? throw new InvalidDataException("Classic authored mesh has no scene.");
     }
 
-    private void BindLinearVertexMaterials(Node3D root)
+    private void BindAuthoredFinishes(Node3D root)
     {
         Shader? shader = null;
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
+                if (mesh.GetActiveMaterial(surface) is StandardMaterial3D pigment && !pigment.VertexColorUseAsAlbedo)
+                {
+                    var key = (pigment.GetInstanceId(), 0UL);
+                    if (!_finishes.TryGetValue(key, out var finish))
+                    {
+                        finish = ClassicOrganicFinish.Bind(pigment);
+                        if (finish is null) continue;
+                        _finishes.Add(key, finish);
+                    }
+                    mesh.SetSurfaceOverrideMaterial(surface, finish);
+                    continue;
+                }
                 // Textured, transparent and additional material features retain
                 // their existing importer owner. This adapter only binds the
                 // plain opaque double-sided vertex-painted glTF contract.

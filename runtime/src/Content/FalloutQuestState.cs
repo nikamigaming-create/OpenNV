@@ -267,6 +267,15 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     internal bool IsCompleted(FalloutFormKey quest) => Require(quest).Completed;
     internal bool IsFailed(FalloutFormKey quest) => Require(quest).Failed;
     internal FalloutFormKey? ActiveQuest => _states.Where(pair => pair.Value.Active).Select(pair => (FalloutFormKey?)pair.Key).SingleOrDefault();
+    internal string? ActiveObjectiveText()
+    {
+        if (ActiveQuest is not { } key) return null;
+        var current = Require(key);
+        if (current.Completed || current.Failed) return null;
+        foreach (var objective in current.Objectives.Values)
+            if (objective.Displayed && !objective.Completed) return current.ObjectiveText[objective.Index];
+        return null;
+    }
     internal string ObjectiveText(FalloutFormKey quest, uint index) => Require(quest).ObjectiveText[index];
     internal void ForceActive(FalloutFormKey quest)
     {

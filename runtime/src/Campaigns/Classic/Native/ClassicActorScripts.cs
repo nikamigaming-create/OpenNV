@@ -95,8 +95,31 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
             throw new NotSupportedException(entry?.Failure ?? "Actor has not completed source startup/map entry.");
     }
 
+    internal void Talk(int serial)
+    {
+        if (player.Doors.Conversation is not null) throw new InvalidOperationException("Finish the current conversation first.");
+        player.Combat.RequireExploration();
+        RequireReady(serial);
+        // Legacy modules route script_action through the normal index-one
+        // fallback. Requiring a named talk_p_proc drops those conversations.
+        if (!_entries.TryGetValue(Key(player.MapPath, serial), out var entry))
+            throw new NotSupportedException("This actor has no source script.");
+        var actor = entry.Source;
+        if (player.Moving || !player.ActorMotion.Visible(actor) || actor.Elevation != player.Elevation ||
+            !player.Combat.IsLivingTarget(serial) || ClassicHexGrid.Distance(player.Tile, player.ActorMotion.Tile(player.MapPath, actor)) > 1)
+            throw new InvalidOperationException("Walk up to the speaker first.");
+        Dispatch(serial, 11, sourceObject: int.MaxValue);
+    }
+
+    internal void Respond(ClassicConversation turn, int? choice)
+    {
+        if (!ReferenceEquals(turn, player.Doors.Conversation)) throw new InvalidOperationException("This response is no longer active.");
+        _ = turn.Selection(choice);
+        Dispatch(turn.Serial, 11, sourceObject: int.MaxValue, choice: choice);
+    }
+
     internal bool Dispatch(int serial, int action, int? fixedParameter = null, int sourceObject = 0,
-        ClassicIntTimerState? timers = null, bool initialize = false, int? hitPoints = null)
+        ClassicIntTimerState? timers = null, bool initialize = false, int? hitPoints = null, int? choice = null)
     {
         var key = Key(player.MapPath, serial);
         if (!_entries.TryGetValue(key, out var entry) || entry.Retired) return false;
@@ -104,13 +127,13 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         try
         {
             var result = player.Doors.ActorEvent(entry.Level, entry.Source, entry.Program, entry.State,
-                action, initialize, fixedParameter, sourceObject, timers, hitPoints);
+                action, initialize, fixedParameter, sourceObject, timers, hitPoints, choice);
             _entries[key] = entry with { State = result.State, Events = [.. entry.Events, action] };
             return result.WorldObjects.ScriptOverrides;
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)
         {
-            _entries[key] = entry with { Failure = $"Actor {serial} {ClassicIntEvents.Name(player.Choice.Campaign, action)}: {error.Message}" };
+            if (action != 11) _entries[key] = entry with { Failure = $"Actor {serial} {ClassicIntEvents.Name(player.Choice.Campaign, action)}: {error.Message}" };
             throw;
         }
     }

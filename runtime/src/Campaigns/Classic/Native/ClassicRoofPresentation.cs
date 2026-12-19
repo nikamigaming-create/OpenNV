@@ -3,7 +3,8 @@ using OpenNV.Runtime.Campaigns.Fallout1;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-/// <summary>Source roof tiles grouped by connected building, cut away when the player is underneath.</summary>
+/// <summary>Keep each MAP roof connected for overhead cutaways. Physical roofs
+/// still cover the first person and tracked cameras while the plan is open.</summary>
 internal sealed partial class ClassicRoofPresentation : Node3D
 {
     private readonly Dictionary<int, Node3D> _byTile = [];
@@ -11,46 +12,93 @@ internal sealed partial class ClassicRoofPresentation : Node3D
     private Node3D? _cutaway;
     private bool _enabled = true;
 
-    internal void Build(uint[] tiles, IReadOnlyList<string> names, ClassicArtCache art, float height, int texturePixels)
+    internal void Build(uint[] tiles, IReadOnlyList<string> names, ClassicArtCache art,
+        ClassicBlockoutPolicy policy, ClassicOwnedWorldAssets? assets, bool[] covered)
     {
         Name = "ClassicSourceRoofs";
-        var remaining = Enumerable.Range(0, tiles.Length).Where(index => ((tiles[index] >> 16) & 0xfff) != 1).ToHashSet();
+        int Art(int index) => (int)((tiles[index] >> 16) & 0xfff);
+        string PathFor(int id) => id < names.Count ? "art/tiles/" + names[id] :
+            throw new InvalidDataException("Source roof art index exceeds tiles.lst.");
+        if (tiles.Length != Fo1HexMath.FloorWidth * Fo1HexMath.FloorHeight || covered.Length != tiles.Length)
+            throw new InvalidDataException("Roof and floor dimensions differ.");
+        // A transparent tile carries no shell. It cannot connect two buildings
+        // or switch the interior lighting in an open courtyard.
+        var valid = Enumerable.Range(0, tiles.Length).Select(Art).Where(id => id != 1).Distinct()
+            .Where(id => art.Frame(PathFor(id)).Frame.PaletteIndexes.Any(color => color != 0)).ToHashSet();
+        var remaining = Enumerable.Range(0, tiles.Length).Where(index => valid.Contains(Art(index))).ToHashSet();
+        var panels = new Dictionary<int, BoxMesh>();
+        var originals = new Dictionary<int, ArrayMesh>();
         while (remaining.Count > 0)
         {
-            var group = new List<int>(); var queue = new Queue<int>();
-            var seed = remaining.First(); remaining.Remove(seed); queue.Enqueue(seed);
+            var group = new List<int>();
+            var queue = new Queue<int>();
+            var seed = remaining.First();
+            remaining.Remove(seed);
+            queue.Enqueue(seed);
             while (queue.TryDequeue(out var index))
             {
                 group.Add(index);
                 foreach (var next in new[] { index - 100, index + 100, index % 100 == 0 ? -1 : index - 1, index % 100 == 99 ? -1 : index + 1 })
                     if (remaining.Remove(next)) queue.Enqueue(next);
             }
-            var building = new Node3D { Name = $"Roof_{seed}" }; AddChild(building); _buildings.Add(building);
+            var building = new Node3D { Name = $"Roof_{seed}" };
+            AddChild(building);
+            _buildings.Add(building);
             foreach (var index in group) _byTile.Add(index, building);
-            foreach (var pieces in group.GroupBy(index => (int)((tiles[index] >> 16) & 0xfff)))
+            foreach (var pieces in group.GroupBy(Art))
             {
-                if (pieces.Key >= names.Count) throw new InvalidDataException("Source roof art index exceeds tiles.lst.");
-                var path = "art/tiles/" + names[pieces.Key]; var indices = pieces.ToArray();
-                if (!art.Frame(path).Frame.PaletteIndexes.Any(color => color != 0)) continue;
-                var instances = new MultiMesh
+                var path = PathFor(pieces.Key);
+                var indices = pieces.ToArray();
+                var texture = art.Floor(path, policy.FloorTexturePixels, false);
+                if (!originals.TryGetValue(pieces.Key, out var source))
                 {
-                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    Mesh = ClassicHexBlockout.FloorPatch(new StandardMaterial3D
+                    source = ClassicHexBlockout.FloorPatch(new StandardMaterial3D
                     {
-                        AlbedoTexture = art.Floor(path, texturePixels, false),
+                        AlbedoTexture = texture,
                         Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
                         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-                    }),
-                    InstanceCount = indices.Length,
-                };
-                for (var i = 0; i < indices.Length; i++)
-                    instances.SetInstanceTransform(i, new Transform3D(Basis.Identity,
-                        Fo1HexMath.FloorPatchCenter(indices[i]) + Vector3.Up * height));
-                var mesh = new MultiMeshInstance3D { Name = $"SourceRoofArt_{pieces.Key}", Multimesh = instances };
-                mesh.SetMeta("source_art", path); building.AddChild(mesh);
+                    });
+                    originals.Add(pieces.Key, source);
+                }
+                Add(source, "SourceRoofArt", policy.RoofHeight, assets is null ? ClassicWorldPreview.SharedLayer : ClassicWorldPreview.SpriteLayer);
+                if (assets is null) continue;
+                if (!panels.TryGetValue(pieces.Key, out var panel))
+                {
+                    var ceiling = assets.Recipe.RoofLining ?? throw new InvalidDataException("Missing town roof lining.");
+                    panel = ClassicRoofSurface.Build(texture, assets.Material(ceiling), ceiling.RepeatMeters);
+                    panels.Add(pieces.Key, panel);
+                }
+                Add(panel, "RoofShell", policy.RoofSoffit + ClassicRoofSurface.Thickness / 2, ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer);
+                foreach (var index in indices) covered[index] = true;
+
+                void Add(Mesh mesh, string name, float height, uint layers)
+                {
+                    var instances = new MultiMesh
+                    {
+                        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                        Mesh = mesh,
+                        InstanceCount = indices.Length
+                    };
+                    for (var i = 0; i < indices.Length; i++)
+                        instances.SetInstanceTransform(i, new Transform3D(Basis.Identity,
+                            Fo1HexMath.FloorPatchCenter(indices[i]) + Vector3.Up * height));
+                    var roof = new MultiMeshInstance3D { Name = $"{name}_{pieces.Key}", Multimesh = instances, Layers = layers };
+                    roof.SetMeta("source_art", path);
+                    building.AddChild(roof);
+                }
             }
+        }
+    }
+
+    internal static void SetOverhead(Node3D building, bool draw)
+    {
+        foreach (var panel in building.GetChildren().OfType<MultiMeshInstance3D>())
+        {
+            if ((panel.Layers & ClassicWorldPreview.CaveCeilingLayer) != 0)
+                panel.Layers = ClassicWorldPreview.CaveCeilingLayer | (draw ? ClassicWorldPreview.ModelLayer : 0u);
+            else panel.Visible = draw;
         }
     }
 
@@ -59,14 +107,14 @@ internal sealed partial class ClassicRoofPresentation : Node3D
         var hex = Fo1HexMath.NearestTile(position);
         var next = hex < 0 ? null : _byTile.GetValueOrDefault(ClassicHexGrid.FloorIndex(hex));
         if (_cutaway == next) return;
-        if (_cutaway is not null) _cutaway.Visible = _enabled;
+        if (_cutaway is not null) SetOverhead(_cutaway, _enabled);
         _cutaway = next;
-        if (_cutaway is not null) _cutaway.Visible = false;
+        if (_cutaway is not null) SetOverhead(_cutaway, false);
     }
 
     internal void Toggle()
     {
         _enabled = !_enabled;
-        foreach (var building in _buildings) building.Visible = _enabled && building != _cutaway;
+        foreach (var building in _buildings) SetOverhead(building, _enabled && building != _cutaway);
     }
 }

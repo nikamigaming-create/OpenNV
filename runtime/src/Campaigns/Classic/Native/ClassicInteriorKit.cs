@@ -9,9 +9,10 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicInteriorBinding(int Type, string Art, string Model, float X = 0, float Y = 0, float Z = 0,
     float Yaw = 0, float Width = 1, float Depth = 1, float Height = 1, int Frames = 1, bool Sconce = false,
     ClassicMovingPart[]? Parts = null, bool Water = false, bool Structural = true, string? Joint = "masonry_course", string? LoweredFloor = null,
-    float? Back = null, string? Follows = null, float[]? Extension = null);
+    float? Back = null, string? Follows = null, float[]? Extension = null, int Aperture = 0,
+    int? TableMate = null, bool OnTable = false, float? PlaqueSlope = null, float[]? Cycle = null);
 internal sealed record ClassicMovingPart(string Model, float X = 0, float Y = 0, float Z = 0,
-    float Pitch = 0, float Yaw = 0, float HingeX = 0, float HingeY = 0, float HingeZ = 0);
+    float Pitch = 0, float Yaw = 0, float HingeX = 0, float HingeY = 0, float HingeZ = 0, float Roll = 0);
 internal sealed record ClassicInteriorRecipe(string Schema, ClassicInteriorBinding[] Bindings);
 
 /// <summary>
@@ -58,10 +59,16 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             prototype = ClassicAuthoredScenery.LoadModel("res://assets/classic/architecture/" + name + ".glb");
             try
             {
-                var source = name.StartsWith("cell_", StringComparison.Ordinal)
-                    ? assets.Recipe.IndustrialFinish ?? throw new InvalidDataException("Missing industrial finish.")
-                    : assets.Recipe.OutdoorStone ?? throw new InvalidDataException("Missing worked stone surface.");
-                ClassicAssembly.Dress(prototype, assets.Material(source), _surfaces);
+                var source = name switch
+                {
+                    _ when name.StartsWith("cell_", StringComparison.Ordinal) => assets.Recipe.IndustrialFinish,
+                    _ when name.StartsWith("town_", StringComparison.Ordinal) => assets.Recipe.RoofLining,
+                    _ when name.StartsWith("wood_", StringComparison.Ordinal) => assets.Recipe.Joinery,
+                    _ => assets.Recipe.OutdoorStone
+                } ?? throw new InvalidDataException($"Missing architectural surface for {name}.");
+                ClassicAssembly.Dress(prototype, assets.Material(source), _surfaces,
+                    assets.Recipe.IndustrialFinish is { } metal ? assets.Material(metal) : null,
+                    assets.Recipe.Joinery is { } wood ? assets.Material(wood) : null);
                 foreach (var material in _surfaces.Values)
                     if (!cuts.Contains(material)) cuts.Add(material);
                 _parts.Add(name, prototype);
@@ -129,7 +136,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         return world * mount.Transform * body;
     }
 
-    internal Node3D Build(ClassicInteriorBinding binding, Fallout1NativeFrmFrame frame, int frameIndex, Vector3 anchor, int tile)
+    internal Node3D Build(ClassicInteriorBinding binding, Fallout1NativeFrmFrame frame, int frameIndex, Vector3 anchor, int tile, Texture2D? original = null)
     {
         if (frame.FramesPerDirection != binding.Frames || frameIndex < 0 || frameIndex >= binding.Frames ||
             !float.IsFinite(binding.Width + binding.Depth + binding.Height + binding.X + binding.Y + binding.Z + binding.Yaw) ||
@@ -145,9 +152,16 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 Scale = new(binding.Width, binding.Height, binding.Depth)
             };
             result.AddChild(mount);
-            if (binding.Parts is { } leaves)
+            if (binding.PlaqueSlope is { } slope)
+            {
+                if (original is null || binding.Back is null || binding.Parts is not null)
+                    throw new InvalidDataException("A cast plaque requires original art and a supporting wall.");
+                mount.AddChild(ClassicArtExtrusion.Plaque(frame, original, slope));
+            }
+            else if (binding.Parts is { } leaves)
             {
                 if (binding.Extension is { } extension) result.SetTravel(extension, binding.Frames);
+                if (binding.Cycle is { } cycle) result.SetCycle(cycle, binding.Frames);
                 // Do not interpolate from elapsed time. A reversed or restored
                 // source pose has the same geometry at the same frame index.
                 if (binding.Frames < 2 || leaves.Length == 0) throw new InvalidDataException("Empty segmented door.");
@@ -172,6 +186,13 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 if (binding.Joint is not null)
                 {
                     result.SetMeta("joint_material", binding.Joint);
+                    if (binding.Aperture != 0)
+                    {
+                        if (Math.Abs(binding.Aperture) is not (1 or ClassicHexGrid.Width))
+                            throw new InvalidDataException("A paired window requires an adjacent panel.");
+                        result.SetMeta("aperture_neighbor", tile + binding.Aperture);
+                        result.SetMeta("aperture_extent", .848f * binding.Width);
+                    }
                     var core = WallBody(binding.Model, mount, result.Transform);
                     _cores[tile] = _cores.TryGetValue(tile, out var previous) ? previous.Merge(core) : core;
                 }
@@ -193,7 +214,8 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 result.BindWater(mount);
             }
             result.Pose(frameIndex, binding.Frames);
-            if (binding.Back.HasValue || binding.Follows is not null) _attachments.Add((binding, tile, result, mount));
+            if (binding.Back.HasValue || binding.Follows is not null || binding.TableMate.HasValue || binding.OnTable)
+                _attachments.Add((binding, tile, result, mount));
             return result;
         }
         catch { result.Free(); throw; }
@@ -258,6 +280,53 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
     // solve the normal offset against the finished face after all walls exist.
     private readonly List<(ClassicInteriorBinding Recipe, int Tile, Node3D Anchor, Node3D Mount)> _attachments = [];
 
+    internal static Vector3 TableOffset(Aabb support, Aabb objects)
+    {
+        const float tolerance = .012f;
+        if (objects.Size.X > support.Size.X + tolerance || objects.Size.Z > support.Size.Z + tolerance)
+            throw new InvalidDataException("The selected goods project outside their supporting table.");
+        var shift = support.GetCenter() - objects.GetCenter();
+        shift.Y = support.End.Y - objects.Position.Y + .0015f;
+        return shift;
+    }
+
+    private void PlaceTableContents(Node3D parent, Action<string> failure)
+    {
+        var placed = 0;
+        var tops = _attachments.Where(row => row.Recipe.TableMate.HasValue).ToLookup(row => row.Tile);
+        foreach (var (binding, tile, anchor, mount) in _attachments)
+        {
+            if (!binding.OnTable) continue;
+            var candidates = tops[tile].ToArray();
+            if (candidates.Length != 1)
+            {
+                failure($"Expected one table under {binding.Model} on tile {tile}, found {candidates.Length}.");
+                continue;
+            }
+            var host = candidates[0];
+            var support = ClassicSceneryPlacement.Bounds(host.Anchor);
+            var mate = host.Recipe.TableMate!.Value;
+            if (mate != 0)
+            {
+                var other = tops[tile + mate].Where(row => row.Recipe.TableMate == -mate).ToArray();
+                if (other.Length != 1)
+                {
+                    failure($"Missing matching table section on tile {tile + mate}.");
+                    continue;
+                }
+                support = support.Merge(ClassicSceneryPlacement.Bounds(other[0].Anchor));
+            }
+            try
+            {
+                mount.Position += TableOffset(support, ClassicSceneryPlacement.Bounds(anchor));
+                anchor.SetMeta("support_top", support.End.Y);
+                placed++;
+            }
+            catch (InvalidDataException error) { failure($"Table at {tile}: {error.Message}"); }
+        }
+        parent.SetMeta("supported_goods", placed);
+    }
+
     internal void MountEquipment(Node3D parent, Func<int, ClassicGroundBinding?> ground, Action<string> failure)
     {
         var offsets = new Dictionary<(int, string), Vector3>();
@@ -307,6 +376,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             else failure($"No {host} socket for {binding.Model} on tile {tile}.");
         }
         parent.SetMeta("mounted_fittings", count);
+        PlaceTableContents(parent, failure);
 
         // An invisible MAP light with a fitted metal roof is represented by
         // a ceiling luminaire. Exposed lights and torches keep their own pose.

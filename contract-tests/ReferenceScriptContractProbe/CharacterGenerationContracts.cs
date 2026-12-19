@@ -40,12 +40,12 @@ internal static class CharacterGenerationContracts
             scripts.Advance(0);
             Require(scripts.Session.InCharGen && quests.Variable(Key(0x601), 1) == 1 && scripts.Capture().Instances.Single().Error is null,
                 "Fallback source program did not enter chargen and read the shared flag.");
-            Require(scripts.Session.PlayerYoung && scripts.Session.PlayerAppearanceRevision == 1,
-                "Fallback SetPCYoung did not booleanize a signed integer or invalidate appearance.");
+            Require(scripts.Session.PlayerYoung && scripts.Session.PlayerAppearanceRevision == 2,
+                "Youth and toddler commands must each invalidate the visual appearance once.");
             Require(scripts.Session.PlayerToddler && scripts.Session.PlayerScale == .41f,
                 "Fallback source commands lost signed toddler selection or source scale precision.");
             scripts.Advance(0);
-            Require(scripts.Session.PlayerAppearanceRevision == 1, "Repeated youth assignment invalidated an unchanged appearance.");
+            Require(scripts.Session.PlayerAppearanceRevision == 2, "Repeated youth or toddler assignment invalidated an unchanged appearance.");
             var snapshot = JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture()))!;
             var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
             var cold = new FalloutQuestScripts(records, coldQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0);
@@ -79,7 +79,9 @@ internal static class CharacterGenerationContracts
                 Reject(() => Run("SetPCYoung " + invalid + "\nset sample to 99"));
             Require(scripts.Session.PlayerYoung && quests.Variable(Key(0x601), 1) == 0,
                 "Invalid youth flag changed state or executed its suffix.");
+            var revision = scripts.Session.PlayerAppearanceRevision;
             Run("SetPCToddler 0\nplayer.SetScale .4");
+            Require(scripts.Session.PlayerAppearanceRevision == revision + 1, "Clearing the toddler rig did not rebuild the player.");
             Require(!scripts.Session.PlayerToddler && scripts.Session.PlayerScale == .4f && scripts.Session.PlayerYoung,
                 "Toddler and scale commands changed unrelated youth appearance or did not clear the shared mode.");
             Run("SetPCToddler -1");

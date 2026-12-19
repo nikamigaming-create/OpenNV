@@ -27,6 +27,8 @@ internal sealed class FalloutPcmPlayback
     private long _loops;
     private bool _playing, _releasing, _restored;
     private bool _suspended;
+    private bool _audible = true;
+    internal void SetAudible(bool audible) { lock (_gate) _audible = audible; }
     private bool _startPending = true;
     internal string? Error { get; private set; }
 
@@ -154,7 +156,9 @@ internal sealed class FalloutPcmPlayback
                 }
                 else if (!looping && _position >= _frames) { _position = _frames; _playing = false; }
             }
-            for (var index = written * 2; index < count * 2; index++) stereo[index] = 0;
+            // A transmitter with no active receiver must advance on exactly the
+            // same sample clock. Silence is presentation state, never a seek.
+            for (var index = _audible ? written * 2 : 0; index < count * 2; index++) stereo[index] = 0;
             return written;
         }
     }

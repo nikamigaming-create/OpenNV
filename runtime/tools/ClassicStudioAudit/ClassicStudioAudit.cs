@@ -20,9 +20,10 @@ public sealed partial class ClassicStudioAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--encounter" or "--interior" or "--control" or "--lift"))
-                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --interior, --control --lift or --encounter.");
+            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift"))
+                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --talk, --interior, --control, --lift or --encounter.");
             var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
+            var studio = args.Last() == "--talk" ? Presentation.Speech.RuntimeVoiceStudio.Start(this) : null;
             if (campaign == "fallout-1")
             {
                 var browser = new ClassicWorldBrowser(); AddChild(browser);
@@ -110,7 +111,12 @@ public sealed partial class ClassicStudioAudit : Node
                         throw new IOException("Native walk image could not be saved.");
                 }
                 GD.Print($"OPENNV_CLASSIC_NATIVE_WALK_PASS campaign={campaign} sourceStart=true sourcePremade=true pointer=true from={origin} to={player.Tile} steps={player.CompletedSteps} blocking=unchanged presentationFailures={world.Unresolved.Count} campaignComplete=false");
-                if (args[4] is "--encounter" or "--interior" or "--control" or "--lift")
+                if (args[4] == "--talk" && campaign == "fallout-2")
+                {
+                    await CheckConversation(controller, args[3], studio, Settle, Key);
+                    GetTree().Quit(); return;
+                }
+                if (args[4] is "--encounter" or "--interior" or "--control" or "--lift" or "--talk")
                 {
                     async Task MoveTo(int tile, bool expectExit = false)
                     {
@@ -141,7 +147,7 @@ public sealed partial class ClassicStudioAudit : Node
                             for (var frame = 0; frame < 12; frame++) await Settle();
                         }
                     }
-                    if (args[4] is "--control" or "--lift")
+                    if (args[4] is "--control" or "--lift" or "--talk")
                     {
                         var control = player.Level.Objects.TopLevelObjects.Where(row => player.Animations.Interactive(row.Serial))
                             .OrderBy(row => ClassicHexGrid.Distance(player.Tile, row.Tile)).First();
@@ -242,7 +248,7 @@ public sealed partial class ClassicStudioAudit : Node
                         ?? throw new InvalidOperationException("Source exit did not publish its next player controller.");
                     if (live.Player.MapPath != next.Destination.Path) throw new InvalidOperationException("Source exit did not reach its authored destination.");
                     var combatWorld = (ClassicWorldPreview)live.GetParent();
-                    if (args[4] is "--interior" or "--control" or "--lift")
+                    if (args[4] is "--interior" or "--control" or "--lift" or "--talk")
                     {
                         var arrivedAt = live.Player.Tile;
                         foreach (var mode in new[] { "hex", "eye" })
@@ -259,9 +265,12 @@ public sealed partial class ClassicStudioAudit : Node
                             Key(Godot.Key.V);
                         }
                         await Settle();
-                        if (args[4] == "--lift")
+                        if (args[4] is "--lift" or "--talk")
                         {
                             await CheckLift(live, args[3], Settle, Key, Click);
+                            if (args[4] == "--talk")
+                                await CheckConversation((ClassicPlayerController)GetTree().Root.FindChild("ClassicPlayerController", true, false),
+                                    args[3], studio, Settle, Key);
                             GetTree().Quit(); return;
                         }
                         if (combatWorld.Camera.FirstPerson) throw new InvalidDataException("V did not restore overhead view.");

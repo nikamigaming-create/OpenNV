@@ -178,7 +178,14 @@ internal partial class RuntimeNativeNpc
         _speechActionLookOwner = null;
     }
 
-    private void RestoreAuthoredHeadPose() => _headPose?.RestoreAuthoredPose();
+    internal void RestoreAuthoredHeadPose() => _headPose?.RestoreAuthoredPose();
+
+    internal void PublishHeadTarget(Vector3? point)
+    {
+        var animationOverride = _headOverrideName is null ? 0 :
+            Skeleton.FloatExtraData.Get(_headPart!.TargetNode, _headOverrideName);
+        _headPose?.Publish(point, animationOverride);
+    }
 
     private void AdvanceHeadTracking(float delta)
     {
@@ -190,9 +197,7 @@ internal partial class RuntimeNativeNpc
                 ? _conversationTarget is not null ? _conversationTarget() :
                     _headTargets.SelectedTarget is { } target ? _headTargetPoint!(target) : null
                 : null;
-            var animationOverride = _headOverrideName is null ? 0 :
-                Skeleton.FloatExtraData.Get(_headPart!.TargetNode, _headOverrideName);
-            _headPose?.Publish(point, animationOverride);
+            PublishHeadTarget(point);
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException)
         {

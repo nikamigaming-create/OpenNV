@@ -168,6 +168,7 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
     }
 
     public string ProfileId { get; }
+    internal string? InstallRoot { get; private init; }
     internal IReadOnlyList<Fo2Dat2Archive> Archives => _precedence;
 
     internal static Fo2NativeOwnedSource Load(string profilePath)
@@ -231,7 +232,7 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
         var result = new Fo2NativeOwnedSource(profileId, new[]
         {
             archives["patch000.dat"], archives["critter.dat"], archives["master.dat"],
-        });
+        }) { InstallRoot = installRoot };
         var dataRoot = Path.Combine(installRoot, "data");
         if (Directory.Exists(dataRoot))
             result._loose = Directory.EnumerateFiles(dataRoot, "*", SearchOption.AllDirectories)

@@ -12,6 +12,7 @@ public partial class RuntimeCoordinator
     private CanvasLayer? _nativeContainerLayer;
     private FalloutFormKey? _nativeContainerReference;
     private NativeOwnedGameplayHud? _nativeGameplayHud;
+    private NativeTacticalConsole? _nativeTacticalConsole;
     private NativeOwnedHudMessages? _nativeHudMessages;
     private NativeOwnedSubtitles? _nativeSubtitles;
     private CanvasLayer? _nativePipBoyLayer;
@@ -21,11 +22,19 @@ public partial class RuntimeCoordinator
         if (_nativeXr is null) _nativeQuestScripts!.RetireBootstrapHud();
         var layer = new CanvasLayer { Name = "NativeGameplayHud", Layer = 2 };
         _nativeGameplayHud = new(_nativePluginStack!, _configuration.Player.DesktopInput.Activate.PhysicalKey,
-            NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false } &&
+            NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false, HexViewActive: false } &&
                 !_nativeDoorLoading && !GetTree().Paused, () => _nativeOpeningStageDriver!.Vitals,
             () => _nativePlayer?.AmmunitionHud, () => _nativePlayer?.WeaponActionNotice, _nativeUi,
             () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud);
         layer.AddChild(_nativeGameplayHud);
+        if (_nativeXr is null)
+        {
+            _nativeTacticalConsole = new(_nativePlayer!, _nativePluginStack!, () => !_nativeDoorLoading && !GetTree().Paused,
+                () => _nativeOpeningStageDriver!.Vitals, NativeAimedTarget, () => _nativeActiveCell?.Cell.FormKey,
+                () => _nativeQuestState!);
+            layer.AddChild(_nativeTacticalConsole);
+            _nativeSubtitles!.TacticalVisible = () => _nativeTacticalConsole.Visible;
+        }
         _nativeHudMessages = new(_nativePluginStack!, _nativeInventory.Notifications,
             () => _nativeXr is null && _nativePlayer is { ModalInput: false } && !_nativeDoorLoading && !GetTree().Paused, _nativeQuestState,
             () => _nativeLoadingScreens is not null || _nativeLoadingLayer is not null, _nativeQuestScripts!.Scripts.Sounds,

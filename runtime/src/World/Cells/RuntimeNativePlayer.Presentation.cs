@@ -86,7 +86,7 @@ internal partial class RuntimeNativePlayer
             if (SourceControls.Sneaking) Activity.SetMovement(Running, !Activity.Sneaking);
             return true;
         }
-        if (HexPresentation && HexPointerInput(input)) return true;
+        if (HexPointerInput(input)) return true;
         if (WeaponInput(input)) return true;
         if ((_inputControls is not null ? input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(13), allowEcho: false)
             : input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F }) && GetMeta("opennv_source_pointofview_enabled", true).AsBool())
@@ -104,11 +104,6 @@ internal partial class RuntimeNativePlayer
             if (_inputControls is null && mouse.ButtonIndex == MouseButton.Right) { _aiming = mouse.Pressed; return true; }
             if (mouse.Pressed && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && GetMeta("opennv_source_pointofview_enabled", true).AsBool())
             {
-                if (HexPresentation)
-                {
-                    _hexDistance = Math.Clamp(_hexDistance + (mouse.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 2, 15);
-                    return true;
-                }
                 if (mouse.ButtonIndex == MouseButton.WheelDown)
                 { _thirdPersonDistance = _thirdPersonMode ? Math.Min(5, _thirdPersonDistance + .25f) : .5f; _thirdPersonMode = true; }
                 else if (_thirdPersonMode)
@@ -284,14 +279,18 @@ internal partial class RuntimeNativePlayer
         try
         {
             first = new(records, content, appearance, weapon, true, UnitsToMeters, ambient, _presentationWeaponMods, _presentationFormLists);
-            third = new(records, content, appearance, weapon, false, UnitsToMeters, ambient, _presentationWeaponMods, _presentationFormLists);
+            third = new(records, content, appearance, weapon, false, UnitsToMeters, ambient, _presentationWeaponMods,
+                _presentationFormLists, toddler: _playerPolicy?.Invoke().PlayerToddler == true);
             if (first.Error is not null || third.Error is not null) throw new NotSupportedException(first.Error ?? third.Error);
             third.ConfigureBodyContacts(CollisionLayer);
+            if (third.Toddler)
+                GD.Print($"OPENNV_PLAYER_GROWTH age=toddler race={appearance.Race} rig={third.PlaySuit?.Garment.Skin.GetBindCount()} " +
+                    $"contacts={third.BodyContacts.Count} sourceScale={_sourceScale}");
             first.Actor.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             third.Actor.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             third.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             first.SetViewPolicy(true, false);
-            third.SetViewPolicy(_xr is null && _thirdPersonMode, true);
+            third.SetViewPolicy(_xr is not null || _thirdPersonMode || HexViewActive, true);
             if (_firstPersonView is null && _xr is null)
             {
                 var settings = FalloutInstallationSettings.Read(content);

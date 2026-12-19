@@ -49,6 +49,7 @@ internal sealed record FalloutSoundRecord(
 
     internal bool HasExactFile => Path.HasExtension(LogicalPath);
     internal bool IsLooping => (Flags & FalloutSoundFlags.Loop) != 0;
+    internal bool HasStereoRadius => (Flags & FalloutSoundFlags.Radius2D) != 0;
     internal bool IsTwoDimensional =>
         (Flags & (FalloutSoundFlags.TwoDimensional | FalloutSoundFlags.MenuSound)) != 0;
     internal float StaticAttenuationDb => StaticAttenuationHundredthsDb / HundredthsPerDb;

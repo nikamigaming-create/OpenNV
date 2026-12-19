@@ -27,6 +27,7 @@ internal static class ClassicSourceLighting
                     var points = mesh.Mesh.SurfaceGetArrays(i)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                     if (points.Length == 0) continue;
                     var alarm = surface == "Alarm lens";
+                    var readingLight = lamp && points.Max(v => v.Y) - points.Min(v => v.Y) < .08f;
                     // A bank of warning tubes can light the surrounding room.
                     // A single control LED is too small to need a point light.
                     if (alarm && points.Max(v => v.Y) - points.Min(v => v.Y) < .63f) continue;
@@ -36,12 +37,12 @@ internal static class ClassicSourceLighting
                         var origin = mesh.GlobalTransform * center;
                         var facing = mesh.GlobalBasis.Z.Normalized();
                         var screen = !alarm && !lamp;
-                        var offset = lamp ? .086f : alarm ? .23f : .29f;
+                        var offset = readingLight ? .141f : lamp ? .086f : alarm ? .23f : .29f;
                         var light = new OmniLight3D
                         {
                             Name = lamp ? "LampSpill" : alarm ? "WarningSpill" : "ScreenSpill",
                             LightColor = new Color(lamp ? "ffbf79" : alarm ? "ff562c" : "82f4ce"),
-                            LightEnergy = lamp ? .98f : alarm ? .66f : .81f,
+                            LightEnergy = readingLight ? .52f : lamp ? .98f : alarm ? .66f : .81f,
                             LightVolumetricFogEnergy = .16f,
                             LightSpecular = .63f,
                             OmniRange = lamp ? 3.27f : alarm ? 2.32f : 2.64f,

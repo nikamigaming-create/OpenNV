@@ -43,6 +43,17 @@ var noRoll = first.State; var fixedSelection = FalloutAnimationSound.Select(fixe
 Require(first.State == noRoll && fixedSelection.PitchScale == .95f, "Fixed-pitch exact variants consumed random state.");
 Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.MuteWhenSubmerged, ReverbAttenuation = 80 }, variants, first)
     .Unbound.SequenceEqual(new[] { "source-environment-reverb-send", "authoritative-listener-submersion" }), "Unsupported wet/submerged lanes were hidden.");
+var ambient = source with { Flags = FalloutSoundFlags.Radius2D | FalloutSoundFlags.Loop };
+Reject(() => FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true));
+Reject(() => FalloutAnimationSound.Select(ambient, variants, first, supportsRadiusLoop: true));
+var field = FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true, supportsRadiusLoop: true);
+Require(field is { Play: true, Source: { HasStereoRadius: true, IsTwoDimensional: false } } &&
+    field.Source.AttenuationDbAtDistanceGameUnits(10) == 0 &&
+    MathF.Abs(field.Source.AttenuationDbAtDistanceGameUnits(205) + 13.9794f) < .001f &&
+    float.IsNegativeInfinity(field.Source.AttenuationDbAtDistanceGameUnits(400)),
+    "The placed stereo loop lost the original distance curve or acquired ordinary 2D routing.");
+Reject(() => FalloutAnimationSound.Select(ambient with { Flags = ambient.Flags | FalloutSoundFlags.TwoDimensional },
+    variants, first, ownsLoopStop: true, supportsRadiusLoop: true));
 Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Loop }, variants, first));
 Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.PlayAtRandom }, variants, first));
 var envelope = source with { Flags = FalloutSoundFlags.EnvelopeFast, LoopStartSample = 1200, LoopEndSample = 4800 };
