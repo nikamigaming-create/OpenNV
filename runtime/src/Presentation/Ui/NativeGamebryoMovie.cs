@@ -22,7 +22,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
     private long _queuedAudioFrames;
     private readonly CancellationTokenSource _audioStop = new();
     private Task? _audioPump;
-    private bool _disable3DBeforeMovie;
+    private bool? _disable3DBeforeMovie;
     private double _seconds;
     private bool _ready;
     private bool _started;
@@ -56,8 +56,13 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
         _picture.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         background.AddChild(_picture);
         _worldPause.Acquire(GetTree().Paused);
-        _disable3DBeforeMovie = GetViewport().Disable3D;
-        GetViewport().Disable3D = true;
+        // Stereo projects the canvas on a 3D surface. Disabling that viewport
+        // would also remove the movie from both eyes.
+        if (!GetViewport().UseXR)
+        {
+            _disable3DBeforeMovie = GetViewport().Disable3D;
+            GetViewport().Disable3D = true;
+        }
         foreach (var node in GetTree().Root.FindChildren("*", "", true, false)
             .Where(node => node is AudioStreamPlayer or AudioStreamPlayer3D or AudioStreamPlayer2D))
         {
@@ -260,7 +265,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
         if (_worldPause.Release() is not { } pausedBefore)
             return;
         GetTree().Paused = pausedBefore;
-        GetViewport().Disable3D = _disable3DBeforeMovie;
+        if (_disable3DBeforeMovie is { } disabled) GetViewport().Disable3D = disabled;
         foreach (var owner in _audioOwners.Where(owner => IsInstanceValid(owner.Node)))
         {
             owner.Node.ProcessMode = owner.Mode;

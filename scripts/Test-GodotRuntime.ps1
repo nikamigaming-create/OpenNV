@@ -263,4 +263,12 @@ if ($LASTEXITCODE -ne 0 -or $classicFitText -match $godotFailurePattern -or
 }
 Write-Output "OPENNV_CLASSIC_SCENERY_FIT_CONTRACT_PASS indexed=true transformed=true hiddenExcluded=true"
 
+$rigOutput = & $Godot --headless --xr-mode off --path $runtime -- --xr-rig-proof 2>&1
+$rigText = $rigOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $rigText -match $godotFailurePattern -or
+    $rigText -notmatch 'OPENNV_OPENXR_RIG_PASS menuTracking=acquire,hold,recover') {
+    throw "OpenNV XR menu tracking or controller layout failed:`n$rigText"
+}
+Write-Output "OPENNV_OPENXR_RIG_PASS menuTracking=acquire,hold,recover hardware=false"
+
 Write-Output "OPENNV_CSHARP_GODOT_GATE_PASS"

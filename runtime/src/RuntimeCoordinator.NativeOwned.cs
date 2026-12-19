@@ -586,8 +586,8 @@ public partial class RuntimeCoordinator
             else if (action == "sSettings")
             {
                 var title = layer.GetChild<NativeGamebryoStartMenu>(0);
-                var settings = new RuntimeSettingsView();
-                settings.Configure(_settings, _nativePluginStack!.IniSettings.Float("fMouseSensitivity:Controls"));
+                var settings = new RuntimeSettingsView(title.Style, _settings, _nativePluginStack!.IniSettings.Float("fMouseSensitivity:Controls"),
+                    _nativeXr?.Preferences);
                 settings.CloseRequested += () =>
                 {
                     settings.QueueFree();
@@ -595,18 +595,19 @@ public partial class RuntimeCoordinator
                     title.ReturnFrom(action);
                 };
                 _titleSettings = settings;
-                title.Hide();
-                AddChild(settings);
+                // Bind GUI hit testing and layout to the same viewport from
+                // first entry. Reparenting would release the settings pause.
+                if (_nativeXr is null) AddChild(settings);
+                else _nativeXr.AddModal(settings);
             }
             else if (action == "sDownloads")
             {
                 var title = layer.GetChild<NativeGamebryoStartMenu>(0);
-                _titleDownloads = new NativeDownloadsMenu(_nativePluginStack!, title.Session.Addons, () =>
+                _titleDownloads = new NativeDownloadsMenu(title.Style, title.Session.Addons, () =>
                 {
                     _titleDownloads = null;
                     title.ReturnFrom(action);
                 });
-                title.Hide();
                 layer.AddChild(_titleDownloads);
             }
             else if (action is "sNew" or "sContinue")

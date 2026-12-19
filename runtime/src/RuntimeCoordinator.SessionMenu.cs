@@ -194,11 +194,13 @@ public partial class RuntimeCoordinator
         if (_nativeSessionLayer is not null) return;
         CloseNativeManualSaveStatus();
         _sessionWasPaused = GetTree().Paused; _sessionMouseMode = Input.MouseMode;
-        _sessionPreviousMenu = previousMenu; previousMenu?.Hide();
+        _sessionPreviousMenu = previousMenu;
+        if (previousMenu is not NativeGamebryoStartMenu) previousMenu?.Hide();
         _nativeSessionLayer = new CanvasLayer { Name = "NativeSessionLayer", Layer = 150, ProcessMode = ProcessModeEnum.Always };
         _nativeSessionMenu = new(NativeSaveSlots(), _nativePlayer is not null, showSaves, _nativeOpeningStageDriver?.Vitals.HitPoints == 0,
             CloseNativeSessionMenu, SaveNativeMenuSlot, CancelNativeManualSaveFromInput, LoadNativeSelectedSlot,
-            () => RestartNativeSession(false), () => QuitNativeSession(), DescribeNativeSave);
+            () => RestartNativeSession(false), () => QuitNativeSession(), DescribeNativeSave,
+            (previousMenu as NativeGamebryoStartMenu)?.Style);
         AddChild(_nativeSessionLayer); _nativeSessionLayer.AddChild(_nativeSessionMenu);
         _nativePlayer?.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;

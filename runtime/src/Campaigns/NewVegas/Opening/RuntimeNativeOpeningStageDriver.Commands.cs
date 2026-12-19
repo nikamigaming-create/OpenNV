@@ -83,6 +83,12 @@ internal partial class RuntimeNativeOpeningStageDriver
             case "stopcombatalarmonactor" or "scaonactor" when arguments.Count == 0:
                 _scripts.References!.StopCombatAlarmOnActor(target);
                 break;
+            case "ttw_enableradiofix" when parts.Length == 1 && arguments.Count == 1:
+                if (!double.TryParse(arguments[0], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var reception))
+                    throw new InvalidDataException("TTW_EnableRadioFix requires a numeric flag.");
+                Radio.SetChildWorldReception(reception);
+                break;
             case "forceradiostationupdate" or "frsu" when parts.Length == 1 && arguments.Count == 0:
                 RefreshRadioStations(force: true);
                 break;

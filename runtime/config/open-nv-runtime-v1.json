@@ -163,7 +163,7 @@
       },
       "actionMapResourcePath": "res://openxr_action_map.tres",
       "expectedActionSetCount": 1,
-      "actionNames": ["activate", "aim", "finger_trigger", "fire", "grab", "grip", "haptic", "jump", "move", "pipboy", "reload", "save", "sprint", "thumb_touch", "turn"],
+      "actionNames": ["activate", "aim", "finger_trigger", "fire", "grab", "grip", "haptic", "jump", "menu", "move", "pipboy", "reload", "save", "sprint", "thumb_touch", "turn"],
       "interactionProfilePaths": [
         "/interaction_profiles/khr/generic_controller",
         "/interaction_profiles/oculus/touch_controller"

@@ -15,7 +15,17 @@ internal static class RadioContracts
         try
         {
             var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var scriptHeader = new byte[20]; scriptHeader[16] = 1;
+            var slot = new byte[24]; slot[0] = 1;
             var bytes = Join(Record("TES4", 0, 0, Field("HEDR", header)),
+                Record("SCPT", 1010, 0, Field("SCHR", scriptHeader),
+                    Field("SCTX", Encoding.ASCII.GetBytes("scn Reception\nbegin GameMode\nTTW_EnableRadioFix 1\nend\n\0"))),
+                Record("SCPT", 1011, 0, Field("SCHR", scriptHeader),
+                    Field("SLSD", slot), Field("SCVR", Encoding.ASCII.GetBytes("first\0")),
+                    Field("SLSD", slot), Field("SCVR", Encoding.ASCII.GetBytes("other\0")),
+                    Field("SCTX", Encoding.ASCII.GetBytes("scn Invalid\nbegin GameMode\nend\n\0"))),
+                Record("QUST", 1020, 0, Field("DATA", [1, 0]), Field("SCRI", BitConverter.GetBytes(1010u))),
+                Record("QUST", 1021, 0, Field("DATA", [1, 0]), Field("SCRI", BitConverter.GetBytes(1011u))),
                 Record("TACT", 10, 0x40020000), Record("TACT", 11, 0x10020000), Record("DOOR", 20, 0), Record("SOUN", 500, 0),
                 Cell(800, true), Group(800, 6, Reference(900, 10, 0, Radio(0, 100, 901)), Reference(901, 20, 0, Field("DATA", Position(50))),
                     Reference(903, 10, 0, Radio(1)), Reference(904, 10, 0, Radio(3)), Reference(905, 10, 0, Field("XRDO", new byte[15])),
@@ -23,6 +33,8 @@ internal static class RadioContracts
                     Door(910, 911), Door(912, 913)),
                 Cell(801, true), Group(801, 6, Door(911, 910)), Cell(802, true),
                 Record("QUST", 1000, 0, Field("EDID", Encoding.ASCII.GetBytes("ReceiverQuest\0"))),
+                Record("WRLD", 700, 0), Record("WRLD", 701, 0, Field("WNAM", BitConverter.GetBytes(700u))),
+                Group(701, 1, Cell(806, false)),
                 Group(700, 1, Cell(804, false), Group(804, 6, Reference(902, 10, 0, Radio(2)),
                     Reference(906, 10, 0, Radio(4), Field("DATA", Position(4200))), Door(913, 912)), Cell(805, false)));
             var path = Path.Combine(directory, "Radio.esm"); File.WriteAllBytes(path, bytes);
@@ -87,6 +99,30 @@ internal static class RadioContracts
                 Reject(() => FalloutRadioStation.Read(records, records.GetEffective(Key(905))));
                 Declaration();
                 Receiver(records, world, radio);
+                var scripts = new FalloutQuestScripts(records, new(records), new HashSet<FalloutFormKey>(), new(),
+                    defaultProcessingDelay: 0, references: world);
+                scripts.Advance(.1);
+                scripts.Radio!.SetChildWorldReception(0);
+                scripts.Advance(.1);
+                Require(scripts.Radio.Capture().ChildWorldReception &&
+                    JsonSerializer.Serialize(scripts.State).Contains("Conflicting duplicate script variable slot", StringComparison.Ordinal),
+                    "A rejected quest declaration escaped its owner or interrupted a later radio command.");
+                var child = new FalloutReferencePlacement(Key(806), [0, 0, 0], [0, 0, 0]);
+                radio.Refresh(child, notify: false);
+                Require(!Available(902), "Child received parent without the radio switch.");
+                Reject(() => radio.SetChildWorldReception(2));
+                radio.SetChildWorldReception(1);
+                radio.Refresh(child, notify: false);
+                Require(Available(902) && !Available(906), "Child reception lost parent or widened a cell-only station.");
+                var enabled = JsonSerializer.Deserialize<FalloutRadioStationsSnapshot>(JsonSerializer.Serialize(radio.Capture()))!;
+                using var restoredWorld = new FalloutReferenceWorld(records);
+                var restored = new FalloutRadioStations(records, restoredWorld, new());
+                restored.Restore(enabled);
+                restored.Refresh(child, notify: false);
+                Require(restored.Available.Any(value => value.Reference == Key(902)), "Cold child reception was lost.");
+                radio.SetChildWorldReception(0);
+                radio.Refresh(child, notify: false);
+                Require(!Available(902), "Disabling child reception retained a cached match.");
             }
             File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(Record("TES4", 0, 0, Field("HEDR", header), Field("MAST", Encoding.ASCII.GetBytes("Radio.esm\0")), Field("DATA", new byte[8])),
                 Group(800, 6, Reference(900, 10, 0, Radio(1)), Record("REFR", 903, 0x20))));

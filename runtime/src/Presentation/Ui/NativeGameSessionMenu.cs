@@ -15,6 +15,7 @@ internal sealed partial class NativeGameSessionMenu : Control
     private readonly Func<RuntimeSaveSlotMetadata, string> _describe;
     private readonly bool _inGame;
     private readonly bool _defeated;
+    private readonly NativeTitleStyle? _titleStyle;
     private VBoxContainer _body = null!;
     private Label _status = null!;
     private bool _browser, _confirming, _busy, _saving;
@@ -31,8 +32,9 @@ internal sealed partial class NativeGameSessionMenu : Control
     internal NativeGameSessionMenu(RuntimeSaveSlotCatalog catalog, bool inGame, bool showSaves, bool defeated,
         Action resume, Func<RuntimeManualSaveReceipt> save, Action cancelSave,
         Action<RuntimeSaveSlotMetadata> load, Action title, Action quit,
-        Func<RuntimeSaveSlotMetadata, string> describe)
+        Func<RuntimeSaveSlotMetadata, string> describe, NativeTitleStyle? titleStyle = null)
     {
+        _titleStyle = titleStyle;
         Name = "SessionMenu"; ProcessMode = ProcessModeEnum.Always;
         _catalog = catalog; _inGame = inGame; _browser = showSaves; _defeated = defeated;
         _resume = resume; _save = save; _cancelSave = cancelSave; _load = load; _title = title; _quit = quit; _describe = describe;
@@ -41,6 +43,14 @@ internal sealed partial class NativeGameSessionMenu : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        if (_titleStyle is not null)
+        {
+            var page = new NativeTitlePage(_titleStyle, "saveload_container");
+            AddChild(page);
+            _body = page.Rows;
+            ShowSaves();
+            return;
+        }
         var font = NativeBitmapFontAsset.Read(FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!), 3);
         Theme = new Theme { DefaultFont = font.CreateFontFile(), DefaultFontSize = 26 };
         var background = new ColorRect { Color = new(0.035f, .025f, .015f, .96f), MouseFilter = MouseFilterEnum.Stop };
@@ -72,14 +82,22 @@ internal sealed partial class NativeGameSessionMenu : Control
         _confirming = false; _rows.Clear(); _cancelSaveButton = null;
         foreach (var node in _body.GetChildren()) { _body.RemoveChild(node); node.QueueFree(); }
         _body.AddChild(new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center });
-        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(760, 36) };
+        _status = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new(_titleStyle is null ? 760 : 0, 36)
+        };
         _body.AddChild(_status);
     }
 
     private Button AddButton(string name, string text, Action action)
     {
-        var button = new Button { Name = name, Text = text, CustomMinimumSize = new(760, 50) };
-        button.Pressed += () => { if (!_busy || name == "CancelSave" && _saving) Run(action); };
+        void Submit() { if (!_busy || name == "CancelSave" && _saving) Run(action); }
+        var button = _titleStyle?.Choice(name, text, Submit, name == "Back" ? "main_back_button" : "lb_saveload_template_item") ??
+            new Button { Name = name, Text = text, CustomMinimumSize = new(760, 50) };
+        if (_titleStyle is null) button.Pressed += Submit;
+        else button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _body.AddChild(button); return button;
     }
 
@@ -170,17 +188,18 @@ internal sealed partial class NativeGameSessionMenu : Control
     private void ShowSaves()
     {
         if (_retiredFailure is not null) { ShowPause(); return; }
-        _browser = true; BeginPage("SAVE / LOAD");
+        _browser = true; BeginPage(_titleStyle?.Text("sLoad") ?? "SAVE / LOAD");
         var failures = new List<string>();
         _slots = _catalog.ReadSlots(includeCurrent: true, (path, error) => failures.Add(Path.GetFileName(path) + ": " + error.Message));
-        _page = Math.Clamp(_page, 0, Math.Max(0, (_slots.Count - 1) / PageSize));
-        if (_selected is null || !_slots.Any(slot => slot.Id == _selected)) _selected = _slots.FirstOrDefault()?.Id;
+        var page = RuntimeSaveSlotCatalog.Page(_slots, _page, PageSize, _selected);
+        _page = page.Index;
+        _selected = page.Selected;
         if (_inGame && !_defeated) AddButton("CreateSave", "CREATE NEW SAVE", () =>
         {
             ShowManualSaveReceipt(_save());
         });
         if (_inGame && !_defeated) AddSaveCancel();
-        foreach (var slot in _slots.Skip(_page * PageSize).Take(PageSize))
+        foreach (var slot in page.Visible)
         {
             var row = AddButton("Slot_" + slot.Id, _describe(slot), () =>
             {
@@ -194,23 +213,32 @@ internal sealed partial class NativeGameSessionMenu : Control
             var navigation = new HBoxContainer(); _body.AddChild(navigation);
             void Page(string text, int step)
             {
-                var button = new Button { Text = text, CustomMinimumSize = new(375, 45), Disabled = _page + step < 0 || (_page + step) * PageSize >= _slots.Count };
-                button.Pressed += () => { if (!_busy) Run(() => { _page += step; ShowSaves(); }); }; navigation.AddChild(button);
+                void Move() { if (!_busy) Run(() => { _page += step; ShowSaves(); }); }
+                var key = step < 0 ? "sPrevious" : "sNext";
+                var button = _titleStyle?.Choice(key, _titleStyle.Text(key), Move) ??
+                    new Button { Text = text, CustomMinimumSize = new(375, 45) };
+                if (_titleStyle is null) button.Pressed += Move;
+                button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                button.Disabled = _page + step < 0 || (_page + step) * PageSize >= _slots.Count;
+                navigation.AddChild(button);
             }
             Page("PREVIOUS", -1); Page("NEXT", 1);
         }
-        AddButton("LoadSelected", "LOAD SELECTED", () =>
+        var loadSelected = AddButton("LoadSelected", _titleStyle?.Text("sLoad") ?? "LOAD SELECTED", () =>
         {
-            var slot = _slots.Single(value => value.Id == _selected);
+            var slot = page.Visible.Single(value => value.Id == _selected);
             void Load()
             {
                 _status.Text = "Loading saved game..."; _busy = true; _load(slot);
             }
             if (_inGame) Confirm("Load this save? Unsaved progress will be lost.", Load); else Load();
-        }).Disabled = _slots.Count == 0;
-        AddButton("Back", "BACK", Back);
+        });
+        loadSelected.Disabled = page.Visible.Length == 0;
+        loadSelected.Visible = _titleStyle is null || !loadSelected.Disabled;
+        var back = AddButton("Back", _titleStyle?.Text("sBack") ?? "BACK", Back);
+        if (_titleStyle is not null) (_rows.FirstOrDefault(row => row.ButtonPressed) ?? back).GrabFocus();
         _status.Text = failures.Count > 0 ? $"{failures.Count} unavailable save(s): {failures[0]}" :
-            _slots.Count == 0 ? "No saved games yet." : $"{_slots.Count} saved games / page {_page + 1}";
+            _slots.Count == 0 ? _titleStyle?.Text("sNoSaves") ?? "No saved games yet." : $"{_slots.Count} saved games / page {_page + 1}";
         ShowManualSaveReceipt(_manualSaveReceipt);
     }
 

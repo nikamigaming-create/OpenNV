@@ -14,6 +14,16 @@ internal sealed record RuntimeSaveSlotMetadata(
 
 internal sealed class RuntimeSaveSlotCatalog
 {
+    internal static (int Index, RuntimeSaveSlotMetadata[] Visible, string? Selected) Page(
+        IReadOnlyList<RuntimeSaveSlotMetadata> slots, int index, int pageSize, string? selected)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        index = Math.Clamp(index, 0, Math.Max(0, (slots.Count - 1) / pageSize));
+        var visible = slots.Skip(index * pageSize).Take(pageSize).ToArray();
+        if (!visible.Any(slot => slot.Id == selected)) selected = visible.FirstOrDefault()?.Id;
+        return (index, visible, selected);
+    }
+
     internal const string SlotDirectorySuffix = ".slots-v1";
     private readonly string _canonicalSavePath;
     private readonly string _slotDirectory;

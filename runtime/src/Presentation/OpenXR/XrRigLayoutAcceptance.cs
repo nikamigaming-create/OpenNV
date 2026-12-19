@@ -3,15 +3,79 @@ using Godot;
 
 using OpenNV.Runtime.World.Cells;
 using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.Gameplay.Settings;
 
 namespace OpenNV.Runtime.Presentation.OpenXR;
 
 internal static class XrRigLayoutAcceptance
 {
+    private static void CheckMenuTracking(RuntimeCoordinator host)
+    {
+        var head = new Camera3D();
+        host.AddChild(head);
+        var canvas = new NativeXrCanvas(head);
+        host.AddChild(canvas);
+        try
+        {
+            var panel = canvas.GetNode<MeshInstance3D>("ReadableMenuSurface");
+            canvas.Present(true, true, false);
+            if (panel.Visible) throw new InvalidOperationException("Menu anchored before tracking.");
+            foreach (var yaw in new[] { .7f, -1.2f })
+            {
+                head.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(yaw, 1.7f, 2));
+                canvas.Present(true, true, true);
+                var anchor = panel.GlobalTransform;
+                if (!panel.Visible || !anchor.Origin.IsEqualApprox(head.GlobalPosition - head.GlobalBasis.Z))
+                    throw new InvalidOperationException("Menu missed the tracked head pose.");
+                canvas.Point(head, true, false);
+                if (!canvas.PointerInside) throw new InvalidOperationException("Menu missed the forward ray.");
+                head.GlobalPosition += Vector3.Right;
+                canvas.Present(true, true, true);
+                if (!panel.GlobalTransform.IsEqualApprox(anchor))
+                    throw new InvalidOperationException("Reading moved the menu.");
+                canvas.Present(true, true, false);
+                if (panel.Visible || canvas.PointerInside)
+                    throw new InvalidOperationException("Lost tracking retained a menu target.");
+            }
+        }
+        finally
+        {
+            canvas.Free();
+            head.Free();
+        }
+    }
+
     internal static void Run(
         RuntimeCoordinator host,
         IReadOnlyDictionary<string, string> options,
         RuntimeConfiguration configuration)
+    {
+        CheckMenuTracking(host);
+        // The diagnostic gameplay session auto-saves. Never read or replace a player slot.
+        var scratch = Directory.CreateTempSubdirectory("opennv-xr-rig-");
+        try
+        {
+            var path = Path.Combine(scratch.FullName, "override.json");
+            var installed = TtwVrValues.Parse(["[VR]", "UI Scale=65%", "Turning=Smooth", "Turn Speed=50"]);
+            var settings = new TtwVrPreferences(installed, path);
+            if (installed.SmoothDegrees(-1, .2f, .5) != -25 || installed.SmoothDegrees(.1f, .2f, 1) != 0)
+                throw new InvalidOperationException("Smooth turn drifted or lost signed frame time.");
+            settings.Save(installed with { UiScale = 80, Smooth = false });
+            var cold = new TtwVrPreferences(installed, path);
+            if (cold.Current.UiScale != 80 || cold.Current.SmoothDegrees(1, .2f, 1) != 0)
+                throw new InvalidOperationException("VR settings were lost on reload.");
+            cold.Save(installed);
+            if (File.Exists(path)) throw new InvalidOperationException("Restoring VR settings masked the profile.");
+            CheckRig(host, options, configuration, Path.Combine(scratch.FullName, "session.json"));
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    private static void CheckRig(RuntimeCoordinator host, IReadOnlyDictionary<string, string> options,
+        RuntimeConfiguration configuration, string diagnosticSave)
     {
         var contract = configuration.Xr.Contract;
         var proof = configuration.Xr.DiagnosticRigProof;
@@ -59,7 +123,7 @@ internal static class XrRigLayoutAcceptance
             proof.SessionId,
             proof.SessionId,
             configuration,
-            options.TryGetValue("save-path", out var savePath) ? savePath : null,
+            diagnosticSave,
             true);
         host.AddChild(session);
         var player = new CellPlayer();
@@ -121,7 +185,7 @@ internal static class XrRigLayoutAcceptance
         if (options.TryGetValue("report", out var reportPath))
             RuntimeCoordinator.WriteReport(reportPath, report);
         GD.Print(
-            $"OPENNV_OPENXR_RIG_PASS profiles=generic,oculus-touch " +
+            $"OPENNV_OPENXR_RIG_PASS menuTracking=acquire,hold,recover profiles=generic,oculus-touch " +
             $"worldScale={configuration.Xr.WorldScale} " +
             $"physicsHz={configuration.Simulation.PhysicsTicksPerSecond}");
     }

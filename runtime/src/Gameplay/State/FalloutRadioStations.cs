@@ -5,7 +5,7 @@ using OpenNV.Runtime.World.Cells;
 namespace OpenNV.Runtime.Gameplay.State;
 
 internal sealed record FalloutRadioStationsSnapshot(IReadOnlyList<FalloutFormKey> Discovered,
-    FalloutPipBoyRadioSnapshot? PipBoy = null)
+    FalloutPipBoyRadioSnapshot? PipBoy = null, bool ChildWorldReception = false)
 {
     internal void Validate()
     {
@@ -40,11 +40,20 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
         .Select(value => value.Station).ToArray();
     internal long Revision { get; private set; }
     internal long ForcedUpdates { get; private set; }
+    private bool _childWorldReception;
+    internal void SetChildWorldReception(double flag)
+    {
+        if (flag is not (0 or 1)) throw new InvalidDataException("TTW_EnableRadioFix requires zero or one.");
+        if (_childWorldReception == (flag == 1)) return;
+        _childWorldReception = flag == 1;
+        _evaluated.Clear();
+    }
     internal Action? SignalDiscovered { get; set; }
     internal object State => new
     {
         Revision,
         ForcedUpdates,
+        childWorldReception = _childWorldReception,
         stations = _reception.Select(value => new
         {
             reference = value.Station.Reference.ToString(),
@@ -125,9 +134,25 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
         return false;
     }
 
+    private bool ReceivesWorld(FalloutFormKey? listener, FalloutFormKey transmitter)
+    {
+        if (listener == transmitter) return true;
+        if (!_childWorldReception || listener is not { } current) return false;
+        var visited = new HashSet<FalloutFormKey>();
+        while (visited.Add(current))
+        {
+            var record = records.GetEffective(current);
+            if (record.Signature != "WRLD") throw new InvalidDataException("Radio parent is not a worldspace.");
+            if (current == transmitter) return true;
+            if (!record.ReadSubrecords().Any(field => field.Signature == "WNAM")) return false;
+            current = FalloutDialogueTopic.RequiredForm(record, "WNAM");
+        }
+        throw new InvalidDataException("Radio worldspace ancestry contains a cycle.");
+    }
+
     private bool LinkedWorld(FalloutFormKey interior, FalloutFormKey worldspace)
     {
-        if (!Interior(interior)) return Cell(interior).Worldspace == worldspace;
+        if (!Interior(interior)) return ReceivesWorld(Cell(interior).Worldspace, worldspace);
         LinkCells();
         var visited = new HashSet<FalloutFormKey> { interior };
         var pending = new Queue<FalloutFormKey>(); pending.Enqueue(interior);
@@ -135,7 +160,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             foreach (var next in _links.GetValueOrDefault(current) ?? [])
             {
                 if (Interior(next)) { if (visited.Add(next)) pending.Enqueue(next); }
-                else if (Cell(next).Worldspace == worldspace) return true;
+                else if (ReceivesWorld(Cell(next).Worldspace, worldspace)) return true;
             }
         return false;
     }
@@ -227,7 +252,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
     }
 
     internal FalloutRadioStationsSnapshot Capture() => new(_discovered.OrderBy(value => records.RuntimeFormId(value)).ToArray(),
-        world.PipBoyRadio.Capture());
+        world.PipBoyRadio.Capture(), _childWorldReception);
     internal void Restore(FalloutRadioStationsSnapshot? snapshot)
     {
         if (_discovered.Count != 0 || _reception.Count != 0 || ForcedUpdates != 0)
@@ -239,6 +264,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             snapshot.Discovered.Any(key => !_stations.TryGetValue(key, out var station) || !station.PipBoy))
             throw new InvalidDataException("Saved radio discovery has no unique winning station owner.");
         world.PipBoyRadio.Restore(snapshot.PipBoy);
+        _childWorldReception = snapshot.ChildWorldReception;
         foreach (var key in snapshot.Discovered) _discovered.Add(key);
     }
 }

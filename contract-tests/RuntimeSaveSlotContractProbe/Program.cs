@@ -19,6 +19,13 @@ try
         });
     var firstId = Guid.ParseExact("ad0f9bcc168b41aa834fc6f9d2cc415e", "N");
     var first = catalog.Create(firstId, () => Write(17, "Vault Dweller"));
+    var pages = Enumerable.Range(0, 7).Select(index => first with { Id = index.ToString() }).ToArray();
+    var next = RuntimeSaveSlotCatalog.Page(pages, 1, 4, "2");
+    var last = RuntimeSaveSlotCatalog.Page(pages, 7, 3, "1");
+    if (next.Selected != "4" || next.Visible.Length != 3 ||
+        RuntimeSaveSlotCatalog.Page(pages, 1, 4, "6").Selected != "6" ||
+        last.Index != 2 || last.Selected != "6" || RuntimeSaveSlotCatalog.Page([], 1, 4, "2").Selected is not null)
+        throw new InvalidOperationException("Save page selected a hidden slot or lost its visible selection.");
     if (first.Id != firstId.ToString("N") || first.CharacterName != "Vault Dweller" ||
         first.HitPoints != 17 || first.Schema != expectedSchema)
         throw new InvalidOperationException("Slot metadata was not derived from the authoritative envelope.");

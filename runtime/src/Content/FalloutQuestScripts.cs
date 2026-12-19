@@ -512,14 +512,19 @@ internal sealed partial class FalloutQuestScripts
         foreach (var instance in _instances)
         {
             if (instance.Claimed) continue;
-            if (instance.Error is not null)
-            {
-                if (gameMode && execute && _quests.IsRunning(instance.Quest.FormKey)) ContinueMissingCommand(instance, Host);
-                continue;
-            }
             var program = gameMode ? instance.Program : instance.MenuProgram;
             try
             {
+                if (instance.Error is { } failure)
+                {
+                    // IsRunning constructs the quest's locals. Keep rejected
+                    // declarations latched without interrupting other quests.
+                    if (gameMode && execute &&
+                        (MissingCommand(failure) || failure == $"No record exists for {_records.RuntimeFormKey(0x14)}.") &&
+                        _quests.IsRunning(instance.Quest.FormKey))
+                        ContinueMissingCommand(instance, Host);
+                    continue;
+                }
                 if (!_quests.IsRunning(instance.Quest.FormKey) || !instance.Clock.Advance((float)seconds)) continue;
                 if (execute && (gameMode || program.HasStatements)) { Execute(instance, Host, program); ++instance.Executions; }
                 instance.Clock.CompleteInvocation();
@@ -1147,6 +1152,13 @@ internal sealed partial class FalloutQuestScripts
                 if (arguments.Count != 2) throw new InvalidDataException("SetPlayerTagSkill requires a skill and slot.");
                 (host?.TagSkills ?? throw new NotSupportedException("SetPlayerTagSkill has no shared player tag owner."))
                     .Set(arguments[0], NumberArgument(arguments[1]));
+                return;
+            }
+            if (parts.Length == 1 && operation == "ttw_enableradiofix")
+            {
+                if (arguments.Count != 1) throw new InvalidDataException("TTW_EnableRadioFix requires one flag.");
+                (Radio ?? throw new NotSupportedException("Radio reception has no world owner."))
+                    .SetChildWorldReception(NumberArgument(arguments[0]));
                 return;
             }
             if (parts.Length <= 2 && operation == "setbroadcaststate")

@@ -16,7 +16,16 @@ internal sealed partial class NativeXrCanvas : Node3D
     private long _scrollEvents;
     private Vector2 _pointer = new(-1, -1);
     internal bool PointerInside => _panel.Visible && _pointer.X >= 0 && _pointer.Y >= 0;
-    private const float Width = 1.8f, Height = 1.1571429f;
+    private float Width => 1.8f * _scale;
+    private float Height => Width * 900 / 1400;
+    private float _scale = 1;
+    internal void SetScale(int percent)
+    {
+        var scale = percent / 100f;
+        if (_scale == scale) return;
+        _scale = scale;
+        ((QuadMesh)_panel.Mesh).Size = new(Width, Height);
+    }
     internal object State => new
     {
         modal = _modal,
@@ -50,6 +59,7 @@ internal sealed partial class NativeXrCanvas : Node3D
         _panel = new MeshInstance3D
         {
             Name = "ReadableMenuSurface",
+            Visible = false,
             Mesh = new QuadMesh { Size = new(Width, Height) },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = new StandardMaterial3D
@@ -71,6 +81,13 @@ internal sealed partial class NativeXrCanvas : Node3D
         _cursor = new ColorRect { Size = new(7, 7), Color = new(1, .7f, .2f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         cursorLayer.AddChild(_cursor);
     }
+    internal void AddModal(CanvasLayer layer)
+    {
+        _layers.Add(layer);
+        layer.TreeExiting += () => _layers.Remove(layer);
+        _view.AddChild(layer);
+    }
+
     internal void Admit(CanvasLayer layer, bool preserveParent = false)
     {
         if (!_layers.Add(layer)) return;
@@ -93,19 +110,22 @@ internal sealed partial class NativeXrCanvas : Node3D
                 owner.Disconnect(Node.SignalName.TreeExiting, release);
         };
     }
-    internal void Present(bool modal, bool visible)
+    internal void Present(bool modal, bool visible, bool headTracked)
     {
-        if (modal != _modal || !modal)
+        // A title can open before the runtime has supplied its first head pose.
+        // Anchor on acquisition and recovery, then stay fixed while reading.
+        visible &= headTracked;
+        if (visible && (!_panel.Visible || modal != _modal || !modal))
         {
             var basis = _head.GlobalBasis.Orthonormalized();
             _panel.GlobalTransform = new(basis, _head.GlobalPosition - basis.Z);
         }
-        if (_modal && !modal && _pressed)
+        if (_pressed && (!visible || (_modal && !modal)))
         {
             using var release = new InputEventMouseButton
             {
-                Position = _pointer,
-                GlobalPosition = _pointer,
+                Position = visible ? _pointer : new(-1, -1),
+                GlobalPosition = visible ? _pointer : new(-1, -1),
                 ButtonIndex = MouseButton.Left,
                 Pressed = false
             };
@@ -115,10 +135,12 @@ internal sealed partial class NativeXrCanvas : Node3D
         _panel.Visible = visible;
         var update = visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (_view.RenderTargetUpdateMode != update) _view.RenderTargetUpdateMode = update;
-        if (!modal) _cursor.Visible = false;
+        if (!visible) _pointer = new(-1, -1);
+        if (!visible || !modal) _cursor.Visible = false;
     }
     internal void Point(Node3D aim, bool tracked, bool pressed)
     {
+        if (!_panel.Visible) return;
         Vector2 point = new(-1, -1);
         if (tracked)
         {

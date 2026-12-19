@@ -348,6 +348,7 @@ public partial class RuntimeCoordinator
         GetViewport().PhysicsObjectPicking = false;
         GetViewport().UseXR = true;
         _nativeXr = new(_configuration);
+        _nativeXr.Preferences = Gameplay.Settings.TtwVrPreferences.Load(Content.RuntimeLiveContentSource.Current, _settings.Path);
         _nativeXr.MenuRequested = ToggleNativeSessionMenu;
         AddChild(_nativeXr);
         Engine.PhysicsTicksPerSecond = _configuration.Simulation.PhysicsTicksPerSecond;

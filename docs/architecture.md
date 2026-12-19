@@ -46,9 +46,42 @@ indexing. Pre-world quest clocks receive menu identities with execution
 disabled until the player command host exists. The settings page writes
 the OpenNV mouse multiplier atomically. The native flat player combines
 that preference with the owned sensitivity, inversion and FOV. Tracked
-poses remain independent. Downloads lists active official add-on filenames
+poses remain independent. Downloads lists active official add-on names
 from both catalogs in load order. Credits use the bitmap font's Windows-1252
 mapping unless marked as UTF-8.
+
+Settings, Downloads and the title save browser hide the action list while
+keeping the background and music alive. NativeTitleStyle resolves the owned
+font, colors, row height, widths, textures and focus and click sounds.
+NativeTitlePage centers and scales the child controls and scrolls with focus.
+RuntimeSaveSlotCatalog limits the selection and load target to the visible
+page, including after a refresh shortens the list.
+
+NativeXrCanvas waits for a tracked head pose before placing a modal panel.
+Its world transform stays fixed until the modal closes or tracking drops.
+When tracking returns, the panel anchors one unit forward from the new pose.
+The headless --xr-rig-proof uses a disposable gameplay save and checks the
+surface transform and pointer with synthetic poses. It cannot verify delivery
+to the headset.
+
+OpenNV reads UI Scale, Turning and Turn Speed from the selected TTWVR
+INI when launching in OpenXR. VR Settings stores accepted changes beside
+the OpenNV settings file. Restoring the installed values removes this
+override. OpenNV interprets speed as degrees per second at full stick
+deflection and scale as a percentage of the stereo panel width. These
+interpretations have no matched native calibration. The other INI options
+and the plugin's native settings callbacks remain unimplemented.
+
+Movie layers keep their original parent during XR projection because
+leaving the scene releases the world pause and decoder. The XR viewport
+continues drawing the surface while the movie owns the pause.
+
+The TTW_EnableRadioFix command controls parent-world transmission to
+child worlds and linked interiors for worldspace stations. The switch
+invalidates reception calculations and persists with discovery history.
+Radius and cell-only stations keep their original range tests. Malformed
+quest locals stay visible as failed instances without aborting other
+quests on later ticks.
 
 After building Debug, run scripts/Test-StartMenu.ps1 with -Godot, -DataRoot,
 -Campaign, -ExpectedAddons and optionally -Mo2Profile. The test uses a

@@ -114,7 +114,7 @@ internal partial class RuntimeNativePlayer
         catch (Exception error)
         {
             ReleaseXrContacts(); _xrContactError = error.Message;
-            GD.PushError("OPENNV_XR_CONTACT_UNBOUND " + error.Message);
+            GD.PushError("OPENNV_XR_CONTACT_UNBOUND " + error);
         }
     }
     private void ReleaseXrContacts()

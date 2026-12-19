@@ -87,11 +87,36 @@ physical headset operation remain unverified. Keep all games in scope.
 
 Test-StartMenu.ps1 passed on Windows headless Godot with the TTWVR profile
 and standalone New Vegas and Fallout 3. The active official add-on counts
-were 14, 9 and 5 respectively. Pointer and Escape input exercised the flat
+were 14, 9 and 5 respectively. Keyboard, pointer and Escape input exercised the flat
 look multiplier, Credits, the local DLC list, Load and cancellation of
 New Game. Reloading the Godot scene rebuilt an interactive title. No saved
-campaign or native plugin was started. Full retail options, gameplay return,
-menu script execution, XR input and visual equivalence remain open.
+campaign or native plugin was started. The title background stayed visible
+in Settings, Downloads and Load. Settings retained the title font, allowed
+music processing and kept buttons inside a 640×360 viewport. Four distinct
+menu cue players had source streams. Audible playback, full retail options,
+gameplay return, menu script execution and visual equivalence remain open.
+
+The headless XR rig check exercised late head tracking, a forward pointer
+hit, a stationary panel during head motion and reacquisition after tracking
+loss. The Windows OpenXR simulator with the installed TTWVR profile
+accepted controller input for New Game, confirmation and Capital Wasteland.
+The intro reached its last frame, the Fallout 3 birth room rendered, and
+the first character choice advanced dialogue. Faces and the prompt were
+dark. Cell construction stalled projection capture, and source collision,
+AI, placed sound and UI errors remain. Physical visibility and controller
+clicks remain unverified. Native DLLs were disabled throughout.
+
+In a separate simulator run the OpenNV VR Settings page read the winning
+TTWVR profile. Controller input changed UI Scale from 65 to 70 percent
+and Turn Speed from 50 to 55. Reopening showed both values. Restoring
+the profile returned the panel to its original size and removed the overlay.
+New Game reached the intro again. Native settings callbacks and physical
+turn calibration remain open.
+
+The opening uses TTW_EnableRadioFix in the native source command route.
+RadioContracts checks child-world reception, cache invalidation, cold
+restoration and independent quest advancement after conflicting locals.
+The conflicting declarations themselves remain unbound.
 
 Windows is the current target. Reference and fallback quest scripts share
 the input query resolver, including IsControlPressed with live keyboard and

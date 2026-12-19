@@ -13,6 +13,9 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     private readonly Dictionary<string, string> _strings = new(StringComparer.OrdinalIgnoreCase);
     private readonly string[] _actions = FalloutStartMenu.Actions.ToArray();
     internal FalloutStartMenu Session { get; } = new();
+    private NativeTitleStyle? _style;
+    internal NativeTitleStyle Style => _style ??= new(this, _menu,
+        _records ?? throw new InvalidOperationException("Title is still indexing."), new(_font, _atlas), _color, _rightPadding);
     private readonly Action<string> _activate;
     private readonly FalloutInstallationSettings _settings;
     private readonly XElement _menu;
@@ -74,7 +77,13 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         _canvas.AddChild(_logo);
         foreach (var action in _actions)
         {
-            var button = new NativeBitmapMenuButton(_font, _atlas, _color) { Name = action, Disabled = true };
+            var button = new NativeBitmapMenuButton(_font, _atlas, _color)
+            {
+                Name = action,
+                Disabled = true,
+                HighlightFill = Literal(Named(_menu, "main_container"), "_fill_alpha") / 255
+            };
+            button.MouseEntered += () => { if (!button.Disabled) button.GrabFocus(); };
             button.Pressed += () => Activate(action);
             _canvas.AddChild(button);
             _buttons.Add(button);
@@ -86,6 +95,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     private void Activate(string action)
     {
         if (!Session.Enabled(action)) return;
+        _style?.PlayClick("lb_item_hotrect");
         if (action == "sNew")
         {
             _confirmation = new NativeStartMenuConfirmation(_settings, _menu, _records!, _color, "sConfirmNew", accepted =>
@@ -98,6 +108,8 @@ internal sealed partial class NativeGamebryoStartMenu : Control
             });
             Session.Open(action);
             _canvas.AddChild(_confirmation);
+            foreach (var choice in _confirmation.GetChildren().OfType<NativeBitmapMenuButton>())
+                Style.BindSounds(choice, "lb_item_hotrect");
             RefreshEnabled();
             Layout();
             _confirmation.GetNode<Control>("sNo").GrabFocus();
@@ -113,6 +125,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         {
             Session.Open(action);
             RefreshEnabled();
+            _canvas.Hide();
             try { _activate(action); }
             catch { ReturnFrom(action); throw; }
         }
@@ -134,6 +147,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         Layout();
         _music = new AudioStreamPlayer { Name = "OwnedMainTitleMusic", Stream = NativeOwnedMediaLoader.LoadAudio("music\\" + _settings.Require("General", "SMainMenuMusicTrack")) };
         _music.AddToGroup("opennv_music");
+        _music.ProcessMode = ProcessModeEnum.Always;
         AddChild(_music);
         _music.Finished += () => _music.Play();
         _music.Play();
@@ -148,6 +162,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         for (var index = 0; index < _buttons.Count; ++index)
         {
             var action = _actions[index];
+            Style.BindSounds(_buttons[index], "lb_item_hotrect", click: false);
             _buttons[index].Text = _strings[action];
             _buttons[index].QueueRedraw();
         }
@@ -182,6 +197,13 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         if (_loadStatus is null) ShowLoading(savedGame: true);
         _loadStatus!.Text = "The game could not be loaded. " + error;
         Session.Fail(canRetry);
+        var quit = _buttons[Array.IndexOf(_actions, "sQuit")];
+        if (!canRetry && quit.Text.Length == 0)
+        {
+            // An indexing error can precede availability of the GMST strings.
+            quit.Text = "Quit";
+            Layout();
+        }
         _canvas.Show();
         RefreshEnabled();
         for (var index = 0; index < _buttons.Count; ++index)
@@ -207,6 +229,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         // The retail tile engine exposes a 960-unit-high canvas; the live 1280×720
         // StartMenu reports 1706.6666×960. Presentation scales this canvas uniformly.
         const float canvasHeight = 960;
+        if (size.X <= 0 || size.Y <= 0) return;
         var scale = size.Y / canvasHeight;
         var canvasWidth = size.X / scale;
         _canvas.Scale = Vector2.One * scale;
@@ -226,18 +249,20 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         var totalHeight = _buttons.Count * _itemHeight;
         // list_box.xml retains a five-unit gap between the list extent and its items.
         var itemGap = 5.0f;
-        var right = canvasWidth - crop * 2 - itemGap - _rightPadding;
+        var right = canvasWidth - crop * 2 - itemGap;
+        var main = Named(_menu, "main_container");
+        var mainWidth = FalloutMenuXml.Number(main.Element("width")!, (_, _) => 0);
         for (var index = 0; index < _buttons.Count; ++index)
         {
             var button = _buttons[index];
-            var width = _font.Measure(button.Text);
-            button.Position = new Vector2(right - width, (canvasHeight - totalHeight) / 2 + index * _itemHeight + _textTop);
-            button.Size = new Vector2(width, _font.Height);
+            var textWidth = _font.Measure(button.Text);
+            var width = Math.Max(mainWidth - itemGap, textWidth + 2 * _rightPadding);
+            button.TextOffset = new Vector2(width - textWidth - _rightPadding, _textTop);
+            button.Position = new Vector2(right - width, (canvasHeight - totalHeight) / 2 + index * _itemHeight);
+            button.Size = new Vector2(width, _itemHeight);
         }
         if (_confirmation is not null)
         {
-            var main = Named(_menu, "main_container");
-            var mainWidth = FalloutMenuXml.Number(main.Element("width")!, (_, _) => 0);
             _confirmation.PositionBeside(new Vector2(canvasWidth - crop * 2 - mainWidth, (canvasHeight - totalHeight) / 2));
         }
     }
@@ -288,7 +313,13 @@ internal sealed partial class NativeStartMenuConfirmation : Control
         NativeBitmapMenuButton Choice(string setting, bool accepted)
         {
             var button = new NativeBitmapMenuButton(_font.Font, _font.Atlas, color)
-            { Name = setting, Text = FalloutGameSettingStrings.Read(records, setting) };
+            {
+                Name = setting,
+                Text = FalloutGameSettingStrings.Read(records, setting),
+                HighlightFill = NativeTitleStyle.Number(menu.Descendants()
+                    .Single(element => (string?)element.Attribute("name") == "confirm_container").Element("_fill_alpha")!) / 255
+            };
+            button.MouseEntered += () => { if (!button.Disabled) button.GrabFocus(); };
             button.Pressed += () => Submit(accepted);
             AddChild(button);
             return button;
@@ -324,9 +355,10 @@ internal sealed partial class NativeStartMenuConfirmation : Control
         for (var index = 0; index < _choices.Length; ++index)
         {
             var button = _choices[index];
-            button.Size = new Vector2(_font.Font.Measure(button.Text), _font.Font.Height);
-            button.Position = new Vector2(width - padding - button.Size.X,
-                index * _itemHeight + FalloutMenuXml.Number(_itemText.Element("y")!, Unbound));
+            button.Size = new Vector2(width, _itemHeight);
+            button.Position = new Vector2(0, index * _itemHeight);
+            button.TextOffset = new Vector2(width - padding - _font.Font.Measure(button.Text),
+                FalloutMenuXml.Number(_itemText.Element("y")!, Unbound));
         }
         QueueRedraw();
     }
@@ -363,6 +395,8 @@ internal sealed partial class NativeBitmapMenuButton : BaseButton
     internal string Text { get; set; } = "";
     internal bool DrawText { get; set; } = true;
     internal float? Baseline { get; set; }
+    internal float? HighlightFill { get; init; }
+    internal Vector2 TextOffset { get; set; }
 
     internal NativeBitmapMenuButton(FalloutBitmapFont font, Texture2D atlas, Color color)
     {
@@ -377,16 +411,20 @@ internal sealed partial class NativeBitmapMenuButton : BaseButton
     public override void _Draw()
     {
         if (!DrawText) return;
-        if (!Disabled && (HasFocus() || IsHovered()))
-            DrawLine(new Vector2(0, Size.Y), Size, _color, 2);
-        var cursor = 0.0f;
+        if (!Disabled && HasFocus() && HighlightFill is { } fill)
+        {
+            var box = new Rect2(Vector2.Zero, new Vector2(Size.X, Size.Y - 1));
+            DrawRect(box, new Color(_color, fill));
+            DrawRect(box, _color, false, 1);
+        }
+        var cursor = TextOffset.X;
         var tint = Disabled ? new Color(_color.R, _color.G, _color.B, 127.0f / 255) : _color;
         foreach (var character in Text)
         {
             var glyph = _font.Glyph(character);
             if (glyph.Width > 0 && glyph.Height > 0)
                 DrawTextureRectRegion(_atlas,
-                    new Rect2(cursor + glyph.LeftBearing, (Baseline ?? _font.Ascent) - glyph.Ascent, glyph.Width, glyph.Height),
+                    new Rect2(cursor + glyph.LeftBearing, TextOffset.Y + (Baseline ?? _font.Ascent) - glyph.Ascent, glyph.Width, glyph.Height),
                     new Rect2(glyph.Left * _atlas.GetWidth(), glyph.Top * _atlas.GetHeight(),
                         (glyph.Right - glyph.Left) * _atlas.GetWidth(), (glyph.Bottom - glyph.Top) * _atlas.GetHeight()), tint);
             cursor += glyph.Advance;
