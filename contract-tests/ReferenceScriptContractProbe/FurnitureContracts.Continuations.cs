@@ -43,6 +43,17 @@ internal static partial class FurnitureContracts
                 "Synthetic reached source predicate fault.", pose, 12345, 8.25, null, false, new(0, null, null, null), null);
             owner.SelectionFailure = failure; owner.ProcedureCaptureBlocker = failure.Error;
             var saved = world.Capture();
+            var retained = new FalloutActorPackageAssignment(package.FormKey, failure.Sha256, false);
+            owner.PackageAssignment = retained;
+            Reject(() => failure.Validate(records, owner));
+            owner.CapturePackageAssignment = () => null;
+            failure.Validate(records, owner);
+            Require(JsonSerializer.Serialize(saved) == JsonSerializer.Serialize(world.Capture()),
+                "A consumed entry assignment displaced the live failed predicate.");
+            owner.PackageAssignment = null;
+            owner.CapturePackageAssignment = () => retained;
+            Reject(() => failure.Validate(records, owner));
+            owner.CapturePackageAssignment = null;
             owner.ProcedureCaptureBlocker = "Independent procedure remains unowned.";
             Require(!owner.SelectionFailureCaptureReady && world.PendingProcedureCaptureCount == 1,
                 "A retained predicate fault admitted a different unowned procedure.");
@@ -73,6 +84,7 @@ internal static partial class FurnitureContracts
                 snapshot.Reference == actor ? snapshot with { SelectionFailure = value } : snapshot).ToArray();
             RejectSave(ChangedFailure(failure with { Sha256 = new string('B', 64) }));
             RejectSave(ChangedFailure(failure with { Condition = 1 }));
+            RejectSave(saved.Select(snapshot => snapshot.Reference == actor ? snapshot with { PackageAssignment = retained } : snapshot).ToArray());
             RejectSave(ChangedFailure(failure with { PollRemaining = double.NaN }));
             RejectSave(saved.Select(snapshot => snapshot.Reference == other ? snapshot with
                 { SelectionFailure = failure, Animation = owner.Animation.Capture() } : snapshot).ToArray());

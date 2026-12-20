@@ -25,7 +25,7 @@ internal partial class RuntimeNativeNpc
         portalTransferred = _followPortal?.Transferred,
         portalWait = _followPortal?.Wait,
         owner = "resident-actor-source-package-native-root-motion",
-        unbound = new[] { "cached-and-unloaded-target-process", "native-run-hysteresis-and-procedure-code" }
+        unbound = new[] { "cached-and-unloaded-target-process", "native-run-hysteresis" }
     };
 
     private void BeginFollow(FalloutPluginRecord package, bool initializing)

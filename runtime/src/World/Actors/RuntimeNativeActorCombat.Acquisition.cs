@@ -9,11 +9,41 @@ internal sealed partial class RuntimeNativeActorCombat
 {
     private object? _lastAcquisition;
 
+    private float DetectionRange()
+    {
+        var range = FalloutGameSettingFloats.Read(_records, "fSneakMaxDistance") * _skeleton.UnitsToMetres;
+        if (!float.IsFinite(range) || range <= 0) throw new InvalidDataException("Actor detection distance is invalid.");
+        return range;
+    }
+
+    // Use the same resident actor, body sight test and distance as visual
+    // acquisition. Detection is independent of hostility and never starts
+    // combat. A pending sound event by itself says nothing about visibility.
+    internal bool Detects(FalloutFormKey target)
+    {
+        if (Dead || !EffectiveEnabled || _state.Unconscious) return false;
+        if (_context is null || !_actor.IsInsideTree() || !_context.Resident(_actor.GlobalPosition))
+            throw new NotSupportedException("Detection observer is not yet resident.");
+        var range = DetectionRange();
+        if (target == _records.RuntimeFormKey(0x14))
+        {
+            var player = _context.Player() ?? throw new NotSupportedException("Detection has no published player.");
+            if (!player.CollisionResident) throw new NotSupportedException("Player detection needs resident collision.");
+            return _context.Vitals().HitPoints > 0 &&
+                _actor.GlobalPosition.DistanceSquaredTo(player.GlobalPosition) <= range * range &&
+                CanSeePoint(player.CombatTargetPoint, null);
+        }
+        var seen = CombatActors.SingleOrDefault(actor => actor._state.Reference == target) ??
+            throw new NotSupportedException($"No resident detection target for {target}.");
+        if (seen == this || seen.Dead || !seen.EffectiveEnabled) return false;
+        if (!_context.Resident(seen._actor.GlobalPosition)) throw new NotSupportedException("Detection target needs resident collision.");
+        return _actor.GlobalPosition.DistanceSquaredTo(seen._actor.GlobalPosition) <= range * range &&
+            CanSeePoint(seen.BodyTargetPoint(), seen);
+    }
+
     private bool TryAcquireThreat(RuntimeNativePlayer? player)
     {
-        _detectRange = FalloutGameSettingFloats.Read(_records, "fSneakMaxDistance") * _skeleton.UnitsToMetres;
-        if (!float.IsFinite(_detectRange) || _detectRange <= 0)
-            throw new InvalidDataException("Actor threat radius is invalid.");
+        _detectRange = DetectionRange();
         var warningDistance = _threat!.WarningDistance(_skeleton.UnitsToMetres);
         var candidateDistance = Math.Max(_detectRange, warningDistance);
         var maximumDistanceSquared = candidateDistance * candidateDistance;

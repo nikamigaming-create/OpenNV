@@ -144,11 +144,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_actor is RuntimeNativeNpc)
         {
             _combatAim = Clip(SelectPath(directory, group + "aim"), true);
-            if (_enemyWeapon.Grip != 255)
-            {
-                if (_enemyWeapon.Grip is < 230 or > 235) throw new NotSupportedException("Source weapon grip index is unbound.");
-                _combatGrip = Clip(SelectPath(directory, group + "handgrip" + (_enemyWeapon.Grip - 229)), true);
-            }
+            if (_enemyWeapon.HandGripGroup is { } grip) _combatGrip = Clip(SelectPath(directory, grip), true);
         }
         var attack = group + _enemyWeapon.AttackGroup;
         _attackPaths = SelectAttackPaths(directory, attack);

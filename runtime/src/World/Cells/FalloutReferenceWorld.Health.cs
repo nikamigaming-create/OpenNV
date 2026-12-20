@@ -75,12 +75,14 @@ internal sealed partial class FalloutReferenceWorld
         actor.Engagement is { } engagement && engagement.Target == _enginePlayer &&
         IsEnabled(actor.Reference) && actor.Injury?.Dead != true);
 
-    internal bool HasSelectedCombatTarget(FalloutFormKey reference, FalloutFormKey target)
+    internal FalloutFormKey? SelectedCombatTarget(FalloutFormKey reference)
     {
         var actor = Actor(reference);
-        return IsEnabled(reference) && actor.Injury?.Dead != true &&
-            actor.Engagement is { } engagement && engagement.Target == target;
+        return IsEnabled(reference) && actor.Injury?.Dead != true ? actor.Engagement?.Target : null;
     }
+
+    internal bool HasSelectedCombatTarget(FalloutFormKey reference, FalloutFormKey target) =>
+        SelectedCombatTarget(reference) == target;
 
     internal bool IsInCombat(FalloutFormKey reference, Func<bool>? playerCombat = null)
     {

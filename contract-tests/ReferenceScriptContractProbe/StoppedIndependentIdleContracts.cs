@@ -88,7 +88,11 @@ internal static class StoppedIndependentIdleContracts
             transition.Advance(0); transition.Advance(1);
             var scalar = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.FloatExtraData, "Head", "Control"), 50, .63f);
             var visibility = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.Visibility, "Prop", "NiVisController"), 50, 1);
-            var blend = new FalloutActorIdleSnapshotTransition(transition.Capture(), settings, residual.Copy(), Scalars: [scalar, visibility]);
+            var uv = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.TextureTransform, "Panel", "0-0-TT_TRANSLATE_U"), 50, -.75f);
+            var emission = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.EmissiveColor, "Panel", "SELF_ILLUM.G"), 50, 1.25f);
+            var panel = new FalloutActorIdleSnapshotTarget("Panel", 50, [1, 2, 3], [0, 0, 0, 1], 1);
+            var blend = new FalloutActorIdleSnapshotTransition(transition.Capture(), settings, residual.Copy(), [panel],
+                [scalar, visibility, uv, emission]);
             var finite = new FalloutIdleAnimationPlayback(0, 2, 1, 2, keys, 0);
             finite.Advance(2);
             var fade = new FalloutIdleDeactivation(metadata, settings);
@@ -102,7 +106,9 @@ internal static class StoppedIndependentIdleContracts
             restored.Validate(records);
             Require(restored.Animation.Clock == finite.Capture() && restored.ScriptPhase == returning.ScriptPhase &&
                 restored.Transition!.Phase == blend.Phase &&
-                restored.Transition.Scalars!.SequenceEqual([scalar, visibility]) && !ReferenceEquals(restored.Transition.Scalars, blend.Scalars) &&
+                restored.Transition.Targets!.Single().Position.SequenceEqual(panel.Position) &&
+                !ReferenceEquals(restored.Transition.Targets!.Single().Position, panel.Position) &&
+                restored.Transition.Scalars!.SequenceEqual([scalar, visibility, uv, emission]) && !ReferenceEquals(restored.Transition.Scalars, blend.Scalars) &&
                 !ReferenceEquals(restored.Transition!.Pose.Bones[0].Position, returning.Transition!.Pose.Bones[0].Position),
                 "Cold finite return lost its completed KF, partial fade, held transition or immutable pose ownership.");
             foreach (var invalidScalars in new IReadOnlyList<FalloutNifSnapshotScalar>[]
@@ -111,6 +117,8 @@ internal static class StoppedIndependentIdleContracts
                 [scalar with { Target = scalar.Target with { Kind = (FalloutNifScalarKind)99 } }],
                 [scalar with { Target = scalar.Target with { Name = "" } }],
                 [visibility with { Value = .5f }],
+                [uv with { Target = uv.Target with { Name = "0-1-TT_TRANSLATE_U" } }],
+                [emission with { Target = emission.Target with { Name = "SELF_ILLUM.A" } }],
             }) Reject(() => (blend with { Scalars = invalidScalars }).Validate());
             // The movement replacement must retain BOTH source blend owners:
             // the incoming blend can be longer than the old automatic clip.

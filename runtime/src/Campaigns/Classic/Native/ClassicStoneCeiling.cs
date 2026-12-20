@@ -68,7 +68,8 @@ internal static class ClassicStoneCeiling
                 var batch = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    Mesh = mesh, InstanceCount = group.Count()
+                    Mesh = mesh,
+                    InstanceCount = group.Count()
                 };
                 var i = 0;
                 foreach (var (index, course) in group)
@@ -81,7 +82,8 @@ internal static class ClassicStoneCeiling
                 }
                 shell.AddChild(new MultiMeshInstance3D
                 {
-                    Multimesh = batch, Layers = ClassicWorldPreview.CaveCeilingLayer,
+                    Multimesh = batch,
+                    Layers = ClassicWorldPreview.CaveCeilingLayer,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                 });
             }

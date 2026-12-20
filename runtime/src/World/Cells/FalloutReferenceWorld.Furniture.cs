@@ -25,16 +25,20 @@ internal sealed partial class FalloutReferenceWorld
         return state;
     }
 
-    internal bool ReserveFurnitureSeat(FalloutFormKey furniture, int index, FalloutFormKey actor)
+    internal bool CanReserveFurnitureSeat(FalloutFormKey furniture, int index, FalloutFormKey actor)
     {
         if (index is < 0 or >= 30 || records.GetEffective(Get(furniture).Base).Signature != "FURN")
             throw new InvalidDataException("Furniture reservation has no source seat owner.");
         var player = records.RuntimeFormId(actor) == 0x14;
         if (!player) _ = Actor(actor);
         if (!IsEnabled(furniture) || !player && !IsEnabled(actor)) return false;
-        var seat = (furniture, index);
-        if (_furnitureSeats.TryGetValue(seat, out var occupant)) return occupant == actor;
-        _furnitureSeats.Add(seat, actor);
+        return !_furnitureSeats.TryGetValue((furniture, index), out var occupant) || occupant == actor;
+    }
+
+    internal bool ReserveFurnitureSeat(FalloutFormKey furniture, int index, FalloutFormKey actor)
+    {
+        if (!CanReserveFurnitureSeat(furniture, index, actor)) return false;
+        _furnitureSeats[(furniture, index)] = actor;
         return true;
     }
 

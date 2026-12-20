@@ -44,7 +44,12 @@ internal sealed partial class RuntimeNativeCreature
             combat is not { Dead: false, OwnsPose: false } ||
             owner != "ambient" && (combat.PackageMoving || combat.AnimationWeapon is not null) ||
             state.Unconscious || state.Restrained || state.KnockedDown || !_aiWorld!.IsEnabled(state.Reference))
-            throw new NotSupportedException("Creature script idle cannot compose its current pose or failed source owner.");
+            throw new NotSupportedException($"Creature {state.Reference} {owner} idle cannot compose its current pose " +
+                $"moving={combat.PackageMoving} weapon={combat.AnimationWeapon is not null} combatPose={combat.OwnsPose} " +
+                $"event={_eventIdleClock is not null} dialogue={_conversationTarget is not null} " +
+                $"cancelled={_scriptIdleSourceCancelled} dead={combat.Dead} disabled={!_aiWorld!.IsEnabled(state.Reference)} " +
+                $"unconscious={state.Unconscious} restrained={state.Restrained} knockedDown={state.KnockedDown} " +
+                $"animation={Error} script={state.ScriptError}");
     }
 
     private void ProcessQueuedCreatureIdle()

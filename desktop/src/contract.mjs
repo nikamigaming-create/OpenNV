@@ -1,5 +1,5 @@
 import launcherState from "./launcher-state.json" with { type: "json" };
-import { resolveRuntimeCampaign, validateRuntimeManifest } from "./runtime-manifest-contract.mjs";
+import { isXrPresentation, resolveRuntimeCampaign, validateRuntimeManifest } from "./runtime-manifest-contract.mjs";
 export {
   FO3_STAGE10_ROUTE_CONTRACT,
   preflightFo3Stage10Launch,
@@ -162,9 +162,26 @@ export function validateLaunchRequest(request) {
     routeId,
     ttwOpening,
     enableJam: Boolean(request?.enableJam),
-    enableVr: presentation === "openxr",
+    enableVr: isXrPresentation(presentation),
     presentation
   };
+}
+
+export function directLaunchArguments(request, state) {
+  const { campaign, presentation, enableJam } = validateLaunchRequest(request);
+  const selected = state.campaigns.find((entry) => entry.id === campaign.id);
+  if (!selected?.ready || !selected.presentations.includes(presentation) || !state.runtime.canLaunch)
+    throw new Error(selected?.presentationStatus?.[presentation]?.status || CONTRACT.copy.invalidPresentation);
+  if (campaign.id === "ttw") throw new Error(CONTRACT.copy.ttwInteractiveAdapterUnavailable);
+  if (enableJam) throw new Error(CONTRACT.copy.jamUnavailable);
+  const profile = state.profiles[campaign.id === "newvegas" ? "newVegas" : campaign.id];
+  if (!profile?.ready || !profile.dataRoot || !profile.savePath)
+    throw new Error(CONTRACT.copy.readinessUnavailable);
+  return [
+    "-Direct", "-Game", campaign.id, "-Presentation", presentation,
+    "-DataRoot", profile.dataRoot, "-SavePath", profile.savePath,
+    ...(request.fullscreen ? ["-Fullscreen"] : [])
+  ];
 }
 
 export function createRuntimeArguments(

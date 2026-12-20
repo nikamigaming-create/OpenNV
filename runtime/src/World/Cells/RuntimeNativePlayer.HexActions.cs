@@ -4,7 +4,7 @@ using OpenNV.Runtime.Presentation.Ui;
 
 namespace OpenNV.Runtime.World.Cells;
 
-internal sealed record NativeHexAction(Node3D Root, NativeHudTarget Prompt, bool Hostile)
+internal sealed record NativeHexAction(Node3D Root, NativeHudTarget Prompt, bool Hostile, bool OpenDoor = false)
 {
     internal bool Present => GodotObject.IsInstanceValid(Root) && Root.IsInsideTree() &&
         !Root.IsQueuedForDeletion() && Root.IsVisibleInTree();
@@ -15,7 +15,7 @@ internal partial class RuntimeNativePlayer
     internal Func<Node, NativeHexAction?>? HexAction { get; set; }
     internal RuntimeNativeNpc? SpeakingBody => _furniturePhase >= 2 ? _furnitureBody : _thirdPerson?.Actor;
     internal float HexReach => _configuration.Player.ActivationDistanceMeters;
-    internal bool FaceHexTarget(Vector3 point)
+    internal bool FaceHexTarget(Vector3 point, bool turnOnly = false)
     {
         if (!HexViewActive || !SourceControls.Looking) return false;
         var direction = point - ActivationOrigin;
@@ -23,8 +23,11 @@ internal partial class RuntimeNativePlayer
         if (!float.IsFinite(range) || range < .001f) return false;
         if (direction.X * direction.X + direction.Z * direction.Z > .00001f)
             Rotation = new(0, Mathf.Atan2(-direction.X, -direction.Z), 0);
-        var limit = _configuration.Player.VerticalLookLimitRadians;
-        _pitchRadians = Math.Clamp(Mathf.Asin(Math.Clamp(direction.Y / range, -1, 1)), -limit, limit);
+        if (!turnOnly)
+        {
+            var limit = _configuration.Player.VerticalLookLimitRadians;
+            _pitchRadians = Math.Clamp(Mathf.Asin(Math.Clamp(direction.Y / range, -1, 1)), -limit, limit);
+        }
         PublishThirdPersonCamera();
         return true;
     }

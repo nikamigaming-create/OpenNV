@@ -86,13 +86,13 @@ public partial class NativeReferenceEventsAudit
             Require(callbacks == 1 && !State().GetProperty("lastUnhandled").GetProperty("matchesAlias").GetBoolean(),
                 "An old Save key still invoked the remapped callback.");
             await Press(Godot.Key.F6);
-            Require(callbacks == 2, "A source-remapped Save key did not invoke the callback.");
+            Require(callbacks == 2 && !player.HexPresentation, "A source-remapped Save key was lost or changed presentation.");
             RequireDispatch(State(), 64);
 
             InputMap.ActionEraseEvents(configuration.Player.DesktopInput.Save.Action);
             await Press(Godot.Key.F6);
             var missing = State();
-            Require(callbacks == 2 && missing.GetProperty("sourceMap").GetProperty("events").GetArrayLength() == 1 &&
+            Require(callbacks == 2 && !player.HexPresentation && missing.GetProperty("sourceMap").GetProperty("events").GetArrayLength() == 1 &&
                 missing.GetProperty("aliasMap").GetProperty("events").GetArrayLength() == 0 &&
                 missing.GetProperty("lastUnhandled").GetProperty("matchesSource").GetBoolean() &&
                 !missing.GetProperty("lastUnhandled").GetProperty("matchesAlias").GetBoolean() &&

@@ -59,12 +59,16 @@ internal partial class RuntimeNativeNpc
             IReadOnlyList<FalloutActorIdleObjectBinding>? bindings) => new(request.Idle,
                 FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Resource!, request.Sha256!,
                 clock.Capture(), revision, pose.Copy(), bindings?.ToArray());
-        FalloutActorIdleRequestSnapshot Pending(IdleRequest request, bool retiring = false) => new(request.Idle,
-            FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Owner, request.State,
-            request.SequenceState, request.Resource, request.Sha256, Procedure: request.Procedure,
-            Selection: !retiring && request.State != 3 && request.Collection is { } collection
-                ? new(collection.Source.Form, FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(collection.Source.Form)),
-                    collection.Capture(), [], null) : null);
+        FalloutActorIdleRequestSnapshot Pending(IdleRequest request, bool retiring = false)
+        {
+            var collection = retiring || request.State == 3 ? null : request.Collection;
+            var source = collection is null ? null : request.Stack.GetEffective(collection.Source.Form);
+            return new(request.Idle,
+                FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Owner, request.State,
+                request.SequenceState, request.Resource, request.Sha256, Procedure: request.Procedure,
+                Selection: source is null ? null : new(source.FormKey, FalloutActorFurnitureContinuation.RecordHash(source),
+                    collection!.Capture(), [], null), SelectionSignature: source?.Signature);
+        }
         var current = _currentIdleRequest is { } active ? Pending(active) : null;
         if (current is { State: 2, Procedure: null })
         {
@@ -114,11 +118,14 @@ internal partial class RuntimeNativeNpc
     {
         if (request.Owner != "package-idle") return null;
         var collection = _packageIdles;
-        if (request.Selection is { } saved && collection?.Source.Form != saved.Package)
+        if (request.Selection is { } saved && collection?.Source.Form != saved.Source)
         {
-            // A retiring pose can outlive the selection of another package.
-            collection = new(FalloutScriptPackage.Read(_aiStack!.GetEffective(saved.Package)), _idleReplays,
-                idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+            // A patrol marker can own this selection before patrol motion is
+            // restored, and a retiring pose can outlive its original package.
+            var source = _aiStack!.GetEffective(saved.Source);
+            collection = new(FalloutIdleCollection.ReadSource(source), _idleReplays,
+                idle => _idleConditions!.AllPass(idle, EvaluateAiCondition),
+                source.Signature == "IDLM" ? Combat!.PackageRandom : null);
         }
         if (collection is null) throw new InvalidDataException("Saved package idle lost its selecting package.");
         collection.ResumeSelection(request.Idle, request.Selection?.Collection);
@@ -185,7 +192,7 @@ internal partial class RuntimeNativeNpc
             _currentIdleRequest.RestoreTerminal(sequence, terminal.Resource!, source.Sha256);
         }
         if (saved.Queued is { } queued) _queuedIdleRequest = new(_aiStack!, queued.Idle, queued.Owner)
-            { Collection = ResumeIdleSelection(queued) };
+        { Collection = ResumeIdleSelection(queued) };
         _idleRetirementPending = saved.RetirementPending;
         RestoreCompleteIdlePose(saved.Pose);
     }

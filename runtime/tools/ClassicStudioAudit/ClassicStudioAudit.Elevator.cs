@@ -23,7 +23,10 @@ public sealed partial class ClassicStudioAudit
             foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton
                 {
-                    Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed
+                    Position = point,
+                    GlobalPosition = point,
+                    ButtonIndex = MouseButton.Left,
+                    Pressed = pressed
                 }, true);
         }
         async Task Await(Func<bool> ready, string step)

@@ -129,7 +129,9 @@ internal sealed class ClassicSurfaceDetail
             }
             var batch = new MultiMesh
             {
-                Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, InstanceCount = instances.Count
+                Mesh = mesh,
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                InstanceCount = instances.Count
             };
             for (var i = 0; i < instances.Count; i++) batch.SetInstanceTransform(i, instances[i]);
             group.AddChild(new MultiMeshInstance3D

@@ -13,7 +13,7 @@ Use installed content directly. Keep recordings off outside a bounded visual che
 * The Windows developer export opens its picker with a persistent per-user
   profile. The exported FO1 and FO2 openings load with no prepared assets.
   The classic player shares hex, eye and tracked play. A one-hex walk, save
-  and reload works in both openings. V changes the flat camera. Home tracks
+  and reload works in both openings. V or F6 changes the flat camera. Home tracks
   the player again after panning. An elevator arrival resets the gameplay
   orbit so a map browser's whole-floor framing cannot carry over.
 * The selected New Vegas, Fallout 3 and portable TTWVR profiles reach
@@ -24,14 +24,47 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   assessment, tags, traits and exit conversation. VCG01 reached 200. The
   exterior save at Doc's door cold-loaded, switched from hex to the eye
   camera, lowered and raised fists, swung at air, lowered fists again and
-  switched back to hex before saving. This covers neither the trip to Primm
-  nor combat against another actor.
+  switched back to hex before saving. A later cold load at the fence on
+  the road through Goodsprings selected a 25-step detour in hex. The player
+  walked it, switched to first person, walked farther and saved. Exterior
+  travel crossed multiple cell boundaries. The shared ground corners were
+  checked on uneven terrain. A round trip, Pip-Boy pages and menu dismissal
+  worked west of the highway. Reaching Primm and recruiting ED-E remain open.
 * Fallout 3 ordinary controls in the nursery reached Dad, the gate, the book
   and the escorted exit to the hall. The saved CG01 stage history includes
   30, 40, 50, 70, 72–75, 80, 90 and 100. The room change, child, speech
   and Pip-Boy grant reached CG02 stage 12 in hex. A cold load, an approach
-  and two replies to a party guest reached stage 21. The resulting slot
-  contained the melee book with fighting disabled and fists lowered.
+  and two replies to a party guest reached stage 21. The guest continued
+  toward a live actor. Further conversations, the intercom and the diner
+  exit reached stage 40. The save on the lower landing includes stage 22
+  and the melee book with fighting disabled and fists lowered. The player
+  walked both flights in hex using the same collision body. On a cold
+  load the approach to Jonas reached stage 42 and three reply choices.
+  The BB gun, three target hits, radroach kill and Dad's photo package
+  reached CG02 stage 80 in a reloadable save. Turning toward Jonas in
+  place in hex triggered the photo. After CG02 stage 100, the player left
+  the clinic, spoke with the teacher, sat at a free desk, answered the ten
+  test prompts, handed in the exam and accepted the skill tags. The player
+  retraced the desk to hall route in both directions. One click covered
+  fourteen hexes to the hall and the slot committed. The class exit reached
+  CG03 stage 100. The next wake and conversation reached CG04 stage 10
+  with a pistol and ammunition. The first ambush reached 12 and 15.
+  The combat save loaded with live player contacts. Equipping the pistol
+  through the rendered device and firing in hex killed the hostile guard.
+  A reload kept the guard dead. The hall trigger and subsequent checkpoint
+  reached stage 18. The player crossed open thresholds and climbed the next
+  flight in hex. Gomez spoke in both views. In hex, a reply and another
+  walk reached the upper landing. A save there records the conversation.
+  A radroach died on the way to the next cell door. The equipped pistol
+  reloaded from one round to twelve, conserving all 25 rounds. Clicking
+  the door loaded the atrium, reached CG04 stage 33 and committed a slot
+  beside the entrance. These runs retained an earlier script error on
+  Gomez. Verify the preceding stages from a clean checkpoint.
+  Visual detection uses the resident bodies, sight ray
+  and distance. Audio detection, stealth and retail agreement remain open.
+  Standalone Fallout 3 uses resistance and an unscaled base reload clock.
+  New Vegas and TTW apply threshold, minimum damage and Agility settings.
+  Reload-speed perk modifiers operate on the selected base clock.
   Reproduce with the local PlayAudit scene, isolated profile paths and
   ordinary inputs. The opening driver's displayed quest number alone
   does not establish progress in subsequent quests.
@@ -42,7 +75,9 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   native log retains per-reference AI, media, shader and save failures.
   Only a confirmed slot write produces a saved notification.
 * The five launcher choices reached tracked stereo draws under the Meta
-  simulator with head, controller and UI-surface checks. Capture was disabled
+  simulator with head, controller and UI-surface checks. The four base
+  campaigns passed simulated two-way view switches with movement in
+  both views and distinct eye buffers before composition. Capture was disabled
   during normal use. Physical eye visibility, actual controller play and
   sustained frame timing remain unverified. The installed TTWVR profile
   resolves 28 plugins. Gameplay native extensions stay disabled. The
@@ -71,10 +106,10 @@ Use installed content directly. Keep recordings off outside a bounded visual che
 
 ## Next owners
 
-Exercise the party guest's Travel package targeting a live actor, its
-continuation on load and the next birthday objectives. Investigate linked
-Guard packages and missing placed sound files separately. Verify the exterior
-route from Goodsprings to Primm with native movement and shared state.
+Verify cold restoration during Escape, live actor detection, the atrium
+and the route out of the vault. Investigate linked Guard packages and missing
+placed sound files separately. Continue from the outskirts of Primm, enter
+the building and resolve the repair and recruitment through ordinary play.
 Use Measure-ClassicWorlds.ps1 against each installation to rank unresolved
 source families. Verify structural joins, door poses, mounted equipment,
 light and floor placement in affected maps. Check actual player visibility

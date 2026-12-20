@@ -30,9 +30,8 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
                 _ = FalloutLoadingScreenType.Tip(records.GetEffective(type));
             var settings = FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!);
             var menu = FalloutMenuXml.Read("menus/loading_menu.xml");
-            var initialPath = menu.Descendants().Single(tile => (string?)tile.Attribute("name") == "loading_tile_slide_01")
-                .Element("filename")?.Value.Trim() ?? throw new InvalidDataException("LoadingMenu has no initial owned slide.");
-            _background = new(settings, NativeOwnedMediaLoader.LoadTexture("textures/" + initialPath), mainMenu: false);
+            var initialPath = FalloutLoadingScreenCatalog.InitialSlide(menu);
+            _background = new(settings, initialPath is null ? null : NativeOwnedMediaLoader.LoadTexture(initialPath), mainMenu: false);
             _background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             AddChild(_background);
             _tips = [new Tip(), new Tip()];

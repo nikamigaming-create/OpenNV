@@ -62,13 +62,19 @@ internal static class ClassicArtExtrusion
             (x * slope - y - (max + min) * .5f) / (max - min + 1 + Math.Abs(slope)), .5f);
         var brass = new StandardMaterial3D
         {
-            AlbedoColor = new Color("6b4a2a"), Metallic = .64f, Roughness = .44f
+            AlbedoColor = new Color("6b4a2a"),
+            Metallic = .64f,
+            Roughness = .44f
         };
         var enamel = new StandardMaterial3D
         {
-            AlbedoTexture = original, AlbedoColor = new Color(1.34f, 1.33f, 1.31f),
+            AlbedoTexture = original,
+            AlbedoColor = new Color(1.34f, 1.33f, 1.31f),
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
-            TextureRepeat = false, AlphaScissorThreshold = .5f, Metallic = .16f, Roughness = .52f
+            TextureRepeat = false,
+            AlphaScissorThreshold = .5f,
+            Metallic = .16f,
+            Roughness = .52f
         };
         return Shell(frame, Vector3.Zero, Vector3.Back, Vector3.Back * .5f, Point, brass, enamel);
     }

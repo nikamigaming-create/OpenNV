@@ -27,7 +27,8 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
     string? ModelSha256 = null, FalloutFurnitureSeat? Seat = null, float[]? Occupied = null,
     FalloutFurnitureClipSnapshot? Clip = null, bool InitialPlacement = false, FalloutActorPackageIdleState? IdleState = null,
     bool SandboxActivity = false, bool SandboxPackageExit = false, float[]? Approach = null, float[]? ApproachFloor = null,
-    bool PendingSelectionAccepted = false, bool PendingSelectionForced = false, bool SleepPackage = false, bool EatPackage = false)
+    bool PendingSelectionAccepted = false, bool PendingSelectionForced = false, bool SleepPackage = false, bool EatPackage = false,
+    bool DialoguePackage = false)
 {
     internal const string CaptureBlocker = "Furniture search, reservation and physical animation continuation.";
     internal int SittingState => Seat?.Sleeping == true || Phase == 1 ? 0 : Phase;
@@ -44,7 +45,8 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
             SelectedPackage is { } selected && !ValidKey(selected) || PendingPackage is { } pending && !ValidKey(pending) ||
             (EventRevision == 0 ? LastEvent is not null || LastPackage is not null || LastPackageSha256 is not null :
                 LastEvent is not ("POBA" or "POCA" or "POEA") || LastPackage is not { } previous || !ValidKey(previous) || !ValidHash(LastPackageSha256)) ||
-            Assignment.Done != (!(SandboxActivity || SleepPackage || EatPackage) && Phase is 3 or 4) ||
+            !DialoguePackage && Assignment.Done != (!(SandboxActivity || SleepPackage || EatPackage) && Phase is 3 or 4) ||
+            DialoguePackage && (Phase == 0 || Assignment.Done && Phase < 3 || SleepPackage || EatPackage || SandboxActivity || Seat?.Sleeping != false) ||
             SleepPackage && (SandboxActivity || EatPackage || Seat?.Sleeping != true) ||
             EatPackage && (SandboxActivity || Seat?.Sleeping != false) ||
             SandboxPackageExit && (!SandboxActivity || Phase != 4 || !PendingSelectionAccepted) ||
@@ -137,6 +139,8 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
                 throw new InvalidDataException("Saved Eat has no matching physical chair intent.");
             FalloutEatPackage.Read(package).Validate(records, world, actor.Reference, eating);
         }
+        else if (DialoguePackage)
+            _ = FalloutDialoguePackage.ReadSeated(package, source, Furniture!.Value);
         else if (source.Procedure == 0) _ = FalloutFindFurniturePackage.Read(package);
         else if (source.Procedure != 6 || source.LocationType != 0 || source.LocationRadius != 0 ||
             source.LocationReference != Furniture) throw new InvalidDataException("Saved furniture has no supported source procedure.");

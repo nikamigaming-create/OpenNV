@@ -76,7 +76,7 @@ internal sealed partial class NativeGodotLauncher
         .OfType<NativeGodotLauncherCampaign>().ToArray();
 
     private static string[] InstrumentModes(NativeGodotLauncherCampaign campaign) => campaign.Id is "fallout1" or "fallout2"
-        ? ["hex-tactical", "first-person", "openxr"] : ["first-person", "hex-tactical", "openxr"];
+        ? ["hex-tactical", "first-person", "openxr", "openxr-hex"] : ["first-person", "hex-tactical", "openxr", "openxr-hex"];
 
     private void ActivateInstrumentControl(string name, int direction)
     {

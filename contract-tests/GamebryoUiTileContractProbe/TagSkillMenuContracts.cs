@@ -99,6 +99,21 @@ internal static class TagSkillMenuContracts
         malformed = (byte[])code.Clone(); malformed[150] = 0; Reject(() => Read(malformed));
         malformed = (byte[])code.Clone(); code.AsSpan(0, 36).CopyTo(malformed.AsSpan(40)); Reject(() => Read(malformed));
         scalar = float.NaN; Reject(() => Read(code));
+        var direct = new byte[212];
+        new byte[] { 0xc7, 0x43, 0x18 }.CopyTo(direct, 0); UInt(direct, 3, 0x1001);
+        new byte[] { 0x6a, 1, 0x51, 0x8b, 0x4b, 0x14, 0xc7, 4, 0x24 }.CopyTo(direct, 16);
+        BinaryPrimitives.WriteSingleLittleEndian(direct.AsSpan(25), 44.25f);
+        direct[29] = 0x68; UInt(direct, 30, 4002); direct[34] = 0xe8;
+        direct[92] = 0xa1; UInt(direct, 93, 0x2005);
+        direct[106] = 0xa1; UInt(direct, 107, 0x2006);
+        new byte[] { 0x83, 0xfb, 1, 0x74, 0x0a, 0x68 }.CopyTo(direct, 141); UInt(direct, 147, 0x1003);
+        Check(Read(direct) == new FalloutTagMenuDeclarations(44.25f, "plural"), "Inline tag list Y or direct settings missing.");
+        foreach (int offset in new[] { 20, 30, 34, 92, 107, 143, 144, 146 })
+        {
+            malformed = (byte[])direct.Clone(); malformed[offset] = 0; Reject(() => Read(malformed));
+        }
+        malformed = (byte[])direct.Clone(); direct.AsSpan(0, 40).CopyTo(malformed.AsSpan(46)); Reject(() => Read(malformed));
+        BinaryPrimitives.WriteSingleLittleEndian(direct.AsSpan(25), float.PositiveInfinity); Reject(() => Read(direct));
         scalar = 137;
         Reject(() => FalloutExecutableStringTable.ReadTagMenuDeclarations(code, Literal,
             new Dictionary<uint, string> { [0x2001] = "sSkillsTitle" }, _ => scalar));

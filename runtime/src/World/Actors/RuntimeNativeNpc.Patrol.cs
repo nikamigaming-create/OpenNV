@@ -56,7 +56,7 @@ internal partial class RuntimeNativeNpc
                 _patrolProgress = Combat.PackageMotion?.Package == route.Package ? Combat.PackageMotion.Patrol : null;
                 if (_patrolProgress is not null) route.Validate(_patrolProgress);
                 else _patrolProgress = route.Start(point => GlobalPosition.DistanceSquaredTo(PositionOf(point)));
-                if (_patrolProgress.Arrived) StartPatrolIdles(route.Points[_patrolProgress.Index]);
+                if (_patrolProgress.Arrived) StartPatrolIdles(route.Points[_patrolProgress.Index], restoring: true);
             }
             var progress = _patrolProgress!;
             var point = route.Points[progress.Index];
@@ -105,10 +105,18 @@ internal partial class RuntimeNativeNpc
         }
     }
 
-    private void StartPatrolIdles(FalloutPatrolPoint point)
+    private void StartPatrolIdles(FalloutPatrolPoint point, bool restoring = false)
     {
         if (point.Idles is { } source)
-            _packageIdles = new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition), Combat!.PackageRandom);
+        {
+            // Finish() must advance the same cursor that selected the pose.
+            // A new arrival at the same point starts a fresh collection.
+            var queued = _queuedIdleRequest?.Collection;
+            var current = _currentIdleRequest?.Collection;
+            _packageIdles = restoring && queued?.Source.Form == source.Form ? queued
+                : restoring && current?.Source.Form == source.Form ? current
+                : new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition), Combat!.PackageRandom);
+        }
         _packageIdleError = null;
     }
 }

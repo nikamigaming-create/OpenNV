@@ -49,6 +49,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
             () => BeginInventoryAction("repair", SelectedInventoryItem()), canRepair);
         if (selected.RecordType is "WEAP" or "ARMO" or "ALCH" or "INGR")
             InventoryActionButton("IM_HotkeyButton", "Hotkey", () => BeginInventoryAction("hotkey", SelectedInventoryItem()));
+        if (_records.IsStandaloneFallout3) return;
         var instance = _inventory.Instances(selected.FormKey)[_selectedVariant].Extra;
         var canModify = selected.RecordType == "WEAP" && FalloutWeaponModifications.Read(_records, selected.FormKey)
             .Any(modification => (instance.WeaponMods & (1 << modification.Slot)) == 0 &&
@@ -65,7 +66,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
             _inventoryAction = null;
             return false;
         }
-        Hide("IM_EquipButton", "IM_DropButton", "IM_RepairButton", "IM_HotkeyButton", "IM_ModButton");
+        Hide("IM_EquipButton", "IM_DropButton", "IM_RepairButton", "IM_HotkeyButton");
+        if (!_records.IsStandaloneFallout3) Hide("IM_ModButton");
         var rows = new List<(string Label, Action Action, bool Equipped)>();
         var selected = _inventory.Instances(_actionItem)[_actionVariant].Extra;
         var title = _inventoryAction switch

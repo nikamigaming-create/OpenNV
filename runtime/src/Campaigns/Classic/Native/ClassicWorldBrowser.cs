@@ -50,8 +50,12 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is not null)
         {
             _xr.PreserveCanvasParents = true;
+            _xr.ClassicSubject = () => PlayerController?.PlayerPosition;
+            _xr.ClassicViewChanged = active => PlayerController?.SetTrackedBoard(active ? _xr.Camera : null);
             _xr.Modal = () => _menuOpen || _error.Visible || GetTree().Paused;
-            _xr.GameplayCanvasVisible = () => PlayerController is not null;
+            _xr.GameplayCanvasVisible = () => PlayerController?.Hud.FloatingCount > 0;
+            _xr.ClassicPose = seconds => PlayerController?.PublishTrackedArms(_xr, seconds);
+            _xr.ClassicPanel = visible => PlayerController?.Hud.ShowControls(visible);
             _xr.GridLocomotionActive = () => PlayerController is not null && !_menuOpen && !_error.Visible && !GetTree().Paused;
             _xr.MenuRequested = () => SetMenuOpen(!_menuOpen);
             _xr.GridPoint = (aim, attack) => PlayerController?.Point(aim.Origin, -aim.Basis.Z, attack);
@@ -188,6 +192,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         try { controller.Configure(_source, _world, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null); }
         catch { _world.RemoveChild(controller); controller.Free(); throw; }
         PlayerController = controller; BindSounds(player.Sounds); SetMenuOpen(false);
+        if (_xr is not null) controller.SetTrackedBoard(_xr.BoardActive ? _xr.Camera : null);
         controller.ExitRequested += exit => Callable.From(() => Try(() => Transition(exit))).CallDeferred();
         controller.MenuRequested += () => SetMenuOpen(true);
         GD.Print($"OPENNV_CLASSIC_PLAYER_ENTER name={player.Choice.Character.Name} map={player.MapPath} tile={player.Tile} " +
@@ -247,6 +252,7 @@ internal sealed partial class ClassicWorldBrowser : Node
             controller = new ClassicPlayerController(); next.AddChild(controller);
             _firstPerson = _world?.Camera.FirstPerson ?? _firstPerson;
             controller.Configure(_source, next, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null);
+            if (_xr is not null) controller.SetTrackedBoard(_xr.BoardActive ? _xr.Camera : null);
             controller.ExitRequested += destination => Callable.From(() => Try(() => Transition(destination))).CallDeferred();
             controller.MenuRequested += () => SetMenuOpen(true);
             player.Save(_savePath);
@@ -271,6 +277,8 @@ internal sealed partial class ClassicWorldBrowser : Node
     {
         if (_xr is not null && IsInstanceValid(_xr))
         {
+            _xr.ClassicSubject = null; _xr.ClassicViewChanged = null;
+            _xr.ClassicPose = null; _xr.ClassicPanel = null;
             _xr.Modal = null; _xr.MenuRequested = null; _xr.GameplayCanvasVisible = null;
             _xr.GridLocomotionActive = null; _xr.GridPoint = null; _xr.GridCommand = null;
         }
@@ -282,8 +290,21 @@ internal sealed partial class ClassicWorldBrowser : Node
     public override void _Process(double delta)
     {
         if (_xr is null || _world is null) return;
-        _xr.Position = PlayerController?.PlayerPosition ?? _xrEntry;
-        _xr.Camera.CullMask = _world.EyeMask;
+        if (_xr.BoardActive && PlayerController is { } controller)
+        {
+            _xr.FollowBoard(controller.PlayerPosition);
+            _xr.Camera.CullMask = _world.BoardMask;
+            if (_xr.BoardPointing)
+            {
+                var aim = _xr.RightAim.GlobalTransform;
+                _xr.DisplayBoardPointer(_world.Relief.Intersection(aim.Origin, -aim.Basis.Z));
+            }
+        }
+        else
+        {
+            _xr.Position = PlayerController?.PlayerPosition ?? _xrEntry;
+            _xr.Camera.CullMask = _world.EyeMask;
+        }
         _xr.Camera.MakeCurrent();
         var movement = _xr.Movement;
         if (_xr.GridLocomotionActive?.Invoke() == true && PlayerController is { } active &&

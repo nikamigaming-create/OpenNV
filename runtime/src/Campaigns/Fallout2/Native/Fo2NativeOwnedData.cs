@@ -232,7 +232,8 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
         var result = new Fo2NativeOwnedSource(profileId, new[]
         {
             archives["patch000.dat"], archives["critter.dat"], archives["master.dat"],
-        }) { InstallRoot = installRoot };
+        })
+        { InstallRoot = installRoot };
         var dataRoot = Path.Combine(installRoot, "data");
         if (Directory.Exists(dataRoot))
             result._loose = Directory.EnumerateFiles(dataRoot, "*", SearchOption.AllDirectories)

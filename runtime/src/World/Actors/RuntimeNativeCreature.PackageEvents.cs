@@ -73,6 +73,7 @@ internal sealed partial class RuntimeNativeCreature
         if (animation.UnboundChannels.Count != 0)
             throw new NotSupportedException("Creature event idle has unbound source channels: " +
                 string.Join("; ", animation.UnboundChannels.Select(channel => channel.Source.NodeName + "/" + channel.Reason)));
+        animation.RegisterAttachmentTransforms(attachments);
         _ = GroupKeys(animation);
         return (animation, nif.Sha256.ToUpperInvariant());
     }
@@ -148,7 +149,8 @@ internal sealed partial class RuntimeNativeCreature
                     ? "source-nonmatching-group-marker" : kind == FalloutIdleGroupKeyKind.TransitionMetadata &&
                         _aiState?.CreatureScriptIdle?.OwnsTransitionMetadata(idle) == true &&
                         (ReferenceEquals(animation, _scriptIdleAnimation) || _outgoingScriptIdles.Any(value => ReferenceEquals(value.Animation, animation)))
-                        ? "source-transition-metadata" : structural ? "source-phase-owner" : DispatchCreatureTextKey(value);
+                        ? "source-transition-metadata" : structural ? "source-phase-owner" :
+                            _sounds.Dispatch(FalloutAnimationSound.RepeatedEvent(value, PreviousSegments(animation, ordinal, values, segment)));
                 if (disposition.Contains("unbound", StringComparison.Ordinal))
                     throw new NotSupportedException($"Creature event idle key {value} is unbound.");
                 _lastEvent = new { ordinal = ++_eventCount, idle = idle.ToString(), key.Time, key = value, disposition };
@@ -156,10 +158,18 @@ internal sealed partial class RuntimeNativeCreature
         }
     }
 
+    private static IEnumerable<string> PreviousSegments(RuntimeNativeNifAnimation animation, int ordinal, string[] values, int segment)
+    {
+        for (var index = segment - 1; index >= 0; --index) yield return values[index];
+        for (var i = ordinal - 1; i >= 0; --i)
+        {
+            var previous = animation.TextKeys[i].Value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            for (var index = previous.Length - 1; index >= 0; --index) yield return previous[index];
+        }
+    }
+
     private FalloutIdleGroupTextKeys GroupKeys(RuntimeNativeNifAnimation animation) =>
         _idleGroupKeys.GetValue(animation, static source => FalloutIdleGroupTextKeys.Read(source.Sequence.Name, source.TextKeys));
-
-    private string DispatchCreatureTextKey(string value) => _sounds.Dispatch(value);
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 }

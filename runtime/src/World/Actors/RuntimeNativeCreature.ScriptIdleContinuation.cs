@@ -98,7 +98,7 @@ internal sealed partial class RuntimeNativeCreature
             if (_scriptIdleSequenceState == 5)
             {
                 var factors = _scriptIdleTransition!.Factors;
-                snapshot = new(_scriptIdleAnimation!, _scriptIdleSnapshot!, [], _scriptIdleSnapshotScalars!,
+                snapshot = new(_scriptIdleAnimation!, _scriptIdleSnapshot!, _scriptIdleSnapshotTargets!, _scriptIdleSnapshotScalars!,
                     factors.SnapshotWeight, factors.IncomingWeight);
             }
             Combat!.ComposeIdleLayers(layers, _animation, SourceSeconds, snapshot, AutomaticExecutionSlot);
@@ -114,7 +114,7 @@ internal sealed partial class RuntimeNativeCreature
         {
             var factors = _scriptIdleTransition!.Factors;
             _scriptIdleAnimation!.ApplySnapshotTransition(_scriptIdleClock!.SourceSeconds, _scriptIdleSnapshot!,
-                factors.SnapshotWeight, factors.IncomingWeight, scalars: _scriptIdleSnapshotScalars);
+                factors.SnapshotWeight, factors.IncomingWeight, external: _scriptIdleSnapshotTargets, scalars: _scriptIdleSnapshotScalars);
         }
         else RuntimeNativeNifAnimation.ApplyLayers((_animation, SourceSeconds), (_scriptIdleAnimation!, _scriptIdleClock!.SourceSeconds));
     }
@@ -144,7 +144,7 @@ internal sealed partial class RuntimeNativeCreature
         ClearCreatureIdleRequests();
         _automaticIdleOwner = false; _automaticExecutionSlot = 7;
         _scriptIdleAnimation = null; _scriptIdleClock = null; _scriptIdleTransition = null; _scriptIdleSnapshot = null;
-        _scriptIdleSnapshotScalars = null;
+        _scriptIdleSnapshotScalars = null; _scriptIdleSnapshotTargets = null;
         _scriptIdleDeactivation = null; _scriptIdleDeactivationIncoming = null;
         _scriptIdleEndPending = false; _scriptIdlePosePublished = false;
         _scriptIdleRequestState = 0; _scriptIdleSequenceState = 0; _ambientIdleInterrupted = false;

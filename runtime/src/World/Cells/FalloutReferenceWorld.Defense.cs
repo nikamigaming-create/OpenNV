@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal readonly record struct FalloutActorDefense(float Threshold, float Resistance)
 {
-    internal float Absorb(float damage, float minimumFraction, IReadOnlyList<FalloutAmmoEffect>? ammoEffects = null)
+    internal float Absorb(FalloutPluginStack records, float damage, IReadOnlyList<FalloutAmmoEffect>? ammoEffects = null)
     {
         var threshold = Threshold;
         var resistance = Resistance;
@@ -16,8 +16,13 @@ internal readonly record struct FalloutActorDefense(float Threshold, float Resis
                 if (effect.Type == FalloutAmmoEffect.DamageResistance) resistance = effect.Apply(resistance);
                 else if (effect.Type == FalloutAmmoEffect.DamageThreshold) threshold = effect.Apply(threshold);
             }
-        return Math.Max(damage * minimumFraction,
-            damage * (1 - Math.Clamp(resistance, 0, 85) / 100) - Math.Max(0, threshold));
+        var maximum = FalloutGameSettingFloats.Read(records, "fMaxArmorRating");
+        var resisted = damage * (1 - Math.Clamp(resistance, 0, maximum) / 100);
+        // Standalone Fallout 3 armor carries DR only. Threshold and its
+        // minimum damage fraction belong to the New Vegas ruleset (incl. TTW).
+        if (records.IsStandaloneFallout3) return Math.Max(0, resisted);
+        var minimum = FalloutGameSettingFloats.Read(records, "fMinDamMultiplier");
+        return Math.Max(damage * minimum, resisted - Math.Max(0, threshold));
     }
 }
 

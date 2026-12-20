@@ -8,6 +8,9 @@ internal sealed class FalloutHeadTrackingState
     private readonly FalloutFormKey?[] _targets = new FalloutFormKey?[6];
     private readonly bool[] _enabled = new bool[6];
     private readonly float _defaultHoldSeconds;
+    // A listener can be addressed by several live SayTo channels. Their
+    // lifetimes overlap and their callbacks can complete in either order.
+    private readonly List<(object Owner, FalloutFormKey Target)> _speechLooks = [];
 
     internal FalloutHeadTrackingState(float defaultHoldSeconds)
     {
@@ -40,6 +43,7 @@ internal sealed class FalloutHeadTrackingState
     internal void Restore(FalloutHeadTrackingTargets saved)
     {
         ValidateRestore(saved);
+        _speechLooks.Clear();
         for (var index = 0; index < _targets.Length; index++)
         {
             _targets[index] = saved.Slots[index].Target;
@@ -65,6 +69,28 @@ internal sealed class FalloutHeadTrackingState
         // SayTo clears a scripted Look before publishing its action target.
         SetTarget(2, null);
         SetTarget(1, target);
+    }
+
+    internal void BeginSpeechLook(object owner, FalloutFormKey target)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        // Reciprocal self-speech publishes both writes but has one lifetime.
+        _speechLooks.RemoveAll(look => ReferenceEquals(look.Owner, owner));
+        _speechLooks.Add((owner, target));
+        BeginActionLook(target);
+    }
+
+    internal void EndSpeechLook(object owner, bool reciprocalSelf)
+    {
+        var index = _speechLooks.FindIndex(look => ReferenceEquals(look.Owner, owner));
+        if (index < 0) return;
+        _speechLooks.RemoveAt(index);
+        if (index < _speechLooks.Count) return;
+        StopActionLook();
+        if (reciprocalSelf) StopActionLook();
+        // Resuming an older channel is not a new SayTo. Preserve any later
+        // scripted Look occupying slot two.
+        if (_speechLooks.Count > 0) SetTarget(1, _speechLooks[^1].Target);
     }
 
     internal void StopLook() => StopLookSlot(2);

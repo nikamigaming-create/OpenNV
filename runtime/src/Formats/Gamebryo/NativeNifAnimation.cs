@@ -106,6 +106,12 @@ internal sealed partial class RuntimeNativeNifAnimation
                     if (!_scalars.TryAdd(boundScalar.Target, boundScalar))
                         throw new NotSupportedException("Multiple scalar links require a blend/priority owner.");
                 }
+                else if (skeleton.MaterialChannels.BindScalars(source, link) is { } material)
+                {
+                    foreach (var component in material)
+                        if (!_scalars.TryAdd(component.Target, component))
+                            throw new NotSupportedException("Repeated material component requires a blend owner.");
+                }
                 else if (skeleton.BindVisualChannel(source, link) is { } visual)
                     _otherChannels.Add(visual);
                 else if (bindOtherChannel?.Invoke(link) is { } apply)
@@ -160,6 +166,16 @@ internal sealed partial class RuntimeNativeNifAnimation
         }
     }
 
+    internal void RegisterAttachmentTransforms(IReadOnlyDictionary<string, Node3D?> attachments)
+    {
+        foreach (var link in _snapshotCandidateActions.Keys.ToArray())
+        {
+            if (attachments.GetValueOrDefault(link.NodeName) is not { } node)
+                throw new InvalidDataException("External transform has no unique attachment.");
+            RegisterSnapshotTransformTarget(link, node);
+        }
+    }
+
     internal void RegisterSnapshotTransformTarget(FalloutNifControllerLink link, Node3D target)
     {
         if (!GodotObject.IsInstanceValid(target) || target.IsQueuedForDeletion() ||
@@ -188,7 +204,10 @@ internal sealed partial class RuntimeNativeNifAnimation
     {
         if (background is not null && (_skeleton != background._skeleton || background._unbound.Count != 0) ||
             _unbound.Count != 0 || _otherChannels.Count != 0 || _transforms.Count + _snapshotTargets.Count + _scalars.Count == 0)
-            throw new NotSupportedException("Snapshot transition requires complete typed transform/scalar bindings on one skeleton.");
+            throw new NotSupportedException($"Snapshot transition for {Sequence.Name} requires complete typed bindings on one skeleton. " +
+                $"same={background is null || _skeleton == background._skeleton} unbound={_unbound.Count}/{background?._unbound.Count} " +
+                $"transforms={_transforms.Count} objects={_snapshotTargets.Count} scalars={_scalars.Count} " +
+                $"untyped={_otherChannels.Count} targets={string.Join(',', _snapshotCandidateActions.Keys.Select(link => link.NodeName))}");
     }
 
     internal void ApplySnapshotTransition(float sourceTime, IReadOnlyList<FalloutNifAnimationSample> snapshot,

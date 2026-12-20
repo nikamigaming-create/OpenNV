@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createOfflineState, mergeRuntimeState } from "./contract.mjs";
+import { createOfflineState, directLaunchArguments, mergeRuntimeState } from "./contract.mjs";
 import { installLocalZip, removeLocalInstall } from "./local-mod-installer.mjs";
 import { synchronizeManagedLayers, updateManagedLayer, validateManagedLayers } from "./gate-vortex-layers.mjs";
 import { validateRuntimeManifest } from "./runtime-manifest-contract.mjs";
@@ -496,7 +496,8 @@ function readFo2Profile(manifestOverride = null) {
     }
     const presentations = profile.runtimeCompatibility.presentations;
     if (!presentations ||
-        !["hex-tactical", "first-person", "openxr"].every((id) => presentations[id]?.ready === false)) {
+        !["hex-tactical", "first-person", "openxr"].every((id) => presentations[id]?.ready === false) ||
+        ("openxr-hex" in presentations && presentations["openxr-hex"]?.ready !== false)) {
       return unavailable("The Fallout 2 profile overstates runtime presentation readiness.", true);
     }
     return {
@@ -1124,21 +1125,17 @@ async function chooseModProfile(kind) {
   return { ok: true, message: profile.message };
 }
 
-function launch(request) {
+async function launch(request) {
   const repoRoot = path.resolve(here, "../..");
   const startScript = path.join(repoRoot, "scripts", "Start-OpenNV.ps1");
   if (existsSync(startScript)) {
     const pwsh = process.platform === "win32" ? "powershell.exe" : "pwsh";
-    const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", startScript, "-Direct"];
-    const game = request?.campaign?.id;
-    if (game === "fallout3" || game === "fallout1" || game === "fallout2" || game === "newvegas") {
-      args.push("-Game", game);
-    }
-    if (request?.presentation === "openxr" || request?.enableVr) {
-      args.push("-Vr");
-    }
-    if (request?.fullscreen) {
-      args.push("-Fullscreen");
+    let args;
+    try {
+      args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", startScript,
+        ...directLaunchArguments(request, await launcherState())];
+    } catch (error) {
+      return { ok: false, message: error.message };
     }
     const child = spawn(pwsh, args, {
       cwd: repoRoot,

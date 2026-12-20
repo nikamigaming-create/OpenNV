@@ -13,6 +13,16 @@ internal sealed partial class ClassicPlayerHud : Control
     private ClassicInventoryModels _models = null!;
     private readonly List<string> _history = [];
     private int _historyOffset;
+    private bool _showControls = true;
+
+    internal void ShowControls(bool visible)
+    {
+        if (_showControls == visible) return;
+        _showControls = visible;
+        MouseFilter = visible ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+        foreach (var child in GetChildren().OfType<Control>()) child.Visible = visible;
+        QueueRedraw();
+    }
     private const int VisibleHistoryLines = 6;
     internal event Action? FocusRequested;
     internal event Action? MenuRequested;
@@ -57,7 +67,7 @@ internal sealed partial class ClassicPlayerHud : Control
 
     private void Resize()
     {
-        var viewport = GetViewport().GetVisibleRect().Size;
+        var viewport = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Min(viewport.X / 640, Math.Max(1, viewport.Y / 480));
         Scale = new(scale, scale); Position = new((viewport.X - 640 * scale) / 2, viewport.Y - 100 * scale);
         RefreshInventory();
@@ -90,6 +100,7 @@ internal sealed partial class ClassicPlayerHud : Control
     {
         if (_art is null) return;
         DrawCaptions();
+        if (!_showControls) return;
         DrawTexture(_art.Frame("art/intrface/iface.frm").Texture, Vector2.Zero);
         DrawTexture(_art.Frame("art/intrface/sattkbup.frm").Texture, new(267, 26));
         Number(_player.HitPoints, new(473, 40)); Number(_player.ArmorClass, new(473, 75));

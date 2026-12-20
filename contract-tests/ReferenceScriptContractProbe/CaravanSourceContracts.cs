@@ -43,6 +43,30 @@ internal static class CaravanSourceContracts
             address => address == 2 ? "%s %s." : address == 4 ? "neutral.dds" : null,
             new Dictionary<uint,string> { [1] = "sEquipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
         if (equip != unequip) throw new InvalidDataException("Equip declaration lost its actual alternate compiler-register binding.");
+        foreach (var equipping in new[] { true, false })
+        {
+            var direct = new byte[112];
+            var format = equipping ? 28 : 24;
+            direct[0] = 0xff; direct[1] = 0x35; U32(5).CopyTo(direct, 2);
+            byte[] formatter = [0xe8,0,0,0,0,0x83,0xc4,4,0x50,0x8d,0x45,0xcc,0x68,0,0,0,0,0x50,
+                0xe8,0,0,0,0,0x8b,0x75,0xcc,0x83,0xc4,12,0xc7,4,0x24,0,0,0,0,0x6a,0,0x68,0,0,0,0,
+                0x6a,0,0x56,0xe8,0,0,0,0,0x8b,0,0,0,0,0,0x83,0xc4,20];
+            formatter.CopyTo(direct, format - 12);
+            U32(2).CopyTo(direct, format + 1); U32(4).CopyTo(direct, format + 27);
+            BitConverter.GetBytes(2.75f).CopyTo(direct, format + 20);
+            string? DirectLiteral(uint key) => key == 2 ? "%s %s." : key == 4 ? "equipment.dds" : null;
+            var labels = new Dictionary<uint, string> { [1] = equipping ? "sEquipItemOnPlayer" : "sUnequipItemOnPlayer" };
+            FalloutEquipmentItemNotice ReadDirect() => equipping
+                ? FalloutExecutableStringTable.ReadEquipItemNotice(direct, DirectLiteral, labels, _ => float.NaN)
+                : FalloutExecutableStringTable.ReadUnequipItemNotice(direct, DirectLiteral, labels, _ => float.NaN);
+            if (ReadDirect() is not { Icon: "equipment.dds", Seconds: 2.75f })
+                throw new InvalidDataException("Direct equipment message lost the declared resource or duration.");
+            direct[format + 13] = 0xa8;
+            Reject(() => ReadDirect());
+            direct[format + 13] = 0xcc;
+            BitConverter.GetBytes(float.NaN).CopyTo(direct, format + 20);
+            Reject(() => ReadDirect());
+        }
         Reject(() => FalloutInventoryCommands.ReadEquipmentFlag(.5, true));
         if (!FalloutInventoryCommands.ReadEquipmentFlag(2, true) || FalloutInventoryCommands.ReadEquipmentFlag(-1, true) ||
             !FalloutInventoryCommands.ReadEquipmentFlag(-1, false)) throw new InvalidDataException("Equipment flags lost native signed-integer comparisons.");

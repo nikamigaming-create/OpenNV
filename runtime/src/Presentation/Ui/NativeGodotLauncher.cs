@@ -339,7 +339,7 @@ internal sealed partial class NativeGodotLauncher : Control
             return;
         }
         var route = campaign.Presentations.GetValueOrDefault(_selectedPresentation);
-        if (_selectedPresentation == "openxr" && !XrAvailable)
+        if (RuntimeLaunchValidator.UsesOpenXr(_selectedPresentation) && !XrAvailable)
         {
             ShowToast("Start OpenNV VR with your headset runtime active.");
             return;

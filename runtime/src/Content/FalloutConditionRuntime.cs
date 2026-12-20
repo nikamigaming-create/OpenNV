@@ -161,6 +161,24 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 if (condition.IsNullFormArgument1(records)) return 0;
                 Form(condition, "FLST");
                 return WeaponInList is { } weaponList ? weaponList(subject, condition.FormArgument1) ? 1 : 0 : NativeValue(subject, condition);
+            case Function.GetDetected:
+                SecondUnused(condition);
+                // Some package conditions leave the actor operand empty.
+                // Admit that form only with a specific reference target.
+                if (condition.IsNullFormArgument1(records))
+                {
+                    if (condition.BoundForm is not null || condition.Owner.Signature != "PACK" ||
+                        FalloutPackageTarget.Read(condition.Owner) is not { Type: 0, Form: { } target })
+                        throw new NotSupportedException("Detection requires an explicit actor or a specific package target.");
+                    condition = condition with { BoundForm = target };
+                }
+                RequireReference(condition.FormArgument1);
+                return NativeValue(subject, condition);
+            case Function.IsCombatTarget:
+                SecondUnused(condition);
+                if (condition.IsNullFormArgument1(records)) return 0;
+                RequireReference(condition.FormArgument1);
+                return Required(world, "combat engagement").HasSelectedCombatTarget(subject, condition.FormArgument1) ? 1 : 0;
             case Function.GetDistance:
                 SecondUnused(condition); RequireReference(condition.FormArgument1);
                 var separation = Distance is { } distance ? distance(subject, condition.FormArgument1) :

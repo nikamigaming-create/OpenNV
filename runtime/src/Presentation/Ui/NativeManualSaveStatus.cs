@@ -38,8 +38,13 @@ internal sealed partial class NativeManualSaveStatus(Action cancel, Action dismi
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
-            BgColor = new Color("10150fed"), BorderColor = ink, BorderWidthLeft = 3,
-            ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8
+            BgColor = new Color("10150fed"),
+            BorderColor = ink,
+            BorderWidthLeft = 3,
+            ContentMarginLeft = 14,
+            ContentMarginRight = 14,
+            ContentMarginTop = 8,
+            ContentMarginBottom = 8
         });
         row.AddChild(panel);
         var body = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };

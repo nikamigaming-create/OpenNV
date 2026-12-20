@@ -132,6 +132,29 @@ internal static class ConversationSpeakerAdmissionContracts
             WriteOverride(Group(0x01000a00, Info(0x02000b20, 0x01000800, 0, Field("PNAM", U32(0x01000fff)))));
             using (var records = Stack())
                 Reject<NotSupportedException>(() => FalloutDialogueTopic.Read(records, Key(0xa00)), "PNAM precedes an unavailable INFO");
+            WriteOverride(Group(0x01000a00,
+                Info(0x02000b20, 0x01000800, 0, Field("PNAM", U32(0x02000fff)), Condition(72, 0x01000901, 1)),
+                Info(0x02000b21, 0x01000800, 0, Field("PNAM", U32(0x02000b20)), Condition(72, 0x01000901, 1))));
+            using (var records = Stack())
+            {
+                var topic = new FalloutDialogueTopicCache(records).Read(Key(0xa00));
+                Reject<NotSupportedException>(() => _ = topic.Infos, "PNAM precedes an unavailable INFO");
+                var calls = new List<FalloutFormKey>();
+                var conversation = new FalloutConversation(records, new(records), Unknown, (info, _) => calls.Add(info.Record.FormKey));
+                conversation.Start(Key(0x900), Key(0xa00));
+                Require(calls.SequenceEqual([Key(0xb00)]), "Another speaker's unplaced INFO altered the valid actor's selection.");
+                Reject<NotSupportedException>(() => topic.Select(Key(0x901), new HashSet<FalloutFormKey>(), _ => 0),
+                    "PNAM precedes an unavailable INFO");
+            }
+            WriteOverride(Group(0x01000a00,
+                Info(0x02000b20, 0x01000800, 0, Field("PNAM", U32(0x02000fff)), Condition(72, 0x01000901, 1)),
+                Info(0x02000b21, 0x01000800, 0, Field("PNAM", U32(0x02000b20)), Condition(72, 0x01000900, 1))));
+            using (var records = Stack())
+            {
+                var calls = new List<FalloutFormKey>();
+                Failure<NotSupportedException>(() => new(records, new(records), Unknown, (info, _) => calls.Add(info.Record.FormKey)),
+                    0xa00, "PNAM precedes an unavailable INFO", calls);
+            }
             WriteOverride(Group(0x01000a00, Info(0x02000b20, 0x030008ff, 0, Condition(72, 0x01000901, 1))));
             using (var records = Stack())
                 Reject<FalloutPluginFormatException>(() => FalloutDialogueTopic.Read(records, Key(0xa00)), "undeclared local namespace");

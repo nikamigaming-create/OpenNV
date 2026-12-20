@@ -15,6 +15,9 @@ internal sealed partial class ClassicPlayerController : Node3D
     private ClassicPlayerBody? _body;
     private Sprite3D? _sprite;
     private Node3D _position = null!;
+    private ClassicWalkSounds? _footfalls;
+    private bool _walkSoundError;
+    internal int PlayedFootfalls => _footfalls?.Played ?? 0;
     private MeshInstance3D _hover = null!;
     private MeshInstance3D _selection = null!;
     private string _savePath = "";
@@ -115,8 +118,13 @@ internal sealed partial class ClassicPlayerController : Node3D
             _position.Visible = false;
             _selection.Visible = false;
         }
-        if (trackedView) Hud.Message("Move with the left stick. Turn with the right stick.");
-        if (firstPerson)
+        if (trackedView)
+        {
+            Hud.ShowControls(false);
+            Hud.Message("Left stick moves. Right stick turns. X opens inventory. Click left stick + X for controls.");
+            BindTrackedArms();
+        }
+        if (firstPerson && !trackedView)
         {
             world.Camera.CullMask = world.EyeMask;
             var neighbor = Fo1HexMath.TileInDirection(player.Tile, player.Rotation);
@@ -144,6 +152,15 @@ internal sealed partial class ClassicPlayerController : Node3D
         }
         foreach (var failure in Player.Actors.Failures.Concat(Player.Animations.Failures).Concat(Player.ActorMotion.Failures))
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Source scenery event: " + failure);
+    }
+
+    internal void SetTrackedBoard(Camera3D? observer)
+    {
+        if (!_trackedView) return;
+        _world.BoardObserver = observer;
+        _position.Visible = _selection.Visible = observer is not null;
+        _hover.Visible = false;
+        Publish();
     }
 
     private void EnterHex()
@@ -218,6 +235,7 @@ internal sealed partial class ClassicPlayerController : Node3D
     private void RefreshEquipment()
     {
         if (_sprite is null) return;
+        _footfalls = null; _walkSoundError = false;
         if (_body is not null) { _position.RemoveChild(_body); _body.QueueFree(); _body = null; }
         _world.RemovePair(_sprite);
         try
@@ -230,6 +248,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         }
         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
         { _world.ReportPresentationFailure("Player equipment: " + error.Message); Hud.Message(error.Message); }
+        if (_trackedView) BindTrackedArms();
         _world.PlayerModelMissing(_body is null); Publish();
     }
 
@@ -320,7 +339,21 @@ internal sealed partial class ClassicPlayerController : Node3D
         foreach (var failure in Player.CampaignEvents.Failures.Concat(Player.Spatial.Failures))
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Campaign source event: " + failure);
         PublishMessages();
-        _animation.Tick(Player, delta); Publish();
+        _animation.Tick(Player, delta);
+        if (_body is not null && !_walkSoundError && (_animation.Moving || _footfalls is not null))
+        {
+            try
+            {
+                _footfalls ??= _body.CreateWalkSounds(Player.Catalog.SoundSettings);
+                _footfalls.Tick(_animation.WalkPhase, _world.StepMaterial(Player.Tile));
+            }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException or IOException)
+            {
+                _walkSoundError = true;
+                GD.PushError($"OPENNV_CLASSIC_GAIT_SOUND_DIVERGENCE {error.Message}");
+            }
+        }
+        Publish();
     }
 
     internal bool WalkRelative(Vector3 input, float? heading = null)
@@ -358,7 +391,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         var fromFloor = _world.Relief.Foot(start);
         var toFloor = _world.Relief.Foot(end);
         _position.Position = fromFloor.Lerp(toFloor, (float)Player.StepFraction) + Vector3.Up * 0.02f;
-        _world.RevealPlayer(_position.Position);
+        _world.RevealPlayer(_position.Position, Player.Tile, Player.ActorMotion.Passages);
         if (_world.Camera.FirstPerson)
         {
             _world.Camera.FollowPlayer(PlayerPosition);
@@ -436,7 +469,7 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (Player is null) return;
+        if (Player is null || _trackedView && input is InputEventMouse) return;
         if (input is InputEventMouseMotion motion)
         {
             var tile = PointerTile(_world.Camera.ProjectRayOrigin(motion.Position), _world.Camera.ProjectRayNormal(motion.Position));
@@ -469,7 +502,7 @@ internal sealed partial class ClassicPlayerController : Node3D
                 break;
             case Key.F5: Save(); break;
             case Key.Home: Focus(); break;
-            case Key.V when !_trackedView:
+            case Key.V or Key.F6 when !_trackedView:
                 if (_world.Camera.FirstPerson)
                 {
                     _position.Visible = true;

@@ -225,7 +225,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         if (modal)
         {
             _hexTarget = null;
-            _hexClick = null;
+            _hexClick = _hexFire = _hexFace = null;
             ReleaseGrab();
             _weaponTriggerHeld = false;
             _pendingShotCount = 0;
@@ -326,7 +326,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal void Teleport(Transform3D authoredFloorTransform)
     {
         _hexTarget = null;
-        _hexClick = null;
+        _hexClick = _hexFire = _hexFace = null;
         HexBoard?.Cancel();
         ReleaseGrab();
         if (_furniturePhase != 0) throw new NotSupportedException("Teleporting an active furniture interaction needs interruption/phase restoration.");
@@ -359,7 +359,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             new Basis(quaternion).Scaled(Vector3.One * _sourceScale),
             new Vector3(position[0], position[1], position[2]));
         _hexTarget = null;
-        _hexClick = null;
+        _hexClick = _hexFire = _hexFace = null;
         HexBoard?.Cancel();
         ResetHexFocus();
         _pitchRadians = viewPitchRadians;
@@ -373,6 +373,14 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     {
         if (DisplayServer.GetName() != "headless")
             Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    private bool SourceOwnsKey(InputEventKey key)
+    {
+        if (_inputControls is null || NativeScriptKeys.Code(key.PhysicalKeycode, key.Location) is not { } code) return false;
+        for (uint index = 0; index < FalloutInputControls.Count; ++index)
+            if (_inputControls.Get(index) == code) return true;
+        return false;
     }
 
     public override void _UnhandledInput(InputEvent inputEvent)
@@ -407,7 +415,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         }
         if (PresentationInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
         if (!_modalInput && _furniturePhase == 0 && GetMeta("opennv_source_pipboy_enabled", false).AsBool() &&
-            inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 or Key.F2 or Key.F3 } pageKey)
+            inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 or Key.F2 or Key.F3 } pageKey &&
+            !SourceOwnsKey(pageKey))
         {
             OpenPipBoyPage?.Invoke((OpenNV.Runtime.Gameplay.State.FalloutPipBoyPage)(pageKey.PhysicalKeycode - Key.F1));
             GetViewport().SetInputAsHandled(); return;
@@ -639,7 +648,13 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         return collider;
     }
 
-    internal Vector3 ActivationOrigin => ((Node3D?)_xr?.RightAim ?? _camera).GlobalPosition;
+    private Transform3D AvatarEye => GlobalTransform * new Transform3D(new Basis(Vector3.Right, _pitchRadians),
+        Vector3.Up * _configuration.Player.SpawnCenterHeightMeters + _configuration.Player.DesktopCameraOffsetMeters.Vector3());
+
+    private Transform3D InteractionFrame => _xr is { BoardActive: true } ? AvatarEye :
+        ((Node3D?)_xr?.RightAim ?? _camera).GlobalTransform;
+
+    internal Vector3 ActivationOrigin => InteractionFrame.Origin;
 
     internal Node? ActivationObject()
     {
@@ -669,9 +684,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
 
     private Node? TraceActivation(out Vector3 hitPosition)
     {
-        var aim = (Node3D?)_xr?.RightAim ?? _camera;
-        var from = aim.GlobalPosition;
-        var to = from - aim.GlobalBasis.Z * (_xr?.WorldPointer == true ? 12f : _configuration.Player.ActivationDistanceMeters);
+        var aim = InteractionFrame;
+        var from = aim.Origin;
+        var to = from - aim.Basis.Z * (_xr is { BoardActive: false, WorldPointer: true } ? 12f : _configuration.Player.ActivationDistanceMeters);
         hitPosition = to;
         using var query = PhysicsRayQueryParameters3D.Create(from, to, CollisionMask | CollisionLayer);
         query.CollideWithAreas = true;

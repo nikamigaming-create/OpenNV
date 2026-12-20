@@ -9,15 +9,17 @@ namespace OpenNV.Runtime;
 /// </summary>
 internal static class RuntimeLaunchValidator
 {
+    internal static bool UsesOpenXr(string? presentation) => presentation is "openxr" or "openxr-hex";
+
     internal static void NormalizePresentation(IDictionary<string, string> options)
     {
         options.TryGetValue("presentation", out var presentation);
-        if (options.ContainsKey("vr") && presentation is not null and not "openxr")
-            throw new ArgumentException("--vr conflicts with the selected presentation. Select openxr for VR.");
-        if (options.ContainsKey("vr") || presentation == "openxr")
+        if (options.ContainsKey("vr") && presentation is not null && !UsesOpenXr(presentation))
+            throw new ArgumentException("--vr conflicts with the selected presentation. Select openxr or openxr-hex for VR.");
+        if (options.ContainsKey("vr") || UsesOpenXr(presentation))
         {
             options["vr"] = "true";
-            options["presentation"] = "openxr";
+            options["presentation"] = presentation ?? "openxr";
         }
     }
 
@@ -75,9 +77,9 @@ internal static class RuntimeLaunchValidator
         if (options.TryGetValue("fo1-start-presentation", out var previousPresentation) &&
             (!classic || previousPresentation != presentation))
             throw new ArgumentException("Conflicting classic presentation selections.");
-        if (presentation is not ("hex-tactical" or "first-person" or "openxr") || options.ContainsKey("vr") && presentation != "openxr")
+        if (!UsesOpenXr(presentation) && (presentation is not ("hex-tactical" or "first-person") || options.ContainsKey("vr")))
             throw new NotSupportedException(
                 $"{expectedCampaign} {presentation} is unavailable in the current native runtime; " +
-                "select hex-tactical, first-person or openxr.");
+                "select hex-tactical, first-person, openxr or openxr-hex.");
     }
 }

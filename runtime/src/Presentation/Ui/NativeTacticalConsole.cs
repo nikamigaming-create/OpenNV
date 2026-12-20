@@ -36,8 +36,15 @@ internal sealed partial class NativeTacticalConsole : Control
         string? Notice, bool Inspect, bool Targeting, bool Grid, bool Toddler);
     internal object Snapshot => new
     {
-        Visible, theme = _amber ? "mojave" : "capital", _frame?.Health, _frame?.Points,
-        inventory = _frame?.Inspect, target = _frame?.Target?.Name, _frame?.Status, _frame?.Objective, Error
+        Visible,
+        theme = _amber ? "mojave" : "capital",
+        _frame?.Health,
+        _frame?.Points,
+        inventory = _frame?.Inspect,
+        target = _frame?.Target?.Name,
+        _frame?.Status,
+        _frame?.Objective,
+        Error
     };
 
     private static readonly (TacticalAction Id, Rect2 Bounds)[] Zones =

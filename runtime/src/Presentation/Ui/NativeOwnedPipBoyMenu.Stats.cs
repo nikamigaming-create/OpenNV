@@ -44,6 +44,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
             ("stats_drbag_button", FalloutDefaultObject.DoctorsBag, vitals.LimbDamage?.Values.Any(damage => damage > 0) == true)
         })
         {
+            if (slot == FalloutDefaultObject.DoctorsBag && _records.IsStandaloneFallout3) continue;
             var tile = Tile(name);
             if (!_statsAidForms.TryGetValue(slot, out var form))
                 _statsAidForms.Add(slot, form = FalloutDefaultObjects.Read(_records, slot));

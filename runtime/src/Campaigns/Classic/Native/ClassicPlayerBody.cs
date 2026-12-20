@@ -11,6 +11,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
 {
     private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource? _ownedSource;
+    private RuntimeLiveContentSource _source = null!;
+    private FalloutPluginStack _appearanceRecords = null!;
     private RuntimeNativeNpc _actor = null!;
     private RuntimeNativeNifAnimation _idle = null!, _walk = null!;
     private RuntimeNativeNifAnimation? _heldPose;
@@ -31,6 +33,11 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("classic_body_proportions", new Vector2(shoulders, waist));
     }
     internal RuntimeNativeNpc Actor => _actor;
+    internal ClassicWalkSounds CreateWalkSounds(ClassicSoundSettings mix) => new(this, _source, _walk, mix);
+
+    internal RuntimeNativePlayerActor TrackedArms() =>
+        new(_appearanceRecords, _source, _actor.Appearance, null, true,
+            RuntimeConfiguration.Load().World.GameUnitsToMeters, new Color(.22f, .24f, .22f));
 
     internal void Configure(ClassicAppearanceDraft appearance, string appearanceRoot)
     {
@@ -54,6 +61,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
 
     internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null)
     {
+        _source = source; _appearanceRecords = records;
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
         _actor = RuntimeNativeNpc.Create(resolved, source, units,
             (npc, part, nif, geometry) => ClassicPropMaterials.Surface(

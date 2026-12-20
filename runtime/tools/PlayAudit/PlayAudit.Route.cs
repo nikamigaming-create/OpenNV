@@ -19,9 +19,10 @@ public sealed partial class PlayAudit
     }
     private Vector3 _lastPosition;
 
-    private void BeginRoute()
+    private void BeginRoute() => EnqueueGestures(OS.GetEnvironment("OPENNV_PLAY_INPUTS"));
+
+    private void EnqueueGestures(string commands)
     {
-        var commands = OS.GetEnvironment("OPENNV_PLAY_INPUTS");
         if (commands.Length > 2048) throw new ArgumentOutOfRangeException(nameof(commands));
         foreach (var step in commands.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             _route.Enqueue(step);
@@ -122,7 +123,35 @@ public sealed partial class PlayAudit
             _routeAt = now + 1200;
             return;
         }
-        if ((GetTree().Paused || player.ModalInput) && !request.StartsWith("pause:", StringComparison.Ordinal)) return;
+        if (request.StartsWith("pipitem:", StringComparison.Ordinal))
+        {
+            if (GetTree().Root.FindChild("OwnedPipBoy", true, false) is not Presentation.Ui.NativeOwnedPipBoy { InputReady: true } device ||
+                !device.IsVisibleInTree()) return;
+            ClickInventoryRow(device, int.Parse(_route.Dequeue()[8..], CultureInfo.InvariantCulture));
+            _routeAt = now + 850;
+            return;
+        }
+        if (request.StartsWith("pip:", StringComparison.Ordinal))
+        {
+            if (GetTree().Root.FindChild("OwnedPipBoy", true, false) is not Control { Visible: true } pip ||
+                !pip.IsVisibleInTree()) return;
+            var selection = Enum.Parse<Key>(_route.Dequeue()[4..], true);
+            GD.Print($"OPENNV_WALK_PIP key={selection}");
+            KeyPress(selection);
+            _routeAt = now + 850;
+            return;
+        }
+        if (request.StartsWith("vats:", StringComparison.Ordinal))
+        {
+            if (!player.VatsMenuActive || player.VatsExecuting) return;
+            var selection = Enum.Parse<Key>(_route.Dequeue()[5..], true);
+            GD.Print($"OPENNV_WALK_VATS key={selection}");
+            KeyPress(selection);
+            _routeAt = now + 1000;
+            return;
+        }
+        if ((GetTree().Paused || player.ModalInput) && !request.StartsWith("pause:", StringComparison.Ordinal) &&
+            !(_journal is not null && request == "key:Escape")) return;
         string command = _route.Dequeue();
         var delta = player.GlobalPosition - _lastPosition;
         _lastPosition = player.GlobalPosition;
@@ -136,10 +165,10 @@ public sealed partial class PlayAudit
         var center = GetViewport().GetVisibleRect().GetCenter();
         void Gesture(MouseButton button, Vector2 move)
         {
-            GetViewport().PushInput(new InputEventMouseButton { Position = center, ButtonIndex = button, Pressed = true }, true);
+            PushPointer(new InputEventMouseButton { Position = center, ButtonIndex = button, Pressed = true });
             if (move != Vector2.Zero)
-                GetViewport().PushInput(new InputEventMouseMotion { Position = center + move, Relative = move, ScreenRelative = move }, true);
-            GetViewport().PushInput(new InputEventMouseButton { Position = center + move, ButtonIndex = button, Pressed = false }, true);
+                PushPointer(new InputEventMouseMotion { Position = center + move, Relative = move, ScreenRelative = move });
+            PushPointer(new InputEventMouseButton { Position = center + move, ButtonIndex = button, Pressed = false });
         }
         switch (parts[0])
         {
@@ -147,6 +176,8 @@ public sealed partial class PlayAudit
             case "save": ControlKey(25); break;
             case "load": ControlKey(26); break;
             case "pov": ControlKey(13); break;
+            case "switch": SwitchView(player); break;
+            case "bodies": InspectBodies(player, Number(1)); break;
             case "use": ControlKey(5); break;
             case "hold":
                 var held = Enum.Parse<Key>(parts[1], true);
@@ -161,7 +192,7 @@ public sealed partial class PlayAudit
                 var motion = new Vector2(Mathf.DegToRad(float.Parse(parts[1], CultureInfo.InvariantCulture)) / scale.Horizontal,
                     Mathf.DegToRad(float.Parse(parts[2], CultureInfo.InvariantCulture)) / scale.Vertical);
                 if (!motion.IsFinite()) throw new InvalidOperationException("No mouse look scale.");
-                GetViewport().PushInput(new InputEventMouseMotion { Relative = motion, ScreenRelative = motion }, true);
+                PushPointer(new InputEventMouseMotion { Relative = motion, ScreenRelative = motion });
                 break;
             case "key": KeyPress(Enum.Parse<Key>(parts[1], true)); break;
             case "control": ControlKey(Integer(1)); break;
@@ -182,16 +213,21 @@ public sealed partial class PlayAudit
                 GD.Print($"OPENNV_WALK_SPEAKER screen={cursor} actor={person.Name} point={chest}");
                 if (!GetViewport().GetVisibleRect().HasPoint(cursor)) throw new InvalidOperationException("Speaker is off-screen.");
                 if (parts[0] == "actor") ClickAt(cursor);
-                else GetViewport().PushInput(new InputEventMouseMotion { Position = cursor, GlobalPosition = cursor }, true);
+                else PushPointer(new InputEventMouseMotion { Position = cursor, GlobalPosition = cursor });
                 break;
-            case "point":
+            case "firebody": TryAimAtBody(player, parts[1]); break;
+            case "point" or "fireat" or "face":
                 var scene = GetViewport().GetCamera3D() ?? throw new InvalidOperationException("No world camera.");
                 var pos = new Vector3(Number(1), Number(2), Number(3));
                 var pointer = scene.UnprojectPosition(pos);
                 if (scene.IsPositionBehind(pos) || !GetViewport().GetVisibleRect().HasPoint(pointer))
                     throw new InvalidOperationException("Point is off-screen.");
                 GD.Print($"OPENNV_WALK_POINT at={pos} screen={pointer}");
-                ClickAt(pointer);
+                if (parts[0] == "face")
+                    foreach (var pressed in new[] { true, false })
+                        PushPointer(new InputEventMouseButton
+                        { Position = pointer, GlobalPosition = pointer, ButtonIndex = MouseButton.Right, Pressed = pressed });
+                else ClickAt(pointer, parts[0] == "fireat");
                 break;
             case "click": ClickAt(new(Number(1), Number(2))); break;
             case "audio":
@@ -204,12 +240,27 @@ public sealed partial class PlayAudit
                         GD.Print($"OPENNV_WALK_AUDIO {live.Name} gain={live.VolumeDb} at={live.GetPlaybackPosition():F1} stream={live.Stream?.GetMeta("opennv_owned_media_path", "").AsString()} distance={player.GlobalPosition.DistanceTo(live.GlobalPosition):F1} owner={live.GetParent()?.Name}");
                 }
                 break;
+            case "trace":
+                if (player.HexBoard is { } preview)
+                {
+                    var end = new Vector3(Number(1), Number(2), Number(3));
+                    foreach (var terrain in new[] { true, false })
+                    {
+                        var path = preview.PreviewRoute(end, terrain);
+                        GD.Print($"OPENNV_WALK_PREVIEW static={terrain} from={player.GlobalPosition} to={end} steps={path?.Length} actual=false");
+                        if (path is null) continue;
+                        foreach (var part in path.Chunk(10))
+                            GD.Print($"OPENNV_WALK_LEG static={terrain} " + string.Join(' ', part.Select(t =>
+                                $"{t.Center.X:F1},{t.Center.Y:F1},{t.Center.Z:F1}")));
+                    }
+                }
+                break;
             case "survey":
                 if (player.HexBoard is { } survey)
                 {
                     foreach (var column in survey.Floor.Around(player.GlobalPosition, Number(1)).GroupBy(t => t.Address.X).OrderBy(t => t.Key))
                         GD.Print($"OPENNV_WALK_COLUMN q={column.Key} x={column.First().Center.X:F2} " +
-                            string.Join(" ", column.OrderBy(t => t.Center.Z).Select(t => $"{t.Center.Z:F1}={survey.Describe(t)}")));
+                            string.Join(" ", column.OrderBy(t => t.Center.Z).Select(t => $"{t.Center.Z:F1}@{t.Center.Y:F2}={survey.Describe(t)}")));
                 }
                 break;
             case "step" or "to" or "tile" or "hover":
@@ -227,14 +278,19 @@ public sealed partial class PlayAudit
                 }
                 else if (parts[0] == "tile") address = new(Integer(1), Integer(2));
                 else address = board.Floor.AddressFor(new(Number(1), 0, Number(2)));
-                var tile = board.Floor.At(address, player.GlobalPosition.Y, 1.65f);
+                var tile = board.VisibleAt(address);
                 var target = tile?.Center ?? board.Floor.Ground(address) + Vector3.Up * player.GlobalPosition.Y;
                 var point = camera.UnprojectPosition(target);
                 if (camera.IsPositionBehind(target) || !GetViewport().GetVisibleRect().HasPoint(point))
-                    throw new InvalidOperationException($"Requested hex is not visible on screen at {point}.");
+                {
+                    if (_journal is null) throw new InvalidOperationException($"Requested hex is not visible on screen at {point}.");
+                    _route.Clear();
+                    GD.Print($"OPENNV_WALK_OFFSCREEN tile={address} point={point} sent=false remaining=cancelled");
+                    break;
+                }
                 GD.Print($"OPENNV_WALK_CLICK target={target} screen={point} tile={address} supported={tile is not null} origin={origin?.Address}");
                 if (parts[0] == "hover")
-                    GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
+                    PushPointer(new InputEventMouseMotion { Position = point, GlobalPosition = point });
                 else ClickAt(point);
                 break;
             default: throw new ArgumentException($"Unknown route input {command}.");
@@ -248,11 +304,29 @@ public sealed partial class PlayAudit
         KeyPress(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode);
     }
 
-    private void ClickAt(Vector2 point)
+    private bool _routingPointer;
+
+    // A scripted play check shares a desktop with the operator. Keep stray
+    // hardware motion and clicks out of the replay while preserving all the
+    // game's input dispatch, mouse look, GUI focus and weapon handling.
+    public override void _Input(InputEvent input)
     {
-        GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
+        if (_walking && !_routingPointer && input is InputEventMouse)
+            GetViewport().SetInputAsHandled();
+    }
+
+    private void PushPointer(InputEventMouse input)
+    {
+        _routingPointer = true;
+        try { GetViewport().PushInput(input, true); }
+        finally { _routingPointer = false; }
+    }
+
+    private void ClickAt(Vector2 point, bool shift = false)
+    {
+        PushPointer(new InputEventMouseMotion { Position = point, GlobalPosition = point });
         foreach (var pressed in new[] { true, false })
-            GetViewport().PushInput(new InputEventMouseButton
-            { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
+            PushPointer(new InputEventMouseButton
+            { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed, ShiftPressed = shift });
     }
 }

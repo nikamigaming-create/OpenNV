@@ -43,6 +43,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         TerminalSaveBlocker;
     private string? SaveContinuationBlocker => SaveInteractionBlocker ?? (
         _scripts.References?.RegionPublicationPending == true ? "regional-reference-gameplay-binding" :
+        _scripts.References?.EnteredExteriorCell is { } entered && SpatialSaveCell(entered) != entered ? "exterior-cell-entry" :
         _scripts.References?.HasPendingProcedureCapture == true ? "actor-procedure-initialization" :
         _scripts.References?.HasPendingCorpseEquipmentCapture == true ? "actor-corpse-continuation" :
         _scripts.References?.TransientExplosions.SaveBlocker ?? StageResultsSaveBlocker);
@@ -265,13 +266,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _playerAbilities.Synchronize();
         var vitals = Vitals;
         var transform = _player.GlobalTransform;
-        var sourceCell = FalloutCellSceneReader.ReadDefinition(_pluginStack, activeCell);
-        if (sourceCell.Worldspace is { } world)
-        {
-            _saveExteriorGrid ??= new(_pluginStack);
-            activeCell = _saveExteriorGrid.SpatialCell(world,
-                transform.Origin.X / _player.UnitsToMeters, -transform.Origin.Z / _player.UnitsToMeters);
-        }
+        activeCell = SpatialSaveCell(activeCell);
         var rotation = transform.Basis.Orthonormalized().GetRotationQuaternion().Normalized();
         var complete = _tagSkillContract is null ? !_scripts.Session.InCharGen :
             _quests.IsCompleted(FalloutDialogueTopic.Find(_pluginStack, "QUST", FalloutNativeCampaignSave.OpeningQuestEditorId).FormKey);
@@ -317,6 +312,19 @@ internal partial class RuntimeNativeOpeningStageDriver
     }
 
     private FalloutExteriorGrid? _saveExteriorGrid;
+    private FalloutCellDefinition? _saveCellDefinition;
+
+    // Do not freeze a player in the new cell with the old cell's region
+    // membership. Let ordinary streaming and reference activation finish.
+    private FalloutFormKey SpatialSaveCell(FalloutFormKey activeCell)
+    {
+        if (_saveCellDefinition?.FormKey != activeCell)
+            _saveCellDefinition = FalloutCellSceneReader.ReadDefinition(_pluginStack, activeCell);
+        if (_saveCellDefinition.Worldspace is not { } world) return activeCell;
+        _saveExteriorGrid ??= new(_pluginStack);
+        var position = _player.GlobalPosition;
+        return _saveExteriorGrid.SpatialCell(world, position.X / _player.UnitsToMeters, -position.Z / _player.UnitsToMeters);
+    }
 
     private void OpenRecipeMenu(FalloutFormKey categoryForm)
     {

@@ -91,11 +91,20 @@ internal static class EncounterZoneContracts
                 motionCold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
                 CheckMotion(motionCold);
             }
+            var beforeMove = world.PlacementRevision;
+            var oldMotion = actor.PackageMotion;
             actor.QuerySpatialPlacement = () => new(Key(0x861), [5000, 300, 200], [0, 0, 0]);
             world.SetPlacement(actor.Reference, new(Key(0x861), [10, 20, 30], [0, 0, 0]));
             Check(world.ComposeResidency(origin, .01f).References.Single(value => value.FormKey == actor.Reference)
                 .Position.SequenceEqual(new float[] { 10, 20, 30 }),
                 "A stale live node overrode a pending authoritative MoveTo.");
+            actor.PackageMotion = oldMotion;
+            Check(world.ComposeResidency(origin, .01f, appliedRevision: beforeMove).References
+                .Single(value => value.FormKey == actor.Reference).Position.SequenceEqual(new float[] { 10, 20, 30 }),
+                "A package resumed against the old body before MoveTo reached presentation.");
+            Check(!world.ComposeResidency(origin, .01f, appliedRevision: world.PlacementRevision).References
+                .Any(value => value.FormKey == actor.Reference), "Consumed MoveTo kept overriding a moving actor.");
+            actor.PackageMotion = null;
             using var invalid = new FalloutReferenceWorld(records);
             var first = world.CaptureEncounterZones()[0];
             Reject(() => invalid.RestoreEncounterZones([first, first]));

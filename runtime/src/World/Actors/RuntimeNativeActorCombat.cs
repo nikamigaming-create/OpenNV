@@ -178,7 +178,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             _world.BeforeActorHit(_state.Reference);
             if (!explosionDamage) _world.RecordActorWeaponContact(_state.Reference, attacker, hitWeapon, damage.WeaponScriptInstance);
             var defense = _world.Defense(_state.Reference, level, globals);
-            var amount = defense.Absorb(damage.Amount, FalloutGameSettingFloats.Read(_records, "fMinDamMultiplier"), damage.AmmoEffects);
+            var amount = defense.Absorb(_records, damage.Amount, damage.AmmoEffects);
             var health = _world.Health(_state.Reference);
             var bodyPart = _world.BodyParts(_state.Reference).Parts.Single(value => value.Type == part);
             if (!Dead && amount * bodyPart.DamageMultiplier >= health.Current) PrepareDeath();

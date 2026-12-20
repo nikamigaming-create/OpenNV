@@ -38,6 +38,13 @@ foreach ($voice in $registry.references) {
         throw "Missing authored reference for $($voice.id)"
     }
 }
-$data = [ordered]@{ Studio=$studioRoot; Cast=$cast } | ConvertTo-Json
+$renderer = Join-Path $repo 'local/OpenNV-workshop/tools/OpenNV.VoiceStudio/live.py'
+if (!(Test-Path -LiteralPath $renderer -PathType Leaf)) {
+    & (Join-Path $PSScriptRoot 'Restore-OpenNVWorkshop.ps1') -VoiceOnly
+}
+if ((Get-FileHash -LiteralPath $renderer -Algorithm SHA256).Hash -cne '6D3F89F43AC03D3C740360CE6D2E188F574E93F4B8F9E5452B36B09F0718B4FB') {
+    throw 'The local speech service does not match the expected worker.'
+}
+$data = [ordered]@{ Studio=$studioRoot; Cast=$cast; Renderer=$renderer } | ConvertTo-Json
 [IO.File]::WriteAllText($profile, $data, [Text.UTF8Encoding]::new($false))
 Write-Output "Local synthesis enabled for $($registry.references.Count) original voices. Installed recordings take priority."

@@ -20,6 +20,10 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_scripts.References.PendingHitEventCount != 0) return new(RuntimeManualSaveAdmissionKind.Refused, "reference-hit-event");
         if (StageResultsSaveBlocker is { } stage) return new(RuntimeManualSaveAdmissionKind.Refused, stage);
         var blocker = SaveContinuationBlocker;
+        // A dialogue package may claim input while an earlier line or
+        // procedure is draining. Leave the choice playable until it closes.
+        if (blocker == "conversation" && _conversation is { Active: true, ExecutionFault: null })
+            return new(RuntimeManualSaveAdmissionKind.Refused, "dialogue-in-progress");
         if (blocker == "speech" && _speech?.PlayingFiniteLine == true)
             return new(RuntimeManualSaveAdmissionKind.Refused, "spoken-line-playing");
         if (blocker is not null and not "actor-procedure-initialization")

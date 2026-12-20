@@ -16,9 +16,19 @@ internal sealed partial class ClassicPlayerHud
     // retained effect identifies the source object, palette code and message.
     private static Color MessageTint(int code) => new(code switch
     {
-        -2 => "ff615c", 0 or 9 => "ffffff", 1 => "131111", 2 => "fc3026", 3 => "00ff28",
-        4 => "4e70ff", 5 => "cc68fa", 6 => "ede4cb", 7 => "ffa3a0", 8 => "ffea5c",
-        10 => "999999", 11 => "505050", 12 => "d4d4d4",
+        -2 => "ff615c",
+        0 or 9 => "ffffff",
+        1 => "131111",
+        2 => "fc3026",
+        3 => "00ff28",
+        4 => "4e70ff",
+        5 => "cc68fa",
+        6 => "ede4cb",
+        7 => "ffa3a0",
+        8 => "ffea5c",
+        10 => "999999",
+        11 => "505050",
+        12 => "d4d4d4",
         _ => throw new InvalidDataException("Unknown source text color.")
     });
 
@@ -49,7 +59,7 @@ internal sealed partial class ClassicPlayerHud
     {
         if (_captions.Count == 0 || _floatingFont is null) return;
         var toLocal = GetGlobalTransformWithCanvas().AffineInverse();
-        var viewport = GetViewport().GetVisibleRect();
+        var viewport = ClassicCanvas.Bounds(this);
         var left = toLocal * viewport.Position;
         var right = toLocal * viewport.End;
         var fallback = -10f;

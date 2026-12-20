@@ -27,16 +27,15 @@ internal sealed class ClassicMapCatalog : IFalloutClassicOwnedSource
     private readonly Dictionary<int, string> _messages = [];
     internal string Campaign { get; }
     internal ClassicSpeechLibrary Speech { get; }
-    internal ClassicSoundSettings SpeechSettings => ClassicSoundSettings.ReadSpeech(File.ReadAllText(_source switch
+    private string ConfigurationPath => _source switch
     {
         Fallout1OwnedContentSource source => Path.Combine(source.InstallRoot, "fallout.cfg"),
         Fallout2.Native.Fo2NativeOwnedSource { InstallRoot: { } root } => Path.Combine(root, "fallout2.cfg"),
-        _ => throw new NotSupportedException("Speech configuration requires an installed classic game.")
-    }));
+        _ => throw new NotSupportedException("Sound configuration requires an installed classic game.")
+    };
     public string ProfileId => _source.ProfileId;
-    internal ClassicSoundSettings SoundSettings => _source is Fallout1OwnedContentSource source
-        ? ClassicSoundSettings.Read(File.ReadAllText(Path.Combine(source.InstallRoot, "fallout.cfg")))
-        : throw new NotSupportedException("Classic sound configuration has no owned installation owner.");
+    internal ClassicSoundSettings SpeechSettings => ClassicSoundSettings.ReadSpeech(File.ReadAllText(ConfigurationPath));
+    internal ClassicSoundSettings SoundSettings => ClassicSoundSettings.Read(File.ReadAllText(ConfigurationPath));
     internal IReadOnlyList<string> Maps { get; }
     internal string StartingMap => Campaign == "fallout-1" ? "maps/v13ent.map" : "maps/artemple.map";
 

@@ -72,7 +72,7 @@ public partial class RuntimeCoordinator
             var launch = RuntimeLaunchRequest.Create(_options);
             RuntimeLaunchValidator.ValidatePreflight(_options);
             RuntimeLaunchValidator.ValidateContent(_options, launch);
-            if (request.Presentation == "openxr")
+            if (RuntimeLaunchValidator.UsesOpenXr(request.Presentation))
             {
                 // Read XR preferences only after the selected profile is live.
                 // Switch the viewport and camera together after the mono draw.

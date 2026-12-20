@@ -50,6 +50,8 @@ public partial class NativeLocomotionAudit
                     player.UpdateHexView();
                 }
             }
+            CheckSharedEdges(1);
+            CheckSharedEdges(.4f);
             var floor = new NativeHexFloor();
             foreach (var y in new[] { 0f, 4f })
             {
@@ -59,6 +61,29 @@ public partial class NativeLocomotionAudit
             if (floor.Count != floor.Columns * 2 || floor.Columns < 150 ||
                 floor.Tiles.Any(t => NativeHexFloor.Nearest(t.Center) != t.Address))
                 throw new InvalidOperationException("Overlapping floors lost height or axial identity.");
+            var flight = new NativeHexFloor();
+            for (var i = 0; i < 8; ++i)
+            {
+                var address = new Vector2I(0, i);
+                flight.AddFloor(address, flight.Ground(address) + Vector3.Down * .7f * i, new Vector3(0, 1, .7f).Normalized());
+                flight.AddFloor(address, flight.Ground(address) + Vector3.Down * 8, Vector3.Up);
+            }
+            flight.AddFloor(new(3, 4), flight.Ground(new(3, 4)) + Vector3.Down * 3, Vector3.Up);
+            var surface = new List<NativeHexFloor.Tile>();
+            var columns = new Dictionary<Vector2I, NativeHexFloor.Tile>();
+            flight.SelectSurface(Vector3.Zero, 9, .8f, columns, surface);
+            if (surface.Count != 8 || columns.Count != 8 || surface.Any(t => t.Center.Y <= -5 || t.Address.X != 0))
+                throw new InvalidOperationException("Descending surface lost a tread or crossed onto a separate deck.");
+            flight.SelectSurface(Vector3.Zero, 9, .6f, columns, surface);
+            if (surface.Count != 3 || columns.Count != 3)
+                throw new InvalidOperationException("Surface selection reused an earlier descent or crossed an excessive drop.");
+            var lowerEnd = Vector3.Down * 4.9f + Vector3.Back * 7;
+            flight.SelectSurface(lowerEnd, 9, .8f, columns, surface);
+            if (surface.Count != 8 || surface.Any(t => t.Center.Y < -5 || t.Address.X != 0))
+                throw new InvalidOperationException("A valid ascent was lost below a second deck.");
+            flight.SelectSurface(lowerEnd, 9, .8f, columns, surface, lowerEnd.Y + 1.94f);
+            if (surface.Count != 3 || surface.Any(t => t.Center.Y > lowerEnd.Y + 1.94f))
+                throw new InvalidOperationException("The ascent selected an invisible floor above the cut plane.");
             var shortStride = new NativeHexFloor(.4f);
             shortStride.AddTriangle(new(-42, 1, 74), new(-32, 1, 74), new(-37, 1, 88), .8f);
             var middle = new Vector3(-37, 1, 79);
@@ -75,7 +100,7 @@ public partial class NativeLocomotionAudit
             var eye = player.Camera.Transform;
             if (player.PredictMovementSpeedMeters(true) <= 0)
                 throw new InvalidOperationException("Owned player speed is not positive.");
-            void Click(Vector3 ground)
+            void Click(Vector3 ground, MouseButton button = MouseButton.Left)
             {
                 var position = GetViewport().GetCamera3D().UnprojectPosition(ground);
                 foreach (var pressed in new[] { true, false })
@@ -84,13 +109,19 @@ public partial class NativeLocomotionAudit
                     {
                         Position = position,
                         GlobalPosition = position,
-                        ButtonIndex = MouseButton.Left,
+                        ButtonIndex = button,
                         Pressed = pressed
                     };
                     GetViewport().PushInput(click, true);
                 }
             }
             var start = player.GlobalPosition;
+            var observer = GetViewport().GetCamera3D().GlobalBasis;
+            Click(start + Vector3.Right * 2, MouseButton.Right); await Tick(3);
+            if (player.GlobalPosition.DistanceTo(start) > .01f || player.Camera.Transform != eye ||
+                (-player.GlobalBasis.Z).Dot(Vector3.Right) < .999f ||
+                !GetViewport().GetCamera3D().GlobalBasis.IsEqualApprox(observer))
+                throw new InvalidOperationException("Facing a landmark moved the player, pitched the eye or turned the board.");
             var diagonal = start + Vector3.Forward.Rotated(Vector3.Up, Mathf.Tau / 6);
             Click(diagonal);
             await Tick(90);
@@ -113,8 +144,10 @@ public partial class NativeLocomotionAudit
             if (player.HexDistance <= 8 || player.HexFocus.DistanceTo(start) < .1f)
                 throw new InvalidOperationException("Hex camera failed to pan and zoom.");
             GetViewport().PushInput(new InputEventKey { PhysicalKeycode = Key.Home, Pressed = true }, true);
+            var heading = player.GlobalBasis;
             Mouse(MouseButton.Right, new(0, 82));
             await Tick(2);
+            if (!player.GlobalBasis.IsEqualApprox(heading)) throw new InvalidOperationException("Orbit drag also turned the actor.");
             if (player.HexFocus.DistanceTo(start) > .02f) throw new InvalidOperationException("Recenter lost the player.");
             // Keep the target in view above the wall at this pitch.
             var far = start + Vector3.Forward * 4;
@@ -142,9 +175,101 @@ public partial class NativeLocomotionAudit
             if (!player.Camera.Current) throw new InvalidOperationException("Scripted camera lost ownership.");
             player.ReleaseSourceCamera(); await Tick(1);
             if (player.Camera.Current) throw new InvalidOperationException("Hex camera did not resume.");
-            player.SetModalInput(true); await Tick(1);
-            if (!player.Camera.Current) throw new InvalidOperationException("Modal camera lost ownership.");
-            GD.Print($"OPENNV_OWNED_HEX_PASS campaign={campaign} step=1 clickReturn=true floor={floor.Count} visible={player.HexBoard.VisibleTiles} detour={maxX} zoom=true pan=true wallStop={player.GlobalPosition.Z} cameraRestore=true level=synthetic");
+            var beforeMenu = player.GlobalPosition;
+            var boardCamera = GetViewport().GetCamera3D();
+            player.SetModalInput(true);
+            Click(start); await Tick(3);
+            if (!player.HexWorldView || player.HexViewActive || !player.ModalInput ||
+                boardCamera != GetViewport().GetCamera3D() || player.GlobalPosition.DistanceTo(beforeMenu) > .01f)
+                throw new InvalidOperationException("Modal input changed the hex projection or admitted a step.");
+            player.SetModalInput(false); await Tick(3);
+            if (!player.HexViewActive || boardCamera != GetViewport().GetCamera3D() ||
+                player.GlobalPosition.DistanceTo(beforeMenu) > .01f || player.HexBoard.Remaining != 0)
+                throw new InvalidOperationException("Closing the menu lost hex control or replayed a blocked click.");
+            // A wall just inside the nominal hex centerline leaves enough
+            // clearance for a full capsule slightly to one side of center.
+            var reused = player.HexBoard!.ReusedSweeps;
+            var visible = player.HexBoard.VisibleTiles;
+            var corridor = new NativeHexFloor();
+            for (var z = -1; z <= 3; z++) corridor.AddFloor(new(0, z), new(0, 0, z), Vector3.Up);
+            var radius = player.PhysicalRadius * player.PhysicalShapeScale;
+            Box(new(radius + .025f, 1.3f, 1), new(.1f, 2.6f, .84f));
+            Box(new(-radius - .24f, 1.3f, 1), new(.1f, 2.6f, .84f));
+            Box(new(0, 1.3f, 2.5f), new(2, 2.6f, .12f));
+            player.SetHexFloor(corridor);
+            var threshold = new Area3D { Position = new(0, .06f, 2), CollisionLayer = player.CollisionMask };
+            threshold.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(.9f, .12f, .65f) } });
+            scene.AddChild(threshold);
+            bool opened = false;
+            player.HexAction = collider => collider == threshold
+                ? new(threshold, new(opened ? "Close" : "Open", "Test", null), false, opened) : null;
+            await Tick(12);
+            var overThreshold = GetViewport().GetCamera3D().UnprojectPosition(new(0, 0, 2));
+            GetViewport().PushInput(new InputEventMouseMotion { Position = overThreshold, GlobalPosition = overThreshold }, true);
+            await Tick(4);
+            if (player.HexBoard.PointedAction?.Root != threshold)
+                throw new InvalidOperationException("Closed door lost its activation target.");
+            opened = true;
+            Click(new(0, 0, 2));
+            var inset = 0f;
+            for (int frame = 0; frame < 110; ++frame)
+            {
+                await Tick(1);
+                var pose = player.GlobalPosition;
+                if (pose.Z is < .6f or > 1.4f) continue;
+                inset = Math.Max(inset, -pose.X);
+                if (pose.X > -.02f || pose.X < -.195f)
+                    throw new InvalidOperationException($"Hex motion penetrated a corridor wall at {pose}.");
+            }
+            if (inset < .02f || player.GlobalPosition.DistanceTo(new(0, start.Y, 2)) > .025f)
+                throw new InvalidOperationException($"Capsule caught the side wall at {player.GlobalPosition}, inset={inset}, reason={player.HexBoard!.Rejection}.");
+            Click(new(0, 0, 3)); await Tick(65);
+            if (player.GlobalPosition.Z > 2.03f || player.HexBoard!.Remaining != 0)
+                throw new InvalidOperationException("A full-height end wall admitted a blocked click.");
+            Click(beforeMenu); await Tick(120);
+            if (player.GlobalPosition.DistanceTo(beforeMenu) > .025f)
+                throw new InvalidOperationException($"Side clearance failed on return at {player.GlobalPosition}.");
+            player.HexAction = null;
+            GD.Print($"OPENNV_HEX_SIDE_PASS campaign={campaign} inset={inset} return=true endWall=true threshold=true");
+            // Two risers fit within a single inclined tile. The interpolated
+            // destination can be higher than the tread under the capsule.
+            var tread = player.PhysicalStepHeight * .76f;
+            for (int step = 0; step < 4; step++)
+            {
+                var height = (step + 1) * tread;
+                Box(new(4, height / 2, 3.08f - .5f * step), new(2, height, .5f));
+            }
+            await Tick(3);
+            using var stairs = new NativeCapsuleNavigation.EdgeQuery(player, player.PhysicalStepHeight, .2f, _ => true);
+            var foot = new Vector3(4, start.Y, 4);
+            var top = foot + Vector3.Forward * 2.55f + Vector3.Up * (4 * tread);
+            if (!stairs.ValidateDirectSegment(foot, top, out var high, out var ascent) || high.DistanceTo(top) > .025f)
+                throw new InvalidOperationException($"Stair ascent stopped at {high} ({ascent}): {stairs.RejectedContact}");
+            if (!stairs.ValidateDirectSegment(high, foot, out var low, out var descent) || low.DistanceTo(foot) > .025f)
+                throw new InvalidOperationException($"Stair descent stopped at {low} ({descent}): {stairs.RejectedContact}");
+            // A vertical normal describes each tread, including a point
+            // too close to the next riser for a player at exact tile center.
+            Box(new(4, 2 * tread, .83f), new(2, 4 * tread, 1));
+            var steps = new NativeHexFloor();
+            var heights = new[] { 4 * tread, 3 * tread, tread, 0 };
+            for (int z = 1; z <= 4; z++)
+            {
+                var address = new Vector2I(4, z - 2);
+                steps.AddFloor(address, steps.Ground(address) + Vector3.Up * heights[z - 1], Vector3.Up);
+            }
+            var first = steps.Ground(new(4, 2));
+            var last = steps.Ground(new(4, -1)) + Vector3.Up * heights[0];
+            player.GlobalPosition = first;
+            player.SetHexFloor(steps);
+            await Tick(12);
+            Click(last); await Tick(120);
+            if (player.GlobalPosition.DistanceTo(last) > .04f || player.HexBoard!.Remaining != 0)
+                throw new InvalidOperationException($"Stair click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
+            Click(first); await Tick(120);
+            if (player.GlobalPosition.DistanceTo(first) > .04f || player.HexBoard!.Remaining != 0)
+                throw new InvalidOperationException($"Return click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
+            GD.Print($"OPENNV_HEX_STAIRS_PASS campaign={campaign} rise={high.Y - low.Y} return=true clicked=true");
+            GD.Print($"OPENNV_OWNED_HEX_PASS campaign={campaign} step=1 clickReturn=true floor={floor.Count} visible={visible} reusedSweeps={reused} detour={maxX} zoom=true pan=true wallStop={beforeMenu.Z} cameraRestore=true modalPreservesBoard=true level=synthetic");
         }
         finally
         {

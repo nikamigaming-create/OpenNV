@@ -325,7 +325,10 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                 Bind("stats_player_" + part + "_pct_meter", "_Value", remaining);
                 Bind("stats_player_" + part + "_crippled", "visible", damage >= crippleThreshold ? 1 : 0);
             }
-            Hide("stats_healing_mode", "stats_H20_button", "stats_FOD_button", "stats_SLP_button");
+            Hide("stats_healing_mode");
+            // The New Vegas survival controls and reputation panel aren't
+            // part of the standalone Fallout 3 StatsMenu XML.
+            if (!_records.IsStandaloneFallout3) Hide("stats_H20_button", "stats_FOD_button", "stats_SLP_button");
             BindStatsAid();
             foreach (var (button, label) in new[] { ("CND", "CND"), ("RAD", "RAD"), ("EFF", "EFF") })
                 Target(Tile("stats_" + button + "_button"), label, () =>
@@ -358,7 +361,8 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
         }
         else
         {
-            Hide("stats_skills_container", "stats_perks_container", "stats_genrep_container", "stats_icon_separator", "stats_description_rect");
+            Hide("stats_skills_container", "stats_perks_container", "stats_icon_separator", "stats_description_rect",
+                _records.IsStandaloneFallout3 ? "stats_general_container" : "stats_genrep_container");
             var quests = _quests.Capture();
             var markers = FalloutWorldMap.SourceMarkers(_records);
             AddText($"Level  {vitals.Level}\nExperience  {vitals.ExperiencePoints}\nQuests completed  {quests.Count(quest => quest.Completed)}\n" +
@@ -451,8 +455,8 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
         var caps = _state.Items.Where(item => item.EditorId.Equals("Caps001", StringComparison.OrdinalIgnoreCase)).Sum(item => item.Count);
         _tiles.BindText(Tile("IM_Headline_PlayerCapsInfo"), "_Value", caps.ToString(CultureInfo.InvariantCulture));
         if (BuildInventoryActionList()) return;
-        foreach (var name in new[] { "IM_RepairButton", "IM_ModButton" })
-        { Bind(name, "target", 0); }
+        Bind("IM_RepairButton", "target", 0);
+        if (!_records.IsStandaloneFallout3) Bind("IM_ModButton", "target", 0);
         var items = _state.Items.Where(item => _records.QuestObjects.IsQuestObject(item.FormKey) ||
                 FalloutInventoryAccess.CanTransfer(_records, _records.GetEffective(item.FormKey), false))
             .Where(item => _state.Selection switch
@@ -538,10 +542,37 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
         else if (item.RecordType is "WEAP" or "ARMO") ToggleEquipment(item);
         Refresh();
     }
+    private void BindMapZoom(Action<int> zoom)
+    {
+        // Both map canvases support the wheel in both directions. Fallout 3
+        // ships one secondary button. Make that control reversible too.
+        Bind("MM_ButtonX", "visible", 1);
+        if (_records.IsStandaloneFallout3)
+        {
+            var direction = _state.Selection == 0 ? -1 : 1;
+            string ZoomText() => direction > 0 ? "Zoom in" : "Zoom out";
+            Text("MM_ButtonX", ZoomText());
+            NativeBitmapMenuButton? button = null;
+            button = (NativeBitmapMenuButton)Target(Tile("MM_ButtonX"), ZoomText(), () =>
+            {
+                zoom(direction);
+                direction = -direction;
+                Text("MM_ButtonX", button!.Text = ZoomText());
+                QueueRedraw();
+            });
+            return;
+        }
+        Text("MM_ButtonX", "Zoom out");
+        Target(Tile("MM_ButtonX"), "Zoom out", () => zoom(-1));
+        Bind("MM_ButtonY", "visible", 1); Text("MM_ButtonY", "Zoom in");
+        Target(Tile("MM_ButtonY"), "Zoom in", () => zoom(1));
+    }
+
     private void BuildData()
     {
-        Tabs("MM_Tabline", [Setting("sLocalMapTabText"), Setting("sWorldMapTabText"), Setting("sQuestsTabText"), Setting("sMiscTabText"), Setting("sCommsTabText")]);
-        Hide("MM_ButtonA", "MM_ButtonX", "MM_ButtonY", "MM_Highlight_ClipWindow");
+        Tabs("MM_Tabline", [Setting("sLocalMapTabText"), Setting("sWorldMapTabText"), Setting("sQuestsTabText"), Setting(_records.IsStandaloneFallout3 ? "sNotesTabText" : "sMiscTabText"), Setting("sCommsTabText")]);
+        Hide("MM_ButtonA", "MM_ButtonX", "MM_Highlight_ClipWindow");
+        if (!_records.IsStandaloneFallout3) Hide("MM_ButtonY");
         var locationName = (CurrentLocation?.Invoke() ?? _world) is { } location ? NameOf(location) : "";
         Text("MM_Headline_LocationInfo", locationName); Text("MM_Headline_TimeDateInfo", DateTimeText?.Invoke() ?? "");
         if (_state.Selection == 1)
@@ -567,10 +598,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             AddMapCanvas(_map);
             if (_mapView is { } view && view.World == sourceWorld) _map.RestoreView(view.View);
             else _map.CenterPlayer();
-            Bind("MM_ButtonX", "visible", 1); Text("MM_ButtonX", "Zoom out");
-            Target(Tile("MM_ButtonX"), "Zoom out", () => _map.ZoomAt(_map.Size / 2, -1));
-            Bind("MM_ButtonY", "visible", 1); Text("MM_ButtonY", "Zoom in");
-            Target(Tile("MM_ButtonY"), "Zoom in", () => _map.ZoomAt(_map.Size / 2, 1));
+            BindMapZoom(direction => _map.ZoomAt(_map.Size / 2, direction));
         }
         else if (_state.Selection == 0)
         {
@@ -584,10 +612,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             {
                 if (localMap.Error is { } error)
                     throw new InvalidOperationException($"Local map is unbound: {error}");
-                Bind("MM_ButtonX", "visible", 1); Text("MM_ButtonX", "Zoom out");
-                Target(Tile("MM_ButtonX"), "Zoom out", () => localMap.Zoom(-1));
-                Bind("MM_ButtonY", "visible", 1); Text("MM_ButtonY", "Zoom in");
-                Target(Tile("MM_ButtonY"), "Zoom in", () => localMap.Zoom(1));
+                BindMapZoom(localMap.Zoom);
             }
         }
         else if (_state.Selection == 2)

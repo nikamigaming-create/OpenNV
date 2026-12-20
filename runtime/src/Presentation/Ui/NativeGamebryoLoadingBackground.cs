@@ -19,7 +19,7 @@ internal sealed partial class NativeGamebryoLoadingBackground : Control
     internal event Action<int, FalloutLoadingScreen>? ScreenChanged;
     internal float SlideOpacity(int slide) => _slides[slide].Modulate.A;
 
-    internal NativeGamebryoLoadingBackground(FalloutInstallationSettings settings, Texture2D initial, bool mainMenu = true)
+    internal NativeGamebryoLoadingBackground(FalloutInstallationSettings settings, Texture2D? initial, bool mainMenu = true)
     {
         Name = "LoadingBackground";
         MouseFilter = MouseFilterEnum.Ignore;
@@ -80,7 +80,7 @@ internal sealed partial class NativeGamebryoLoadingBackground : Control
         ScreenChanged?.Invoke(slide, screen);
     }
 
-    private static TextureRect Slide(string name, Texture2D texture) => new()
+    private static TextureRect Slide(string name, Texture2D? texture) => new()
     {
         Name = name,
         Texture = texture,

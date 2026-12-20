@@ -51,28 +51,41 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         {
             Environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Transparent,
+                BackgroundMode = Godot.Environment.BGMode.Color,
+                BackgroundColor = Colors.Transparent,
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(.76f, .80f, .85f), AmbientLightEnergy = .22f,
+                AmbientLightColor = new Color(.76f, .80f, .85f),
+                AmbientLightEnergy = .22f,
             }
         });
         AddChild(new DirectionalLight3D
         {
             Transform = Transform3D.Identity.LookingAt(new(.53f, -.76f, .86f), Vector3.Up),
-            LightColor = new Color(1, .94f, .84f), LightEnergy = 1.29f,
-            ShadowEnabled = true, ShadowBias = .02f, ShadowNormalBias = .85f, ShadowBlur = .65f,
+            LightColor = new Color(1, .94f, .84f),
+            LightEnergy = 1.29f,
+            ShadowEnabled = true,
+            ShadowBias = .02f,
+            ShadowNormalBias = .85f,
+            ShadowBlur = .65f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
             DirectionalShadowMaxDistance = 8
         });
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new(-23, 26, 0), LightColor = new Color(.72f, .83f, 1), LightEnergy = .23f
+            RotationDegrees = new(-23, 26, 0),
+            LightColor = new Color(.72f, .83f, 1),
+            LightEnergy = .23f
         });
         AddChild(new Camera3D
         {
-            Position = new(6.4f, 4, 1), RotationDegrees = new(-90, 0, 0),
-            Projection = Camera3D.ProjectionType.Orthogonal, Size = 2,
-            KeepAspect = Camera3D.KeepAspectEnum.Height, Near = .05f, Far = 6, Current = true
+            Position = new(6.4f, 4, 1),
+            RotationDegrees = new(-90, 0, 0),
+            Projection = Camera3D.ProjectionType.Orthogonal,
+            Size = 2,
+            KeepAspect = Camera3D.KeepAspectEnum.Height,
+            Near = .05f,
+            Far = 6,
+            Current = true
         });
     }
 

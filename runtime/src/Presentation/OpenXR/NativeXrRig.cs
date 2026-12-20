@@ -31,7 +31,11 @@ internal sealed partial class NativeXrRig : Node3D
     internal Func<bool>? Modal { get; set; }
     internal Func<bool>? GameplayCanvasVisible { get; set; }
     internal Func<bool>? GridLocomotionActive { get; set; }
-    internal bool PreserveCanvasParents { get; set; }
+    internal bool PreserveCanvasParents
+    {
+        get => _canvas.PreserveCanvasParents;
+        set => _canvas.PreserveCanvasParents = value;
+    }
     internal Action<Transform3D, bool>? GridPoint { get; set; }
     internal Action<Key>? GridCommand { get; set; }
     private Func<Transform3D, bool, bool, Vector3?>? _pointAtPipBoy;
@@ -61,6 +65,8 @@ internal sealed partial class NativeXrRig : Node3D
     {
         mode = "native-owned-openxr",
         calibrated = _calibrated,
+        boardRequested = BoardRequested,
+        boardActive = BoardActive,
         trackedFrames = TrackedFrames,
         referenceSpace = Pose(Origin),
         head = Pose(Camera),
@@ -120,10 +126,17 @@ internal sealed partial class NativeXrRig : Node3D
         // Reuse the actual menu nodes and their event owners. No duplicate UI
         // state, screen scraping, desktop focus or OS pointer injection.
         if (layer.GetViewport() != GetViewport()) return;
+        if (PreserveCanvasParents)
+        {
+            // Establish the layout target before the screen's Configure()
+            // sizes the controls. This path never reparents during entry.
+            _canvas.Admit(layer, true);
+            return;
+        }
         Callable.From(() =>
         {
             if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion())
-                _canvas.Admit(layer, PreserveCanvasParents || layer is OpenNV.Runtime.Presentation.Ui.NativeGamebryoMovie);
+                _canvas.Admit(layer, layer is OpenNV.Runtime.Presentation.Ui.NativeGamebryoMovie);
         }).CallDeferred();
     }
     internal void Attach(RuntimeNativePlayer player)
@@ -167,9 +180,28 @@ internal sealed partial class NativeXrRig : Node3D
             { CloseCombatWheel?.Invoke(false); _heldWheel = null; _rightInputReady = false; _snapReady = false; }
             else MenuRequested?.Invoke();
         }
-        AdvanceCombatWheels(tracked, left, right, delta);
+        if (GridLocomotionActive is null) AdvanceCombatWheels(tracked, left, right, delta);
         var modal = Modal?.Invoke() ?? _player is null;
+        var inventory = Edge("grid-inventory", left && LeftGrip.IsButtonPressed(NativeXrActions.Save));
+        if (ClassicPanel is not null)
+        {
+            var show = _classicControls;
+            if (modal || !tracked || ClassicSubject?.Invoke() is null) show = false;
+            else if (inventory && (_classicControls || LeftGrip.IsButtonPressed(NativeXrActions.Sprint)))
+            {
+                show = !show;
+                inventory = false;
+            }
+            if (show != _classicControls)
+            {
+                _classicControls = show;
+                _rightInputReady = false;
+                ClassicPanel(show);
+            }
+            modal |= show;
+        }
         if (modal) _player?.XrReleaseGrab();
+        UpdateBoard(tracked, left, right, modal, aimTracked, delta);
         var stick = left ? LeftGrip.GetVector2(NativeXrActions.Move) : Vector2.Zero;
         var gridMovement = _player is null && GridLocomotionActive?.Invoke() == true;
         Movement = tracked && (_calibrated || gridMovement) && !modal && stick.Length() >= _configuration.Xr.MovementDeadzone ? stick.LimitLength() : Vector2.Zero;
@@ -180,20 +212,28 @@ internal sealed partial class NativeXrRig : Node3D
         var fire = right && _rightInputReady && RightGrip.GetFloat(NativeXrActions.Fire) >= _configuration.Xr.ActionThreshold;
         _pointerPressed = fire;
         var fireEdge = Edge("fire", fire);
-        _player?.XrFire(fire && !modal && PointAtPipBoy is null && !WorldPointer);
+        _player?.XrFire(!BoardActive && fire && !modal && PointAtPipBoy is null && !WorldPointer);
         var gameplayCanvas = GameplayCanvasVisible?.Invoke() == true;
         _canvas.SetScale(Preferences?.Current.UiScale ?? 100);
         _canvas.Present(modal && PointAtPipBoy is null, (modal || gameplayCanvas) && PointAtPipBoy is null, tracked);
         if (PointAtPipBoy is null && (modal || gameplayCanvas)) _canvas.Point(RightAim, CombatWheelOpen?.Invoke() != true && right && RightAim.GetHasTrackingData(), CombatWheelOpen?.Invoke() != true && fire);
         else if (PointAtPipBoy is null && fireEdge)
         {
-            if (WorldPointer) _player?.XrActivate();
+            if (!BoardActive && WorldPointer) _player?.XrActivate();
         }
+        _boardPointing = BoardActive && _tracking && _rightInputReady && !modal &&
+            PointAtPipBoy is null && !(gameplayCanvas && _canvas.BlocksWorldPointer);
+        if (!BoardPointing || _player is { HexViewActive: false })
+        {
+            _boardInputs.Clear();
+            if (_boardPointer is not null) _boardPointer.Visible = false;
+        }
+        else if (fireEdge && _player is not null && _boardInputs.Count == 0)
+            _boardInputs.Enqueue((RightAim.GlobalTransform, WorldPointer));
         if (GridLocomotionActive is not null)
         {
             // Sample held buttons even over menus, so closing a panel never
             // synthesizes another action from the press which dismissed it.
-            var inventory = Edge("grid-inventory", left && LeftGrip.IsButtonPressed(NativeXrActions.Save));
             var stop = Edge("grid-stop", left && LeftGrip.IsButtonPressed(NativeXrActions.Jump));
             var hand = Edge("grid-hand", right && RightGrip.IsButtonPressed(NativeXrActions.Grab));
             var magazine = Edge("grid-reload", right && RightGrip.IsButtonPressed(NativeXrActions.Reload));
@@ -208,7 +248,7 @@ internal sealed partial class NativeXrRig : Node3D
             }
         }
         if (Edge("grab", right && aimTracked && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Grab)) &&
-            !modal && _player?.VatsExecuting != true && PointAtPipBoy is null) _player?.XrToggleGrab();
+            !BoardActive && !modal && _player?.VatsExecuting != true && PointAtPipBoy is null) _player?.XrToggleGrab();
         var reload = right && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Reload);
         if (_buttons.GetValueOrDefault("reload") != reload && PointAtPipBoy is null && !modal) _player?.XrReload(reload);
         _buttons["reload"] = reload;
@@ -221,18 +261,23 @@ internal sealed partial class NativeXrRig : Node3D
                 MathF.Sign(turn) * _configuration.Xr.SnapTurnDegrees : 0;
         if ((_player is not null && _calibrated || gridMovement) && degrees != 0)
         {
-            var before = Camera.GlobalPosition;
-            var pivot = gridMovement ? (Node3D)Origin : _player!;
-            pivot.RotateY(-Mathf.DegToRad(degrees));
-            var correction = before - Camera.GlobalPosition; correction.Y = 0;
-            // Rotate the reference space about the HMD, preserving room offset.
-            var referenceSpace = gridMovement ? Origin : (Node3D)this;
-            referenceSpace.GlobalPosition += correction;
-            MaximumSnapPivotError = MathF.Max(MaximumSnapPivotError, new Vector2(Camera.GlobalPosition.X - before.X, Camera.GlobalPosition.Z - before.Z).Length());
+            if (BoardActive) TurnBoard(-Mathf.DegToRad(degrees));
+            else
+            {
+                var before = Camera.GlobalPosition;
+                var pivot = gridMovement ? (Node3D)Origin : _player!;
+                pivot.RotateY(-Mathf.DegToRad(degrees));
+                var correction = before - Camera.GlobalPosition; correction.Y = 0;
+                // Rotate the reference space about the HMD, preserving room offset.
+                var referenceSpace = gridMovement ? Origin : (Node3D)this;
+                referenceSpace.GlobalPosition += correction;
+                MaximumSnapPivotError = MathF.Max(MaximumSnapPivotError, new Vector2(Camera.GlobalPosition.X - before.X, Camera.GlobalPosition.Z - before.Z).Length());
+            }
             if (!smooth) { SnapTurns++; _snapReady = false; }
         }
         // User VR policy: no floating gameplay HUD. Menus remain stereo world
         // surfaces; the wrist device runs without pausing the world or headset.
+        ClassicPose?.Invoke(delta);
         _canvas.Scroll(right && PointAtPipBoy is null && modal && CombatWheelOpen?.Invoke() != true ? RightGrip.GetVector2(NativeXrActions.Turn).Y : 0, delta);
         ScrollPipBoy?.Invoke(right && PointAtPipBoy is not null ? RightGrip.GetVector2(NativeXrActions.Turn).Y : 0, delta);
     }

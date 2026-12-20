@@ -122,6 +122,11 @@ internal sealed partial class FalloutConditionRuntime
             "getisghost" => None(Function.GetIsGhost),
             "gethealthpercentage" => None(Function.GetHealthPercentage),
             "isincombat" => None(Function.IsInCombat),
+            "getdetected" => Form(Function.GetDetected),
+            "iscombattarget" => Form(Function.IsCombatTarget),
+            "getcombattarget" => FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
+                Required(world, "combat engagement").SelectedCombatTarget(subject()) is { } target
+                    ? records.RuntimeFormId(target) : 0), readOnly: true),
             "isininterior" => None(Function.IsInInterior),
             "getlocked" => None(Function.GetLocked),
             "getlocklevel" => None(Function.GetLockLevel),

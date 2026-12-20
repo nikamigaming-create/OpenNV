@@ -93,7 +93,8 @@ internal partial class RuntimeNativePlayer
         var actorValue = _combatActorValue ?? throw new InvalidOperationException("VATS actor values are absent.");
         var arms = CrippledArms(_vatsVitals!.State);
         var spread = (_weaponSpread ??= new(records)).PlayerVatsWobbleDegrees(shot, actorValue(shot.SkillActorValue), actorValue(5),
-            arms.Left, arms.Right, _combatPerks?.Invoke() ?? [], _combatCondition!);
+            arms.Left, arms.Right, _combatPerks?.Invoke() ?? [], _combatCondition!,
+            records.IsStandaloneFallout3 ? _weaponHandling!.ShotCondition(shot.Weapon) : 1);
         var maximumDistance = FalloutGameSettingFloats.Read(records, "fVATSMaxEngageDistance");
         if (!float.IsFinite(maximumDistance) || maximumDistance < 0) throw new InvalidDataException("VATS maximum engage distance is invalid.");
         var chanceOwner = new FalloutVatsRangedChance(records);

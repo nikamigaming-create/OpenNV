@@ -354,6 +354,10 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorPackageAssignment? PackageAssignment { get; set; }
     internal FalloutActorDeferredPackageContinuation? DeferredPackageContinuation { get; set; }
     internal Func<FalloutActorPackageAssignment?>? CapturePackageAssignment { get; set; }
+    // A resident actor can retire the assignment retained at cell entry.
+    // An explicit null from that live owner means no active assignment.
+    internal FalloutActorPackageAssignment? CurrentAssignment =>
+        CapturePackageAssignment is { } capture ? capture() : PackageAssignment;
     internal FalloutActorPackageBindingFailure? PackageBindingFailure { get; set; }
     internal FalloutActorSandboxAdmissionFailure? SandboxAdmissionFailure { get; set; }
     internal FalloutActorSandboxAdmissionFailure? InterruptedSandboxAdmission { get; set; }
@@ -588,7 +592,7 @@ internal sealed partial class FalloutReferenceInstance
             TalkedToPlayer, PackageMotion?.Copy(), HitReaction?.Copy(), _hitReactionRandom?.State, KnockedDown, Destruction,
             CaptureObjectAnimations?.Invoke() ?? ObjectAnimations, DoorMotion, LockState, OwnershipOverride,
             PackageStarts.Count == 0 ? null : PackageStarts.ToArray(), PackageIdle, TalkingActivatorActor,
-            CapturePackageAssignment is { } captureAssignment ? captureAssignment() : PackageAssignment, bindingFailure, BroadcastState,
+            CurrentAssignment, bindingFailure, BroadcastState,
             FurnitureContinuation: CaptureFurniture is { } captureFurniture ? captureFurniture() : FurnitureContinuation?.Copy(),
             SelectionFailure: selectionOverride?.Copy() ?? (selectionReady ? CaptureSelectionFailure is { } captureSelection
                 ? captureSelection() : SelectionFailure?.Copy() : null),
@@ -861,7 +865,15 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         reference = instance.Reference.ToString(),
         assignment = instance.PackageAssignment?.Package.ToString(),
         motion = instance.PackageMotion?.Package.ToString(),
-        blocker = !idleReady ? "Idle request/sequence continuation." : instance.ProcedureCaptureBlocker,
+        blocker = !idleReady ? "Idle request/sequence continuation." :
+            !instance.CreatureScriptIdleCaptureReady ? "Creature idle continuation." : instance.ProcedureCaptureBlocker,
+        creatureIdle = instance.CreatureScriptIdle is { } idle ? new
+        {
+            source = idle.Animation.Idle.ToString(),
+            owner = idle.Owner,
+            phase = idle.ScriptPhase,
+            error = instance.ScriptError,
+        } : null,
         bindingCapture = instance.PackageBindingCaptureDiagnostic,
         selectionCapture = instance.SelectionCaptureDiagnostic,
         stoppedRetirement = instance.StoppedRetirement?.State,

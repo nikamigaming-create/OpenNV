@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal partial class RuntimeNativePlayer
 {
-    internal RuntimeNativePlayerActor? WeaponActor => _xr is null && _thirdPersonMode ? _thirdPerson : _firstPerson;
+    internal RuntimeNativePlayerActor? WeaponActor => (_xr is null && _thirdPersonMode || _xr is { BoardActive: true }) ? _thirdPerson : _firstPerson;
 
     private FalloutWeaponShot? _shot;
     private int _pendingShotCount;
@@ -75,14 +75,15 @@ internal partial class RuntimeNativePlayer
     {
         var vitals = _limbVitals?.Invoke() ?? throw new InvalidOperationException("Player limb state is absent from weapon spread.");
         var arms = CrippledArms(vitals);
-        var aiming = _xr is null ? WeaponAiming : _xr.RightAim.GetHasTrackingData();
+        var aiming = _xr is { BoardActive: false } ? _xr.RightAim.GetHasTrackingData() : WeaponAiming;
         var moving = new Vector2(Velocity.X, Velocity.Z).LengthSquared() > .0001f;
         var actorValue = _combatActorValue ?? throw new InvalidOperationException("Player actor-value owner is absent.");
         return (_weaponSpread ??= new(_presentationRecords ?? throw new InvalidOperationException("Weapon source records are absent.")))
             .PlayerMedianDeviationDegrees(shot, actorValue(shot.SkillActorValue), actorValue(5), aiming,
                 moving, Running, sneaking: Activity.Sneaking, leftArmCrippled: arms.Left, rightArmCrippled: arms.Right,
                 (_combatPerks ?? throw new InvalidOperationException("Player perk owner is absent."))(),
-                _combatCondition ?? throw new InvalidOperationException("Player condition owner is absent."));
+                _combatCondition ?? throw new InvalidOperationException("Player condition owner is absent."),
+                _presentationRecords!.IsStandaloneFallout3 ? _weaponHandling!.ShotCondition(shot.Weapon) : 1);
     }
 
     private void RequestWeaponFire()
@@ -188,7 +189,7 @@ internal partial class RuntimeNativePlayer
         _pendingShotCount = 0;
         if (pending == 0) return;
         if (_firstPerson?.Weapon is not { } weapon || _modalInput ||
-            _xr is { } xr && (!xr.RightGrip.GetHasTrackingData() || !xr.RightAim.GetHasTrackingData() || xr.PointAtPipBoy is not null ||
+            _xr is { BoardActive: false } xr && (!xr.RightGrip.GetHasTrackingData() || !xr.RightAim.GetHasTrackingData() || xr.PointAtPipBoy is not null ||
                 xr.WorldPointer || _xrRightContact?.Valid != true || !_firstPerson.XrRightContactReached)) return;
         if (weapon.IsNonDischargeAction)
         {
@@ -250,17 +251,19 @@ internal partial class RuntimeNativePlayer
                 var sourceRecords = _presentationRecords ?? throw new InvalidOperationException("Shot settings have no source owner.");
                 var autoAimMaxDist = FalloutGameSettingFloats.Read(sourceRecords, "fAutoAimMaxDistance") * UnitsToMeters;
                 var autoAimMaxDeg = FalloutGameSettingFloats.Read(sourceRecords,
-                    _xr is null && _thirdPersonMode ? "fAutoAimMaxDegrees3rdPerson" : "fAutoAimMaxDegrees");
+                    (_xr is null && _thirdPersonMode || _xr is { BoardActive: true }) ? "fAutoAimMaxDegrees3rdPerson" : "fAutoAimMaxDegrees");
                 if (!float.IsFinite(autoAimMaxDist) || autoAimMaxDist < 0 || !float.IsFinite(autoAimMaxDeg) || autoAimMaxDeg < 0 || autoAimMaxDeg >= 90)
                     throw new InvalidDataException("Shot auto-aim settings are invalid.");
                 var autoAimRange = MathF.Min(shotRange, autoAimMaxDist);
 
-                var aimOrigin = _xr is null ? _camera.GlobalPosition : from;
-                var aimDirection = _xr is null ? -_camera.GlobalBasis.Z.Normalized() : direction;
+                var trackedWeapon = _xr is { BoardActive: false };
+                var eye = _xr is { BoardActive: true } ? AvatarEye : _camera.GlobalTransform;
+                var aimOrigin = trackedWeapon ? from : eye.Origin;
+                var aimDirection = trackedWeapon ? direction : -eye.Basis.Z.Normalized();
                 var aimPoint = VatsAimPoint() ?? ResolveShotAimPoint(aimOrigin, aimDirection, shotRange, autoAimRange, autoAimMaxDeg);
                 if (aimPoint is { } target)
                     direction = (target - from).Normalized();
-                else if (_xr is null)
+                else if (!trackedWeapon)
                     direction = (aimOrigin + aimDirection * shotRange - from).Normalized();
                 var medianSpreadDegrees = ResolvePlayerShotSpread(shot);
                 if (!from.IsFinite() || !direction.IsFinite() || direction.LengthSquared() < .99f)

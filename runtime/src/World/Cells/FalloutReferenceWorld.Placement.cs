@@ -137,7 +137,7 @@ internal sealed partial class FalloutReferenceWorld
         _instances.Values.Where(instance => instance.PlacementRevision > revision).ToArray();
 
     internal FalloutCellScene ComposeResidency(FalloutCellScene scene, float unitsToMetres,
-        IReadOnlyList<FalloutCellDefinition>? exteriorCells = null)
+        IReadOnlyList<FalloutCellDefinition>? exteriorCells = null, long? appliedRevision = null)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0)
             throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
@@ -157,9 +157,12 @@ internal sealed partial class FalloutReferenceWorld
         foreach (var instance in _instances.Values.Where(value => value.Placement is not null ||
             value.PackageMotion is not null || value.Engagement is not null))
         {
-            // MoveTo clears motion before presentation consumes the new placement. Do not query
-            // the old native node in that interval; moving actors otherwise own their current pose.
-            var placement = instance.PackageMotion is not null || instance.Engagement is not null
+            // A package can start between a script's MoveTo and presentation
+            // consuming it. Even fresh motion in this window describes the old
+            // body. Once the revision is applied, normal live motion wins again.
+            bool pending = appliedRevision.HasValue && instance.PlacementRevision > appliedRevision.Value &&
+                instance.Placement is not null;
+            var placement = !pending && (instance.PackageMotion is not null || instance.Engagement is not null)
                 ? SpatialPlacement(instance.Reference, null, unitsToMetres, requireFacing: true)
                 : Placement(instance.Reference);
             if (!Resident(placement, instance.RegionCellAttached)) { references.Remove(instance.Reference); continue; }

@@ -117,6 +117,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (!Current) return;
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G }) ToggleGrid?.Invoke();
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }) ToggleRoofs?.Invoke();
         if (FirstPerson)

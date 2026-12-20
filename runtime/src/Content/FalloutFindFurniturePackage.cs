@@ -12,14 +12,19 @@ internal sealed record FalloutFindFurniturePackage(FalloutFormKey Form, uint Fla
     {
         var declaration = FalloutFindPackage.Read(record);
         var source = declaration.Source;
-        if (source.Procedure != 0 || source.LocationType != 0 || source.LocationReference is null)
+        var direct = source.LocationType is null && declaration.Target is { Type: 0, Form: not null };
+        if (source.Procedure != 0 || !direct && (source.LocationType != 0 || source.LocationReference is null))
             throw new NotSupportedException("Find Furniture requires its near-reference search location owner.");
         var fields = record.ReadSubrecords().ToArray();
         var data = declaration.Data;
         var flags = data.Flags;
         const uint supported = 2 | 4 | 0x400 | 0x1000 | 0x2000;
+        // An explicit target without PLDT has no object search. Its low
+        // search options do not choose a candidate. Retain them in Data and
+        // continue refusing additional acquisition / behavior flags.
+        var specific = data.SpecificFlags.GetValueOrDefault();
         if ((flags & ~supported) != 0 ||
-            (flags & 0x1000) == 0 && data.BehaviorFlags != 0 || data.SpecificFlags is not (null or 0) ||
+            (flags & 0x1000) == 0 && data.BehaviorFlags != 0 || (direct ? (specific & 0xff00) != 0 : specific != 0) ||
             fields.Any(field => field.Signature is "PLD2" or "PTD2"))
             throw new NotSupportedException("Find Furniture has additional unowned behavior or search inputs.");
         var target = declaration.Target;
@@ -31,7 +36,8 @@ internal sealed record FalloutFindFurniturePackage(FalloutFormKey Form, uint Fla
             2 when target.RawTarget == 11 => null,
             _ => throw new NotSupportedException("Find target requires its non-furniture interaction owner."),
         };
-        return new(record.FormKey, flags, source.LocationReference.Value, source.LocationRadius, target.Type, key, declaration);
+        return new(record.FormKey, flags, direct ? key!.Value : source.LocationReference!.Value,
+            direct ? 0 : source.LocationRadius, target.Type, key, declaration);
     }
 
     internal IReadOnlyList<FalloutPlacedReference> Candidates(FalloutPluginStack records, FalloutReferenceWorld world,
@@ -40,7 +46,11 @@ internal sealed record FalloutFindFurniturePackage(FalloutFormKey Form, uint Fla
         var actorState = world.Get(actor);
         if (records.GetEffective(actorState.Base).Signature is not ("NPC_" or "CREA"))
             throw new InvalidDataException("Find Furniture caller is not an actor.");
-        var location = Declaration.Location(records, world, actor);
+        var direct = Declaration.Source.LocationType is null;
+        if (direct && (records.GetEffective(Location).Signature != "REFR" ||
+            records.GetEffective(world.Get(Location).Base).Signature != "FURN"))
+            throw new NotSupportedException("Direct Find target requires its non-furniture interaction owner.");
+        var location = direct ? world.Placement(Location) : Declaration.Location(records, world, actor);
         if (location.Cell != cell.Cell.FormKey)
             throw new NotSupportedException("Find Furniture search location requires its other-cell route owner.");
         return cell.References.Where(reference => Eligible(reference)).ToArray();

@@ -99,8 +99,14 @@ internal sealed class FalloutToddlerFace
             }
             var center = Read(source.Center);
             var radius = Math.Max(source.Radius, after.Max(point => Vector3.Distance(point, center)));
-            geometry.Add(index, source with { Vertices = after.Select(Write).ToArray(), Radius = radius,
-                Normals = normals, Tangents = tangents, Bitangents = bitangents });
+            geometry.Add(index, source with
+            {
+                Vertices = after.Select(Write).ToArray(),
+                Radius = radius,
+                Normals = normals,
+                Tangents = tangents,
+                Bitangents = bitangents
+            });
             if (part.Morphs.TryGetValue(index, out var deltas))
                 targets.Add(index, deltas.ToDictionary(pair => pair.Key, pair =>
                     pair.Value.Select((offset, i) => Shape(before[i] + offset) - after[i]).ToArray(), StringComparer.OrdinalIgnoreCase));

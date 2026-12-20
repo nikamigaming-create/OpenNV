@@ -119,7 +119,7 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
             }
         }
         if (!_split.Visible) return;
-        var size = GetViewport().GetVisibleRect().Size;
+        var size = ClassicCanvas.Bounds(this).Size;
         _split.Size = size;
         foreach (var camera in _cameras)
         {

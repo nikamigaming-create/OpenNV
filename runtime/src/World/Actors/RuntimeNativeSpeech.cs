@@ -456,7 +456,7 @@ internal partial class RuntimeNativeSpeech : Node
             _ = ResidentSpeaker(listenerReference);
         }
         if (!_topics.TryGetValue(command.TopicEditorId, out var topic))
-            _topics.Add(command.TopicEditorId, topic = FalloutDialogueTopic.Read(_stack, topicForm));
+            _topics.Add(command.TopicEditorId, topic = FalloutDialogueTopic.ForSelection(_stack, topicForm));
         var actor = radio is null ? ResidentSpeaker(speaker) : _presentation?.Invoke(speaker.FormKey);
         var npcConversation = forceNpcConversation || exchange is not null || listenerReference is not null && FalloutDialogueTopic.Type(_stack, topicForm) == 1;
         FalloutDialogueInfo? info;

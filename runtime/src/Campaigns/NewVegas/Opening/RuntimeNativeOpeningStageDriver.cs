@@ -87,6 +87,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal IReadOnlyCollection<string> PendingBlockers => _machine?.PendingBlockers ?? [];
     private FalloutPlayerControlState PlayerControls => _machine?.ControlState ?? _sourceControls;
     internal FalloutFormKey ActiveCell => _activeCell;
+    internal FalloutOpeningInventoryGrant InventoryState => _inventory.Capture();
     internal FalloutFastTravel FastTravel { get; } = new();
     internal void EnterWorldCell(FalloutFormKey cell) => _activeCell = cell;
     internal void RequestWorldSave()
@@ -110,7 +111,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     {
         _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
         var defense = ReadSharedPlayerDefense();
-        _vitals.Damage(defense.Absorb(damage.Amount, FalloutGameSettingFloats.Read(_pluginStack, "fMinDamMultiplier"), damage.AmmoEffects),
+        _vitals.Damage(defense.Absorb(_pluginStack, damage.Amount, damage.AmmoEffects),
             part, damage.LimbMultiplier);
     }
     internal object? SpeechState => _speech?.State;

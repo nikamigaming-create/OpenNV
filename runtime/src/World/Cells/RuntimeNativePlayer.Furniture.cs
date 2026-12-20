@@ -66,7 +66,15 @@ internal partial class RuntimeNativePlayer
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned furniture source is absent.");
         var furniture = records.GetEffective(reference.Base);
         var path = "meshes/" + FalloutDialogueTopic.Text(furniture.ReadSubrecords().Single(field => field.Signature == "MODL").Data.Span).Replace('\\', '/');
-        var seat = FalloutFurnitureSource.Read(records, furniture, Read(path));
+        var player = records.RuntimeFormKey(0x14);
+        var seats = FalloutFurnitureSource.ReadSeats(records, furniture, Read(path));
+        var chosen = seats.Where(value => world?.CanReserveFurnitureSeat(reference.FormKey, value.Index, player) ?? seats.Count == 1)
+            .Select(value => (Seat: value, Pose: NativeFurnitureRootMotion.Occupied(reference.FormKey,
+                placement, value, UnitsToMeters, Vector3.One)))
+            .OrderBy(value => value.Pose.Origin.DistanceSquaredTo(GlobalPosition))
+            .ThenBy(value => value.Seat.Index)
+            .FirstOrDefault();
+        if (chosen.Seat is not { } seat) { RejectActivation(); return; }
         if (seat.Sleeping) throw new NotSupportedException("Player bed activation requires its rest-menu owner.");
         var body = CreateFurnitureBody?.Invoke() ?? throw new NotSupportedException("Player furniture requires the current owned player body.");
         try
@@ -132,12 +140,7 @@ internal partial class RuntimeNativePlayer
                 _furnitureClips.Add(state, new(sequence, animation, idle.AnimationPath, start, end, camera));
             }
             _ = body.Skeleton.BoneIndex("Bip01 Head");
-            var offset = seat.Marker.Offset;
-            _occupied = GamebryoPackagePlacement.FromFurnitureMarker(reference.FormKey.ToString(), placement,
-                GamebryoCoordinate.ConvertVector(new(offset.X, offset.Y, offset.Z)) * UnitsToMeters,
-                new Quaternion(Vector3.Up, -seat.Marker.Orientation / 1000f),
-                GamebryoCoordinate.ConvertVector(new(seat.PlacementOffset[0], seat.PlacementOffset[1], seat.PlacementOffset[2])) * UnitsToMeters,
-                new Quaternion(Vector3.Up, -seat.HeadingDelta), Vector3.One).SourceTransform;
+            _occupied = chosen.Pose;
             var entry = _furnitureClips[2];
             _furnitureMotion = NativeFurnitureRootMotion.Enter(_occupied, seat.HeadingDelta, entry.End);
             _approach = _furnitureMotion.Sample(entry.Start);

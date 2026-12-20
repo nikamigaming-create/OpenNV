@@ -32,8 +32,10 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
         {
             world = world with
             {
-                DialogueStart = previous.Start, DialogueSystemEntered = previous.Entered,
-                DialogueReady = true, ScriptOverrides = previous.Overrides
+                DialogueStart = previous.Start,
+                DialogueSystemEntered = previous.Entered,
+                DialogueReady = true,
+                ScriptOverrides = previous.Overrides
             };
         }
         var procedure = previous is null ? ClassicIntEvents.Procedure(program, campaign, 11)
@@ -78,12 +80,17 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
                 throw new NotSupportedException("The actor script did not close its dialogue.");
             return (run with
             {
-                ExecutedInstructions = 100000 - remaining, MessageEffects = text, SoundEffects = sound,
+                ExecutedInstructions = 100000 - remaining,
+                MessageEffects = text,
+                SoundEffects = sound,
                 DialogueFrame = null,
                 WorldObjects = world with
                 {
-                    DialogueReady = false, DialogueSystemEntered = false, DialogueStart = null,
-                    DialogueOptions = [], DialogueReplies = []
+                    DialogueReady = false,
+                    DialogueSystemEntered = false,
+                    DialogueStart = null,
+                    DialogueOptions = [],
+                    DialogueReplies = []
                 }
             }, next);
         }

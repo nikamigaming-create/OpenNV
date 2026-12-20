@@ -24,6 +24,21 @@ internal static class FalloutAnimationSound
         return name;
     }
 
+    // A bare cue may repeat one of several interleaved Sound declarations
+    // in a single run of KF events. Never cross a phase marker or guess a
+    // sound identifier from an unrelated event or another sequence.
+    internal static string RepeatedEvent(string value, IEnumerable<string> precedingNewestFirst)
+    {
+        if (value.Length == 0 || value.Contains(':') || value.Any(char.IsWhiteSpace)) return value;
+        foreach (var key in precedingNewestFirst)
+        {
+            var prior = key.Trim();
+            if (!prior.StartsWith("Sound:", StringComparison.OrdinalIgnoreCase)) break;
+            if (prior["Sound:".Length..].Trim().Equals(value, StringComparison.OrdinalIgnoreCase)) return prior;
+        }
+        return value;
+    }
+
     internal static IReadOnlyList<string> Variants(FalloutSoundRecord source, IEnumerable<string> resources)
     {
         if (source.HasExactFile) return [source.LogicalPath];

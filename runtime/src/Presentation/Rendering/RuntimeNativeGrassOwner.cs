@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Presentation.OpenXR;
 using OpenNV.Runtime.Content;
 using NumericsVector3 = System.Numerics.Vector3;
 
@@ -25,13 +26,18 @@ internal partial class RuntimeNativeGrassOwner : Node
     private Shader _program = null!;
     private float _units, _maximumWind, _start, _fade, _minimumStart, _defaultFov;
     private NumericsVector3? _lastEye, _lastForward;
+    private NativeXrFrustum? _lastStereo;
     private bool _dirty = true, _disposed;
+    private (int X, int Y) _center;
+    private int _radius, _deferred;
     internal string? Error { get; private set; }
     private RuntimeNativeGrassFrame? _lastFrame;
     internal object State => new
     {
         error = Error,
         sourceCells = _cells.Count,
+        residentCenter = new[] { _center.X, _center.Y },
+        deferredCells = _deferred,
         batches = _live.Count,
         instances = _live.Values.Sum(value => value.Count),
         models = _models.Keys.ToArray(),
@@ -70,8 +76,13 @@ internal partial class RuntimeNativeGrassOwner : Node
         _program = new() { Code = RuntimeNativeGrassShader.Code };
     }
 
-    internal void Register(IEnumerable<RuntimeNativeLandscapeTransport> nodes)
+    internal void Register(IEnumerable<RuntimeNativeLandscapeTransport> nodes, (int X, int Y) center, int radius)
     {
+        if (_center != center || _radius != radius)
+        {
+            _center = center; _radius = radius;
+            _dirty = true;
+        }
         foreach (var node in nodes)
         {
             var land = node.Source;
@@ -102,23 +113,24 @@ internal partial class RuntimeNativeGrassOwner : Node
             if (!_ini.Boolean("Grass", "bDrawShaderGrass") || _start <= _minimumStart + .5f) return;
             var camera = GetViewport().GetCamera3D();
             if (camera is null) return;
-            if (camera is XRCamera3D)
-                throw new NotSupportedException("Grass quadrant admission requires the shared asymmetric XR eye-frustum union; flat camera FOV is not an XR substitute.");
+            NativeXrFrustum? stereo = camera is XRCamera3D tracked ? NativeXrFrustum.Read(tracked) : null;
             if (_ini.Boolean("Grass", "bGrassPointLighting")) throw new NotSupportedException("Grass point-light shader inputs have no shared owner.");
             var position = camera.GlobalPosition / _units;
             var direction = -camera.GlobalBasis.Z;
             var eye = new NumericsVector3(position.X, -position.Z, position.Y);
             var forward = NumericsVector3.Normalize(new(direction.X, -direction.Z, direction.Y));
-            var aspect = GetViewport().GetVisibleRect().Size.Aspect();
-            var referenceFov = new FalloutCameraProjection(camera.Fov, camera.Near / _units).ReferenceHorizontalFovDegrees;
-            var view = new FalloutGrassVisibility.View(eye, forward, referenceFov, aspect,
+            // The display window has no bearing on the XR projections.
+            var referenceFov = stereo.HasValue ? _defaultFov :
+                new FalloutCameraProjection(camera.Fov, camera.Near / _units).ReferenceHorizontalFovDegrees;
+            var view = new FalloutGrassVisibility.View(eye, forward, referenceFov,
+                stereo.HasValue ? 1 : GetViewport().GetVisibleRect().Size.Aspect(),
                 camera.Near / _units, camera.Far / _units, referenceFov / _defaultFov);
             if (_dirty || _lastEye is not { } previous || _lastForward is not { } previousForward ||
-                new NumericsVector3(eye.X - previous.X, eye.Y - previous.Y, 0).Length() > 64 ||
+                _lastStereo != stereo || new NumericsVector3(eye.X - previous.X, eye.Y - previous.Y, 0).Length() > 64 ||
                 NumericsVector3.Dot(forward, previousForward) < FalloutGrassVisibility.DirectionThreshold(view))
             {
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                Update(view); _lastEye = eye; _lastForward = forward; _dirty = false;
+                Update(view, stereo); _lastStereo = stereo; _lastEye = eye; _lastForward = forward; _dirty = false;
                 SetMeta("opennv_grass_population_milliseconds", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
             var frame = _environment.GrassFrame(camera, _ini, _start, _fade);
@@ -140,20 +152,40 @@ internal partial class RuntimeNativeGrassOwner : Node
         }
     }
 
-    private void Update(FalloutGrassVisibility.View view)
+    private void Update(FalloutGrassVisibility.View view, NativeXrFrustum? stereo)
     {
+        NumericsVector3 Source(Vector3 point) => new(point.X / _units, -point.Z / _units, point.Y / _units);
+        bool Cell(FalloutLandscapeTransport land) => stereo is { } views ?
+            FalloutGrassVisibility.CellAdmitted(land, Source(views.Left.Position), _start + _fade) ||
+            FalloutGrassVisibility.CellAdmitted(land, Source(views.Right.Position), _start + _fade) :
+            FalloutGrassVisibility.CellAdmitted(land, view.Eye, _start + _fade);
+        bool Quadrant(FalloutLandscapeTransport land, byte quadrant)
+        {
+            if (stereo is not { } views) return FalloutGrassVisibility.QuadrantAdmitted(land, quadrant, view, _start + _fade);
+            var (center, half) = FalloutGrassVisibility.QuadrantBounds(land, quadrant);
+            return views.Admits(new Vector3(center.X, center.Z, -center.Y) * _units,
+                new Vector3(half.X, half.Z, half.Y) * _units, (_start + _fade) * _units);
+        }
         var centerX = FalloutGrassVisibility.CameraCell(view.Eye.X);
         var centerY = FalloutGrassVisibility.CameraCell(view.Eye.Y);
+        _deferred = 0;
+        var admitted = new HashSet<FalloutFormKey>();
         for (var x = 0; x < 5; x++)
             for (var y = 0; y < 5; y++)
             {
                 if (!_cells.TryGetValue((centerX + x - 2, centerY + y - 2), out var cell)) continue;
                 var land = cell.Node.Source;
-                if (x is 0 or 4 || y is 0 or 4 || !FalloutGrassVisibility.CellAdmitted(land, view.Eye, _start + _fade))
+                if (x is 0 or 4 || y is 0 or 4 || !Cell(land))
                 { RetireWhere(value => value.Cell == land.ActiveCell); continue; }
+                if (!FalloutGrassVisibility.HasSampleMargin(land.ActiveCoordinates, _center, _radius))
+                {
+                    ++_deferred;
+                    continue;
+                }
+                admitted.Add(land.ActiveCell);
                 for (byte quadrant = 0; quadrant < 4; quadrant++)
                 {
-                    if (!FalloutGrassVisibility.QuadrantAdmitted(land, quadrant, view, _start + _fade))
+                    if (!Quadrant(land, quadrant))
                     { RetireWhere(value => value.Cell == land.ActiveCell && value.Quadrant == quadrant); continue; }
                     foreach (var area in cell.Areas.Where(area => area.Quadrant == quadrant))
                         foreach (var slot in area.Slots)
@@ -173,6 +205,9 @@ internal partial class RuntimeNativeGrassOwner : Node
                         }
                 }
             }
+        // A large pan or a grid change can leave old batches entirely
+        // outside the new camera loop, including cached inactive terrain.
+        RetireWhere(value => !admitted.Contains(value.Cell));
     }
 
     private void RetireWhere(Func<LiveArea, bool> predicate)

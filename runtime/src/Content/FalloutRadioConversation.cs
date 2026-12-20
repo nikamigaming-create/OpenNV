@@ -65,7 +65,7 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
         info.Speaker is { } actor ? FalloutDialogueSpeaker.Read(records, actor) : world.DialogueIdentity(station.Reference);
 
     private FalloutDialogueInfo? Select(FalloutRadioStation station, FalloutFormKey topic) => _selection.Select(
-        FalloutDialogueTopic.Read(records, topic), station.Base, said, stage, condition => evaluate(station.Reference, condition),
+        FalloutDialogueTopic.ForSelection(records, topic), station.Base, said, stage, condition => evaluate(station.Reference, condition),
         random, immediateResults: true, radio: true);
 
     private void RequireRadioTopic(FalloutFormKey topic)

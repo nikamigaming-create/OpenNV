@@ -28,18 +28,20 @@ internal partial class RuntimeNativePlayer
     private bool _hexGrid = true;
     private bool? _hexCutaway;
     private bool _hexCutPublished;
-    private Vector2? _hexClick, _hexPointer;
+    private Vector2? _hexClick, _hexPointer, _hexFire, _hexFace;
+    private float _orbitTravel;
     private bool _hexPointerVisible;
     private bool _hexOrbit, _hexDrag;
-    private float CutHeight => (_hexCutaway ?? HexInterior?.Invoke() ?? _survey?.Exterior == false) ? HexFocus.Y + 1.94f : float.MaxValue;
+    internal float CutHeight => (_hexCutaway ?? HexInterior?.Invoke() ?? _survey?.Exterior == false) ? HexFocus.Y + 1.94f : float.MaxValue;
 
     // Losing permission to walk or opening a menu does not change the player's
     // projection. The first authored camera still runs before control is granted.
-    internal bool HexWorldView => HexPresentation && !_hexSuspended && _xr is null &&
+    internal bool HexWorldView => _xr is not null ? _xr.BoardActive : HexPresentation && !_hexSuspended &&
         (_sourceCamera is null || FurnitureActive) &&
         (ResumeHexProjection || _movementEnabled && !_modalInput || _hexCamera?.Current == true || _dialogueViewTarget is not null) &&
         !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose && !_aiming && IsDefeated?.Invoke() != true;
-    internal bool HexViewActive => HexWorldView && _movementEnabled && !_modalInput && !FurnitureActive && _sourceCamera is null;
+    internal bool HexViewActive => HexWorldView && _movementEnabled && !_modalInput && !FurnitureActive && _sourceCamera is null &&
+        !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose && IsDefeated?.Invoke() != true;
     private bool HexCanLook => HexWorldView && (_movementEnabled || _lookingEnabled) && !_modalInput &&
         !FurnitureActive && _sourceCamera is null;
     private float _talkBlend;
@@ -59,7 +61,7 @@ internal partial class RuntimeNativePlayer
         HexBoard?.Dispose();
         HexBoard = null;
         _hexTarget = null;
-        _hexClick = null;
+        _hexClick = _hexFire = _hexFace = null;
     }
 
     private void UpdateSurvey()
@@ -159,6 +161,9 @@ internal partial class RuntimeNativePlayer
 
     private bool HexPointerInput(InputEvent input)
     {
+        // Desktop shortcuts yield to a configured control, even when its
+        // gameplay action is temporarily unavailable or its alias is missing.
+        if (input is InputEventKey binding && SourceOwnsKey(binding)) return false;
         // F6 selects the desktop presentation, including during a forced
         // first-person quest. F still follows the source POV permission.
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F6 } &&
@@ -182,6 +187,7 @@ internal partial class RuntimeNativePlayer
             _hexPointer = motion.Position;
             if (_hexOrbit)
             {
+                _orbitTravel += motion.Relative.Length();
                 _hexYaw -= motion.Relative.X * .006f;
                 _hexPitch = Math.Clamp(_hexPitch + motion.Relative.Y * .006f, .35f, 1.48f);
             }
@@ -201,10 +207,23 @@ internal partial class RuntimeNativePlayer
         switch (mouse.ButtonIndex)
         {
             case MouseButton.Left:
-                if (HexViewActive && mouse.Pressed && !_hexDrag && !_hexOrbit) _hexClick = mouse.Position;
+                if (HexViewActive && mouse.Pressed && !_hexDrag && !_hexOrbit)
+                {
+                    _hexFace = null;
+                    _hexClick = mouse.ShiftPressed ? null : mouse.Position;
+                    _hexFire = mouse.ShiftPressed ? mouse.Position : null;
+                }
                 return true;
             case MouseButton.Middle: _hexDrag = mouse.Pressed; return true;
-            case MouseButton.Right: _hexOrbit = mouse.Pressed; return true;
+            case MouseButton.Right:
+                if (mouse.Pressed) _orbitTravel = 0;
+                else if (_hexOrbit && !_hexDrag && _orbitTravel < 3 && HexViewActive)
+                {
+                    _hexFace = mouse.Position;
+                    _hexClick = _hexFire = null;
+                }
+                _hexOrbit = mouse.Pressed;
+                return true;
             case MouseButton.WheelUp or MouseButton.WheelDown:
                 if (mouse.Pressed)
                     _hexDistance = Math.Clamp(_hexDistance * (mouse.ButtonIndex == MouseButton.WheelDown ? 1.16f : 1f / 1.16f), 2.5f, 30f);
@@ -216,7 +235,9 @@ internal partial class RuntimeNativePlayer
     private Vector3 HexDirection(Vector3 input, bool allowed, float delta)
     {
         var click = _hexClick;
-        _hexClick = null;
+        var fire = _hexFire;
+        var face = _hexFace;
+        _hexClick = _hexFire = _hexFace = null;
         if (click is not null) _hexPointer = null;
         if (!allowed || !HexViewActive)
         {
@@ -225,7 +246,57 @@ internal partial class RuntimeNativePlayer
             return allowed ? input : Vector3.Zero;
         }
         UpdateSurvey();
-        if (_hexCamera?.Current != true || HexBoard is null || !IsOnFloor()) return Vector3.Zero;
+        var camera = _xr?.Camera ?? _hexCamera;
+        if (camera?.Current != true || HexBoard is null) return Vector3.Zero;
+        var ceiling = CutHeight;
+        NativeHexRay? pointerRay, clickRay, fireRay;
+        if (_xr is { BoardActive: true } rig)
+        {
+            (pointerRay, clickRay, fireRay) = rig.ReadBoardRays(ceiling);
+            rig.DisplayBoardPointer(pointerRay is { } ray ? HexBoard.AimPoint(ray) : null);
+        }
+        else
+        {
+            pointerRay = NativeHexRay.Screen(camera, _hexOrbit || _hexDrag ? null : _hexPointer, ceiling);
+            clickRay = NativeHexRay.Screen(camera, click, ceiling);
+            fireRay = NativeHexRay.Screen(camera, fire, ceiling);
+            // Turning has no interaction or weapon side effects. A drag orbits
+            // the observer independently, even if the pointer ends at its start.
+            if (NativeHexRay.Screen(camera, face, ceiling) is { } facing &&
+                HexBoard.AimPoint(facing) is { } landmark && FaceHexTarget(landmark, turnOnly: true))
+            {
+                HexBoard.Cancel();
+                _hexTarget = null;
+                return Vector3.Zero;
+            }
+        }
+        if (fireRay is { } shot)
+        {
+            // Shift-click picks an aim point only. Use the ordinary actor
+            // camera, trigger, muzzle trace, ammunition and hit callbacks.
+            HexBoard.Cancel();
+            _hexTarget = null;
+            if (SourceControls.Fighting && _firstPerson?.Weapon is not null && !_weaponTriggerHeld &&
+                HexBoard.AimPoint(shot) is { } point && FaceHexTarget(point))
+            {
+                GD.Print($"OPENNV_HEX_TRIGGER point={point} drawn={_weaponHandling?.Drawn}");
+                try { SetWeaponTrigger(true); }
+                finally { SetWeaponTrigger(false); }
+            }
+            return Vector3.Zero;
+        }
+        if (!IsOnFloor() && (Velocity.Y > 0 ||
+            !NativeCharacterStep.TrySupport(this, GlobalPosition, PhysicalStepHeight, out _, _stepQueries ??= new(this))))
+        {
+            // Keep an admitted descent moving across the short loss of
+            // contact between treads. No new step starts while airborne.
+            _hexClick = click;
+            if (_hexTarget is not { } goal || Velocity.Y > 0 || goal.Y >= GlobalPosition.Y ||
+                goal.Y + PhysicalStepHeight + HexBoard.Floor.Spacing < GlobalPosition.Y) return Vector3.Zero;
+            var fall = goal - GlobalPosition;
+            fall.Y = 0;
+            return fall.LengthSquared() < .00001f ? Vector3.Zero : fall.Normalized();
+        }
         if (_hexTarget is { } previous)
         {
             var remaining = HorizontalDistance(previous);
@@ -241,8 +312,7 @@ internal partial class RuntimeNativePlayer
                 _hexStalled = 0;
             }
         }
-        var next = HexBoard.Tick(_hexCamera, HexFocus, HexDistance, CutHeight, _hexGrid,
-            _hexOrbit || _hexDrag ? null : _hexPointer, click, input);
+        var next = HexBoard.Tick(HexFocus, _xr?.BoardDistance ?? HexDistance, _hexGrid, pointerRay, clickRay, input);
         if (next != _hexTarget)
         {
             _hexStalled = 0;
@@ -269,13 +339,27 @@ internal partial class RuntimeNativePlayer
 
     internal void UpdateHexView()
     {
+        if (_xr is { BoardActive: true } rig)
+        {
+            CheckHexOrigin();
+            rig.FollowBoard(HexFocus);
+            if (!HexViewActive)
+            {
+                _hexTarget = null;
+                HexBoard?.Hide();
+                rig.DisplayBoardPointer(null);
+            }
+            if (CutHeight < float.MaxValue) PublishHexCutaway(rig.Camera.GlobalPosition);
+            else ClearHexCutaway();
+            return;
+        }
         if (!HexWorldView)
         {
             _talkBlend = _panelOffset = 0;
             _talkYaw = _shotYaw = null;
             _scenePartner = null;
             _hexTarget = null;
-            _hexClick = _hexPointer = null;
+            _hexClick = _hexFire = _hexFace = _hexPointer = null;
             _hexDrag = _hexOrbit = false;
             ClearHexCutaway();
             if (_hexPointerVisible && !_modalInput && !VatsMenuActive && _movementEnabled && _sourceCamera is null)
@@ -298,8 +382,12 @@ internal partial class RuntimeNativePlayer
         {
             _hexCamera = new Camera3D
             {
-                Name = "HexCamera", TopLevel = true, Fov = 46,
-                Far = _camera.Far, Near = _camera.Near, CullMask = _selfCameraSourceMask
+                Name = "HexCamera",
+                TopLevel = true,
+                Fov = 46,
+                Far = _camera.Far,
+                Near = _camera.Near,
+                CullMask = _selfCameraSourceMask
             };
             AddChild(_hexCamera);
             _hexListener = new AudioListener3D { Name = "HexPlayerListener" };
@@ -313,7 +401,7 @@ internal partial class RuntimeNativePlayer
         var distance = HexDistance;
         if (!HexViewActive)
         {
-            _hexClick = _hexPointer = null;
+            _hexClick = _hexFire = _hexFace = _hexPointer = null;
             _hexTarget = null;
             if (!HexCanLook) _hexOrbit = _hexDrag = false;
             HexBoard?.Hide();

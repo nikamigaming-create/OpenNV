@@ -105,6 +105,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         IFalloutFormLists? formLists = null, bool toddler = false)
     {
         Name = firstPerson ? "NativeFirstPersonBody" : "NativeThirdPersonBody";
+        SetMeta("opennv_first_person_body", firstPerson);
         _records = records; _content = content; _first = firstPerson;
         _directory = firstPerson ? "meshes/characters/_1stperson" : appearance.SkeletonPath[..appearance.SkeletonPath.LastIndexOf('/')];
         appearance = FalloutWeaponBipedModels.Apply(records, appearance, weapon, formLists);
@@ -116,7 +117,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         try
         {
             Actor = RuntimeNativeNpc.Create(appearance with { Models = models, SkeletonPath = firstPerson ? _directory + "/skeleton.nif" : appearance.SkeletonPath }, content, units,
-                (npc, part, nif, geometry) => NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, ambient), toddler: tailor);
+                (npc, part, nif, geometry) => NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, ambient, content), toddler: tailor);
             AddChild(Actor); Actor.SetProcess(false);
             var pipBoy = appearance.EquippedArmor.Any(key => (records.GetEffective(key).ReadSubrecords()
                 .Single(field => field.Signature == "BMDT").Data.Span[0] & 0x40) != 0);
@@ -129,7 +130,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
                     var name = source.ReadGeometry(mesh.GetMeta("opennv_nif_geometry_block").AsInt32()).Name;
                     if (name.StartsWith("PipBoyOn", StringComparison.OrdinalIgnoreCase)) mesh.Visible &= pipBoy;
                     else if (name.StartsWith("PipBoyOff", StringComparison.OrdinalIgnoreCase)) mesh.Visible &= !pipBoy;
-                    else if (firstPerson && !name.Equals("Arms", StringComparison.OrdinalIgnoreCase) &&
+                    else if (firstPerson && !FirstPersonSleeve(name) &&
                         (part.Role == "body" || part.Role == "armor" && (part.BipedSlots & 4) != 0))
                         mesh.Visible = false;
                     if (name is "PipboyLightEffect:0")
@@ -161,17 +162,24 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (firstPerson) NativePlayerSelfVisibility.Apply(Actor);
             SetAmbient(ambient);
             _idle = Clip(firstPerson ? "mtidle" : "locomotion/mtidle");
-            if (Weapon?.Grip is { } grip && grip != 255)
-            {
-                var suffix = grip is >= 230 and <= 235 ? grip - 229 : throw new NotSupportedException($"WEAP grip {grip} is unbound.");
-                _grip = Clip(Weapon.AnimationGroup + "handgrip" + suffix);
-            }
+            if (Weapon?.HandGripGroup is { } grip) _grip = Clip(grip);
             Advance(0, Vector3.Zero, true, false);
         }
         catch { Free(); throw; }
     }
 
     private byte[] Read(string path) => _content.TryRead(path, null, out var bytes, out _) ? bytes : throw new FileNotFoundException($"Player source resource is missing: {path}", path);
+    // An exporter can split the same sleeve group across numbered shapes (Arms:0, etc.).
+    // Keep the source partition visibility, including hidden dismemberment caps.
+    internal static bool FirstPersonSleeve(string name)
+    {
+        var split = name.LastIndexOf(':');
+        var group = name.AsSpan();
+        if (split >= 0 && split < name.Length - 1 && !group[(split + 1)..].ContainsAnyExceptInRange('0', '9'))
+            group = group[..split];
+        return group.Equals("Arms", StringComparison.OrdinalIgnoreCase) ||
+            group.Equals("Armbands", StringComparison.OrdinalIgnoreCase);
+    }
     private FalloutNpcAppearancePart FirstPersonPart(FalloutNpcAppearancePart part)
     {
         if (part.ModelPath is not { } path || !path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) return part;

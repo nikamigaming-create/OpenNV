@@ -114,7 +114,7 @@ internal sealed partial class ClassicCharacterPicker : CanvasLayer
 
     private void Resize()
     {
-        var size = GetViewport().GetVisibleRect().Size;
+        var size = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Min(size.X / 640, size.Y / 480);
         _canvas.Scale = new(scale, scale); _canvas.Position = (size - new Vector2(640, 480) * scale) / 2;
     }

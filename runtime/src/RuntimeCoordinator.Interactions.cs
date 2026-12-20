@@ -27,10 +27,10 @@ public partial class RuntimeCoordinator
             () => _nativePlayer?.AmmunitionHud, () => _nativePlayer?.WeaponActionNotice, _nativeUi,
             () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud);
         layer.AddChild(_nativeGameplayHud);
+        _nativePlayer!.HexAction = ResolveTacticalAction;
+        _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;
         if (_nativeXr is null)
         {
-            _nativePlayer!.HexAction = ResolveTacticalAction;
-            _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;
             _nativeTacticalConsole = new(_nativePlayer!, _nativePluginStack!, () => !_nativeDoorLoading && !GetTree().Paused,
                 () => _nativeOpeningStageDriver!.Vitals, () => _nativePlayer.HexBoard?.PointedAction?.Prompt ?? NativeAimedTarget(), () => _nativeActiveCell?.Cell.FormKey,
                 () => _nativeQuestState!);
@@ -160,7 +160,9 @@ public partial class RuntimeCoordinator
         Node3D? root = _nativeDroppedItems?.Aimed(collider)?.Root ?? _nativeReferenceEvents?.AimedPresentation(collider);
         if (root is null) return null;
         bool hostile = RuntimeNativeActorCombat.Find(collider)?.EngagedWith(_nativePluginStack!.RuntimeFormKey(0x14)) == true;
-        return new(root, hostile ? caption with { Action = "V.A.T.S." } : caption, hostile);
+        var openDoor = _nativeReferenceEvents?.AimedReference(collider) is { } placed &&
+            _nativePluginStack!.GetEffective(placed.Base).Signature == "DOOR" && _nativeReferences!.Get(placed.FormKey).DoorOpen;
+        return new(root, hostile ? caption with { Action = "V.A.T.S." } : caption, hostile, openDoor);
     }
 
     private NativeHudTarget? NativeAimedTarget() =>

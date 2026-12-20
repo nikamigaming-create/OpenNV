@@ -20,8 +20,8 @@ public sealed partial class ClassicStudioAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift"))
-                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --talk, --interior, --control, --lift or --encounter.");
+            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--views" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift"))
+                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --views, --talk, --interior, --control, --lift or --encounter.");
             var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
             var studio = args.Last() == "--talk" ? Presentation.Speech.RuntimeVoiceStudio.Start(this) : null;
             if (campaign == "fallout-1")
@@ -76,6 +76,11 @@ public sealed partial class ClassicStudioAudit : Node
                 if (preview.SourceSha256 == player.Level.Sha256 &&
                     preview.GetMeta("source_elevation").AsInt32() == player.Elevation && !ReferenceEquals(preview, world))
                     throw new InvalidOperationException("Begin duplicated its matching source preview world.");
+                if (args[4] == "--views")
+                {
+                    await CheckViews(controller, Key, Settle);
+                    GetTree().Quit(); return;
+                }
                 var origin = player.Tile;
                 var blocked = world.Navigation.Blocked.Order().ToArray();
                 var candidates = ClassicHexGrid.Neighbors(origin).Where(player.Walkable.Contains)
@@ -170,8 +175,11 @@ public sealed partial class ClassicStudioAudit : Node
                                     foreach (var pressed in new[] { true, false })
                                         GetViewport().PushInput(new InputEventMouseButton
                                         {
-                                            Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left,
-                                            Pressed = pressed, ShiftPressed = examine
+                                            Position = point,
+                                            GlobalPosition = point,
+                                            ButtonIndex = MouseButton.Left,
+                                            Pressed = pressed,
+                                            ShiftPressed = examine
                                         }, true);
                                     await Settle();
                                     var until = Time.GetTicksMsec() + 30000;
@@ -277,6 +285,7 @@ public sealed partial class ClassicStudioAudit : Node
                         GD.Print($"OPENNV_CLASSIC_INTERIOR_PASS map={live.Player.MapPath} tile={arrivedAt} modelsMissing={combatWorld.MissingModels} errors={combatWorld.Unresolved.Count} cameras=hex,eye,hex first={combatWorld.Unresolved.FirstOrDefault()}");
                         GetTree().Quit(); return;
                     }
+                    using var combatExcerpt = PlayExcerpt.Begin(this);
                     var targets = live.Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
                         row.Elevation == live.Player.Elevation && row.Inventory.Count == 0 && row.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(row).Dead)
                         .Select(row => (Source: row, Actor: live.Player.Combat.SourceParticipant(row.Serial)))
@@ -285,7 +294,7 @@ public sealed partial class ClassicStudioAudit : Node
                         .Select(row => (row.Source, row.Front, Path: ClassicHexGrid.Path(live.Player.Tile, row.Front, live.Player.Walkable)))
                         .Where(row => row.Path.Length > 0).OrderBy(row => row.Path.Length).ToArray();
                     if (targets.Length == 0) throw new NotSupportedException("No source target has an ordinary reachable frontal hex.");
-                    var chosen = targets[0]; await MoveTo(chosen.Front);
+                    var chosen = targets[0]; await ApproachOnFoot(live, chosen.Front, Key, Settle);
                     // A timed source walk can finish while the player approaches.
                     // Follow the live actor using the same ordinary click path.
                     for (var approach = 0; approach < 3; approach++)
@@ -299,7 +308,7 @@ public sealed partial class ClassicStudioAudit : Node
                             $"moving={live.Player.ActorMotion.Moving(now.Serial)} failures={string.Join(" | ", live.Player.Actors.Failures.Distinct().Take(3))}");
                         if (live.Player.Tile == front) break;
                         if (!live.Player.Walkable.Contains(front)) throw new NotSupportedException("Live actor has turned to a blocked frontal hex.");
-                        await MoveTo(front);
+                        await ApproachOnFoot(live, front, Key, Settle);
                     }
                     var actorRoot = combatWorld.GetChildren().OfType<Node3D>().First(row => row.HasMeta("source_serial") &&
                         row.GetMeta("source_serial").AsInt32() == chosen.Source.Serial && row is not Sprite3D);
@@ -336,6 +345,12 @@ public sealed partial class ClassicStudioAudit : Node
                     deadline = Time.GetTicksMsec() + 20000;
                     while (live.Player.Combat.Phase == ClassicCombatPhase.AttackPending && Time.GetTicksMsec() < deadline)
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    if (combatExcerpt is not null)
+                    {
+                        var linger = Time.GetTicksMsec() + 1500;
+                        while (Time.GetTicksMsec() < linger)
+                            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    }
                     var encounter = live.Player.Combat.Save();
                     GD.Print("OPENNV_CLASSIC_NATIVE_ENCOUNTER_CHECKPOINT " + JsonSerializer.Serialize(new
                     {

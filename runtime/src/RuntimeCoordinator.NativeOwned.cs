@@ -867,6 +867,7 @@ public partial class RuntimeCoordinator
             await YieldNativeLoadingFrame();
             MeasureNativeLoadStep("player-and-state", () => AddNativePlayer(cell, startupPlacement));
             MeasureNativeLoadStep("activate-cell", () => SetNativeActiveCell(root, activeScene));
+            if (restore is not null) MeasureNativeLoadStep("restore-player-body", _nativePlayer!.PreparePlayerActors);
             MeasureNativeLoadStep("resident-speech", _nativeOpeningStageDriver!.RestoreResidentSpeech);
             regionEntry.Commit();
             _nativeBootstrap?.AttachPlayerPackages(_nativeOpeningStageDriver!.AttachBootstrapPlayerPackage);
@@ -1142,8 +1143,16 @@ public partial class RuntimeCoordinator
                 actor.ConfigureHeadTracking(_nativePluginStack!, source, target =>
                 {
                     if (_nativePluginStack!.RuntimeFormId(target) == 0x14)
-                        return _nativePlayer?.Camera.GlobalPosition;
-                    return (_nativeReferencePresentation?.Nodes.GetValueOrDefault(target) as RuntimeNativeNpc)?.HeadTargetPoint;
+                        return _nativePlayer?.ConversationLookPoint;
+                    var body = _nativeReferencePresentation?.Nodes.GetValueOrDefault(target);
+                    if (!GodotObject.IsInstanceValid(body) || !body!.IsInsideTree()) return null;
+                    return body switch
+                    {
+                        RuntimeNativeNpc person => person.HeadTargetPoint,
+                        RuntimeNativeCreature creature => creature.Combat?.DialogueTargetPoint,
+                        _ when _nativeReferences?.IsTalkingActivator(target) == true => body.GlobalPosition,
+                        _ => null
+                    };
                 });
                 actor.ResolvePackageTarget = target => _nativeReferencePresentation?.Nodes.GetValueOrDefault(target);
                 actor.ResolveDialogueTarget = target => _nativePluginStack!.RuntimeFormId(target) == 0x14 ?

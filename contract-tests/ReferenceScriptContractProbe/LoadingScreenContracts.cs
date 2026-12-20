@@ -13,6 +13,16 @@ internal static class LoadingScreenContracts
         Directory.CreateDirectory(directory);
         try
         {
+            static string? Initial(string xml) => FalloutLoadingScreenCatalog.InitialSlide(System.Xml.Linq.XElement.Parse(xml));
+            const string model = "<nif name='loading_nif'><filename>Interface/Background.nif</filename></nif>";
+            const string slide = "<image name='loading_tile_slide_01'><filename> Interface/Slide.dds </filename></image>";
+            Require(Initial($"<menu>{model}</menu>") is null &&
+                Initial($"<menu>{model}{slide}</menu>") == @"textures\Interface\Slide.dds",
+                "LoadingMenu did not distinguish an animated backdrop from its initial slide.");
+            Reject(() => Initial("<menu/>"));
+            Reject(() => Initial($"<menu>{slide}{slide}</menu>"));
+            Reject(() => Initial($"<menu>{model}<image name='loading_tile_slide_01'/></menu>"));
+            Reject(() => Initial($"<menu>{slide.Replace("Interface/", "../")}</menu>"));
             var header = new byte[20]; header[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 1);
             var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);

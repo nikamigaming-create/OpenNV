@@ -91,7 +91,7 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
 
     private FalloutDialogueTopic Topic(FalloutFormKey form)
     {
-        if (!_topics.TryGetValue(form, out var topic)) _topics.Add(form, topic = FalloutDialogueTopic.Read(records, form));
+        if (!_topics.TryGetValue(form, out var topic)) _topics.Add(form, topic = FalloutDialogueTopic.ForSelection(records, form));
         return topic;
     }
 

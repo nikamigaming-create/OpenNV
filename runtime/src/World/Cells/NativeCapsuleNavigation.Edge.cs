@@ -67,7 +67,10 @@ internal static partial class NativeCapsuleNavigation
             // sweep when the direct capsule motion actually meets an obstacle.
             if (Sweep(from, motion))
             {
-                var obstacle = Contact(hit, from, desired, floorCosine);
+                // Classify the sweep actually performed. A raised destination
+                // can turn a blocking riser normal into an apparent outward
+                // contact, bypassing the ordinary supported step query.
+                var obstacle = Contact(hit, from, from + motion, floorCosine);
                 if (!allowStep) return Reject("flat-clearance", obstacle);
                 if (obstacle is not null)
                 {
@@ -134,8 +137,25 @@ internal static partial class NativeCapsuleNavigation
             var basis = _body.GlobalBasis;
             for (var index = 1; index <= samples; ++index)
             {
-                if (!TrySingleEdge(landing, start.Lerp(desired, (float)index / samples), basis, out var next))
-                { reason = RejectionReason; return false; }
+                var sample = start.Lerp(desired, (float)index / samples);
+                if (!TrySingleEdge(landing, sample, basis, out var next))
+                {
+                    // A sample can balance on a tread lip on either leg of
+                    // a staircase. Only resample an intermediate contact that
+                    // faces the climb or points out along the descent. Sweep
+                    // both substeps and keep the same maximum sample gap.
+                    if (index == samples || RejectionReason != "landing-slope" ||
+                        RejectedContact is not { Normal.Y: > 0 } lip ||
+                        (desired.Y - start.Y) * new Vector2(lip.Normal.X, lip.Normal.Z).Dot(
+                            new Vector2(sample.X - landing.X, sample.Z - landing.Z)) >= 0)
+                    { reason = RejectionReason; return false; }
+                    var offset = (desired - start) / (3f * samples);
+                    if (!TrySingleEdge(landing, sample - offset, basis, out var before))
+                    { reason = RejectionReason; return false; }
+                    if (sourceFloor?.Invoke(before) == false) { reason = "source-corridor-floor"; return false; }
+                    if (!TrySingleEdge(before, sample + offset, basis, out next))
+                    { reason = RejectionReason; return false; }
+                }
                 if (sourceFloor?.Invoke(next) == false) { reason = "source-corridor-floor"; return false; }
                 landing = next;
             }

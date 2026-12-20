@@ -32,6 +32,11 @@ public partial class NativeNifInstanceAudit
             NativeNifTextureTransform.Apply(material, 4, 9);
             material.SetShaderParameter("source_color_multiplier", new Vector4(1, 1, 1, .25f));
             NativeNifEffectMaterial.ApplyEmissiveColor(material, new Vector3(2, 3, 4));
+            if (NativeNifTextureTransform.Read(material, 0) != 6 || NativeNifTextureTransform.Read(material, 1) != 8 ||
+                NativeNifTextureTransform.Read(material, 2) != .7f || NativeNifTextureTransform.Read(material, 3) != 4 ||
+                NativeNifTextureTransform.Read(material, 4) != 9 ||
+                NativeNifEffectMaterial.ReadEmissiveColor(material) != new Vector3(2, 3, 4))
+                throw new InvalidDataException("Snapshot read lost the live texture or unmultiplied colour.");
             if (material.GetShaderParameter("source_color_multiplier").AsVector4() != new Vector4(2, 3, 4, .25f))
                 throw new InvalidDataException("Animated emissive color overwrote another channel's live alpha.");
             material.SetShaderParameter("source_color_multiplier", new Vector4(2, 3, 4, .75f));

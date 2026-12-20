@@ -5,7 +5,7 @@ param(
     [string]$Configuration = "Release",
     [switch]$ValidateOnly,
     [switch]$Vr,
-    [ValidateSet('hex-tactical','first-person','openxr')]
+    [ValidateSet('hex-tactical','first-person','openxr','openxr-hex')]
     [string]$Presentation,
     [ValidateSet('none')][string]$NativePlugins = 'none',
     [ValidateSet('vanilla', 'installed')][string]$ContentSelection = 'vanilla',
@@ -129,13 +129,13 @@ if ([string]::IsNullOrWhiteSpace($ProfileRoot)) {
 }
 $ProfileRoot = [IO.Path]::GetFullPath($ProfileRoot)
 
-if ($Vr -and $Presentation -and $Presentation -ne 'openxr') {
-    throw 'Use -Vr only with the openxr presentation.'
+if ($Vr -and $Presentation -and $Presentation -notin 'openxr','openxr-hex') {
+    throw 'Use -Vr with openxr or openxr-hex.'
 }
 if (!$Presentation) {
     $Presentation = if ($Vr) { 'openxr' } elseif ($Game -in 'fallout1','fallout2') { 'hex-tactical' } else { 'first-person' }
 }
-$Vr = $Presentation -eq 'openxr'
+$Vr = $Presentation -in 'openxr','openxr-hex'
 
 function Resolve-OpenNVInstallation {
     param([string]$Game, [string]$DataRoot)

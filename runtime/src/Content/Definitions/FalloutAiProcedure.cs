@@ -9,6 +9,10 @@ internal enum FalloutAiProcedure
     Wander = 7,
     Sleep = 8,
     Eat = 10,
+    Follow = 11,
     Done = 17,
-    GetUp = 21
+    GetUp = 21,
+    Accompany = 27,
+    Guard = 44,
+    Sitting = 48
 }

@@ -38,6 +38,10 @@ internal static partial class FurnitureContracts
                     Field("XLKR", new byte[3])),
                 Record("PMIS", 0x01000922, Field("NAME", BitConverter.GetBytes(0x719u)), Field("DATA", new byte[24]),
                     Field("XLKR", BitConverter.GetBytes(0x01000400u))),
+                Package(0x01000431, 0, 0x901, noLocation: true, specific: 0x2b),
+                Package(0x01000432, 1, 0x710, noLocation: true),
+                Package(0x01000433, 0, 0x900, noLocation: true),
+                Package(0x01000434, 0, 0x901, noLocation: true, specific: 0x200),
                 Package(0x01000400, 2, 11), Package(0x01000401, 0, 0x901), Package(0x01000402, 1, 0x710),
                 Package(0x01000403, 2, 12), Package(0x01000404, 2, 11, count: 1), Package(0x01000405, 2, 11, flags: 0x9006),
                 SleepFixture(0x01000406, 1, 0x800), SleepFixture(0x01000407, 0, 0x905, 5),
@@ -85,12 +89,25 @@ internal static partial class FurnitureContracts
             Require(Candidates(source).SequenceEqual(new uint[] { 0x901, 0x903, 0x909 }), "Find selected disabled furniture.");
             world.SetPlacement(chair, new(Key(0x800), [20, 0, 0], [0, 0, 0]));
             Require(!Candidates(source).Contains(0x901u), "Find ignored an authoritative moved chair.");
+            var direct = FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x431)));
+            Require(direct.Location == chair && direct.Radius == 0 && Candidates(direct).SequenceEqual(new uint[] { 0x901 }),
+                "Direct Find lost the moved chair or widened to nearby candidates.");
+            world.Get(chair).Enabled = false;
+            Require(Candidates(direct).Length == 0, "Direct Find admitted a disabled reference.");
+            world.Get(chair).Enabled = true;
+            Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x432))));
+            Reject(() => Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x433)))));
+            Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x434))));
             world.SetPlacement(chair, new(Key(0x800), [1, 0, 0], [0, 0, 0]));
             Require(Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x401)))).SequenceEqual(new uint[] { 0x901 }), "Find explicit target lost its adjusted reference.");
             Require(Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x402)))).SequenceEqual(Candidates(source)), "Find base target lost its source identity.");
             foreach (var id in new uint[] { 0x403, 0x404, 0x405 }) Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", id))));
             Require(world.ReserveFurnitureSeat(chair, 0, actor) && world.ReserveFurnitureSeat(chair, 0, actor) &&
                 !world.ReserveFurnitureSeat(chair, 0, otherActor) && !world.ReserveFurnitureSeat(chair, 0, player), "Source seat reservation allowed competing actors.");
+            Require(!world.CanReserveFurnitureSeat(chair, 0, player) && world.CanReserveFurnitureSeat(chair, 1, player) &&
+                !world.OwnsFurnitureSeat(chair, 1, player) && world.ReserveFurnitureSeat(chair, 1, player) &&
+                world.OwnsFurnitureSeat(chair, 0, actor), "A shared bench lost marker exclusivity or a seat probe reserved the next marker.");
+            world.ReleaseFurnitureSeat(chair, 1, player);
             world.ReleaseFurnitureSeat(chair, 0, otherActor);
             Require(!world.ReserveFurnitureSeat(chair, 0, player), "Another actor released the source reservation.");
             world.ReleaseFurnitureSeat(chair, 0, actor);
@@ -327,12 +344,14 @@ internal static partial class FurnitureContracts
         return FalloutNifFile.Read(bytes.ToArray());
     }
 
-    private static byte[] Package(uint id, int targetType, uint target, int count = 0, uint flags = 0x1006)
+    private static byte[] Package(uint id, int targetType, uint target, int count = 0, uint flags = 0x1006,
+        bool noLocation = false, ushort specific = 0)
     {
         var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), 0x31);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
         return Record("PACK", id, Field("EDID", Text("Find" + id)), Field("PKDT", data),
-            Field("PLDT", Join(BitConverter.GetBytes(0), BitConverter.GetBytes(0x905u), BitConverter.GetBytes(5))),
+            noLocation ? [] : Field("PLDT", Join(BitConverter.GetBytes(0), BitConverter.GetBytes(0x905u), BitConverter.GetBytes(5))),
             Field("PTDT", Join(BitConverter.GetBytes(targetType), BitConverter.GetBytes(target), BitConverter.GetBytes(count), new byte[4])));
     }
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),

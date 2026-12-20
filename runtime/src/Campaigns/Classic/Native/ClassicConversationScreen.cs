@@ -100,7 +100,7 @@ internal sealed partial class ClassicConversationScreen : Control
 
     private void Resize()
     {
-        var viewport = GetViewport().GetVisibleRect().Size;
+        var viewport = ClassicCanvas.Bounds(this).Size;
         Size = new(Width, 220 + Math.Clamp(_words.Length, 1, 8) * _font.LineHeight);
         var scale = Math.Min(viewport.X / 640f, viewport.Y / 576f);
         Scale = new(scale, scale);

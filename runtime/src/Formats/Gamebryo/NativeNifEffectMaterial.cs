@@ -153,6 +153,9 @@ internal static class NativeNifEffectMaterial
         return result;
     }
 
+    internal static Vector3 ReadEmissiveColor(ShaderMaterial material) =>
+        material.GetMeta(EmissiveColorMetadata).AsVector3();
+
     internal static void ApplyEmissiveColor(ShaderMaterial material, Vector3 color)
     {
         material.SetMeta(EmissiveColorMetadata, color);

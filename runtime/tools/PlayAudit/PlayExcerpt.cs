@@ -49,7 +49,9 @@ internal sealed class PlayExcerpt : IDisposable
             throw new InvalidOperationException($"Invalid proof extent {_size} or mix rate {_rate}.");
         var start = new ProcessStartInfo("ffmpeg.exe")
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
         };
         foreach (var arg in new[] {
             "-hide_banner", "-loglevel", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgba",

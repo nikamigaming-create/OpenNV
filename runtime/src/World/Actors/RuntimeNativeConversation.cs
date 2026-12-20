@@ -126,7 +126,7 @@ internal partial class RuntimeNativeConversation : Node
         try
         {
             if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0)) throw new InvalidOperationException(error);
-            if (_releaseView is not null) _player.PublishDialogueView();
+            if (_releaseView is not null) _player.PublishDialogueView(delta);
             if (_pending.Count == 0 || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
             var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed;
             var actor = _records.GetEffective(_speaker);
@@ -164,10 +164,10 @@ internal partial class RuntimeNativeConversation : Node
             _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var turnSpeed = FalloutGameSettingFloats.Read(_records, "fCharacterDefaultTurningSpeed");
             if (_facingSpeaker is RuntimeNativeNpc facingNpc)
-                facingNpc.BeginConversationFacing(() => _player.Camera.GlobalPosition, turnSpeed);
+                facingNpc.BeginConversationFacing(() => _player.ConversationLookPoint, turnSpeed);
             else if (_facingSpeaker is RuntimeNativeCreature facingCreature)
-                facingCreature.BeginConversationFacing(() => _player.Camera.GlobalPosition, turnSpeed);
-            _releaseView = _player.AcquireDialogueView(SpeakerFocusPoint);
+                facingCreature.BeginConversationFacing(() => _player.ConversationLookPoint, turnSpeed);
+            _releaseView = _player.AcquireDialogueView(SpeakerFocusPoint, turnSpeed);
             Present();
         }
         catch (Exception error) { Fail(error); }

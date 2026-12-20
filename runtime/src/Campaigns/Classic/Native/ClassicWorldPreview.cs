@@ -33,6 +33,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private ClassicRoofPresentation? _roofs;
     private readonly List<ShaderMaterial> _wallMaterials = [];
     private Vector3? _playerPosition;
+    private MeshInstance3D? _grid;
+    private bool _gridEnabled = true;
+    internal Camera3D? BoardObserver { get; set; }
     private ReflectionProbe? _roomReflection;
     private ClassicRoomLighting? _roomLighting;
     private const uint StaticReflectionLayer = 16;
@@ -50,6 +53,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
     internal ClassicBlockoutPolicy Policy { get; private set; } = null!;
     internal Label Caption { get; private set; } = null!;
     internal ClassicGroundRelief Relief { get; } = new();
+    private string[] _stepMaterials = [];
+    internal string StepMaterial(int tile) => _stepMaterials[Fo1HexMath.FloorIndex(tile)];
     internal ClassicMapNavigation Navigation { get; private set; } = null!;
     internal Aabb LevelBounds { get; private set; }
     private readonly List<(Node3D Sprite, Node3D Model)> _analogs = [];
@@ -58,7 +63,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
     // No pick, collision, contact map, shadow or reflection may consume
     // distant scenery or the clip-space outline as physical geometry.
     internal const uint PresentationLayer = 32, ModelView = ModelLayer | PresentationLayer;
-    internal uint EyeMask => Camera.CullMask | (ShowModels ? CaveCeilingLayer : 0u);
+    internal uint BoardMask => SharedLayer | (ShowModels ? ModelView : SpriteLayer);
+    internal uint EyeMask => BoardMask | (ShowModels ? CaveCeilingLayer : 0u);
     private readonly List<(int Serial, Vector3 Position, string Art)> _actors = [];
     private int _actorIndex = -1;
     private readonly List<(int Serial, Vector3 Position)> _items = [];
@@ -325,6 +331,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var drops = result._interior?.BuildRecesses(result, source,
                 graph.TopLevelObjects.Where(row => row.Elevation == elevation), tileNames, floorIds);
             var substrate = result.Relief.Substrate(floorIds, floorProfiles);
+            result._stepMaterials = substrate.Select(id => floorProfiles.GetValueOrDefault(id) switch
+            {
+                { Metallic: > .4f } => "metal_solid",
+                { GravelDensity: > 0 } or { Enclosed: true } or { Paved: true } => "gravel",
+                _ => "dirt"
+            }).ToArray();
             var groundPalette = assets is not null && floorIds.Distinct().Any(id => id < tileNames.Count && assets.HasGround(tileNames[id]))
                 ? ClassicGroundLayers.Palette(art, tileNames, substrate, 48) : null;
             foreach (var group in Enumerable.Range(0, floorIds.Length).Where(index => floorIds[index] != 1)
@@ -377,7 +389,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     }
                     result.AddChild(new MultiMeshInstance3D
                     {
-                        Name = $"SourceCeiling_{group.Key.Id}", Multimesh = canopy, Layers = CaveCeilingLayer,
+                        Name = $"SourceCeiling_{group.Key.Id}",
+                        Multimesh = canopy,
+                        Layers = CaveCeilingLayer,
                         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                     });
                 }
@@ -581,9 +595,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             ClassicGroundContact.Bake(result, dressedFloors, caveWalls.Keys);
             result.SetMeta("interior_wall_models", result._interior?.Walls ?? 0);
             result.SetMeta("interior_fixtures", result._interior?.Fixtures ?? 0);
-            var grid = ClassicHexBlockout.Grid(result.Navigation.Walkable, result.Relief);
-            grid.Visible = false;
-            result.AddChild(grid);
+
             var hasRooms = covered.Contains(true);
             var masonry = corbels.Count > 0;
             var desktopLighting = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" &&
@@ -699,7 +711,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 FramePadding = policy.CameraFramePadding,
                 ShadowLight = sun,
             };
-            result.Camera.ToggleGrid += () => grid.Visible = !grid.Visible;
+            result.Camera.ToggleGrid += () => result._gridEnabled = !result._gridEnabled;
             result.Camera.ToggleRoofs += result._roofs.Toggle;
             result.AddChild(result.Camera);
             if (assets is not null && DisplayServer.GetName() != "headless")
@@ -752,11 +764,35 @@ internal sealed partial class ClassicWorldPreview : Node3D
 
     internal void FrameLevel() => Camera.FrameLevel(LevelBounds);
 
-    internal void RevealPlayer(Vector3 position) => _playerPosition = position;
+    private ClassicMapNavigation? _passages;
+    private HashSet<int>? _reachable;
+    private int _gridSeed = -1;
+
+    internal void RevealPlayer(Vector3 position, int tile, ClassicMapNavigation passages)
+    {
+        _playerPosition = position;
+        if (_passages == passages && (_gridSeed == tile || _reachable?.Contains(tile) == true)) return;
+        _gridSeed = tile;
+        _passages = passages;
+        _reachable = ClassicHexGrid.ConnectedFloor(tile, passages.Walkable);
+        var replacement = ClassicHexBlockout.Grid(_reachable, Relief);
+        replacement.Visible = false;
+        if (_grid is not null)
+        {
+            _grid.Visible = false;
+            _grid.QueueFree();
+        }
+        _grid = replacement;
+        AddChild(replacement);
+        GD.Print($"OPENNV_CLASSIC_GRID map={MapName} connected={_reachable.Count} passages={passages.Walkable.Count} floors={passages.FloorBacked.Count}");
+    }
 
     public override void _Process(double delta)
     {
         if (Camera is null) return;
+        var observer = BoardObserver ?? Camera;
+        var board = observer.Current && (BoardObserver is not null || !Camera.FirstPerson);
+        if (_grid is not null) _grid.Visible = board && _gridEnabled && _playerPosition.HasValue;
         var focus = _playerPosition ?? Camera.Focus;
         _roofs?.Reveal(focus);
         _roomLighting?.Update(focus);
@@ -764,9 +800,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
             probe.Position = new Vector3(focus.X, 1.35f, focus.Z);
         foreach (var material in _wallMaterials)
         {
-            material.SetShaderParameter("reveal_player", _playerPosition.HasValue && Camera.Current && !Camera.FirstPerson);
+            material.SetShaderParameter("reveal_player", _playerPosition.HasValue && board);
             material.SetShaderParameter("player_world", (_playerPosition ?? Camera.Focus) + Vector3.Up);
-            material.SetShaderParameter("camera_world", Camera.GlobalPosition);
+            material.SetShaderParameter("camera_world", observer.GlobalPosition);
         }
     }
 }

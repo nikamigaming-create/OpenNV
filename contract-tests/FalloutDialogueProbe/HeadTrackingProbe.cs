@@ -51,6 +51,30 @@ internal static class HeadTrackingProbe
         action.StopActionLook(); action.StopActionLook();
         Require(action.Slots.First().Target is null && action.DefaultHoldSeconds == .3f,
             "Reciprocal self-speech retirement did not preserve the source's two action clears.");
+        var older = new object();
+        var newer = new object();
+        action.BeginSpeechLook(older, first);
+        action.BeginSpeechLook(newer, second);
+        action.EndSpeechLook(older, false);
+        Require(action.SelectedTarget == second, "An older listener callback retired the newer action.");
+        action.EndSpeechLook(newer, false);
+        action.BeginSpeechLook(older, first);
+        action.BeginSpeechLook(newer, second);
+        action.Look(second);
+        action.EndSpeechLook(newer, false);
+        Require(action.SelectedTarget == second && action.Slots.ElementAt(1).Target == first,
+            "Resuming a listener failed to restore its earlier action or erased a later Look.");
+        action.StopLook();
+        Require(action.SelectedTarget == first, "Earlier listener lost its remaining speech interval.");
+        action.EndSpeechLook(older, false);
+        action.EndSpeechLook(older, false);
+        Require(action.SelectedTarget is null && action.Slots.First().Target == first,
+            "A duplicate callback consumed the restored default.");
+        action.BeginSpeechLook(newer, second);
+        action.BeginSpeechLook(newer, second);
+        action.EndSpeechLook(newer, true);
+        Require(action.SelectedTarget is null && action.Slots.First().Target is null,
+            "Self-speech leaked its reciprocal listener slot.");
         var commands = FalloutLookCommands.Read("; ignored\nactor.Look target 0\nset counter to 1\nactor.StopLook player\nLook target\nStopLook");
         Require(commands.Count == 4 && commands[0] == new FalloutLookCommand(0, "actor", "target") &&
             commands[1] == new FalloutLookCommand(2, "actor", null) && commands[2].Actor is null && commands[3].Target is null,

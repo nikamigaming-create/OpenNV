@@ -11,20 +11,28 @@ internal sealed partial class NativeHexBoard : IDisposable
     private readonly RuntimeNativePlayer _player;
     private readonly MultiMeshInstance3D _grid;
     private readonly MultiMesh _mesh;
+    private readonly NativeHexSurface _drawing;
     private readonly NativeCapsuleNavigation.EdgeQuery _clearance;
-    private readonly PhysicsRayQueryParameters3D _probe;
+    private readonly PhysicsRayQueryParameters3D _probe, _aim;
     private readonly PhysicsShapeQueryParameters3D _overlap;
     private readonly Shape3D _body;
     private readonly Vector3 _offset;
     private readonly Dictionary<Tile, (Vector3 Center, Vector3 Normal, bool Free)> _support = [];
     private Dictionary<Tile, CharacterBody3D> _actors = [], _nextActors = [];
     private readonly List<Tile> _visible = [];
+    private readonly Dictionary<Vector2I, Tile> _surface = [];
+    internal Tile? VisibleAt(Vector2I address) => _surface.GetValueOrDefault(address);
     private readonly HashSet<(Tile From, Tile To)> _rejected = [];
+    // Replanning around a late obstruction can propose the same prefix
+    // many times. Share only exact, positive sweep results within that
+    // search. The immediate step always uses the live body and scene.
+    private readonly Dictionary<(Vector3 From, Tile To, Vector3 Stance), Vector3> _trialLandings = [];
+    internal int ReusedSweeps { get; private set; }
     private readonly HashSet<Tile> _highlight = [];
     private readonly List<Tile> _plan = [];
     private Tile? _target, _hover;
     private Vector3 _drawFocus;
-    private float _radius;
+    private float _radius, _surfaceCeiling;
     private int _sample;
     private bool _dirty = true;
     private ulong _refresh, _actorsDue;
@@ -44,6 +52,7 @@ internal sealed partial class NativeHexBoard : IDisposable
     {
         _player = player;
         Floor = floor;
+        _drawing = new(floor);
         _grid = TacticalGridMesh.Create("WalkableHexFloor");
         _grid.TopLevel = true;
         player.AddChild(_grid);
@@ -53,12 +62,16 @@ internal sealed partial class NativeHexBoard : IDisposable
         var exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
         using var exclusionOwner = (Godot.Collections.Array)exclude;
         _probe = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down, player.CollisionMask, exclude);
+        _aim = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down,
+            player.CollisionMask | player.CollisionLayer, exclude);
         _interact = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down,
             player.CollisionMask | player.CollisionLayer, exclude);
+        _aim.CollideWithAreas = true;
         _interact.CollideWithAreas = true;
         _interact.HitBackFaces = false;
         _body = player.CreatePhysicalQueryShape(out _offset);
         _overlap = new() { Shape = _body, CollisionMask = player.CollisionMask, Exclude = exclude };
+        player.PresentationChanged += RefreshContactExclusions;
     }
 
     internal void Hide()
@@ -79,6 +92,9 @@ internal sealed partial class NativeHexBoard : IDisposable
         _plan.Clear();
         _highlight.Clear();
         _rejected.Clear();
+        _trialLandings.Clear();
+        Rejection = null;
+        _ready = false;
         _dirty = true;
         _moved = false;
         Status = "";
@@ -90,33 +106,99 @@ internal sealed partial class NativeHexBoard : IDisposable
     private bool Occupied(Tile tile) => _actors.ContainsKey(tile) ||
         _support.TryGetValue(tile, out var sample) && !sample.Free;
 
+    // A hex is an area. A viable foot placement need not be at its exact
+    // center. Keep the grid fixed and move only the candidate stance, away
+    // from a static contact. A second overlap and full sweep still have to pass.
+    private bool FitBesideWall(Vector3 center, Vector3 wall, Vector3 contact,
+        PhysicsDirectSpaceState3D space, out Vector3 at, out Vector3 normal)
+    {
+        at = center;
+        normal = Vector3.Up;
+        if (Math.Abs(wall.Y) > .16f || !wall.IsNormalized()) return false;
+        var away = new Vector3(wall.X, 0, wall.Z).Normalized();
+        var radius = _player.PhysicalRadius * _player.PhysicalShapeScale;
+        var limit = Math.Min(.19f * Floor.Spacing, .6f * radius);
+        var separation = (center - contact).Dot(away);
+        if (separation < radius - limit) return false;
+        var offset = Math.Min(limit, Math.Max(radius * .28f, radius - separation + .04f));
+        return FindSupport(center + away * offset, space, out at, out normal) &&
+            Math.Abs(at.Y - center.Y) <= Tolerance && Floor.AddressFor(at) == Floor.AddressFor(center);
+    }
+
+    private bool VerifyStep(Tile tile, Vector3 from, out Vector3 stance, out Vector3 landing, out string? reason)
+    {
+        stance = StandAt(tile);
+        if (SweepTo(from, stance, out landing, out reason)) return true;
+        // IntersectShape and the controller sweep have different margins.
+        // A center that was free at rest can graze a wall en route.
+        if (_clearance.RejectedContact is not { } hit ||
+            GodotObject.InstanceFromId(hit.Collider) is not StaticBody3D ||
+            hit.Normal.Dot((stance - from).Normalized()) < -.35f && Horizontal(hit.From, stance) > .2f ||
+            !FitBesideWall(tile.Center, hit.Normal, hit.Point, _player.GetWorld3D().DirectSpaceState,
+                out var adjusted, out _) || adjusted.IsEqualApprox(stance) ||
+            !SweepTo(from, adjusted, out landing, out reason)) return false;
+        stance = adjusted;
+        return true;
+    }
+
+    private bool SweepTo(Vector3 from, Vector3 stance, out Vector3 landing, out string? reason) =>
+        _clearance.ValidateDirectSegment(from, stance, out landing, out reason) &&
+        Math.Abs(landing.Y - stance.Y) <= Tolerance && Horizontal(landing, stance) <= .06f;
+
+    private bool FindSupport(Vector3 seed, PhysicsDirectSpaceState3D space, out Vector3 at, out Vector3 normal, bool allowInset = false)
+    {
+        at = seed;
+        normal = Vector3.Up;
+        if (_player.CanOccupyPosition?.Invoke(seed) == false) return false;
+        _probe.From = seed + Vector3.Up * Tolerance;
+        _probe.To = seed - Vector3.Up * Tolerance;
+        using var hit = space.IntersectRay(_probe);
+        if (!hit.TryGetValue("position", out var p)) return false;
+        normal = hit["normal"].AsVector3();
+        if (normal.Y < Mathf.Cos(_player.FloorMaxAngle)) return false;
+        at = p.AsVector3();
+        var scale = _player.PhysicalShapeScale;
+        _overlap.Transform = new(_player.GlobalBasis.Orthonormalized().Scaled(Vector3.One * scale),
+            at + _offset * scale + Vector3.Up * (_player.PhysicalSupportLift(normal) + .04f));
+        var bodies = space.IntersectShape(_overlap, 1);
+        using var bodiesOwner = (Godot.Collections.Array)bodies;
+        if (bodies.Count == 0) return true;
+        if (!allowInset || bodies[0]["collider"].AsGodotObject() is not StaticBody3D) return false;
+        using var contact = space.GetRestInfo(_overlap);
+        return contact.TryGetValue("normal", out var wall) && contact.TryGetValue("point", out var point) &&
+            contact.TryGetValue("collider_id", out var collider) && GodotObject.InstanceFromId(collider.AsUInt64()) is StaticBody3D &&
+            FitBesideWall(seed, wall.AsVector3(), point.AsVector3(), space, out at, out normal);
+    }
+
     private bool Sample(Tile tile, PhysicsDirectSpaceState3D space)
     {
-        var at = tile.Center;
-        var normal = tile.Normal;
-        bool free = false;
-        if (_player.CanOccupyPosition?.Invoke(at) != false)
+        var free = FindSupport(tile.Center, space, out var at, out var normal, allowInset: true);
+        var gradient = !free && tile.Normal.Y > 0 ? Floor.Downhill(tile, Climb) : Vector3.Zero;
+        if (gradient != Vector3.Zero)
         {
-            _probe.From = at + Vector3.Up * Tolerance;
-            _probe.To = at - Vector3.Up * Tolerance;
-            using var hit = space.IntersectRay(_probe);
-            if (hit.TryGetValue("position", out var p) && hit["normal"].AsVector3().Y >= Mathf.Cos(_player.FloorMaxAngle))
+            // The next riser can intersect the capsule even when the ray
+            // hits a perfectly flat tread. Search inside this tile, alternating
+            // downhill and uphill. Require a supported, unoccupied landing
+            // within one physical step and keep the drawn grid stationary.
+            var span = Math.Min(.36f * Floor.Spacing, _player.PhysicalRadius * _player.PhysicalShapeScale);
+            for (var index = 0; index < 8 && !free; ++index)
             {
-                at = p.AsVector3();
-                normal = hit["normal"].AsVector3();
-                var scale = _player.PhysicalShapeScale;
-                _overlap.Transform = new(_player.GlobalBasis.Orthonormalized().Scaled(Vector3.One * scale),
-                    at + _offset * scale + Vector3.Up * (_player.PhysicalSupportLift(normal) + .04f));
-                var bodies = space.IntersectShape(_overlap, 1);
-                using var bodiesOwner = (Godot.Collections.Array)bodies;
-                free = bodies.Count == 0;
+                var shift = gradient * (span * ((index / 2 + 1) * .25f) * (index % 2 == 0 ? 1 : -1));
+                shift.Y = -shift.Dot(tile.Normal) / tile.Normal.Y;
+                free = FindSupport(tile.Center + shift, space, out at, out normal) &&
+                    Math.Abs(at.Y - tile.Center.Y) <= _player.PhysicalStepHeight + .045f &&
+                    Floor.AddressFor(at) == tile.Address;
             }
         }
+        if (!free) { at = tile.Center; normal = tile.Normal; }
         if (!_support.TryGetValue(tile, out var previous) || previous.Free != free ||
             !at.IsEqualApprox(previous.Center) || !normal.IsEqualApprox(previous.Normal)) _dirty = true;
         _support[tile] = (at, normal, free);
         return free;
     }
+
+    private Vector3 StandAt(Tile tile) =>
+        _support.TryGetValue(tile, out var stance) && stance.Free ? stance.Center : tile.Center;
 
     private void UpdateActors()
     {
@@ -163,7 +245,7 @@ internal sealed partial class NativeHexBoard : IDisposable
                 // mesh. Do not flood into other cells via a distant plane.
                 if ((depth + 1) * Floor.Spacing < _player.HexReach) _boundary.Enqueue((floor, depth + 1));
                 if (Math.Abs(point.X - _drawFocus.X) < _radius && Math.Abs(point.Z - _drawFocus.Z) < _radius &&
-                    Math.Abs(point.Y - _drawFocus.Y) < 1.65f)
+                    Math.Abs(point.Y - _drawFocus.Y) < 1.65f && _surface.TryAdd(next, floor))
                 {
                     _visible.Add(floor);
                     _refresh = 0;
@@ -175,13 +257,13 @@ internal sealed partial class NativeHexBoard : IDisposable
 
     private void InspectTiles(Vector3 focus, float radius, ulong now, PhysicsDirectSpaceState3D space)
     {
-        if (_radius != radius || focus.DistanceSquaredTo(_drawFocus) > .25f || Math.Abs(_drawFocus.Y - focus.Y) > .15f)
+        var ceiling = _player.CutHeight;
+        if (_radius != radius || Math.Abs(ceiling - _surfaceCeiling) > .15f || focus.DistanceSquaredTo(_drawFocus) > .25f || Math.Abs(_drawFocus.Y - focus.Y) > .15f)
         {
             _drawFocus = focus;
             _radius = radius;
-            _visible.Clear();
-            foreach (var tile in Floor.Around(focus, radius))
-                if (tile.Center.Y - focus.Y is > -1.65f and < 1.65f) _visible.Add(tile);
+            _surfaceCeiling = ceiling;
+            Floor.SelectSurface(focus, radius, Climb, _surface, _visible, ceiling);
             _visible.Sort((a, b) => a.Center.DistanceSquaredTo(focus).CompareTo(b.Center.DistanceSquaredTo(focus)));
             _sample = 0;
             _dirty = true;
@@ -204,21 +286,69 @@ internal sealed partial class NativeHexBoard : IDisposable
         if (_sample == _visible.Count) { _sample = 0; _refresh = now + 330; }
     }
 
-    private Tile? Pick(Camera3D camera, Vector2 screen, float cutHeight, PhysicsDirectSpaceState3D space)
+    private void RefreshContactExclusions()
     {
-        var from = camera.ProjectRayOrigin(screen);
-        var direction = camera.ProjectRayNormal(screen);
-        if (direction.Y >= -.001f) return null;
-        // The same ceiling plane is used for visual cutaway and selection.
-        if (from.Y > cutHeight) from += direction * ((cutHeight - from.Y) / direction.Y);
-        _probe.From = from;
-        _probe.To = from + direction * camera.Far;
+        // Replacing an outfit rebuilds the player's contact areas, including
+        // on the way into a tracked board. Retired RIDs cannot filter them.
+        var current = new Godot.Collections.Array<Rid>(_player.CombatCollisionRids);
+        using var owner = (Godot.Collections.Array)current;
+        _aim.Exclude = current;
+        _interact.Exclude = current;
+        _probe.Exclude = current;
+        _overlap.Exclude = current;
+    }
+
+    internal Vector3? AimPoint(NativeHexRay ray) => AimPoint(ray, out _);
+
+    internal Vector3? AimPoint(NativeHexRay ray, out Node? contact)
+    {
+        contact = null;
+        // Living actors use posed Havok areas. Their movement controllers
+        // can have layer zero. Ignore unrelated triggers without discarding
+        // the intervening world or the actor's actual bone shape.
+        _aim.From = ray.From;
+        _aim.To = ray.To;
+        var space = _player.GetWorld3D().DirectSpaceState;
+        Godot.Collections.Array<Rid>? ignored = null;
+        try
+        {
+            while (true)
+            {
+                using var hit = space.IntersectRay(_aim);
+                if (!hit.TryGetValue("position", out var point)) return null;
+                var collider = hit["collider"].AsGodotObject() as Node;
+                if (collider is not Area3D area || area.HasMeta("opennv_nif_collision_bone"))
+                {
+                    contact = collider;
+                    return point.AsVector3();
+                }
+                ignored ??= new(_player.CombatCollisionRids);
+                if (ignored.Contains(area.GetRid())) throw new InvalidOperationException("Aim query repeated an excluded trigger.");
+                ignored.Add(area.GetRid());
+                _aim.Exclude = ignored;
+            }
+        }
+        finally
+        {
+            if (ignored is not null)
+            {
+                ((Godot.Collections.Array)ignored).Dispose();
+                RefreshContactExclusions();
+            }
+        }
+    }
+
+    private Tile? Pick(NativeHexRay ray, PhysicsDirectSpaceState3D space)
+    {
+        _probe.From = ray.From;
+        _probe.To = ray.To;
         using var hit = space.IntersectRay(_probe);
-        if (!hit.TryGetValue("position", out var ground) || hit["normal"].AsVector3().Y < Mathf.Cos(_player.FloorMaxAngle))
-            return null;
+        if (!hit.TryGetValue("position", out var ground)) return null;
         var p = ground.AsVector3();
-        var tile = Floor.At(Floor.AddressFor(p), p.Y, Tolerance);
-        if (tile is null || Math.Abs(tile.Center.Y - _drawFocus.Y) >= 1.65f) return null;
+        var tile = VisibleAt(Floor.AddressFor(p));
+        if (tile is null || Math.Abs(tile.Center.Y - p.Y) > Tolerance) return null;
+        if (hit["normal"].AsVector3().Y < Mathf.Cos(_player.FloorMaxAngle) &&
+            (tile.Normal.Y >= .97f || Math.Abs((p - tile.Center).Dot(tile.Normal)) > .18f)) return null;
         return tile;
     }
 
@@ -226,8 +356,7 @@ internal sealed partial class NativeHexBoard : IDisposable
     {
         if (!_dirty) return;
         _dirty = false;
-        TacticalGridMesh.Capacity(_mesh, _visible.Count);
-        int shown = 0;
+        _drawing.Clear();
         foreach (var cell in _visible)
         {
             bool actor = _actors.ContainsKey(cell);
@@ -237,27 +366,45 @@ internal sealed partial class NativeHexBoard : IDisposable
                 : actor ? new(.99f, .51f, .10f, .9f)
                 : cell == _target ? new(.47f, 1, .78f, 1f)
                 : cell == _hover ? (_highlight.Contains(cell) ? new(.69f, 1, .81f, .95f) : new Color(1, .16f, .07f, .88f))
-                : _highlight.Contains(cell) ? new(.18f, .9f, .6f, .81f) : new(.29f, .82f, .49f, .35f);
-            TacticalGridMesh.Set(_mesh, shown++, point.Center, point.Normal, color, Floor.Spacing);
+                : _highlight.Contains(cell) ? new(.18f, .9f, .6f, .81f) : new(.25f, .81f, .46f, .52f);
+            // Follow the pitch of the stair flight instead of the flat top
+            // of one physical tread. Keep the lattice at its surveyed X/Z.
+            if (cell.Normal.Y is > 0 and < .97f && point.Normal.Y > .985f)
+                _drawing.Add(cell.Address, cell.Center + Vector3.Up * Math.Min(.10f, Tolerance * .25f), cell.Normal, color);
+            else
+                _drawing.Add(cell.Address, point.Center, point.Normal, color);
         }
-        _mesh.VisibleInstanceCount = shown;
+        _drawing.Draw(_mesh, Tolerance);
     }
 
     private Tile? _previousStart;
     private int _validationIndex;
     private int _validationLength;
-    private Vector3 _checkedFrom;
+    private Vector3 _checkedFrom, _admittedTarget;
     private bool _ready;
 
-    private bool Plan(Tile origin, Tile destination)
+    // Read-only preview for a surveyed destination. A route never authorizes
+    // a step. Admit still tests every edge with the player's active capsule.
+    internal Tile[]? PreviewRoute(Vector3 target, bool staticOnly = false)
     {
+        var start = Floor.Near(_player.GlobalPosition, 1.05f);
+        var end = Floor.Near(target, 1.65f);
+        if (start is null || end is null) return null;
+        return staticOnly
+            ? Floor.Route(start, end, Climb, static _ => false, new HashSet<(Tile, Tile)>())
+            : Floor.Route(start, end, Climb, Occupied, _rejected);
+    }
+
+    private bool Plan(Tile origin, Tile destination, bool retry = false)
+    {
+        if (!retry) _trialLandings.Clear();
         var route = Floor.Route(origin, destination, Climb, Occupied, _rejected);
         _plan.Clear();
         _highlight.Clear();
         _dirty = true;
         _ready = false;
         if (route is null) { Status = "No open route"; _target = null; return false; }
-        if (route.Length == 0 && Horizontal(_player.GlobalPosition, destination.Center) > .03f)
+        if (route.Length == 0 && Horizontal(_player.GlobalPosition, StandAt(destination)) > .03f)
             _plan.Add(destination);
         else _plan.AddRange(route);
         _highlight.UnionWith(_plan);
@@ -280,25 +427,38 @@ internal sealed partial class NativeHexBoard : IDisposable
         {
             var next = _plan[_validationIndex];
             var from = _validationIndex == 0 ? origin : _plan[_validationIndex - 1];
-            if (!_clearance.ValidateDirectSegment(_checkedFrom, next.Center, out var landing, out var reason) ||
-                Math.Abs(landing.Y - next.Center.Y) > Tolerance || Horizontal(landing, next.Center) > .06f)
+            var key = (_checkedFrom, next, StandAt(next));
+            if (_validationIndex > 0 && _trialLandings.TryGetValue(key, out var prior))
+            {
+                ++ReusedSweeps;
+                _checkedFrom = prior;
+                ++_validationIndex;
+            }
+            else if (!VerifyStep(next, _checkedFrom, out var stance, out var landing, out var reason))
             {
                 Rejection = reason ?? "landing-outside-tile";
+                if (_rejected.Count < 4)
+                    GD.Print($"OPENNV_HEX_EDGE_REJECTED from={_checkedFrom} to={next.Center} reached={landing} " +
+                        $"reason={Rejection} step={_player.PhysicalStepHeight} contact={_clearance.RejectedContact}");
                 if (from == next || !_rejected.Add((from, next)))
                 {
                     Cancel();
                     Status = "Path blocked";
                     return false;
                 }
-                if (!Plan(origin, _target!)) return false;
+                if (!Plan(origin, _target!, retry: true)) { _trialLandings.Clear(); return false; }
             }
             else
             {
+                if (_validationIndex == 0) _admittedTarget = stance;
+                else _trialLandings[key] = landing;
                 _checkedFrom = landing;
                 ++_validationIndex;
             }
             if (Time.GetTicksUsec() - started > 1500) return false;
         }
+        _trialLandings.Clear();
+        Rejection = null;
         _ready = true;
         return true;
     }
@@ -314,8 +474,8 @@ internal sealed partial class NativeHexBoard : IDisposable
         Plan(current, _target);
     }
 
-    internal Vector3? Tick(Camera3D camera, Vector3 focus, float distance, float cutHeight, bool visible,
-        Vector2? pointer, Vector2? click, Vector3 direction)
+    internal Vector3? Tick(Vector3 focus, float distance, bool visible,
+        NativeHexRay? pointer, NativeHexRay? click, Vector3 direction)
     {
         var now = Time.GetTicksMsec();
         var space = _player.GetWorld3D().DirectSpaceState;
@@ -330,8 +490,8 @@ internal sealed partial class NativeHexBoard : IDisposable
             _dirty = true;
         }
         var previousAction = _pointerHit;
-        var action = Inspect(camera, pointer, click, cutHeight, space, now);
-        var hovered = action is null && (click ?? pointer) is { } cursor ? Pick(camera, cursor, cutHeight, space) : null;
+        var action = Inspect(pointer, click, space, now);
+        var hovered = action is null && (click ?? pointer) is { } cursor ? Pick(cursor, space) : null;
         var preview = hovered != _hover || previousAction?.Action.Root != action?.Action.Root || changed || _dirty;
         _hover = hovered;
         if (origin is null)
@@ -360,7 +520,8 @@ internal sealed partial class NativeHexBoard : IDisposable
             {
                 Status = hovered is not null && _actors.ContainsKey(hovered) ? "Occupied" : "Blocked";
                 _resultUntil = now + 950;
-                GD.Print($"OPENNV_HEX_BLOCKED from={origin.Address} tile={hovered?.Address} status={Status}");
+                GD.Print($"OPENNV_HEX_BLOCKED from={origin.Address} tile={hovered?.Address} status={Status} " +
+                    $"surface={hovered?.Center} normal={hovered?.Normal}");
             }
         }
         else if (direction.LengthSquared() > .01f && _target is null)
@@ -374,7 +535,7 @@ internal sealed partial class NativeHexBoard : IDisposable
             }
         }
 
-        if (_plan.Count > 0 && _ready && Horizontal(_player.GlobalPosition, _plan[0].Center) <= .016f)
+        if (_plan.Count > 0 && _ready && Horizontal(_player.GlobalPosition, _admittedTarget) <= .025f)
         {
             _highlight.Remove(_plan[0]);
             _plan.RemoveAt(0);
@@ -435,13 +596,15 @@ internal sealed partial class NativeHexBoard : IDisposable
             _moved = true;
         }
         Status = _plan.Count == 1 ? "1 hex" : $"{_plan.Count} hexes";
-        return _plan[0].Center;
+        return _admittedTarget;
     }
 
     public void Dispose()
     {
+        _player.PresentationChanged -= RefreshContactExclusions;
         _clearance.Dispose();
         _probe.Dispose();
+        _aim.Dispose();
         _interact.Dispose();
         _overlap.Dispose();
         _body.Dispose();

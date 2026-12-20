@@ -20,10 +20,9 @@ internal partial class RuntimeNativePlayer
 
     private float PlayerReloadSpeed()
     {
-        var settings = (_presentationRecords ?? throw new InvalidOperationException("Reload has no owned settings.")).NumericSettings;
-        return FalloutWeaponReloadSpeed.Calculate(
-            (_combatActorValue ?? throw new NotSupportedException("Reload has no current player actor-value owner."))(10),
-            settings.Float("fAgilityReloadBase"), settings.Float("fAgilityReloadModifier"),
+        return FalloutWeaponReloadSpeed.FromSource(
+            _presentationRecords ?? throw new InvalidOperationException("Reload has no owned settings."),
+            _combatActorValue ?? throw new NotSupportedException("Reload has no current player actor-value owner."),
             (_combatPerks ?? throw new NotSupportedException("Reload has no current player perk owner."))(),
             _combatCondition ?? throw new NotSupportedException("Reload has no player perk-condition owner."));
     }

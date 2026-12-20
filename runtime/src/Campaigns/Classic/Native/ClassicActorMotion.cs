@@ -92,6 +92,8 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         return occupied;
     }
 
+    internal ClassicMapNavigation Passages => At(player.Elevation).Passages;
+
     internal ClassicMapNavigation PlayerNavigation()
     {
         var floor = At(player.Elevation);
@@ -151,7 +153,13 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (!_walks.TryGetValue(key, out var previous)) return () => { };
             var stopped = previous with
             {
-                Remaining = [], Destination = previous.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Failure = null, Started = false
+                Remaining = [],
+                Destination = previous.Tile,
+                Fraction = 0,
+                Frame = 0,
+                FrameSeconds = 0,
+                Failure = null,
+                Started = false
             };
             return () => { _walks[key] = stopped; Changed?.Invoke(); };
         }
@@ -227,14 +235,19 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                     {
                         row = row with
                         {
-                            Failure = "A live blocker prevented this walk.", Remaining = [], Frame = 0, Fraction = 0
+                            Failure = "A live blocker prevented this walk.",
+                            Remaining = [],
+                            Frame = 0,
+                            Fraction = 0
                         };
                         break;
                     }
                     row = row with
                     {
-                        Remaining = rerouted, Rotation = ClassicHexGrid.Rotation(row.Tile, rerouted[0]),
-                        Fraction = 0, Frame = 0
+                        Remaining = rerouted,
+                        Rotation = ClassicHexGrid.Rotation(row.Tile, rerouted[0]),
+                        Fraction = 0,
+                        Frame = 0
                     };
                 }
                 var frame = frames[row.Rotation][row.Frame]; elapsed -= 1.0 / frame.StoredFps;

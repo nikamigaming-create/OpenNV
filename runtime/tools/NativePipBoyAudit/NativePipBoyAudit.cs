@@ -58,8 +58,9 @@ public partial class NativePipBoyAudit : Node
             if (stretched.Source.Size != new Vector2(128, 64) || NativeUiImage.Sample(new(0, 0, 1, 1), new(0, 0, 1, 1), 0, Vector2.Zero) is not null)
                 throw new InvalidOperationException("Explicit UI stretch/hide semantics failed.");
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length != 2) throw new ArgumentException("Expected owned Data and a native campaign checkpoint.");
-            RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
+            if (args.Length is < 2 or > 3 || args.Length == 3 && args[2] is not (RuntimeLiveContentSource.Fallout3Game or RuntimeLiveContentSource.FalloutNewVegasGame))
+                throw new ArgumentException("Expected owned Data, a native campaign checkpoint and an optional game.");
+            RuntimeLiveContentSource.Configure(args[0], args.Length == 3 ? args[2] : RuntimeLiveContentSource.FalloutNewVegasGame);
             var content = RuntimeLiveContentSource.Current!;
             var badgeImage = new XElement("image", new XAttribute("name", "badge"));
             var badgeNumber = new XElement("text", new XAttribute("name", "requirement"));
@@ -124,7 +125,7 @@ public partial class NativePipBoyAudit : Node
             var mapSource = FalloutPipBoyMapSource.Resolve(records, references, saved.ActiveCell,
                 new(saved.PlayerPosition[0] / .0142875f, -saved.PlayerPosition[2] / .0142875f, saved.PlayerPosition[1] / .0142875f));
             menu = new NativeOwnedPipBoyMenu(records, state, inventory, quests, references, () => saved.Vitals!, () => saved.Special,
-                saved.PlayerName, FalloutNativeTagSkillResolver.Resolve(records, FalloutOpeningPlayerControlResolver.Resolve(records, ["VCG00", "VCG01"])).Skills, saved.TagSkills, saved.Traits,
+                saved.PlayerName, FalloutNativeTagSkillResolver.ResolveSkills(records), saved.TagSkills, saved.Traits,
                 mapSource.World, new(mapSource.Position.X, mapSource.Position.Y, mapSource.Position.Z), 0, actorValue: skillsOwner.Value)
             {
                 InventoryHardcore = () => saved.Scripts?.Session?.Hardcore ?? false,

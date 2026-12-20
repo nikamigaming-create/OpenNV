@@ -43,9 +43,15 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
         var position = anchor() ?? throw new InvalidOperationException("Speech lacks a live actor position.");
         var source = new SpatialSpeech
         {
-            Name = "ActorSpeech", _anchor = anchor, TopLevel = true, VolumeDb = decibels,
-            MaxDb = 0, UnitSize = 3, AttenuationModel = AttenuationModelEnum.InverseDistance,
-            AttenuationFilterDb = -4, PanningStrength = .85f,
+            Name = "ActorSpeech",
+            _anchor = anchor,
+            TopLevel = true,
+            VolumeDb = decibels,
+            MaxDb = 0,
+            UnitSize = 3,
+            AttenuationModel = AttenuationModelEnum.InverseDistance,
+            AttenuationFilterDb = -4,
+            PanningStrength = .85f,
         };
         if (parent.GetTree().Paused) source.ProcessMode = ProcessModeEnum.Always;
         parent.AddChild(source);
@@ -128,7 +134,8 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
             _owned = new AudioStreamGenerator
             {
                 MixRateMode = AudioStreamGenerator.AudioStreamGeneratorMixRate.Custom,
-                MixRate = Rate, BufferLength = 1.6f,
+                MixRate = Rate,
+                BufferLength = 1.6f,
             };
             Stream = _owned;
             Play();

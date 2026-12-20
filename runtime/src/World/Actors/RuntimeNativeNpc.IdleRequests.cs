@@ -91,7 +91,8 @@ internal partial class RuntimeNativeNpc
         _queuedIdleRequest?.Inactivate();
         _queuedIdleRequest = new(stack, form, owner)
         {
-            Saved = saved, RestoreCompletePose = restoreCompletePose,
+            Saved = saved,
+            RestoreCompletePose = restoreCompletePose,
             Collection = restoreCompletePose ? selectedBy : owner == "package-idle"
                 ? _packageIdles ?? throw new InvalidOperationException("Package idle request has no selection owner.")
                 : null

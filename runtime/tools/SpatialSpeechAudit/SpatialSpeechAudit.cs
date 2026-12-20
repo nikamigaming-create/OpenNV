@@ -38,7 +38,9 @@ public sealed partial class SpatialSpeechAudit : Node
                     .First(line => line.Pcm.Length / (2.0 * line.SampleRate) is > 2.2 and < 4.6);
                 var stream = new AudioStreamWav
                 {
-                    Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = line.SampleRate, Data = line.Pcm
+                    Format = AudioStreamWav.FormatEnum.Format16Bits,
+                    MixRate = line.SampleRate,
+                    Data = line.Pcm
                 };
                 var output = SpatialSpeech.Recorded(this, stream, () => _position, ownsStream: true);
                 await Listen(output, line.Pcm.Length / (line.SampleRate * 2d));

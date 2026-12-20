@@ -5,6 +5,16 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpcAppearancePart? Model,
     string AnimationGroup, float AnimationMultiplier, byte Grip)
 {
+    // The two games index the same hand-grip groups at different offsets.
+    // Preserve the source byte for telemetry. TTW uses the New Vegas table.
+    internal bool StandaloneFallout3 { get; init; }
+    internal string? HandGripGroup => Grip switch
+    {
+        255 => null,
+        >= 171 and <= 173 when StandaloneFallout3 => AnimationGroup + "handgrip" + (Grip - 170),
+        >= 230 and <= 235 when !StandaloneFallout3 => AnimationGroup + "handgrip" + (Grip - 229),
+        _ => throw new NotSupportedException($"WEAP grip {Grip} is unbound.")
+    };
     internal int ClipSize { get; init; }
     internal int ConditionHealth { get; init; }
     internal byte AmmoUse { get; init; }
@@ -224,6 +234,7 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
         var result = new FalloutWeaponPresentation(key, owner.ReadSubrecords().Any(field => field.Signature == "MODL")
             ? FalloutNpcAppearanceResolver.ReadModel(records, owner, "weapon", "MODL", "MODS", "MODD", 0, null) : null, group, multiplier, data[13])
         {
+            StandaloneFallout3 = records.IsStandaloneFallout3,
             ClipSize = itemData[14],
             ConditionHealth = BinaryPrimitives.ReadInt32LittleEndian(itemData[4..]),
             AmmoUse = data[14],

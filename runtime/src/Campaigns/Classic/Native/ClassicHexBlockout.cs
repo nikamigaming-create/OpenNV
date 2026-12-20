@@ -304,31 +304,60 @@ internal static class ClassicHexBlockout
 
     internal static MeshInstance3D Grid(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
     {
+        // Half of each shared edge belongs to each hex. A narrow ink border
+        // holds the line against light sand as well as dark vault floors.
+        // Unlike hardware hairlines the same strips survive stereo resolve.
         var vertices = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var indices = new List<int>();
         foreach (var tile in tiles)
         {
-            var corners = Fo1HexMath.Corners(tile, 0.98f);
-            for (var index = 0; index < 6; index++)
+            var center = Fo1HexMath.Center(tile);
+            var start = vertices.Count;
+            for (var i = 0; i < 6; i++)
             {
-                var a = corners[index]; var b = corners[(index + 1) % 6];
-                vertices.Add((relief?.Foot(a) ?? a) + Vector3.Up * 0.04f);
-                vertices.Add((relief?.Foot(b) ?? b) + Vector3.Up * 0.04f);
+                var corner = center + Fo1HexMath.CornerOffset(i);
+                var inset = center.Lerp(corner, .906f);
+                vertices.Add((relief?.GridFoot(corner) ?? corner) + Vector3.Up * .029f);
+                vertices.Add((relief?.GridFoot(inset) ?? inset) + Vector3.Up * .029f);
+                uvs.Add(Vector2.Zero); uvs.Add(Vector2.Right);
+                var a = start + i * 2;
+                var b = start + (i + 1) % 6 * 2;
+                indices.Add(a); indices.Add(b); indices.Add(a + 1);
+                indices.Add(b); indices.Add(b + 1); indices.Add(a + 1);
             }
         }
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
-        if (vertices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
+        if (vertices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return new MeshInstance3D
         {
             Name = "SourceHexGrid",
             Mesh = mesh,
-            MaterialOverride = new StandardMaterial3D
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new ShaderMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = new Color(0.08f, 0.65f, 0.28f, 0.65f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha
-            },
+                Shader = new Shader
+                {
+                    Code = """
+                        shader_type spatial;
+                        render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+                        uniform vec4 line : source_color = vec4(.41, .88, .57, .72);
+                        uniform vec4 border : source_color = vec4(.045, .095, .067, .46);
+                        void fragment() {
+                            float aa = clamp(fwidth(UV.x) * .55, .025, .38);
+                            float width = .24 + aa * .46;
+                            float stroke = 1.0 - smoothstep(width - aa, width + aa, UV.x);
+                            vec4 ink = mix(border, line, stroke);
+                            ALBEDO = ink.rgb;
+                            ALPHA = ink.a * (1.0 - smoothstep(.56 - aa, .69 + aa, UV.x));
+                        }
+                        """
+                }
+            }
         };
     }
 }

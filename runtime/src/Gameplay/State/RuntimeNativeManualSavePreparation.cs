@@ -15,6 +15,7 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
     private readonly Func<RuntimeManualSaveAdmission> _admission;
     private readonly Func<Guid, RuntimeSaveSlotMetadata> _writer;
     private readonly Func<Guid, RuntimeManualSaveWork>? _backgroundWriter;
+    private readonly Func<ulong>? _exteriorProgress;
     private readonly Action<RuntimeManualSaveReceipt> _publish;
     private readonly Action _settled;
     private readonly ulong _maximumWaitMilliseconds;
@@ -28,7 +29,9 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
     private SceneTree? _tree;
     private Action? _releaseInput;
     private bool _priorPaused, _begun, _finished, _waitingAdmission, _pauseAcquired;
-    private ulong _admissionStarted;
+    private ulong _admissionStarted, _phaseStarted;
+    private string? _waitingFor;
+    internal bool AwaitingAdmission => _waitingAdmission && !_pauseAcquired;
     private Input.MouseModeEnum _priorMouse;
 
     internal RuntimeNativeManualSavePreparation(RuntimeManualSaveRequests requests, Guid session, string source,
@@ -38,7 +41,7 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         ulong maximumWaitMilliseconds = RuntimeManualSavePreparation.MaximumWaitMilliseconds,
         IReadOnlyList<Node>? sourceProducers = null, Action<Exception>? reportFailure = null,
         FalloutScriptManualSaveRequests? sourceRequests = null, Func<string?>? originalSourceBlocker = null,
-        Func<Guid, RuntimeManualSaveWork>? backgroundWriter = null)
+        Func<Guid, RuntimeManualSaveWork>? backgroundWriter = null, Func<ulong>? exteriorProgress = null)
     {
         _requests = requests; _session = session; _source = source; _player = player; _sounds = sounds;
         _invalidation = invalidation; _admission = admission; _writer = writer; _publish = publish; _settled = settled;
@@ -46,7 +49,7 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         _sourceProducers = sourceProducers ?? [];
         _reportFailure = reportFailure ?? (error => GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_PREPARATION_FAILURE {error}"));
         _sourceRequests = sourceRequests; _originalSourceBlocker = originalSourceBlocker;
-        _backgroundWriter = backgroundWriter;
+        _backgroundWriter = backgroundWriter; _exteriorProgress = exteriorProgress;
         Name = "ManualSavePreparation"; ProcessMode = ProcessModeEnum.Always;
     }
 
@@ -120,8 +123,17 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         if (admission.Kind == RuntimeManualSaveAdmissionKind.Refused)
         {
             SourceOrder?.Dispose(); SourceOrder = null;
-            if (RuntimeManualSaveAdmissionWait.ShouldWait(admission, _tree!.Paused,
-                    _admissionStarted, Time.GetTicksMsec()))
+            var now = Time.GetTicksMsec();
+            if (_waitingFor != admission.Blocker)
+            {
+                _waitingFor = admission.Blocker;
+                _phaseStarted = now;
+                GD.Print($"OPENNV_NATIVE_MANUAL_SAVE_WAIT generation={_requests.Receipt!.Generation} reason={_waitingFor}");
+            }
+            // A long voice line must not spend the subsequent actor's entire
+            // initialization budget. Alternating blockers still have a limit.
+            if (now - _admissionStarted < 180000 &&
+                RuntimeManualSaveAdmissionWait.ShouldWait(admission, _tree!.Paused, _phaseStarted, now, _exteriorProgress?.Invoke() ?? 0))
             {
                 _waitingAdmission = true;
                 _publish(_requests.Receipt! with { WaitingFor = admission.Blocker });

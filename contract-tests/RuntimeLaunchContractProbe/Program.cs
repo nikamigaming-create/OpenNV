@@ -33,6 +33,12 @@ foreach (var (game, campaign) in campaigns)
     RuntimeLaunchValidator.NormalizePresentation(options);
     RuntimeLaunchValidator.ValidateInstallation(options, installation);
     options.Remove("vr");
+    options["presentation"] = "openxr-hex";
+    RuntimeLaunchValidator.NormalizePresentation(options);
+    RuntimeLaunchValidator.ValidateInstallation(options, installation);
+    if (options["presentation"] != "openxr-hex" || options.GetValueOrDefault("vr") != "true")
+        throw new InvalidOperationException("Tracked hex mode lost its camera or XR runtime.");
+    options.Remove("vr");
     options["presentation"] = "hex-tactical";
     RuntimeLaunchValidator.ValidateInstallation(options, installation);
     options["vr"] = "true";

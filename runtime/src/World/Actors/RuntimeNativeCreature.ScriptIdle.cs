@@ -12,6 +12,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
     private FalloutIdleTransition? _scriptIdleTransition;
     private IReadOnlyList<FalloutNifAnimationSample>? _scriptIdleSnapshot;
     private IReadOnlyList<FalloutNifSnapshotScalar>? _scriptIdleSnapshotScalars;
+    private IReadOnlyList<RuntimeNifSnapshotTransform>? _scriptIdleSnapshotTargets;
     private long _scriptIdleRevision;
     private bool _scriptIdlePosePublished;
     private bool _scriptIdleSourceCancelled;
@@ -44,6 +45,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         var snapshotPose = CaptureScriptIdlePose();
         var snapshotSamples = transition is null ? null : ReadScriptIdleSnapshot(snapshotPose);
         var snapshotScalars = transition is null ? null : source.Animation.CaptureSnapshotScalars();
+        var snapshotTargets = transition is null ? null : source.Animation.CaptureSnapshotTransforms();
         var revision = checked(_scriptIdleRevision + 1);
         if (revision == long.MaxValue) throw new InvalidOperationException("Creature script idle revision overflowed.");
         var sequence = source.Animation.Sequence;
@@ -60,7 +62,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
             new(record.FormKey, Hash(record.ReadData()), idle.AnimationPath, source.Hash));
         var phase = transition is not null ? 5 : _scriptIdleEaseIn is not null ? 2 : 1;
         FalloutActorIdleSnapshotTransition? snapshot = transition is null ? null :
-            new(transition.Capture(), ScriptIdleTransitionSettings(), snapshotPose, Scalars: snapshotScalars);
+            new(transition.Capture(), ScriptIdleTransitionSettings(), snapshotPose, NativeIdleSnapshotTargets.Capture(snapshotTargets!), snapshotScalars);
         var saved = new FalloutActorStoppedIdleAnimation(owner, new(record.FormKey, Hash(record.ReadData()),
             idle.AnimationPath, source.Hash, clock.Capture(), revision, snapshotPose, []), snapshot,
             new(2, phase, AccumulationTime: source.Animation.AccumulationTime), CaptureCreatureIdleRequests());
@@ -70,6 +72,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         _automaticExecutionSlot = FalloutIdleTransition.ExecutionSlot.FromRecord(timing.Group).Index;
         _scriptIdleTransition = transition; _scriptIdleSnapshot = snapshotSamples;
         _scriptIdleSnapshotScalars = snapshotScalars;
+        _scriptIdleSnapshotTargets = snapshotTargets;
         _scriptIdleRequestState = 2; _scriptIdleSequenceState = phase;
         _scriptIdleDeactivation = null; _scriptIdleDeactivationIncoming = null;
         _ambientIdleInterrupted = false; _scriptIdleEndPending = false;
@@ -88,27 +91,37 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
 
     // This owns animation values, not complete audio capture. Exact retained
     // finite voices keep their separate global ledger/save wait admission.
-    private bool CanCaptureScriptIdle() => CanCaptureScriptIdle(retiring: false);
+    private bool CanCaptureScriptIdle() => ScriptIdleCaptureBlocker(retiring: false) is null;
 
-    private bool CanCaptureScriptIdle(bool retiring) => !ScriptIdleActive || IsInsideTree() && !_sourceBindingsRetired &&
-        _scriptIdlePosePublished && _aiState is { CreatureScriptIdle.Owner: "script" or "ambient" or "eat", ScriptError: null, Deleted: false } state &&
-        _aiWorld!.IsEnabled(state.Reference) &&
-        Error is null && _eventIdleClock is null && _conversationTarget is null &&
-        Combat is { Dead: false } &&
-        (AmbientIdleActive || EatIdleActive || Combat is { OwnsPose: false, PackageMoving: false, PackageOwnsPose: false, AnimationWeapon: null, StoppedAiPoseCaptureReady: true }) &&
-        (_scriptIdleClock is { Complete: false } || _scriptIdleDeactivation is { Complete: false } ||
-            _outgoingScriptIdles.Count != 0 || _queuedScriptIdle is not null) && _scriptIdleAnimation is not null &&
-        (_scriptIdleSequenceState != 5 || _scriptIdleTransition is not null && _scriptIdleSnapshot is not null &&
-            _scriptIdleSnapshotScalars is not null && state.CreatureScriptIdle.Transition is not null) &&
-        OpenNV.Runtime.SceneGraph.NodeTraversal.SelfAndDescendants<NativeOwnedAnimationSoundPlayer>(this)
-            .All(sound => retiring ? sound.CanRetainFiniteForEmitterRetirement :
-                sound.CanCaptureSilent || sound.CanRetainFiniteForEmitterRetirement);
+    private string? ScriptIdleCaptureBlocker(bool retiring)
+    {
+        if (!ScriptIdleActive) return null;
+        if (!IsInsideTree() || _sourceBindingsRetired || !_scriptIdlePosePublished) return "unpublished pose";
+        if (_aiState is not { CreatureScriptIdle.Owner: "script" or "ambient" or "eat", ScriptError: null, Deleted: false } state ||
+            !_aiWorld!.IsEnabled(state.Reference)) return _aiState?.ScriptError ?? "inactive reference";
+        if (Error is not null) return Error;
+        if (_eventIdleClock is not null || _conversationTarget is not null) return "independent event or conversation";
+        if (Combat is not { Dead: false } || !AmbientIdleActive && !EatIdleActive &&
+            Combat is not { OwnsPose: false, PackageMoving: false, PackageOwnsPose: false, AnimationWeapon: null, StoppedAiPoseCaptureReady: true })
+            return "independent combat or package pose";
+        if (_scriptIdleAnimation is null || _scriptIdleClock is not { Complete: false } &&
+            _scriptIdleDeactivation is not { Complete: false } && _outgoingScriptIdles.Count == 0 && _queuedScriptIdle is null)
+            return "missing sequence clock";
+        if (_scriptIdleSequenceState == 5 && (_scriptIdleTransition is null || _scriptIdleSnapshot is null ||
+            _scriptIdleSnapshotScalars is null || _scriptIdleSnapshotTargets is null || state.CreatureScriptIdle.Transition is null))
+            return "incomplete held transition";
+        foreach (var sound in OpenNV.Runtime.SceneGraph.NodeTraversal.SelfAndDescendants<NativeOwnedAnimationSoundPlayer>(this))
+            if ((retiring || !sound.CanCaptureSilent) && !sound.CanRetainFiniteForEmitterRetirement)
+                return $"sound {sound.CaptureDiagnostic}";
+        return null;
+    }
 
     private FalloutActorStoppedIdleAnimation? CaptureScriptIdle() => CaptureScriptIdle(retiring: false);
 
     private FalloutActorStoppedIdleAnimation? CaptureScriptIdle(bool retiring)
     {
-        if (!CanCaptureScriptIdle(retiring)) throw new NotSupportedException("Creature script idle retains an independent continuation owner.");
+        if (ScriptIdleCaptureBlocker(retiring) is { } blocker) throw new NotSupportedException(
+            $"Creature {_aiState?.Reference} idle retains an independent continuation owner. {blocker}");
         if (!ScriptIdleActive) return null;
         var saved = _aiState!.CreatureScriptIdle ?? throw new InvalidDataException("Creature script idle lost its source receipt.");
         var result = saved with
@@ -199,7 +212,8 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         if (snapshot is not null) ValidateScriptIdleSnapshotPose(snapshot.Pose);
         var restoredTransition = snapshot is null ? null : PrepareScriptIdleTransition(source.Animation,
             FalloutIdleAnimationData.Read(_aiRecords!.GetEffective(saved.Animation.Idle)), snapshot);
-        var scalars = snapshot?.Scalars?.ToArray();
+        var targets = snapshot is null ? null : NativeIdleSnapshotTargets.Restore(source.Animation, snapshot);
+        var scalars = snapshot is null ? null : (snapshot.Scalars ?? []).ToArray();
         if (scalars is not null) source.Animation.ValidateSnapshotScalars(scalars);
         var sequence = source.Animation.Sequence;
         var clock = new FalloutIdleAnimationPlayback(sequence.StartTime, sequence.StopTime, sequence.Frequency,
@@ -213,6 +227,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
             FalloutIdleAnimationData.Read(_aiRecords!.GetEffective(saved.Animation.Idle)).Group).Index;
         _scriptIdleTransition = restoredTransition; _scriptIdleSnapshot = snapshot is null ? null : ReadScriptIdleSnapshot(snapshot.Pose);
         _scriptIdleSnapshotScalars = scalars;
+        _scriptIdleSnapshotTargets = targets;
         _scriptIdleRevision = saved.Animation.Revision;
         RestoreScriptIdlePhase(saved);
         RestoreCreatureIdleRequests(saved);

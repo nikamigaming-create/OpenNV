@@ -11,7 +11,7 @@ namespace OpenNV.Runtime.Presentation.Speech;
 /// Only resolved lines and a cast index go over stdin. No game data can select code, paths or models.</summary>
 internal sealed class VoiceStudioPipe : IDisposable
 {
-    internal sealed record Profile(string Studio, string Cast);
+    internal sealed record Profile(string Studio, string Cast, string? Renderer = null);
     internal sealed class Line(long id)
     {
         internal readonly long Id = id;
@@ -47,8 +47,17 @@ internal sealed class VoiceStudioPipe : IDisposable
         if (!File.Exists(python) || !File.Exists(Path.Combine(profile.Studio, "Vox", "verified.json")) ||
             !File.Exists(Path.Combine(profile.Cast, "cast.json")))
             throw new FileNotFoundException("Local speech profile is incomplete.");
-        using var source = new StreamReader(typeof(VoiceStudioPipe).Assembly.GetManifestResourceStream("OpenNV.LiveSpeech")
-            ?? throw new InvalidDataException("Speech worker is absent."), Encoding.UTF8);
+        // Synthesis is an optional local studio service, never a game format
+        // or a packaged build dependency. Launch only the reviewed worker
+        // bytes, independent of saves, mods, record strings or asset paths.
+        var renderer = profile.Renderer ?? Path.GetFullPath(Path.Combine(profile.Cast,
+            "..", "..", "local", "OpenNV-workshop", "tools", "OpenNV.VoiceStudio", "live.py"));
+        if (!Path.IsPathFullyQualified(renderer) || !File.Exists(renderer))
+            throw new FileNotFoundException("Install the local speech service with Set-OpenNVVoiceStudio.ps1.");
+        var worker = File.ReadAllBytes(renderer);
+        if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(worker)) !=
+            "6D3F89F43AC03D3C740360CE6D2E188F574E93F4B8F9E5452B36B09F0718B4FB")
+            throw new InvalidDataException("Local speech service does not match the reviewed renderer.");
         var start = new ProcessStartInfo(python)
         {
             WorkingDirectory = profile.Studio,
@@ -58,7 +67,7 @@ internal sealed class VoiceStudioPipe : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false),
-            ArgumentList = { "-I", "-B", "-u", "-X", "utf8", "-c", source.ReadToEnd(), profile.Studio, profile.Cast },
+            ArgumentList = { "-I", "-B", "-u", "-X", "utf8", "-c", Encoding.UTF8.GetString(worker), profile.Studio, profile.Cast },
         };
         _process = Process.Start(start) ?? throw new InvalidOperationException("Local studio process did not start.");
         _ = _process.StandardError.BaseStream.CopyToAsync(Stream.Null);

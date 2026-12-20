@@ -49,10 +49,10 @@ internal sealed partial class NativeGodotLauncher
         }
         var route = campaign.Presentations.GetValueOrDefault(_selectedPresentation);
         var launchable = setupReady && campaign.Launchable && route?.Launchable == true &&
-            (_selectedPresentation != "openxr" || XrAvailable);
+            (!RuntimeLaunchValidator.UsesOpenXr(_selectedPresentation) || XrAvailable);
         _stackStatus.Text = !setupReady ? message
             : !campaign.Launchable || route?.Launchable != true ? route?.Status ?? campaign.Status
-            : _selectedPresentation == "openxr" && !XrAvailable ? "Start OpenNV VR with your headset runtime active to use this mode."
+            : RuntimeLaunchValidator.UsesOpenXr(_selectedPresentation) && !XrAvailable ? "Start OpenNV VR with your headset runtime active to use this mode."
             : portable is not null ? $"MO2 · {Path.GetFileName(portable)} · Native plugins disabled" : string.Empty;
         _stackStatus.Visible = _stackStatus.Text.Length != 0;
         _launch.Disabled = !launchable || _launching;

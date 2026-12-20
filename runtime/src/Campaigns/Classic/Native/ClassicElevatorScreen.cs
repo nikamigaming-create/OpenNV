@@ -57,7 +57,7 @@ internal sealed partial class ClassicElevatorScreen : Control
 
     private void Resize()
     {
-        var size = GetViewport().GetVisibleRect().Size;
+        var size = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Min(size.X / 640, size.Y / 480);
         Scale = new(scale, scale);
         Position = ((size - Size * scale) * .5f).Round();

@@ -8,11 +8,42 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorCombatAudit : Node3D
 {
+    private static void CheckDefense(string root, string campaign)
+    {
+        RuntimeLiveContentSource.Configure(root, campaign,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
+        using var content = RuntimeLiveContentSource.Current!;
+        using var records = FalloutPluginStack.Load(content.PluginSources);
+        float full = new FalloutActorDefense(0, 0).Absorb(records, 100);
+        float light = new FalloutActorDefense(0, 23).Absorb(records, 100);
+        float heavy = new FalloutActorDefense(0, 99).Absorb(records, 100);
+        float threshold = new FalloutActorDefense(30, 23).Absorb(records, 100);
+        if (!Mathf.IsEqualApprox(full, 100) || !Mathf.IsEqualApprox(light, 77) ||
+            !Mathf.IsEqualApprox(heavy, records.IsStandaloneFallout3 ? 15 : 20) ||
+            !Mathf.IsEqualApprox(threshold, records.IsStandaloneFallout3 ? 77 : 47))
+            throw new InvalidOperationException($"Armor mismatch {full} {light} {heavy} {threshold}.");
+        float Rate(int agility) => FalloutWeaponReloadSpeed.FromSource(records, value =>
+            value == 10 && !records.IsStandaloneFallout3 ? agility : throw new InvalidOperationException("Unneeded actor value."), [], _ => 1);
+        var slow = Rate(1);
+        var fast = Rate(10);
+        var boosted = FalloutWeaponReloadSpeed.FromSource(records, _ => 10, [new(37, 3, 1.25f, [])], _ => 1);
+        if ((records.IsStandaloneFallout3 ? slow != 1 || fast != 1 : fast <= slow) || !Mathf.IsEqualApprox(boosted, fast * 1.25f))
+            throw new InvalidOperationException($"Reload clock mismatch {slow} {fast} {boosted}.");
+        GD.Print($"OPENNV_DEFENSE campaign={campaign} full={full} light={light} heavy={heavy} threshold={threshold} " +
+            $"reloadLow={slow} reloadHigh={fast} reloadPerk={boosted}");
+    }
+
     public override async void _Ready()
     {
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            if (args is [var root, "--defense", var campaign])
+            {
+                CheckDefense(root, campaign);
+                GetTree().Quit();
+                return;
+            }
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
             using var records = FalloutPluginStack.Load(content.PluginSources);
@@ -82,7 +113,7 @@ public partial class NativeActorCombatAudit : Node3D
             var health = world.Health(key).Current;
             var defense = world.Defense(key, 1, globals);
             var first = actor.Combat.Hit(contact, new(health / 4, 1, 100, 1), records.RuntimeFormKey(0x14), 1, globals);
-            var expected = health - defense.Absorb(health / 4, FalloutGameSettingFloats.Read(records, "fMinDamMultiplier"));
+            var expected = health - defense.Absorb(records, health / 4);
             if (first.Dead || first.HealthAfter != expected) throw new InvalidDataException("Nonfatal source hit did not preserve life.");
             var died = actor.Combat.Hit(contact, new(health * 10, 1, 100, 1), records.RuntimeFormKey(0x14), 1, globals);
             if (!died.Died || !actor.Combat.Dead) throw new InvalidDataException("Fatal source hit did not publish death.");

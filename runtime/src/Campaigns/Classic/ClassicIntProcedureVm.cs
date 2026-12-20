@@ -1499,7 +1499,8 @@ internal static class ClassicIntProcedureVm
                         var messageId = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
-                            messageList, messageId) { ComposedText = strings.GetValueOrDefault(messageId) });
+                            messageList, messageId)
+                        { ComposedText = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GiqOption:
@@ -1516,7 +1517,8 @@ internal static class ClassicIntProcedureVm
                             throw Failure(program, procedure, offset,
                                 "dialogue-option-target");
                         dialogueOptions.Add(new ClassicIntDialogueOption(
-                            intelligence, messageList, messageId, target, reaction) { ComposedText = strings.GetValueOrDefault(messageId) });
+                            intelligence, messageList, messageId, target, reaction)
+                        { ComposedText = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GsayMessage:
@@ -1528,7 +1530,8 @@ internal static class ClassicIntProcedureVm
                         var messageId = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
-                            messageList, messageId) { ComposedText = strings.GetValueOrDefault(messageId) });
+                            messageList, messageId)
+                        { ComposedText = strings.GetValueOrDefault(messageId) });
                         dialogueReady = true;
                         if (yieldDialogue) return Suspend(next);
                         break;

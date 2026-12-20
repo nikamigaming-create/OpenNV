@@ -14,7 +14,7 @@ internal sealed partial class NativeHexBoard
     private Vector3 _approachPoint;
     private int _replans;
     private ulong _inspectAt;
-    private Vector2 _lastCursor;
+    private NativeHexRay _lastCursor;
     private ulong _resultUntil;
     private Selection? _pointerHit;
     private readonly HashSet<Tile> _tried = [];
@@ -26,19 +26,20 @@ internal sealed partial class NativeHexBoard
         _inspectAt = 0;
     }
 
-    private Selection? PickAction(Camera3D camera, Vector2 screen, float cut, PhysicsDirectSpaceState3D space)
+    private Selection? PickAction(NativeHexRay ray, PhysicsDirectSpaceState3D space)
     {
         if (_player.HexAction is null || !_player.HexCanActivate) return null;
-        var from = camera.ProjectRayOrigin(screen);
-        var direction = camera.ProjectRayNormal(screen);
-        if (direction.Y >= -.001f) return null;
-        if (from.Y > cut) from += direction * ((cut - from.Y) / direction.Y);
-        _interact.From = from;
-        _interact.To = from + direction * camera.Far;
+        _interact.From = ray.From;
+        _interact.To = ray.To;
         using var hit = space.IntersectRay(_interact);
         if (!hit.TryGetValue("collider", out var raw) || raw.AsGodotObject() is not Node collider ||
             _player.HexAction(collider) is not { Present: true } action) return null;
         var point = hit["position"].AsVector3();
+        // Some animated doors include a stationary threshold or an activation
+        // volume across the opening. A supported floor under that part of an
+        // open door is a movement target. Its actual leaf still accepts Close.
+        if (action.OpenDoor && (collider is Area3D || hit["normal"].AsVector3().Y >= Mathf.Cos(_player.FloorMaxAngle))
+            && Pick(ray, space) is not null) return null;
         if (action.Root is CharacterBody3D body)
         {
             // Project a standing character to their live collision body, so a
@@ -113,7 +114,7 @@ internal sealed partial class NativeHexBoard
         EndAction(selected, reachable);
     }
 
-    private Selection? Inspect(Camera3D camera, Vector2? pointer, Vector2? click, float cut,
+    private Selection? Inspect(NativeHexRay? pointer, NativeHexRay? click,
         PhysicsDirectSpaceState3D space, ulong now)
     {
         if ((click ?? pointer) is not { } position)
@@ -125,7 +126,7 @@ internal sealed partial class NativeHexBoard
         {
             _inspectAt = now + 100;
             _lastCursor = position;
-            _pointerHit = PickAction(camera, position, cut, space);
+            _pointerHit = PickAction(position, space);
         }
         return _pointerHit;
     }

@@ -7,11 +7,50 @@ using OpenNV.Runtime.World.Cells;
 
 internal static partial class InventoryQueryContracts
 {
+    private static void CheckSpread()
+    {
+        static float Setting(string id) => id switch
+        {
+            "fGunSpreadIronSightsBase" or "fGunSpreadCrouchBase" or "fGunSpreadCondBase" or "fGunSpreadSkillBase" or
+                "fGunSpreadWalkBase" or "fGunSpreadRunBase" or "fGunSpreadArmBase" => 1,
+            "fGunSpreadIronSightsMult" or "fGunSpreadCrouchMult" or "fGunSpreadCondMult" => -.5f,
+            "fGunSpreadSkillMult" => -.01f,
+            "fGunSpreadRunMult" => 2,
+            "fGunSpreadWalkMult" => 1,
+            "fGunSpreadArmMult" => -1,
+            _ => throw new InvalidDataException($"Unexpected setting {id}.")
+        };
+        static float Sample(bool aiming = false, bool crouch = false, bool moving = false, bool running = false,
+            bool pistol = false, bool left = false, bool right = false, float wear = 1) =>
+            FalloutWeaponSpread.Fallout3Penalty(Setting, 50, wear, pistol, aiming, moving, running, crouch, left, right);
+
+        Check(Sample() == 1 && Sample(aiming: true, crouch: true) == .25f && Sample(wear: 0) == 1.5f &&
+            Sample(moving: true) == 2 && Sample(moving: true, running: true) == 3 && Sample(running: true) == 1,
+            "Fallout 3 spread must use its source settings for posture, weapon condition and movement.");
+        Check(Sample(left: true) == 1.5f && Sample(left: true, right: true) == 2 &&
+            Sample(pistol: true, left: true) == 1 && Sample(pistol: true, right: true) == 2,
+            "A one-handed weapon uses the firing arm while a two-handed weapon uses both.");
+        foreach (var invalid in new[] { float.NaN, -.01f, 1.01f })
+        {
+            try { _ = Sample(wear: invalid); }
+            catch (InvalidDataException) { continue; }
+            throw new InvalidOperationException("Spread accepted an invalid weapon condition.");
+        }
+    }
+
     internal static void Run()
     {
         uint[] animationGroups = [1, 2, 3, 4, 4, 5, 6, 5, 7, 8, 9, 10, 11, 9];
         Check(animationGroups.Select((value, type) => FalloutWeaponPresentation.ScriptAnimationType((uint)type) == value).All(value => value) &&
             FalloutWeaponPresentation.ScriptAnimationType(uint.MaxValue) == 0, "Script animation groups were confused with raw WEAP types.");
+        var rifle = new FalloutWeaponPresentation(new("Synthetic.esm", 1), null, "2hr", 1, 172) { StandaloneFallout3 = true };
+        Check(rifle.HandGripGroup == "2hrhandgrip2" && (rifle with { Grip = 171 }).HandGripGroup == "2hrhandgrip1" &&
+            (rifle with { Grip = 173 }).HandGripGroup == "2hrhandgrip3" && (rifle with { Grip = 255 }).HandGripGroup is null &&
+            (rifle with { StandaloneFallout3 = false, Grip = 231 }).HandGripGroup == rifle.HandGripGroup,
+            "WEAP grip groups must use the current game's animation indices.");
+        try { _ = (rifle with { StandaloneFallout3 = false }).HandGripGroup; throw new InvalidDataException("Cross-game grip was accepted."); }
+        catch (NotSupportedException) { }
+        CheckSpread();
         var directory = Directory.CreateTempSubdirectory("opennv-inventory-query-");
         try
         {

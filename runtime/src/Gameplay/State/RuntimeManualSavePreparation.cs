@@ -8,15 +8,20 @@ internal static class RuntimeManualSaveAdmissionWait
 {
     // Only a running world can finish an initialization or a spoken line.
     // A deadline never proves completion. Recheck full admission every frame.
-    internal static bool ShouldWait(RuntimeManualSaveAdmission admission, bool paused, ulong started, ulong now)
+    internal static bool ShouldWait(RuntimeManualSaveAdmission admission, bool paused, ulong started, ulong now, ulong exteriorProgress = 0)
     {
         admission.Validate();
+        // Renew the exterior stall window only after a grid read or an upload finishes.
+        // The owning request retains its absolute 180-second limit across all phases.
+        if (admission.Blocker == "exterior-cell-entry") started = Math.Max(started, exteriorProgress);
         if (now < started) throw new InvalidDataException("Manual save admission clock regressed.");
         if (paused || admission.Kind != RuntimeManualSaveAdmissionKind.Refused) return false;
         return admission.Blocker switch
         {
             "actor-procedure-initialization" or "script-in-progress" or "player-move" => now - started < 15000,
+            "exterior-cell-entry" or "regional-reference-gameplay-binding" or "actor-corpse-continuation" => now - started < 60000,
             "spoken-line-playing" => now - started < 90000,
+            "dialogue-in-progress" => now - started < 180000,
             _ => false
         };
     }
@@ -107,15 +112,16 @@ internal static class RuntimeManualSaveFeedback
         // Only the user's own verified write can display a success notice.
         return receipt.Disposition switch
         {
-            "pending" when receipt.Preparation is null && receipt.WaitingFor == "spoken-line-playing" =>
+            "pending" when receipt.Preparation is null && receipt.WaitingFor is "spoken-line-playing" or "dialogue-in-progress" =>
                 "Saving after dialogue...",
             "pending" when receipt.Preparation is null => "Waiting to save...",
             "pending" => "Saving...",
             "completed" when receipt.CommittedSlot is { } slot && slot.Id == receipt.Slot.ToString("N") && File.Exists(slot.Path) =>
                 "Game saved.",
-            "failed" when receipt.Error is "speech" or "conversation" or "spoken-line-playing" =>
+            "failed" when receipt.Error is "speech" or "conversation" or "spoken-line-playing" or "dialogue-in-progress" =>
                 "Game not saved. Try again after dialogue.",
-            "failed" when receipt.Error is "actor-procedure-initialization" or "player-move" or "script-in-progress" or "unsupported-native-menu" =>
+            "failed" when receipt.Error is "actor-procedure-initialization" or "player-move" or "script-in-progress" or "unsupported-native-menu" or
+                "exterior-cell-entry" or "regional-reference-gameplay-binding" or "actor-corpse-continuation" =>
                 "Game not saved. Try again in a moment.",
             "failed" => "Could not save the game.",
             "cancelled" => "Save cancelled.",

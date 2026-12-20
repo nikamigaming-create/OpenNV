@@ -14,6 +14,9 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
     // Actual rounds live on the stable item instance and travel with it.
     private readonly Dictionary<Guid, FalloutMagazineSnapshot> _virtualMagazines = [];
     private bool _restored;
+    internal float ShotCondition(FalloutFormKey weapon) =>
+        FalloutWeaponCondition.SelectedCondition(inventory.Item(weapon) ??
+            throw new InvalidOperationException("Firing weapon has no inventory instance."));
     private readonly FalloutSoundRandomState _shotRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     private readonly FalloutSoundRandomState _attackRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     internal bool Drawn { get; private set; } = true;

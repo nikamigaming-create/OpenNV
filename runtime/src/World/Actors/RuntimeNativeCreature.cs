@@ -149,6 +149,7 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
             }
             else actor._animation = new(animation, sequence, actor.Skeleton, link => actor.BindAttachment(animation, link, attachments),
                 externalObjectTargets: sourceTargets);
+            actor._animation.RegisterAttachmentTransforms(attachments);
             actor._textKeys = new(actor._animation.TextKeys, sequence.StartTime, sequence.StopTime, sequence.CycleType, sequence.Frequency);
             actor._clock.Bind(idle, animation.Sha256);
             if (sequence.CycleType == 0 && state.PackageMotion?.AnimationLayers is not { OwnsIdleClock: true })

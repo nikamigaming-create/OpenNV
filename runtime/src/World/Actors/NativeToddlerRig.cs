@@ -38,7 +38,10 @@ internal sealed class NativeToddlerRig
                 var name = skin.GetBindName(binding).ToString();
                 var bone = name switch
                 {
-                    "Hip" => "Pelvis", "Waist" => "Spine", "Chest" => "Spine2", "Collar" => "Neck",
+                    "Hip" => "Pelvis",
+                    "Waist" => "Spine",
+                    "Chest" => "Spine2",
+                    "Collar" => "Neck",
                     "ThighL" or "ThighR" => name[^1] + " Thigh",
                     "KneeL" or "KneeR" => name[^1] + " Calf",
                     "FootL" or "FootR" => name[^1] + " Foot",
@@ -57,7 +60,10 @@ internal sealed class NativeToddlerRig
             _left = Limb("L", -1); _right = Limb("R", 1);
             Garment = new MeshInstance3D
             {
-                Name = "PlaySuit", Mesh = pattern.Mesh, Skeleton = "..", Skin = fitted,
+                Name = "PlaySuit",
+                Mesh = pattern.Mesh,
+                Skeleton = "..",
+                Skin = fitted,
                 CustomAabb = new(new(-1.1f, -.2f, -1), new(2.2f, 2.3f, 2))
             };
             FinishCloth(Garment);

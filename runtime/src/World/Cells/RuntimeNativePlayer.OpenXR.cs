@@ -31,9 +31,46 @@ internal partial class RuntimeNativePlayer
         pointerTarget = _xrPointer?.TargetName,
         bodyAlignment = new { pending = _xrBodyAlignmentPending, rebases = _xrBodyAlignmentRebases }
     };
+    internal bool CanChangeTrackedView => _movementEnabled && !_modalInput && !FurnitureActive &&
+        _sourceCamera is null && !VatsMenuActive && !VatsExecuting && !FatigueOwnsPose &&
+        !_weaponTriggerHeld && !_reloadPressed && _weaponAction is null && _pendingShotCount == 0 &&
+        IsDefeated?.Invoke() != true;
+
+    internal void ChangeTrackedView(bool active)
+    {
+        HexPresentation = active;
+        _hexSuspended = false;
+        _hexTarget = null;
+        _hexClick = _hexFire = _hexFace = _hexPointer = null;
+        HexBoard?.Cancel();
+        ResetHexFocus();
+        if (!active)
+        {
+            HexBoard?.Hide();
+            ClearHexCutaway();
+        }
+        ReleaseXrContacts();
+        _xrBodyAlignmentPending = !active;
+        // Rebind only the rendered skeletons. Save, inventory, weapon state,
+        // controller, collision body and running scripts stay with this player.
+        _presentationEquipment = null;
+    }
+
     internal void PublishXrHands(double delta)
     {
         if (_xr is null || _firstPerson is null) return;
+        var right = _xr.RightGrip; var left = _xr.LeftGrip;
+        if (_xr.BoardActive)
+        {
+            // The avatar stays on the floor. Only the observer's hands and
+            // wrist interface are in the tracked reference space.
+            _firstPerson.SetXrInteraction(true);
+            _firstPerson.PoseTrackedArms(delta, _xr.Camera.GlobalTransform, left.GlobalTransform, right.GlobalTransform,
+                left.GetHasTrackingData(), right.GetHasTrackingData(), left.GetFloat(NativeXrActions.PipBoy), right.GetFloat(NativeXrActions.Activate),
+                left.GetFloat(NativeXrActions.FingerTrigger), right.GetFloat(NativeXrActions.Fire), left.IsButtonPressed(NativeXrActions.ThumbTouch),
+                right.IsButtonPressed(NativeXrActions.ThumbTouch), weaponHeld: false);
+            return;
+        }
         if (_xrBodyAlignmentPending)
         {
             var head = _xr.Camera.GlobalTransform;
@@ -46,7 +83,6 @@ internal partial class RuntimeNativePlayer
             _xrBodyAlignmentRebases++;
             GD.Print($"OPENNV_XR_BODY_ALIGNMENT_REBASED count={_xrBodyAlignmentRebases} reason=player-transform");
         }
-        var right = _xr.RightGrip; var left = _xr.LeftGrip;
         var pointing = _xr.WorldPointer || _xr.PointAtPipBoy is not null || _modalInput;
         _firstPerson.SetXrInteraction(pointing);
         var weaponHeld = _weaponHandling!.Drawn && _firstPerson.Weapon is not null && !pointing;
@@ -171,6 +207,7 @@ internal partial class RuntimeNativePlayer
         // update as the wrist device. Keep the physics-frame world pointer from
         // overwriting that controller ray while the wrist menu owns input.
         if (_xr.PointAtPipBoy is not null) return;
+        if (_xr.BoardActive) { _xrPointer!.Visible = false; return; }
         var collider = _xr.WorldPointer ? AimedObject() : null;
         var target = collider is null ? null : ResolveXrTarget?.Invoke(collider);
         if (target?.RemotePickup != true && _xr.RightAim.GlobalPosition.DistanceTo(_aimHit) > _configuration.Player.ActivationDistanceMeters)

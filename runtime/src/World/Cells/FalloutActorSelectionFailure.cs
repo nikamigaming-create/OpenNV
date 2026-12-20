@@ -23,9 +23,9 @@ internal sealed record FalloutActorSelectionFailure(FalloutFormKey Candidate, st
     internal void Validate(FalloutPluginStack records, FalloutReferenceInstance actor)
     {
         Validate();
-        if (records.GetEffective(actor.Base).Signature != "NPC_" || actor.PackageAssignment is not null ||
+        if (records.GetEffective(actor.Base).Signature != "NPC_" || actor.CurrentAssignment is not null ||
             actor.PackageBindingFailure is not null || actor.FurnitureContinuation is not null)
-            throw new InvalidDataException("Failed selection has an active or conflicting procedure owner.");
+            throw new InvalidDataException($"Failed selection {Candidate} on {actor.Reference} has an active or conflicting procedure owner.");
         var package = records.GetEffective(Candidate);
         if (package.Signature != "PACK" || FalloutActorFurnitureContinuation.RecordHash(package) != Sha256 ||
             Condition >= FalloutCondition.Read(package).Count)

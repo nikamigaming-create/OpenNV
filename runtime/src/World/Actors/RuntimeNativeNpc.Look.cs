@@ -150,12 +150,8 @@ internal partial class RuntimeNativeNpc
         if ((_headReferenceState ?? _aiReferenceState) is { } state) state.HeadTrackingRequired = true;
     }
 
-    private object? _speechActionLookOwner;
-
-    internal void RequireSpeechActionLook(object owner, FalloutFormKey target)
+    internal void RequireSpeechActionLook(FalloutFormKey target)
     {
-        if (_speechActionLookOwner is not null && !ReferenceEquals(_speechActionLookOwner, owner))
-            throw new NotSupportedException("Competing speech action head targets require their shared-slot arbitration owner.");
         if (_headTargets is null || _headTargetPoint is null || _headError is not null)
             throw new NotSupportedException(_headError ?? "Speech action look has no head-tracking process owner.");
         if (_headTargetPoint(target) is null)
@@ -164,19 +160,13 @@ internal partial class RuntimeNativeNpc
 
     internal void BeginSpeechActionLook(object owner, FalloutFormKey target)
     {
-        RequireSpeechActionLook(owner, target);
-        _speechActionLookOwner = owner;
-        _headTargets!.BeginActionLook(target);
+        RequireSpeechActionLook(target);
+        _headTargets!.BeginSpeechLook(owner, target);
         if ((_headReferenceState ?? _aiReferenceState) is { } state) state.HeadTrackingRequired = true;
     }
 
     internal void EndSpeechActionLook(object owner, bool reciprocalSelf = false)
-    {
-        if (!ReferenceEquals(_speechActionLookOwner, owner)) return;
-        _headTargets!.StopActionLook();
-        if (reciprocalSelf) _headTargets.StopActionLook();
-        _speechActionLookOwner = null;
-    }
+        => _headTargets?.EndSpeechLook(owner, reciprocalSelf);
 
     internal void RestoreAuthoredHeadPose() => _headPose?.RestoreAuthoredPose();
 

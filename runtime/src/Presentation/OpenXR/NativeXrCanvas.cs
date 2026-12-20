@@ -10,6 +10,10 @@ internal sealed partial class NativeXrCanvas : Node3D
     private readonly MeshInstance3D _panel;
     private readonly ColorRect _cursor;
     private readonly HashSet<CanvasLayer> _layers = [];
+    // CustomViewport redirects drawing, but Godot still owns input and
+    // focus on the viewport that admitted the controls.
+    internal bool PreserveCanvasParents { get; set; }
+    private Viewport InputOwner => PreserveCanvasParents ? GetViewport() : _view;
     private bool _modal, _pressed;
     private int _scrollDirection;
     private double _scrollDelay;
@@ -18,7 +22,7 @@ internal sealed partial class NativeXrCanvas : Node3D
     internal bool PointerInside => _panel.Visible && _pointer.X >= 0 && _pointer.Y >= 0;
     // The nonmodal surface surrounds a mostly transparent viewport. Only an
     // actual HUD control consumes a click there. Modal menus own all input.
-    internal bool BlocksWorldPointer => _modal || PointerInside && _view.GuiGetHoveredControl() is not null;
+    internal bool BlocksWorldPointer => _modal || PointerInside && InputOwner.GuiGetHoveredControl() is not null;
     private float Width => 1.8f * _scale;
     private float Height => Width * 900 / 1400;
     private float _scale = 1;
@@ -140,7 +144,7 @@ internal sealed partial class NativeXrCanvas : Node3D
                 ButtonIndex = MouseButton.Left,
                 Pressed = false
             };
-            _view.PushInput(release, true); _pressed = false;
+            InputOwner.PushInput(release, true); _pressed = false;
         }
         _modal = modal;
         _panel.Visible = visible;
@@ -169,11 +173,11 @@ internal sealed partial class NativeXrCanvas : Node3D
             Relative = point - _pointer,
             ButtonMask = _pressed ? MouseButtonMask.Left : 0
         };
-        _view.PushInput(motion, true); _pointer = point;
+        InputOwner.PushInput(motion, true); _pointer = point;
         _cursor.Visible = point.X >= 0; _cursor.Position = point - _cursor.Size / 2;
         if (_pressed == pressed) return;
         using var button = new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed };
-        _view.PushInput(button, true); _pressed = pressed;
+        InputOwner.PushInput(button, true); _pressed = pressed;
     }
 
     internal void Scroll(float axis, double delta)
@@ -186,7 +190,7 @@ internal sealed partial class NativeXrCanvas : Node3D
         var wheel = direction > 0 ? MouseButton.WheelUp : MouseButton.WheelDown;
         using var press = new InputEventMouseButton { Position = _pointer, GlobalPosition = _pointer, ButtonIndex = wheel, Pressed = true };
         using var release = new InputEventMouseButton { Position = _pointer, GlobalPosition = _pointer, ButtonIndex = wheel, Pressed = false };
-        _view.PushInput(press, true); _view.PushInput(release, true);
+        InputOwner.PushInput(press, true); InputOwner.PushInput(release, true);
         _scrollDelay = .18; ++_scrollEvents;
     }
 
@@ -194,6 +198,6 @@ internal sealed partial class NativeXrCanvas : Node3D
     {
         using var press = new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true };
         using var release = new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape };
-        _view.PushInput(press, true); _view.PushInput(release, true);
+        InputOwner.PushInput(press, true); InputOwner.PushInput(release, true);
     }
 }

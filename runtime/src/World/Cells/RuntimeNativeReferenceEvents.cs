@@ -302,8 +302,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         if (type == "FURN")
         {
             if (Player is null || binding.Node is null) throw new NotSupportedException("Furniture activation has no resident player/presentation.");
-            if (_bindings.Values.Any(value => value.Node is RuntimeNativeNpc npc && npc.CurrentFurniture == reference))
-                return;
+            // A bench can have other enabled markers even while an NPC is seated.
             Player.ActivateFurniture(_records, _quests, binding.Reference, binding.Node.GlobalTransform, binding.Instance.Cell, _world);
             return;
         }

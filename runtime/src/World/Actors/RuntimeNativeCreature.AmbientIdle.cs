@@ -63,7 +63,7 @@ internal sealed partial class RuntimeNativeCreature
         if (_scriptIdleSequenceState == 5)
         {
             var factors = _scriptIdleTransition!.Factors;
-            snapshots.Add(new(_scriptIdleAnimation!, _scriptIdleSnapshot!, [], _scriptIdleSnapshotScalars!,
+            snapshots.Add(new(_scriptIdleAnimation!, _scriptIdleSnapshot!, _scriptIdleSnapshotTargets!, _scriptIdleSnapshotScalars!,
                 factors.SnapshotWeight, factors.IncomingWeight));
         }
     }

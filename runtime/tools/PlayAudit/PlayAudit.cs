@@ -30,10 +30,11 @@ public sealed partial class PlayAudit : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         _launch = Time.GetTicksMsec();
+        BeginJournal();
         BeginRoute();
         _resume = OS.GetEnvironment("OPENNV_PLAY_CONTINUE") == "1";
         _recordFrom = int.TryParse(OS.GetEnvironment("OPENNV_PLAY_FROM"), out var from) && from is >= 0 and <= 240 ? from : 0;
-        _limit = int.TryParse(OS.GetEnvironment("OPENNV_PLAY_SECONDS"), out int seconds) && seconds is > 0 and <= 180 ? seconds : 35;
+        _limit = int.TryParse(OS.GetEnvironment("OPENNV_PLAY_SECONDS"), out int seconds) && seconds > 0 && seconds <= (_journal is null ? 180 : 900) ? seconds : 35;
         _limit += _recordFrom;
         GetTree().NodeAdded += Added;
         AddChild(new RuntimeCoordinator { Name = "RuntimeCoordinator", ProcessMode = ProcessModeEnum.Pausable });
@@ -126,6 +127,7 @@ public sealed partial class PlayAudit : Node
                 KeyPress(key);
             }
             ObserveSubjects(now, elapsed);
+            ReadJournal(now, elapsed);
             FollowRoute(now, elapsed);
             if (now >= _next)
             {
@@ -146,14 +148,24 @@ public sealed partial class PlayAudit : Node
                 _clip = null;
                 GD.Print($"OPENNV_PLAY_END time={elapsed:F2} stage={_opening.Stage} hex={_player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name} input={_player.HexViewActive} " +
                     $"position={_player.GlobalPosition} fault={_opening.ExecutionFault}");
-                GetTree().Quit();
+                // Use the same shutdown boundary as a window close. A raw
+                // tree quit would destroy audio nodes before their actors
+                // can retain animation and source playback continuations.
+                GetNode<RuntimeCoordinator>("RuntimeCoordinator").QuitNativeSession();
             }
         }
         catch (Exception e)
         {
             _done = true;
             GD.PushError("OPENNV_PLAY_FAILED " + e);
-            GetTree().Quit(1);
+            try { _clip?.Dispose(); }
+            finally
+            {
+                _clip = null;
+                if (_started != 0 && GetNodeOrNull<RuntimeCoordinator>("RuntimeCoordinator") is { } runtime)
+                    runtime.QuitNativeSession(1);
+                else GetTree().Quit(1);
+            }
         }
     }
 

@@ -45,13 +45,21 @@ internal sealed partial class FalloutDialogueTopic
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack,
         IReadOnlyDictionary<FalloutFormKey, (byte Type, byte Flags, float Priority)>> TopicHeaders = new();
     internal FalloutPluginRecord Topic { get; }
-    internal IReadOnlyList<FalloutDialogueInfo> Infos { get; }
+    private readonly IReadOnlyList<FalloutDialogueInfo> _ordered;
+    private readonly IReadOnlyList<(FalloutDialogueInfo Info, FalloutFormKey Missing)> _unplaced;
+    internal IReadOnlyList<FalloutDialogueInfo> Infos => _unplaced.Count == 0
+        ? _ordered : throw MissingOrder(_unplaced[0]);
 
-    private FalloutDialogueTopic(FalloutPluginRecord topic, IReadOnlyList<FalloutDialogueInfo> infos)
+    private FalloutDialogueTopic(FalloutPluginRecord topic, IReadOnlyList<FalloutDialogueInfo> ordered,
+        IReadOnlyList<(FalloutDialogueInfo, FalloutFormKey)> unplaced)
     {
         Topic = topic;
-        Infos = infos;
+        _ordered = ordered;
+        _unplaced = unplaced;
     }
+
+    private static NotSupportedException MissingOrder((FalloutDialogueInfo Info, FalloutFormKey Missing) entry) =>
+        new($"INFO {entry.Info.Record.FormKey} PNAM precedes an unavailable INFO {entry.Missing}.");
 
     // DIAL top-level flags expose the default topic list after an unlinked
     // response. INFO/quest conditions are evaluated anew for this speaker and
@@ -94,6 +102,13 @@ internal sealed partial class FalloutDialogueTopic
 
     internal static FalloutDialogueTopic Read(FalloutPluginStack stack, FalloutFormKey form)
     {
+        var topic = ForSelection(stack, form);
+        _ = topic.Infos; // Unscoped enumeration requires a proven order for every winning response.
+        return topic;
+    }
+
+    internal static FalloutDialogueTopic ForSelection(FalloutPluginStack stack, FalloutFormKey form)
+    {
         var topic = stack.GetEffective(form);
         if (topic.Signature != "DIAL") throw new InvalidDataException("Dialogue topic is not DIAL.");
         var index = InfoIndexes.GetValue(stack, records => records.Plugins.SelectMany(context => context.Plugin.Records)
@@ -101,28 +116,32 @@ internal sealed partial class FalloutDialogueTopic
             .GroupBy(record => record.Plugin.AdjustFormId(record.Groups.Single(group => group.Type == 7).LabelAsUInt32))
             .ToDictionary(group => group.Key, group => (IReadOnlyList<FalloutPluginRecord>)group.ToArray()));
         var order = new List<FalloutFormKey>();
+        var unplaced = new Dictionary<FalloutFormKey, FalloutFormKey>();
         foreach (var record in index.GetValueOrDefault(form) ?? [])
         {
             var previous = record.ReadSubrecords().Where(field => field.Signature == "PNAM").ToArray();
             if (previous.Length > 1 || (previous.Length == 1 && previous[0].Data.Length != 4))
                 throw new InvalidDataException($"INFO {record.FormKey} has invalid PNAM.");
-            if (record.IsDeleted) { order.Remove(record.FormKey); continue; }
+            if (record.IsDeleted) { order.Remove(record.FormKey); unplaced.Remove(record.FormKey); continue; }
             if (previous.Length == 0)
             {
-                if (!order.Contains(record.FormKey)) order.Add(record.FormKey);
+                if (!order.Contains(record.FormKey) && !unplaced.ContainsKey(record.FormKey)) order.Add(record.FormKey);
                 continue;
             }
             order.Remove(record.FormKey);
+            unplaced.Remove(record.FormKey);
             var raw = BinaryPrimitives.ReadUInt32LittleEndian(previous[0].Data.Span);
-            var insertion = raw == 0 ? 0 : order.IndexOf(record.Plugin.AdjustFormId(raw)) + 1;
-            if (raw != 0 && insertion == 0)
-                throw new NotSupportedException($"INFO {record.FormKey} PNAM precedes an unavailable INFO.");
-            order.Insert(insertion, record.FormKey);
+            if (raw == 0) { order.Insert(0, record.FormKey); continue; }
+            var predecessor = record.Plugin.AdjustFormId(raw);
+            var indexOfPrevious = order.IndexOf(predecessor);
+            if (indexOfPrevious >= 0) order.Insert(indexOfPrevious + 1, record.FormKey);
+            else unplaced[record.FormKey] = unplaced.GetValueOrDefault(predecessor, predecessor);
         }
         var infos = order.Where(key => stack.TryGetEffective(key, out _)).Select(key => Decode(stack.GetEffective(key))).ToArray();
         // Authored topic lists can contain empty placeholders. They remain
         // real DIAL records but contribute no eligible response or choice.
-        return new FalloutDialogueTopic(topic, infos);
+        return new FalloutDialogueTopic(topic, infos, unplaced.Where(entry => stack.TryGetEffective(entry.Key, out _))
+            .Select(entry => (Decode(stack.GetEffective(entry.Key)), entry.Value)).ToArray());
     }
 
     internal FalloutDialogueInfo? Select(FalloutFormKey speakerBase, IReadOnlySet<FalloutFormKey> said,
@@ -134,7 +153,12 @@ internal sealed partial class FalloutDialogueTopic
         // A line excluded by its source speaker/SayOnce gate cannot own a
         // quest-priority query in this request. Retain uncertain OR/random and
         // unbound speaker restrictions, so their reached owners still fail.
-        IEnumerable<FalloutDialogueInfo> candidates = Infos.Where(info =>
+        // A dangling PNAM has no invented placement. Reject before priority,
+        // randomness or results if the source speaker gates admit that line
+        // or any descendant whose order still depends on it.
+        foreach (var entry in _unplaced)
+            if (EligibleSpeaker(entry.Info, speakerBase, said, context, radio)) throw MissingOrder(entry);
+        IEnumerable<FalloutDialogueInfo> candidates = _ordered.Where(info =>
             EligibleSpeaker(info, speakerBase, said, context, radio));
         if (questPriority is not null) candidates = candidates.OrderByDescending(info => questPriority(info.Quest));
         List<FalloutDialogueInfo>? pool = null;

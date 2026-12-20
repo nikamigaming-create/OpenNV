@@ -14,8 +14,10 @@ public partial class NativePlayerBodyAudit
             {
                 Environment = new Godot.Environment
                 {
-                    BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.24f, .27f, .29f),
-                    AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White,
+                    BackgroundMode = Godot.Environment.BGMode.Color,
+                    BackgroundColor = new Color(.24f, .27f, .29f),
+                    AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                    AmbientLightColor = Colors.White,
                     AmbientLightEnergy = .47f
                 }
             });

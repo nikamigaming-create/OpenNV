@@ -113,6 +113,33 @@ internal static class NoActivationSoundContracts
         var outOfBounds = code.ToArray(); BinaryPrimitives.WriteInt32LittleEndian(outOfBounds.AsSpan(4), int.MaxValue); Reject(() => Read(outOfBounds));
         var duplicate = code.ToArray(); code.AsSpan(64, 40).CopyTo(duplicate.AsSpan(160));
         BinaryPrimitives.WriteInt32LittleEndian(duplicate.AsSpan(184), 112 - (160 + 28)); Reject(() => Read(duplicate));
+
+        var compact = new byte[144];
+        new byte[] { 0xc7, 0x05 }.CopyTo(compact, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(compact.AsSpan(2), slot);
+        new byte[] { 0xb0, 1, 0xc3 }.CopyTo(compact, 10);
+        var lazy = compact.AsSpan(32, 31);
+        lazy[0] = 0xa1;
+        BinaryPrimitives.WriteUInt32LittleEndian(lazy[1..], slot);
+        new byte[] { 0x85, 0xc0, 0x75, 0x15, 0x8b, 0x0d }.CopyTo(lazy[5..]);
+        BinaryPrimitives.WriteUInt32LittleEndian(lazy[11..], handler);
+        lazy[15] = 0x68;
+        BinaryPrimitives.WriteUInt32LittleEndian(lazy[16..], name);
+        lazy[20] = 0xe8;
+        BinaryPrimitives.WriteInt32LittleEndian(lazy[21..], 128 - (32 + 25));
+        lazy[25] = 0xa3;
+        BinaryPrimitives.WriteUInt32LittleEndian(lazy[26..], slot);
+        lazy[30] = 0xc3;
+        new byte[] { 0x55, 0x8b, 0xec }.CopyTo(compact, 128);
+        Require(Read(compact) == "SourceDeclaredDefault", "Direct clear lost its lazy editor-ID association.");
+        foreach (var index in new[] { 2, 6, 11, 12, 33, 40, 43, 48, 58, 62, 128 })
+        {
+            var malformed = compact.ToArray();
+            malformed[index] ^= 1;
+            Reject(() => Read(malformed));
+        }
+        Reject(() => Read(compact[..12]));
+        Reject(() => Read(compact[..62]));
     }
     private static FalloutFormKey Key(uint id) => new("Feedback.esm", id);
     private static byte[] Sound(uint id, string name, string path)

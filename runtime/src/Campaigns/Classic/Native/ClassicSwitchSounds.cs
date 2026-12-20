@@ -32,7 +32,9 @@ internal sealed class ClassicSwitchSounds
                     _cues.Add((size, down), new AudioStreamWav
                     {
                         Format = AudioStreamWav.FormatEnum.Format16Bits,
-                        MixRate = info.SampleRate, Stereo = false, Data = pcm,
+                        MixRate = info.SampleRate,
+                        Stereo = false,
+                        Data = pcm,
                     });
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
@@ -48,7 +50,10 @@ internal sealed class ClassicSwitchSounds
         if (!owner.IsInsideTree() || !_cues.TryGetValue((size, down), out var clip)) return;
         var voice = new AudioStreamPlayer
         {
-            Name = "SwitchCue", ProcessMode = Node.ProcessModeEnum.Always, Stream = clip, VolumeDb = -9f,
+            Name = "SwitchCue",
+            ProcessMode = Node.ProcessModeEnum.Always,
+            Stream = clip,
+            VolumeDb = -9f,
         };
         owner.AddChild(voice);
         voice.Finished += voice.QueueFree;

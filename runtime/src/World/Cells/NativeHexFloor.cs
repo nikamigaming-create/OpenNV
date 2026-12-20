@@ -63,6 +63,23 @@ internal sealed class NativeHexFloor(float spacing = 1f)
         return best;
     }
 
+    // Flat individual treads can still be part of a flight. Estimate its
+    // horizontal downhill axis from nearby heights in the same step band.
+    // A wall on a level floor has no such gradient.
+    internal Vector3 Downhill(Tile tile, float climb)
+    {
+        if (tile.Normal.Y is > 0 and < .97f)
+            return new Vector3(tile.Normal.X, 0, tile.Normal.Z).Normalized();
+        var downhill = Vector3.Zero;
+        foreach (var side in Sides)
+        {
+            if (At(tile.Address + side, tile.Center.Y, climb) is not { } other) continue;
+            var change = tile.Center.Y - other.Center.Y;
+            if (Math.Abs(change) > .06f) downhill += Center(side) * change;
+        }
+        return downhill.LengthSquared() < .01f ? Vector3.Zero : downhill.Normalized();
+    }
+
     internal Tile? Near(Vector3 position, float reach)
     {
         var address = AddressFor(position);
@@ -100,6 +117,38 @@ internal sealed class NativeHexFloor(float spacing = 1f)
             for (int r = Mathf.CeilToInt((focus.Z - radius) / Spacing - q * .5f); r <= end; r++)
                 if (_columns.TryGetValue(new(q, r), out var column))
                     foreach (var tile in column) yield return tile;
+        }
+    }
+
+    // Expand the focus layer in both directions along connected stairs and ramps.
+    // Do not show a second deck through an occupied column.
+    internal void SelectSurface(Vector3 focus, float radius, float climb,
+        Dictionary<Vector2I, Tile> columns, List<Tile> surface, float ceiling = float.MaxValue)
+    {
+        columns.Clear();
+        surface.Clear();
+        const float band = 1.65f;
+        foreach (var tile in Around(focus, radius))
+        {
+            var gap = Math.Abs(tile.Center.Y - focus.Y);
+            if (tile.Center.Y <= ceiling && gap < band && (!columns.TryGetValue(tile.Address, out var prior) ||
+                Math.Abs(prior.Center.Y - focus.Y) > gap)) columns[tile.Address] = tile;
+        }
+        surface.AddRange(columns.Values);
+        for (var i = 0; i < surface.Count; ++i)
+        {
+            var here = surface[i];
+            if (Math.Abs(here.Center.Y - focus.Y) + climb < band) continue;
+            foreach (var side in Sides)
+            {
+                var address = here.Address + side;
+                if (columns.ContainsKey(address)) continue;
+                var next = At(address, here.Center.Y, climb);
+                if (next is null || next.Center.Y > ceiling || Math.Abs(next.Center.Y - focus.Y) < band ||
+                    Math.Abs(next.Center.X - focus.X) >= radius || Math.Abs(next.Center.Z - focus.Z) >= radius) continue;
+                columns.Add(address, next);
+                surface.Add(next);
+            }
         }
     }
 

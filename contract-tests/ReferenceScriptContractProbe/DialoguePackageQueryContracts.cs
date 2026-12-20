@@ -51,6 +51,29 @@ internal static class DialoguePackageQueryContracts
                     FalloutGameModeProgram.Read($"begin GameMode\nif {expression}\nActivate\nendif\nend"), 0);
                 Check(effects == (expected ? 1 : 0), "Script current-package query lost its subject or live assignment.");
             }
+            var scriptedObserver = scriptWorld.Get(speaker);
+            scriptedObserver.Engagement = new(player);
+            ScriptQuery("BoundCreature.IsCombatTarget player == 1", true);
+            ScriptQuery("IsCombatTarget BoundCreature", false);
+            ScriptQuery("GetCombatTarget == player", true);
+            scriptedObserver.Engagement = null;
+            ScriptQuery("BoundCreature.IsCombatTarget player", false);
+            ScriptQuery("GetCombatTarget == player", false);
+            scriptedObserver.QueryNativeCondition = value => value.Function == 45 &&
+                value.FormArgument1 == player ? 1 : 0;
+            ScriptQuery("GetDetected player > 0", true);
+            ScriptQuery("BoundCreature.GetDetected BoundCreature == 1", false);
+            var visibility = new FalloutConditionRuntime(declarations, new(declarations), scriptWorld);
+            var detect = condition with { Function = 45, Argument1 = 0, Owner = declarations.GetEffective(new("PackageQuery.esp", 0x801)) };
+            Check(visibility.Evaluate(detect, new(speaker)) == 0 &&
+                visibility.Evaluate(detect with { Argument1 = 0x01000014 }, new(speaker)) == 1,
+                "Explicit actor detection did not override the package target.");
+            scriptedObserver.QueryNativeCondition = value => value.FormArgument1 == listener ? 1 : 0;
+            Check(visibility.Evaluate(detect, new(speaker)) == 1, "A PACK target did not use the declaring master's actor.");
+            scriptedObserver.QueryNativeCondition = null;
+            Reject(() => visibility.Evaluate(detect, new(speaker)));
+            Reject(() => visibility.Evaluate(detect with { Owner = source }, new(speaker)));
+            Console.WriteLine("OPENNV_COMBAT_TARGET_QUERY_PASS typed=true live=true implicitPackage=true noObserverRefused=true");
             ScriptQuery("GetIsCurrentPackage FirstActorPackage", true);
             ScriptQuery("BoundCreature.GetIsCurrentPackage OtherActorPackage", false);
             ScriptQuery("( GetSelf ).GetIsCurrentPackage FirstActorPackage", true);

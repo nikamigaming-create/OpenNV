@@ -17,6 +17,8 @@ internal sealed class ClassicPlayerAnimation
     internal bool Acting => _action is not null;
     internal int FrameIndex { get; private set; }
     internal int Rotation { get; private set; }
+    private long _walkCycles;
+    internal double? WalkPhase => _moving ? _walkCycles + Phase : null;
     internal bool Moving => _moving;
     internal Fallout1NativeFrmFrame Frame => _actionFrame ?? (_moving ? _walk : _idle)[Rotation][FrameIndex];
     internal double Phase => (FrameIndex + _seconds * Frame.StoredFps) / Frame.FramesPerDirection;
@@ -68,7 +70,7 @@ internal sealed class ClassicPlayerAnimation
             return;
         }
         if (_action is not null) { _action = null; _actionFrame = null; FrameIndex = 0; _seconds = 0; }
-        if (_moving != player.Moving) { _moving = player.Moving; FrameIndex = 0; _seconds = 0; }
+        if (_moving != player.Moving) { _moving = player.Moving; _walkCycles = 0; FrameIndex = 0; _seconds = 0; }
         Rotation = player.Rotation; _seconds += seconds;
         while (_seconds >= 1.0 / Frame.StoredFps)
         {
@@ -83,8 +85,12 @@ internal sealed class ClassicPlayerAnimation
                 player.Advance(Math.Abs((int)Frame.FrameX) / pixelsPerHex);
                 Rotation = player.Rotation;
             }
-            if (_moving != player.Moving) { _moving = player.Moving; FrameIndex = 0; _seconds = 0; }
-            else FrameIndex = (FrameIndex + 1) % Frame.FramesPerDirection;
+            if (_moving != player.Moving) { _moving = player.Moving; _walkCycles = 0; FrameIndex = 0; _seconds = 0; }
+            else
+            {
+                FrameIndex = (FrameIndex + 1) % Frame.FramesPerDirection;
+                if (_moving && FrameIndex == 0) _walkCycles++;
+            }
         }
     }
 }

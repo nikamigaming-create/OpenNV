@@ -23,9 +23,11 @@ public partial class RuntimeCoordinator
         if (_nativeReferences is { } world && world.PlacementRevision != _nativePlacementRevision &&
             _nativeCurrentCellRoot is { } root && _nativeActiveCell is { } scene && !_nativeDoorLoading)
         {
+            var committing = world.PlacementRevision;
             var moved = world.MovedSince(_nativePlacementRevision);
             var cells = scene.Cell.Worldspace is null ? [] : NativeExteriorCells(root).ToArray();
-            var updated = world.ComposeResidency(scene, _configuration.World.GameUnitsToMeters, cells.Length == 0 ? null : cells);
+            var updated = world.ComposeResidency(scene, _configuration.World.GameUnitsToMeters,
+                cells.Length == 0 ? null : cells, _nativePlacementRevision);
             world.ReplaceResidentCell(updated);
             _nativeActiveCell = updated;
             DiscoverNativeCellReferences(updated);
@@ -39,7 +41,10 @@ public partial class RuntimeCoordinator
                     world.IsEnabled(instance.Reference) && (node = _nativeReferencePresentation.Resolve(instance.Reference)) is not null)
                 {
                     var pendingSandboxPlacement = instance.SandboxAdmissionFailure is { SourcePlacement: not null } pending ? pending : null;
+                    var previous = node.Position;
                     node.Transform = ReferenceTransform(reference);
+                    GD.Print($"OPENNV_NATIVE_PLACEMENT reference={instance.Reference} revision={instance.PlacementRevision} " +
+                        $"previous={previous} applied={node.Position} package={instance.PackageMotion?.Package}");
                     if (pendingSandboxPlacement is not null && node is RuntimeNativeNpc npc)
                         npc.AcknowledgeSandboxPlacement(pendingSandboxPlacement);
                     if (node is CharacterBody3D body) body.Velocity = Vector3.Zero;
@@ -47,7 +52,7 @@ public partial class RuntimeCoordinator
             }
             ObserveNativeResidentReferences(updated);
             foreach (var actor in _nativeReferencePresentation.Actors) actor.UpdateResidentScene(updated);
-            _nativePlacementRevision = world.PlacementRevision;
+            _nativePlacementRevision = committing;
         }
         if (_nativeReferenceEvents?.IsProcessing() != true || GetTree().Paused) return;
         _nativeReferences?.AdvanceDetection(checked((float)delta));

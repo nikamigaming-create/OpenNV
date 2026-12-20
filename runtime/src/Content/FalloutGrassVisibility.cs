@@ -10,6 +10,12 @@ internal static class FalloutGrassVisibility
 
     internal static int CameraCell(float coordinate) => checked((int)coordinate) / 4096 - (coordinate < 0 ? 1 : 0);
 
+    // Grass positions and packed normals can sample the neighbouring LAND.
+    // The camera can cross a CELL edge while the next terrain ring is still
+    // staging. Only populate from the interior of the committed source grid.
+    internal static bool HasSampleMargin((int X, int Y) cell, (int X, int Y) center, int radius) =>
+        Math.Abs((long)cell.X - center.X) < radius && Math.Abs((long)cell.Y - center.Y) < radius;
+
     internal static float DirectionThreshold(View view)
     {
         var right = MathF.Tan(view.ReferenceFov * MathF.PI / 360) * .75f * view.Aspect;
@@ -25,7 +31,7 @@ internal static class FalloutGrassVisibility
         return MathF.Sqrt(dx * dx + dy * dy) < range;
     }
 
-    internal static bool QuadrantAdmitted(FalloutLandscapeTransport land, byte quadrant, View view, float range)
+    internal static (Vector3 Center, Vector3 Half) QuadrantBounds(FalloutLandscapeTransport land, byte quadrant)
     {
         var x0 = quadrant % 2 * 16;
         var y0 = quadrant / 2 * 16;
@@ -40,6 +46,12 @@ internal static class FalloutGrassVisibility
         var half = new Vector3(1024, 1024, (maximum - minimum) * .5f);
         var center = new Vector3(land.ActiveCoordinates.X * 4096f + x0 * 128 + 1024,
             land.ActiveCoordinates.Y * 4096f + y0 * 128 + 1024, (minimum + maximum) * .5f);
+        return (center, half);
+    }
+
+    internal static bool QuadrantAdmitted(FalloutLandscapeTransport land, byte quadrant, View view, float range)
+    {
+        var (center, half) = QuadrantBounds(land, quadrant);
         var relative = center - view.Eye;
         if (relative.Length() - half.Length() >= range) return false;
         var forward = Vector3.Normalize(new(view.Forward.X, view.Forward.Y, 0));

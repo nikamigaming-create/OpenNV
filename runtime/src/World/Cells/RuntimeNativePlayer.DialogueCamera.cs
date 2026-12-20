@@ -6,6 +6,9 @@ internal partial class RuntimeNativePlayer
 {
     private Func<Vector3>? _dialogueViewTarget;
     private Vector3? _dialogueViewPoint;
+    private float _dialogueTurnRadians;
+    internal Vector3 ConversationLookPoint => HexWorldView && SpeakingBody is { } body &&
+        IsInstanceValid(body) && body.IsInsideTree() && body.HeadTargetPoint is { } head ? head : _camera.GlobalPosition;
     internal object DialogueViewState => new
     {
         active = _dialogueViewTarget is not null,
@@ -13,11 +16,14 @@ internal partial class RuntimeNativePlayer
         projection = HexWorldView ? "overhead-speaker-and-player" : _xr is null ? "flat-speaker-focus;zoom-unbound" : "OpenXR-tracked",
     };
 
-    internal Action AcquireDialogueView(Func<Vector3> target)
+    internal Action AcquireDialogueView(Func<Vector3> target, float turnDegreesPerSecond = 0)
     {
         // A dialogue target never rotates or translates a tracked headset.
         if (_xr is not null) return () => { };
         if (_dialogueViewTarget is not null) throw new InvalidOperationException("Dialogue view already has an owner.");
+        if (!float.IsFinite(turnDegreesPerSecond) || turnDegreesPerSecond < 0)
+            throw new InvalidDataException("Dialogue turn speed is invalid.");
+        _dialogueTurnRadians = Mathf.DegToRad(turnDegreesPerSecond);
         _dialogueViewTarget = target;
         try { PublishDialogueView(); }
         catch { _dialogueViewTarget = null; _dialogueViewPoint = null; throw; }
@@ -73,7 +79,7 @@ internal partial class RuntimeNativePlayer
         return best;
     }
 
-    internal void PublishDialogueView()
+    internal void PublishDialogueView(double delta = 0)
     {
         if (_dialogueViewTarget is null || _xr is not null) return;
         var target = _dialogueViewTarget();
@@ -81,6 +87,21 @@ internal partial class RuntimeNativePlayer
         {
             if (!target.IsFinite()) throw new InvalidDataException("Speaker has no finite position.");
             _dialogueViewPoint = target;
+            // An unsolicited greeting has no preceding activation turn. Keep
+            // the overhead orbit independent from the avatar's body heading.
+            if (delta > 0 && _dialogueTurnRadians > 0 && !FurnitureActive && _sourceCamera is null)
+            {
+                var toward = target - GlobalPosition;
+                if (toward.X * toward.X + toward.Z * toward.Z > .00001f)
+                {
+                    var heading = Mathf.Atan2(-toward.X, -toward.Z);
+                    var limit = _dialogueTurnRadians * (float)delta;
+                    var yaw = Rotation.Y;
+                    var remaining = Mathf.AngleDifference(yaw, heading);
+                    if (Math.Abs(remaining) > .001f)
+                        Rotation = new(0, yaw + Math.Clamp(remaining, -limit, limit), 0);
+                }
+            }
             return;
         }
         var direction = target - _camera.GlobalPosition;

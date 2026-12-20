@@ -21,6 +21,7 @@ internal sealed class ClassicGroundRelief
     }
 
     private readonly List<Surface> _surfaces = [];
+    private readonly List<(Vector3 Origin, ClassicStairs Flight)> _stairs = [];
     private readonly HashSet<int> _covered = [];
     private readonly List<Vector3> _pivots = [];
     internal bool Covered(int id) => _covered.Contains(id);
@@ -62,6 +63,7 @@ internal sealed class ClassicGroundRelief
             flight.Height <= 0 || flight.Steps < 0 || flight.Steps > 0 && flight.Tread <= 0 ||
             flight.Steps * flight.Tread > flight.Front - flight.Back)
             throw new InvalidDataException("Invalid authored ground support.");
+        if (flight.Steps > 0) _stairs.Add((origin, flight));
         var last = flight.Front;
         void Plate(float back, float front, float height) => _surfaces.Add(new Surface(origin.X + flight.Left,
             origin.X + flight.Right, origin.Z + back, origin.Z + front, origin.Y + height));
@@ -81,17 +83,36 @@ internal sealed class ClassicGroundRelief
         return point;
     }
 
-    internal int Pick(Vector3 origin, Vector3 ray)
+    // Draw the board on the plane passing through the front edges of the
+    // treads. Body contact and picking still use the individual plates.
+    internal Vector3 GridFoot(Vector3 point)
     {
-        if (ray.Y >= -.00001f) return -1;
+        var support = Foot(point);
+        foreach (var (origin, flight) in _stairs)
+        {
+            var local = point - origin;
+            if (local.X < flight.Left || local.X > flight.Right || local.Z < flight.Back ||
+                local.Z > flight.Front + flight.Tread) continue;
+            var step = 1 + (flight.Front - local.Z) / flight.Tread;
+            support.Y = Math.Max(support.Y, origin.Y + flight.Height * Math.Clamp(step / flight.Steps, 0, 1));
+        }
+        return support;
+    }
+
+    internal int Pick(Vector3 origin, Vector3 ray) =>
+        Intersection(origin, ray) is { } hit ? Fo1HexMath.NearestTile(hit) : -1;
+
+    internal Vector3? Intersection(Vector3 origin, Vector3 ray)
+    {
+        if (!origin.IsFinite() || !ray.IsFinite() || ray.Y >= -.00001f) return null;
         var distance = -origin.Y / ray.Y;
-        if (distance < 0) return -1;
+        if (distance < 0) return null;
         foreach (var surface in _surfaces)
         {
             var along = (surface.Top - origin.Y) / ray.Y;
             if (along >= 0 && along < distance && surface.Contains(origin + ray * along)) distance = along;
         }
-        return Fo1HexMath.NearestTile(origin + ray * distance);
+        return origin + ray * distance;
     }
 
     internal Vector3 Place(Node3D component, Vector3 position)

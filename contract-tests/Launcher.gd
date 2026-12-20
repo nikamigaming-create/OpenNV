@@ -66,9 +66,9 @@ func exercise():
     if not await click(launcher, "Campaign_" + game):
         return
     await settle()
-    for route in ["first-person", "hex-tactical", "openxr"]:
+    for route in ["first-person", "hex-tactical", "openxr", "openxr-hex"]:
         var button = launcher.find_child("Presentation_" + route, true, false)
-        if not button or not button.is_visible_in_tree() or button.disabled != (route == "openxr"):
+        if not button or not button.is_visible_in_tree() or button.disabled != (route in ["openxr", "openxr-hex"]):
             fail("unexpected availability " + game + " " + route)
             return
     if not await click(launcher, "Presentation_" + mode):

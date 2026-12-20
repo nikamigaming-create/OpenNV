@@ -52,7 +52,8 @@ internal sealed partial class NativeVatsMenu : Control
         _notice = new(Named("template_aiming_text").Elements().Single()); _glow.Add(_notice);
         _tiles.Bind(source, "alpha", 255); _tiles.Bind(source, "visible", 1);
         _tiles.Bind(_queued, "alpha", 255);
-        foreach (var name in new[] { "special_attack_button", "special_attack_2_button" }) _tiles.Bind(Named(name), "visible", 0);
+        if (!records.IsStandaloneFallout3)
+            foreach (var name in new[] { "special_attack_button", "special_attack_2_button" }) _tiles.Bind(Named(name), "visible", 0);
         _shortcuts = new(source, key => Enum.TryParse<Key>(key, true, out var parsed) ? parsed :
             throw new NotSupportedException("VATS source PC key is unowned: " + key), declaration => declaration.TargetName switch
             {

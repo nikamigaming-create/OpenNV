@@ -71,6 +71,27 @@ internal static class IdleCollectionSourceContracts
                 Reject(() => (state with { ActiveAnimation = animation with
                 { Idle = Key(0x202), IdleSha256 = Hash(0x202), Resource = "meshes/fixture/third.kf", Objects = null } })
                     .Validate(records, Key(id), signature));
+                var selecting = state with { ActiveAnimation = null, Cooldowns = [] };
+                var request = new FalloutActorIdleRequestSnapshot(Key(0x200), Hash(0x200), "package-idle", 1, 0,
+                    Selection: selecting, SelectionSignature: signature);
+                var requestJson = JsonSerializer.Serialize(request);
+                var restored = JsonSerializer.Deserialize<FalloutActorIdleRequestSnapshot>(requestJson)!;
+                restored.Validate(records);
+                Require(restored.Selection?.Source == Key(id) && restored.SelectionSignature == signature,
+                    "Idle request lost its selecting record.");
+                Reject(() => (restored with { SelectionSignature = signature == "PACK" ? "IDLM" : "PACK" }).Validate(records));
+                Reject(() => (restored with { Selection = null }).Validate(records));
+                Reject(() => (restored with { SelectionSignature = "IDLE" }).Validate(records));
+                Reject(() => (restored with { Idle = Key(0x201), IdleSha256 = Hash(0x201) }).Validate(records));
+                Reject(() => (restored with { Idle = Key(0x202), IdleSha256 = Hash(0x202) }).Validate(records));
+                if (signature == "PACK")
+                {
+                    var legacy = System.Text.Json.Nodes.JsonNode.Parse(requestJson)!.AsObject();
+                    legacy.Remove("SelectionSignature");
+                    Require(legacy["Selection"]!["Package"] is not null, "The legacy package key changed.");
+                    legacy.Deserialize<FalloutActorIdleRequestSnapshot>()!.Validate(records);
+                }
+                else Reject(() => (restored with { SelectionSignature = null }).Validate(records));
                 var waiting = state with { ActiveAnimation = null, Collection = new(2, 2, 1.25, false) };
                 waiting.Validate(records, Key(id), signature);
                 Require(waiting.Copy().Collection.WaitSeconds == 1.25,

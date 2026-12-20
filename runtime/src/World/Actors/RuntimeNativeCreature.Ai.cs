@@ -1,3 +1,4 @@
+using Procedure = OpenNV.Runtime.Content.Definitions.FalloutAiProcedure;
 using Function = OpenNV.Runtime.Content.Definitions.FalloutConditionFunction;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -221,6 +222,8 @@ internal sealed partial class RuntimeNativeCreature
     private float EvaluateNativeCondition(FalloutConditionQuery condition) => condition.Kind switch
     {
         Function.GetArmorRating => (Combat ?? throw new NotSupportedException("Armor rating has no live equipment owner.")).ScriptArmorRating,
+        Function.GetDetected => (Combat ?? throw new NotSupportedException("Detection has no live observer."))
+            .Detects(condition.FormArgument1) ? 1 : 0,
         Function.IsSwimming => Activity.Swimming ? 1 : 0,
         Function.GetForceHitReaction => Activity.ForceHitReaction ? 1 : 0,
         Function.GetDialogueEmotion => !_dialogueRequested &&
@@ -231,6 +234,8 @@ internal sealed partial class RuntimeNativeCreature
             (_findFoodPackage is not null ? CurrentFindFoodProcedure : (int?)null) ??
             (_creatureEatPackage is not null ? _creatureEatProgress?.Creature?.Arrived == true ? 10 : 0 : (int?)null) ??
             (_sandboxPackage is not null ? Combat?.ScriptSandboxProcedure ?? throw new NotSupportedException("Creature Sandbox has no live phase owner.") :
+                _followPackage is { } follower ? (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow) :
+                _guardPackage is not null ? (int)Procedure.Guard :
                 _travelPackage is not null ? CurrentTravelProcedure :
                 _aiPackage is null ? 0 : throw new NotSupportedException("Creature current AI procedure requires its admitted package-phase owner.")),
         Function.IsMoving => Combat?.PackageMoving == true ? 1 : 0,

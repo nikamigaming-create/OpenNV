@@ -28,8 +28,8 @@ internal partial class RuntimeNativeSpeech
         var listener = target == _stack.RuntimeFormKey(0x14) ? null : ResolveSpeaker(target) as RuntimeNativeNpc;
         var request = new SpeechActionLook(speaker, listener);
         // Validate both actual process bindings before either target is changed.
-        speaker?.RequireSpeechActionLook(request, target);
-        listener?.RequireSpeechActionLook(request, voice.Reference);
+        speaker?.RequireSpeechActionLook(target);
+        listener?.RequireSpeechActionLook(voice.Reference);
         voice.ActionLook = request;
         speaker?.BeginSpeechActionLook(request, target);
         listener?.BeginSpeechActionLook(request, voice.Reference);

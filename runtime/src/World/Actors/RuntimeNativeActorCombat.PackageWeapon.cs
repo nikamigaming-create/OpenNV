@@ -70,11 +70,8 @@ internal sealed partial class RuntimeNativeActorCombat
                     _packageWeapon = new(weapon, _skeleton, _content);
                 else if (bipedModel || weapon.Model is not null) _packageBipedWeapon = weapon;
                 var directory = _skeletonPath[.._skeletonPath.LastIndexOf('/')];
-                if (weapon.Grip != 255)
-                {
-                    if (weapon.Grip is < 230 or > 235) throw new NotSupportedException("Patrol weapon grip is unbound.");
-                    _packageGrip = new(SelectPath(directory, weapon.AnimationGroup + "handgrip" + (weapon.Grip - 229)), _content, _skeleton, _packageWeapon, true);
-                }
+                if (weapon.HandGripGroup is { } grip)
+                    _packageGrip = new(SelectPath(directory, grip), _content, _skeleton, _packageWeapon, true);
             }
         }
         var selected = _packageWeapon?.Weapon ?? _packageBipedWeapon;

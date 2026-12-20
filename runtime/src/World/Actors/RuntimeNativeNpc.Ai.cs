@@ -1,3 +1,4 @@
+using Procedure = OpenNV.Runtime.Content.Definitions.FalloutAiProcedure;
 using Function = OpenNV.Runtime.Content.Definitions.FalloutConditionFunction;
 using System.Buffers.Binary;
 using Godot;
@@ -64,10 +65,11 @@ internal partial class RuntimeNativeNpc
     private int CurrentAiProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ?? (_requestedSelection is not null || _aiError is not null
         ? throw new NotSupportedException("Current AI procedure has no admitted native continuation.")
         : _sandboxPackage is not null ? CurrentSandboxAiProcedure
-        : _sitting == 2
-        ? throw new NotSupportedException("Furniture entry needs its native script-visible procedure code.")
-        : _followPackage is not null ? throw new NotSupportedException("Follow script-visible procedure code is not qualified.")
-        : _guardPackage is not null ? throw new NotSupportedException("Guard script-visible procedure code has no source declaration.")
+        : _sitting is 1 or 2 && _seat?.Sleeping == false ? (int)Procedure.Sitting
+        : _sitting == 2 ? throw new NotSupportedException("Sleeping entry has no settled procedure phase.")
+        : _followPackage is { } follower ? _followStatus == "source-door-leg" ? (int)Procedure.Travel :
+            (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow)
+        : _guardPackage is not null ? (int)Procedure.Guard
         : _pendingCurrentLocationSleep is not null ? throw new NotSupportedException("Sleep awaits its native package-start location.")
         : _sleepPackage is not null ? _sitting == 1 && _seat?.Sleeping == true ? 8 :
             _nativeMarkerTravel is not null ? 0 : throw new NotSupportedException("Sleep transition has no admitted native procedure phase.")
@@ -654,7 +656,7 @@ internal partial class RuntimeNativeNpc
                 FalloutPlacedReference? wait = null;
                 if (_packageIdleSource.LocationType is not null)
                 {
-                    if (_packageIdleSource.LocationType is not (0 or 2 or 3) || _packageIdleSource.LocationRadius != 0)
+                    if (!FalloutDialoguePackage.SupportsWait(_packageIdleSource))
                         throw new NotSupportedException($"PACK {selected.FormKey} requires its dialogue location owner.");
                     if (_packageIdleSource.LocationType == 0)
                         wait = _aiCell!.References.SingleOrDefault(value => value.FormKey == _packageIdleSource.LocationReference) ??
@@ -716,6 +718,8 @@ internal partial class RuntimeNativeNpc
     private float EvaluateOwnAiCondition(FalloutConditionQuery condition) => condition.Kind switch
     {
         Function.GetArmorRating => (Combat ?? throw new NotSupportedException("Armor rating has no live equipment owner.")).ScriptArmorRating,
+        Function.GetDetected => (Combat ?? throw new NotSupportedException("Detection has no live observer."))
+            .Detects(condition.FormArgument1) ? 1 : 0,
         Function.IsSwimming => Activity.Swimming ? 1 : 0,
         Function.GetForceHitReaction => Activity.ForceHitReaction ? 1 : 0,
         Function.GetDialogueEmotion => _conversationTarget is null && !_responseIdleActive &&

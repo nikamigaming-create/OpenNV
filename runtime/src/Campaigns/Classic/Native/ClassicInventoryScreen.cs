@@ -119,7 +119,7 @@ internal sealed partial class ClassicInventoryScreen : Control
 
     private void Resize()
     {
-        var size = GetViewport().GetVisibleRect().Size;
+        var size = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Max(1, Math.Min(size.X / 640, size.Y / 480));
         Scale = new(scale, scale); Position = (size - Size * scale) / 2;
         RefreshModels();

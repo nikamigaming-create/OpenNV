@@ -99,12 +99,32 @@ internal static class ManualSavePreparationContracts
             !RuntimeManualSaveAdmissionWait.ShouldWait(script, true, 0, 5000) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 15000),
             "A yielding quest needs a bounded wait in a running session before an ordered save.");
+        foreach (var reason in new[] { "exterior-cell-entry", "regional-reference-gameplay-binding", "actor-corpse-continuation" })
+        {
+            var crossing = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, reason);
+            Require(RuntimeManualSaveAdmissionWait.ShouldWait(crossing, false, 0, 59999) &&
+                !RuntimeManualSaveAdmissionWait.ShouldWait(crossing, false, 0, 60000) &&
+                !RuntimeManualSaveAdmissionWait.ShouldWait(crossing, true, 0, 1),
+                "Streamed cells and actor equipment must settle in the running world before the save can pause it.");
+        }
+        var entering = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "exterior-cell-entry");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(entering, false, 0, 78000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(entering, false, 0, 124000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(entering, true, 0, 78000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 78000, 64000),
+            "Only a running exterior transition may renew its stall window on completed streaming work.");
         var speaking = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "spoken-line-playing");
         Require(RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90009) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90010) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, true, 10, 11) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "speech"), false, 10, 11),
             "Only an active finite line may wait for speech completion in the running session.");
+        var conversation = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "dialogue-in-progress");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(conversation, false, 10, 11010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(conversation, false, 10, 180010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(conversation, true, 10, 11) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "conversation"), false, 10, 11),
+            "An interactive dialogue and a failed conversation need different save admission.");
         var sample = queue.History.First() with { CommittedSlot = null, Preparation = null };
         Require(RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 8100) &&
             RuntimeManualSaveFeedback.Describe(sample with { Disposition = "pending", WaitingFor = "spoken-line-playing" }) == "Saving after dialogue..." &&

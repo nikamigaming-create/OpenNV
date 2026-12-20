@@ -38,7 +38,10 @@ public sealed partial class ClassicSceneryFitAudit
                 failures++;
                 GD.Print("OPENNV_SURVEY_FLOOR " + JsonSerializer.Serialize(new
                 {
-                    index, path, floor, failure = error.GetType().Name + " " + error.Message
+                    index,
+                    path,
+                    floor,
+                    failure = error.GetType().Name + " " + error.Message
                 }));
             }
             ClassicMapLevel map;
@@ -62,8 +65,15 @@ public sealed partial class ClassicSceneryFitAudit
                     if (errors != 0 || missing != 0) failures++;
                     GD.Print("OPENNV_SURVEY_FLOOR " + JsonSerializer.Serialize(new
                     {
-                        index, path, floor, world.PresentedObjects, world.VisibleWallObjects, missing, errors,
-                        art = art.RootElement, issues = world.Unresolved
+                        index,
+                        path,
+                        floor,
+                        world.PresentedObjects,
+                        world.VisibleWallObjects,
+                        missing,
+                        errors,
+                        art = art.RootElement,
+                        issues = world.Unresolved
                     }));
                 }
                 catch (Exception error) when (error is not OutOfMemoryException) { ErrorRow(floor, error); }

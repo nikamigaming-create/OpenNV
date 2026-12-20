@@ -28,6 +28,7 @@ public partial class RuntimeCoordinator
     private readonly Dictionary<FalloutFormKey, Node3D> _nativeGridModels = [];
     private readonly Dictionary<FalloutFormKey, RuntimeNativeNpc> _nativeGridNpcModels = [];
     private (int X, int Y)? _nativeGridFailed;
+    private ulong _nativeGridProgressMilliseconds;
     private readonly NativePublicationTiming _nativeGridUploadTiming = new();
     private readonly NativePublicationTiming _nativePrototypeRetirementTiming = new();
     private double _nativeGridCommitMilliseconds;
@@ -136,13 +137,16 @@ public partial class RuntimeCoordinator
                 // item at most once this frame, without waiting on a worker.
                 try
                 {
-                    var remaining = uploads.Count;
+                    var initialCount = uploads.Count;
+                    var remaining = initialCount;
                     while (remaining-- > 0 && NativePublicationBudget.TryBegin(false, out var operationStarted) && uploads.TryDequeue(out var upload))
                     {
                         var faulted = true;
                         try { if (!upload.Upload()) uploads.Enqueue(upload); faulted = false; }
                         finally { _nativeGridUploadTiming.RecordStep(upload.Source, NativePublicationBudget.Complete(operationStarted), faulted); }
                     }
+                    // Retrying an incomplete upload alone is not forward progress.
+                    if (uploads.Count < initialCount) _nativeGridProgressMilliseconds = Time.GetTicksMsec();
                 }
                 finally { _nativeGridUploadTiming.RecordBatch(Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
                 // Give ready uploads first use of the allowance. A pending
@@ -292,6 +296,7 @@ public partial class RuntimeCoordinator
         var grid = prepared.Grid with { Scene = _nativeReferences!.ComposeResidency(prepared.Grid.Scene, _configuration.World.GameUnitsToMeters, prepared.Grid.Cells) };
         var root = _nativeCurrentCellRoot!;
         _nativeGridPending = grid; _nativeGridUploads = new();
+        _nativeGridProgressMilliseconds = Time.GetTicksMsec();
         var oldLand = root.GetChildren().OfType<RuntimeNativeLandscapeTransport>().Select(land => land.Source.ActiveCell).ToHashSet();
         foreach (var cell in grid.Cells.Where(cell => !oldLand.Contains(cell.FormKey)))
         {
@@ -487,6 +492,7 @@ public partial class RuntimeCoordinator
         _nativeReferences.UnloadCell(previous);
         _nativeActiveCell = grid.Scene;
         regionEntry.Commit();
+        _nativeOpeningStageDriver?.EnterWorldCell(grid.Scene.Cell.FormKey);
         _nativeSkyLighting.Restore(sky.Capture());
         EnterNativeImposterCell(_nativeReferencePresentation!, root, grid.Scene, [position.X, -position.Z, position.Y]);
         Mark("world-and-weather");
@@ -581,7 +587,8 @@ public partial class RuntimeCoordinator
         }
         Mark("terrain-residency");
         root.GetChildren().OfType<RuntimeNativeGrassOwner>().Single().Register(
-            root.GetChildren().OfType<RuntimeNativeLandscapeTransport>().Where(land => !land.IsQueuedForDeletion()));
+            root.GetChildren().OfType<RuntimeNativeLandscapeTransport>().Where(land => !land.IsQueuedForDeletion()),
+            grid.Scene.Cell.Coordinates!.Value, grid.Radius);
         _nativeReferenceEvents!.SetResidency(grid.Scene, root);
         _nativeReferencePresentation!.PublishImposterRegions();
         Mark("reference-events");
@@ -707,7 +714,8 @@ public partial class RuntimeCoordinator
         root.AddChild(sky);
         var grass = new RuntimeNativeGrassOwner { Name = "OwnedTerrainGrass" };
         grass.Configure(root, RuntimeLiveContentSource.Current!, _nativePluginStack!, sky, _configuration.World.GameUnitsToMeters);
-        grass.Register(root.GetChildren().OfType<RuntimeNativeLandscapeTransport>());
+        grass.Register(root.GetChildren().OfType<RuntimeNativeLandscapeTransport>(),
+            cell.Coordinates ?? throw new InvalidDataException("Exterior grass has no active CELL coordinates."), diameter / 2);
         root.AddChild(grass);
         var wind = new RuntimeNativeWind { Name = "ExteriorWindOwner" };
         FalloutFormKey? windWeather = null;

@@ -77,7 +77,7 @@ internal sealed partial class ClassicQuantityScreen : Control
     }
     private void Resize()
     {
-        Size = GetViewport().GetVisibleRect().Size;
+        Size = ClassicCanvas.Bounds(this).Size;
         _scale = Math.Max(1, Math.Min(Size.X / 640, Size.Y / 480));
         _origin = (Size - _background.GetSize() * _scale) / 2;
         foreach (var (control, bounds) in _controls)

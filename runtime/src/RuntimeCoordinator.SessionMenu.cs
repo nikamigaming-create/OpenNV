@@ -357,7 +357,7 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private async void QuitNativeSession(int exitCode = 0)
+    internal async void QuitNativeSession(int exitCode = 0)
     {
         if (_nativeSessionTransitioning) return;
         CancelNativeManualSave("Native session transition started before the pending manual save could commit.");

@@ -8,6 +8,13 @@ var source = new FalloutSoundRecord(new("Synthetic.esm", 0x123), "AuthoredNoise"
 Require(FalloutAnimationSound.EditorId(" sound: AuthoredNoise ") == "AuthoredNoise" &&
     FalloutAnimationSound.EditorId("StartLoop") is null, "Source sound text keys were not parsed independently of phase markers.");
 Reject(() => FalloutAnimationSound.EditorId("Sound: "));
+Require(FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: OwnedKey"]) == "Sound: OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: Other", "Sound: OwnedKey"]) == "Sound: OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("Different", ["Sound: OwnedKey"]) == "Different" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: OwnedKey Arm"]) == "OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", []) == "OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["start", "Sound: OwnedKey"]) == "OwnedKey",
+    "A repeated cue lost its matching source declaration or confused a different or missing key.");
 var variants = FalloutAnimationSound.Variants(source, new[] { "sound/fx/variants/b.wav", "sound/fx/variants/a.wav",
     "sound/fx/variants/A.wav", "sound/fx/variants/nested/skip.wav", "sound/fx/variants/skip.dds", "sound/fx/other/c.wav" });
 Require(variants.SequenceEqual(new[] { "sound\\fx\\variants\\a.wav", "sound\\fx\\variants\\b.wav" }), "Winning immediate-directory variants were not canonical and stable.");

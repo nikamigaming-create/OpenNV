@@ -577,7 +577,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _world.ActorValue(_state.Reference, "strength"),
             moving: running, running: running, sneaking: Activity.Sneaking,
             leftArmCrippled: Crippled(leftArms), rightArmCrippled: Crippled(rightArms),
-            _state.ProjectileLaunch, _world.PerkEntries(_state.Reference).ToArray());
+            _state.ProjectileLaunch, _world.PerkEntries(_state.Reference).ToArray(),
+            _records.IsStandaloneFallout3 ? _enemyWeaponHandling!.ShotCondition(shot.Weapon) : 1);
     }
 
     private void ApplyProjectileTargetContact(RuntimeNativePlayer? player, FalloutWeaponShot shot,

@@ -194,8 +194,10 @@ function render() {
   presentationRow.classList.remove("hidden");
   const available = new Set(campaign.presentations || []);
   if (!campaign.ready) available.clear();
-  if (!campaign.openXr || !state.runtime.openXrLaunchable)
+  if (!campaign.openXr) {
     available.delete("openxr");
+    available.delete("openxr-hex");
+  }
   if (!available.has(selectedPresentation))
     selectedPresentation = available.has(campaign.defaultPresentation)
       ? campaign.defaultPresentation
@@ -203,7 +205,8 @@ function render() {
   const modes = [
     ["first-person", "FPS"],
     ["hex-tactical", "Hex"],
-    ["openxr", "VR"]
+    ["openxr", "VR eye"],
+    ["openxr-hex", "VR hex"]
   ];
   presentationPicker.innerHTML = modes.map(([id, label]) => `
     <button class="mode-button ${selectedPresentation === id && available.has(id) ? "selected" : ""}" type="button" data-presentation="${id}" title="${escapeHtml(campaign.presentationStatus?.[id]?.status || "This view is unavailable in the installed runtime.")}" ${available.has(id) ? "" : "disabled"}>${label}</button>
@@ -254,7 +257,6 @@ launchButton.addEventListener("click", async () => {
   const result = await api.launch({
     campaign: selectedRouteId(),
     enableJam: jamToggle.checked,
-    enableVr: selectedPresentation === "openxr",
     presentation: selectedPresentation
   });
   showToast(result.message, result.ok ? "success" : "warning");

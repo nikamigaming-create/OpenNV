@@ -10,8 +10,33 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
     internal bool Running => (PackageFlags & 0x2000) != 0;
     internal bool WeaponDrawn => (PackageFlags & 0x800000) != 0;
     internal bool ControlsTargetMovement => (Flags & 0x100) == 0;
+    // A current/editor wait describes a region. A named waiting marker or
+    // furniture reference requires its exact marker/seat arrival owner.
+    internal static bool SupportsWait(FalloutScriptPackage source) => source.LocationType switch
+    {
+        null or 0 => source.LocationRadius == 0,
+        2 or 3 => source.LocationRadius >= 0,
+        _ => false
+    };
+
     internal bool WaitsForTarget(FalloutScriptPackage source) =>
         TriggerLocation is not null && source.LocationType is not null && source.LocationRadius == 0;
+
+    // A fixed speaker may still have a separate, positive-radius area
+    // that the listener must enter. A zero-radius seat tests occupancy.
+    internal bool RequiresTriggerRegion(FalloutScriptPackage source) =>
+        TriggerLocation is { } trigger && (!WaitsForTarget(source) ||
+            trigger is { Type: 0, Radius: > 0 } && source.LocationType == 0 && trigger.Reference != source.LocationReference);
+
+    internal static FalloutDialoguePackage ReadSeated(FalloutPluginRecord record, FalloutScriptPackage source,
+        FalloutFormKey chair)
+    {
+        var dialogue = Read(record);
+        if (source.Form != dialogue.Form || source.Procedure != 15 || source.LocationType != 0 ||
+            source.LocationReference != chair || !dialogue.WaitsForTarget(source) || dialogue.ControlsTargetMovement)
+            throw new NotSupportedException("Seated dialogue requires a stationary wait location and independent target movement.");
+        return dialogue;
+    }
 
     internal static FalloutDialoguePackage Read(FalloutPluginRecord record)
     {

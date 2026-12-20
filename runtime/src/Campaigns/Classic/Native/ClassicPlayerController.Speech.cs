@@ -53,7 +53,9 @@ internal sealed partial class ClassicPlayerController
                 pcm = sound.Pcm;
                 var stream = new AudioStreamWav
                 {
-                    Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = sound.SampleRate, Data = sound.Pcm,
+                    Format = AudioStreamWav.FormatEnum.Format16Bits,
+                    MixRate = sound.SampleRate,
+                    Data = sound.Pcm,
                 };
                 try { speech = SpatialSpeech.Recorded(this, stream, Anchor, settings.Decibels, ownsStream: true); }
                 catch { stream.Dispose(); throw; }

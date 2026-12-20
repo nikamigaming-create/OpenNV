@@ -2,7 +2,7 @@ using Godot;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
-internal sealed class RuntimeNativeNifMaterialChannels
+internal sealed partial class RuntimeNativeNifMaterialChannels
 {
     private static readonly StringName EmissiveMultipleParameter = "emissive_multiple";
     private static readonly StringName SourceSpecularParameter = "source_specular";

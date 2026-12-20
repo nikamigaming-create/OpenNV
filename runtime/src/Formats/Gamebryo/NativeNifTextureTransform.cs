@@ -42,6 +42,15 @@ internal static class NativeNifTextureTransform
         material.SetShaderParameter(MethodParameter, (int)transform.TransformType);
     }
 
+    internal static float Read(ShaderMaterial material, uint operation)
+    {
+        if (material.ResourceName != NativeNifEffectMaterial.ResourceIdentity || operation > 4)
+            throw new NotSupportedException("Animated texture operation has no material owner.");
+        if (operation == 2) return material.GetShaderParameter(RotationParameter).AsSingle();
+        var pair = material.GetShaderParameter(operation < 2 ? OffsetParameter : ScaleParameter).AsVector2();
+        return operation is 0 or 3 ? pair.X : pair.Y;
+    }
+
     internal static void Apply(ShaderMaterial material, uint operation, float value)
     {
         if (material.ResourceName != NativeNifEffectMaterial.ResourceIdentity || operation > 4 || !float.IsFinite(value))

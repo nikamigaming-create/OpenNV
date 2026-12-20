@@ -26,6 +26,24 @@ internal static class ClassicHexGrid
     internal static int Rotation(int from, int to) => Enumerable.Range(0, 6).Single(rotation => Neighbor(from, rotation) == to);
     internal static int FloorIndex(int tile) => (tile / Width / 2) * 100 + tile % Width / 2;
 
+    // Flood once per passage revision. Closed doors split components, but a
+    // moving creature should not make the floor behind it blink out of view.
+    internal static HashSet<int> ConnectedFloor(int entry, IReadOnlySet<int> passages)
+    {
+        if (entry is < 0 or >= Count) throw new ArgumentOutOfRangeException(nameof(entry));
+        var reached = new HashSet<int>();
+        var frontier = new Queue<int>();
+        if (passages.Contains(entry)) reached.Add(entry);
+        frontier.Enqueue(entry);
+        while (frontier.TryDequeue(out var current))
+            for (var direction = 0; direction < 6; direction++)
+            {
+                var next = Neighbor(current, direction);
+                if (next >= 0 && passages.Contains(next) && reached.Add(next)) frontier.Enqueue(next);
+            }
+        return reached;
+    }
+
     internal static int Distance(int first, int second)
     {
         static (int Q, int R) Axial(int tile) { var x = tile % Width; return (x, tile / Width - (x + (x & 1)) / 2); }

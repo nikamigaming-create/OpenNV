@@ -30,6 +30,9 @@ internal static class TacticalGridMesh
             varying vec4 tone;
             void vertex() {
                 tile = VERTEX.xz;
+                if (VERTEX_ID >= 3 && VERTEX_ID <= 6) {
+                    VERTEX.y += INSTANCE_CUSTOM[VERTEX_ID - 3];
+                }
                 tone = COLOR;
             }
             void fragment() {
@@ -37,21 +40,26 @@ internal static class TacticalGridMesh
                 float d = max(p.y, dot(p, vec2(0.8660254, 0.5)));
                 float px = max(fwidth(d), 0.0002);
                 float selected = smoothstep(0.53, 0.84, tone.a);
-                float width = mix(0.004, 0.021, selected);
+                float width = mix(0.010, 0.022, selected);
                 float edge = 1.0 - smoothstep(width, width + px, 0.5 - d);
-                float priority = mix(0.018, 0.15, selected);
-                vec3 ink = tone.rgb;
-                ALBEDO = ink * mix(0.74, 1.25, edge);
-                ALPHA = mix(priority, 1.0, edge) * tone.a;
+                float rim = 1.0 - smoothstep(width + 0.012, width + 0.012 + px, 0.5 - d);
+                float priority = mix(0.012, 0.15, selected);
+                vec3 ink = mix(vec3(0.012, 0.022, 0.017), tone.rgb, max(1.0 - rim, edge));
+                ALBEDO = ink * mix(0.74, 1.18, edge);
+                ALPHA = mix(priority, 1.0, max(rim * 0.66, edge)) * tone.a;
             }
             """ };
         return new MultiMeshInstance3D
         {
             Name = name,
+            ExtraCullMargin = 2f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Multimesh = new MultiMesh
             {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                UseCustomData = true,
+                Mesh = mesh
             },
             MaterialOverride = new ShaderMaterial { Shader = shader }
         };
@@ -63,12 +71,15 @@ internal static class TacticalGridMesh
         mesh.VisibleInstanceCount = count;
     }
 
-    internal static void Set(MultiMesh mesh, int index, Vector3 ground, Vector3 normal, Color tint, float spacing = 1f)
+    internal static (Transform3D Transform, Color Residual, Color Tint) Encode(Vector3 ground, ReadOnlySpan<float> lift, Color tint, float spacing)
     {
-        // Shear the local plane along Y rather than turning the hex sideways.
-        // This leaves adjoining XZ coordinates and ray selection coincident.
-        var plane = new Basis(new(1, -normal.X / normal.Y, 0), Vector3.Up, new(0, -normal.Z / normal.Y, 1));
-        mesh.SetInstanceTransform(index, new(plane.Scaled(Vector3.One * spacing), ground + Vector3.Up * .024f));
-        mesh.SetInstanceColor(index, tint);
+        // The two shear coefficients fit corners 0 and 1. The remaining four
+        // offsets bend this fan to its shared corners in the vertex shader.
+        // Keep the centre fixed and the entire board in one instanced draw.
+        float x = lift[0] / Fo1HexMath.CircumradiusMeters;
+        float z = 2 * lift[1] - lift[0];
+        var plane = new Basis(new(1, x, 0), Vector3.Up, new(0, z, 1));
+        return (new(plane.Scaled(Vector3.One * spacing), ground + Vector3.Up * .024f),
+            new(lift[2] - lift[1] + lift[0], lift[3] + lift[0], lift[4] + lift[1], lift[5] - lift[0] + lift[1]), tint);
     }
 }

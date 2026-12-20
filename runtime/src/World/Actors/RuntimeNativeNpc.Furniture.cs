@@ -41,16 +41,8 @@ internal partial class RuntimeNativeNpc
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException("Furniture model is absent.", path);
         var nif = FalloutNifFile.Read(bytes);
         var seats = FalloutFurnitureSource.ReadSeats(_aiStack!, furniture, nif);
-        Transform3D Occupied(FalloutFurnitureSeat value)
-        {
-            var offset = value.Marker.Offset;
-            var units = Skeleton.UnitsToMetres;
-            return GamebryoPackagePlacement.FromFurnitureMarker(reference.FormKey.ToString(), _referenceTransform!(reference),
-                GamebryoCoordinate.ConvertVector(new(offset.X, offset.Y, offset.Z)) * units,
-                new Quaternion(Vector3.Up, -value.Marker.Orientation / 1000.0f),
-                GamebryoCoordinate.ConvertVector(new(value.PlacementOffset[0], value.PlacementOffset[1], value.PlacementOffset[2])) * units,
-                new Quaternion(Vector3.Up, -value.HeadingDelta), Scale).SourceTransform;
-        }
+        Transform3D Occupied(FalloutFurnitureSeat value) => NativeFurnitureRootMotion.Occupied(
+            reference.FormKey, _referenceTransform!(reference), value, Skeleton.UnitsToMetres, Scale);
         var candidates = seats.Select(value => (Seat: value, Occupied: Occupied(value)))
             .OrderBy(value => value.Occupied.Origin.DistanceSquaredTo(Position));
         var chosen = candidates.FirstOrDefault(value => _aiWorld?.ReserveFurnitureSeat(reference.FormKey,
@@ -271,7 +263,7 @@ internal partial class RuntimeNativeNpc
         _sitting = 1;
         StartFurnitureAnimation();
         _furnitureEntry = null;
-        if (!_furnitureSandboxActivity && _sleepPackage is null && _eatPackage is null) _packageEvents!.Complete();
+        if (!_furnitureSandboxActivity && _sleepPackage is null && _eatPackage is null && _dialoguePackage is null) _packageEvents!.Complete();
         GD.Print($"OPENNV_NATIVE_FURNITURE_OCCUPIED reference={Appearance.Reference} package={_aiPackage!.FormKey} " +
             $"target={_furnitureReference} marker={_seat!.MarkerId} sourceIndex={_seat.Index} " +
             $"initialPlacement={_furnitureInitialPlacement} animation={_baseAnimation!.Sequence.Name} parity=unmeasured");
@@ -393,8 +385,9 @@ internal partial class RuntimeNativeNpc
             if (!find.Candidates(_aiStack!, _aiWorld!, Appearance.Reference!.Value, _aiCell!)
                 .Any(reference => reference.FormKey == _furnitureReference)) return false;
         }
-        else if (source.Procedure != 6 || source.LocationType != 0 || source.LocationRadius != 0 ||
+        else if (source.Procedure is not (6 or 15) || source.LocationType != 0 || source.LocationRadius != 0 ||
             source.LocationReference != _furnitureReference) return false;
+        var dialogue = source.Procedure == 15 ? FalloutDialoguePackage.ReadSeated(selected, source, _furnitureReference!.Value) : null;
         // A source package can enable seated conversation after occupation.
         // Its change/end events do not require leaving and re-entering the
         // same seat, and its existing animation keeps its observed phase.
@@ -422,8 +415,9 @@ internal partial class RuntimeNativeNpc
         _aiPackage = selected; _packageIdleSource = source;
         _findFurniture = find;
         _packageIdles = new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        if (dialogue is not null) ConfigureSeatedDialogue(dialogue, false);
         _packageEvents!.Change(source);
-        _packageEvents.Complete();
+        if (dialogue is null) _packageEvents.Complete();
         return true;
     }
 

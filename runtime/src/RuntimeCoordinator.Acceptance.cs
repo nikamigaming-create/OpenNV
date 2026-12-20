@@ -347,7 +347,10 @@ public partial class RuntimeCoordinator
         // XR controls use their explicit ray/input adapter and GUI projection.
         GetViewport().PhysicsObjectPicking = false;
         GetViewport().UseXR = true;
-        _nativeXr = new(_configuration);
+        _nativeXr = new(_configuration)
+        {
+            BoardRequested = _options.GetValueOrDefault("presentation") == "openxr-hex"
+        };
         _nativeXr.Preferences = Gameplay.Settings.TtwVrPreferences.Load(Content.RuntimeLiveContentSource.Current, _settings.Path);
         _nativeXr.MenuRequested = ToggleNativeSessionMenu;
         AddChild(_nativeXr);

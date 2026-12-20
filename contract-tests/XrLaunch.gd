@@ -16,7 +16,7 @@ func exercise():
         quit(2)
         return
     var profile = args[args.find("--profile-root") + 1]
-    if not profile.is_absolute_path() or not profile.get_file().begins_with("opennv-profile-") or args[args.find("--presentation") + 1] != "openxr":
+    if not profile.is_absolute_path() or not profile.get_file().begins_with("opennv-profile-") or args[args.find("--presentation") + 1] not in ["openxr", "openxr-hex"]:
         fail("requires isolated profile and OpenXR presentation")
         return
     var xr = XRServer.find_interface("OpenXR")
@@ -44,7 +44,7 @@ func exercise():
         var pose = tracker.get_pose("default") if tracker else null
         var size = xr.get_render_target_size()
         evidence = {
-            "campaign": game, "views": xr.get_view_count(), "size": str(size),
+            "campaign": game, "presentation": args[args.find("--presentation") + 1], "views": xr.get_view_count(), "size": str(size),
             "current": head == root.get_camera_3d(), "stereo": root.use_xr,
             "head": pose != null and pose.has_tracking_data,
             "left": left.get_is_active() and left.get_has_tracking_data(),

@@ -1,5 +1,35 @@
 # Classic scenery authoring
 
+## Local workshop
+
+The tracked Blender scenes, original models and cast references are the inputs
+for artists. To rebuild the optional authoring tools, run
+`./scripts/Restore-OpenNVWorkshop.ps1` in a clone with the full feature history.
+It restores 19 first-party source files from revision `1c323c72` to
+`local/OpenNV-workshop`, verifies their Git object IDs and stops if a local
+edit would be overwritten. Keep the checkout history when integrating this
+branch. The desktop game runs without Blender or the workshop.
+
+For example, run the following in a separate background instance. Each recipe
+starts a new empty scene. Inspect both the editable scene and the exported
+models in the workshop before promoting any new original work.
+
+```powershell
+./scripts/Restore-OpenNVWorkshop.ps1
+blender --background --factory-startup -P local/OpenNV-workshop/art/interface/instruments.py
+```
+
+The optional local voice service uses the installed VoxCPM2 studio and 24
+authored voices under `art/voices`. After building the Windows player, run
+`./scripts/Set-OpenNVVoiceStudio.ps1 -Studio <local-studio-folder>` to select
+an existing studio. This provisions only the worker if needed, checks its
+digest and writes a local configuration next to the executable. Run the
+same script with `-Disable` to disconnect it. Installed recordings take
+priority. The worker returns mono samples in memory and keeps no dialogue
+files. Voice references are shared across roles.
+
+## Furniture
+
 The current furniture set is first-party geometry authored by
 `local/classic-authoring/build_classic_furniture.py` in Blender. This private
 authoring helper reads no retail data and is not a product launch dependency.

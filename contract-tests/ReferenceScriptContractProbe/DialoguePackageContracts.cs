@@ -15,6 +15,8 @@ internal static class DialoguePackageContracts
             var currentLocation = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(currentLocation, 2);
             var editorTrigger = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorTrigger, 3);
             BinaryPrimitives.WriteInt32LittleEndian(editorTrigger.AsSpan(8), 140);
+            var targetArea = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(targetArea.AsSpan(4), 0x301);
+            BinaryPrimitives.WriteInt32LittleEndian(targetArea.AsSpan(8), 33);
             var editorWait = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorWait, 3);
             var radiusWait = (byte[])currentLocation.Clone(); BinaryPrimitives.WriteInt32LittleEndian(radiusWait.AsSpan(8), 100);
             File.WriteAllBytes(Path.Combine(directory, "Dialogue.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
@@ -24,7 +26,8 @@ internal static class DialoguePackageContracts
                 Package(10, type: 0, topic: 0, location: currentLocation, trigger: editorTrigger, duplicateTrigger: true),
                 Package(11, trigger: new byte[11]), Package(12, trigger: editorTrigger, conflictingTrigger: true),
                 Package(13, flags: 1), Package(14, flags: 0x100), Package(15, flags: 0x101),
-                Package(16, location: editorWait, trigger: editorTrigger), Package(17, location: radiusWait, trigger: editorTrigger)));
+                Package(16, location: editorWait, trigger: editorTrigger), Package(17, location: radiusWait, trigger: editorTrigger),
+                Package(18, location: waitLocation, trigger: targetArea, flags: 0x100)));
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             FalloutPluginRecord Source(uint id) => records.GetEffective(new("Dialogue.esm", id));
             var speech = FalloutDialoguePackage.Read(Source(1));
@@ -45,6 +48,19 @@ internal static class DialoguePackageContracts
             foreach (var id in new uint[] { 1, 2, 17 })
                 if (FalloutDialoguePackage.Read(Source(id)).WaitsForTarget(FalloutScriptPackage.Read(Source(id))))
                     throw new InvalidDataException("Dialogue without a trigger or with a positive wait radius stopped target pursuit.");
+            var stationary = FalloutDialoguePackage.Read(Source(18));
+            var wait = FalloutScriptPackage.Read(Source(18));
+            if (!stationary.WaitsForTarget(wait) || !stationary.RequiresTriggerRegion(wait) ||
+                stationary.RequiresTriggerRegion(wait with { LocationReference = stationary.TriggerLocation!.Reference }) ||
+                FalloutDialoguePackage.Read(Source(10)).RequiresTriggerRegion(FalloutScriptPackage.Read(Source(10))) ||
+                !FalloutDialoguePackage.Read(Source(17)).RequiresTriggerRegion(FalloutScriptPackage.Read(Source(17))))
+                throw new InvalidDataException("An independent listener region was conflated with the speaker's movement radius.");
+            var ranged = FalloutScriptPackage.Read(Source(17));
+            if (!FalloutDialoguePackage.SupportsWait(ranged) ||
+                !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 3 }) ||
+                FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 0 }) ||
+                FalloutDialoguePackage.SupportsWait(ranged with { LocationRadius = -1 }))
+                throw new InvalidDataException("Dialogue conflated an editor/current region with a fixed reference wait.");
             Reject(() => FalloutDialoguePackage.Read(Source(11))); Reject(() => FalloutDialoguePackage.Read(Source(12)));
             if (!FalloutDialoguePackage.Read(Source(13)).ControlsTargetMovement ||
                 FalloutDialoguePackage.Read(Source(14)).ControlsTargetMovement ||

@@ -315,6 +315,9 @@ internal static partial class ActorSourceContracts
                 activatorCold.Restore(activatorWorld.Capture());
                 Check(activatorCold.Get(Key(0x90a)).TalkedToPlayer && activatorCold.DialogueSubject(Key(0x90a)) == Key(0x900),
                     "Talking activator lost shared conversation history/binding across cold restoration.");
+                Check(activatorCold.IsTalkingActivator(Key(0x90a)) && !activatorCold.IsTalkingActivator(Key(0x900)) &&
+                    !activatorCold.IsTalkingActivator(Key(0x904)) && !activatorCold.IsTalkingActivator(Key(0x14)),
+                    "Conversation gaze must resolve the resident emitter separately from its voice actor.");
                 activatorCold.SetTalkingActivatorActor(Key(0x90a), null);
                 Check(activatorCold.DialogueIdentity(Key(0x90a)).Actor == Key(0x846), "Clearing the binding did not restore the actual activator voice.");
                 Reject(() => activatorCold.SetTalkingActivatorActor(Key(0x904), Key(0x900)));

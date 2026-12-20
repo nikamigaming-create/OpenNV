@@ -50,7 +50,14 @@ public partial class NativePipBoyAudit
         menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
         if (camera.Size >= zoomedOut || !Mathf.IsEqualApprox(camera.Size, span))
             throw new InvalidDataException("Local-map zoom in did not restore the source maximum-zoom camera span.");
-        menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
+        if (records.IsStandaloneFallout3)
+        {
+            if (!menu.GetChildren().OfType<NativeBitmapMenuButton>().Any(button => button.Text == "Zoom out"))
+                throw new InvalidDataException("The single Fallout 3 zoom control lost its return direction.");
+            using var zoomFurther = new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true };
+            localMap._GuiInput(zoomFurther);
+        }
+        else menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
         if (!Mathf.IsEqualApprox(camera.Size, span)) throw new InvalidDataException("Local-map zoom exceeded the source maximum.");
 
         // This fixture has no station owner. Scrolling a failed page must not

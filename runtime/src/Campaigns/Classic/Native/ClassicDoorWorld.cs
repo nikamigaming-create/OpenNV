@@ -342,7 +342,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         {
             WorldObjects = changed with
             {
-                AnimationCommands = [], Movements = [], TraitAssignments = actorEvent ? [] : changed.TraitAssignments,
+                AnimationCommands = [],
+                Movements = [],
+                TraitAssignments = actorEvent ? [] : changed.TraitAssignments,
                 MapStartOverride = commitArrival is null ? changed.MapStartOverride : null,
                 CreatedObjects = residents is null ? changed.CreatedObjects : new Dictionary<int, ClassicIntCreatedObject>(),
                 Inventory = residents is null ? changed.Inventory : [],

@@ -16,6 +16,7 @@ internal partial class RuntimeNativeNpc
         AnimationError is null && _packageEvents is { Active: not null, Error: null } &&
         _packageIdleSource is not null && (_animation is null || CanCaptureIdleRequestContinuation()) && !_responseIdleActive &&
         _conversationTarget is null && Combat?.OwnsPose != true &&
+        (_dialoguePackage is null || _dialoguePackageRequested == _packageEvents.Done && NpcDialogueActive?.Invoke() != true) &&
         _baseClock.Resource.Length != 0 && _aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker;
 
     private void BindFurnitureCapture()
@@ -45,7 +46,8 @@ internal partial class RuntimeNativeNpc
             _furnitureSandboxActivity, _sandboxFurniturePackageExit,
             _furnitureApproaching ? WriteFurniturePose(_furnitureApproach) : null,
             _furnitureApproaching && _furnitureApproachFloor is { } floor ? [floor.X, floor.Y, floor.Z] : null,
-            _furniturePendingSelection is not null, _furniturePendingSelection?.Forced == true, _sleepPackage is not null, _eatPackage is not null);
+            _furniturePendingSelection is not null, _furniturePendingSelection?.Forced == true, _sleepPackage is not null, _eatPackage is not null,
+            _dialoguePackage is not null);
         state.Validate();
         state.ValidateClock(_baseClock.Capture());
         return state;
@@ -113,6 +115,8 @@ internal partial class RuntimeNativeNpc
         _furnitureApproach = saved.Approach is { } approach ? ReadFurniturePose(approach) : default;
         _furnitureApproachFloor = saved.ApproachFloor is { } floor ? new Vector3(floor[0], floor[1], floor[2]) : null;
         _sitting = saved.Phase == 1 ? 0 : saved.Phase == 3 ? 1 : saved.Phase;
+        if (saved.DialoguePackage)
+            ConfigureSeatedDialogue(FalloutDialoguePackage.ReadSeated(package, source, saved.Furniture!.Value), saved.Assignment.Done);
         _furnitureEntry = saved.Phase is 1 or 2 ? clip : null;
         if (_furnitureApproaching)
         {

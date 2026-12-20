@@ -105,19 +105,23 @@ internal partial class RuntimeNativePlayer
         }
         if (input.IsActionPressed(bindings.Fire.Action, allowEcho: false) || input.IsActionReleased(bindings.Fire.Action))
         {
-            var pressed = input.IsActionPressed(bindings.Fire.Action, allowEcho: false);
-            if (pressed == _weaponTriggerHeld) return true;
-            _weaponTriggerHeld = pressed;
-            _automaticFireStopped = false;
-            if (pressed)
-            {
-                if (InterruptIncrementalReloadForFire(_firstPerson.Weapon)) return true;
-                if (!_weaponHandling.Drawn) RequestWeaponAction("equip");
-                else RequestWeaponFire();
-            }
+            SetWeaponTrigger(input.IsActionPressed(bindings.Fire.Action, allowEcho: false));
             return true;
         }
         return false;
+    }
+
+    private void SetWeaponTrigger(bool pressed)
+    {
+        if (pressed == _weaponTriggerHeld) return;
+        if (pressed && (FatigueKnockoutActive || !SourceControls.Fighting ||
+            !GetMeta("opennv_source_fighting_enabled", true).AsBool() || _firstPerson?.Weapon is null || _weaponHandling is null))
+            return;
+        _weaponTriggerHeld = pressed;
+        _automaticFireStopped = false;
+        if (!pressed || InterruptIncrementalReloadForFire(_firstPerson!.Weapon!)) return;
+        if (!_weaponHandling!.Drawn) RequestWeaponAction("equip");
+        else RequestWeaponFire();
     }
 
     private void RequestWeaponAction(string group)

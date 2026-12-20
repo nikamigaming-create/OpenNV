@@ -6,7 +6,7 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
     int State, int SequenceState, string? Resource = null, string? Sha256 = null,
     FalloutActorPackageIdleAnimation? Animation = null, FalloutIdleDeactivationSnapshot? Ease = null,
     FalloutActorIdleSnapshotTransition? SnapshotBlend = null, FalloutFurnitureClipSnapshot? TransitionOther = null,
-    string? Procedure = null, FalloutActorPackageIdleState? Selection = null)
+    string? Procedure = null, FalloutActorIdleCollectionState? Selection = null, string? SelectionSignature = null)
 {
     internal void Validate(FalloutPluginStack? records = null, bool outgoing = false)
     {
@@ -15,13 +15,15 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
             throw new InvalidDataException("Saved idle request identity or lifecycle is invalid.");
         Ease?.Validate(); SnapshotBlend?.Validate();
         TransitionOther?.Validate();
+        if (SelectionSignature is not null && (Selection is null || SelectionSignature is not ("PACK" or "IDLM")))
+            throw new InvalidDataException("Saved idle request has no matching collection kind.");
         if (Selection is { } selection)
         {
             if (Owner != "package-idle" || State == 3 || Procedure is not null || outgoing ||
                 selection.Collection is not { Cursor: > 0, Complete: false, WaitSeconds: 0 } ||
                 selection.Cooldowns is not { Count: 0 } || selection.Error is not null || selection.ActiveAnimation is not null)
                 throw new InvalidDataException("Idle selection has conflicting ownership.");
-            if (records is not null) selection.Validate(records, selection.Package);
+            if (records is not null) selection.Validate(records, selection.Source, SelectionSignature ?? "PACK", Idle);
         }
         if (Procedure is not (null or "furniture" or "eat") || Procedure is not null &&
             (outgoing || Animation is not null || Ease is not null || SnapshotBlend is not null || TransitionOther is not null))
