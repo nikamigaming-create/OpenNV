@@ -25,7 +25,7 @@ internal partial class RuntimeNativePlayer
     private bool _hexSuspended;
     private float _hexBestDistance;
     private float _hexStalled;
-    private bool _hexGrid = true;
+    internal TacticalGridPreference GridDisplay { get; } = new();
     private bool? _hexCutaway;
     private bool _hexCutPublished;
     private Vector2? _hexClick, _hexPointer, _hexFire, _hexFace;
@@ -115,7 +115,7 @@ internal partial class RuntimeNativePlayer
         HexBoard?.ClearHover();
     }
 
-    internal bool HexGridVisible => _hexGrid;
+    internal bool HexGridVisible => GridDisplay.Visible;
     internal bool ToddlerView => _playerPolicy?.Invoke().PlayerToddler == true;
     internal bool HexCanInspect => CanUsePipBoyButton;
     internal bool HexCanActivate => _activationEnabled;
@@ -129,7 +129,7 @@ internal partial class RuntimeNativePlayer
             case TacticalAction.Options: OpenPauseMenu?.Invoke(); break;
             case TacticalAction.Pip when HexCanInspect: OpenPipBoy?.Invoke(); break;
             case TacticalAction.Center: ResetHexFocus(); break;
-            case TacticalAction.Grid: _hexGrid = !_hexGrid; break;
+            case TacticalAction.Grid: GridDisplay.Cycle(); break;
             case TacticalAction.Stats when HexCanInspect:
                 OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Stats);
                 break;
@@ -178,7 +178,7 @@ internal partial class RuntimeNativePlayer
             switch (key.PhysicalKeycode)
             {
                 case Key.Home: ResetHexFocus(); return true;
-                case Key.G: _hexGrid = !_hexGrid; return true;
+                case Key.G: GridDisplay.Cycle(); return true;
                 case Key.R when key.CtrlPressed: _hexCutaway = CutHeight == float.MaxValue; return true;
             }
         }
@@ -225,7 +225,9 @@ internal partial class RuntimeNativePlayer
                 _hexOrbit = mouse.Pressed;
                 return true;
             case MouseButton.WheelUp or MouseButton.WheelDown:
-                if (mouse.Pressed)
+                if (mouse.Pressed && mouse.CtrlPressed)
+                    GridDisplay.Resize(mouse.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                else if (mouse.Pressed)
                     _hexDistance = Math.Clamp(_hexDistance * (mouse.ButtonIndex == MouseButton.WheelDown ? 1.16f : 1f / 1.16f), 2.5f, 30f);
                 return true;
             default: return false;
@@ -291,6 +293,7 @@ internal partial class RuntimeNativePlayer
             // Keep an admitted descent moving across the short loss of
             // contact between treads. No new step starts while airborne.
             _hexClick = click;
+            if (HexBoard.OffGrid && _hexTarget is null) return input;
             if (_hexTarget is not { } goal || Velocity.Y > 0 || goal.Y >= GlobalPosition.Y ||
                 goal.Y + PhysicalStepHeight + HexBoard.Floor.Spacing < GlobalPosition.Y) return Vector3.Zero;
             var fall = goal - GlobalPosition;
@@ -312,14 +315,17 @@ internal partial class RuntimeNativePlayer
                 _hexStalled = 0;
             }
         }
-        var next = HexBoard.Tick(HexFocus, _xr?.BoardDistance ?? HexDistance, _hexGrid, pointerRay, clickRay, input);
+        var next = HexBoard.Tick(HexFocus, _xr?.BoardDistance ?? HexDistance, GridDisplay.Visible, pointerRay, clickRay, input);
         if (next != _hexTarget)
         {
             _hexStalled = 0;
             _hexBestDistance = float.MaxValue;
         }
         _hexTarget = next;
-        if (next is not { } target) return Vector3.Zero;
+        // Off the board the same camera-relative stick and keyboard input
+        // still drives the capsule, including a deliberate jump. A surveyed
+        // landing returns control to the normal one-hex step on the next tick.
+        if (next is not { } target) return HexBoard.OffGrid ? input : Vector3.Zero;
         var direction = target - GlobalPosition;
         direction.Y = 0;
         if (direction.LengthSquared() < .00001f) return Vector3.Zero;
@@ -349,7 +355,7 @@ internal partial class RuntimeNativePlayer
                 HexBoard?.Hide();
                 rig.DisplayBoardPointer(null);
             }
-            if (CutHeight < float.MaxValue) PublishHexCutaway(rig.Camera.GlobalPosition);
+            if (_hexCutaway != false) PublishHexCutaway(rig.Camera.GlobalPosition);
             else ClearHexCutaway();
             return;
         }
@@ -411,7 +417,7 @@ internal partial class RuntimeNativePlayer
         _hexCamera.GlobalTransform = new(basis, eye);
         if (_camera.Current) _hexCamera.MakeCurrent();
         if (_hexCamera.Current && !_hexListener!.IsCurrent()) _hexListener.MakeCurrent();
-        if (_hexCamera.Current && CutHeight < float.MaxValue)
+        if (_hexCamera.Current && _hexCutaway != false)
             PublishHexCutaway(eye);
         else ClearHexCutaway();
     }

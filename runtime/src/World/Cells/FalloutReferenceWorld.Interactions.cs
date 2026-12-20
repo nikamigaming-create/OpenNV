@@ -17,14 +17,27 @@ internal sealed partial class FalloutReferenceWorld
             ((declaration?.Flags ?? 0) & 4) != 0) : null;
     }
 
+    // A TERM can name a NOTE in PNAM. Once collected the password
+    // lives on the Notes page, independent of the physical key ring.
+    internal bool PlayerHasKey(FalloutFormKey key, FalloutPlayerInventory player) =>
+        player.Item(key) is not null || records.GetEffective(key).Signature == "NOTE" && PlayerNotes.Contains(key);
+
     internal bool UnlockWithKey(FalloutFormKey reference, FalloutPlayerInventory player)
     {
         var (state, declaration) = EffectiveLock(reference);
         if (state?.Locked != true) return true;
-        if (declaration?.Key is not { } key || player.Item(key) is null) return false;
+        if (declaration?.Key is not { } key || !PlayerHasKey(key, player)) return false;
         UnlockReference(reference);
         return true;
     }
+
+    // An OnActivate result can pass through the originating switch. It
+    // operates the leaf, and cannot use keys, pick locks or transfer cells.
+    internal bool CanSwitchOpenDoor(FalloutFormKey reference, FalloutFormKey activator) =>
+        records.GetEffective(Get(activator).Base).Signature == "ACTI" && CanActivate(activator) &&
+        records.GetEffective(Get(reference).Base).Signature == "DOOR" && CanActivate(reference) &&
+        !records.GetEffective(reference).ReadSubrecords().Any(field => field.Signature == "XTEL") &&
+        GetLocked(reference) == 0;
 
     internal bool CanNpcOpenDoor(FalloutFormKey reference, FalloutFormKey actor)
     {

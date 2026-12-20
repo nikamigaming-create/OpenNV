@@ -7,6 +7,8 @@ internal partial class RuntimeNativeNpc
 {
     private FalloutGuardPackage? _guardPackage;
     private FalloutTravelProgress? _guardProgress;
+    internal (FalloutGuardPackage Source, FalloutTravelProgress Progress)? GuardCombatSource =>
+        _guardPackage is { ContinueCombat: true } source && _guardProgress is { } progress ? (source, progress) : null;
 
     private void BeginGuard(FalloutPluginRecord package, bool initializing)
     {

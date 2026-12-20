@@ -58,7 +58,7 @@ internal static partial class CellGraphAuditContracts
             }
             Require(before.All(pair => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(pair.Key))) == pair.Value),
                 "The light projection audit modified an authored source input.");
-            Console.WriteLine("OPENNV_CELL_GRAPH_MODELED_LIGHT_PROJECTION_PASS actualEsmNifReaders=true enabledSourceCollision=true disabledSourceExcluded=true translatedScaled=true clockwiseRotation=true units=true ordinaryModelComparison=true sourceNativeLightRefusalRetained=true sourceReadOnly=true readinessUnverified=true");
+            Console.WriteLine("OPENNV_CELL_GRAPH_MODELED_LIGHT_PROJECTION_PASS actualEsmNifReaders=true enabledSourceCollision=true disabledSourceExcluded=true translatedScaled=true clockwiseRotation=true units=true ordinaryModelComparison=true fixtureScaleAdmitted=true sourceReadOnly=true readinessUnverified=true");
         }
         finally { Directory.Delete(directory, recursive: true); }
 
@@ -78,8 +78,9 @@ internal static partial class CellGraphAuditContracts
             }
             var lightRow = light.GetProperty("references").EnumerateArray().Single();
             Require(lightRow.GetProperty("signature").GetString() == "LIGH" && lightRow.GetProperty("sourceEnabled").GetBoolean() &&
-                lightRow.GetProperty("failures").EnumerateArray().Any(issue => issue.GetProperty("lane").GetString() == "light-admission"),
-                "Source mathematics cleared the real native modeled-light/controller refusal.");
+                lightRow.GetProperty("disposition").GetString() == "source-light" &&
+                !lightRow.GetProperty("failures").EnumerateArray().Any(issue => issue.GetProperty("lane").GetString() == "light-admission"),
+                "A valid scaled fixture was rejected by source light admission.");
             var left = light.GetProperty("navCentroidSupport").EnumerateArray().Single();
             var right = ordinary.GetProperty("navCentroidSupport").EnumerateArray().Single();
             Require(left.GetProperty("reference").GetString() == Key(lightReference).ToString() &&

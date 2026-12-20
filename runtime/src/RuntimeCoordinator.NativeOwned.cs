@@ -942,7 +942,8 @@ public partial class RuntimeCoordinator
         FalloutDoorTransition? transition, bool sourceSide, float[]? playerSourcePosition)
     {
         BeginNativeCellRoot(cell);
-        foreach (var reference in cell.References) PlaceNativeCellReference(root, cell, reference);
+        var arrival = ActorSelectionArrival(cell, playerSourcePosition);
+        foreach (var reference in cell.References) PlaceNativeCellReference(root, cell, reference, playerArrival: arrival);
         CompleteNativeCellRoot(root, cell, playerSourcePosition);
     }
 
@@ -966,6 +967,7 @@ public partial class RuntimeCoordinator
                 _nativeNifPrototypes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
                 _configuration.World.GameUnitsToMeters, _nativeIndexCancellation.Token);
             BeginNativeCellRoot(cell);
+            var arrival = ActorSelectionArrival(cell, playerSourcePosition);
             foreach (var reference in cell.References)
             {
                 if (_nativeSessionTransitioning || _retiringNativeSession)
@@ -979,7 +981,7 @@ public partial class RuntimeCoordinator
                 }
                 referenceWatch.Restart();
                 var stepMilliseconds = await PlaceNativeCellReferenceResponsive(root, cell, reference, budget,
-                    cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path) : null);
+                    cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path) : null, arrival);
                 if (stepMilliseconds > maximumStepMilliseconds)
                 { maximumStepMilliseconds = stepMilliseconds; maximumStepReference = reference.FormKey; }
                 referenceWatch.Stop();
@@ -1026,11 +1028,14 @@ public partial class RuntimeCoordinator
         _nativeReferenceDivergences.Clear();
     }
 
+    private static FalloutReferencePlacement? ActorSelectionArrival(FalloutCellScene cell, float[]? sourcePosition) =>
+        sourcePosition is null ? null : new(cell.Cell.FormKey, [.. sourcePosition], [0, 0, 0]);
+
     private void PlaceNativeCellReference(Node3D root, FalloutCellScene cell, FalloutPlacedReference reference,
-        FalloutNifFile? preparedModel = null, Node3D? preparedStaticRoot = null)
+        FalloutNifFile? preparedModel = null, Node3D? preparedStaticRoot = null, FalloutReferencePlacement? playerArrival = null)
     {
         var previousChildren = root.GetChildCount();
-        try { PlaceNativeReference(root, cell, reference, preparedModel: preparedModel, preparedStaticRoot: preparedStaticRoot); }
+        try { PlaceNativeReference(root, cell, reference, preparedModel: preparedModel, preparedStaticRoot: preparedStaticRoot, playerArrival: playerArrival); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             // Reject the whole failed reference. Other source references
@@ -1069,7 +1074,8 @@ public partial class RuntimeCoordinator
 
     private void PlaceNativeReference(Node3D root, FalloutCellScene cell, FalloutPlacedReference reference,
         bool materializeDisabled = false, bool observe = true, FalloutNifFile? preparedModel = null, RuntimeNativeNpc? preparedNpc = null,
-        Node3D? preparedStaticRoot = null, RuntimeNativeCreature.PreparedGeometry? preparedCreature = null)
+        Node3D? preparedStaticRoot = null, RuntimeNativeCreature.PreparedGeometry? preparedCreature = null,
+        FalloutReferencePlacement? playerArrival = null)
     {
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.");
         const string parityScope = "world/active-cell";
@@ -1169,9 +1175,16 @@ public partial class RuntimeCoordinator
                 actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                     _nativeReferences!, _nativeReferences!.Get(reference.FormKey), _nativePluginStack!, source,
                     _configuration.Player.CollisionLayer, _configuration.Player.CollisionMask | _configuration.Player.CollisionLayer, NativeCombatContext, newLaunchProcess, newIdleProcess);
-                actor.ConfigureAi(_nativePluginStack!, _nativeQuestState!, cell, ReferenceTransform,
-                    () => _nativeReferences!.ActorFactions(reference.FormKey), _nativeGameTime, _nativeGlobals, _nativeReferences,
-                    NativeActorItemCount);
+                actor.ResolveBindingLookActor = key => root.GetChildren().OfType<RuntimeNativeNpc>()
+                    .SingleOrDefault(npc => !npc.IsQueuedForDeletion() && npc.Appearance.Reference == key);
+                try
+                {
+                    actor.Combat.BindPackagesAtArrival(playerArrival, () =>
+                        actor.ConfigureAi(_nativePluginStack!, _nativeQuestState!, cell, ReferenceTransform,
+                            () => _nativeReferences!.ActorFactions(reference.FormKey), _nativeGameTime, _nativeGlobals, _nativeReferences,
+                            NativeActorItemCount));
+                }
+                finally { actor.ResolveBindingLookActor = null; }
                 root.AddChild(actor);
                 if (root.IsInsideTree()) RequireNativeActorPublication(actor);
                 AddNativeReferenceEmittance(actor, reference);
@@ -1237,8 +1250,9 @@ public partial class RuntimeCoordinator
                     _nativeReferences!, _nativeReferences.Get(reference.FormKey), _nativePluginStack!, source,
                     _configuration.Player.CollisionLayer, _configuration.Player.CollisionMask | _configuration.Player.CollisionLayer, NativeCombatContext, newLaunchProcess, newIdleProcess);
                 MarkPublication("combat");
-                actor.ConfigureAi(_nativePluginStack!, _nativeQuestState!, _nativeReferences, _nativeGameTime, _nativeGlobals,
-                    NativeActorItemCount);
+                actor.Combat.BindPackagesAtArrival(playerArrival, () =>
+                    actor.ConfigureAi(_nativePluginStack!, _nativeQuestState!, _nativeReferences, _nativeGameTime, _nativeGlobals,
+                        NativeActorItemCount));
                 MarkPublication("ai");
                 actor.ResolvePackageTarget = target => _nativeReferencePresentation?.Nodes.GetValueOrDefault(target);
                 actor.ExecutePackageEvent = (program, caller) => (_nativeOpeningStageDriver ??

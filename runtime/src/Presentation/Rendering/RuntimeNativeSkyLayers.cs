@@ -116,7 +116,6 @@ internal partial class RuntimeNativeSkyLayers : Node3D
         var night = (weights.First == 3 ? weights.FirstWeight : 0) + (weights.Second == 3 ? weights.SecondWeight : 0);
         foreach (var material in _stars) material.SetShaderParameter("stars_encoded", new Vector4(stars.X, stars.Y, stars.Z, night));
         var colors = _weatherFields.Single(field => field.Signature == "PNAM").Data;
-        if (colors.Length != 96) throw new InvalidDataException("Weather clouds require four six-sample color arrays.");
         string[] slots = ["DNAM", "CNAM", "ANAM", "BNAM"];
         foreach (var (mesh, material, layer) in _clouds)
         {
@@ -126,11 +125,9 @@ internal partial class RuntimeNativeSkyLayers : Node3D
             if (!mesh.Visible) continue;
             if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
             if (!_textures.TryGetValue(path, out var texture)) _textures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
-            var at = layer * 24;
-            float Channel(int channel) => (colors.Span[at + weights.First * 4 + channel] * weights.FirstWeight +
-                colors.Span[at + weights.Second * 4 + channel] * weights.SecondWeight) / 255f;
+            var color = weather.SampleCloud(colors.Span, weights, layer);
             material.SetShaderParameter("cloud_map", texture);
-            material.SetShaderParameter("cloud_color_encoded", new Vector3(Channel(0), Channel(1), Channel(2)));
+            material.SetShaderParameter("cloud_color_encoded", new Vector3(color[0], color[1], color[2]));
             material.SetShaderParameter("sky_upper_encoded", upper);
             material.SetShaderParameter("sky_lower_encoded", lower);
             material.SetShaderParameter("rgb_multiplier", multiplier);

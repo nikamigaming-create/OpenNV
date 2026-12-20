@@ -33,8 +33,9 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
     {
         var dialogue = Read(record);
         if (source.Form != dialogue.Form || source.Procedure != 15 || source.LocationType != 0 ||
-            source.LocationReference != chair || !dialogue.WaitsForTarget(source) || dialogue.ControlsTargetMovement)
-            throw new NotSupportedException("Seated dialogue requires a stationary wait location and independent target movement.");
+            source.LocationReference != chair || source.LocationRadius != 0 ||
+            dialogue.TriggerLocation is not null && dialogue.ControlsTargetMovement)
+            throw new NotSupportedException("Seated dialogue requires an exact seat and no unowned target destination.");
         return dialogue;
     }
 

@@ -34,7 +34,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private readonly List<ShaderMaterial> _wallMaterials = [];
     private Vector3? _playerPosition;
     private MeshInstance3D? _grid;
-    private bool _gridEnabled = true;
+    private int _gridLimit = -1, _gridPlayer = -1;
     internal Camera3D? BoardObserver { get; set; }
     private ReflectionProbe? _roomReflection;
     private ClassicRoomLighting? _roomLighting;
@@ -711,7 +711,6 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 FramePadding = policy.CameraFramePadding,
                 ShadowLight = sun,
             };
-            result.Camera.ToggleGrid += () => result._gridEnabled = !result._gridEnabled;
             result.Camera.ToggleRoofs += result._roofs.Toggle;
             result.AddChild(result.Camera);
             if (assets is not null && DisplayServer.GetName() != "headless")
@@ -724,7 +723,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             {
                 Position = new(20, 44),
                 Text = $"FALLOUT  /  {map.Name} · Map inspection\n" +
-                    "WASD pan · right-drag orbit · wheel zoom · G hex grid · R roofs" +
+                    "WASD pan · right-drag orbit · wheel zoom · G grid · Ctrl+wheel radius · R roofs" +
                     (result.Unresolved.Count == 0 ? "" : $"\n{result.Unresolved.Count} unresolved presentation bindings"),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             }; ui.AddChild(result.Caption);
@@ -771,19 +770,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
     internal void RevealPlayer(Vector3 position, int tile, ClassicMapNavigation passages)
     {
         _playerPosition = position;
+        _gridPlayer = tile;
         if (_passages == passages && (_gridSeed == tile || _reachable?.Contains(tile) == true)) return;
-        _gridSeed = tile;
         _passages = passages;
         _reachable = ClassicHexGrid.ConnectedFloor(tile, passages.Walkable);
-        var replacement = ClassicHexBlockout.Grid(_reachable, Relief);
-        replacement.Visible = false;
-        if (_grid is not null)
-        {
-            _grid.Visible = false;
-            _grid.QueueFree();
-        }
-        _grid = replacement;
-        AddChild(replacement);
+        _gridSeed = -1;
         GD.Print($"OPENNV_CLASSIC_GRID map={MapName} connected={_reachable.Count} passages={passages.Walkable.Count} floors={passages.FloorBacked.Count}");
     }
 
@@ -792,7 +783,20 @@ internal sealed partial class ClassicWorldPreview : Node3D
         if (Camera is null) return;
         var observer = BoardObserver ?? Camera;
         var board = observer.Current && (BoardObserver is not null || !Camera.FirstPerson);
-        if (_grid is not null) _grid.Visible = board && _gridEnabled && _playerPosition.HasValue;
+        var limit = Camera.GridDisplay.Limit;
+        if (board && limit >= 0 && _reachable is not null &&
+            (_gridLimit != limit || _gridSeed == -1 || _gridSeed != _gridPlayer && limit != int.MaxValue))
+        {
+            _gridSeed = _gridPlayer;
+            _gridLimit = limit;
+            var visible = limit == int.MaxValue ? _reachable :
+                ClassicHexGrid.ConnectedFloor(_gridPlayer, _reachable, limit);
+            var mesh = ClassicHexBlockout.GridMesh(visible, Relief);
+            if (_grid is null) { _grid = ClassicHexBlockout.Grid(mesh); AddChild(_grid); }
+            else _grid.Mesh = mesh;
+            _grid.SetMeta("opennv_grid_tiles", visible.Count);
+        }
+        if (_grid is not null) _grid.Visible = board && limit >= 0 && _playerPosition.HasValue;
         var focus = _playerPosition ?? Camera.Focus;
         _roofs?.Reveal(focus);
         _roomLighting?.Update(focus);

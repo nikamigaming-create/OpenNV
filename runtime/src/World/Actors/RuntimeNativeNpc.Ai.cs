@@ -417,6 +417,12 @@ internal partial class RuntimeNativeNpc
             assignment.Bind(_aiStack!, _packageEvents!);
             return;
         }
+        if (declaration.Procedure == 13 && state.FurnitureContinuation is null && state.PackageMotion?.Patrol is { } patrol)
+        {
+            FalloutPatrolRoute.Read(_aiStack!, package, Appearance.Reference!.Value).Validate(patrol);
+            assignment.Bind(_aiStack!, _packageEvents!);
+            return;
+        }
         if (declaration.Procedure != 6 || declaration.LocationType is not (0 or 2)) return;
         if (declaration.LocationType == 0 && _aiStack.GetEffective(_aiWorld!.Get(declaration.LocationReference!.Value).Base).Signature == "FURN" &&
             state.PackageMotion?.Travel is null) return;
@@ -534,7 +540,13 @@ internal partial class RuntimeNativeNpc
         var forced = acceptedSelection?.Forced == true;
         try
         {
-            var selection = ReconcileRestoredPackageSelection(acceptedSelection ?? SelectSourcePackage(), forced);
+            var candidate = acceptedSelection ?? (initializing ? SelectAtBinding() : SelectSourcePackage());
+            if (candidate is null)
+            {
+                BlockSelectionCapture("Actor package selection awaits a resident sight check.");
+                return;
+            }
+            var selection = ReconcileRestoredPackageSelection(candidate, forced);
             _requestedSelection = null;
             _furniturePendingSelection = null;
             if (_aiReferenceState is { } requestedState) requestedState.PendingPackageSelection = null;
@@ -632,8 +644,7 @@ internal partial class RuntimeNativeNpc
             }
             if (selected is null) return;
             _packageIdleSource = selection.Declaration!;
-            _packageIdles = new(_packageIdleSource, _idleReplays,
-                idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+            _packageIdles = CreatePackageIdles(_packageIdleSource);
             if (_packageIdleSource.Procedure == 0) { BeginFindFurniture(selected); return; }
             if (_packageIdleSource.Procedure == 12) { BeginSandbox(selected, initializing); return; }
             if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
@@ -699,7 +710,7 @@ internal partial class RuntimeNativeNpc
         finally
         {
             _packageChangeIdle = null;
-            if (_requestedSelection is null && _aiError is null && _pendingPackage is null &&
+            if (_sourceSelectionKnown && _requestedSelection is null && _aiError is null && _pendingPackage is null &&
                 _aiPackage?.FormKey == _selectedSourcePackage) ClearSelectionCapture();
         }
     }

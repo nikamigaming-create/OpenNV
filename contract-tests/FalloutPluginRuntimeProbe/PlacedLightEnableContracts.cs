@@ -65,7 +65,14 @@ internal static class PlacedLightEnableContracts
             Require(FalloutPlacedLightResolver.Resolve(first, source with { ModelPath = "meshes/source-light.nif" }).RadiusGameUnits ==
                 FalloutPlacedLightResolver.Resolve(first, source).RadiusGameUnits,
                 "Immutable point parameters incorrectly depend on model construction.");
-            Reject(() => FalloutPlacedLightResolver.Resolve(first with { Scale = 1.39f }, source), "unsupported XSCL");
+            foreach (var scale in new[] { .5f, 1.04f, 1.39f })
+            {
+                var scaled = FalloutPlacedLightResolver.Resolve(first with { Scale = scale, RadiusAdjustmentGameUnits = -20f }, source);
+                Require(scaled.RadiusGameUnits == 180 && scaled.Intensity == 1.5f,
+                    "Fixture scale modified the point light's radius adjustment or intensity.");
+            }
+            foreach (var scale in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+                Reject(() => FalloutPlacedLightResolver.Resolve(first with { Scale = scale }, source), "invalid XSCL");
             foreach (var flags in new uint[] { 2, 4, 0x20, 0x600, 0x80000000 })
                 Reject(() => FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = flags } }), "qualified point-light contract");
             foreach (var flags in new uint[] { 0, 1, 8, 9, 0x40, 0x41, 0x48, 0x49, 0x81, 0x101 })

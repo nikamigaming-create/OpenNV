@@ -117,11 +117,17 @@ internal partial class RuntimeNativeNpc
     internal Vector3? HeadTargetPoint => _headPose?.WorldPosition;
     internal Vector3? HeadFacingDirection => _headPose?.WorldForward;
 
+    // During package initialization the actor and its cell are not yet in
+    // the scene tree. Use the same cell being assembled, never a retiring
+    // scene or a duplicate actor from another viewport.
+    internal Func<FalloutFormKey, RuntimeNativeNpc?>? ResolveBindingLookActor { get; set; }
+
     internal void ApplyBoundHeadTrackingCommand(FalloutBoundLookCommand command)
     {
         var actor = command.Actor == Appearance.Reference ? this :
-            GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-                .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
+            ResolveBindingLookActor is { } binding ? binding(command.Actor) :
+            ResolvePackageTarget?.Invoke(command.Actor) as RuntimeNativeNpc;
+        if (!IsInstanceValid(actor) || actor!.IsQueuedForDeletion()) actor = null;
         if (actor is null && _aiStack is not null && _aiCell is not null &&
             !FalloutHeadTrackingPrograms.RequiresProcess(_aiStack.GetEffective(command.Actor), _aiCell.Cell.FormKey, false))
         {
@@ -129,18 +135,27 @@ internal partial class RuntimeNativeNpc
             return;
         }
         if (actor is null) throw new NotSupportedException($"Look actor {command.Actor} has no loaded runtime owner.");
-        actor.ApplyHeadTrackingCommand(command.Target);
+        // A package may make a second actor turn to its own caller. During
+        // binding the caller has a skeleton but no global transform yet. Check
+        // that real head owner and defer only the world-space sample to tick.
+        RuntimeNativeNpc? bindingTarget = null;
+        if (ResolveBindingLookActor is { } resolve && command.Target is { } target)
+            bindingTarget = target == Appearance.Reference ? this : resolve(target);
+        actor.ApplyHeadTrackingCommand(command.Target, bindingTarget);
         GD.Print($"OPENNV_NATIVE_LOOK actor={command.Actor} target={command.Target?.ToString() ?? "none"} sourceLine={command.Line} owner=script-head-tracking");
     }
 
-    internal void ApplyHeadTrackingCommand(FalloutFormKey? target)
+    internal void ApplyHeadTrackingCommand(FalloutFormKey? target) => ApplyHeadTrackingCommand(target, null);
+
+    private void ApplyHeadTrackingCommand(FalloutFormKey? target, RuntimeNativeNpc? bindingTarget)
     {
         if (_headTargets is null || _headTargetPoint is null || _headError is not null)
             throw new NotSupportedException(_headError ?? "Look command has no physical head-tracking owner.");
         if (target is { } reference)
         {
             // Resolve through real loaded owners before admitting the command.
-            if (_headTargetPoint(reference) is null)
+            if (bindingTarget is null ? _headTargetPoint(reference) is null :
+                bindingTarget.Appearance.Reference != reference || bindingTarget._headPose is null || bindingTarget._headError is not null)
                 throw new NotSupportedException($"Look target {reference} has no loaded target-point owner.");
             _headTargets.Look(reference);
         }

@@ -8,12 +8,36 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorCombatAudit : Node3D
 {
+    private static void CheckArrival(FalloutPluginStack records)
+    {
+        var actor = new RuntimeNativeActorCombat();
+        var placement = new FalloutReferencePlacement(records.EffectiveRecords("CELL").First().FormKey,
+            [12, -40, 72], [0, 0, 0]);
+        try
+        {
+            void CheckBinding()
+            {
+                if (actor.PackagePlayerPlacement() != placement || actor.PackagePlayer is not null)
+                    throw new InvalidOperationException("Package placement was lost or became a live combat target.");
+            }
+            actor.BindPackagesAtArrival(placement, CheckBinding);
+            if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived binding.");
+            var failure = new InvalidDataException("Fixture rejects a package.");
+            try { actor.BindPackagesAtArrival(placement, () => { CheckBinding(); throw failure; }); }
+            catch (InvalidDataException error) when (ReferenceEquals(error, failure)) { }
+            if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived rejection.");
+        }
+        finally { actor.Free(); }
+        GD.Print("OPENNV_ACTOR_ARRIVAL_PASS scoped=true detached=true failureCleanup=true");
+    }
+
     private static void CheckDefense(string root, string campaign)
     {
         RuntimeLiveContentSource.Configure(root, campaign,
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
+        CheckArrival(records);
         float full = new FalloutActorDefense(0, 0).Absorb(records, 100);
         float light = new FalloutActorDefense(0, 23).Absorb(records, 100);
         float heavy = new FalloutActorDefense(0, 99).Absorb(records, 100);

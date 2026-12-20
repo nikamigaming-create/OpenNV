@@ -250,7 +250,16 @@ internal sealed partial class RuntimeNativeActorCombat
     private void HoldSandboxActivity(FalloutPluginRecord package, FalloutSandboxPackage source,
         FalloutSandboxActivityProgress activity, double delta)
     {
-        AdvancePackageMotion(package, _actor.GlobalPosition, 0, false, delta, source.WeaponDrawn);
+        Vector3? pad = null;
+        if (delta > 0 && activity.Activity == FalloutSandboxActivityProgress.NoActivity &&
+            source.Radius > 0 && PackagePlayer is { HexViewActive: true } player)
+        {
+            var location = source.Location(_records, _world, _state.Reference);
+            var point = location.Location;
+            var center = _actor.GetParent<Node3D>().ToGlobal(new Vector3(point[0], point[2], -point[1]) * _skeleton.UnitsToMetres);
+            pad = TacticalLanding(player, target => target.DistanceTo(center) <= source.Radius * _skeleton.UnitsToMetres);
+        }
+        AdvancePackageMotion(package, pad ?? _actor.GlobalPosition, pad is null ? 0 : .04f, false, delta, source.WeaponDrawn);
         _state.PackageMotion = (_state.PackageMotion ?? throw new InvalidOperationException("Sandbox has no native idle observation."))
             with
         { Sandbox = activity, Wander = null };

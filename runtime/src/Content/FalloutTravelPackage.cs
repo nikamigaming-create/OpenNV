@@ -73,9 +73,11 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
             var target = Reference ?? throw new InvalidDataException("Travel reference location is absent.");
             var state = world.Get(target);
             var form = records.GetEffective(state.Base);
-            // A Travel location uses the marker's position. IDLM animation
-            // selection belongs to packages that use the marker, not Travel.
-            if (state.Deleted || state.DeletePending ||
+            // A PLDT radius around a door is an approach in its own cell.
+            // It grants neither activation nor travel through the portal.
+            // Exact contact with the door still needs a collision endpoint.
+            var approach = form.Signature == "DOOR" && Radius > 0;
+            if (state.Deleted || state.DeletePending || !approach &&
                 form.Signature != "IDLM" && !FalloutNewVegasBuiltinForms.IsInternalStatic(form.Signature, records.RuntimeFormId(form.FormKey)))
                 throw new NotSupportedException("Travel destination requires its non-marker interaction owner.");
             location = world.Placement(target);

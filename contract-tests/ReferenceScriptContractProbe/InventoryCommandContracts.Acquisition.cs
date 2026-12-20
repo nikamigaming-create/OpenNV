@@ -30,6 +30,8 @@ internal static partial class InventoryCommandContracts
                 Script(0x201, "scn Guard\nshort Visits\nbegin OnAdd player\nif Visits == 0\nplayer.AddItem Product 1 1\nset Visits to 1\nendif\nend", true),
                 Script(0x202, "scn Refuse\nbegin OnAdd player\nplayer.AddItem Product 1 1\nUnknownReachedEffect\nend"),
                 Record("NOTE", 5, Field("EDID", Text("CallbackNote"))),
+                Record("NOTE", 6, Field("EDID", Text("ContainerNote")), Field("FULL", Text("Storage code"))),
+                Record("GMST", 8, Field("EDID", Text("sComputersAddedNote")), Field("DATA", Text("Read %s"))),
                 Record("CONT", 0x100), Record("CELL", 0x800, Field("DATA", [1])),
                 Group(0x800, Reference("REFR", 0x900, 0x100, "SourceContainer"))));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Items.esm"]);
@@ -67,6 +69,25 @@ internal static partial class InventoryCommandContracts
                 "Returning a retained script instance replayed its one-time source branch.");
 
             container.Add(records, Key(4), 1, 1, true);
+            container.Add(records, Key(6), 2, 1, true);
+            var noteRollback = JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(),
+                Notes = world.PlayerNotes.Capture(), Notices = player.Notifications.Capture() });
+            Reject(() => owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(6), 1), new(Key(4), 1)]));
+            Require(noteRollback == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(),
+                Notes = world.PlayerNotes.Capture(), Notices = player.Notifications.Capture() }),
+                "Failed Take All leaked a note, notification or source mutation.");
+            container.Add(records, Key(2), 1, 1, true);
+            owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(6), 1), new(Key(2), 1)]);
+            Require(container.Item(Key(6))?.Count == 1 && player.Item(Key(6)) is null && player.Item(Key(2))?.Count == 4 &&
+                world.PlayerNotes.Contains(Key(6)), "Mixed container transfer did not retire only the incoming note.");
+            owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(6), 1)]);
+            var notes = new FalloutPlayerNotes(records,
+                JsonSerializer.Deserialize<FalloutPlayerNotesSnapshot>(JsonSerializer.Serialize(world.PlayerNotes.Capture()))!);
+            Require(notes.Notes.SequenceEqual([Key(6)]) && container.Item(Key(6)) is null && player.Item(Key(6)) is null &&
+                player.Notifications.Capture().Pending.Where(value => value.Event.Source == Key(6)).ToArray() is
+                    [{ Event.Kind: FalloutHudEventKind.NoteAdded, Event.Text: "Read Storage code" }],
+                "Duplicate note acquisition duplicated inventory or feedback, or lost membership on cold restore.");
+            Console.WriteLine("OPENNV_CONTAINER_NOTE_PASS mixed=true repeated=true cold=true atomic=true");
             var before = JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(), Messages = scripts.MessageResults.Capture() });
             Reject(() => owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(4), 1)]));
             Require(before == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(), Messages = scripts.MessageResults.Capture() }),

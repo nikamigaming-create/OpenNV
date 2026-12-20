@@ -107,7 +107,7 @@ internal partial class RuntimeNativeNpc
         _sandboxFurniturePackageExit = saved.SandboxPackageExit;
         _sandboxPackage = saved.SandboxActivity ? FalloutSandboxPackage.Read(package) : null;
         _sandboxWander = null;
-        _packageIdles = saved.SandboxActivity ? null : new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = saved.SandboxActivity ? null : CreatePackageIdles(source);
         RestorePackageIdleState(saved.IdleState);
         _furnitureIdles = new(_aiStack, Appearance.SkeletonPath);
         _furnitureSearchRemaining = saved.SearchRemaining;

@@ -28,7 +28,9 @@ public sealed partial class PlayAudit
         if (!ReferenceEquals(_player, player) || !ReferenceEquals(_opening, session) || player.GlobalTransform != start ||
             wasHex == player.HexWorldView || camera is null || (camera.Name == "HexCamera") != player.HexWorldView ||
             !string.Equals(before, State(), StringComparison.Ordinal))
-            throw new InvalidOperationException("View change failed or mutated the actor, inventory, quest or session.");
+            throw new InvalidOperationException($"View change failed: fromHex={wasHex} toHex={player.HexWorldView} " +
+                $"camera={camera?.Name} transform={player.GlobalTransform == start} actor={ReferenceEquals(_player, player)} " +
+                $"session={ReferenceEquals(_opening, session)} state={string.Equals(before, State(), StringComparison.Ordinal)}");
         GD.Print($"OPENNV_VIEW_SWITCH hex={player.HexWorldView} camera={camera.Name} position={start.Origin} state=preserved");
     }
 

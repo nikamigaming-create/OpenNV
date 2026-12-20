@@ -82,9 +82,9 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         _followHex = false;
         _shotSeconds = -1; _yaw = yaw; Pitch = pitch; UpdateCamera();
     }
-    internal event Action? ToggleGrid;
+    internal TacticalGridPreference GridDisplay { get; set; } = new();
     internal event Action? ToggleRoofs;
-    internal void SwitchGrid() => ToggleGrid?.Invoke();
+    internal void SwitchGrid() => GridDisplay.Cycle();
 
     public override void _Ready() => UpdateCamera();
 
@@ -118,7 +118,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     public override void _UnhandledInput(InputEvent input)
     {
         if (!Current) return;
-        if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G }) ToggleGrid?.Invoke();
+        if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G }) SwitchGrid();
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }) ToggleRoofs?.Invoke();
         if (FirstPerson)
         {
@@ -132,6 +132,11 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         }
         if (input is InputEventMouseButton { Pressed: true } button)
         {
+            if (button.CtrlPressed && button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                GridDisplay.Resize(button.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                return;
+            }
             if (button.ButtonIndex == MouseButton.WheelUp) Distance = Math.Clamp(Distance * 0.86f, MinimumDistance, MaximumDistance);
             if (button.ButtonIndex == MouseButton.WheelDown) Distance = Math.Clamp(Distance / 0.86f, MinimumDistance, MaximumDistance);
         }

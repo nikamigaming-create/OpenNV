@@ -54,6 +54,18 @@ public partial class NativeLocomotionAudit
                 _ => true, 512, targetRadius: tail.ArrivalRadius, corridor: tail.Corridor);
             if (body.GlobalTransform != pose || route.Path[^1].DistanceTo(goal) > radius || !placement.CanStand(route.Path[^1]))
                 throw new InvalidOperationException("Long terminal query changed its radius, moved its body or selected an unsupported endpoint.");
+            var retry = false;
+            try
+            {
+                _ = NativeCapsuleNavigation.TerminalRegionCorridor([portal, goal + Vector3.Up * 3],
+                    point => Math.Abs(point.Y - goal.Y) < NativeCapsuleNavigation.SourceHeightTolerance);
+            }
+            catch (InvalidOperationException) { retry = true; }
+            if (!retry) throw new InvalidOperationException("A pursuit endpoint on another floor was admitted.");
+            var invalid = false;
+            try { _ = NativeCapsuleNavigation.TerminalRegionCorridor([], _ => true); }
+            catch (InvalidDataException) { invalid = true; }
+            if (!invalid) throw new InvalidOperationException("An empty source corridor was treated as retryable.");
             var occupiedPortal = goal + Vector3.Back * .1f;
             var regionalCorridor = NativeCapsuleNavigation.TerminalRegionCorridor([portal, occupiedPortal, goal],
                 point => point.DistanceTo(goal) <= radius);

@@ -218,7 +218,17 @@ internal sealed partial class RuntimeNativeActorCombat
             Math.Min(1, budget / angle)).Normalized()).Scaled(_movementWorldScale);
     }
 
-    private void MoveActor(Vector3 localMotion, double delta, Vector3? waypoint = null)
+    private Vector3? TacticalLanding(RuntimeNativePlayer? player, Func<Vector3, bool> allowed)
+    {
+        if (player is not { HexViewActive: true, HexBoard: { } board } || _mover is not { } mover ||
+            !mover.IsOnFloor() || _routeDoor is not null || _state.Restrained || _state.KnockedDown ||
+            _state.Unconscious || _context!.DialogueBusy?.Invoke(_state.Reference) == true) return null;
+        _movementEdge ??= new(mover, _context.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
+        return board.ClaimActorPad(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0, _movementEdge, allowed);
+    }
+
+    private void MoveActor(Vector3 localMotion, double delta, Vector3? waypoint = null, GuardRange? guard = null,
+        bool tacticalLanding = false)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.ActorMove);
         var body = _mover!;
@@ -233,13 +243,14 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             motion *= _pathHeadingMotionScale;
             motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition, motion, destination);
+            if (guard is { } range) motion *= range.Fraction(body.GlobalPosition, motion);
             if (!motion.IsZeroApprox())
             {
-                if (_movementCorridorFloor is null && !_routeDirectOnly) pathBlock = "source-corridor-floor-unbound";
+                if (_movementCorridorFloor is null && !_routeDirectOnly && !tacticalLanding) pathBlock = "source-corridor-floor-unbound";
                 else
                 {
                     _movementEdge ??= new(body, _context!.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
-                    var accepted = _routeDirectOnly
+                    var accepted = tacticalLanding || _routeDirectOnly
                         ? _movementEdge.ValidateDirectSegment(body.GlobalPosition, body.GlobalPosition + motion, out _, out pathBlock)
                         : _movementEdge.ValidateSegment(body.GlobalPosition, body.GlobalPosition + motion,
                             _movementCorridorFloor!, out _, out pathBlock);

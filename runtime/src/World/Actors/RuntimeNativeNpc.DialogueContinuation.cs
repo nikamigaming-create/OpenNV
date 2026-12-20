@@ -50,7 +50,7 @@ internal partial class RuntimeNativeNpc
         saved.Validate(_aiStack!, _aiReferenceState!);
         _aiPackage = _aiStack!.GetEffective(saved.Assignment.Package);
         _packageIdleSource = FalloutScriptPackage.Read(_aiPackage);
-        _packageIdles = new(_packageIdleSource, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = CreatePackageIdles(_packageIdleSource);
         RestorePackageIdleState(saved.IdleState);
         _dialoguePackage = FalloutDialoguePackage.Read(_aiPackage); _dialoguePackageRequested = false;
         _dialogueWaitReached = saved.WaitReached; _dialogueNativeMovement = saved.NativeMovement; _dialogueWaitPositionPending = false;

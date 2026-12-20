@@ -119,15 +119,41 @@ internal partial class RuntimeNativePlayer
         distance = Mathf.Lerp(distance, separation, blend);
     }
 
+    private Vector3 _cutEye;
+    private Vector4 _cutBody, _cutOther;
+
+    // Match NativeNifMaterialEnvironment. A wall removed from the tactical
+    // camera must not eat clicks. Gameplay line of sight uses normal physics.
+    internal bool HexFragmentHidden(Vector3 point) => _hexCutPublished &&
+        (HiddenAt(point, _cutEye, _cutBody) || HiddenAt(point, _cutEye, _cutOther));
+
+    internal static bool HiddenAt(Vector3 point, Vector3 eye, Vector4 body)
+    {
+        var h = point.Y - body.Y;
+        if (body.W <= 0 || h <= .08f || point.Y >= eye.Y) return false;
+        var rise = Math.Max(eye.Y - body.Y, .001f);
+        var toward = new Vector2(eye.X - body.X, eye.Z - body.Z);
+        var foot = toward * ((h - .08f) / Math.Max(rise - .08f, .001f));
+        var head = toward * (Math.Max(h - body.W, 0) / Math.Max(rise - body.W, .001f));
+        var delta = new Vector2(point.X - body.X, point.Z - body.Z);
+        var span = foot - head;
+        var t = Math.Clamp((delta - head).Dot(span) / Math.Max(span.LengthSquared(), .0001f), 0, 1);
+        var radius = Math.Clamp(body.W * .68f, .65f, 1.32f);
+        return (h > body.W || delta.Dot(toward) > 0) && (delta - (head + span * t)).Length() < radius;
+    }
+
     private void PublishHexCutaway(Vector3 eye)
     {
         var feet = GlobalPosition;
         RenderingServer.GlobalShaderParameterSet(CutPlane, new Vector4(eye.X, eye.Y, eye.Z, CutHeight));
-        RenderingServer.GlobalShaderParameterSet(CutSubject, new Vector4(feet.X, feet.Y, feet.Z, PhysicalHeight));
+        _cutEye = eye;
+        _cutBody = new Vector4(feet.X, feet.Y, feet.Z, PhysicalHeight);
+        RenderingServer.GlobalShaderParameterSet(CutSubject, _cutBody);
         var speaker = _talkBlend > 0 ? _talkPoint : HexSpeaker?.Invoke() is { } actor && NearbyPartner(actor, 6)
             ? actor.GlobalPosition + Vector3.Up * 1.65f : (Vector3?)null;
-        RenderingServer.GlobalShaderParameterSet(CutPartner, speaker is { } head
-            ? new Vector4(head.X, feet.Y, head.Z, Mathf.Clamp(head.Y - feet.Y + .2f, .55f, 2.2f)) : Vector4.Zero);
+        _cutOther = speaker is { } head
+            ? new Vector4(head.X, feet.Y, head.Z, Mathf.Clamp(head.Y - feet.Y + .2f, .55f, 2.2f)) : Vector4.Zero;
+        RenderingServer.GlobalShaderParameterSet(CutPartner, _cutOther);
         _hexCutPublished = true;
     }
 }

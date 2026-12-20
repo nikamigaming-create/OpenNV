@@ -103,7 +103,7 @@ public sealed partial class PlayAudit : Node
                     .Where(c => c.IsVisibleInTree()).ToArray();
                 // This tools launch uses a fresh, isolated profile. Use the first offered
                 // choice for a new character, and the second button for appearance confirmation.
-                if (buttons.Length > 0)
+                if (buttons.Length > 0 && !_route.Any(step => step.StartsWith("button:MM_Button_", StringComparison.Ordinal)))
                 {
                     _messageSince = now;
                     var index = buttons.Length == 2 && _message.GetParent() is RuntimeNativeRaceSexEntry ? 1 : 0;

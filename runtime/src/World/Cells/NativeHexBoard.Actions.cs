@@ -29,9 +29,7 @@ internal sealed partial class NativeHexBoard
     private Selection? PickAction(NativeHexRay ray, PhysicsDirectSpaceState3D space)
     {
         if (_player.HexAction is null || !_player.HexCanActivate) return null;
-        _interact.From = ray.From;
-        _interact.To = ray.To;
-        using var hit = space.IntersectRay(_interact);
+        using var hit = CastVisible(ray, space, _interact);
         if (!hit.TryGetValue("collider", out var raw) || raw.AsGodotObject() is not Node collider ||
             _player.HexAction(collider) is not { Present: true } action) return null;
         var point = hit["position"].AsVector3();

@@ -8,6 +8,37 @@ internal sealed partial class RuntimeNativeActorCombat
 {
     private (FalloutFormKey Package, Vector3 Authored, Vector3 Floor)? _guardDestination;
 
+    private readonly record struct GuardRange(Vector3 Center, float Radius)
+    {
+        internal float Fraction(Vector3 from, Vector3 motion) =>
+            FalloutGuardPackage.PursuitFraction(from.X - Center.X, from.Z - Center.Z, motion.X, motion.Z, Radius);
+
+        internal Vector3? Limit(Vector3 from, Vector3 waypoint)
+        {
+            var motion = waypoint - from;
+            var fraction = Fraction(from, motion);
+            return fraction == 0 ? null : from + motion * fraction;
+        }
+    }
+
+    private GuardRange? GuardPursuitRange()
+    {
+        var active = _actor switch
+        {
+            RuntimeNativeNpc npc => npc.GuardCombatSource,
+            RuntimeNativeCreature creature => creature.GuardCombatSource,
+            _ => null
+        };
+        if (active is not { } guard) return null;
+        var center = GuardMarker(guard.Progress);
+        var radius = guard.Source.CombatRadius(FalloutGameSettingFloats.Read(_records, "fCombatGuardRadiusMin"),
+            FalloutGameSettingFloats.Read(_records, "fCombatGuardRadiusMult"));
+        return new(center, radius * _skeleton.UnitsToMetres);
+    }
+
+    private Vector3 GuardMarker(FalloutTravelProgress progress) => _actor.GetParent<Node3D>().ToGlobal(
+        new Vector3(progress.Location[0], progress.Location[2], -progress.Location[1]) * _skeleton.UnitsToMetres);
+
     internal FalloutTravelProgress AdvanceGuard(FalloutPluginRecord package, FalloutGuardPackage source,
         FalloutTravelProgress progress, double delta)
     {
@@ -15,8 +46,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (current.Cell != progress.Cell) throw new NotSupportedException("Guard marker moved outside its resident cell.");
         if (!current.Location.SequenceEqual(progress.Location)) progress = current;
         if (progress.Complete) source.RequireStationaryBehavior();
-        var authored = _actor.GetParent<Node3D>().ToGlobal(
-            new Vector3(progress.Location[0], progress.Location[2], -progress.Location[1]) * _skeleton.UnitsToMetres);
+        var authored = GuardMarker(progress);
         if (_guardDestination is not { } previous || previous.Package != package.FormKey || previous.Authored != authored)
             _guardDestination = (package.FormKey, authored, ProjectPackageDestination(authored));
         var destination = _guardDestination.Value.Floor;

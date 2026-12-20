@@ -8,6 +8,7 @@ internal sealed record FalloutEditorTravelPackage(FalloutFormKey Form, uint Flag
     internal bool Running => (Flags & 0x2000) != 0;
     internal bool WeaponDrawn => (Flags & 0x800000) != 0;
     internal bool MustComplete => (Flags & 4) != 0;
+    internal bool NoCombatAlert => (Flags & 0x08000000) != 0;
 
     internal static FalloutEditorTravelPackage Read(FalloutPluginRecord record)
     {
@@ -16,7 +17,10 @@ internal sealed record FalloutEditorTravelPackage(FalloutFormKey Form, uint Flag
             throw new InvalidDataException("Package is not Travel to editor location.");
         var data = FalloutPackageData.Read(record);
         var flags = data.Flags;
-        const uint supported = 2 | 4 | 0x1000 | 0x2000 | 0x800000 | FalloutScriptPackage.HeadTrackingOffFlag;
+        // No Combat Alert suppresses the search on marginal detection.
+        // The shared detection path only admits direct sight or an actual
+        // attack. This flag does not grant Travel During Combat.
+        const uint supported = 2 | 4 | 0x1000 | 0x2000 | 0x800000 | 0x08000000 | FalloutScriptPackage.HeadTrackingOffFlag;
         if ((flags & ~supported) != 0 || (flags & 0x1000) == 0 && data.BehaviorFlags != 0 || data.SpecificFlags is not (null or 0) ||
             record.ReadSubrecords().Any(field => field.Signature is "PLD2" or "PTDT" or "PTD2"))
             throw new NotSupportedException("Editor travel needs its additional behavior, search or target owner.");

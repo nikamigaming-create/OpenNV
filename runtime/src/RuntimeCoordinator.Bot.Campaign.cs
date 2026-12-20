@@ -112,7 +112,7 @@ public partial class RuntimeCoordinator
                                 var route = _campaignPortals.Find(current.FormKey, placement.Cell,
                                     reference => world.CanActivate(reference) &&
                                         (world.Lock(reference) is not { } gate ||
-                                            gate.Key is { } key && _nativeInventory.Item(key) is not null));
+                                            gate.Key is { } key && world.PlayerHasKey(key, _nativeInventory)));
                                 if (route.Count == 0) throw new InvalidDataException("Cross-cell campaign goal has no source portal action.");
                                 action = route[0];
                                 mode = world.IsResident(action) ? "interact" : "travel";

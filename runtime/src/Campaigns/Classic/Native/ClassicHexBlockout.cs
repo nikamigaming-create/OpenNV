@@ -302,7 +302,7 @@ internal static class ClassicHexBlockout
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
     }
 
-    internal static MeshInstance3D Grid(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
+    internal static ArrayMesh GridMesh(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
     {
         // Half of each shared edge belongs to each hex. A narrow ink border
         // holds the line against light sand as well as dark vault floors.
@@ -333,7 +333,11 @@ internal static class ClassicHexBlockout
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
         if (vertices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return new MeshInstance3D
+        return mesh;
+    }
+
+    internal static MeshInstance3D Grid(ArrayMesh mesh) =>
+        new MeshInstance3D
         {
             Name = "SourceHexGrid",
             Mesh = mesh,
@@ -359,5 +363,4 @@ internal static class ClassicHexBlockout
                 }
             }
         };
-    }
 }

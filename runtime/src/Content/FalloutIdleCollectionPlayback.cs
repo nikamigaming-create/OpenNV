@@ -7,7 +7,8 @@ internal sealed class FalloutIdleCollectionPlayback(FalloutIdleCollection source
     Func<FalloutFormKey, bool> eligible, Func<uint, uint>? random = null)
 {
     internal FalloutIdleCollectionPlayback(FalloutScriptPackage source, FalloutIdleReplayState replay,
-        Func<FalloutFormKey, bool> eligible) : this(new FalloutIdleCollection(source.Form, source.IdleFlags, source.IdleTimer, source.Idles), replay, eligible) { }
+        Func<FalloutFormKey, bool> eligible, Func<uint, uint>? random = null)
+        : this(new FalloutIdleCollection(source.Form, source.IdleFlags, source.IdleTimer, source.Idles), replay, eligible, random) { }
     private int _cursor;
     private int _selectionCount;
     internal FalloutIdleCollection Source { get; } = source;
@@ -24,8 +25,8 @@ internal sealed class FalloutIdleCollectionPlayback(FalloutIdleCollection source
             saved.Cursor > saved.SelectionCount || !double.IsFinite(saved.WaitSeconds) || saved.WaitSeconds < 0 ||
             saved.WaitSeconds > Source.IdleTimer || saved.Complete && !Source.DoOnce ||
             saved.Cursor == 0 && (saved.SelectionCount != 0 || saved.WaitSeconds != 0 || saved.Complete) ||
-            saved.WaitSeconds > 0 && (saved.Complete || saved.Cursor != saved.SelectionCount) ||
-            saved.Complete && (saved.Cursor != saved.SelectionCount || saved.WaitSeconds != 0))
+            saved.WaitSeconds > 0 && saved.Complete ||
+            Source.RunInSequence && (saved.Complete || saved.WaitSeconds > 0) && saved.Cursor != saved.SelectionCount)
             throw new InvalidDataException("Saved idle collection differs from its source selection and timer.");
         _cursor = saved.Cursor; _selectionCount = saved.SelectionCount;
         WaitSeconds = saved.WaitSeconds; Complete = saved.Complete;
@@ -43,7 +44,7 @@ internal sealed class FalloutIdleCollectionPlayback(FalloutIdleCollection source
             Restore(saved ?? new(1, 1, 0, false));
         }
         if (_cursor == 0 || Complete || WaitSeconds != 0 || saved is not null && saved != Capture() ||
-            Source.RunInSequence && _selectionCount == Source.Idles.Count && Source.Idles[_cursor - 1] != idle)
+            _selectionCount == Source.Idles.Count && Source.Idles[_cursor - 1] != idle)
             throw new InvalidDataException("Restored idle has a conflicting collection selection.");
     }
 

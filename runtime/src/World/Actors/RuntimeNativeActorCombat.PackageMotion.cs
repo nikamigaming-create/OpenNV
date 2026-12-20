@@ -48,14 +48,28 @@ internal sealed partial class RuntimeNativeActorCombat
             ? new(error, _routeFailures, Math.Max(0, _routeClock)) : null;
     internal RuntimeNativePlayer? PackagePlayer => _context?.Player();
     internal FalloutFormKey? PackagePlayerCell => _context?.PlayerCell?.Invoke();
-    internal bool PackagePlayerInSameCell()
+    private FalloutReferencePlacement? _playerArrival;
+
+    internal void BindPackagesAtArrival(FalloutReferencePlacement? placement, Action bind)
     {
-        var player = PackagePlayer ?? throw new NotSupportedException("Package continuation has no live player spatial owner.");
-        var cell = PackagePlayerCell ?? throw new NotSupportedException("Package continuation has no current player cell.");
-        var position = player.GlobalPosition / _skeleton.UnitsToMetres;
-        return _world.InSameCell(_state.Reference, _records.RuntimeFormKey(0x14),
-            new(cell, [position.X, -position.Z, position.Y], [0, 0, 0]), _skeleton.UnitsToMetres);
+        // The detached destination evaluates package conditions before the
+        // player body can move there. Scope the actual save/door destination
+        // to that evaluation. Never expose it to live perception or combat.
+        _playerArrival = placement;
+        try { bind(); }
+        finally { _playerArrival = null; }
     }
+
+    internal FalloutReferencePlacement? PackagePlayerPlacement()
+    {
+        if (_playerArrival is not null) return _playerArrival;
+        if (PackagePlayer is not { } player || PackagePlayerCell is not { } cell) return null;
+        var position = player.GlobalPosition / _skeleton.UnitsToMetres;
+        return new(cell, [position.X, -position.Z, position.Y], [0, 0, 0]);
+    }
+
+    internal bool PackagePlayerInSameCell() => _world.InSameCell(_state.Reference, _records.RuntimeFormKey(0x14),
+        PackagePlayerPlacement() ?? throw new NotSupportedException("Package continuation has no player spatial owner."), _skeleton.UnitsToMetres);
     internal FalloutActorPackageMotion? PackageMotion => _state.PackageMotion;
     internal bool SandboxAdmissionCaptureReady => !Dead && !OwnsPose && !_state.Restrained && StoppedAiPoseCaptureReady &&
         _state.Engagement is null && _state.PackageMotion is null && _pursuitPath.Length == 0 &&

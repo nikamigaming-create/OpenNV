@@ -29,16 +29,16 @@ internal static class NativeNifMaterialEnvironment
         instance uniform bool opennv_tactical_actor : instance_index(8) = false;
         bool owned_obstructs_body(vec3 p, vec3 eye, vec4 body) {
             float h = p.y - body.y;
-            if (body.w <= 0.0 || h <= 0.16 || p.y >= eye.y) return false;
+            if (body.w <= 0.0 || h <= 0.08 || p.y >= eye.y) return false;
             float rise = max(eye.y - body.y, 0.001);
             vec2 toward_eye = eye.xz - body.xz;
-            vec2 foot = toward_eye * ((h - 0.16) / max(rise - 0.16, 0.001));
+            vec2 foot = toward_eye * ((h - 0.08) / max(rise - 0.08, 0.001));
             vec2 head = toward_eye * (max(h - body.w, 0.0) / max(rise - body.w, 0.001));
             vec2 delta = p.xz - body.xz;
             vec2 span = foot - head;
             float t = clamp(dot(delta - head, span) / max(dot(span, span), 0.0001), 0.0, 1.0);
-            float radius = clamp(body.w * 0.33, 0.34, 0.62);
-            return (h > body.w || dot(delta, delta) > 0.12) &&
+            float radius = clamp(body.w * 0.68, 0.65, 1.32);
+            return (h > body.w || dot(delta, toward_eye) > 0.0) &&
                 length(delta - (head + span * t)) < radius;
         }
         bool owned_tactical_clip(vec3 p, vec3 eye) {

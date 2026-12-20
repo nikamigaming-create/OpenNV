@@ -28,6 +28,25 @@ public sealed partial class PlayAudit
             _route.Enqueue(step);
     }
 
+    private void ClickOfferedChoice(string kind, int row, ulong now)
+    {
+        var choices = GetTree().Root.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>()
+            .Where(b => b.IsVisibleInTree() && !b.Disabled && !b.IsQueuedForDeletion() &&
+                b.GetGlobalRect().HasArea() && b.HasMeta("opennv_source_choice_kind") &&
+                b.GetMeta("opennv_source_choice_kind").AsString() == kind)
+            .OrderBy(b => b.GetGlobalRect().Position.Y).ToArray();
+        if (choices.Length == 0) return;
+        if (row < 1 || row > choices.Length)
+            throw new InvalidOperationException("Choice outside the visible list.");
+        var cursor = choices[row - 1].GetGlobalRect().GetCenter();
+        if (!GetViewport().GetVisibleRect().HasPoint(cursor))
+            throw new InvalidOperationException("Choice is off-screen.");
+        GD.Print($"OPENNV_WALK_CHOICE kind={kind} row={row} offered={choices.Length} at={cursor}");
+        _route.Dequeue();
+        ClickAt(cursor);
+        _routeAt = now + 1200;
+    }
+
     private void FollowRoute(ulong now, double elapsed)
     {
         var player = _player!;
@@ -59,6 +78,39 @@ public sealed partial class PlayAudit
             return;
         }
         var request = _route.Peek();
+        if (request == "frame")
+        {
+            var output = OS.GetEnvironment("OPENNV_INSPECT_DIRECTORY");
+            if (_journal is null || !Path.IsPathFullyQualified(output) || !Directory.Exists(output))
+                throw new InvalidOperationException("A selected visual check needs a private scratch directory.");
+            // One on-demand viewport for reviewing a click or occlusion.
+            // The caller removes this directory in its termination path.
+            _route.Dequeue();
+            using var image = GetViewport().GetTexture().GetImage();
+            var width = Math.Min(image.GetWidth(), 960);
+            if (image.GetWidth() != width)
+                image.Resize(width, image.GetHeight() * width / image.GetWidth(), Image.Interpolation.Bilinear);
+            var result = image.SavePng(Path.Combine(output, "inspect.png"));
+            if (result != Error.Ok) throw new IOException($"Viewport readback failed: {result}.");
+            GD.Print($"OPENNV_WALK_FRAME t={elapsed:F2} size={image.GetSize()}");
+            _routeAt = now + 200;
+            return;
+        }
+        if (request == "pads")
+        {
+            _route.Dequeue();
+            if (player.HexViewActive && player.HexBoard is { } grid && GetViewport().GetCamera3D() is { } eye)
+            {
+                var visible = GetViewport().GetVisibleRect();
+                var pads = grid.Floor.Around(player.GlobalPosition, 18).Where(grid.Offered)
+                    .Where(tile => !eye.IsPositionBehind(tile.Center) && visible.HasPoint(eye.UnprojectPosition(tile.Center)));
+                foreach (var part in pads.Chunk(10))
+                    GD.Print("OPENNV_WALK_PADS " + string.Join(' ', part.Select(t => $"{t.Center.X:F2},{t.Center.Y:F2},{t.Center.Z:F1}")));
+                GD.Print($"OPENNV_WALK_SURVEY mode={player.GridDisplay.Label} shown={grid.VisibleTiles} reached={grid.ReachedTiles}");
+            }
+            _routeAt = now + 200;
+            return;
+        }
         if (request.StartsWith("button:", StringComparison.Ordinal) || request == "tags")
         {
             var selector = request == "tags" ? "CGM_DoneButton" : request[7..];
@@ -105,15 +157,20 @@ public sealed partial class PlayAudit
         }
         if (request.StartsWith("reply:", StringComparison.Ordinal) || request.StartsWith("ifreply:", StringComparison.Ordinal))
         {
-            if (request.StartsWith("ifreply:", StringComparison.Ordinal) && player.HexViewActive && !GetTree().Paused)
+            if (request.StartsWith("ifreply:", StringComparison.Ordinal) && !player.ModalInput && !GetTree().Paused)
             {
                 _route.Dequeue();
+                return;
+            }
+            var row = int.Parse(request[(request.IndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+            if (!player.HexWorldView)
+            {
+                ClickOfferedChoice("dialogue", row, now);
                 return;
             }
             var conversation = GetTree().Root.FindChild("HexDialogue", true, false) as Control;
             if (conversation?.IsVisibleInTree() != true || !conversation.HasMeta("opennv_reply_count") ||
                 conversation.GetMeta("opennv_reply_count").AsInt32() < 1) return;
-            var row = int.Parse(request[(request.IndexOf(':') + 1)..], CultureInfo.InvariantCulture);
             if (row < 1 || row > 9 || row > conversation.GetMeta("opennv_reply_count").AsInt32())
                 throw new InvalidOperationException("Reply outside the visible list.");
             GD.Print($"OPENNV_WALK_REPLY option={row} hex={player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name}");
@@ -121,6 +178,24 @@ public sealed partial class PlayAudit
             _route.Dequeue();
             KeyPress(Key.Key1 + row - 1);
             _routeAt = now + 1200;
+            return;
+        }
+        if (request is "takeall" or "container-close")
+        {
+            if (GetTree().Root.FindChild("OwnedContainerMenu", true, false) is not Presentation.Ui.NativeOwnedContainerMenu menu ||
+                !menu.IsVisibleInTree() || menu.IsQueuedForDeletion()) return;
+            if (menu.TransferError is { } error)
+                throw new InvalidOperationException("Container refused the last transfer: " + error);
+            var key = _route.Dequeue() == "takeall" ? Key.A : Key.Escape;
+            GD.Print($"OPENNV_WALK_CONTAINER key={key}");
+            KeyPress(key);
+            _routeAt = now + 850;
+            return;
+        }
+        if (request.StartsWith("terminal:", StringComparison.Ordinal))
+        {
+            if (request == "terminal:back") ClickOfferedChoice("terminal-back", 1, now);
+            else ClickOfferedChoice("terminal", int.Parse(request[9..], CultureInfo.InvariantCulture), now);
             return;
         }
         if (request.StartsWith("pipitem:", StringComparison.Ordinal))
@@ -157,7 +232,7 @@ public sealed partial class PlayAudit
         _lastPosition = player.GlobalPosition;
         GD.Print($"OPENNV_WALK t={elapsed:F2} stage={_opening!.Stage} input={command} at={player.GlobalPosition} " +
             $"delta={delta} forward={-player.Camera.GlobalBasis.Z} hex={player.HexWorldView} canWalk={player.HexViewActive} fight={player.SourceControls.Fighting} drawn={player.WeaponDrawn} grounded={player.IsOnFloor()} " +
-            $"tiles={player.HexBoard?.VisibleTiles} people={player.HexBoard?.Occupants} left={player.HexBoard?.Remaining} status={player.HexBoard?.Status} rejected={player.HexBoard?.Rejection}");
+            $"grid={player.GridDisplay.Label} tiles={player.HexBoard?.VisibleTiles} reached={player.HexBoard?.ReachedTiles} people={player.HexBoard?.Occupants} left={player.HexBoard?.Remaining} status={player.HexBoard?.Status} rejected={player.HexBoard?.Rejection}");
         var parts = command.Split(':');
         _routeAt = now + 900;
         float Number(int i) => float.Parse(parts[i], CultureInfo.InvariantCulture);
@@ -288,7 +363,7 @@ public sealed partial class PlayAudit
                     GD.Print($"OPENNV_WALK_OFFSCREEN tile={address} point={point} sent=false remaining=cancelled");
                     break;
                 }
-                GD.Print($"OPENNV_WALK_CLICK target={target} screen={point} tile={address} supported={tile is not null} origin={origin?.Address}");
+                GD.Print($"OPENNV_WALK_CLICK target={target} screen={point} tile={address} supported={tile is not null} offered={tile is not null && board.Offered(tile)} origin={origin?.Address}");
                 if (parts[0] == "hover")
                     PushPointer(new InputEventMouseMotion { Position = point, GlobalPosition = point });
                 else ClickAt(point);

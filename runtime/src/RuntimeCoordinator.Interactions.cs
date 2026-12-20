@@ -230,8 +230,10 @@ public partial class RuntimeCoordinator
             SaveNativeInteraction();
             return;
         }
-        if (!player && (type != "DOOR" || !world.CanNpcOpenDoor(reference.FormKey, actor)))
-            throw new NotSupportedException($"Default interaction by {actor} requires an ordinary door admitting that NPC.");
+        if (!player && (type != "DOOR" ||
+            !world.CanNpcOpenDoor(reference.FormKey, actor) &&
+            (reference.Teleport is not null || !world.CanSwitchOpenDoor(reference.FormKey, actor))))
+            throw new NotSupportedException($"Default interaction by {actor} has no permitted door action.");
         var hacked = type == "TERM" && _nativeOpeningStageDriver!.TerminalHacked(reference.FormKey);
         if (player && type is "DOOR" or "CONT" or "TERM" && !hacked && !world.UnlockWithKey(reference.FormKey, _nativeInventory))
         {

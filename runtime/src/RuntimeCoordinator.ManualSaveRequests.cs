@@ -138,7 +138,7 @@ public partial class RuntimeCoordinator
                 GD.Print($"OPENNV_NATIVE_SAVE_SLOT_CREATED id={receipt.CommittedSlot!.Id} save={receipt.CommittedSlot.Path} request={receipt.Generation}");
             else
             {
-                if (receipt.Error == "actor-procedure-initialization" && _nativeReferences is { } references)
+                if (_nativeReferences is { HasPendingProcedureCapture: true } references)
                     GD.Print($"OPENNV_NATIVE_SAVE_PROCEDURE_BLOCKERS {System.Text.Json.JsonSerializer.Serialize(references.PendingProcedureCaptures)}");
                 GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_FAILURE generation={receipt.Generation} disposition={receipt.Disposition} error={receipt.Error}");
             }

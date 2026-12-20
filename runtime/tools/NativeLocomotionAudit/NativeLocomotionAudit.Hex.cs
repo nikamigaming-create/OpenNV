@@ -27,7 +27,8 @@ public partial class NativeLocomotionAudit
         }
         Box(new(0, -0.5f, 0), new(12, 1, 12));
         Box(new(0, 1.5f, -2), new(6, 3, 0.2f));
-        var player = new RuntimeNativePlayer { HexPresentation = true };
+        var actors = new List<CharacterBody3D>();
+        var player = new RuntimeNativePlayer { HexPresentation = true, HexActors = () => actors };
         var forward = configuration.Player.DesktopInput.MoveForward.Action;
         try
         {
@@ -84,6 +85,21 @@ public partial class NativeLocomotionAudit
             flight.SelectSurface(lowerEnd, 9, .8f, columns, surface, lowerEnd.Y + 1.94f);
             if (surface.Count != 3 || surface.Any(t => t.Center.Y > lowerEnd.Y + 1.94f))
                 throw new InvalidOperationException("The ascent selected an invisible floor above the cut plane.");
+            // The nearest height is a closed-cover candidate. When it
+            // stops supporting a body, both directions must use the tread.
+            var overlap = new NativeHexFloor();
+            var upper = overlap.AddFloor(new(0, 0), Vector3.Zero, Vector3.Up)!;
+            var cover = overlap.AddFloor(new(0, 1), Vector3.Back, Vector3.Up)!;
+            var treadUnderCover = overlap.AddFloor(new(0, 1), Vector3.Back + Vector3.Down * .88f, Vector3.Up)!;
+            var lower = overlap.AddFloor(new(0, 2), 2 * Vector3.Back + Vector3.Down * 1.76f, Vector3.Up)!;
+            var rejected = new HashSet<(NativeHexFloor.Tile, NativeHexFloor.Tile)>();
+            var descending = overlap.Route(upper, lower, 1, tile => tile == cover, rejected);
+            var ascending = overlap.Route(lower, upper, 1, tile => tile == cover, rejected);
+            if (descending is not [var down, _] || ascending is not [var up, _] ||
+                down != treadUnderCover || up != treadUnderCover ||
+                overlap.Route(upper, lower, .75f, _ => false, rejected) is not null ||
+                overlap.Route(upper, lower, 1, t => t == treadUnderCover, rejected) is not null)
+                throw new InvalidOperationException("Layered stair routing crossed a blocked cover or lost a valid tread.");
             var shortStride = new NativeHexFloor(.4f);
             shortStride.AddTriangle(new(-42, 1, 74), new(-32, 1, 74), new(-37, 1, 88), .8f);
             var middle = new Vector3(-37, 1, 79);
@@ -129,8 +145,70 @@ public partial class NativeLocomotionAudit
                 throw new InvalidOperationException($"Clicked neighbour missed: {player.GlobalPosition} expected {diagonal}.");
             Click(start); await Tick(90);
             Click(start + Vector3.Back * 2); await Tick(90);
-            if (player.GlobalPosition.DistanceTo(start + Vector3.Back * 2) > .02f || player.HexBoard!.VisibleTiles < 100)
-                throw new InvalidOperationException($"Distant click missed on surveyed floor: {player.GlobalPosition}, visible={player.HexBoard?.VisibleTiles}.");
+            if (player.GlobalPosition.DistanceTo(start + Vector3.Back * 2) > .02f ||
+                player.HexBoard!.VisibleTiles is < 7 or > 19 || player.HexBoard.Floor.Columns < 150)
+                throw new InvalidOperationException($"Board survey or two-ring projection failed: {player.GlobalPosition}, visible={player.HexBoard?.VisibleTiles}.");
+            var compact = player.HexBoard.VisibleTiles;
+            player.TacticalCommand(TacticalAction.Grid);
+            await Tick(3);
+            if (player.HexGridVisible || player.HexBoard.VisibleTiles != 0 || !player.HexViewActive)
+                throw new InvalidOperationException("Hiding the hex surface changed the play mode or retained drawn tiles.");
+            Click(start + Vector3.Back); await Tick(70);
+            if (player.GlobalPosition.DistanceTo(start + Vector3.Back) > .025f)
+                throw new InvalidOperationException("Hidden board did not preserve real click movement.");
+            player.TacticalCommand(TacticalAction.Grid);
+            await Tick(280);
+            var full = player.HexBoard.VisibleTiles;
+            if (full < 100 || full <= compact || player.HexBoard.Offered(floor.At(new(0, -2), 0, .2f)!))
+                throw new InvalidOperationException($"Full projection failed the physical component check. full={full} reached={player.HexBoard.ReachedTiles} compact={compact}.");
+            // Two bodies compete for one landing. Neither can use the
+            // player's hex or a nearer point through the partition.
+            CharacterBody3D Mob(Vector3 at)
+            {
+                var actor = new CharacterBody3D { Position = at, CollisionLayer = 0, CollisionMask = player.CollisionMask };
+                actor.AddChild(new CollisionShape3D
+                {
+                    Shape = new CapsuleShape3D { Height = .8f, Radius = .16f },
+                    Position = new(0, .4f, 0)
+                });
+                scene.AddChild(actor); actors.Add(actor);
+                return actor;
+            }
+            var one = Mob(new(-.11f, .002f, -.93f));
+            var two = Mob(new(.29f, .002f, -.84f));
+            var separatedMob = Mob(new(0, .002f, -3));
+            await Tick(4);
+            using (var edgeA = new NativeCapsuleNavigation.EdgeQuery(one, player.PhysicalStepHeight, .2f, _ => true))
+            using (var edgeB = new NativeCapsuleNavigation.EdgeQuery(two, player.PhysicalStepHeight, .2f, _ => true))
+            using (var edgeC = new NativeCapsuleNavigation.EdgeQuery(separatedMob, player.PhysicalStepHeight, .2f, _ => true))
+            {
+                var blocked = player.HexBoard.ClaimActorPad(separatedMob, 0, edgeC,
+                    p => Math.Abs(p.X) < .1f && Math.Abs(p.Z + 1) < .1f);
+                if (blocked is not null) throw new InvalidOperationException("Mob reserved a pad through a wall.");
+                var a = player.HexBoard.ClaimActorPad(one, 0, edgeA);
+                var b = player.HexBoard.ClaimActorPad(two, 0, edgeB);
+                if (a is not { } padA || b is not { } padB || padA.DistanceTo(Vector3.Forward) > .03f ||
+                    padA.DistanceTo(padB) < .95f || padB.DistanceTo(player.GlobalPosition) < .98f ||
+                    player.HexBoard.ClaimActorPad(one, 0, edgeA) != padA)
+                    throw new InvalidOperationException($"Mob pad choice or reservation was unstable. a={a} b={b}");
+                for (var tick = 0; tick < 28; ++tick)
+                {
+                    await Tick(1);
+                    one.MoveAndCollide((padA - one.GlobalPosition).LimitLength(.035f));
+                    two.MoveAndCollide((padB - two.GlobalPosition).LimitLength(.035f));
+                }
+                if (one.GlobalPosition.DistanceTo(padA) > .04f || two.GlobalPosition.DistanceTo(padB) > .04f)
+                    throw new InvalidOperationException("The reserved pads could not be physically reached.");
+                GD.Print($"OPENNV_HEX_MOB_PASS campaign={campaign} first={padA} second={padB} exclusive=true throughWall=false");
+            }
+            foreach (var actor in actors) actor.QueueFree();
+            actors.Clear();
+            player.TacticalCommand(TacticalAction.Grid);
+            player.GridDisplay.Resize(-1);
+            await Tick(35);
+            if (player.HexBoard.VisibleTiles is < 2 or > 7) throw new InvalidOperationException("One-ring display spilled outside legal neighbors.");
+            player.GridDisplay.Resize(1);
+            GD.Print($"OPENNV_HEX_COMPONENT_PASS campaign={campaign} compact={compact} full={full} columns={floor.Columns} hiddenWalk=true wall=true radius=true");
             Click(start); await Tick(90);
             void Mouse(MouseButton button, Vector2 relative)
             {
@@ -190,12 +268,44 @@ public partial class NativeLocomotionAudit
             // clearance for a full capsule slightly to one side of center.
             var reused = player.HexBoard!.ReusedSweeps;
             var visible = player.HexBoard.VisibleTiles;
+            // A knockback can land on real collision just beyond a surveyed
+            // patch. Exercise a return click, held movement and a wall between
+            // the stranded player and the nearest tile, with the same camera.
+            var edge = new NativeHexFloor();
+            for (int z = -1; z <= 1; z++) edge.AddFloor(new(0, z), new(0, 0, z), Vector3.Up);
+            player.SetHexFloor(edge);
+            player.GlobalPosition = new(0, start.Y, 2.65f);
+            await Tick(5);
+            if (!player.HexBoard!.OffGrid) throw new InvalidOperationException("Off-grid landing was snapped to a tile.");
+            Click(beforeMenu); await Tick(100);
+            if (player.HexBoard.OffGrid || player.GlobalPosition.DistanceTo(beforeMenu) > .03f)
+                throw new InvalidOperationException($"Return from an unsupported column failed at {player.GlobalPosition}.");
+            player.GlobalPosition = new(0, start.Y, 3.5f);
+            await Tick(4);
+            Input.ActionPress(forward);
+            await Tick(75);
+            Input.ActionRelease(forward);
+            await Tick(40);
+            if (player.HexBoard.OffGrid || player.GlobalPosition.DistanceTo(beforeMenu) > .03f)
+                throw new InvalidOperationException($"Held input did not rejoin the board at {player.GlobalPosition}.");
+            var separated = new NativeHexFloor();
+            separated.AddFloor(new(0, -3), new(0, 0, -3), Vector3.Up);
+            player.SetHexFloor(separated);
+            await Tick(6);
+            Click(new(0, 0, -3));
+            await Tick(45);
+            if (!player.HexBoard!.OffGrid || player.HexBoard.Remaining != 0 ||
+                player.GlobalPosition.DistanceTo(beforeMenu) > .03f)
+                throw new InvalidOperationException("A board reentry crossed a wall or moved without a verified edge.");
+            GD.Print($"OPENNV_HEX_REENTRY_PASS campaign={campaign} click=true held=true wall=true");
             var corridor = new NativeHexFloor();
             for (var z = -1; z <= 3; z++) corridor.AddFloor(new(0, z), new(0, 0, z), Vector3.Up);
             var radius = player.PhysicalRadius * player.PhysicalShapeScale;
             Box(new(radius + .025f, 1.3f, 1), new(.1f, 2.6f, .84f));
             Box(new(-radius - .24f, 1.3f, 1), new(.1f, 2.6f, .84f));
-            Box(new(0, 1.3f, 2.5f), new(2, 2.6f, .12f));
+            // Keep the landing pad clear of the end wall. The interior
+            // transit tile deliberately clips both sides of the passage.
+            Box(new(0, 1.3f, 2.67f), new(2, 2.6f, .12f));
             player.SetHexFloor(corridor);
             var threshold = new Area3D { Position = new(0, .06f, 2), CollisionLayer = player.CollisionMask };
             threshold.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(.9f, .12f, .65f) } });
@@ -210,6 +320,11 @@ public partial class NativeLocomotionAudit
             if (player.HexBoard.PointedAction?.Root != threshold)
                 throw new InvalidOperationException("Closed door lost its activation target.");
             opened = true;
+            if (player.HexBoard.Offered(corridor.At(new(0, 1), 0, .2f)!))
+                throw new InvalidOperationException("A partial tile against a wall was offered as a free pad.");
+            Click(new(0, 0, 1)); await Tick(35);
+            if (player.GlobalPosition.DistanceTo(beforeMenu) > .025f)
+                throw new InvalidOperationException("A wall-clipped pad admitted a destination click.");
             Click(new(0, 0, 2));
             var inset = 0f;
             for (int frame = 0; frame < 110; ++frame)
@@ -262,12 +377,27 @@ public partial class NativeLocomotionAudit
             player.GlobalPosition = first;
             player.SetHexFloor(steps);
             await Tick(12);
+            // The first landing has a clear centre but its outer corner
+            // at x=2.887 hangs off the x=3 edge. It cannot be a destination.
+            Click(last); await Tick(40);
+            if (player.GlobalPosition.DistanceTo(first) > .04f || player.HexBoard!.Remaining != 0)
+                throw new InvalidOperationException("The board offered a stair landing with an unsupported outer corner.");
+            Box(new(2.82f, 2 * tread, 1.08f), new(.36f, 4 * tread, 1.5f));
+            await Tick(4);
             Click(last); await Tick(120);
             if (player.GlobalPosition.DistanceTo(last) > .04f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException($"Stair click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
+            var lip = new Vector2I(4, 1);
+            var falseCover = steps.AddFloor(lip, steps.Ground(lip) + Vector3.Up * heights[0], Vector3.Up)!;
+            player.SetHexFloor(steps);
+            await Tick(15);
+            if (player.HexBoard!.VisibleAt(lip) is not { } exposed || exposed == falseCover ||
+                Math.Abs(exposed.Center.Y - tread) > .01f)
+                throw new InvalidOperationException("A missing upper surface hid the physically supported step.");
             Click(first); await Tick(120);
             if (player.GlobalPosition.DistanceTo(first) > .04f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException($"Return click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
+            GD.Print($"OPENNV_HEX_COVER_PASS campaign={campaign} uniqueColumn=true exposedTread=true blockedRejected=true");
             GD.Print($"OPENNV_HEX_STAIRS_PASS campaign={campaign} rise={high.Y - low.Y} return=true clicked=true");
             GD.Print($"OPENNV_OWNED_HEX_PASS campaign={campaign} step=1 clickReturn=true floor={floor.Count} visible={visible} reusedSweeps={reused} detour={maxX} zoom=true pan=true wallStop={beforeMenu.Z} cameraRestore=true modalPreservesBoard=true level=synthetic");
         }

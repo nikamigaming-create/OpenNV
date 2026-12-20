@@ -45,12 +45,28 @@ internal static class WeatherMotionProbe
         Console.WriteLine("OPENNV_WEATHER_MOTION_CONTRACT_PASS calm=true windScale=true layerScale=true winningOverrides=true invalidRefused=true");
     }
 
-    internal static void Owned(string root)
+    internal static void Owned(string root, string? game = null)
     {
-        RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
+        if (game is null) RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
+        else RuntimeLiveContentSource.Configure(root, game,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var maximum = FalloutGameSettingFloats.Read(records, "fWeatherCloudSpeedMax");
+        var layouts = new List<int>();
+        foreach (var record in records.EffectiveRecords("WTHR"))
+        {
+            var lighting = FalloutWeatherLighting.Read(record);
+            var colors = record.ReadSubrecords().Single(field => field.Signature == "PNAM").Data;
+            for (var layer = 0; layer < 4; ++layer)
+                for (var time = 0; time < lighting.TimeSamples; ++time)
+                    Require(lighting.SampleCloud(colors.Span, new(time, time, 1, 0), layer)
+                        .All(channel => float.IsFinite(channel) && channel is >= 0 and <= 1),
+                        "An installed cloud color was outside the normalized source range.");
+            layouts.Add(lighting.TimeSamples);
+        }
+        Require(layouts.Count != 0, "A weather audit requires a nonempty winning weather set.");
+        Console.WriteLine($"OPENNV_OWNED_CLOUD_PALETTE_PASS game={game ?? content.StackId} four={layouts.Count(n => n == 4)} six={layouts.Count(n => n == 6)} layers=4");
         var weather = records.EffectiveRecords("WTHR").Select(record => new
         {
             form = record.FormKey.ToString(),

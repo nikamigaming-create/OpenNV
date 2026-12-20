@@ -49,6 +49,12 @@ internal sealed class NativeHexFloor(float spacing = 1f)
         return new(x, y);
     }
 
+    // Overlapping source triangles can describe both a moving cover
+    // and the flight it uncovers. Keep the alternatives for live support
+    // checks and path search, while presenting one tile per column.
+    internal IReadOnlyList<Tile> Column(Vector2I address) =>
+        _columns.TryGetValue(address, out var tiles) ? tiles : Array.Empty<Tile>();
+
     internal Tile? At(Vector2I address, float y, float tolerance)
     {
         if (!_columns.TryGetValue(address, out var column)) return null;
@@ -66,14 +72,19 @@ internal sealed class NativeHexFloor(float spacing = 1f)
     // Flat individual treads can still be part of a flight. Estimate its
     // horizontal downhill axis from nearby heights in the same step band.
     // A wall on a level floor has no such gradient.
-    internal Vector3 Downhill(Tile tile, float climb)
+    internal Vector3 Downhill(Tile tile, float climb, IReadOnlyDictionary<Vector2I, Tile> surface)
     {
         if (tile.Normal.Y is > 0 and < .97f)
             return new Vector3(tile.Normal.X, 0, tile.Normal.Z).Normalized();
         var downhill = Vector3.Zero;
         foreach (var side in Sides)
         {
-            if (At(tile.Address + side, tile.Center.Y, climb) is not { } other) continue;
+            var address = tile.Address + side;
+            // Use the live tread when an unsupported surface shared its
+            // column. Otherwise opposite risers can cancel the slope.
+            if (!surface.TryGetValue(address, out var other) || Math.Abs(other.Center.Y - tile.Center.Y) > climb)
+                other = At(address, tile.Center.Y, climb);
+            if (other is null) continue;
             var change = tile.Center.Y - other.Center.Y;
             if (Math.Abs(change) > .06f) downhill += Center(side) * change;
         }
@@ -135,10 +146,20 @@ internal sealed class NativeHexFloor(float spacing = 1f)
                 Math.Abs(prior.Center.Y - focus.Y) > gap)) columns[tile.Address] = tile;
         }
         surface.AddRange(columns.Values);
-        for (var i = 0; i < surface.Count; ++i)
+        ExtendSurface(focus, radius, climb, columns, surface, ceiling);
+    }
+
+    internal void ExtendSurface(Vector3 focus, float radius, float climb, Dictionary<Vector2I, Tile> columns,
+        List<Tile> surface, float ceiling, int changed = -1)
+    {
+        const float band = 1.65f;
+        var first = changed < 0 ? 0 : surface.Count;
+        if (changed >= 0) ExtendFrom(surface[changed]);
+        for (var i = first; i < surface.Count; ++i) ExtendFrom(surface[i]);
+
+        void ExtendFrom(Tile here)
         {
-            var here = surface[i];
-            if (Math.Abs(here.Center.Y - focus.Y) + climb < band) continue;
+            if (Math.Abs(here.Center.Y - focus.Y) + climb < band) return;
             foreach (var side in Sides)
             {
                 var address = here.Address + side;
@@ -237,12 +258,16 @@ internal sealed class NativeHexFloor(float spacing = 1f)
             }
             foreach (var side in Sides)
             {
-                var next = At(here.Address + side, here.Center.Y, climb);
-                if (next is null || reached.TryGetValue(next, out var known) && known.Cost <= cost + 1 ||
-                    rejected.Contains((here, next)) || occupied(next)) continue;
-                reached[next] = (here, cost + 1);
-                var left = Distance(next.Address, end.Address);
-                frontier.Enqueue(next, (cost + 1 + left, left, order++));
+                if (!_columns.TryGetValue(here.Address + side, out var column)) continue;
+                foreach (var next in column)
+                {
+                    if (Math.Abs(next.Center.Y - here.Center.Y) > climb ||
+                        reached.TryGetValue(next, out var known) && known.Cost <= cost + 1 ||
+                        rejected.Contains((here, next)) || occupied(next)) continue;
+                    reached[next] = (here, cost + 1);
+                    var left = Distance(next.Address, end.Address);
+                    frontier.Enqueue(next, (cost + 1 + left, left, order++));
+                }
             }
         }
         return null;

@@ -11,7 +11,10 @@ internal partial class RuntimeNativeNpc
     {
         if (_aiReferenceState is not { } state || _aiStack is not { } records || Combat is not { } combat) return;
         var automatic = state.AmbientIdle ??= new();
-        var ready = IdleRequestsReady && !_idleRetirementPending && !IdleSnapshotActive && _animation is null &&
+        // An accepted EvaluatePackage request can wait behind a conversation.
+        // Ambient predicates read the active procedure and must wait for the
+        // requested package to bind before they consume a selection or a draw.
+        var ready = _requestedSelection is null && IdleRequestsReady && !_idleRetirementPending && !IdleSnapshotActive && _animation is null &&
             _conversationTarget is null && AnimationError is null && _aiError is null && state.ScriptError is null &&
             !state.Unconscious && !state.Restrained && !state.KnockedDown && !combat.Dead && !combat.OwnsPose &&
             combat.AutomaticIdleRequestReady && _aiWorld!.IsEnabled(state.Reference);

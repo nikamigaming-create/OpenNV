@@ -31,6 +31,8 @@ internal sealed partial class NativeHexBoard : IDisposable
     private readonly HashSet<Tile> _highlight = [];
     private readonly List<Tile> _plan = [];
     private Tile? _target, _hover;
+    private Tile? _entry;
+    internal bool OffGrid { get; private set; }
     private Vector3 _drawFocus;
     private float _radius, _surfaceCeiling;
     private int _sample;
@@ -69,6 +71,8 @@ internal sealed partial class NativeHexBoard : IDisposable
         _aim.CollideWithAreas = true;
         _interact.CollideWithAreas = true;
         _interact.HitBackFaces = false;
+        _footprint.CollisionMask = player.CollisionMask;
+        _footprint.Exclude = exclude;
         _body = player.CreatePhysicalQueryShape(out _offset);
         _overlap = new() { Shape = _body, CollisionMask = player.CollisionMask, Exclude = exclude };
         player.PresentationChanged += RefreshContactExclusions;
@@ -76,14 +80,15 @@ internal sealed partial class NativeHexBoard : IDisposable
 
     internal void Hide()
     {
-        if (!_grid.Visible && _selected is null && _target is null && _pointerHit is null && _hover is null && Status.Length == 0) return;
+        if (_claims.Count == 0 && !_grid.Visible && _selected is null && _target is null && _pointerHit is null && _hover is null && Status.Length == 0) return;
         _grid.Visible = false;
+        _claims.Clear(); _reserved.Clear();
         Cancel();
     }
 
     internal void Cancel()
     {
-        _target = _hover = null;
+        _target = _hover = _entry = null;
         _selected = null;
         _resultUntil = 0;
         _tried.Clear();
@@ -103,7 +108,7 @@ internal sealed partial class NativeHexBoard : IDisposable
     internal string Describe(Tile tile) => _actors.TryGetValue(tile, out var actor) ? actor.Name.ToString()
         : _support.TryGetValue(tile, out var sample) ? sample.Free ? "clear" : "obstructed" : "unsampled";
 
-    private bool Occupied(Tile tile) => _actors.ContainsKey(tile) ||
+    private bool Occupied(Tile tile) => _actors.ContainsKey(tile) || _reserved.ContainsKey(tile) ||
         _support.TryGetValue(tile, out var sample) && !sample.Free;
 
     // A hex is an area. A viable foot placement need not be at its exact
@@ -173,7 +178,7 @@ internal sealed partial class NativeHexBoard : IDisposable
     private bool Sample(Tile tile, PhysicsDirectSpaceState3D space)
     {
         var free = FindSupport(tile.Center, space, out var at, out var normal, allowInset: true);
-        var gradient = !free && tile.Normal.Y > 0 ? Floor.Downhill(tile, Climb) : Vector3.Zero;
+        var gradient = !free && tile.Normal.Y > 0 ? Floor.Downhill(tile, Climb, _surface) : Vector3.Zero;
         if (gradient != Vector3.Zero)
         {
             // The next riser can intersect the capsule even when the ray
@@ -208,6 +213,7 @@ internal sealed partial class NativeHexBoard : IDisposable
                 if (Floor.Near(actor.GlobalPosition, .86f) is { } tile) _nextActors.TryAdd(tile, actor);
         if (_actors.Count != _nextActors.Count || _actors.Keys.Any(tile => !_nextActors.ContainsKey(tile))) _dirty = true;
         (_actors, _nextActors) = (_nextActors, _actors);
+        RefreshReservations(Time.GetTicksMsec());
     }
 
     private int _borderIndex;
@@ -255,6 +261,41 @@ internal sealed partial class NativeHexBoard : IDisposable
         } while ((_borderIndex < Floor.Border.Count || _boundary.Count != 0) && Time.GetTicksUsec() - start < 550);
     }
 
+    private void SampleColumn(int index, PhysicsDirectSpaceState3D space)
+    {
+        var current = _visible[index];
+        var free = Sample(current, space);
+        var column = Floor.Column(current.Address);
+        if (column.Count < 2 || _actors.ContainsKey(current)) return;
+
+        // A hatch may have moved since the last survey. Resample both
+        // the uncovered step and any nearer surface that can close over
+        // it. Never substitute a different storey across a ceiling.
+        var best = current;
+        var gap = free ? Math.Abs(current.Center.Y - _drawFocus.Y) : float.PositiveInfinity;
+        for (var i = 0; i < column.Count; i++)
+        {
+            var candidate = column[i];
+            var distance = Math.Abs(candidate.Center.Y - _drawFocus.Y);
+            if (candidate == current || candidate.Center.Y > _surfaceCeiling || distance >= gap ||
+                Math.Abs(candidate.Center.Y - current.Center.Y) > Climb || !Sample(candidate, space)) continue;
+            best = candidate;
+            gap = distance;
+        }
+        if (best == current) return;
+        _surface[current.Address] = _visible[index] = best;
+        _dirty = true;
+        // A flat tread sampled earlier in this pass may need the exposed
+        // neighbor to find its downhill stance beside the next riser.
+        foreach (var side in NativeHexFloor.Sides)
+            if (VisibleAt(best.Address + side) is { } neighbor &&
+                _support.TryGetValue(neighbor, out var sample) && !sample.Free)
+                Sample(neighbor, space);
+        // The first uncovered tread can bring the rest of a descending
+        // flight into view. Append only new columns to the bounded survey.
+        Floor.ExtendSurface(_drawFocus, _radius, Climb, _surface, _visible, _surfaceCeiling, index);
+    }
+
     private void InspectTiles(Vector3 focus, float radius, ulong now, PhysicsDirectSpaceState3D space)
     {
         var ceiling = _player.CutHeight;
@@ -280,7 +321,7 @@ internal sealed partial class NativeHexBoard : IDisposable
         var began = Time.GetTicksUsec();
         while (_sample < _visible.Count)
         {
-            Sample(_visible[_sample++], space);
+            SampleColumn(_sample++, space);
             if ((_sample & 7) == 0 && Time.GetTicksUsec() - began >= 900) break;
         }
         if (_sample == _visible.Count) { _sample = 0; _refresh = now + 330; }
@@ -296,6 +337,7 @@ internal sealed partial class NativeHexBoard : IDisposable
         _interact.Exclude = current;
         _probe.Exclude = current;
         _overlap.Exclude = current;
+        _footprint.Exclude = current;
     }
 
     internal Vector3? AimPoint(NativeHexRay ray) => AimPoint(ray, out _);
@@ -314,7 +356,7 @@ internal sealed partial class NativeHexBoard : IDisposable
         {
             while (true)
             {
-                using var hit = space.IntersectRay(_aim);
+                using var hit = CastVisible(ray, space, _aim);
                 if (!hit.TryGetValue("position", out var point)) return null;
                 var collider = hit["collider"].AsGodotObject() as Node;
                 if (collider is not Area3D area || area.HasMeta("opennv_nif_collision_bone"))
@@ -338,11 +380,32 @@ internal sealed partial class NativeHexBoard : IDisposable
         }
     }
 
+    private Godot.Collections.Dictionary CastVisible(NativeHexRay ray, PhysicsDirectSpaceState3D space,
+        PhysicsRayQueryParameters3D query)
+    {
+        query.From = ray.From;
+        query.To = ray.To;
+        var forward = (ray.To - ray.From).Normalized();
+        for (int pass = 0; ; pass++)
+        {
+            var hit = space.IntersectRay(query);
+            if (!hit.TryGetValue("position", out var value) || pass >= 16 ||
+                hit["collider"].AsGodotObject() is not StaticBody3D wall ||
+                hit["normal"].AsVector3().Y >= Mathf.Cos(_player.FloorMaxAngle) ||
+                !_player.HexFragmentHidden(value.AsVector3()) ||
+                _player.HexAction?.Invoke(wall) is { Present: true }) return hit;
+            // Advance through the clipped face only. One body can contain
+            // the walls, ceiling and floor of a whole room.
+            var next = value.AsVector3() + forward * .006f;
+            if ((query.To - next).Dot(forward) <= 0) return hit;
+            hit.Dispose();
+            query.From = next;
+        }
+    }
+
     private Tile? Pick(NativeHexRay ray, PhysicsDirectSpaceState3D space)
     {
-        _probe.From = ray.From;
-        _probe.To = ray.To;
-        using var hit = space.IntersectRay(_probe);
+        using var hit = CastVisible(ray, space, _probe);
         if (!hit.TryGetValue("position", out var ground)) return null;
         var p = ground.AsVector3();
         var tile = VisibleAt(Floor.AddressFor(p));
@@ -357,15 +420,15 @@ internal sealed partial class NativeHexBoard : IDisposable
         if (!_dirty) return;
         _dirty = false;
         _drawing.Clear();
-        foreach (var cell in _visible)
+        _offered.Clear();
+        foreach (var (cell, path) in CurrentSolution)
         {
-            bool actor = _actors.ContainsKey(cell);
-            if (!_support.TryGetValue(cell, out var point)) continue;
-            if (!point.Free && !actor && cell != start && cell != _hover) continue;
+            if (!path.Clear || cell != VisibleAt(cell.Address) || Occupied(cell) ||
+                !_support.TryGetValue(cell, out var point) || !point.Free) continue;
+            _offered.Add(cell);
             Color color = cell == start ? new(.26f, .96f, .48f, .98f)
-                : actor ? new(.99f, .51f, .10f, .9f)
-                : cell == _target ? new(.47f, 1, .78f, 1f)
-                : cell == _hover ? (_highlight.Contains(cell) ? new(.69f, 1, .81f, .95f) : new Color(1, .16f, .07f, .88f))
+                : _ready && cell == _target ? new(.47f, 1, .78f, 1f)
+                : cell == _hover && _highlight.Contains(cell) ? new(.69f, 1, .81f, .95f)
                 : _highlight.Contains(cell) ? new(.18f, .9f, .6f, .81f) : new(.25f, .81f, .46f, .52f);
             // Follow the pitch of the stair flight instead of the flat top
             // of one physical tread. Keep the lattice at its surveyed X/Z.
@@ -395,6 +458,23 @@ internal sealed partial class NativeHexBoard : IDisposable
             : Floor.Route(start, end, Climb, Occupied, _rejected);
     }
 
+    // A real landing after knockback need not have a navmesh triangle.
+    // Only join a nearby surveyed tile over continuous, sweepable ground.
+    // Never assume that the nearest column is on the player's deck.
+    private Tile? FindEntry(PhysicsDirectSpaceState3D space)
+    {
+        var from = _player.GlobalPosition;
+        var reach = 2 * Floor.Spacing + _player.PhysicalRadius * _player.PhysicalShapeScale;
+        foreach (var tile in Floor.Around(from, reach)
+            .Where(tile => tile.Center.DistanceSquaredTo(from) <= reach * reach)
+            .OrderBy(tile => tile.Center.DistanceSquaredTo(from)))
+        {
+            if (_actors.ContainsKey(tile) || !Sample(tile, space)) continue;
+            if (VerifyStep(tile, from, out _, out _, out _)) return tile;
+        }
+        return null;
+    }
+
     private bool Plan(Tile origin, Tile destination, bool retry = false)
     {
         if (!retry) _trialLandings.Clear();
@@ -404,10 +484,9 @@ internal sealed partial class NativeHexBoard : IDisposable
         _dirty = true;
         _ready = false;
         if (route is null) { Status = "No open route"; _target = null; return false; }
-        if (route.Length == 0 && Horizontal(_player.GlobalPosition, StandAt(destination)) > .03f)
-            _plan.Add(destination);
-        else _plan.AddRange(route);
-        _highlight.UnionWith(_plan);
+        if (_entry == origin || route.Length == 0 && Horizontal(_player.GlobalPosition, StandAt(destination)) > .03f)
+            _plan.Add(origin);
+        _plan.AddRange(route);
         _target = _plan.Count == 0 ? null : destination;
         _checkedFrom = _player.GlobalPosition;
         _validationIndex = 0;
@@ -459,6 +538,8 @@ internal sealed partial class NativeHexBoard : IDisposable
         }
         _trialLandings.Clear();
         Rejection = null;
+        _highlight.UnionWith(_plan);
+        _dirty = true;
         _ready = true;
         return true;
     }
@@ -483,6 +564,9 @@ internal sealed partial class NativeHexBoard : IDisposable
         InspectBorders(space);
         InspectTiles(focus, Math.Max(5, distance * 1.45f), now, space);
         var origin = Floor.Near(_player.GlobalPosition, 1.05f);
+        Solve(origin, space, now);
+        OffGrid = origin is null;
+        if (!OffGrid) _entry = null;
         var changed = _previousStart != origin;
         if (changed)
         {
@@ -494,24 +578,32 @@ internal sealed partial class NativeHexBoard : IDisposable
         var hovered = action is null && (click ?? pointer) is { } cursor ? Pick(cursor, space) : null;
         var preview = hovered != _hover || previousAction?.Action.Root != action?.Action.Root || changed || _dirty;
         _hover = hovered;
-        if (origin is null)
-        {
-            if (_target is not null) Cancel();
-            Status = "Outside navigation";
-            Draw(null);
-            return null;
-        }
         if (click is not null)
         {
             Cancel();
             _hover = hovered;
             UpdateActors();
+            if (OffGrid && (action is not null || hovered is not null)) _entry = FindEntry(space);
+        }
+        else if (OffGrid && (_target is null || direction.LengthSquared() > .01f))
+            _entry = null;
+        origin ??= _entry;
+        if (origin is null)
+        {
+            if (_target is not null) Cancel();
+            Status = "Move or jump back to the grid";
+            Draw(null);
+            return null;
+        }
+        if (click is not null)
+        {
+            _padReason = hovered is null ? "no-floor-hit" : "no-stance";
             if (action is not null)
             {
                 _selected = action;
                 Approach(origin, action, space);
             }
-            else if (hovered is not null && Sample(hovered, space) && !Occupied(hovered))
+            else if (hovered is not null && Sample(hovered, space) && ClearPad(hovered, space))
             {
                 Plan(origin, hovered);
                 GD.Print($"OPENNV_HEX_ROUTE from={origin.Address} to={hovered.Address} steps={_plan.Count} floor={Floor.Count}");
@@ -521,18 +613,13 @@ internal sealed partial class NativeHexBoard : IDisposable
                 Status = hovered is not null && _actors.ContainsKey(hovered) ? "Occupied" : "Blocked";
                 _resultUntil = now + 950;
                 GD.Print($"OPENNV_HEX_BLOCKED from={origin.Address} tile={hovered?.Address} status={Status} " +
-                    $"surface={hovered?.Center} normal={hovered?.Normal}");
+                    $"surface={hovered?.Center} normal={hovered?.Normal} pad={_padReason}");
             }
         }
         else if (direction.LengthSquared() > .01f && _target is null)
         {
             var sector = ((Mathf.RoundToInt(Mathf.Atan2(-direction.X, -direction.Z) * 6 / Mathf.Tau) % 6) + 6) % 6;
-            var next = Floor.At(origin.Address + NativeHexFloor.Sides[sector], origin.Center.Y, Climb);
-            if (next is not null && !Occupied(next))
-            {
-                _rejected.Clear();
-                Plan(origin, next);
-            }
+            PlanHeld(origin, sector, direction, space);
         }
 
         if (_plan.Count > 0 && _ready && Horizontal(_player.GlobalPosition, _admittedTarget) <= .025f)
@@ -555,7 +642,7 @@ internal sealed partial class NativeHexBoard : IDisposable
                 _ready = false;
             }
         }
-        if (_target is not null && _plan.Count > 0 && _actors.ContainsKey(_plan[0]))
+        if (_target is not null && _plan.Count > 0 && Occupied(_plan[0]))
             Plan(origin, _target);
         if (_target is not null && !_ready) Admit(origin);
         if (_selected is { } pending && (_target is null || !pending.Action.Present ||
@@ -579,11 +666,9 @@ internal sealed partial class NativeHexBoard : IDisposable
             if (action is { Action.Prompt: var prompt }) Status = prompt.Action;
             else if (hovered is not null && hovered != origin)
             {
-                _rejected.Clear();
-                var path = Floor.Route(origin, hovered, Climb, Occupied, _rejected);
-                if (path is not null) _highlight.UnionWith(path);
-                Status = path is null ? (_actors.ContainsKey(hovered) ? "Occupied" : "No open route") :
-                    path.Length == 1 ? "1 hex" : $"{path.Length} hexes";
+                var steps = PreviewVerifiedPath(hovered);
+                Status = steps == 0 ? (_actors.ContainsKey(hovered) ? "Occupied" : "") :
+                    steps == 1 ? "1 hex" : $"{steps} hexes";
             }
             else Status = "";
             _dirty = true;
@@ -607,6 +692,8 @@ internal sealed partial class NativeHexBoard : IDisposable
         _aim.Dispose();
         _interact.Dispose();
         _overlap.Dispose();
+        _footprint.Dispose();
+        _prism.Dispose();
         _body.Dispose();
         if (GodotObject.IsInstanceValid(_grid)) { _grid.Visible = false; _grid.QueueFree(); }
     }

@@ -156,10 +156,18 @@ internal static class TravelContracts
                 Package(0x40e, 0, 0x0c021204, radius: 0), Package(0x40f, 0, 0x1200, radius: 0),
                 Package(0x410, 0, 0x2004, target: 0x907),
                 Package(0x411, 3, 0),
+                Package(0x416, 3, 0x08001000, radius: 0),
+                Package(0x417, 3, 0x04001000, radius: 0),
+                Package(0x418, 0, 0x0c003004, radius: 150, target: 0x903),
+                Package(0x419, 0, 0x0c003004, radius: 0, target: 0x903),
                 Package(0x414, 0, 0x1000, radius: 250, target: 0x900),
                 Package(0x415, 0, 0x1000, radius: 0, target: 0x900),
                 AccompanyPackage(), AccompanyPackage(0x412, 7, 0x908), AccompanyPackage(0x413, 1, 0x908),
                 GuardPackage(0x404, 0, 0x14001000, 180, 240), GuardPackage(0x405, 3, 0x10001000, 0, 0),
+                GuardPackage(0x41a, 0, 0x1c801000, 0, 500, 4, 0x903),
+                GuardPackage(0x41b, 0, 0x14801000, 0, 1, 4, 0x903),
+                GuardPackage(0x41c, 0, 0x14801000, 0, 500, 8, 0x903),
+                GuardPackage(0x41d, 0, 0x14801000, 0, 500, 4, 0x900),
                 Record("IDLE", 0x500, Field("MODL", Text("actor/event.kf")), Field("DATA", [0x54, 0, 0, 0, 0, 0]))));
             File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(Header("Base.esm"), Package(0x400, 0, 0x1404, radius: 3, legacy: true)));
             CheckNavigationSources(directory);
@@ -168,6 +176,25 @@ internal static class TravelContracts
             CheckDoorAssociations(records);
             FalloutFormKey Key(uint id) => new("Base.esm", id);
             var actor = Key(0x900); var npcActor = Key(0x901); var marker = Key(0x902); var record = records.GetEffective(Key(0x400));
+            var approachDoor = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x418)));
+            var doorStart = approachDoor.Start(records, world, npcActor);
+            var targetDoor = world.Placement(Key(0x903));
+            Require(approachDoor.Radius == 150 && doorStart.Cell == targetDoor.Cell &&
+                doorStart.Location.SequenceEqual(targetDoor.Position) && doorStart.PortalDoor is null && !doorStart.Complete,
+                "Door radius Travel left the source cell or implicitly activated its target.");
+            Reject(() => approachDoor.Validate(records, world, npcActor, doorStart));
+            var pendingDoor = doorStart with
+            {
+                RoutePending = true,
+                RouteTarget = (float[])targetDoor.Position.Clone(),
+                RouteWaypoints = [],
+                NavigationSha256 = FalloutNavigationSources.Cell(records, targetDoor.Cell).SourceSha256
+            };
+            approachDoor.Validate(records, world, npcActor, pendingDoor);
+            Reject(() => approachDoor.Validate(records, world, npcActor, pendingDoor with { Cell = Key(0x801) }));
+            Reject(() => FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x419)))
+                .Start(records, world, npcActor));
+            Console.WriteLine("OPENNV_TRAVEL_DOOR_RADIUS_PASS sameCell=true portal=false exactContactRejected=true");
             var movingGoal = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x414)));
             var bodyPosition = new float[] { 11, 12, 13 };
             world.Get(actor).QuerySpatialPlacement = () => new(Key(0x800), bodyPosition, [0, 0, 0]);
@@ -190,6 +217,23 @@ internal static class TravelContracts
             Require(guardStart.Location.SequenceEqual([10f, 20f, 30f]) && !guardStart.Complete,
                 "Guard did not begin its source marker approach independently of wander radius.");
             Reject(guard.RequireStationaryBehavior);
+            var post = FalloutGuardPackage.Read(records.GetEffective(Key(0x41a)));
+            post.RequireStationaryBehavior();
+            var posted = post.Start(records, world, actor);
+            post.Validate(records, world, actor, posted with { Complete = true });
+            Require(post.RemainNearReference && post.WeaponDrawn && post.NoCombatAlert && post.ContinueCombat &&
+                post.Target == Key(0x903) && post.CombatRadius(384, 1.5f) == 384 && guard.CombatRadius(90, 1.5f) == 270,
+                "Stationary Guard did not confine combat by its source radius and game settings.");
+            Require(FalloutGuardPackage.PursuitFraction(3, 0, 4, 0, 5) == .5f &&
+                FalloutGuardPackage.PursuitFraction(3, 0, 0, 8, 5) == .5f &&
+                FalloutGuardPackage.PursuitFraction(5, 0, 0, 1, 5) == 0 &&
+                FalloutGuardPackage.PursuitFraction(6, 0, 1, 0, 5) == 0 &&
+                FalloutGuardPackage.PursuitFraction(6, 0, -1, 0, 5) == 1,
+                "Guard pursuit overshot its boundary or trapped an outside actor.");
+            Reject(() => post.CombatRadius(float.NaN, 1.5f));
+            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41b))).Start(records, world, actor));
+            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41c))));
+            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41d))).Start(records, world, actor));
             FalloutGuardPackage.Read(records.GetEffective(Key(0x405))).RequireStationaryBehavior();
             var guardMotion = new FalloutActorPackageMotion(guard.Form, Hash(records.GetEffective(guard.Form).ReadData()),
                 "meshes/actor/mtforward.kf", new string('a', 64), 1.25, false, [1, 2, 3], [0, 0, 0, 1], Guard: guardStart);
@@ -264,6 +308,11 @@ internal static class TravelContracts
                     "Editor Travel did not retain the shared head-tracking selector.");
             }
             Require(FalloutScriptPackage.Read(record).HeadTrackingEnabled, "Ordinary Travel disabled head tracking without its source flag.");
+            var holdPosition = FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x416)));
+            Require(holdPosition.NoCombatAlert && !holdPosition.Running && !holdPosition.WeaponDrawn &&
+                holdPosition.Start(world, actor).Location.SequenceEqual(world.EditorPlacement(actor).Position),
+                "Editor Travel with suppressed search lost its placed destination.");
+            Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x417))));
             var hiddenWeaponTravel = records.GetEffective(Key(0x40a));
             Require(!FalloutScriptPackage.Read(hiddenWeaponTravel).WeaponsVisible &&
                 FalloutScriptPackage.Read(record).WeaponsVisible && FalloutTravelPackage.Read(hiddenWeaponTravel) is { Running: true, OncePerDay: true, MustReach: true },
@@ -1037,13 +1086,15 @@ internal static class TravelContracts
             idle ? Join(Field("IDLC", [1]), Field("IDLA", BitConverter.GetBytes(0x500u))) : [],
             Field("POEA", []), Field("INAM", BitConverter.GetBytes(0x500u)));
     }
-    private static byte[] GuardPackage(uint id, int locationType, uint flags, int radius, int targetRadius)
+    private static byte[] GuardPackage(uint id, int locationType, uint flags, int radius, int targetRadius,
+        ushort specific = 0, uint targetReference = 0x902)
     {
         var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = 14;
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
         var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), locationType == 0 ? 0x902u : 0);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
-        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x902u);
+        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetReference);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), targetRadius);
         return Record("PACK", id, Field("EDID", Text("Guard" + id)), Field("PKDT", data), Field("PLDT", location), Field("PTDT", target));
     }

@@ -29,7 +29,10 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   walked it, switched to first person, walked farther and saved. Exterior
   travel crossed multiple cell boundaries. The shared ground corners were
   checked on uneven terrain. A round trip, Pip-Boy pages and menu dismissal
-  worked west of the highway. Reaching Primm and recruiting ED-E remain open.
+  worked west of the highway. The player walked west toward the radio
+  station, changed view and saved. A cold load preserved the location.
+  Repair and recruitment at Primm remain open. Check view changes during
+  melee separately.
 * Fallout 3 ordinary controls in the nursery reached Dad, the gate, the book
   and the escorted exit to the hall. The saved CG01 stage history includes
   30, 40, 50, 70, 72–75, 80, 90 and 100. The room change, child, speech
@@ -58,8 +61,12 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   A radroach died on the way to the next cell door. The equipped pistol
   reloaded from one round to twelve, conserving all 25 rounds. Clicking
   the door loaded the atrium, reached CG04 stage 33 and committed a slot
-  beside the entrance. These runs retained an earlier script error on
-  Gomez. Verify the preceding stages from a clean checkpoint.
+  beside the entrance. From the atrium, the player fought through the hall,
+  opened the office, read the terminal and saved at stage 120. Ordinary
+  controls operated both switches, the gear and the exit, reaching the
+  exterior at stage 150. The old guard state blocked a subsequent save.
+  Repeat from the atrium with the revised package binding. These runs
+  retained an earlier script error on Gomez.
   Visual detection uses the resident bodies, sight ray
   and distance. Audio detection, stealth and retail agreement remain open.
   Standalone Fallout 3 uses resistance and an unscaled base reload clock.
@@ -68,6 +75,17 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   Reproduce with the local PlayAudit scene, isolated profile paths and
   ordinary inputs. The opening driver's displayed quest number alone
   does not establish progress in subsequent quests.
+* The two modern profiles pass the installed-configuration locomotion probe
+  on a synthetic 163-column floor. It admits 136 complete pads, with 19
+  visible within two moves on open ground. Two agents reached distinct
+  positions while a wall blocked a third. A pad requires support at all
+  six corners and space around the stance. A narrow edge may carry an
+  independently swept step between pads. The probe does not establish
+  traversal across arbitrary scenery or all combat packages.
+* Weather motion and palette checks read 45 Fallout 3 and 98 New Vegas
+  weather records. In Fallout 3, the placed alarm light test bound both
+  animated points and sampled five source keys per instance. Colour and
+  radius checks do not establish the rendered result.
 * The indoor camera now uses active cell ownership during a floor rebuild.
   Only that camera cuts overhead scenery and foreground obstructions. The
   party transition and a conversation were checked visually. More camera
@@ -106,10 +124,10 @@ Use installed content directly. Keep recordings off outside a bounded visual che
 
 ## Next owners
 
-Verify cold restoration during Escape, live actor detection, the atrium
-and the route out of the vault. Investigate linked Guard packages and missing
-placed sound files separately. Continue from the outskirts of Primm, enter
-the building and resolve the repair and recruitment through ordinary play.
+Verify cold restoration during Escape, including independent combat poses
+and the scripted relocation at the gear. Check the exterior approach to
+Megaton. Investigate missing placed sound files separately. Continue to the
+repair supplies and resolve the repair and recruitment through ordinary play.
 Use Measure-ClassicWorlds.ps1 against each installation to rank unresolved
 source families. Verify structural joins, door poses, mounted equipment,
 light and floor placement in affected maps. Check actual player visibility

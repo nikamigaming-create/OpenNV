@@ -196,6 +196,12 @@ QuestGraphAuditContracts.EmbeddedScriptCount();
 WindForceProbe.Run();
 ContentWorkerProbe.Run();
 
+if (args is ["--audit-weather-motion", var installedWeatherRoot, var weatherGame])
+{
+    WeatherMotionProbe.Owned(installedWeatherRoot, weatherGame);
+    return;
+}
+
 if (args is ["--audit-weather-motion", var weatherRoot])
 {
     WeatherMotionProbe.Owned(weatherRoot);

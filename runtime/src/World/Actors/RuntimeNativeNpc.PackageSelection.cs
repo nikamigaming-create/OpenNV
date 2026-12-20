@@ -22,6 +22,27 @@ internal partial class RuntimeNativeNpc
         return new(selected, selected is null ? null : FalloutScriptPackage.Read(selected), Forced: false);
     }
 
+    private PackageSelection? SelectAtBinding()
+    {
+        var random = _aiRandom.State;
+        try { return SelectSourcePackage(); }
+        catch (RuntimeNativeActorCombat.DetectionNotResidentException) when (!IsInsideTree() &&
+            _failedSelectionCondition?.Kind == OpenNV.Runtime.Content.Definitions.FalloutConditionFunction.GetDetected)
+        {
+            // A detached cell has no physics space for line of sight. Keep
+            // the validated save lifecycle through binding, then evaluate
+            // against the published body before its next package decision.
+            // The interrupted scan must not advance the random stream.
+            _aiRandom.Restore(random);
+            _failedSelectionCondition = null;
+            _aiPollRemaining = 0;
+            _aiQuestRevision = -1;
+            var retained = _packageEvents?.Active;
+            Godot.GD.Print($"OPENNV_NATIVE_DETECTION_DEFERRED reference={Appearance.Reference} retained={retained?.Form} reason=detached-cell");
+            return retained is null ? null : new(_aiStack!.GetEffective(retained.Form), retained, Forced: false);
+        }
+    }
+
     internal void EvaluatePackages(bool reset)
     {
         if (_aiStack is null || _questState is null)

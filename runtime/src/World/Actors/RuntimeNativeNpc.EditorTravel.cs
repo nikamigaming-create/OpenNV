@@ -14,6 +14,7 @@ internal partial class RuntimeNativeNpc
     {
         package = _editorTravel.Form.ToString(),
         progress = _editorTravelProgress,
+        noCombatAlert = _editorTravel.NoCombatAlert,
         status = _editorTravelStatus,
         projectedEndpoint = _editorTravelDestination is { } point ? new[] { point.X, point.Y, point.Z } : null,
         owner = "source-editor-location-native-capsule-and-kf",

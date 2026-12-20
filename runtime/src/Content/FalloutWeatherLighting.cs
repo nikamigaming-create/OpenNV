@@ -87,13 +87,23 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
         return SampleColor(Colors.AsSpan(colorClass * stride, stride), weights);
     }
 
+    internal float[] SampleCloud(ReadOnlySpan<byte> colors, FalloutWeatherTimeWeights weights, int layer)
+    {
+        // PNAM uses the same time axis as this winning WTHR's NAM0.
+        // Both layouts can occur in one installation.
+        var stride = TimeSamples * 4;
+        if (layer is < 0 or > 3 || colors.Length != 4 * stride)
+            throw new InvalidDataException($"Weather {Form} has invalid PNAM length {colors.Length} or layer {layer} for {TimeSamples} samples.");
+        return SampleColor(colors.Slice(layer * stride, stride), weights);
+    }
+
     private static float[] SampleColor(ReadOnlySpan<byte> samples, FalloutWeatherTimeWeights weights)
     {
         if (samples.Length is not (16 or 24) || weights.First < 0 || weights.First >= samples.Length / 4 ||
             weights.Second < 0 || weights.Second >= samples.Length / 4 ||
             !float.IsFinite(weights.FirstWeight) || !float.IsFinite(weights.SecondWeight) ||
             weights.FirstWeight < 0 || weights.SecondWeight < 0)
-            throw new InvalidDataException("Weather sunlight samples or weights are invalid.");
+            throw new InvalidDataException("Weather color samples or weights are invalid.");
         var color = new float[3];
         for (var channel = 0; channel < color.Length; channel++)
         {

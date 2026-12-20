@@ -76,7 +76,18 @@ internal static partial class ReferenceAccessContracts
             Run("EmptyDoor.Unlock\nset sample to EmptyDoor.GetLockLevel");
             Require(world.Get(Key(0x92)).LockState is null && world.Get(Key(0x91)).Read(1) == 0,
                 "Unlock created data for an absent source lock.");
-            Run("EmptyDoor.Lock"); Require(world.GetLocked(Key(0x92)) == 1 && world.GetLockLevel(Key(0x92)) == 0,
+            Require(world.CanSwitchOpenDoor(Key(0x92), Key(0x9b)) &&
+                !world.CanNpcOpenDoor(Key(0x92), Key(0x9b)) && !world.CanSwitchOpenDoor(Key(0x92), Key(0x93)) &&
+                !world.CanSwitchOpenDoor(Key(0x96), Key(0x9b)) && !world.CanSwitchOpenDoor(Key(0x95), Key(0x9b)),
+                "Switch lost an unlocked door or gained actor, item, terminal or portal authority.");
+            world.SetEnabled(Key(0x9b), false);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            Require(!world.CanSwitchOpenDoor(Key(0x92), Key(0x9b)), "Disabled switch operated a door.");
+            world.SetEnabled(Key(0x9b), true);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            Run("EmptyDoor.Lock");
+            Require(!world.CanSwitchOpenDoor(Key(0x92), Key(0x9b)), "Switch bypassed a lock.");
+            Console.WriteLine("OPENNV_SWITCH_DOOR_PASS unlocked=true disabledRejected=true lockRejected=true portalRejected=true"); Require(world.GetLocked(Key(0x92)) == 1 && world.GetLockLevel(Key(0x92)) == 0,
                 "Default Lock could not create a general per-reference lock.");
             Require(world.GetLocked(Key(0xa0)) == 0 && world.GetLockLevel(Key(0xa0)) == 0 &&
                 world.GetLocked(Key(0xa1)) == 1 && world.GetLockLevel(Key(0xa1)) == 255,
@@ -88,6 +99,15 @@ internal static partial class ReferenceAccessContracts
             Require(world.GetLockLevel(Key(0xa0)) == 255, "Terminal default relock lost its reached difficulty.");
             var passwordInventory = new FalloutPlayerInventory();
             Require(!world.UnlockWithKey(Key(0xa1), passwordInventory), "Terminal admitted an absent password.");
+            world.PlayerNotes.AddMembership(PatchKey(0x122));
+            var passwords = world.PlayerNotes.Capture();
+            world.PlayerNotes.Restore(passwords);
+            Require(world.UnlockWithKey(Key(0xa1), passwordInventory) && world.GetLocked(Key(0xa1)) == 0 &&
+                passwordInventory.Item(PatchKey(0x122)) is null && world.PlayerNotes.Contains(PatchKey(0x122)),
+                "A learned password did not unlock the terminal or consumed its note.");
+            world.LockReference(Key(0xa1), 255);
+            world.PlayerNotes.RemoveMembership(PatchKey(0x122));
+            Require(!world.UnlockWithKey(Key(0xa1), passwordInventory), "A removed password remained available.");
             passwordInventory.Add(records, PatchKey(0x122), 1, 1, true);
             Require(world.UnlockWithKey(Key(0xa1), passwordInventory) && world.GetLocked(Key(0xa1)) == 0 &&
                 passwordInventory.Item(PatchKey(0x122))!.Count == 1, "Terminal lost its adjusted NOTE password or consumed it.");
@@ -255,6 +275,7 @@ internal static partial class ReferenceAccessContracts
 
     private static byte[] Fixture() => Join(Header(),
         Record("DOOR", 1, Field("EDID", Text("DoorBase")), Field("SCRI", BitConverter.GetBytes(0x50u))),
+        Record("ACTI", 2, Field("EDID", Text("SourceSwitch"))),
         Item("MISC", 3, "AccessItem"), Record("TERM", 4),
         Record("TERM", 5, Field("DNAM", [0, 2, 5, 0])),
         Record("TERM", 6, Field("DNAM", [5, 0, 0, 0])), Record("NPC_", 7),
@@ -272,6 +293,7 @@ internal static partial class ReferenceAccessContracts
             Reference("REFR", 0x90, 1, "DoorA", Field("XLOC", Lock(255, 20, 0, 12))),
             Reference("REFR", 0x91, 1, "DoorB", Field("XLOC", Lock(25, 20, 0, 20))),
             Reference("REFR", 0x92, 1, "EmptyDoor"),
+            Reference("REFR", 0x9b, 2, "SwitchRef"),
             Reference("REFR", 0x93, 3, "ItemA", Field("XOWN", BitConverter.GetBytes(11u)),
                 Field("XRNK", BitConverter.GetBytes(3)), Field("XGLB", BitConverter.GetBytes(0x40u)),
                 Field("XCNT", BitConverter.GetBytes(2)), Field("XHLP", BitConverter.GetBytes(100f))),

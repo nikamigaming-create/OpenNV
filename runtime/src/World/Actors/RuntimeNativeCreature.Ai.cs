@@ -29,6 +29,8 @@ internal sealed partial class RuntimeNativeCreature
     private string? _followOwnedBlocker;
     private FalloutGuardPackage? _guardPackage;
     private FalloutTravelProgress? _guardProgress;
+    internal (FalloutGuardPackage Source, FalloutTravelProgress Progress)? GuardCombatSource =>
+        _guardPackage is { ContinueCombat: true } source && _guardProgress is { } progress ? (source, progress) : null;
     private FalloutSandboxPackage? _sandboxPackage;
     private FalloutWanderProgress? _sandboxWander;
     private FalloutDialoguePackage? _dialoguePackage;

@@ -5,6 +5,69 @@ using OpenNV.Runtime.Presentation.Rendering;
 
 public partial class NativeNifInstanceAudit
 {
+    private void ExerciseControlledLights(string root, string campaign, string cellId, string[] references)
+    {
+        if (references.Length == 0) throw new ArgumentException("Select one or more placed light references.");
+        const float units = .0142875f;
+        using var content = RuntimeLiveContentSource.Open(root, campaign,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
+        using var records = FalloutPluginStack.Load(content.PluginSources);
+        var cell = FalloutCellSceneReader.Read(records, records.RuntimeFormKey(Convert.ToUInt32(cellId, 16)));
+        foreach (var referenceId in references)
+        {
+            var key = records.RuntimeFormKey(Convert.ToUInt32(referenceId, 16));
+            var reference = cell.References.Single(row => row.FormKey == key);
+            var basis = cell.BaseObjects[reference.Base];
+            if (basis.Light is null || basis.ModelPath is not { } model ||
+                !content.TryRead(model, null, out var bytes, out _))
+                throw new InvalidDataException($"Placed light {key} has no mounted model.");
+            var nif = FalloutNifFile.Read(bytes);
+            var prototype = new RuntimeNativeNifPrototype(nif, units, contentSource: content);
+            Node3D? instance = null;
+            try
+            {
+                instance = prototype.InstantiatePlaced(Transform3D.Identity, autoStartManagedLoops: false);
+                instance.SetMeta("opennv_reference_form_key", key.ToString());
+                instance.SetMeta("opennv_source_model", model);
+                instance.SetMeta("opennv_source_form", basis.FormKey.ToString());
+                AddChild(instance);
+                var attachment = RuntimeNativePlacedLightBuilder.ModelAttachment(instance);
+                if (attachment is not NativeNifLightSocket { HasChannel: true })
+                    throw new InvalidDataException($"Light {key} did not bind its controlled point.");
+                var light = RuntimeNativePlacedLightBuilder.Build(reference, basis, Transform3D.Identity, units, 1, 0,
+                    false, records, sourceModel: instance);
+                attachment.AddChild(light);
+                var player = instance.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Single();
+                var samples = 0;
+                var colours = new HashSet<Color>();
+                var range = light.OmniRange;
+                foreach (var sequence in nif.Blocks.Where(block => block.TypeName == "NiControllerSequence")
+                    .Select(block => nif.ReadControllerSequence(block.Index)))
+                {
+                    foreach (var channel in sequence.ControlledBlocks.Where(link => link.ControllerType == "NiLightColorController"))
+                    {
+                        player.RequestSourceSequence(sequence.Name, 1);
+                        var keys = (FalloutNifPositionData)nif.ReadObject(((FalloutNifPoint3Interpolator)nif.ReadObject(channel.Interpolator)).Data);
+                        foreach (var sample in keys.Keys.Where(frame => frame.Time >= sequence.StartTime &&
+                            (frame.Time < sequence.StopTime || sequence.CycleType == 2 && frame.Time == sequence.StopTime)))
+                        {
+                            player.SeekSourceTime(sample.Time);
+                            var rgb = sample.Value;
+                            var expected = RetailLighting.GodotLightColor(new(Math.Max(0, rgb.X), Math.Max(0, rgb.Y), Math.Max(0, rgb.Z)));
+                            if (!light.LightColor.IsEqualApprox(expected) || light.OmniRange != range)
+                                throw new InvalidDataException($"Placed light {key} diverged at {sequence.Name} {sample.Time}: {light.LightColor} vs {expected}.");
+                            samples++;
+                            colours.Add(light.LightColor);
+                        }
+                    }
+                }
+                if (colours.Count < 2) throw new InvalidDataException("The selected light did not exercise varying colour.");
+                GD.Print($"OPENNV_OWNED_LIGHT_CHANNEL_PASS ref={key} samples={samples} colours={colours.Count} range={range} pixels=unverified");
+            }
+            finally { instance?.Free(); prototype.Scene.Root.Free(); }
+        }
+    }
+
     private static void ExercisePlacedLights()
     {
         var baseKey = new FalloutFormKey("Synthetic.esm", 0x801);
@@ -33,6 +96,16 @@ public partial class NativeNifInstanceAudit
             }
             finally { light.Free(); }
         }
+        var fixture = placement.ScaledLocal(Vector3.One * 1.04f);
+        var scaled = RuntimeNativePlacedLightBuilder.Build(reference with { Scale = 1.04f },
+            source, fixture, 1f / 64, 1, 0, false);
+        try
+        {
+            if (!scaled.IsScaleDisabled() || scaled.Position != placement.Origin ||
+                scaled.OmniRange != 3.125f || scaled.LightEnergy != 1.5f)
+                throw new InvalidOperationException("A scaled lamp changed its emitter's position, reach or intensity.");
+        }
+        finally { scaled.Free(); }
         ExercisePlacedLightModelAttachment(source, reference);
         ExerciseLightFlicker(source, reference);
         ExerciseLightPulse(source, reference);

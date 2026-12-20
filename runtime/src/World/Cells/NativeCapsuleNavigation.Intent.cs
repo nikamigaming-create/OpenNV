@@ -18,8 +18,14 @@ internal static partial class NativeCapsuleNavigation
 
     internal static Vector3[] TerminalRegionCorridor(IReadOnlyList<Vector3> path, Func<Vector3, bool> arrival)
     {
-        if (path.Count == 0 || !arrival(path[^1]))
-            throw new InvalidDataException("Source corridor has no terminal arrival region.");
+        if (path.Count == 0 || !path[^1].IsFinite())
+            throw new InvalidDataException("Source corridor has no finite endpoint.");
+        // The source endpoint has already passed NAVM connectivity and
+        // radius admission. A moving target's physical height may now put
+        // that endpoint on a different floor. Refuse this route and let the
+        // normal pursuit retry clock replan without retiring the engagement.
+        if (!arrival(path[^1]))
+            throw new InvalidOperationException($"Physical endpoint {path[^1]} is outside the source arrival region.");
         var end = path.Count - 1;
         // Portal midpoints wholly inside the final reachable region are seeds,
         // not compulsory positions inside the target's collision body. Retain

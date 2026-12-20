@@ -32,9 +32,9 @@ internal static class FalloutPlacedLightResolver
         if (reference.Base != baseObject.FormKey)
             throw new InvalidDataException(
                 $"Native light reference {reference.FormKey} base identity differs.");
-        if (reference.Scale != 1.0f)
-            throw new NotSupportedException(
-                $"Native light reference {reference.FormKey} has unsupported XSCL {reference.Scale:R}.");
+        if (!float.IsFinite(reference.Scale) || reference.Scale <= 0)
+            throw new InvalidDataException(
+                $"Native light reference {reference.FormKey} has invalid XSCL {reference.Scale:R}.");
         RequirePoint(source, baseObject.FormKey);
         // Immutable point parameters are independent of model construction.
         // The presentation builder requires the actual source model owner.

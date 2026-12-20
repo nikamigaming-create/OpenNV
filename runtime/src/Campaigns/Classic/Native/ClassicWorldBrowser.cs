@@ -16,6 +16,7 @@ internal sealed partial class ClassicWorldBrowser : Node
     private ClassicCombatContracts? _combatContracts;
     private IReadOnlyList<string> _maps = [];
     private ClassicWorldPreview? _world;
+    private readonly TacticalGridPreference _gridDisplay = new();
     private ClassicScriptSoundPlayback? _sounds;
     private OptionButton _map = null!, _elevation = null!;
     private Label _error = null!;
@@ -249,6 +250,7 @@ internal sealed partial class ClassicWorldBrowser : Node
                     sharedAssets: _worldAssets, sharedAuthored: _authoredScenery);
                 RemoveChild(next); next.Free(); next = actual;
             }
+            next.Camera.GridDisplay = _gridDisplay;
             controller = new ClassicPlayerController(); next.AddChild(controller);
             _firstPerson = _world?.Camera.FirstPerson ?? _firstPerson;
             controller.Configure(_source, next, player, _savePath, _appearanceRoot, _firstPerson, trackedView: _xr is not null);
@@ -330,6 +332,7 @@ internal sealed partial class ClassicWorldBrowser : Node
             var next = ClassicWorldPreview.Build(this, _source, path, elevation,
                 sharedAssets: _worldAssets, sharedAuthored: _authoredScenery);
             if (_world is not null) { RemoveChild(_world); _world.Free(); }
+            next.Camera.GridDisplay = _gridDisplay;
             _world = next;
             if (_xr is not null)
             {

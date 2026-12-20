@@ -414,7 +414,7 @@ internal partial class RuntimeNativeNpc
         }
         _aiPackage = selected; _packageIdleSource = source;
         _findFurniture = find;
-        _packageIdles = new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = CreatePackageIdles(source);
         if (dialogue is not null) ConfigureSeatedDialogue(dialogue, false);
         _packageEvents!.Change(source);
         if (dialogue is null) _packageEvents.Complete();

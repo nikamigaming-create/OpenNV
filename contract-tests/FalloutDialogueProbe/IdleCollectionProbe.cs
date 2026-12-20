@@ -32,6 +32,40 @@ internal static class IdleCollectionProbe
         catch (NotSupportedException) { rejected = true; }
         Require(rejected, "An unowned random collection silently chose an idle.");
 
+        // A random collection can finish or start waiting at any source
+        // index. A reload must not redraw the selected idle or its timer.
+        foreach (byte flags in new byte[] { 0, 4 })
+        {
+            var randomSource = source with { IdleFlags = flags };
+            int draws = 0;
+            var random = new FalloutIdleCollectionPlayback(randomSource, replay, _ => true, bound =>
+            {
+                Require(bound == 2, "A random collection lost eligible idles.");
+                draws++;
+                return 0;
+            });
+            Require(random.Select() == first && draws == 1, "A random selection lost its actor-owned draw.");
+            FalloutIdleCollectionPlayback Reload() => new(randomSource, replay,
+                _ => throw new InvalidOperationException("Restore evaluated idle conditions."),
+                _ => throw new InvalidOperationException("Restore consumed an idle draw."));
+            var current = Reload();
+            current.ResumeSelection(first, random.Capture());
+            rejected = false;
+            try { Reload().ResumeSelection(second, random.Capture()); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "The selected random pose did not match its retained cursor.");
+            current.Finish();
+            var settled = Reload();
+            settled.Restore(current.Capture());
+            Require(settled.Cursor == 1 && settled.Complete == (flags == 4) &&
+                settled.WaitSeconds == (flags == 4 ? 0 : source.IdleTimer) && settled.Select() is null,
+                "An early random selection lost its wait or once-only completion.");
+            rejected = false;
+            try { new FalloutIdleCollectionPlayback(source with { IdleFlags = 5 }, replay, _ => true).Restore(current.Capture()); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "An ordered collection accepted a premature wait or completion.");
+        }
+
         var resumed = new FalloutIdleCollectionPlayback(source with { Idles = [first] }, replay,
             _ => throw new InvalidOperationException("Re-admitted a saved idle."));
         resumed.ResumeSelection(first, null);

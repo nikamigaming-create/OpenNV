@@ -23,6 +23,12 @@ A scripted camera or a source control binding can own input temporarily.
 On the Touch layout hold the left stick click and tap A to change the
 OpenXR view. Release before repeating. No physical headset run is implied.
 
+In tactical view press G to cycle between a radius, hidden outlines and
+the full reachable grid. Ctrl + mouse wheel adjusts the radius from one
+to six steps. The default shows two. Hiding the grid leaves movement
+available. A narrow passage can carry a checked step even when the
+whole outline would not fit there.
+
 In Fallout 3 and New Vegas, left-click a hex to walk the highlighted route.
 Left-click a usable object or actor to approach and interact. Right-click
 to turn your character toward a position without walking, talking or firing.
@@ -33,6 +39,10 @@ board camera sees the target. With a Pip-Boy, F1, F2 and F3 select its pages.
 
 ## Repeatable checks
 
+* In NativeNifInstanceAudit run
+  `--owned-controlled-lights <Data> fallout-3 024512 024733 024734`
+  to check the two vault alarm lights. The test reads the cell, loads its
+  actual models and compares the emitter to the controller's colour keys.
 * NativeLocomotionAudit with `--owned-hex <Data> <campaign>` checks the
   world-space corners actually submitted for drawing. It exercises different
   surface normals, shifted stair stances, two grid spacings, reversed insertion,

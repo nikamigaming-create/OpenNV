@@ -28,7 +28,7 @@ internal static class ClassicHexGrid
 
     // Flood once per passage revision. Closed doors split components, but a
     // moving creature should not make the floor behind it blink out of view.
-    internal static HashSet<int> ConnectedFloor(int entry, IReadOnlySet<int> passages)
+    internal static HashSet<int> ConnectedFloor(int entry, IReadOnlySet<int> passages, int radius = int.MaxValue)
     {
         if (entry is < 0 or >= Count) throw new ArgumentOutOfRangeException(nameof(entry));
         var reached = new HashSet<int>();
@@ -39,7 +39,8 @@ internal static class ClassicHexGrid
             for (var direction = 0; direction < 6; direction++)
             {
                 var next = Neighbor(current, direction);
-                if (next >= 0 && passages.Contains(next) && reached.Add(next)) frontier.Enqueue(next);
+                if (next >= 0 && (radius == int.MaxValue || Distance(entry, next) <= radius) &&
+                    passages.Contains(next) && reached.Add(next)) frontier.Enqueue(next);
             }
         return reached;
     }

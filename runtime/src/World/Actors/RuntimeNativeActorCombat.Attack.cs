@@ -137,6 +137,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var visible = CanSeeTarget(player);
         Vector3? destination = null;
         var requestedPursuit = false;
+        GuardRange? guard = null;
+        var aligning = false;
         // Finite swings and reloads retain their committed animation. An
         // automatic attack has no end boundary, so it must reconsider the
         // target or it can remain firing/holding behind cover forever instead
@@ -151,14 +153,47 @@ internal sealed partial class RuntimeNativeActorCombat
             requestedAction = action;
             if (action == "pursue")
             {
-                requestedPursuit = true;
-                destination = PursuitTarget(TargetPosition(player), delta, Ranged ? _radius * 2 + TargetRadius(player) : reach);
-                if (destination is null && state.PathTurn is null)
+                guard = GuardPursuitRange();
+                var target = TargetPosition(player);
+                var limited = guard is { } area ? area.Limit(_actor.GlobalPosition, target) : target;
+                if (limited is not { } goal)
+                {
+                    action = "idle";
+                    pursuitIdleReason = "guard-radius";
+                    if (_routeSearch is not null || _pursuitPath.Length != 0) RetireDisplacedPursuit();
+                }
+                else
+                {
+                    requestedPursuit = true;
+                    destination = PursuitTarget(goal, delta, Ranged ? _radius * 2 + TargetRadius(player) : reach);
+                    if (guard is { } boundary && destination is { } waypoint)
+                    {
+                        destination = boundary.Limit(_actor.GlobalPosition, waypoint);
+                        if (destination is null) { action = "idle"; pursuitIdleReason = "guard-radius"; }
+                    }
+                }
+                if (action == "pursue" && destination is null && state.PathTurn is null)
                 {
                     action = "idle";
                     pursuitIdleReason = _routeSearch is not null ? "route-query-pending" :
                         _routeError is not null ? "route-source-refusal" :
                         _coarseRouteError is not null ? "route-physical-refusal" : "no-unconsumed-waypoint";
+                }
+            }
+            // Source attacks keep their committed clocks. Between actions,
+            // walk an off-centre combatant onto a free pad only if the move
+            // preserves its actual weapon range and Guard constraint.
+            if (player?.HexViewActive == true && state.Action is "idle" or "pursue" &&
+                requestedAction != "pursue" && state.PathTurn is null)
+            {
+                guard = GuardPursuitRange();
+                var target = TargetPosition(player);
+                if (TacticalLanding(player, pad => pad.DistanceTo(target) <= reach &&
+                    (guard is not { } boundary || boundary.Fraction(_actor.GlobalPosition, pad - _actor.GlobalPosition) >= 1)) is { } pad)
+                {
+                    destination = pad;
+                    aligning = true;
+                    action = "pursue";
                 }
             }
             if (action != state.Action) state = state.Transition(action);
@@ -232,7 +267,7 @@ internal sealed partial class RuntimeNativeActorCombat
         // Waiting to face a visible target uses the idle, never a running clip.
         var moving = state.Action == "pursue" && destination.HasValue && !turning;
         Activity.SetMovement(running: moving, sneaking: false);
-        MoveActor(moving ? clip.RootDisplacement(state.Seconds, next) : Vector3.Zero, delta, destination);
+        MoveActor(moving ? clip.RootDisplacement(state.Seconds, next) : Vector3.Zero, delta, destination, guard, aligning);
         foreach (var key in clip.Events.Crossed(state.Seconds, next, state.StartPending))
         {
             PublishCombatPose(clip, key.SourceSeconds, next);

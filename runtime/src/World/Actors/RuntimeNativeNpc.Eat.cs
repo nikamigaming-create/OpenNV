@@ -187,7 +187,7 @@ internal partial class RuntimeNativeNpc
         _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
         _furnitureSandboxActivity = false; _sandboxFurniturePackageExit = false; _findFurniture = null;
         _eatPackage = source; _eatProgress = progress; _aiPackage = package; _packageIdleSource = declaration;
-        _packageIdles = new(declaration, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = CreatePackageIdles(declaration);
         _packageEvents!.Change(declaration);
         _aiReferenceState!.PackageMotion = CaptureEatFurnitureMotion(package, progress);
         _aiReferenceState.ProcedureCaptureBlocker = FindFurnitureCaptureBlocker;

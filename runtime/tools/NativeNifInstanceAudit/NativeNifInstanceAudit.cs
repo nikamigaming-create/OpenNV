@@ -40,6 +40,10 @@ public partial class NativeNifInstanceAudit : Node
             {
                 ExerciseShaderNoFade(); GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs() is ["--owned-controlled-lights", var installation, var campaign, var cell, .. var references])
+            {
+                ExerciseControlledLights(installation, campaign, cell, references); GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs() is ["--lighting-cache"])
             {
                 ExerciseRenderedMenuMaterialOutput();

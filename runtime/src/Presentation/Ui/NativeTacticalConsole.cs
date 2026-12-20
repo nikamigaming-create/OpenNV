@@ -33,7 +33,7 @@ internal sealed partial class NativeTacticalConsole : Control
     internal string? Error { get; private set; }
     private sealed record Frame(int Health, int MaxHealth, int Points, int MaxPoints, NativeHudTarget? Target,
         NativeHudCondition? Weapon, NativeHudAmmo? Ammo, string Location, string Objective, string Status,
-        string? Notice, bool Inspect, bool Targeting, bool Grid, bool Toddler);
+        string? Notice, bool Inspect, bool Targeting, string Grid, bool Toddler);
     internal object Snapshot => new
     {
         Visible,
@@ -125,7 +125,7 @@ internal sealed partial class NativeTacticalConsole : Control
             player.SourceControls.RolloverText && player.HexCanActivate ? _target() : null,
             player.WeaponConditionHud, player.AmmunitionHud, location, _objective,
             player.HexBoard?.Status ?? "Surveying floor", player.WeaponActionNotice, player.HexCanInspect,
-            player.HexCanTarget, player.HexGridVisible, player.ToddlerView);
+            player.HexCanTarget, player.GridDisplay.Label, player.ToddlerView);
     }
 
     public override void _Process(double delta)
@@ -190,6 +190,15 @@ internal sealed partial class NativeTacticalConsole : Control
             if (zone.Bounds.HasPoint(mouse.Position)) { id = zone.Id; break; }
         if (id != _hover) { _hover = id; QueueRedraw(); }
         MouseDefaultCursorShape = id is { } hit && Enabled(hit) ? CursorShape.PointingHand : CursorShape.Arrow;
+        if (id == TacticalAction.Grid && input is InputEventMouseButton
+            {
+                Pressed: true,
+                ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown
+            } wheel)
+        {
+            _player.GridDisplay.Resize(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+            _readIn = 0;
+        }
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
             var request = !button.Pressed && id == _pressed ? id : null;
@@ -277,7 +286,7 @@ internal sealed partial class NativeTacticalConsole : Control
             TacticalAction.Options => "Game options",
             TacticalAction.Use => frame.Target?.Action ?? "Click a person or object.",
             TacticalAction.Vats => frame.Targeting ? "Select a combat target" : "Targeting unavailable",
-            TacticalAction.Grid => frame.Grid ? "G   Hide grid" : "G   Show grid",
+            TacticalAction.Grid => $"G   {frame.Grid}   Wheel to size",
             TacticalAction.Center => "Home   Find player",
             TacticalAction.Eye => "F6   Return to ground view",
             _ => frame.Status

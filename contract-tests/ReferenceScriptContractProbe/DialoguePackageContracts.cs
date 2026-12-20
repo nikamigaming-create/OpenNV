@@ -27,7 +27,8 @@ internal static class DialoguePackageContracts
                 Package(11, trigger: new byte[11]), Package(12, trigger: editorTrigger, conflictingTrigger: true),
                 Package(13, flags: 1), Package(14, flags: 0x100), Package(15, flags: 0x101),
                 Package(16, location: editorWait, trigger: editorTrigger), Package(17, location: radiusWait, trigger: editorTrigger),
-                Package(18, location: waitLocation, trigger: targetArea, flags: 0x100)));
+                Package(18, location: waitLocation, trigger: targetArea, flags: 0x100),
+                Package(19, location: waitLocation, trigger: targetArea)));
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             FalloutPluginRecord Source(uint id) => records.GetEffective(new("Dialogue.esm", id));
             var speech = FalloutDialoguePackage.Read(Source(1));
@@ -48,6 +49,14 @@ internal static class DialoguePackageContracts
             foreach (var id in new uint[] { 1, 2, 17 })
                 if (FalloutDialoguePackage.Read(Source(id)).WaitsForTarget(FalloutScriptPackage.Read(Source(id))))
                     throw new InvalidDataException("Dialogue without a trigger or with a positive wait radius stopped target pursuit.");
+            var chair = new FalloutFormKey("Dialogue.esm", 0x300);
+            var seat = FalloutScriptPackage.Read(Source(2));
+            if (FalloutDialoguePackage.ReadSeated(Source(2), seat, chair) != conversation)
+                throw new InvalidDataException("A seated speaker with no second location lost its activation range.");
+            Reject(() => FalloutDialoguePackage.ReadSeated(Source(2), seat with { LocationRadius = 5 }, chair));
+            Reject(() => FalloutDialoguePackage.ReadSeated(Source(2), seat, speech.Target));
+            Reject(() => FalloutDialoguePackage.ReadSeated(Source(19), FalloutScriptPackage.Read(Source(19)), chair));
+            _ = FalloutDialoguePackage.ReadSeated(Source(18), FalloutScriptPackage.Read(Source(18)), chair);
             var stationary = FalloutDialoguePackage.Read(Source(18));
             var wait = FalloutScriptPackage.Read(Source(18));
             if (!stationary.WaitsForTarget(wait) || !stationary.RequiresTriggerRegion(wait) ||

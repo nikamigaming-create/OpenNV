@@ -8,6 +8,7 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     private object? _lastAcquisition;
+    internal sealed class DetectionNotResidentException() : NotSupportedException("Detection observer is not yet resident.");
 
     private float DetectionRange()
     {
@@ -23,7 +24,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (Dead || !EffectiveEnabled || _state.Unconscious) return false;
         if (_context is null || !_actor.IsInsideTree() || !_context.Resident(_actor.GlobalPosition))
-            throw new NotSupportedException("Detection observer is not yet resident.");
+            throw new DetectionNotResidentException();
         var range = DetectionRange();
         if (target == _records.RuntimeFormKey(0x14))
         {

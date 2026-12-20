@@ -114,6 +114,10 @@ internal partial class RuntimeNativeNpc
         return FalloutIdleGroupTextKeys.Read(sequence.Name, keys).Blend;
     }
 
+    private FalloutIdleCollectionPlayback CreatePackageIdles(FalloutScriptPackage package) =>
+        new(package, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition),
+            package.Idles.Count > 1 ? Combat!.PackageRandom : null);
+
     private FalloutIdleCollectionPlayback? ResumeIdleSelection(FalloutActorIdleRequestSnapshot request)
     {
         if (request.Owner != "package-idle") return null;
@@ -123,9 +127,9 @@ internal partial class RuntimeNativeNpc
             // A patrol marker can own this selection before patrol motion is
             // restored, and a retiring pose can outlive its original package.
             var source = _aiStack!.GetEffective(saved.Source);
-            collection = new(FalloutIdleCollection.ReadSource(source), _idleReplays,
-                idle => _idleConditions!.AllPass(idle, EvaluateAiCondition),
-                source.Signature == "IDLM" ? Combat!.PackageRandom : null);
+            collection = source.Signature == "PACK" ? CreatePackageIdles(FalloutScriptPackage.Read(source))
+                : new(FalloutIdleCollection.ReadSource(source), _idleReplays,
+                    idle => _idleConditions!.AllPass(idle, EvaluateAiCondition), Combat!.PackageRandom);
         }
         if (collection is null) throw new InvalidDataException("Saved package idle lost its selecting package.");
         collection.ResumeSelection(request.Idle, request.Selection?.Collection);

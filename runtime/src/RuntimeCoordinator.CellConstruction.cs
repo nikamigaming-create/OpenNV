@@ -3,13 +3,15 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime;
 
 public partial class RuntimeCoordinator
 {
     private async Task<double> PlaceNativeCellReferenceResponsive(Node3D root, FalloutCellScene cell,
-        FalloutPlacedReference reference, NativeCellConstructionBudget budget, FalloutNifFile? preparedModel = null)
+        FalloutPlacedReference reference, NativeCellConstructionBudget budget, FalloutNifFile? preparedModel = null,
+        FalloutReferencePlacement? playerArrival = null)
     {
         var started = budget.BeginStep();
         if (DisplayServer.GetName() != "headless" && preparedModel is not null &&
@@ -25,7 +27,7 @@ public partial class RuntimeCoordinator
             !cell.BaseObjects.TryGetValue(reference.Base, out var source) || source.Signature != "NPC_" ||
             !_nativeReferences!.IsEnabled(reference.FormKey))
         {
-            PlaceNativeCellReference(root, cell, reference, preparedModel: preparedModel);
+            PlaceNativeCellReference(root, cell, reference, preparedModel: preparedModel, playerArrival: playerArrival);
             return budget.CompleteStep(started);
         }
         var previousChildren = root.GetChildCount();
@@ -82,7 +84,7 @@ public partial class RuntimeCoordinator
             if (_nativeSessionTransitioning || _retiringNativeSession)
                 throw new OperationCanceledException("NPC construction session retired.");
             started = budget.BeginStep();
-            PlaceNativeReference(root, cell, reference, preparedNpc: actor);
+            PlaceNativeReference(root, cell, reference, preparedNpc: actor, playerArrival: playerArrival);
             maximumStep = Math.Max(maximumStep, budget.CompleteStep(started));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)

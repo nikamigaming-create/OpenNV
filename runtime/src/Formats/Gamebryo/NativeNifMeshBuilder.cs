@@ -880,9 +880,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
             finally { _omitInheritedEditorMarkers = inheritedEditorMarkers; }
         }
 
-        private Node3D BuildAmbientLight(FalloutNifAmbientLight source)
+        private Node3D BuildAmbientLight(FalloutNifAmbientLight source, bool managed = false)
         {
-            RequirePlainVisualState(source.Block, source.Controller, source.ExtraData,
+            RequirePlainVisualState(source.Block, managed ? -1 : source.Controller, source.ExtraData,
                 source.Properties, source.CollisionObject);
             if (_referencedDynamicEffects.Contains(source.Block.Index))
                 throw new NotSupportedException(
@@ -892,7 +892,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     $"diffuse={source.Diffuse.R:R},{source.Diffuse.G:R},{source.Diffuse.B:R}, " +
                     $"specular={source.Specular.R:R},{source.Specular.G:R},{source.Specular.B:R}, " +
                     $"affected=[{string.Join(',', source.AffectedNodes)}]).");
-            var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
+            var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags, managed);
             result.SetMeta("opennv_nif_unreferenced_ambient_light", true);
             result.SetMeta("opennv_nif_ambient_switch", source.SwitchState);
             result.SetMeta("opennv_nif_ambient_dimmer", source.Dimmer);
@@ -906,7 +906,14 @@ internal static partial class RuntimeNativeNifMeshBuilder
             // presence in the visual tree does not light every mesh in a cell.
             // Keep the authored object and its parameters; an actual reference
             // still requires the subtree-lighting owner and fails closed above.
-            var result = BuildAmbientLight(source.Light);
+            var light = source.Light;
+            var managed = light.Controller >= 0 && _source.ReadObject(light.Controller) is FalloutNifLightColorController;
+            var result = BuildAmbientLight(light, managed);
+            if (result is NativeNifLightSocket socket)
+            {
+                _nodes.Add(light.Block.Index, socket);
+                socket.Sample(new Color(light.Diffuse.R, light.Diffuse.G, light.Diffuse.B));
+            }
             result.RemoveMeta("opennv_nif_unreferenced_ambient_light");
             result.SetMeta("opennv_nif_unreferenced_point_light", true);
             result.SetMeta("opennv_nif_point_attenuation", new Vector3(source.ConstantAttenuation,
@@ -1243,6 +1250,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 player.SetMeta("opennv_nif_controller_manager", manager.Block.Index);
                 player.SetMeta("opennv_nif_source_sequences", sequences.Select(value => value.Name).ToArray());
             }
+            foreach (var socket in _nodes.Values.OfType<NativeNifLightSocket>())
+                if (!socket.HasChannel)
+                    throw new NotSupportedException($"NIF point light {socket.Name} has no bound diffuse channel.");
             foreach (var sequence in _directControllerSequences)
             {
                 var player = new RuntimeNifControllerPlayer
@@ -1279,6 +1289,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     "NiTransformController" => BuildTransformChannel(
                         sequence, link, multi, targetBlock, targetNode),
                     "NiVisController" => BuildManagedVisibilityChannel(sequence, link, targetBlock, targetNode),
+                    "NiLightColorController" => BuildLightChannel(sequence, link, targetBlock, targetNode),
                     "NiMaterialColorController" or "NiTextureTransformController" or
                         "NiAlphaController" or "BSMaterialEmittanceMultController" => BuildManagedMaterialChannel(
                         sequence, link, targetBlock),
@@ -1328,6 +1339,33 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 var rotation = sample.Rotation is { } value ? QuaternionRowMajor(value) : sourceTransform.RotationRowMajor;
                 target.Transform = ConvertTransform(new FalloutNifTransform(
                     sample.Translation ?? sourceTransform.Translation, rotation, sample.Scale ?? sourceTransform.Scale));
+            });
+        }
+
+        private RuntimeNifControllerChannel BuildLightChannel(FalloutNifControllerSequence sequence,
+            FalloutNifControllerLink link, int block, Node3D node)
+        {
+            // One colour controller can span several individually timed clips.
+            // It must contain the sequence and bind that same point, blend
+            // interpolator, palette link and diffuse target in every clip.
+            if (node is not NativeNifLightSocket socket || link.PropertyType.Length != 0 ||
+                link.Variable1 != "Diffuse" || link.Variable2.Length != 0 ||
+                _source.ReadObject(block) is not FalloutNifPointLight point || point.Light.Controller != link.Controller ||
+                _source.ReadObject(link.Controller) is not FalloutNifLightColorController { TargetColor: 0 } controller ||
+                controller.Time.Target != block || controller.Time.NextController != -1 ||
+                controller.Time.Flags != DormantMultiTargetFlags || controller.Time.Phase != 0 || controller.Time.Frequency != 1 ||
+                controller.Time.StartTime > sequence.StartTime || controller.Time.StopTime < sequence.StopTime ||
+                _source.ReadObject(controller.Interpolator) is not FalloutNifBlendPoint3Interpolator blend ||
+                !ValidateBlend(blend.Flags, blend.ArraySize, blend.WeightThreshold, blend.Value) ||
+                _source.ReadObject(link.Interpolator) is not FalloutNifPoint3Interpolator { Data: >= 0 } interpolator ||
+                _source.ReadObject(interpolator.Data) is not FalloutNifPositionData data ||
+                !ValidateQuadraticKeys(data.Keys, sequence.StartTime, sequence.StopTime))
+                throw new NotSupportedException($"NIF sequence {sequence.Block.Index} point-light colour binding is incomplete.");
+            socket.HasChannel = true;
+            return new RuntimeNifControllerChannel(time =>
+            {
+                var value = SampleVector(data.Keys, time);
+                socket.Sample(new Color(Math.Max(0, value.X), Math.Max(0, value.Y), Math.Max(0, value.Z)));
             });
         }
 
@@ -2651,14 +2689,12 @@ internal static partial class RuntimeNativeNifMeshBuilder
             string sourceName,
             int blockIndex,
             FalloutNifTransform transform,
-            uint flags)
+            uint flags, bool lightSocket = false)
         {
-            var node = new Node3D
-            {
-                Name = SourceName(sourceName, blockIndex),
-                Transform = ConvertTransform(transform),
-                Visible = (flags & HiddenFlag) == 0,
-            };
+            Node3D node = lightSocket ? new NativeNifLightSocket() : new Node3D();
+            node.Name = SourceName(sourceName, blockIndex);
+            node.Transform = ConvertTransform(transform);
+            node.Visible = (flags & HiddenFlag) == 0;
             node.SetMeta("opennv_nif_block", blockIndex);
             node.SetMeta("opennv_nif_source_name", sourceName);
             node.SetMeta("opennv_nif_flags", flags);

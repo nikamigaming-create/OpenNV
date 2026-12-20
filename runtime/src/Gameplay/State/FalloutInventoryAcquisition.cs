@@ -32,8 +32,10 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             plan.Bind(sourceReference, source, from); plan.Bind(recipient, destination, to);
             from.StageEventTransferTo(to, transfers, addition => plan.Prepare(addition, recipient),
                 incoming => plan.Dispatch(to, recipient, incoming));
-            plan.OriginNotices(transfers.Select(transfer => new FalloutHudEvent(recipient == Player
-                ? FalloutHudEventKind.ItemAdded : FalloutHudEventKind.ItemRemoved, transfer.Item, transfer.Count)).ToArray());
+            plan.OriginNotices(transfers
+                .Where(transfer => recipient != Player || records.GetEffective(transfer.Item).Signature != "NOTE")
+                .Select(transfer => new FalloutHudEvent(recipient == Player
+                    ? FalloutHudEventKind.ItemAdded : FalloutHudEventKind.ItemRemoved, transfer.Item, transfer.Count)).ToArray());
             plan.PrepareEffects();
         }));
     }
@@ -164,14 +166,31 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         internal FalloutItemAddition Prepare(FalloutItemAddition addition, FalloutFormKey recipient)
         {
             var item = _records.GetEffective(addition.Form);
-            if (item.Signature == "NOTE")
-                throw new NotSupportedException("Collected-note transfer requires its placed/inventory retirement owner.");
+            if (item.Signature == "NOTE" && recipient == Player)
+            {
+                if (addition.Variant.ScriptState is not null || FalloutScriptLocals.AttachedScript(_records, item) is not null)
+                    throw new NotSupportedException("Scripted note collection requires its event-list retirement owner.");
+                return addition;
+            }
             var state = FalloutInventoryScriptState.Prepare(_records, item, addition.Variant);
             return addition with { Variant = addition.Variant with { ScriptState = state } };
         }
 
         internal void Dispatch(FalloutPlayerInventory inventory, FalloutFormKey recipient, IReadOnlyList<FalloutItemAddition> incoming)
         {
+            // Physical notes in a container become ordered player knowledge.
+            // Consume only this batch on the detached receiver. The existing
+            // transaction commits source removal, membership and HUD together.
+            if (recipient == Player)
+                foreach (var group in incoming.Where(value => _records.GetEffective(value.Form).Signature == "NOTE")
+                    .GroupBy(value => value.Form))
+                {
+                    var count = group.Sum(value => value.Variant.Count);
+                    if (inventory.Item(group.Key)?.Count != count)
+                        throw new InvalidOperationException("Note collection would retire unrelated physical copies.");
+                    inventory.Remove(group.Key, count, silent: true);
+                    if (_notes.AddMembership(group.Key)) _notices.Add(_world.PlayerNoteNotice(group.Key));
+                }
             foreach (var addition in incoming)
             {
                 if (addition.Variant.ScriptState is not { } state) continue;
@@ -200,7 +219,8 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             var incoming = inventory.Add(_records, form, count, _level(), true, _globals, extra,
                 leveledItems: _world.LeveledItems, prepareAddition: addition => Prepare(addition, recipient));
             if (recipient == Player && !silent)
-                _notices.AddRange(incoming.GroupBy(value => value.Form).Select(group =>
+                _notices.AddRange(incoming.Where(value => _records.GetEffective(value.Form).Signature != "NOTE")
+                    .GroupBy(value => value.Form).Select(group =>
                     new FalloutHudEvent(FalloutHudEventKind.ItemAdded, group.Key, group.Sum(value => value.Variant.Count))));
             Dispatch(inventory, recipient, incoming);
         }

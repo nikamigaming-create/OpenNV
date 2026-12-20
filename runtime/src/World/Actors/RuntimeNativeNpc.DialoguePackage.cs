@@ -168,7 +168,9 @@ internal partial class RuntimeNativeNpc
             approach = _dialogueTargetDestination.Value.Floor;
         }
         var distance = dialogue.ActivationDistance * Skeleton.UnitsToMetres;
-        var waitForTarget = dialogue.WaitsForTarget(_packageIdleSource!);
+        // The chair fixes the speaker pose even when the package has no
+        // listener marker (PLD2). Use its ordinary activation distance then.
+        var waitForTarget = _seat is not null || dialogue.WaitsForTarget(_packageIdleSource!);
         if (dialogue.RequiresTriggerRegion(_packageIdleSource!) &&
             !DialogueTriggerContains(dialogue.TriggerLocation!, target)) return;
         if (waitForTarget && GlobalPosition.DistanceTo(target) > distance) return;

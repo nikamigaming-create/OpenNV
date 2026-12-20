@@ -125,7 +125,7 @@ internal partial class RuntimeNativeNpc
         if (HasIndependentStoppedPose)
         {
             _packageIdleSource = declaration;
-            _packageIdles = new(declaration, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+            _packageIdles = CreatePackageIdles(declaration);
             if (failure.IdleState is { } state) _packageIdles.Restore(state.Collection);
             _aiError = failure.Error; _failedPackage = failure.Package;
             _aiPollRemaining = failure.PollRemaining; _aiScheduleTime = failure.ScheduleTime;
