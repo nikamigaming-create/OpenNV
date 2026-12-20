@@ -26,7 +26,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private int? _crippledLegCount;
     private float _crippledLegSpeedMultiplier = 1;
     private string? _crippledLegMovementError;
-    private object MotionObservation => new
+    internal object MotionObservation => new
     {
         radius = _radius,
         sourceEnvelope = _humanoidMovementEnvelope?.Observation ?? _sourceMovementEnvelope?.Observation,

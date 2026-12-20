@@ -31,8 +31,13 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   checked on uneven terrain. A round trip, Pip-Boy pages and menu dismissal
   worked west of the highway. The player walked west toward the radio
   station, changed view and saved. A cold load preserved the location.
-  Repair and recruitment at Primm remain open. Check view changes during
-  melee separately.
+  In Primm, a single hex click offered three stacked crates. Each opened
+  a distinct placed container. The player picked up two separate pieces
+  of scrap from the bench, selected the repair with parts and gained
+  Enhanced Sensors. A cold load retained the repaired teammate, consumed
+  parts and disabled damaged robot. ED-E stayed on the counter when the
+  player moved away. The controller reported no vertical navigation
+  projection at its start. Following through the door remains unverified.
 * Fallout 3 ordinary controls in the nursery reached Dad, the gate, the book
   and the escorted exit to the hall. The saved CG01 stage history includes
   30, 40, 50, 70, 72–75, 80, 90 and 100. The room change, child, speech
@@ -119,19 +124,26 @@ Use installed content directly. Keep recordings off outside a bounded visual che
   and creates an armed resident, and a spatial script offers a three-stop
   lift. The third-floor landing, resident, inventory and callbacks survive
   cold load. See [interaction checks](classic-interactions.md).
+  An ordinary FO1 overland choice reached Shady Sands. Entry had art
+  and script failures. The next walk stopped on the unbound object
+  visibility opcode in a timer. The FO2 opening exit reached the temple
+  interior. A continuous route to the village has not passed.
   The first FO2 melee encounter still stops at the additional-participant
   perception and hostility decision.
 
 ## Next owners
 
+Check the off-mesh follow start at an elevated counter. Require real
+capsule clearance, a supported landing and a connected source floor before
+continuing to the leader. Retest the full hex conversation with the posed
+creature bounds and a fresh save. Check view changes during melee separately.
 Verify cold restoration during Escape, including independent combat poses
 and the scripted relocation at the gear. Check the exterior approach to
-Megaton. Investigate missing placed sound files separately. Continue to the
-repair supplies and resolve the repair and recruitment through ordinary play.
+Megaton. Investigate missing placed sound files separately.
 Use Measure-ClassicWorlds.ps1 against each installation to rank unresolved
 source families. Verify structural joins, door poses, mounted equipment,
 light and floor placement in affected maps. Check actual player visibility
-and access separately. The FO1 world-map exit, clock progression and combat
-need ordinary input routes. Repeat the selected owned-data checks and the
+and access separately. The next classic checks are a second overland trip,
+clock progression, encounter handling and combat. Repeat the selected owned-data checks and the
 full runtime gate before publishing. No whole-game, physical XR or retail
 parity claim is accepted.

@@ -55,6 +55,8 @@ internal sealed partial class RuntimeNativeCreature
         failedSelection = _failedPackage?.ToString(),
         selectionAttempts = _packageSelectionAttempts,
         follow = _followPackage,
+        followTraversal = _followPackage is { AllowSwimming: true } or { AllowFalls: true }
+            ? "grounded-only;swim-and-fall-routes-unbound" : null,
         followCombatError = Combat?.FollowCombatError,
         accompanyPortal = new
         {
@@ -127,6 +129,7 @@ internal sealed partial class RuntimeNativeCreature
             deferred.BindNative(records, _aiState, _packageEvents);
         _aiState.CapturePackageAssignment = _packageAssignmentCapture = () => _initialPackageSelected
             ? FalloutActorPackageAssignment.Capture(records, _packageEvents) : _aiState.PackageAssignment;
+        BindCreatureMarker();
         RestoreEventIdle();
         RestoreScriptIdle();
         BindScriptIdleCapture();
@@ -170,8 +173,10 @@ internal sealed partial class RuntimeNativeCreature
         {
             try { RetirePendingSandboxStartCapture(); }
             catch (Exception error) { retirementFailure = error; }
+            try { RetireCreatureMarker(); }
+            catch (Exception error) { retirementFailure ??= error; }
             try { RetireScriptIdleCapture(); }
-            catch (Exception error) { retirementFailure = error; }
+            catch (Exception error) { retirementFailure ??= error; }
             try { RetireSandboxMotionFailureCapture(); }
             catch (Exception error) { retirementFailure ??= error; }
             try { RetireSandboxAdmissionCapture(); }
@@ -209,6 +214,9 @@ internal sealed partial class RuntimeNativeCreature
         state.QueryNativeCondition ??= _nativeConditionQuery;
         state.QuerySitting ??= _sittingQuery;
         state.CapturePackageAssignment ??= _packageAssignmentCapture;
+        state.CanCaptureSandboxMarker ??= _markerReady;
+        state.CaptureSandboxMarker ??= _markerCapture;
+        state.RetireMarkerApproach ??= _markerRelocation;
         RebindSandboxAdmissionCapture();
         state.CanCapturePendingSandboxStart ??= _pendingSandboxReady;
         state.CapturePendingSandboxStart ??= _pendingSandboxCapture;
@@ -324,6 +332,11 @@ internal sealed partial class RuntimeNativeCreature
                 _packageEvents.Change(null); _packageEvents.Change(FalloutScriptPackage.Read(selected!));
             }
             return;
+        }
+        if (_markerTarget is not null)
+        {
+            if (MarkerIdleActive) { _evaluateRequested = true; return; }
+            ReleaseCreatureMarker();
         }
         _aiState!.PendingSandboxStart = null;
         _failedPackage = selected?.FormKey;
@@ -470,7 +483,8 @@ internal sealed partial class RuntimeNativeCreature
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreaturePackages);
         Combat?.StopPackageMotion();
         _waitingForTarget = null;
-        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive) { ObserveScriptIdleInterruption(); return; }
+        if (_markerTarget is not null && Combat?.Dead == true) ReleaseCreatureMarker();
+        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive) { ObserveScriptIdleInterruption(); return; }
         if (SandboxMotionError is not null) return;
         if (SandboxAdmissionError is not null || HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart) return;
         if (_aiRecords is null || Combat is null || Combat.OwnsPose && (Combat.FollowCombatError is null || !_evaluateRequested) ||
@@ -516,7 +530,7 @@ internal sealed partial class RuntimeNativeCreature
             else if (_sandboxPackage is { } sandbox)
             {
                 using var scope = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreatureSandbox);
-                _sandboxWander = Combat.AdvanceSandboxWander(_aiPackage!, sandbox, _sandboxWander, delta);
+                _sandboxWander = Combat.AdvanceSandboxWander(_aiPackage!, sandbox, _sandboxWander, delta, this);
                 if (_aiState!.ProcedureCaptureBlocker != FalloutActorPendingSandboxStart.CaptureBlocker)
                     _aiState.PendingSandboxStart = null;
             }

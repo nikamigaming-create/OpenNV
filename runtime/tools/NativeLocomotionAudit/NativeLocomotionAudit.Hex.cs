@@ -62,6 +62,24 @@ public partial class NativeLocomotionAudit
             if (floor.Count != floor.Columns * 2 || floor.Columns < 150 ||
                 floor.Tiles.Any(t => NativeHexFloor.Nearest(t.Center) != t.Address))
                 throw new InvalidOperationException("Overlapping floors lost height or axial identity.");
+            // Surveyed terrain slopes through a coarse AI plane. It may
+            // supply real ground in its columns, never a new map, and never
+            // replace a legitimate bridge over the pass.
+            var ravine = new NativeHexFloor();
+            for (var i = 0; i < 6; ++i)
+            {
+                var at = new Vector2I(0, i);
+                ravine.AddFloor(at, ravine.Ground(at) + Vector3.Up * .85f, Vector3.Up);
+                ravine.AddFloor(at, ravine.Ground(at) + Vector3.Up * 4, Vector3.Up);
+            }
+            Vector3[] terrain = [new(-2, 0, -1), new(2, 0, -1), new(2, .4f, 6), new(-2, 0, -1), new(-2, .4f, 6), new(2, .4f, 6)];
+            ravine.RefineTerrain(terrain, .8f, default);
+            ravine.RefineTerrain(terrain, .8f, default);
+            if (ravine.Columns != 6 || ravine.Count != 18 || ravine.Column(new(1, 0)).Count != 0 ||
+                ravine.Route(ravine.Near(Vector3.Zero, .25f)!, ravine.Near(new(0, .34f, 5), .25f)!, .4f, _ => false,
+                    new HashSet<(NativeHexFloor.Tile, NativeHexFloor.Tile)>()) is not { Length: 5 })
+                throw new InvalidOperationException("Terrain refinement added a route through a missing column or lost the sloped pass.");
+            GD.Print($"OPENNV_HEX_TERRAIN_PASS campaign={campaign} columns={ravine.Columns} steps=5 bridge=true border=true");
             var flight = new NativeHexFloor();
             for (var i = 0; i < 8; ++i)
             {
@@ -266,6 +284,7 @@ public partial class NativeLocomotionAudit
                 throw new InvalidOperationException("Closing the menu lost hex control or replayed a blocked click.");
             // A wall just inside the nominal hex centerline leaves enough
             // clearance for a full capsule slightly to one side of center.
+            await CheckHexLoot(player, Tick, Click);
             var reused = player.HexBoard!.ReusedSweeps;
             var visible = player.HexBoard.VisibleTiles;
             // A knockback can land on real collision just beyond a surveyed
@@ -325,6 +344,14 @@ public partial class NativeLocomotionAudit
             Click(new(0, 0, 1)); await Tick(35);
             if (player.GlobalPosition.DistanceTo(beforeMenu) > .025f)
                 throw new InvalidOperationException("A wall-clipped pad admitted a destination click.");
+            player.TacticalCommand(TacticalAction.Grid);
+            await Tick(3);
+            Click(new(0, 0, 1)); await Tick(35);
+            if (player.HexGridVisible || player.GlobalPosition.DistanceTo(beforeMenu) > .025f || player.HexBoard.Remaining != 0)
+                throw new InvalidOperationException("Hiding the board admitted a wall-clipped landing.");
+            player.TacticalCommand(TacticalAction.Grid);
+            player.TacticalCommand(TacticalAction.Grid);
+            await Tick(8);
             Click(new(0, 0, 2));
             var inset = 0f;
             for (int frame = 0; frame < 110; ++frame)

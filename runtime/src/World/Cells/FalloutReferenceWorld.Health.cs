@@ -172,7 +172,7 @@ internal sealed partial class FalloutReferenceWorld
         actor.FatigueKnockout = null;
         actor.HitReaction = null;
         actor.HitKnockback = null;
-        if (actor.CreatureScriptIdle?.Owner == "ambient") actor.CreatureScriptIdle = null;
+        if (actor.CreatureScriptIdle?.Owner is "ambient" or "sandbox-marker") actor.CreatureScriptIdle = null;
         return injury with
         {
             Dead = true,

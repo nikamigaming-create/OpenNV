@@ -55,6 +55,7 @@ internal sealed partial class ClassicWorldBrowser : Node
             _xr.ClassicViewChanged = active => PlayerController?.SetTrackedBoard(active ? _xr.Camera : null);
             _xr.Modal = () => _menuOpen || _error.Visible || GetTree().Paused;
             _xr.GameplayCanvasVisible = () => PlayerController?.Hud.FloatingCount > 0;
+            _xr.StackSelectionVisible = () => PlayerController?.StackPicker.Visible == true;
             _xr.ClassicPose = seconds => PlayerController?.PublishTrackedArms(_xr, seconds);
             _xr.ClassicPanel = visible => PlayerController?.Hud.ShowControls(visible);
             _xr.GridLocomotionActive = () => PlayerController is not null && !_menuOpen && !_error.Visible && !GetTree().Paused;
@@ -280,6 +281,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is not null && IsInstanceValid(_xr))
         {
             _xr.ClassicSubject = null; _xr.ClassicViewChanged = null;
+            _xr.StackSelectionVisible = null;
             _xr.ClassicPose = null; _xr.ClassicPanel = null;
             _xr.Modal = null; _xr.MenuRequested = null; _xr.GameplayCanvasVisible = null;
             _xr.GridLocomotionActive = null; _xr.GridPoint = null; _xr.GridCommand = null;

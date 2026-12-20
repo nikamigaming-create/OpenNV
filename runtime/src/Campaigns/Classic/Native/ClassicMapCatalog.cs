@@ -15,7 +15,7 @@ internal sealed record ClassicMapLevel(string Path, string Sha256, Fallout1Nativ
 }
 
 /// <summary>One live namespace for either classic campaign, with reusable decoded map and prototype data.</summary>
-internal sealed class ClassicMapCatalog : IFalloutClassicOwnedSource
+internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
 {
     private readonly IFalloutClassicOwnedSource _source;
     private readonly Dictionary<string, (byte[] Bytes, int Index)> _resources = new(StringComparer.OrdinalIgnoreCase);

@@ -56,7 +56,11 @@ public partial class RuntimeCoordinator
             controls: () => _nativeScriptStorage?.Controls);
         layer.AddChild(_nativeHudMessages);
         layer.AddChild(_nativeSubtitles ?? throw new InvalidOperationException("Source subtitles were not prepared with the player.")); AddChild(layer);
-        _nativePlayer!.OpenPipBoy += OpenNativePipBoy;
+        var stack = new Presentation.Ui.HexStackFan(RuntimeLiveContentSource.Current!.Game == RuntimeLiveContentSource.FalloutNewVegasGame);
+        layer.AddChild(stack);
+        _nativePlayer!.StackPicker = stack;
+        if (_nativeXr is not null) _nativeXr.StackSelectionVisible = () => stack.Visible;
+        _nativePlayer.OpenPipBoy += OpenNativePipBoy;
         _nativePlayer.OpenPipBoyPage += page =>
         {
             var state = _nativeOpeningStageDriver!.PipBoy;
@@ -160,9 +164,15 @@ public partial class RuntimeCoordinator
         Node3D? root = _nativeDroppedItems?.Aimed(collider)?.Root ?? _nativeReferenceEvents?.AimedPresentation(collider);
         if (root is null) return null;
         bool hostile = RuntimeNativeActorCombat.Find(collider)?.EngagedWith(_nativePluginStack!.RuntimeFormKey(0x14)) == true;
-        var openDoor = _nativeReferenceEvents?.AimedReference(collider) is { } placed &&
-            _nativePluginStack!.GetEffective(placed.Base).Signature == "DOOR" && _nativeReferences!.Get(placed.FormKey).DoorOpen;
-        return new(root, hostile ? caption with { Action = "V.A.T.S." } : caption, hostile, openDoor);
+        bool openDoor = false, stackable = _nativeDroppedItems?.Aimed(collider) is not null;
+        if (_nativeReferenceEvents?.AimedReference(collider) is { } placed)
+        {
+            var signature = _nativePluginStack!.GetEffective(placed.Base).Signature;
+            openDoor = signature == "DOOR" && _nativeReferences!.Get(placed.FormKey).DoorOpen;
+            stackable = signature == "CONT" || FalloutReferenceWorld.IsInventoryItem(signature) ||
+                signature is "NPC_" or "CREA" && _nativeReferences!.IsDead(placed.FormKey);
+        }
+        return new(root, hostile ? caption with { Action = "V.A.T.S." } : caption, hostile, openDoor, stackable && !hostile);
     }
 
     private NativeHudTarget? NativeAimedTarget() =>

@@ -50,7 +50,7 @@ internal partial class RuntimeNativeSpeech
         UpdateRadioListener(voice);
     }
 
-    private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutFormKey stationBase)
+    private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutRadioStation station)
     {
         if (_radioReceivers is null)
         {
@@ -72,14 +72,17 @@ internal partial class RuntimeNativeSpeech
                     list.Add(reference.FormKey);
                 }
         }
-        return (_radioReceivers.GetValueOrDefault(stationBase) ?? []).Where(reference =>
+        var carriers = _references!.ResidentInstances
+            .Where(actor => actor.NpcRadioStation == station.Reference && !actor.Deleted && actor.Injury?.Dead != true)
+            .Select(actor => actor.Reference);
+        return (_radioReceivers.GetValueOrDefault(station.Base) ?? []).Concat(carriers).Where(reference =>
             _presentation?.Invoke(reference) is { } node && node.IsVisibleInTree() && _references!.IsEnabled(reference)).ToArray();
     }
 
     private void UpdateRadioListener(Voice voice)
     {
         var station = voice.Radio!.Station!;
-        var nearby = PhysicalRadioListeners(station.Base);
+        var nearby = PhysicalRadioListeners(station);
         bool tuned = _references!.PipBoyRadio.CurrentStation == station.Reference;
         var audible = nearby.Count != 0 || tuned;
         if (voice.RadioAudible != audible)
@@ -89,7 +92,7 @@ internal partial class RuntimeNativeSpeech
             GD.Print($"OPENNV_RADIO_RECEIVERS station={station.Reference} tuned={tuned} physical={string.Join(',', nearby)} audible={audible}");
         }
         // The transmitter clock continues without a receiver. Actual resident
-        // ACTI radios and the player receiver determine whether it is audible.
+        // ACTI radios, actor receivers and the player receiver determine whether it is audible.
         // Spatial attenuation and receiver toggle state remain explicit lanes.
         voice.Player.VolumeDb = audible ? 0 : -80;
         _unbound.Add("radio-physical-attenuation-and-receiver-toggle-state");
@@ -103,7 +106,7 @@ internal partial class RuntimeNativeSpeech
         pair.Value.Active,
         pair.Value.CompletedLines,
         physicalListeners = pair.Value.Station is { } source ?
-            PhysicalRadioListeners(source.Base).Select(form => form.ToString()).ToArray() : [],
+            PhysicalRadioListeners(source).Select(form => form.ToString()).ToArray() : [],
         continuousGeneration = "unbound",
         interruption = "unbound",
         activeSave = _channels.TryGetValue(pair.Key, out var voice) && CanCaptureRadioVoice(voice) ? "source-pcm-response" : "unbound"

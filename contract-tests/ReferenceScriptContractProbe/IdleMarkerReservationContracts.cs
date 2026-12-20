@@ -32,7 +32,7 @@ internal static class IdleMarkerReservationContracts
                     Field("PKDT", packageData), Field("PLDT", location), Field("IDLC", [0]), Field("POBA", [])),
                 Record("IDLM", 0x710, Field("IDLF", [0]), Field("IDLC", [1]), Field("IDLA", U32(0x730)), Field("IDLT", BitConverter.GetBytes(0f))),
                 Record("IDLE", 0x730), Record("IDLE", 0x731),
-                Record("CELL", 0x800, Field("DATA", [1])), group));
+                Record("CELL", 0x801, Field("DATA", [1])), Record("CELL", 0x800, Field("DATA", [1])), group));
             using var records = FalloutPluginStack.Load(directory, ["Markers.esm"]);
             using var world = new FalloutReferenceWorld(records);
             FalloutFormKey Key(uint id) => new("Markers.esm", id);
@@ -127,6 +127,29 @@ internal static class IdleMarkerReservationContracts
                     !cold.ReserveIdleMarker(first, 0, competitor, cold.IdleMarkerOccupied),
                     "Cold world lost its validated marker claim or admitted a competing owner after temporary-world disposal.");
                 var retained = snapshots.Single(value => value.Reference == actor);
+                var moved = new FalloutReferencePlacement(Key(0x801), [1, 2, 3], [0, 0, 0]);
+                Reject(() => cold.SetPlacement(actor, moved with { Cell = first }));
+                Require(cold.OwnsIdleMarker(first, 0, actor), "Invalid placement released a live marker.");
+                cold.SetPlacement(actor, moved);
+                var afterMove = cold.Capture();
+                using var movedCold = new FalloutReferenceWorld(records);
+                movedCold.Restore(afterMove);
+                Require(!cold.OwnsIdleMarker(first, 0, actor) && !movedCold.OwnsIdleMarker(first, 0, actor) &&
+                    movedCold.Get(actor).SandboxMarker is null && movedCold.Get(actor).PackageMotion is null &&
+                    movedCold.Get(actor).PackageAssignment == assignment && movedCold.Placement(actor).Cell == moved.Cell &&
+                    movedCold.ReserveIdleMarker(first, 0, competitor, movedCold.IdleMarkerOccupied),
+                    "Placement lost the assignment or retained the departed actor's reservation.");
+                var legacy = retained with { Enabled = false, Placement = moved, PackageMotion = null };
+                FalloutReferenceSnapshot[] Replace(FalloutReferenceSnapshot value) =>
+                    snapshots.Select(row => row.Reference == actor ? value : row).ToArray();
+                using var damaged = new FalloutReferenceWorld(records);
+                Reject(() => damaged.Restore(Replace(legacy with { Enabled = true })));
+                Reject(() => damaged.Restore(Replace(legacy with { Placement = null })));
+                Reject(() => damaged.Restore(Replace(legacy with { SandboxMarker = legacy.SandboxMarker! with { SourceSha256 = new string('0', 64) } })));
+                damaged.Restore(Replace(legacy));
+                Require(damaged.Get(actor).SandboxMarker is null && damaged.Get(actor).PackageAssignment == assignment &&
+                    !damaged.OwnsIdleMarker(first, 0, actor) && !damaged.IsEnabled(actor),
+                    "Legacy cross-cell departure resurrected a disabled marker claim.");
                 using var conflict = new FalloutReferenceWorld(records);
                 Reject(() => conflict.Restore(snapshots.Select(value => value.Reference == competitor
                     ? retained with { Reference = competitor } : value).ToArray()));
@@ -177,7 +200,7 @@ internal static class IdleMarkerReservationContracts
                 Reject(() => RuntimeNativeNpc.SandboxMarkerProcedure(1));
             }
             Console.WriteLine("OPENNV_IDLE_MARKER_RESERVATION_CONTRACT_PASS placedSource=true capacityOne=true separatePlacements=true " +
-                "occupancyAndReservationIndependent=true ownerGuard=true disabledDeletedTakenRefused=true unknownOccupancyRefused=true coldContinuation=true atomicConflict=true firstDispatchProcedure0=true inheritedDispatchProcedure46=true coldNativePhase=true absentPhaseRemainsUnknownUntilObserved=true gameplay=unverified");
+                "occupancyAndReservationIndependent=true ownerGuard=true disabledDeletedTakenRefused=true unknownOccupancyRefused=true coldContinuation=true relocated=true detachedLegacy=true atomicConflict=true firstDispatchProcedure0=true inheritedDispatchProcedure46=true coldNativePhase=true absentPhaseRemainsUnknownUntilObserved=true gameplay=unverified");
         }
         finally { File.Delete(path); Directory.Delete(directory, recursive: false); }
     }

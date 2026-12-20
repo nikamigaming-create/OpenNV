@@ -7,9 +7,20 @@ namespace OpenNV.Runtime.World.Cells;
 // together, even when they came from different collision triangles or CELLs.
 internal sealed class NativeHexSurface(NativeHexFloor floor)
 {
-    private readonly record struct Patch(Vector3 Center, Vector3 Gradient, Color Tint)
+    // Retain the six actual floor contacts gathered by the clearance test.
+    // Two inline vectors keep the per-pad result allocation-free.
+    internal readonly record struct Rim(Vector3 First, Vector3 Last)
     {
-        internal float Height(int i) => Center.Y + Gradient.Dot(Offsets[i]);
+        internal float Height(int side) => side < 3 ? First[side] : Last[side - 3];
+    }
+
+    private readonly record struct Patch(Vector3 Center, Vector3 Gradient, Color Tint, Rim? Contact)
+    {
+        internal float Height(int i)
+        {
+            var plane = Center.Y + Gradient.Dot(Offsets[i]);
+            return Contact is { } rim ? Math.Max(rim.Height(i), plane) : plane;
+        }
     }
 
     private static readonly Vector3[] Offsets = Enumerable.Range(0, 6)
@@ -21,14 +32,14 @@ internal sealed class NativeHexSurface(NativeHexFloor floor)
 
     internal void Clear() => _patches.Clear();
 
-    internal void Add(Vector2I address, Vector3 stance, Vector3 normal, Color tint)
+    internal void Add(Vector2I address, Vector3 stance, Vector3 normal, Color tint, Rim? contact = null)
     {
         // A capsule may have shifted inside this tile to stand on a stair.
         // Anchor its plane to the exact same XZ lattice that the mouse picks.
         var center = floor.Ground(address);
         var gradient = new Vector3(-normal.X, 0, -normal.Z) / normal.Y;
         center.Y = stance.Y + gradient.Dot(center - stance);
-        _patches.Add(address, new(center, gradient * floor.Spacing, tint));
+        _patches.Add(address, new(center, gradient * floor.Spacing, tint, contact));
     }
 
     private float Height(Vector2I address, in Patch patch, int i, float step)

@@ -112,6 +112,11 @@ public sealed partial class PlayAudit
         foreach (var body in player.HexActors?.Invoke() ?? [])
         {
             if (body.GlobalPosition.DistanceTo(player.GlobalPosition) > distance) continue;
+            if (body is RuntimeNativeCreature { Combat: { Dead: false } combat } creature)
+            {
+                if (creature.FollowingPlayer)
+                    GD.Print($"OPENNV_WALK_FOLLOW actor={body.Name} head={combat.DialogueTargetPoint} view={camera.UnprojectPosition(combat.DialogueTargetPoint)} motion={JsonSerializer.Serialize(combat.MotionObservation)}");
+            }
             foreach (var shape in body.GetChildren().OfType<CollisionShape3D>())
             {
                 if (shape.Disabled) continue;

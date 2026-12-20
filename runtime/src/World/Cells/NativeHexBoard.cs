@@ -4,7 +4,10 @@ using Tile = OpenNV.Runtime.World.Cells.NativeHexFloor.Tile;
 namespace OpenNV.Runtime.World.Cells;
 
 internal sealed record NativeHexSurvey(CellNavigationGraph Navigation, IReadOnlySet<string> Cells,
-    bool Exterior, float Unit);
+    bool Exterior, float Unit)
+{
+    internal IReadOnlyList<Content.FalloutLandscapeTransport> Land { get; init; } = [];
+}
 
 internal sealed partial class NativeHexBoard : IDisposable
 {
@@ -80,7 +83,7 @@ internal sealed partial class NativeHexBoard : IDisposable
 
     internal void Hide()
     {
-        if (_claims.Count == 0 && !_grid.Visible && _selected is null && _target is null && _pointerHit is null && _hover is null && Status.Length == 0) return;
+        if (!_choosing && _claims.Count == 0 && !_grid.Visible && _selected is null && _target is null && _pointerHit is null && _hover is null && Status.Length == 0) return;
         _grid.Visible = false;
         _claims.Clear(); _reserved.Clear();
         Cancel();
@@ -88,6 +91,7 @@ internal sealed partial class NativeHexBoard : IDisposable
 
     internal void Cancel()
     {
+        CloseStack();
         _target = _hover = _entry = null;
         _selected = null;
         _resultUntil = 0;
@@ -202,7 +206,7 @@ internal sealed partial class NativeHexBoard : IDisposable
         return free;
     }
 
-    private Vector3 StandAt(Tile tile) =>
+    internal Vector3 StandAt(Tile tile) =>
         _support.TryGetValue(tile, out var stance) && stance.Free ? stance.Center : tile.Center;
 
     private void UpdateActors()
@@ -409,7 +413,13 @@ internal sealed partial class NativeHexBoard : IDisposable
         if (!hit.TryGetValue("position", out var ground)) return null;
         var p = ground.AsVector3();
         var tile = VisibleAt(Floor.AddressFor(p));
-        if (tile is null || Math.Abs(tile.Center.Y - p.Y) > Tolerance) return null;
+        if (tile is null) return null;
+        // NAVM heights are approximations. Test the actual rendered stance
+        // and account for the slope from its centre to the contact point.
+        var supported = _support.TryGetValue(tile, out var sample) && sample.Free;
+        var center = supported ? sample.Center : tile.Center;
+        var normal = supported ? sample.Normal : tile.Normal;
+        if (Math.Abs((p - center).Dot(normal)) > Tolerance) return null;
         if (hit["normal"].AsVector3().Y < Mathf.Cos(_player.FloorMaxAngle) &&
             (tile.Normal.Y >= .97f || Math.Abs((p - tile.Center).Dot(tile.Normal)) > .18f)) return null;
         return tile;
@@ -421,10 +431,17 @@ internal sealed partial class NativeHexBoard : IDisposable
         _dirty = false;
         _drawing.Clear();
         _offered.Clear();
+        _connected.Clear();
+        // Solve appends parents before children. A newly occupied passage
+        // invalidates its descendants immediately, including on a refresh
+        // that has not completed yet. Transit does not imply a valid stop.
         foreach (var (cell, path) in CurrentSolution)
         {
-            if (!path.Clear || cell != VisibleAt(cell.Address) || Occupied(cell) ||
+            if (path.Parent is { } parent && !_connected.Contains(parent)) continue;
+            if (cell != VisibleAt(cell.Address) || Occupied(cell) ||
                 !_support.TryGetValue(cell, out var point) || !point.Free) continue;
+            _connected.Add(cell);
+            if (!path.Clear || Horizontal(point.Center, cell.Center) > .025f) continue;
             _offered.Add(cell);
             Color color = cell == start ? new(.26f, .96f, .48f, .98f)
                 : _ready && cell == _target ? new(.47f, 1, .78f, 1f)
@@ -433,9 +450,9 @@ internal sealed partial class NativeHexBoard : IDisposable
             // Follow the pitch of the stair flight instead of the flat top
             // of one physical tread. Keep the lattice at its surveyed X/Z.
             if (cell.Normal.Y is > 0 and < .97f && point.Normal.Y > .985f)
-                _drawing.Add(cell.Address, cell.Center + Vector3.Up * Math.Min(.10f, Tolerance * .25f), cell.Normal, color);
+                _drawing.Add(cell.Address, cell.Center + Vector3.Up * Math.Min(.10f, Tolerance * .25f), cell.Normal, color, path.Contact);
             else
-                _drawing.Add(cell.Address, point.Center, point.Normal, color);
+                _drawing.Add(cell.Address, point.Center, point.Normal, color, path.Contact);
         }
         _drawing.Draw(_mesh, Tolerance);
     }
@@ -478,7 +495,8 @@ internal sealed partial class NativeHexBoard : IDisposable
     private bool Plan(Tile origin, Tile destination, bool retry = false)
     {
         if (!retry) _trialLandings.Clear();
-        var route = Floor.Route(origin, destination, Climb, Occupied, _rejected);
+        var route = (!retry ? VerifiedRoute(origin, destination) : null) ??
+            Floor.Route(origin, destination, Climb, Occupied, _rejected);
         _plan.Clear();
         _highlight.Clear();
         _dirty = true;
@@ -506,14 +524,29 @@ internal sealed partial class NativeHexBoard : IDisposable
         {
             var next = _plan[_validationIndex];
             var from = _validationIndex == 0 ? origin : _plan[_validationIndex - 1];
+            if (next == _target)
+            {
+                var space = _player.GetWorld3D().DirectSpaceState;
+                if (!Sample(next, space) || !ClearPad(next, space))
+                {
+                    _plan.Clear();
+                    _highlight.Clear();
+                    _tried.Add(next);
+                    _target = null;
+                    _dirty = true;
+                    Status = "Blocked";
+                    return false;
+                }
+            }
             var key = (_checkedFrom, next, StandAt(next));
-            if (_validationIndex > 0 && _trialLandings.TryGetValue(key, out var prior))
+            if (_validationIndex > 0 && next != _target && _trialLandings.TryGetValue(key, out var prior))
             {
                 ++ReusedSweeps;
                 _checkedFrom = prior;
                 ++_validationIndex;
             }
-            else if (!VerifyStep(next, _checkedFrom, out var stance, out var landing, out var reason))
+            else if (!VerifyStep(next, _checkedFrom, out var stance, out var landing, out var reason) ||
+                next == _target && Horizontal(stance, next.Center) > .025f)
             {
                 Rejection = reason ?? "landing-outside-tile";
                 if (_rejected.Count < 4)
@@ -573,8 +606,20 @@ internal sealed partial class NativeHexBoard : IDisposable
             _previousStart = origin;
             _dirty = true;
         }
+        var choice = _choice;
+        if (_choosing && choice is null)
+        {
+            if (_player.StackPicker?.Visible == true) return null;
+            CloseStack();
+        }
+        if (choice is not null)
+        {
+            click = _choiceRay;
+            CloseStack();
+            if (!choice.Action.Present) return null;
+        }
         var previousAction = _pointerHit;
-        var action = Inspect(pointer, click, space, now);
+        var action = choice ?? Inspect(pointer, click, space, now);
         var hovered = action is null && (click ?? pointer) is { } cursor ? Pick(cursor, space) : null;
         var preview = hovered != _hover || previousAction?.Action.Root != action?.Action.Root || changed || _dirty;
         _hover = hovered;
@@ -600,6 +645,12 @@ internal sealed partial class NativeHexBoard : IDisposable
             _padReason = hovered is null ? "no-floor-hit" : "no-stance";
             if (action is not null)
             {
+                if (choice is null && ChooseStack(action, click.Value, space))
+                {
+                    Status = "Choose an object";
+                    Draw(origin);
+                    return null;
+                }
                 _selected = action;
                 Approach(origin, action, space);
             }
@@ -686,6 +737,7 @@ internal sealed partial class NativeHexBoard : IDisposable
 
     public void Dispose()
     {
+        CloseStack();
         _player.PresentationChanged -= RefreshContactExclusions;
         _clearance.Dispose();
         _probe.Dispose();

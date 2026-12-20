@@ -7,7 +7,7 @@ internal sealed record FalloutCreatureOutgoingIdle(string Owner, FalloutActorPac
 {
     internal void Validate(FalloutPluginStack? records = null)
     {
-        if (Owner is not ("script" or "ambient" or "eat") || Animation is null || Ease is null || Other is null ||
+        if (Owner is not ("script" or "ambient" or "eat" or "sandbox-marker") || Animation is null || Ease is null || Other is null ||
             AccumulationTime is { } time && !float.IsFinite(time))
             throw new InvalidDataException("Outgoing creature idle has no independent sequence/ease owner.");
         Animation.Validate(allowCompleted: true); Ease.Validate(); Other.Validate();

@@ -114,9 +114,48 @@ internal partial class RuntimeNativePlayer
         _talkYaw ??= ChooseConversationSide(yaw, center, separation, pitch, panel ? .137f : 0);
         _shotYaw = _shotYaw is { } old ? Mathf.LerpAngle(old, _talkYaw.Value, 1 - Mathf.Exp(-delta * 5)) : _talkYaw;
         var angle = new Basis(Vector3.Up, _shotYaw.Value) * new Basis(Vector3.Right, -pitch);
-        pivot = pivot.Lerp(center - angle.Y * separation * _panelOffset, blend);
+        var composition = center - angle.Y * separation * _panelOffset;
+        if (!_composingScene && _hexCamera is { } observer)
+        {
+            var size = observer.GetViewport().GetVisibleRect().Size;
+            (composition, separation) = FitHexConversation(angle, center, feet, PhysicalHeight,
+                _talkPoint, separation, observer.Fov, size.X / Math.Max(1, size.Y), _panelOffset);
+        }
+        pivot = pivot.Lerp(composition, blend);
         basis = basis.Slerp(angle, blend);
         distance = Mathf.Lerp(distance, separation, blend);
+    }
+
+    // Project both subjects into the part of the view above the reply
+    // panel. A fixed offset misses tall, elevated or hovering speakers.
+    // For each point y in camera space, constrain (y - shift)/(d - z)
+    // between the slopes to the top and bottom safe screen edges.
+    internal static (Vector3 Pivot, float Distance) FitHexConversation(Basis angle, Vector3 center,
+        Vector3 feet, float height, Vector3 speaker, float distance, float fov, float aspect, float panelOffset)
+    {
+        var tangent = Mathf.Tan(Mathf.DegToRad(fov) * .5f);
+        var horizontal = tangent * Math.Max(.3f, aspect) * .87f;
+        var top = tangent * .89f;
+        var bottom = tangent * -.15f;
+        var upper = float.NegativeInfinity;
+        var lower = float.PositiveInfinity;
+        var required = distance;
+        void Include(Vector3 point)
+        {
+            var relative = point - center;
+            var z = angle.Z.Dot(relative);
+            var y = angle.Y.Dot(relative);
+            upper = Math.Max(upper, y + z * top);
+            lower = Math.Min(lower, y + z * bottom);
+            required = Math.Max(required, z + (Math.Abs(angle.X.Dot(relative)) + .36f) / horizontal);
+        }
+        Include(feet);
+        Include(feet + Vector3.Up * (height + .12f));
+        Include(speaker + Vector3.Up * .39f);
+        Include(speaker - Vector3.Up * .44f);
+        required = Math.Max(required, (upper - lower) / (top - bottom) + .01f);
+        float shift = Math.Clamp(-panelOffset * required, upper - top * required, lower - bottom * required);
+        return (center + angle.Y * shift, required);
     }
 
     private Vector3 _cutEye;

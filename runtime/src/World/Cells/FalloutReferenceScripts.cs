@@ -151,6 +151,20 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         var runningEvent = "Parse";
         FalloutScriptEventProgram? runningBlock = null;
         var runningOrdinal = -1;
+        // Several activation blocks can report the very same modal to
+        // the same calling reference before a button can be consumed.
+        // Keep each block's writes, but admit one pending question. The
+        // scope ends with this dispatch. Separate presses, repeated calls
+        // within a block, nonmodal notices and other callers keep their FIFO.
+        FalloutFormKey? previousPrompt = null;
+        var promptBlock = -1;
+        bool AdmitPrompt(FalloutSourceMessage message)
+        {
+            var duplicate = message.Modal && previousPrompt == message.Form && promptBlock != runningOrdinal;
+            previousPrompt = message.Modal ? message.Form : null;
+            promptBlock = runningOrdinal;
+            return !duplicate;
+        }
         FalloutFormKey? runningAction = null;
         _preparedDetection = null;
         try
@@ -198,7 +212,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     ? null : item.ActionReference;
                 runningBlock = block; runningOrdinal = ordinal; runningAction = actionReference;
                 if (activation) observeActivationBegin?.Invoke();
-                Execute(instance.Reference, program!.Bindings, block.Program, actionReference, elapsedSeconds);
+                Execute(instance.Reference, program!.Bindings, block.Program, actionReference, elapsedSeconds,
+                    activation ? AdmitPrompt : null);
                 if (activation) observeActivationEnd?.Invoke();
                 ++counts[name];
             }
@@ -381,9 +396,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             FalloutScriptLocals.AttachedScript(records, target));
 
     private void Execute(FalloutFormKey source, FalloutScriptBindings bindings, FalloutGameModeProgram program,
-        FalloutFormKey? actor, double seconds)
+        FalloutFormKey? actor, double seconds, Func<FalloutSourceMessage, bool>? admitPrompt = null)
     {
-        foreach (var _ in Steps(source, bindings, program, actor, seconds)) { }
+        foreach (var _ in Steps(source, bindings, program, actor, seconds, admitPrompt: admitPrompt)) { }
     }
 
     internal void ExecuteCompiled(FalloutFormKey source, FalloutScriptBindings bindings, FalloutCompiledScriptVm compiledProgram,
@@ -401,7 +416,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         FalloutFormKey? actor, double seconds, FalloutUserFunctionFrame? frame = null, FalloutScriptExecutionBudget? budget = null,
         Action<Func<string, FalloutScriptFunction?>>? inspectFunctions = null,
         Action<FalloutScriptInspectionContext>? inspectProgram = null, FalloutScriptEffectLocals? effectLocals = null,
-        FalloutInventoryScriptContext? inventoryContext = null, FalloutCompiledScriptVm? compiledProgram = null)
+        FalloutInventoryScriptContext? inventoryContext = null, FalloutCompiledScriptVm? compiledProgram = null,
+        Func<FalloutSourceMessage, bool>? admitPrompt = null)
     {
         budget ??= new();
         var valueStore = world.ScriptValues;
@@ -1199,6 +1215,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 case "pipboyradiooff" when parts.Length == 1 && arguments.Count == 0:
                     world.PipBoyRadio.Off();
                     break;
+                case "setnpcradio" when arguments.Count == 2:
+                    world.SetNpcRadio(target, Boolean(arguments[0]), Reference(arguments[1]));
+                    break;
                 case "setbroadcaststate" when arguments.Count == 1:
                     world.SetBroadcastState(target, Number(arguments[0]));
                     break;
@@ -1385,8 +1404,10 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     var message = bindings.Form(arguments[0]);
                     if (message.Signature != "MESG") throw new InvalidDataException("ShowMessage target is not MESG.");
                     if (arguments.Count == 2) _ = Number(arguments[1]); // Formatting argument is unused when the source has no substitution.
-                    if (FalloutSourceMessage.Read(message).Text.Contains('%')) throw new NotSupportedException("ShowMessage formatting is unbound.");
-                    host.Apply(new(FalloutReferenceEffectKind.Message, source, message.FormKey));
+                    var prompt = FalloutSourceMessage.Read(message);
+                    if (prompt.Text.Contains('%')) throw new NotSupportedException("ShowMessage formatting is unbound.");
+                    if (admitPrompt?.Invoke(prompt) != false)
+                        host.Apply(new(FalloutReferenceEffectKind.Message, source, message.FormKey));
                     break;
                 case "showlovetestermenuparams" when parts.Length == 1 && arguments.Count == 1:
                     var total = checked((int)Index(Number(arguments[0])));

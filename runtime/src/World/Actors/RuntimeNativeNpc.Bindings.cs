@@ -15,6 +15,7 @@ internal partial class RuntimeNativeNpc
         if (ReferenceEquals(state.CaptureIdleRequests, _idleRequestsCapture)) state.CaptureIdleRequests = null;
         if (ReferenceEquals(state.CanCaptureSandboxMarker, _sandboxMarkerReady)) state.CanCaptureSandboxMarker = null;
         if (ReferenceEquals(state.CaptureSandboxMarker, _sandboxMarkerCapture)) state.CaptureSandboxMarker = null;
+        if (ReferenceEquals(state.RetireMarkerApproach, _retireMarkerApproach)) state.RetireMarkerApproach = null;
         if (ReferenceEquals(state.CapturePackageAssignment, _packageAssignmentCapture)) state.CapturePackageAssignment = null;
         if (ReferenceEquals(state.CanCapturePendingPackageSelection, _pendingSelectionReady)) state.CanCapturePendingPackageSelection = null;
         if (ReferenceEquals(state.CapturePendingPackageSelection, _pendingSelectionCapture)) state.CapturePendingPackageSelection = null;

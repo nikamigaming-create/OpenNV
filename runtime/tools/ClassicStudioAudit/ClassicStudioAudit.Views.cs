@@ -9,7 +9,7 @@ namespace OpenNV.Runtime.Tools;
 
 public sealed partial class ClassicStudioAudit
 {
-    private async Task ApproachOnFoot(ClassicPlayerController controller, int goal, Action<Key> key, Func<Task> settle)
+    private async Task ApproachOnFoot(ClassicPlayerController controller, int goal, Action<Key> key, Func<Task> settle, bool allowExit = false)
     {
         var world = controller.GetParent<ClassicWorldPreview>();
         var camera = world.Camera;
@@ -17,9 +17,15 @@ public sealed partial class ClassicStudioAudit
         var viewport = GetViewport();
         key(Key.Home);
         await settle();
-        var until = Time.GetTicksMsec() + 45000;
+        var until = Time.GetTicksMsec() + (allowExit ? 140000UL : 45000UL);
         while (player.Tile != goal)
         {
+            if (allowExit)
+            {
+                key(Key.Home);
+                await settle();
+                if (!IsInstanceValid(controller) || !controller.IsInsideTree()) return;
+            }
             var from = player.Tile;
             var path = ClassicHexGrid.Path(from, goal, player.Walkable);
             var clicked = false;
@@ -55,6 +61,8 @@ public sealed partial class ClassicStudioAudit
                     throw new TimeoutException($"Encounter approach stopped at {player.Tile} before {goal}: {player.Status}");
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             } while (player.Moving);
+            if (allowExit && (!IsInstanceValid(controller) || !controller.IsInsideTree() ||
+                FindChild("ClassicWorldTravel", true, false) is not null)) return;
             if (player.Tile == from)
                 throw new InvalidOperationException($"Movement from {from} to {goal} refused: {player.Status}");
         }

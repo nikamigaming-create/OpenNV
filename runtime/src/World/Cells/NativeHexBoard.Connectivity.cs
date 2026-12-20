@@ -6,7 +6,10 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed partial class NativeHexBoard
 {
-    private readonly record struct Passage(Tile? Parent, int Depth, Vector3 Landing, bool Clear);
+    private readonly record struct Passage(Tile? Parent, int Depth, Vector3 Landing, NativeHexSurface.Rim? Contact)
+    {
+        internal bool Clear => Contact.HasValue;
+    }
     private Dictionary<Tile, Passage> _solved = [], _pending = [];
     private readonly Queue<Tile> _frontier = new();
     private readonly HashSet<Tile> _unavailable = [];
@@ -19,22 +22,25 @@ internal sealed partial class NativeHexBoard
     private readonly PhysicsShapeQueryParameters3D _footprint = new();
     private float _prismHeight;
     private string _padReason = "unsampled";
-    private readonly HashSet<Tile> _offered = [];
+    private readonly HashSet<Tile> _offered = [], _connected = [];
     internal bool Offered(Tile tile) => _grid.Visible && _offered.Contains(tile);
     internal int ReachedTiles => CurrentSolution.Count;
 
     // A collision-free centre can be beside a wall, on the edge of a void
     // or on a thin beam. Test the actual six-sided area for a clear pad.
     // A narrow passage may still carry a validated capsule between pads.
-    private bool ClearPad(Tile tile, PhysicsDirectSpaceState3D space, CharacterBody3D? actor = null)
+    private bool ClearPad(Tile tile, PhysicsDirectSpaceState3D space, CharacterBody3D? actor = null) =>
+        MeasurePad(tile, space, actor) is not null;
+
+    private NativeHexSurface.Rim? MeasurePad(Tile tile, PhysicsDirectSpaceState3D space, CharacterBody3D? actor = null)
     {
         _padReason = "occupied";
         if (!_support.TryGetValue(tile, out var sample) || !sample.Free ||
             _actors.TryGetValue(tile, out var occupant) && occupant != actor ||
-            _reserved.TryGetValue(tile, out var owner) && owner != actor) return false;
+            _reserved.TryGetValue(tile, out var owner) && owner != actor) return null;
         var center = sample.Center;
         _padReason = "partial-stance";
-        if (Horizontal(center, tile.Center) > .025f) return false;
+        if (Horizontal(center, tile.Center) > .025f) return null;
         var rise = _player.PhysicalStepHeight + .045f;
         var height = _player.PhysicalHeight * _player.PhysicalShapeScale;
         if (_prismHeight != height)
@@ -59,22 +65,24 @@ internal sealed partial class NativeHexBoard
         _footprint.Transform = new(Basis.Identity, center + Vector3.Up * lift);
         using var hits = (Godot.Collections.Array)space.IntersectShape(_footprint, 1);
         _padReason = "side-clearance";
-        if (hits.Count != 0) return false;
+        if (hits.Count != 0) return null;
         _padReason = "unsupported-corner";
+        Span<float> heights = stackalloc float[6];
         var minimum = Mathf.Cos(_player.FloorMaxAngle);
         for (var i = 0; i < 6; ++i)
         {
             var corner = Fo1HexMath.CornerOffset(i, Floor.Spacing);
             var point = center + corner + Vector3.Up * slope.Dot(corner);
-            if (_player.CanOccupyPosition?.Invoke(point) == false) return false;
+            if (_player.CanOccupyPosition?.Invoke(point) == false) return null;
             _probe.From = point + Vector3.Up * rise;
             _probe.To = point - Vector3.Up * rise;
             using var hit = space.IntersectRay(_probe);
             if (!hit.TryGetValue("normal", out var normal) || normal.AsVector3().Y < minimum ||
-                hit["collider"].AsGodotObject() is not StaticBody3D) return false;
+                hit["collider"].AsGodotObject() is not StaticBody3D) return null;
+            heights[i] = hit["position"].AsVector3().Y;
         }
         _padReason = "ok";
-        return true;
+        return new(new(heights[0], heights[1], heights[2]), new(heights[3], heights[4], heights[5]));
     }
 
     private void BeginConnectivity(Tile? start, int limit, PhysicsDirectSpaceState3D space)
@@ -93,7 +101,7 @@ internal sealed partial class NativeHexBoard
         _building = start is not null && limit >= 0;
         if (!_building) return;
         var live = start!;
-        var clear = Sample(live, space) && ClearPad(live, space);
+        var clear = Sample(live, space) ? MeasurePad(live, space) : null;
         _pending.Add(live, new(null, 0, _player.GlobalPosition, clear));
         _frontier.Enqueue(live);
     }
@@ -128,7 +136,7 @@ internal sealed partial class NativeHexBoard
                 continue;
             }
             if (!VerifyStep(tile, visit.Landing, out _, out var landing, out _)) continue;
-            _pending.Add(tile, new(current, visit.Depth + 1, landing, ClearPad(tile, space)));
+            _pending.Add(tile, new(current, visit.Depth + 1, landing, MeasurePad(tile, space)));
             _frontier.Enqueue(tile);
         }
         if (_frontier.Count != 0)
@@ -164,7 +172,8 @@ internal sealed partial class NativeHexBoard
             var next = VisibleAt(address) ?? Floor.At(address, origin.Center.Y, Climb);
             if (next is null || Math.Abs(next.Center.Y - origin.Center.Y) > Climb ||
                 _actors.ContainsKey(next) || _reserved.ContainsKey(next) || !Sample(next, space) ||
-                !VerifyStep(next, from, out var stance, out _, out _)) continue;
+                !ClearPad(next, space) || !VerifyStep(next, from, out var stance, out _, out _) ||
+                Horizontal(stance, next.Center) > .025f) continue;
             _plan.Clear();
             _plan.Add(next);
             _highlight.Clear();
@@ -175,6 +184,24 @@ internal sealed partial class NativeHexBoard
             _moved = false;
             return;
         }
+    }
+
+    private Tile[]? VerifiedRoute(Tile origin, Tile goal)
+    {
+        // Prefer the same approach that made a highlighted landing available.
+        // Admission still sweeps the full path against the latest world.
+        var paths = CurrentSolution;
+        if (_seed != origin || !paths.TryGetValue(goal, out var route) || !route.Clear) return null;
+        var path = new Tile[route.Depth];
+        var tile = goal;
+        for (var i = path.Length - 1; i >= 0; --i)
+        {
+            if (Occupied(tile) || tile != VisibleAt(tile.Address) || paths[tile].Parent is not { } parent ||
+                _rejected.Contains((parent, tile))) return null;
+            path[i] = tile;
+            tile = parent;
+        }
+        return tile == origin ? path : null;
     }
 
     private int PreviewVerifiedPath(Tile goal)

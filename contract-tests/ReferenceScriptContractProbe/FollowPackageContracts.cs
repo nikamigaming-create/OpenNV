@@ -22,9 +22,17 @@ internal static class FollowPackageContracts
                 Package(8, 128, location: true, procedure: 7), Package(9, 0, procedure: 7),
                 Package(10, 128, targetType: 1, procedure: 7), Package(11, 128, procedure: 7, specificFlags: 1),
                 Package(15, 128, targetType: 3, flags: 0x04501200),
+                Package(16, 330, flags: 0x140c3000, specificFlags: 4, radius: 0),
+                Package(17, 500, radius: 24), Package(18, 500, radius: float.NaN),
                 Package(12, 128, procedure: 7, flags: 0x3000), Package(13, 128, flags: 1), Package(14, 512, flags: 0x04400000)));
             using var records = FalloutPluginStack.Load(directory, ["Follow.esm"]);
             FalloutPluginRecord Source(uint id) => records.GetEffective(new("Follow.esm", id));
+            var grounded = FalloutFollowContinuation.ReadResident(Source(16));
+            if (grounded.Distance != 330 || !grounded.AllowFalls || !grounded.AllowSwimming || !grounded.Running ||
+                !grounded.NoWarnAttack || grounded.AllowsUnprovokedCombat(null) || !grounded.AllowsUnprovokedCombat(grounded.Target))
+                throw new InvalidOperationException("Grounded Follow lost its movement permissions or warning policy.");
+            Reject(() => FalloutFollowContinuation.ReadResident(Source(17)));
+            Reject(() => FalloutFollowContinuation.ReadResident(Source(18)));
             var linkedFollow = FalloutFollowContinuation.ReadResident(Source(15));
             if (linkedFollow.TargetKind != 3 || linkedFollow.Distance != 128 || !linkedFollow.ContinueIfPlayerNear ||
                 linkedFollow.ResolveTarget(() => new FalloutFormKey("Follow.esm", 0x14)).Target != new FalloutFormKey("Follow.esm", 0x14) ||
@@ -132,7 +140,7 @@ internal static class FollowPackageContracts
     }
 
     private static byte[] Package(uint id, int distance, bool location = false, int targetType = 0,
-        byte procedure = 1, uint flags = 0, ushort specificFlags = 0)
+        byte procedure = 1, uint flags = 0, ushort specificFlags = 0, float? radius = null)
     {
         var data = new byte[12]; data[4] = procedure; data[11] = 0xa5;
         BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
@@ -141,7 +149,8 @@ internal static class FollowPackageContracts
         BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance); target[15] = 0xcc;
         return Record("PACK", id, Field("EDID", Encoding.ASCII.GetBytes("SourceFollow\0")), Field("PKDT", data),
-            Field("PTDT", target), location ? Field("PLDT", new byte[12]) : []);
+            Field("PTDT", target), location ? Field("PLDT", new byte[12]) : [],
+            radius is { } value ? Field("PKFD", BitConverter.GetBytes(value)) : []);
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)

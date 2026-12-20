@@ -3,6 +3,36 @@ using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 
 ClassicSpatialProbe.Run();
+const string cities = """
+    [Area 0]
+    area_name = West
+    start_state = on
+    world_pos = 8,12
+    entrance_0 = off,1,1,Closed,0,4,1
+    entrance_1 = On,4,7,Market,-1,-1,0 ; source default
+    [Area 1]
+    area_name = East
+    start_state = On
+    world_pos = 35,42
+    entrance_0 = on,2,3,Square,2,108,5
+    [Area 2]
+    start_state = Off
+    """;
+static ClassicTravelStop[] ReadStops(string text) =>
+    ClassicMapCatalog.ReadCities(System.Text.Encoding.Latin1.GetBytes(text), name => "maps/" + name.ToLowerInvariant() + ".map");
+var cityStops = ReadStops(cities);
+if (cityStops is not [{ Area: "West", MapPath: "maps/market.map", Elevation: -1, Tile: -1, X: 8, Y: 12 },
+    { Area: "East", MapPath: "maps/square.map", Tile: 108, Rotation: 5, Elevation: 2 }])
+    throw new InvalidDataException("Wrong overland order, entrance gate, or fallback values.");
+foreach (var invalid in new[] { cities.Replace("2,108,5", "2,108,6"), cities + "\n[Area 0]", cities.Replace("start_state = on", "start_state = hidden"),
+    cities.Replace("2,108,5", "2,40000,5"), cities.Replace("8,12", "-1,12"), cities.Replace("2,108,5", "2,108") })
+{
+    try { _ = ReadStops(invalid); }
+    catch (InvalidDataException) { continue; }
+    throw new InvalidOperationException("Invalid overland table was accepted.");
+}
+Console.WriteLine("OPENNV_CLASSIC_TRAVEL_TABLE_PASS sourceOrder=true closedExcluded=true malformed=refused");
+
 if (ClassicCombatLight.Ambient(0) != 16384 || ClassicCombatLight.Ambient(50) != 40960 ||
     ClassicCombatLight.Ambient(100) != 65536 ||
     !new[] { 26214, 26215, 39321, 39322, 52428, 52429 }.Select(ClassicCombatLight.Penalty)

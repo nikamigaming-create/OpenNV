@@ -173,7 +173,20 @@ internal sealed class NativeHexFloor(float spacing = 1f)
         }
     }
 
-    internal void AddTriangle(Vector3 a, Vector3 b, Vector3 c, float minUp)
+    // A single large navigation triangle can be a metre above a dip in
+    // the collision surface. Survey the exact triangles used for LAND
+    // collision, but never turn a bare terrain cell into a new route.
+    internal void RefineTerrain(Vector3[] faces, float minUp, CancellationToken cancellation)
+    {
+        if (faces.Length % 3 != 0) throw new InvalidDataException("Incomplete terrain triangle.");
+        for (var i = 0; i < faces.Length; i += 3)
+        {
+            if ((i & 255) == 0) cancellation.ThrowIfCancellationRequested();
+            AddTriangle(faces[i], faces[i + 1], faces[i + 2], minUp, refine: true);
+        }
+    }
+
+    internal void AddTriangle(Vector3 a, Vector3 b, Vector3 c, float minUp, bool refine = false)
     {
         if (!a.IsFinite() || !b.IsFinite() || !c.IsFinite() || !float.IsFinite(minUp))
             throw new InvalidDataException("Nonfinite hex support triangle.");
@@ -200,6 +213,9 @@ internal sealed class NativeHexFloor(float spacing = 1f)
                 var k = (z * u.X - x * u.Z) / det;
                 if (j < -1e-6 || k < -1e-6 || j + k > 1.000001) continue;
                 p.Y = a.Y + (float)(j * u.Y + k * v.Y);
+                // Retain independent bridges, platforms and cut-throughs.
+                // A near-equal height already has a usable probe seed.
+                if (refine && (At(address, p.Y, 1.45f) is null || At(address, p.Y, .21f) is not null)) continue;
                 AddFloor(address, p, normal);
             }
         }

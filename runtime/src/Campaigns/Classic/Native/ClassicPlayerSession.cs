@@ -244,8 +244,9 @@ internal sealed class ClassicPlayerSession
         Status = "Click a floor hex to walk."; Changed?.Invoke(); LevelChanged?.Invoke();
     }
 
-    internal ClassicMapExit? ExitAtPlayer()
+    internal ClassicMapExit? ExitAtPlayer(out bool worldMap)
     {
+        worldMap = false;
         var exits = _level.Objects.TopLevelObjects.Where(row => row.Elevation == Elevation && row.Tile == Tile &&
             Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) && (row.Flags & 1) == 0).ToArray();
         if (exits.Length == 0) return null;
@@ -253,7 +254,24 @@ internal sealed class ClassicPlayerSession
         if (destinations.Any(values => values.Length != 4) || destinations.Skip(1).Any(values => !values.SequenceEqual(destinations[0])))
             throw new InvalidDataException("Source exit grids disagree on this hex.");
         var target = destinations[0];
-        return new(_catalog.ResolveMap(target[0]), target[2], target[1], target[3]);
+        worldMap = target[0] == ClassicMapCatalog.WorldExitIndex;
+        return worldMap ? null : new(_catalog.ResolveMap(target[0]), target[2], target[1], target[3]);
+    }
+
+    internal ClassicTravelStop[] WorldDestinations()
+    {
+        Combat.RequireExploration();
+        ExitAtPlayer(out var gateway);
+        if (!gateway || Moving || Doors.Conversation is not null || HitPoints <= 0)
+            throw new InvalidOperationException("Travel requires a completed step on a world exit.");
+        return _catalog.Destinations.Where(stop => stop.MapPath != MapPath).ToArray();
+    }
+
+    internal ClassicMapExit ChooseDestination(ClassicTravelStop stop)
+    {
+        if (!WorldDestinations().Contains(stop))
+            throw new InvalidDataException("That world entrance is unavailable.");
+        return stop.Resolve(_catalog);
     }
 
     internal bool RequestMove(int destination)

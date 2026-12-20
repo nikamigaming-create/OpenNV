@@ -20,8 +20,8 @@ public sealed partial class ClassicStudioAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--views" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift"))
-                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --views, --talk, --interior, --control, --lift or --encounter.");
+            if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--views" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift" or "--journey"))
+                throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --views, --talk, --interior, --control, --lift, --journey or --encounter.");
             var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
             var studio = args.Last() == "--talk" ? Presentation.Speech.RuntimeVoiceStudio.Start(this) : null;
             if (campaign == "fallout-1")
@@ -76,6 +76,11 @@ public sealed partial class ClassicStudioAudit : Node
                 if (preview.SourceSha256 == player.Level.Sha256 &&
                     preview.GetMeta("source_elevation").AsInt32() == player.Elevation && !ReferenceEquals(preview, world))
                     throw new InvalidOperationException("Begin duplicated its matching source preview world.");
+                if (args[4] == "--journey")
+                {
+                    await CheckJourney(controller, Key, Settle, Click);
+                    GetTree().Quit(); return;
+                }
                 if (args[4] == "--views")
                 {
                     await CheckViews(controller, Key, Settle);

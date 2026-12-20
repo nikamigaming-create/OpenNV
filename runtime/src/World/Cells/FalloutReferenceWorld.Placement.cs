@@ -94,7 +94,24 @@ internal sealed partial class FalloutReferenceWorld
             throw new NotSupportedException("Stopped Sandbox relocation cannot capture its current continuation.");
         stopped?.Validate(records, instance);
         var relocated = stopped?.Relocate(next);
+        var marker = instance.CaptureSandboxMarker is { } capture ? capture() : instance.SandboxMarker;
+        if (marker is not null)
+        {
+            marker.Validate(records, this, instance, live: true);
+            if (marker.Phase != FalloutSandboxMarkerPhase.Approach ||
+                !OwnsIdleMarker(marker.Marker, 0, reference) ||
+                instance.CaptureSandboxMarker is not null && instance.RetireMarkerApproach is null)
+                throw new NotSupportedException("Cannot relocate an actor during a marker request or without its reservation.");
+        }
         // All admission and copies precede the authoritative placement commit.
+        if (marker is not null)
+        {
+            instance.RetireMarkerApproach?.Invoke();
+            ReleaseIdleMarker(marker.Marker, 0, reference);
+            instance.SandboxMarker = null;
+            if (instance.ProcedureCaptureBlocker == FalloutActorSandboxMarkerContinuation.CaptureBlocker)
+                instance.ProcedureCaptureBlocker = null;
+        }
         instance.Placement = next;
         instance.RegionCellAttached = false;
         instance.SandboxAdmissionFailure = relocated;

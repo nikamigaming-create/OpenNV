@@ -9,6 +9,7 @@ internal sealed partial class NativeHexBoard
     private sealed record Selection(NativeHexAction Action, Vector3 Local)
     {
         internal Vector3 Contact => Action.Root.ToGlobal(Local);
+        internal IReadOnlyList<Node3D>? Peers { get; init; }
     }
     private Selection? _selected;
     private Vector3 _approachPoint;
@@ -54,6 +55,8 @@ internal sealed partial class NativeHexBoard
         var to = target.Contact - eye;
         var reach = _player.HexReach;
         if (to.LengthSquared() < .0001f || to.LengthSquared() > (reach + .85f) * (reach + .85f)) return false;
+        if (target.Peers is { } peers)
+            return StackAim(target, eye, peers) is not null;
         _interact.From = eye;
         _interact.To = eye + to.Normalized() * reach;
         using var hit = space.IntersectRay(_interact);
@@ -64,7 +67,9 @@ internal sealed partial class NativeHexBoard
     private void EndAction(Selection selected, bool activate)
     {
         var live = selected.Action.Present;
-        var accepted = activate && live && _player.ActivateHexTarget(selected.Action, selected.Contact);
+        var point = activate && live ? selected.Peers is { } peers
+            ? StackAim(selected, _player.ActivationOrigin, peers) : selected.Contact : null;
+        var accepted = point is { } aim && _player.ActivateHexTarget(selected.Action, aim, selected.Peers);
         GD.Print($"OPENNV_HEX_USE action={selected.Action.Prompt.Action} accepted={accepted} " +
             $"present={live} queued={activate} distance={(live ? _player.ActivationOrigin.DistanceTo(selected.Contact) : -1):F2}");
         Cancel();
@@ -103,7 +108,7 @@ internal sealed partial class NativeHexBoard
         {
             if (_tried.Contains(tile) || _actors.ContainsKey(tile) ||
                 Horizontal(tile.Center, contact) < Math.Min(.48f, _player.PhysicalRadius + .30f) || Math.Abs(tile.Center.Y + offset.Y - point.Y) > _player.HexReach ||
-                !Sample(tile, space) || !CanReach(selected, _support[tile].Center + offset, space)) continue;
+                !Sample(tile, space) || !ClearPad(tile, space) || !CanReach(selected, _support[tile].Center + offset, space)) continue;
             if (!Plan(origin, tile)) continue;
             _tried.Add(tile);
             GD.Print($"OPENNV_HEX_APPROACH from={origin.Address} to={tile.Address} steps={_plan.Count} stance={tile.Center} desired={desired:F2} action={selected.Action.Prompt.Action}");

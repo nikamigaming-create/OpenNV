@@ -37,6 +37,11 @@ scroll to zoom and press Home to recenter. Shift-click uses the equipped
 weapon. The sightline from your character can be blocked even if the
 board camera sees the target. With a Pip-Boy, F1, F2 and F3 select its pages.
 
+When objects overlap in hex view, click the pile to fan out its entries.
+Click an entry or press 1 to 5. Use Page Up and Page Down for longer
+lists. Right-click or press Escape to cancel. Choosing an entry still
+requires a valid approach and the normal interaction checks.
+
 ## Repeatable checks
 
 * In NativeNifInstanceAudit run
@@ -50,7 +55,9 @@ board camera sees the target. With a Pip-Boy, F1, F2 and F3 select its pages.
   Walk both directions through the narrow passage with an off-center stance.
   Confirm a full wall still stops movement. The audit clicks up a flight and back
   down, covering multiple physical risers within a single tile length.
-  Its room is synthetic. Confirm the visible result on a real slope.
+  Check both stacked containers, cancellation, a removed object, a solid
+  wall, six coincident items and paging. Its room is synthetic. Confirm
+  the visible result on a real slope.
 * NativeActorCombatAudit with `<Data> --defense <campaign>` checks resistance,
   threshold, Agility and reload speed against vanilla settings. Run each audit with
   `fallout-3` and `fallout-new-vegas` using the corresponding Data folder.

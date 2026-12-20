@@ -34,10 +34,14 @@ internal static class FalloutFollowContinuation
     {
         var declaration = FalloutPackageData.Read(package);
         var source = declaration.Procedure == 7 ? FalloutFollowPackage.ReadAccompany(package) : FalloutFollowPackage.Read(package);
-        const uint supported = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag | 0x400000 | 0x04000000;
-        if ((declaration.Flags & ~supported) != 0 || declaration.SpecificFlags is not (null or 0) ||
+        const uint common = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag | 0x400000 | 0x04000000;
+        // Follow has no type-specific bits. The word can retain flags from
+        // another procedure. Movement permissions do not require their use on
+        // dry ground. Never admit a water or fall edge without its own proof.
+        var supported = source.Accompany ? common : common | 0x00040000 | FalloutScriptPackage.AllowFallsFlag | 0x10000000;
+        if ((declaration.Flags & ~supported) != 0 || source.Accompany && declaration.SpecificFlags is not (null or 0) ||
             (declaration.Flags & 0x1000) == 0 && declaration.BehaviorFlags != 0 ||
-            package.ReadSubrecords().Any(field => field.Signature is "PTD2" or "PKFD") ||
+            package.ReadSubrecords().Any(field => field.Signature == "PTD2") ||
             FalloutScriptPackage.Read(package).Idles.Count != 0)
             throw new NotSupportedException("Resident follower has an unowned behavior, target or waiting-idle declaration.");
         return source;

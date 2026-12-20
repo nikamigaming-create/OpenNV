@@ -73,6 +73,17 @@ public partial class NativeLocomotionAudit
                     throw new InvalidOperationException($"Incorrect number of shared corners {shared} {corners.Count}.");
                 if (pass == 0) expected = corners;
             }
+            drawing.Clear();
+            var measured = new NativeHexSurface.Rim(new(3.07f, 3.02f, 3.11f), new(3.09f, 3.13f, 3.01f));
+            drawing.Add(origin, floor.Ground(origin) + Vector3.Up * 3, Vector3.Up, Colors.White, measured);
+            var (lifted, offsets, _) = drawing.InstanceAt(origin, .4f);
+            for (var corner = 0; corner < 6; corner++)
+            {
+                var position = Fo1HexMath.CornerOffset(corner);
+                if (corner >= 2) position.Y = offsets[corner - 2];
+                if (Math.Abs((lifted * position).Y - measured.Height(corner) - .024f) > .0001f)
+                    throw new InvalidDataException("A measured corner was buried or the spacing changed its height.");
+            }
             GD.Print($"OPENNV_HEX_EDGES spacing={spacing} corners={expected.Count} joined=18 order=stable decks=separate");
         }
         finally { grid.Free(); }

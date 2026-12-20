@@ -157,7 +157,17 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var bone = SightBone();
             if (bone < 0) throw new NotSupportedException("Dialogue actor has no source sight bone.");
-            return (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(bone)).Origin;
+            var position = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(bone)).Origin;
+            // A body-part node can be the accumulation root at the floor.
+            // In that case frame the posed meshes attached to the part.
+            // This is a camera target only. Sight and hits retain their own rays.
+            if (_actor is RuntimeNativeCreature creature &&
+                (_skeleton.Node.GetBoneParent(bone) < 0 || Math.Abs(position.Y - creature.GlobalPosition.Y) < .01f))
+            {
+                var bounds = creature.CurrentBoneWorldBound(_content, bone) ?? creature.CurrentWorldBound(_content);
+                return new Vector3(bounds.Center.X, bounds.Center.Y, bounds.Center.Z);
+            }
+            return position;
         }
     }
 

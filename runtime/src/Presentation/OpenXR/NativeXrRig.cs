@@ -30,6 +30,7 @@ internal sealed partial class NativeXrRig : Node3D
     internal float MaximumSnapPivotError { get; private set; }
     internal Func<bool>? Modal { get; set; }
     internal Func<bool>? GameplayCanvasVisible { get; set; }
+    internal Func<bool>? StackSelectionVisible { get; set; }
     internal Func<bool>? GridLocomotionActive { get; set; }
     internal bool PreserveCanvasParents
     {
@@ -181,7 +182,9 @@ internal sealed partial class NativeXrRig : Node3D
             else MenuRequested?.Invoke();
         }
         if (GridLocomotionActive is null) AdvanceCombatWheels(tracked, left, right, delta);
-        var modal = Modal?.Invoke() ?? _player is null;
+        // Keep the pointer press which opened the list out of the menu.
+        var selecting = StackSelectionVisible?.Invoke() == true;
+        var modal = selecting || (Modal?.Invoke() ?? _player is null);
         var inventory = Edge("grid-inventory", left && LeftGrip.IsButtonPressed(NativeXrActions.Save));
         if (ClassicPanel is not null)
         {

@@ -61,11 +61,15 @@ public sealed partial class PlayAudit
                 GD.Print($"OPENNV_WALK_CHECK grounded={player.IsOnFloor()} camera={GetViewport().GetCamera3D()?.Name} scale={player.Scale} " +
                     $"eyeHeight={player.Camera.GlobalPosition.Y - player.GlobalPosition.Y} shape={player.PhysicalHeight} fatigueDisabled={player.FatigueKnockoutActive} floor={player.HexBoard?.Floor.Count}");
             }
-            if (!player.HexViewActive || !player.IsOnFloor() || GetViewport().GetCamera3D()?.Name != "HexCamera" ||
-                player.HexBoard is null) return;
+            // Saved games can resume directly in the ordinary ground camera.
+            // Wait for its live movement owner instead of requesting a view change.
+            var firstPerson = _resume && !player.HexPresentation && player.Camera.Current &&
+                player.SourceControls.Movement && !player.ModalInput && !GetTree().Paused;
+            if (!player.IsOnFloor() || !firstPerson && (!player.HexViewActive ||
+                GetViewport().GetCamera3D()?.Name != "HexCamera" || player.HexBoard is null)) return;
             _walking = true;
             _lastPosition = player.GlobalPosition;
-            _routeAt = now + 1000;
+            _routeAt = now + (firstPerson ? 100u : 1000u);
             GD.Print($"OPENNV_WALK_START t={elapsed:F2} at={player.GlobalPosition} forward={-player.Camera.GlobalBasis.Z}");
             foreach (var model in FindChildren("*", "", true, false).OfType<Node3D>().Where(n => n.HasMeta("opennv_source_model")))
             {
@@ -92,7 +96,7 @@ public sealed partial class PlayAudit
                 image.Resize(width, image.GetHeight() * width / image.GetWidth(), Image.Interpolation.Bilinear);
             var result = image.SavePng(Path.Combine(output, "inspect.png"));
             if (result != Error.Ok) throw new IOException($"Viewport readback failed: {result}.");
-            GD.Print($"OPENNV_WALK_FRAME t={elapsed:F2} size={image.GetSize()}");
+            GD.Print($"OPENNV_WALK_FRAME t={elapsed:F2} size={image.GetSize()} dialogue={System.Text.Json.JsonSerializer.Serialize(player.DialogueViewState)}");
             _routeAt = now + 200;
             return;
         }
@@ -268,6 +272,7 @@ public sealed partial class PlayAudit
                     Mathf.DegToRad(float.Parse(parts[2], CultureInfo.InvariantCulture)) / scale.Vertical);
                 if (!motion.IsFinite()) throw new InvalidOperationException("No mouse look scale.");
                 PushPointer(new InputEventMouseMotion { Relative = motion, ScreenRelative = motion });
+                if (parts.Length == 4) _routeAt = now + Math.Clamp(uint.Parse(parts[3], CultureInfo.InvariantCulture), 16u, 30000u);
                 break;
             case "key": KeyPress(Enum.Parse<Key>(parts[1], true)); break;
             case "control": ControlKey(Integer(1)); break;
@@ -303,6 +308,14 @@ public sealed partial class PlayAudit
                         PushPointer(new InputEventMouseButton
                         { Position = pointer, GlobalPosition = pointer, ButtonIndex = MouseButton.Right, Pressed = pressed });
                 else ClickAt(pointer, parts[0] == "fireat");
+                break;
+            case "stack":
+                var choice = Integer(1) - 1;
+                var fan = player.StackPicker;
+                if (fan?.ChoicePoint(choice) is not { } centerOfChoice)
+                    throw new InvalidOperationException("Requested stack choice is not on the visible page.");
+                GD.Print($"OPENNV_WALK_STACK row={choice + 1} total={fan.Choices} at={centerOfChoice}");
+                ClickAt(fan.GetGlobalTransformWithCanvas() * centerOfChoice);
                 break;
             case "click": ClickAt(new(Number(1), Number(2))); break;
             case "audio":
@@ -354,7 +367,7 @@ public sealed partial class PlayAudit
                 else if (parts[0] == "tile") address = new(Integer(1), Integer(2));
                 else address = board.Floor.AddressFor(new(Number(1), 0, Number(2)));
                 var tile = board.VisibleAt(address);
-                var target = tile?.Center ?? board.Floor.Ground(address) + Vector3.Up * player.GlobalPosition.Y;
+                var target = tile is null ? board.Floor.Ground(address) + Vector3.Up * player.GlobalPosition.Y : board.StandAt(tile);
                 var point = camera.UnprojectPosition(target);
                 if (camera.IsPositionBehind(target) || !GetViewport().GetVisibleRect().HasPoint(point))
                 {

@@ -5,6 +5,7 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutAbilityModifier(FalloutFormKey Spell, FalloutFormKey Effect, int ActorValue,
     float Amount, IReadOnlyList<FalloutCondition> Conditions, FalloutActorValuePool Pool = FalloutActorValuePool.Temporary);
+internal sealed record FalloutAbilityMarker(FalloutFormKey Spell, FalloutFormKey Effect, int EffectOrdinal);
 internal sealed record FalloutAbilityScript(FalloutFormKey Spell, FalloutFormKey Effect, FalloutFormKey Script,
     IReadOnlyList<FalloutCondition> Conditions, int EffectOrdinal = 0);
 internal sealed record FalloutPerkEntry(byte Entry, byte Function, float Value, IReadOnlyList<FalloutCondition> Conditions,
@@ -22,6 +23,7 @@ internal sealed record FalloutPerkEntry(byte Entry, byte Function, float Value, 
 internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
 {
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityModifier>> _spells = [];
+    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityMarker>> _markers = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityScript>> _scripts = [];
     private readonly Dictionary<FalloutFormKey, (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries)> _perks = [];
 
@@ -35,6 +37,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 .RequireStarted(form, _scripts[form]);
         return result;
     }
+
+    internal IReadOnlyList<FalloutAbilityMarker> Markers(FalloutFormKey form) { _ = ConstantModifiers(form); return _markers[form]; }
 
     internal IReadOnlyList<FalloutAbilityScript> Scripts(FalloutFormKey form) { _ = ConstantModifiers(form); return _scripts[form]; }
 
@@ -52,6 +56,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             return false;
         var result = new List<FalloutAbilityModifier>();
         var scripts = new List<FalloutAbilityScript>();
+        var markers = new List<FalloutAbilityMarker>();
         var effectOrdinal = 0;
         for (var index = 0; index < fields.Length; index++)
         {
@@ -82,6 +87,13 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                     scripts.Add(new(form, effect.FormKey, scriptId.Value, group.Where(field => field.Signature == "CTDA")
                         .Select(field => FalloutCondition.Read(source, field.Data.Span)).ToArray(), ordinal));
                 }
+                // A zero self effect with an explicitly empty script slot
+                // has an effect identity but no SCPT to schedule. Keep it
+                // distinct from a missing nonzero link or an empty ability.
+                else if (source.Signature == "SPEL" && BinaryPrimitives.ReadUInt32LittleEndian(definition[8..]) == 0 &&
+                    (flags & 0x380) == 0x380 && group.Length == 1 && BinaryPrimitives.ReadUInt32LittleEndian(data) == 0 &&
+                    BinaryPrimitives.ReadInt32LittleEndian(data[16..]) == -1)
+                    markers.Add(new(form, effect.FormKey, ordinal));
                 else return false;
                 index = end - 1;
                 continue;
@@ -102,6 +114,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             else return false;
             index = end - 1;
         }
+        _markers.Add(form, markers);
         _scripts.Add(form, scripts);
         _spells.Add(form, result);
         modifiers = result;
@@ -110,7 +123,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
 
     internal IReadOnlyList<FalloutAbilityModifier> ConstantModifiers(FalloutFormKey form)
     {
-        if (TryGetConstantModifiers(form, out var modifiers) && (modifiers.Count > 0 || _scripts.GetValueOrDefault(form)?.Count > 0))
+        if (TryGetConstantModifiers(form, out var modifiers) && (modifiers.Count > 0 || _scripts[form].Count > 0 || _markers[form].Count > 0))
             return modifiers;
         var source = records.GetEffective(form);
         if (source.Signature is not ("SPEL" or "ENCH")) throw new InvalidDataException("Constant actor effect is neither SPEL nor ENCH.");
@@ -120,7 +133,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             throw new NotSupportedException($"Actor effect {form} requires a timed/scripted effect owner.");
         if (!_scripts.ContainsKey(form))
             throw new NotSupportedException($"Ability {form} contains an effect without its source/runtime owner.");
-        if (modifiers.Count == 0 && _scripts[form].Count == 0)
+        if (modifiers.Count == 0 && _scripts[form].Count == 0 && _markers[form].Count == 0)
             throw new InvalidDataException($"Ability {form} has no effects.");
         return modifiers;
     }

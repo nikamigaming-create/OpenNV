@@ -82,6 +82,12 @@ internal partial class RuntimeNativePlayer
             {
                 var floor = new NativeHexFloor(spacing);
                 survey.Navigation.AddHexSurfaces(floor, survey.Cells, survey.Unit, minUp, cancellation);
+                foreach (var land in survey.Land)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    var geometry = Content.RuntimeNativeLandscapeTransportBuilder.Prepare(land, survey.Unit);
+                    floor.RefineTerrain(geometry.Faces, minUp, cancellation);
+                }
                 floor.FindBorders(cancellation);
                 return floor;
             }, cancellation);
@@ -322,6 +328,7 @@ internal partial class RuntimeNativePlayer
             _hexBestDistance = float.MaxValue;
         }
         _hexTarget = next;
+        if (StackPicker?.Visible == true) return Vector3.Zero;
         // Off the board the same camera-relative stick and keyboard input
         // still drives the capsule, including a deliberate jump. A surveyed
         // landing returns control to the normal one-hex step on the next tick.

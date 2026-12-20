@@ -30,7 +30,14 @@ public partial class RuntimeCoordinator
                         GD.PushError($"OPENNV_HEX_NAVIGATION_UNAVAILABLE mesh={mesh} {error.Message}"))
                     : FalloutNavigationSources.Cell(_nativePluginStack, cell.FormKey);
             return _tacticalSurvey = new(graph!, cells.Select(key => key.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase),
-                exterior, _configuration.World.GameUnitsToMeters);
+                exterior, _configuration.World.GameUnitsToMeters)
+            {
+                // Snapshot only managed inputs. The worker must never touch
+                // the scene tree when the next streamed cell retires these.
+                Land = exterior ? root.GetChildren().OfType<RuntimeNativeLandscapeTransport>()
+                    .Where(land => !land.IsQueuedForDeletion() && cells.Contains(land.Source.ActiveCell))
+                    .Select(land => land.Source).ToArray() : []
+            };
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {

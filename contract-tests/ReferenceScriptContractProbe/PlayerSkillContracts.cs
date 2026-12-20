@@ -17,6 +17,9 @@ internal static class PlayerSkillContracts
             var ammo = new byte[20]; Float(ammo, 8, .25f);
             var condition = new byte[28]; condition[0] = 0x80; Float(condition, 4, 160); condition[8] = 14; UInt(condition, 12, 46);
             var badWeight = new byte[4]; Float(badWeight, 0, float.NaN);
+            var marker = new byte[72]; UInt(marker, 0, 0x380); UInt(marker, 64, 1);
+            var payload = new byte[20]; UInt(payload, 16, uint.MaxValue);
+            var linked = marker.ToArray(); UInt(linked, 8, 42);
             var bytes = Join(Record("TES4", 0, Field("HEDR", header)), Record("NPC_", 7, Field("ACBS", new byte[24])), Record("RACE", 8),
                 Record("MISC", 1, Field("EDID", Text("Ballast")), Field("DATA", misc)),
                 Record("ALCH", 2, Field("EDID", Text("Medicine")), Field("DATA", BitConverter.GetBytes(5f)), Field("ENIT", ingestible)),
@@ -30,6 +33,11 @@ internal static class PlayerSkillContracts
                 Record("ARMO", 42, Field("EDID", Text("SkillOutfit")), Field("DATA", new byte[12]),
                     Field("BMDT", [4, 0, 0, 0, 0, 0, 0, 0]), Field("EITM", BitConverter.GetBytes(40u))),
                 Record("SPEL", 49, Field("SPIT", Declaration(0)), Effect(41, 3)),
+                Record("MGEF", 70, Field("DATA", marker)), Record("MGEF", 71, Field("DATA", linked)),
+                Record("SPEL", 72, Field("SPIT", Declaration(4)), Field("EFID", BitConverter.GetBytes(70u)), Field("EFIT", payload)),
+                Record("SPEL", 73, Field("SPIT", Declaration(4)), Field("EFID", BitConverter.GetBytes(71u)), Field("EFIT", payload)),
+                Record("SPEL", 74, Field("SPIT", Declaration(4)), Effect(70, 1)),
+                Record("SPEL", 75, Field("SPIT", Declaration(4)), Field("EFID", BitConverter.GetBytes(70u)), Field("EFIT", payload), Field("CTDA", condition)),
                 Setting(50, "fAVDSkillSmallGunsBase", 2), Setting(51, "fAVDSkillPrimaryBonusMult", 2),
                 Setting(52, "fAVDSkillLuckBonusMult", .5f), Setting(53, "fAVDTagSkillBonus", 11));
             var path = Path.Combine(directory, "Test.esm"); File.WriteAllBytes(path, bytes);
@@ -57,6 +65,10 @@ internal static class PlayerSkillContracts
             Reject(() => inventory.Add(records, Key(5), 1, 1, true));
             Reject(() => new FalloutAbilityModifiers(records).Spell(Key(49)));
             var testModifiers = new FalloutAbilityModifiers(records);
+            Check(testModifiers.Spell(Key(72)).Count == 0 && testModifiers.Scripts(Key(72)).Count == 0 &&
+                testModifiers.Markers(Key(72)).Single() == new FalloutAbilityMarker(Key(72), Key(70), 0),
+                "An empty script slot lost its effect identity or created a script or actor value.");
+            foreach (var id in new[] { 73u, 74u, 75u }) Reject(() => testModifiers.Spell(Key(id)));
             Check(!testModifiers.TryGetConstantModifiers(Key(49), out _), "Non-constant spell was unexpectedly admitted as constant ability.");
             Check(testModifiers.TryGetConstantModifiers(Key(31), out var constantMods) && constantMods.Count == 1, "Constant ability was not returned by TryGetConstantModifiers.");
             Console.WriteLine("OPENNV_PLAYER_SKILL_CONTRACT_PASS sourceSettings=true liveTrait=true equipment=true hardcoreWeight=true ingestible=true invalid=true");

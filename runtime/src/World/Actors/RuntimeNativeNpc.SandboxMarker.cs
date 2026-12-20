@@ -16,6 +16,7 @@ internal partial class RuntimeNativeNpc
     private PackageSelection? _sandboxMarkerPendingSelection;
     private Func<bool>? _sandboxMarkerReady;
     private Func<FalloutActorSandboxMarkerContinuation?>? _sandboxMarkerCapture;
+    private Action? _retireMarkerApproach;
 
     private void AdvanceSandboxMarker(FalloutPluginRecord package, FalloutSandboxPackage source,
         FalloutSandboxActivityProgress activity, double delta)
@@ -208,6 +209,15 @@ internal partial class RuntimeNativeNpc
         if (_aiReferenceState is not { } state) return;
         state.CanCaptureSandboxMarker = _sandboxMarkerReady = CanCaptureSandboxMarker;
         state.CaptureSandboxMarker = _sandboxMarkerCapture = CaptureSandboxMarker;
+        state.RetireMarkerApproach = _retireMarkerApproach = () =>
+        {
+            if (_sandboxMarker is null || _sandboxMarkerPhase != FalloutSandboxMarkerPhase.Approach ||
+                _packageEvents?.Active is not { } package)
+                throw new InvalidOperationException("Marker approach is no longer active.");
+            Combat?.RetirePackageMotionNavigation(package.Form);
+            ClearSandboxMarker();
+            _aiQuestRevision = -1;
+        };
         if (state.SandboxIdleSelection is { } selection) _sandboxIdleSelection.Restore(selection);
     }
 

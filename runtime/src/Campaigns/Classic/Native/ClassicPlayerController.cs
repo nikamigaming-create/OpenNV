@@ -3,12 +3,14 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Campaigns.Fallout1.Native;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Ui;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Ordinary pointer/keyboard adapter and player presentation; state lives in ClassicPlayerSession.</summary>
 internal sealed partial class ClassicPlayerController : Node3D
 {
+    internal HexStackFan StackPicker { get; } = new(false);
     private ClassicWorldPreview _world = null!;
     private ClassicArtCache _art = null!;
     private ClassicPlayerAnimation _animation = null!;
@@ -89,6 +91,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         };
         AddChild(_selection);
         var layer = new CanvasLayer { Layer = 5 }; AddChild(layer); Hud = new ClassicPlayerHud(); layer.AddChild(Hud); Hud.Configure(_art, player, world);
+        layer.AddChild(StackPicker);
         Hud.FocusRequested += Focus; Hud.MenuRequested += Menu; player.Arrived += Arrived;
         Hud.InventoryRequested += () => OpenInventory();
         player.Inventory.Changed += RefreshItems; player.Inventory.EquipmentChanged += RefreshEquipment; RefreshItems();
@@ -199,6 +202,24 @@ internal sealed partial class ClassicPlayerController : Node3D
         }
     }
 
+    private void OpenWorldMap()
+    {
+        var layer = new CanvasLayer { Layer = 8, ProcessMode = ProcessModeEnum.Always };
+        AddChild(layer);
+        var screen = new ClassicWorldTravelScreen();
+        layer.AddChild(screen);
+        try
+        {
+            screen.Configure(_art, Player, target => ExitRequested?.Invoke(target));
+            screen.TreeExiting += layer.QueueFree;
+        }
+        catch
+        {
+            layer.QueueFree();
+            throw;
+        }
+    }
+
     private void Arrived()
     {
         if (Player.Spatial.Elevator is { } lift)
@@ -211,10 +232,12 @@ internal sealed partial class ClassicPlayerController : Node3D
         if (_menuRequested) { _menuRequested = false; MenuRequested?.Invoke(); return; }
         try
         {
-            if (Player.ExitAtPlayer() is { } exit) { ExitRequested?.Invoke(exit); return; }
+            if (Player.ExitAtPlayer(out var worldMap) is { } exit) { ExitRequested?.Invoke(exit); return; }
+            if (worldMap) { OpenWorldMap(); return; }
         }
-        catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException)
-        { Hud.Message(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or
+            FileNotFoundException or NotSupportedException or FormatException or OverflowException)
+        { Hud.Message(error.Message); _world.ReportPresentationFailure(error.Message); }
         if (_saveRequested) Save();
     }
 
@@ -294,6 +317,61 @@ internal sealed partial class ClassicPlayerController : Node3D
             else OpenInventory(target.Serial);
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { Hud.Message(error.Message); }
+    }
+
+    private bool ChooseLootStack(ClassicWorldPick target)
+    {
+        if (_trackedView ? _world.BoardObserver is null : _world.Camera.FirstPerson) return false;
+        var map = Player.MapPath;
+        var elevation = Player.Elevation;
+        var ground = Player.Inventory.GroundItems;
+        int tile;
+        if (target.ItemId is { } id) tile = ground.Single(row => row.Id == id).Location.Tile!.Value;
+        else
+        {
+            var host = Player.Inventory.Host(target.Serial!.Value);
+            if (!ClassicInventory.IsLootHost(host) && !Player.Combat.Dead(host.Serial)) return false;
+            tile = Player.ActorMotion.CurrentTile(host);
+        }
+        var point = _world.Relief.Foot(Fo1HexMath.Center(tile)) + Vector3.Up * .15f;
+        var rows = new List<(ClassicWorldPick Target, HexStackChoice Entry)>();
+        foreach (var item in ground.Where(item => item.Location.Tile == tile))
+        {
+            var action = item.Definition.Subtype != 1 ? "Take" :
+                (item.Object.InstanceFlags & 0x06000000) != 0 ? "Locked" : "Search";
+            var count = item.Amount > 1 ? $" ({item.Amount})" : "";
+            rows.Add((new(ItemId: item.Id), new(item.Definition.Name + count, action, point)));
+        }
+        foreach (var item in Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
+            row.Elevation == elevation && (row.Flags & 1) == 0 && Player.ActorMotion.CurrentTile(row) == tile &&
+            (ClassicInventory.IsLootHost(row) || Player.Combat.Dead(row.Serial)) && !Player.Inventory.Taken(map, row.Serial)))
+            rows.Add((new(Serial: item.Serial), new(Player.Inventory.HostName(item.Serial), "Search", point)));
+        if (rows.Count < 2) return false;
+        StackPicker.Open(rows.Select(row => row.Entry).ToArray(), _world.BoardObserver ?? _world.Camera, _trackedView,
+            () => IsInsideTree() && !IsQueuedForDeletion() && map == Player.MapPath && elevation == Player.Elevation &&
+                _talk is null && !GetTree().Paused && (_trackedView ? _world.BoardObserver is not null : !_world.Camera.FirstPerson),
+            index =>
+            {
+                try
+                {
+                    var selected = rows[index].Target;
+                    if (selected.ItemId is { } key)
+                    {
+                        if (!Player.Inventory.GroundItems.Any(entry => entry.Id == key && entry.Location.Tile == tile))
+                            throw new InvalidOperationException("That item is no longer here.");
+                    }
+                    else
+                    {
+                        var row = Player.Inventory.Host(selected.Serial!.Value);
+                        if (Player.ActorMotion.CurrentTile(row) != tile || !ClassicInventory.IsLootHost(row) && !Player.Combat.Dead(row.Serial))
+                            throw new InvalidOperationException("That object is no longer here.");
+                    }
+                    Interact(selected);
+                }
+                catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
+                { Hud.Message(error.Message); }
+            });
+        return true;
     }
 
     private void Interact(ClassicWorldPick target)
@@ -422,7 +500,7 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     internal void Point(Vector3 origin, Vector3 direction, bool attack, bool examine = false)
     {
-        if (_talk is not null || !origin.IsFinite() || !direction.IsFinite() || direction.IsZeroApprox()) return;
+        if (StackPicker.Visible || _talk is not null || !origin.IsFinite() || !direction.IsFinite() || direction.IsZeroApprox()) return;
         direction = direction.Normalized();
         try
         {
@@ -460,7 +538,10 @@ internal sealed partial class ClassicPlayerController : Node3D
                 Player.Animations.Interact(scenery, true);
                 PublishMessages();
             }
-            else if (picked is not null) Interact(picked);
+            else if (picked is not null)
+            {
+                if (examine || !ChooseLootStack(picked)) Interact(picked);
+            }
             else if (tile >= 0) { _pendingLoot = null; Player.RequestMove(tile); }
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
@@ -488,6 +569,7 @@ internal sealed partial class ClassicPlayerController : Node3D
     internal bool Command(Key command)
     {
         if (_talk is not null) return true;
+        if (StackPicker.Visible) { StackPicker.DismissStack(); return true; }
         switch (command)
         {
             case Key.Space:

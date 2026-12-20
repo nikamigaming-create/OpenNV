@@ -55,7 +55,8 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
     FalloutActorLastIdleRequest? LastIdleRequest = null, bool ReferenceEssential = false, FalloutActorEssentialKnockout? EssentialKnockout = null,
     FalloutHitKnockback? HitKnockback = null, FalloutAmbientIdleSnapshot? AmbientIdle = null,
     bool RegionCellAttached = false, bool RegionImposterRole = false, FalloutSandboxRescanSnapshot? SandboxRescan = null,
-    FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false)
+    FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false,
+    FalloutFormKey? NpcRadioStation = null)
 {
     internal static void Validate(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
     {
@@ -68,6 +69,7 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
                 !ValidKey(snapshot.Cell) || !ValidKey(snapshot.Base) || snapshot.Variables is null ||
                 snapshot.Variables.Values.Any(value => !double.IsFinite(value)) ||
                 snapshot.RegionCellAttached && snapshot.Placement is null ||
+                snapshot.NpcRadioStation is { } radio && !ValidKey(radio) ||
                 snapshot.Deleted && snapshot.DeletePending || snapshot.DeathCount is < 0 ||
                 snapshot.ObjectHealthPresent == true && snapshot.Destruction is null ||
                 !float.IsFinite(snapshot.Opacity) || snapshot.Opacity is < 0 or > 1 ||
@@ -153,11 +155,16 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
             snapshot.SandboxMotionFailure?.Validate();
             snapshot.AmbientIdle?.Validate();
             snapshot.CreatureScriptIdle?.Validate();
-            if (snapshot.CreatureScriptIdle is { } scriptIdle && (scriptIdle.Owner is not ("script" or "ambient" or "eat") ||
+            if (snapshot.CreatureScriptIdle is { } scriptIdle && (scriptIdle.Owner is not ("script" or "ambient" or "eat" or "sandbox-marker") ||
                 scriptIdle.Transition is null && scriptIdle.ScriptPhase is null ||
                 snapshot.Animation is null || snapshot.SoundRandomState is null || snapshot.PackageIdle is not null ||
                 scriptIdle.Owner == "script" && (snapshot.Engagement is not null || snapshot.Ragdoll is not null) || snapshot.Injury?.Dead == true))
                 throw new InvalidDataException("Creature script idle has conflicting or missing continuation owners.");
+            if (snapshot.CreatureScriptIdle is { Owner: "sandbox-marker" } playing &&
+                (snapshot.SandboxMarker is not { Phase: FalloutSandboxMarkerPhase.Playback } marker ||
+                 snapshot.PackageMotion?.Sandbox?.Target != marker.Marker ||
+                 snapshot.SandboxIdleSelection?.SelectedIdle != playing.Animation.Idle))
+                throw new InvalidDataException("Creature marker clip does not belong to a selected and reserved IDLM.");
             if (snapshot.CreatureScriptIdle is { Owner: "eat" } &&
                 (snapshot.PackageMotion is not { EatPackage.Creature: { Arrived: true, UsedItem: not null } } eatMotion ||
                  snapshot.PackageAssignment is not { Done: false } eatAssignment || eatAssignment.Package != eatMotion.Package))
@@ -268,6 +275,7 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutSandboxIdleSelectionSnapshot? SandboxIdleSelection { get; set; }
     internal Func<bool>? CanCaptureSandboxMarker { get; set; }
     internal Func<FalloutActorSandboxMarkerContinuation?>? CaptureSandboxMarker { get; set; }
+    internal Action? RetireMarkerApproach { get; set; }
     internal bool SandboxMarkerCaptureReady => CanCaptureSandboxMarker?.Invoke() ?? SandboxMarker is not null;
     internal Dictionary<uint, double> Variables { get; }
     internal string? ScriptError { get; set; }
@@ -341,6 +349,7 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorEssentialKnockout? EssentialKnockout { get; set; }
     internal bool TalkedToPlayer { get; set; }
     internal bool? BroadcastState { get; set; }
+    internal FalloutFormKey? NpcRadioStation { get; set; }
     internal FalloutFormKey? TalkingActivatorActor { get; set; }
     internal FalloutActorPackageMotion? PackageMotion { get; set; }
     internal void ObserveInitialSandboxMotion(FalloutFormKey package)
@@ -574,6 +583,10 @@ internal sealed partial class FalloutReferenceInstance
         if (!IdleRequestsCaptureReady)
             throw new NotSupportedException($"Reference {Reference} cannot save its idle requests: active source bindings or objects are unowned.");
         var hitReactionFaults = _hitReactionFaults?.Capture();
+        var marker = CaptureSandboxMarker is { } captureMarker ? captureMarker() : SandboxMarker?.Copy();
+        if (marker is not null && (PackageMotion?.Package != marker.Package || PackageMotion.Sandbox?.Target != marker.Marker ||
+            PackageMotion.Sandbox.Activity != FalloutSandboxActivity.IdleMarker || CurrentAssignment != marker.Assignment))
+            throw new NotSupportedException($"Reference {Reference} cannot save a marker detached from its route.");
         if (!CreatureScriptIdleCaptureReady)
             throw new NotSupportedException($"Reference {Reference} cannot save its active creature script idle.");
         var failureReady = bindingOverride is not null || PackageBindingFailureCaptureReady;
@@ -622,10 +635,10 @@ internal sealed partial class FalloutReferenceInstance
             PackageStartLocation: PackageStartLocation?.Copy(), SandboxDailyWindow: SandboxDailyWindow, SandboxRescan: SandboxRescan?.Capture(),
             IdleMarkerUsedMask: IdleMarkerUsedMask == 0 ? null : IdleMarkerUsedMask,
             IdleRequests: CaptureIdleRequests is { } captureIdles ? captureIdles() : IdleRequests?.Copy(),
-            SandboxMarker: CaptureSandboxMarker is { } captureMarker ? captureMarker() : SandboxMarker?.Copy(),
+            SandboxMarker: marker,
             SandboxIdleSelection: SandboxIdleSelection, LastIdleRequest: LastIdleRequest, ReferenceEssential: ReferenceEssential, EssentialKnockout: EssentialKnockout,
             HitKnockback: HitKnockback, AmbientIdle: AmbientIdle?.Capture(),
-            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost);
+            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation);
     }
 }
 
@@ -1098,6 +1111,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             validated.RestoreTerminalHackState(instance, snapshot);
             if (snapshot.BroadcastState is { } broadcast)
                 validated.SetBroadcastState(snapshot.Reference, broadcast ? 1 : 0);
+            if (snapshot.NpcRadioStation is { } station)
+                validated.SetNpcRadio(snapshot.Reference, true, station);
             var talkingActivator = snapshot.TalkedToPlayer && records.GetEffective(instance.Base).Signature == "TACT";
             if (talkingActivator) _ = FalloutDialogueSpeaker.Read(records, instance.Base);
             if (snapshot.Restrained || snapshot.PlayerTeammate || snapshot.ReferenceEssential || snapshot.Ghost || snapshot.EssentialKnockout is not null || snapshot.FatigueKnockout is not null || snapshot.TalkedToPlayer && !talkingActivator || snapshot.PackageMotion is not null ||
@@ -1398,7 +1413,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                     !validated._furnitureSeats.TryAdd((seatReference, furniture.Seat!.Index), snapshot.Reference))
                     throw new InvalidDataException("Saved furniture reservation is shared by competing actors.");
             }
-            if (snapshot.SandboxMarker is { } marker)
+            if (snapshot.SandboxMarker is { } marker &&
+                !marker.DetachedOnLoad(records, validated, validated.Get(snapshot.Reference)))
             {
                 var actor = validated.Get(snapshot.Reference);
                 marker.Validate(records, validated, actor);

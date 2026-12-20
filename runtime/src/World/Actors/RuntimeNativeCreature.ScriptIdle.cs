@@ -80,7 +80,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         state.CreatureScriptIdle = saved;
         PublishCurrentScriptIdlePose();
         _scriptIdlePosePublished = true;
-        if (owner is "ambient" or "eat") (state.AmbientIdle ??= new()).Started(record, timing.ReplayDelaySeconds);
+        if (owner is "ambient" or "eat" or MarkerIdleOwner) (state.AmbientIdle ??= new()).Started(record, timing.ReplayDelaySeconds);
     }
 
     private void BindScriptIdleCapture()
@@ -97,11 +97,11 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
     {
         if (!ScriptIdleActive) return null;
         if (!IsInsideTree() || _sourceBindingsRetired || !_scriptIdlePosePublished) return "unpublished pose";
-        if (_aiState is not { CreatureScriptIdle.Owner: "script" or "ambient" or "eat", ScriptError: null, Deleted: false } state ||
+        if (_aiState is not { CreatureScriptIdle.Owner: "script" or "ambient" or "eat" or MarkerIdleOwner, ScriptError: null, Deleted: false } state ||
             !_aiWorld!.IsEnabled(state.Reference)) return _aiState?.ScriptError ?? "inactive reference";
         if (Error is not null) return Error;
         if (_eventIdleClock is not null || _conversationTarget is not null) return "independent event or conversation";
-        if (Combat is not { Dead: false } || !AmbientIdleActive && !EatIdleActive &&
+        if (Combat is not { Dead: false } || !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive &&
             Combat is not { OwnsPose: false, PackageMoving: false, PackageOwnsPose: false, AnimationWeapon: null, StoppedAiPoseCaptureReady: true })
             return "independent combat or package pose";
         if (_scriptIdleAnimation is null || _scriptIdleClock is not { Complete: false } &&
@@ -199,7 +199,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
     {
         if (_aiState?.CreatureScriptIdle is not { } saved) return;
         saved.Validate(_aiRecords!);
-        if (saved.Owner is not ("script" or "ambient" or "eat") || ScriptIdleActive || _eventIdleClock is not null || _conversationTarget is not null)
+        if (saved.Owner is not ("script" or "ambient" or "eat" or MarkerIdleOwner) || ScriptIdleActive || _eventIdleClock is not null || _conversationTarget is not null)
             throw new InvalidDataException("Creature script idle has a conflicting restoration owner.");
         var idle = FalloutActorIdleSource.Resolve(_aiRecords!, _aiRecords!.GetEffective(saved.Animation.Idle));
         var source = ReadIdle(idle, externalAccumulationRoot: saved.Owner == "ambient");
@@ -358,7 +358,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         var retained = false;
         try
         {
-            if (AmbientIdleActive && state.Injury?.Dead == true) ClearScriptIdleOwner();
+            if ((AmbientIdleActive || MarkerIdleActive) && state.Injury?.Dead == true) ClearScriptIdleOwner();
             CancelDisabledScriptIdle();
             state.CreatureScriptIdle = CaptureScriptIdle(retiring: true);
             retained = true;
