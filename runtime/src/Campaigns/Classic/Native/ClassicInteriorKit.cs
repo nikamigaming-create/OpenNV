@@ -147,9 +147,10 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         {
             var mount = new Node3D
             {
-                Position = new(binding.X, binding.Y, binding.Z),
-                RotationDegrees = new(0, binding.Yaw, 0),
-                Scale = new(binding.Width, binding.Height, binding.Depth)
+                // The kit was measured with the map's columns running the other way. Lettering keeps its reading order.
+                Position = new(-binding.X, binding.Y, binding.Z),
+                RotationDegrees = new(0, -binding.Yaw, 0),
+                Scale = new(binding.PlaqueSlope is null ? -binding.Width : binding.Width, binding.Height, binding.Depth)
             };
             result.AddChild(mount);
             if (binding.PlaqueSlope is { } slope)
@@ -260,8 +261,9 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                     { open.Enqueue(next); continue; }
                     var lining = Copy("masonry_course");
                     var normal = side ? Vector3.Right : Vector3.Back;
-                    var offset = Math.Sign(step) * ((side ? .8660254f : 1) + .19f);
-                    _rim.Add((Fo1HexMath.FloorPatchCenter(current) + normal * offset, -Math.Sign(step) * normal));
+                    var outward = side ? -Math.Sign(step) : Math.Sign(step);
+                    var offset = outward * ((side ? .8660254f : 1) + .19f);
+                    _rim.Add((Fo1HexMath.FloorPatchCenter(current) + normal * offset, -outward * normal));
                     lining.Position = Fo1HexMath.FloorPatchCenter(current) + normal * offset + Vector3.Up * fixture.Y;
                     lining.RotationDegrees = side ? new(0, 90, 0) : Vector3.Zero;
                     lining.Scale = new(side ? 2 : 1.7320508f, -fixture.Y / 2.92f, 1);
@@ -327,7 +329,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         parent.SetMeta("supported_goods", placed);
     }
 
-    internal void MountEquipment(Node3D parent, Func<int, ClassicGroundBinding?> ground, Action<string> failure)
+    internal void MountEquipment(Node3D parent, Func<int, ClassicGroundBinding?> ground, Action<string> failure, IReadOnlyList<ClassicWallClosure.Leg> standing)
     {
         var offsets = new Dictionary<(int, string), Vector3>();
         var count = 0;
@@ -357,6 +359,14 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 if (score >= best) continue;
                 best = score;
                 shift = correction;
+            }
+            // Any other wall will do as well.
+            foreach (var wall in standing)
+            {
+                if (wall.Blob || wall.AlongX == x) continue;
+                var across = x ? point.Z : point.X; var lateral = Math.Abs(across - Math.Clamp(across, Math.Min(wall.From, wall.To), Math.Max(wall.From, wall.To))); if (lateral > .31f) continue;
+                var normal = x ? side.X : side.Z; var correction = (wall.Across + normal * wall.Half - (x ? point.X : point.Z)) * normal + back; var score = Math.Abs(correction) + lateral * 2;
+                if (score < best) (best, shift) = (score, correction);
             }
             if (best > 1.85f)
             {
@@ -437,13 +447,13 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                     var a = _cores[tile];
                     var b = _cores[next];
                     var alongX = stride == 1;
-                    var gap = alongX ? b.Position.X - a.End.X : b.Position.Z - a.End.Z;
+                    var gap = alongX ? a.Position.X - b.End.X : b.Position.Z - a.End.Z;
                     var low = alongX ? Math.Max(shell.Position.Z, otherShell.Position.Z) : Math.Max(shell.Position.X, otherShell.Position.X);
                     var high = alongX ? Math.Min(shell.End.Z, otherShell.End.Z) : Math.Min(shell.End.X, otherShell.End.X);
                     if (gap <= .0005f || high - low < .07f) break;
                     var middle = (low + high) * .5f;
                     var cover = Copy(joint);
-                    cover.Position = alongX ? new(a.End.X + gap / 2, 0, middle) : new(middle, 0, a.End.Z + gap / 2);
+                    cover.Position = alongX ? new(b.End.X + gap / 2, 0, middle) : new(middle, 0, a.End.Z + gap / 2);
                     cover.RotationDegrees = new(0, alongX ? 0 : 90, 0);
                     // The sleeve is slightly recessed so its skins never
                     // occupy the exact same plane as the dressed ends.

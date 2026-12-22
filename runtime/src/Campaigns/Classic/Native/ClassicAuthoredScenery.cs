@@ -70,7 +70,8 @@ internal sealed class ClassicAuthoredScenery : IDisposable
         var result = new Node3D();
         try
         {
-            var assembly = new Node3D { RotationDegrees = new(0, binding.YawDegrees, 0) }; result.AddChild(assembly);
+            // These models were measured with the map's columns running the other way.
+            var assembly = new Node3D { RotationDegrees = new(0, -binding.YawDegrees, 0), Scale = new(-1, 1, 1) }; result.AddChild(assembly);
             var instance = ClassicDonorPresentation.CanShareStatic(prototype.Root)
                 ? ClassicDonorPresentation.CloneStatic(prototype.Root) : (Node3D)prototype.Root.Duplicate();
             assembly.AddChild(instance);

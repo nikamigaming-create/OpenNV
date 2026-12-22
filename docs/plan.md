@@ -10,31 +10,39 @@ New Game to every ending, with official add-ons, through ordinary controls and
 reloadable saves. Each game offers the hex view and an eye-level view. Fallout 3
 and New Vegas also play in a headset. One runtime owns all of it.
 
+The work ends with a film: one montage of real play showing the start, the
+middle and the ending of every game, in every view that game offers, including
+the headset. Each clip is recorded from ordinary play on a save that got there
+by playing. Nothing in it is staged, and no clip exists until its game reaches
+that point.
+
 An item is **checked** only when a named check passed on the current source.
 **Partial** means some of it runs and the rest is stated. **Open** means nobody
 has shown it working. Earlier notes describe longer play sessions; they are
 leads to reproduce, not proof, because their captures are gone and the source
 has moved.
 
-## Checked on 21 December 2026
+## Checked on 22 December 2026
 
 | Check | Result |
 | --- | --- |
 | Contract probes in the gate | 32 of 32 pass |
-| Headless Godot audits in the gate | 12 pass |
-| Live OpenXR rig, no headset | Bindings and poses resolve; an untracked rig supplies no input |
-| New Vegas title menu and New Game bootstrap, owned files | Pass with 9 add-ons |
-| Fallout 3 title menu and New Game bootstrap, owned files | Pass with 5 add-ons |
-| Fallout and Fallout 2 interiors, owned files | Pass on the three maps tested |
-| Fallout and Fallout 2 start, inventory, item systems, one door each; Fallout walking | Pass on owned files; Fallout 2 looting had no container to test |
-| Fallout map scripts, each map placed and left running | 44 of 72 run a minute without a stop; 121 stops remain |
-| Fallout 2 map scripts, each map placed and left running | 89 of 155 run a minute without a stop; 380 stops remain |
-| Fallout and Fallout 2 world shapes | Incomplete: 103 of 117 and 200 of 221 floors have pieces with no 3D model |
+| Every Fallout and Fallout 2 floor built and counted | Every person and creature has a posed 3D body. Every prop has a 3D model except two animated casino pieces in San Francisco. 94 painted floor markers in one map and 51 tables with goods over the edge remain |
+| Prop outlines against their pictures | 680 measured alone; 83 that were too big or misplaced are corrected. Whole assemblies are not covered by this measure |
 
-These establish that the engine starts and its parts hold their contracts. They
-do not establish that any campaign can be finished. The map script rows start
-the player on each map directly, so they say nothing about reaching it in play.
-Every surveyed map also saves and reloads to the same values.
+Checked on 19 to 21 December, on source that has since moved, and due again:
+
+| Check | Result then |
+| --- | --- |
+| Fallout 2 quests driven to an end by script | 101 of 111, 3 cannot be finished as shipped, 7 left. This does not show that people can be walked to |
+| Fallout quests, same method | 20, and 13 that cannot be finished as shipped |
+| Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
+| Ray scan of every reachable hex on 338 floors | Fallout 12,418 faults in 1.51 million looks; Fallout 2 47,388 in 2.90 million |
+| Walk across the connected land, both games | Pass, at 3 to 18 frames a second beside towns, which is too slow |
+| Fallout 3 and New Vegas title menu and New Game | Pass with 5 and 9 add-ons |
+| Live OpenXR rig, no headset | Bindings and poses resolve |
+
+None of this shows that a campaign can be finished by playing it.
 
 ## Games
 
@@ -50,6 +58,22 @@ Every surveyed map also saves and reloads to the same values.
 | Combat | Open | Open | Partial | Partial | Open |
 | Voice and dialogue | Partial | Partial | Partial | Partial | Open |
 | Save and reload | Partial | Partial | Partial | Partial | Open |
+
+## The connected land
+
+Fallout and Fallout 2 each get one shrunk continuous land with every town in its
+real place, crossed on foot or by car in real time. It is on by default, and the
+old travel map stays as an option. The look follows Fallout 3 and New Vegas.
+Nothing moves when the view changes.
+
+The owner asked for landmarks and small stories placed by hand across both
+lands. That overrides the usual rule against placing props by hand, for these
+lands only. People and creatures still come from records and encounters.
+
+- Travel must stay smooth beside towns, and saving afield must be proven.
+- Random encounters become an option in the later games: on in the hex view, off
+  at eye level and in a headset unless turned on.
+- A free-fly camera, then flyovers of all four games from the running game.
 
 ## Work order
 
@@ -126,6 +150,8 @@ add a check that fails without the fix, then update this file.
 - Compare against the original games on data, events, timing, audio, interface
   and pixels separately. One lane passing says nothing about another.
 - Package without game files, install on a clean machine, and play it there.
+- Record the montage: start, middle and ending for each game and view. Tale of
+  Two Wastelands shows both campaigns. Raw captures go once the film is cut.
 
 ## How to check
 

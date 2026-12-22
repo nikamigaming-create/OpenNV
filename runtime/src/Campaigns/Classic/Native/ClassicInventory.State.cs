@@ -2,9 +2,10 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed partial class ClassicInventory
 {
-    internal ClassicInventoryState State => new(_changes.Values.OrderBy(row => row.Origin.Map).ThenBy(row => row.Origin.Serial)
+    internal ClassicInventoryState State => new(_changes.Values.OrderBy(row => row.Origin.Map, StringComparer.Ordinal).ThenBy(row => row.Origin.Serial)
         .Select(row => row with { Stacks = row.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() }).ToArray(),
-        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray(), _grants.Count == 0 ? null : _grants.ToArray());
+        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray(), _grants.Count == 0 ? null : _grants.ToArray(),
+        _residentHands.Count == 0 ? null : new(_residentHands, StringComparer.Ordinal), _programs.Count == 0 ? null : new(_programs, StringComparer.Ordinal));
 
     private void Transfer(ClassicInventoryEntry entry, ClassicItemLocation destination, int amount)
     {
@@ -108,6 +109,8 @@ internal sealed partial class ClassicInventory
                 {
                     if (stack.Location.Map is null || stack.Location.Host is null || stack.Location.Tile is not null || stack.Location.Elevation is not null)
                         throw new InvalidDataException("Container item location is invalid.");
+                    // A character born in the same event joins the map right before its belongings do.
+                    if (stack.Location.Map == player.MapPath && _expected.Contains(stack.Location.Host.Value + 1)) continue;
                     var host = FindHost(stack.Location.Map, stack.Location.Host.Value);
                     if (host.Prototype.ObjectType != 1 && (host.Prototype.ObjectType != 0 || Definition(host).Subtype != 1))
                         throw new InvalidDataException("Saved item owner cannot contain items.");
@@ -138,18 +141,22 @@ internal sealed partial class ClassicInventory
         {
             var initial = Initial(origin) with { Location = ClassicItemLocation.Player };
             if (!_changes.TryAdd(Key(origin), new(origin, [initial]))) throw new InvalidDataException("Saved source stack is duplicated.");
+            Moved();
         }
         ValidateOwnership();
         if (Weight > Capacity) throw new InvalidDataException("Saved carried weight exceeds capacity.");
     }
     private void RestoreUnchecked(ClassicInventoryState state)
     {
-        _changes.Clear();
+        _changes.Clear(); Moved();
         RestoreGrants(state.Grants ?? []);
         foreach (var change in state.Changes)
             _changes.Add(Key(change.Origin), change with { Stacks = change.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() });
+        Moved();
         LeftHand = state.LeftHand; RightHand = state.RightHand; Armor = state.Armor; ActiveHand = state.ActiveHand; _nextId = state.NextId;
         _expenditures.Clear(); _expenditures.AddRange(state.Expenditures ?? []);
+        _residentHands.Clear(); foreach (var (key, id) in state.Hands ?? []) _residentHands[key] = id;
+        _programs.Clear(); foreach (var (id, program) in state.Programs ?? []) _programs[id] = program;
     }
     internal void Restore(ClassicInventoryState state)
     {

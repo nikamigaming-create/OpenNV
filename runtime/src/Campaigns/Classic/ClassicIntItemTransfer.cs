@@ -32,7 +32,7 @@ internal static class ClassicIntItemTransfer
         ClassicIntItemTransferResult Result() => new(inventory.ToArray(), objects, items);
         if (owner == 0 || item == 0) return Result();
         if (!objects.ContainsKey(owner) || !objects.ContainsKey(item))
-            throw new InvalidOperationException("Inventory transfer has an unknown object handle.");
+            throw new InvalidOperationException($"Inventory transfer has an unknown object handle: {item} to {owner}.");
         var priorOwner = inventory.FirstOrDefault(row => row.ObjectHandle == item);
         if (single && priorOwner is not null || quantity <= 0) return Result();
         var incoming = Require(item);

@@ -16,7 +16,8 @@ internal static class ClassicScriptSoundsProbe
         var reads = new List<string>();
         byte[] Read(string path) { reads.Add(path); return path.EndsWith("bad.acm", StringComparison.Ordinal) ? throw new FileNotFoundException(path) : source; }
         var owner = new ClassicScriptSounds("fallout-1", Read, () => settings);
-        try { owner.Prepare(["a", "bad"]); throw new Exception("Invalid batch accepted."); } catch (FileNotFoundException) { }
+        // A sound the game never shipped stays silent and the rest still play.
+        if (owner.Prepare(["a", "bad"]).Sounds.Count != 1 || !owner.Absent.SetEquals(["bad"])) throw new Exception("A missing effect was lost track of or silenced another.");
         if (owner.ActiveCount != 0 || owner.TakePending().Length != 0) throw new Exception("Failed event emitted partial audio.");
         var prepared = owner.Prepare(["a", "b", "c", "d", "bad"]);
         if (prepared.Sounds.Count != 4 || prepared.Sounds.Any(pcm => pcm.Bytes.Length != 6)) throw new Exception("Source admission or scalar PCM changed.");

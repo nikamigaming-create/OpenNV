@@ -13,6 +13,7 @@ internal static class ClassicGroundContact
     private const int Side = 1024;
     private const float Spacing = .2f;
     private const float Min = -2f;
+    private const float MinX = 2 - Side * Spacing;
 
     internal static void Bake(Node3D parent, List<ShaderMaterial> floors, IEnumerable<int> rock)
     {
@@ -25,18 +26,18 @@ internal static class ClassicGroundContact
             var b = box.End;
             var strength = Math.Min(.68f, (.38f + box.Size.Y * .133f) * (1 - Math.Max(0, a.Y)));
             float spread = Math.Clamp(.24f + box.Size.Y * .244f, .28f, .86f);
-            static int Cell(float p) => Math.Clamp(Mathf.FloorToInt((p - Min) / Spacing), 0, Side - 1);
-            var left = Cell(a.X - spread);
-            var right = Cell(b.X + spread);
-            var top = Cell(a.Z - spread);
-            var bottom = Cell(b.Z + spread);
+            static int Cell(float p, float from) => Math.Clamp(Mathf.FloorToInt((p - from) / Spacing), 0, Side - 1);
+            var left = Cell(a.X - spread, MinX);
+            var right = Cell(b.X + spread, MinX);
+            var top = Cell(a.Z - spread, Min);
+            var bottom = Cell(b.Z + spread, Min);
             for (var z = top; z <= bottom; z++)
             {
                 var pz = Min + (z + .5f) * Spacing;
                 var dz = Math.Max(0, Math.Max(a.Z - pz, pz - b.Z));
                 for (var x = left; x <= right; x++)
                 {
-                    var px = Min + (x + .5f) * Spacing;
+                    var px = MinX + (x + .5f) * Spacing;
                     var dx = Math.Max(0, Math.Max(a.X - px, px - b.X));
                     var f = Math.Max(0, 1 - MathF.Sqrt(dx * dx + dz * dz) / spread);
                     var index = z * Side + x;
@@ -66,7 +67,7 @@ internal static class ClassicGroundContact
         foreach (var material in floors)
         {
             material.SetShaderParameter("contact_map", map);
-            material.SetShaderParameter("contact_origin", Min);
+            material.SetShaderParameter("contact_origin", new Vector2(MinX, Min));
             material.SetShaderParameter("contact_width", Side * Spacing);
         }
     }

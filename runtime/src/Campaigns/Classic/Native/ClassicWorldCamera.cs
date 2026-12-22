@@ -17,7 +17,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     internal float FramePadding = 1.15f;
     internal float SubjectHeight = 1.875f;
     internal DirectionalLight3D? ShadowLight;
-    private float _yaw = Mathf.Pi / 7;
+    private float _yaw = -Mathf.Pi / 7;
     internal bool FirstPerson { get; private set; }
 
     // Keep a player's walking body in view until the user pans away.
@@ -55,7 +55,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         Fov = settings.CameraFieldOfView;
         Distance = settings.CameraDistance;
         Pitch = settings.CameraPitch;
-        _yaw = Mathf.Pi / 7;
+        _yaw = -Mathf.Pi / 7;
         UpdateCamera();
     }
 

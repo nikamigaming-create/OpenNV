@@ -513,9 +513,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     var rendered = new MeshInstance3D
                     {
                         Name = $"{SourceName(geometry.Name, blockIndex)}_Partition{partition.PartitionIndex}",
-                        // NiSkinData maps the skeleton frame back into geometry space.
-                        // Its product with the authored geometry placement is retained.
-                        Transform = parent * ConvertTransform(geometry.Transform) * ConvertTransform(skinData.SkinTransform),
+                        // Bones alone place a skinned vertex. The placement stored on the geometry itself
+                        // is a leftover of its export and is not consulted.
+                        Transform = Transform3D.Identity,
                         Visible = visible && (geometry.Flags & HiddenFlag) == 0 &&
                             FalloutNifHardwareSkin.VisibleOnIntactBody(partition.BodyPart),
                         Mesh = mesh,
@@ -580,9 +580,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         var rendered = new MeshInstance3D
                         {
                             Name = $"{SourceName(geometry.Name, blockIndex)}_Partition{partition.PartitionIndex}",
-                            // NiSkinData maps the skeleton frame back into geometry space.
-                            // Its product with the authored geometry placement is retained.
-                            Transform = parent * ConvertTransform(geometry.Transform) * ConvertTransform(skinData.SkinTransform),
+                            // Bones alone place a skinned vertex. The placement stored on the geometry itself
+                            // is a leftover of its export and is not consulted.
+                            Transform = Transform3D.Identity,
                             Visible = visible && (geometry.Flags & HiddenFlag) == 0 &&
                                 FalloutNifHardwareSkin.VisibleOnIntactBody(partition.BodyPart),
                             Mesh = mesh,
@@ -2247,7 +2247,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 result.NormalEnabled = true;
                 result.NormalTexture = normal;
             }
-            var emissive = LoadTexture(textures.Textures[EmissiveTextureSlot], normal: false);
+            var emissive = LoadOptionalTexture(result, textures.Textures[EmissiveTextureSlot]);
             if (emissive is not null)
             {
                 result.EmissionEnabled = true;
@@ -2260,8 +2260,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (normal is null)
                     throw new NotSupportedException(
                         $"NIF environment shader {shader.Block.Index} has no tangent-space normal map.");
-                var environmentMask = LoadTexture(
-                    textures.Textures[EnvironmentMaskTextureSlot], normal: false);
+                var environmentMask = LoadOptionalTexture(result, textures.Textures[EnvironmentMaskTextureSlot]);
                 var environmentScale = eyeEnvironment ? 1.0f : shader.EnvironmentMapScale;
                 if (textures.Textures[EnvironmentTextureSlot].Length == 0)
                 {
@@ -2628,6 +2627,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             texture.SetMeta("opennv_source_texture", source);
             texture.SetMeta("opennv_logical_texture", logicalPath);
             return texture;
+        }
+
+        /// <summary>Some shipped models name a glow or shine mask that was never shipped; those surfaces go without it, and say so.</summary>
+        private Texture2D? LoadOptionalTexture(Material owner, string logicalPath)
+        {
+            try { return LoadTexture(logicalPath, normal: false); }
+            catch (FileNotFoundException) { owner.SetMeta("opennv_absent_texture", logicalPath); return null; }
         }
 
         private Texture LoadEnvironmentTexture(string logicalPath)

@@ -28,21 +28,17 @@ internal static class ClassicComparisonProbe
         {
             Objects = new Dictionary<int, ClassicIntWorldObject> { [99] = new(99, 1, 200, 2, true) },
         };
-        foreach (var (handle, expected) in new[] { (0, 0), (99, 2), (98, -1) })
+        foreach (var (handle, expected) in new[] { (0, 0), (99, 2), (98, 0) })
         {
             ClassicIntInstruction[] code = [new(0, 0xc001, handle), new(6, 0x80ec, null), new(8, 0x801c, null)];
             var procedure = new ClassicIntProcedure("elevation", 0, null, code);
             var program = new ClassicIntProgram("object-elevation", [procedure],
                 new Dictionary<string, ClassicIntProcedure> { [procedure.Name] = procedure },
                 code.ToDictionary(row => row.Offset), new Dictionary<int, string>(), new Dictionary<int, string>());
-            try
-            {
-                var result = ClassicIntProcedureVm.Execute(program, procedure.Name, state, context, world, null, 3);
-                if (expected < 0 || !result.State.ValueStack.SequenceEqual([expected]))
-                    throw new Exception("Object elevation did not use the authoritative object handle.");
-            }
-            catch (InvalidOperationException error) when (expected < 0 && error.Message.Contains("missing-world-object", StringComparison.Ordinal)) { }
+            // Something that is no longer in the world stands on the first floor, like nothing at all.
+            var result = ClassicIntProcedureVm.Execute(program, procedure.Name, state, context, world, null, 3);
+            if (!result.State.ValueStack.SequenceEqual([expected])) throw new Exception("Object elevation did not use the authoritative object handle.");
         }
-        Console.WriteLine("OPENNV_CLASSIC_OBJECT_ELEVATION_PASS authoritative=true null=true unknownRejected=true");
+        Console.WriteLine("OPENNV_CLASSIC_OBJECT_ELEVATION_PASS authoritative=true null=true gone=true");
     }
 }

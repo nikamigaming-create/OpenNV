@@ -1,9 +1,13 @@
+using System.Buffers;
+
 namespace OpenNV.Runtime.Campaigns.Classic;
 
 /// <summary>Classic MAP coordinates and shortest legal hex paths, independent of the renderer.</summary>
 internal static class ClassicHexGrid
 {
     internal const int Width = 200, Count = Width * Width;
+
+    internal static bool Outermost(int tile) => tile % Width is 0 or Width - 1 || tile / Width is 0 or Width - 1;
 
     internal static int Neighbor(int tile, int rotation)
     {
@@ -60,25 +64,31 @@ internal static class ClassicHexGrid
     internal static int[] Path(int start, int destination, Func<int, bool> canEnter)
     {
         if (!canEnter(start) || !canEnter(destination) || start == destination) return [];
-        var queue = new PriorityQueue<int, (int Score, int Order)>();
-        var previous = new Dictionary<int, int>(); var costs = new Dictionary<int, int> { [start] = 0 }; var order = 0;
-        queue.Enqueue(start, (Distance(start, destination), order++));
-        while (queue.TryDequeue(out var current, out _))
+        var queue = new PriorityQueue<int, (int Score, int Order)>(); var order = 0;
+        // One floor's worth of steps, reused from walk to walk. Zero is a hex nobody has reached.
+        var previous = ArrayPool<int>.Shared.Rent(Count); var costs = ArrayPool<int>.Shared.Rent(Count);
+        try
         {
-            if (current == destination)
+            Array.Clear(costs, 0, Count); costs[start] = 1;
+            queue.Enqueue(start, (Distance(start, destination), order++));
+            while (queue.TryDequeue(out var current, out _))
             {
-                var path = new List<int>();
-                while (current != start) { path.Add(current); current = previous[current]; }
-                path.Reverse(); return path.ToArray();
+                if (current == destination)
+                {
+                    var path = new List<int>();
+                    while (current != start) { path.Add(current); current = previous[current]; }
+                    path.Reverse(); return path.ToArray();
+                }
+                foreach (var next in Neighbors(current))
+                {
+                    var cost = costs[current] + 1;
+                    if (costs[next] != 0 && costs[next] <= cost || !canEnter(next)) continue;
+                    costs[next] = cost; previous[next] = current;
+                    queue.Enqueue(next, (cost - 1 + Distance(next, destination), order++));
+                }
             }
-            foreach (var next in Neighbors(current))
-            {
-                var cost = costs[current] + 1;
-                if (!canEnter(next) || costs.TryGetValue(next, out var known) && known <= cost) continue;
-                costs[next] = cost; previous[next] = current;
-                queue.Enqueue(next, (cost + Distance(next, destination), order++));
-            }
+            return [];
         }
-        return [];
+        finally { ArrayPool<int>.Shared.Return(previous); ArrayPool<int>.Shared.Return(costs); }
     }
 }

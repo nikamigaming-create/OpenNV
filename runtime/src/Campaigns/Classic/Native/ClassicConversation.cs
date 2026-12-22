@@ -4,7 +4,7 @@ internal sealed record ClassicSpokenReply(int List, int Id, ClassicMessageLine L
 internal sealed record ClassicResponse(ClassicIntDialogueOption Source, ClassicMessageLine Line);
 
 /// <summary>One actual script turn, including the interpreter frames waiting at gsay_end or gsay_message.</summary>
-internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart Start, bool Entered, bool Overrides,
+internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDialogueStart Start, bool Entered, bool Overrides,
     ClassicSpokenReply[] Replies, ClassicResponse[] Options, ClassicIntDialogueFrame[] Frames)
 {
     internal static bool Eligible(int requirement, int intelligence) =>
@@ -22,10 +22,21 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
     internal static (ClassicIntProcedureResult Result, ClassicConversation? Next) Execute(
         int serial, string campaign, ClassicIntProgram program, ClassicIntProcedureState state,
         ClassicIntExpressionContext context, ClassicIntWorldObjectState world, ClassicRetailRandomContract? random,
-        ClassicNativeScriptMessages messages, int intelligence, ClassicConversation? previous, int? choice)
+        ClassicNativeScriptMessages messages, int intelligence, ClassicConversation? previous, int? choice, int action = 11, bool initializeModule = false)
     {
-        if (previous is not null && previous.Serial != serial || previous is null && choice is not null)
-            throw new InvalidOperationException("The source actor no longer owns this conversation.");
+        if (previous is not null && (previous.Serial != serial || previous.Action != action) || previous is null && choice is not null)
+            throw new InvalidOperationException("The source object no longer owns this conversation.");
+        ClassicIntProcedureResult? initialized = null;
+        if (initializeModule)
+        {
+            // FO1 runs its startup in place of the event. FO2 runs it first.
+            if (campaign == "fallout-1")
+                return (ClassicIntEvents.Execute(program, campaign, action, state, context, world, random, initializeModule: true), null);
+            initialized = ClassicIntProcedureVm.Execute(program, program.StartupProcedure ?? throw new InvalidDataException("Classic module has no source startup entry."),
+                state, context with { ScriptAction = 0 }, world, random, 100000, initializeModule: true);
+            state = initialized.State; world = initialized.WorldObjects;
+            context = context with { ExternalVariables = initialized.ExternalVariables, ExternalOwners = initialized.ExternalOwners };
+        }
         var frames = new Stack<ClassicIntDialogueFrame>(previous?.Frames ?? []);
         var target = previous?.Selection(choice);
         if (previous is not null)
@@ -38,12 +49,15 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
                 ScriptOverrides = previous.Overrides
             };
         }
-        var procedure = previous is null ? ClassicIntEvents.Procedure(program, campaign, 11)
+        var procedure = previous is null ? ClassicIntEvents.Procedure(program, campaign, action)
             : target is { } index ? program.ProcedureOrder[index].Name : null;
-        var remaining = 100000;
-        var text = new List<ClassicIntMessageEffect>();
-        var sound = new List<string>();
-        context = context with { ScriptAction = 11, VoidCritterAddTrait = campaign == "fallout-1" };
+        var remaining = ClassicIntEvents.InstructionBudget - (initialized?.ExecutedInstructions ?? 0);
+        var text = new List<ClassicIntMessageEffect>(initialized?.MessageEffects ?? []);
+        var sound = new List<string>(initialized?.SoundEffects ?? []);
+        context = context with { ScriptAction = action, VoidCritterAddTrait = campaign == "fallout-1" };
+        if (procedure is null && frames.Count == 0)
+            return (new ClassicIntProcedureResult(state, 0, 0, [], [], ClassicIntWorldObjectState.Empty with { Objects = world.Objects, Doors = world.Doors, Timers = world.Timers, CombatActive = world.CombatActive, ScriptOverrides = previous!.Overrides })
+            { ExternalVariables = context.ExternalVariables!, ExternalOwners = context.ExternalOwners! }, null);
         while (true)
         {
             var resume = procedure is null ? frames.Pop() : null;
@@ -57,17 +71,17 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
             if (run.DialogueFrame is { } frame) frames.Push(frame);
             if (state.ValueStack.Count != 0) throw new InvalidDataException("Dialogue handler left an unbalanced value stack.");
             ClassicConversation? next = null;
-            if (world.DialogueReplies.Count > 0)
+            // Words an event leaves behind without closing its turn are never shown.
+            if (world.DialogueReplies.Count > 0 && (frames.Count > 0 || previous is not null))
             {
-                if (!world.DialogueReady || world.DialogueStart is not { } start || start.ObjectHandle != serial + 1 ||
-                    frames.Count == 0) throw new InvalidDataException("Reply has no matching actor or continuation.");
+                if (!world.DialogueReady || world.DialogueStart is not { } start)
+                    throw new InvalidDataException("Reply has no conversation or continuation.");
                 var replies = world.DialogueReplies.Select(r =>
                     new ClassicSpokenReply(r.MessageList, r.MessageId, messages.Spoken(r.MessageList, r.MessageId, r.ComposedText))).ToArray();
                 var options = world.DialogueOptions.Where(o => Eligible(o.Intelligence, intelligence))
                     .Select(o => new ClassicResponse(o, messages.Spoken(o.MessageList, o.MessageId, o.ComposedText))).ToArray();
-                next = new(serial, start, world.DialogueSystemEntered, world.ScriptOverrides, replies, options, frames.Reverse().ToArray());
+                next = new(serial, action, start, world.DialogueSystemEntered, world.ScriptOverrides, replies, options, frames.Reverse().ToArray());
             }
-            else if (world.DialogueOptions.Count > 0) throw new InvalidDataException("Options have no source reply.");
             else if (frames.Count > 0)
             {
                 // The selected callback returned without another menu. Resume
@@ -76,18 +90,19 @@ internal sealed record ClassicConversation(int Serial, ClassicIntDialogueStart S
                 procedure = null;
                 continue;
             }
-            else if (world.DialogueStart is not null || world.DialogueSystemEntered)
-                throw new NotSupportedException("The actor script did not close its dialogue.");
+            // A script that returns without closing its dialogue has still finished talking.
+            // One that only asked for the dialogue system wants its own talk event next.
             return (run with
             {
-                ExecutedInstructions = 100000 - remaining,
+                ExecutedInstructions = ClassicIntEvents.InstructionBudget - remaining,
                 MessageEffects = text,
                 SoundEffects = sound,
                 DialogueFrame = null,
+                ModuleInitializationInstructions = initialized?.ModuleInitializationInstructions ?? run.ModuleInitializationInstructions,
                 WorldObjects = world with
                 {
                     DialogueReady = false,
-                    DialogueSystemEntered = false,
+                    DialogueSystemEntered = action != 11 && previous is null && next is null && world is { DialogueSystemEntered: true, DialogueStart: null },
                     DialogueStart = null,
                     DialogueOptions = [],
                     DialogueReplies = []

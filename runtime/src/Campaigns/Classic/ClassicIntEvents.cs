@@ -33,7 +33,23 @@ internal static class ClassicIntEvents
         return -1;
     }
 
-    internal static bool HasHandler(ClassicIntProgram program, string campaign, int action) => Index(program, campaign, action) > 0;
+    /// <summary>
+    /// Whether a program answers an event, by a procedure of that name or by its opening block asking which event it is.
+    /// Most programs of the first campaign do the latter.
+    /// </summary>
+    internal static bool HasHandler(ClassicIntProgram program, string campaign, int action) =>
+        Index(program, campaign, action) > 0 || Asked.GetValue(program, Asks).Contains(action);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClassicIntProgram, HashSet<int>> Asked = [];
+    private static HashSet<int> Asks(ClassicIntProgram program)
+    {
+        const ushort action = 0x80c7;
+        var asked = new HashSet<int>();
+        foreach (var steps in program.ProcedureOrder.Select(row => row.Instructions))
+            for (var index = 0; index + 1 < steps.Count; index++)
+                if (steps[index].Opcode == action && steps[index + 1].Operand is { } value) asked.Add(value);
+        return asked;
+    }
 
     internal static string Procedure(ClassicIntProgram program, string campaign, int action)
     {
@@ -45,9 +61,12 @@ internal static class ClassicIntEvents
         return program.ProcedureOrder[index].Name;
     }
 
+    /// <summary>Far beyond any loop the games ship, so only a script that never ends meets it.</summary>
+    internal const int InstructionBudget = 2_000_000;
+
     internal static ClassicIntProcedureResult Execute(ClassicIntProgram program, string campaign, int action,
         ClassicIntProcedureState state, ClassicIntExpressionContext context, ClassicIntWorldObjectState world,
-        ClassicRetailRandomContract? randomContract, int instructionBudget = 100000, bool initializeModule = false)
+        ClassicRetailRandomContract? randomContract, int instructionBudget = InstructionBudget, bool initializeModule = false)
     {
         _ = Name(campaign, action);
         context = context with { VoidCritterAddTrait = campaign == "fallout-1" };

@@ -9,10 +9,11 @@ internal sealed record ClassicPlayerSave(string Schema, string Campaign, string 
     ClassicDoorWorldSave? Doors = null, ClassicObjectAnimationSave? Animations = null,
     ClassicCombatEncounterSave? Combat = null, ClassicCampaignEventSave? CampaignEvents = null,
     ClassicRetailRandomLifecycleState? CampaignRandom = null, int Experience = 0, ClassicActorScriptsSave? ActorScripts = null,
-    ClassicSpatialSave[]? Spatial = null, IReadOnlyDictionary<string, long>? LeftMaps = null, int[]? WorldPosition = null);
+    ClassicSpatialSave[]? Spatial = null, IReadOnlyDictionary<string, long>? LeftMaps = null, int[]? WorldPosition = null, bool? Afield = null,
+    ClassicPlayerProgress? Progress = null, ClassicSequenceSave? Sequences = null);
 
 /// <summary>The classic player owns movement and persistence; cameras, meshes and HUDs consume it.</summary>
-internal sealed class ClassicPlayerSession
+internal sealed partial class ClassicPlayerSession
 {
     internal const string SaveSchema = "opennv-classic-player/v8";
     private const string AnimationSaveSchema = "opennv-classic-player/v7";
@@ -41,12 +42,12 @@ internal sealed class ClassicPlayerSession
     private byte[]? _sourceRecoveryBackup;
     internal ClassicCharacterDraft Choice { get; }
 
-    // OpenNV sessions begin with the player. Joining and dismissal are
-    // unsupported script mutations and must fail before changing the roster.
-    // A matching PID among occupants alone does not make a companion.
-    internal IReadOnlyDictionary<int, int> PartyMembersByPid { get; } =
-        new Dictionary<int, int> { [0x01000000] = int.MaxValue };
-    internal ClassicStartingStats Stats { get; }
+    /// <summary>Companions on this map by prototype, and always the player.</summary>
+    internal IReadOnlyDictionary<int, int> PartyMembersByPid => new Dictionary<int, int>(Companions
+        .Select(row => KeyValuePair.Create(row.Pid, row.Serial + 1)).DistinctBy(row => row.Key))
+    { [0x01000000] = int.MaxValue };
+    internal IEnumerable<Fallout1NativeMapObject> Companions => Progress.Party.Length == 0 ? [] : _level.Objects.TopLevelObjects.Where(row => Progress.Party.Contains(MapPath + ":" + row.Serial));
+    internal ClassicStartingStats Stats { get; private set; }
     internal string MapPath { get; private set; }
     internal int Elevation { get; private set; }
     internal int Tile { get; private set; }
@@ -67,6 +68,8 @@ internal sealed class ClassicPlayerSession
     internal ClassicMapResidents Residents { get; }
     internal void RefreshResidents()
     {
+        // Doors enter first and may already bring someone in; their owners follow.
+        if (Actors is null) { _level = Residents.Load(MapPath); return; }
         _level = Actors.Project(Residents.Load(MapPath));
         RefreshPassages();
     }
@@ -74,6 +77,7 @@ internal sealed class ClassicPlayerSession
     // A map stays on its first run for the whole visit. Leaving ends it, not
     // the first script event or a change of floor.
     private readonly Dictionary<string, long> _leftMaps = new(StringComparer.Ordinal);
+    internal bool Visited(string map) => map == MapPath || _leftMaps.ContainsKey(map);
     internal int? DaysSinceVisited => !_leftMaps.TryGetValue(MapPath, out var left) ? -1 :
         Doors.TimerContract is { } clock && Doors.CurrentGameTime is { } now ? (int)((now - left) / (clock.TicksPerSecond * 86400L)) : null;
     private (string Map, bool Unused) _authoredState;
@@ -98,6 +102,7 @@ internal sealed class ClassicPlayerSession
     internal ClassicActorScripts Actors { get; }
     internal ClassicActorMotion ActorMotion { get; }
     internal ClassicObjectAnimation Animations { get; }
+    internal ClassicSequences Sequences { get; }
     internal ClassicCombatEncounter Combat { get; }
     internal ClassicCampaignEvents CampaignEvents { get; }
     internal ClassicRetailRandomContract? RandomContract { get; }
@@ -119,9 +124,12 @@ internal sealed class ClassicPlayerSession
             throw new InvalidDataException("Campaign RNG transaction does not extend its shared source prefix.");
     }
 
+    private const int RecentDraws = 32;
     internal void CommitRandom(ClassicRetailRandomLifecycleState? next)
     {
-        ValidateRandomCommit(next); CampaignRandom = next;
+        ValidateRandomCommit(next);
+        // Residents roll all day. The recent draws are enough to explain what just happened.
+        CampaignRandom = next?.Events.Count > 2 * RecentDraws ? next with { Events = [.. next.Events.Skip(next.Events.Count - RecentDraws)] } : next;
     }
     // Explicit supplied context is retained for other owners; native sessions
     // use their actual encounter lifecycle, including unknown/refused states.
@@ -134,10 +142,10 @@ internal sealed class ClassicPlayerSession
     internal ClassicPlayerSession(IFalloutClassicOwnedSource source, string mapPath, ClassicCharacterDraft choice,
         int? elevation = null, int? tile = null, int? rotation = null, ClassicDoorWorldSave? savedDoors = null,
         ClassicCampaignInitialization? initialization = null, ClassicObjectAnimationSave? savedAnimations = null,
-        Func<bool?>? combatActive = null, ClassicAttackModeCatalog? combatModes = null,
+        Func<bool?>? combatActive = null,
         bool freshCampaign = false, ClassicCombatEncounterSave? savedCombat = null,
         ClassicCampaignEventSave? savedCampaignEvents = null, ClassicRetailRandomContract? randomContract = null,
-        ClassicRetailRandomLifecycleState? savedRandom = null, ClassicCombatContracts? combatContracts = null, ClassicActorScriptsSave? savedActors = null)
+        ClassicRetailRandomLifecycleState? savedRandom = null, ClassicCombatContracts? combatContracts = null, ClassicActorScriptsSave? savedActors = null, ClassicPlayerProgress? savedProgress = null)
     {
         _catalog = source as ClassicMapCatalog ?? new ClassicMapCatalog(source, choice.Campaign);
         Sounds = new(choice.Campaign, path => _catalog.Read(path, out _), () => _catalog.SoundSettings);
@@ -146,7 +154,8 @@ internal sealed class ClassicPlayerSession
         // Freeze all arrays in the accepted character; an open editor cannot
         // mutate the identity of a game which has already started.
         Choice = JsonSerializer.Deserialize<ClassicCharacterDraft>(JsonSerializer.Serialize(choice))!;
-        Stats = ClassicStartingStats.From(Choice.Character); HitPoints = Stats.HitPoints;
+        Stats = ClassicStartingStats.From(Choice.Character);
+        RestoreProgress(savedProgress); HitPoints = Stats.HitPoints;
         Initialization = initialization;
         RandomContract = randomContract;
         CombatContracts = combatContracts;
@@ -171,7 +180,8 @@ internal sealed class ClassicPlayerSession
         Elevation = elevation ?? map.EnteringElevation; Tile = tile ?? map.EnteringTile; Rotation = rotation ?? map.EnteringRotation;
         _navigation = new(map, _level.Objects, Elevation);
         ActorMotion = new ClassicActorMotion(this);
-        Combat = new ClassicCombatEncounter(this, combatModes, freshCampaign, null, combatContracts);
+        Sequences = new(this);
+        Combat = new ClassicCombatEncounter(this, freshCampaign);
         CombatActive = combatActive ?? (() => Combat.Active);
         Inventory = new ClassicInventory(this);
         Doors = new ClassicDoorWorld(this);
@@ -183,6 +193,7 @@ internal sealed class ClassicPlayerSession
         if (savedAnimations is null) Animations.Enter(); else Animations.Restore(savedAnimations);
         Spatial = new(this);
         CampaignEvents = new ClassicCampaignEvents(this);
+        if (_earlyLight is { } light) SetMapLight(light);
         if (savedCampaignEvents is not null) CampaignEvents.Restore(savedCampaignEvents);
         Combat.CommittedExit += CampaignEvents.CommittedCombatExit;
         Combat.WorldChanged += RefreshNavigation;
@@ -211,7 +222,7 @@ internal sealed class ClassicPlayerSession
     internal Action PrepareRelocation(ClassicIntWorldObject target)
     {
         if (target.Elevation != Elevation)
-            throw new NotSupportedException("A script moves the player to another floor without its level transition owner.");
+            return () => PendingTravel = new(MapPath, target.Elevation, target.Tile, Rotation);
         var place = PrepareMapStart(new(target.Tile % ClassicHexGrid.Width, target.Tile / ClassicHexGrid.Width, target.Elevation, Rotation));
         return () =>
         {
@@ -240,13 +251,13 @@ internal sealed class ClassicPlayerSession
         Changed?.Invoke();
     }
 
-    internal static ClassicPlayerSession Begin(ClassicMapCatalog catalog, ClassicCharacterDraft choice, ClassicRetailRandomContract? initializationContract = null, Func<bool?>? combatActive = null, ClassicAttackModeCatalog? combatModes = null, ClassicCombatContracts? combatContracts = null)
+    internal static ClassicPlayerSession Begin(ClassicMapCatalog catalog, ClassicCharacterDraft choice, ClassicRetailRandomContract? initializationContract = null, Func<bool?>? combatActive = null, ClassicCombatContracts? combatContracts = null)
     {
         var initialization = initializationContract is null && catalog.Campaign != "fallout-1"
             ? null : ClassicCampaignInitialization.Execute(catalog, choice, initializationContract);
         var arrival = initialization?.Arrival;
         var player = new ClassicPlayerSession(catalog, catalog.StartingMap, choice, arrival?.Elevation,
-            arrival is null ? null : checked(arrival.TileY * 200 + arrival.TileX), arrival?.Rotation, initialization: initialization, combatActive: combatActive, combatModes: combatModes, freshCampaign: true, randomContract: initializationContract, combatContracts: combatContracts);
+            arrival is null ? null : checked(arrival.TileY * 200 + arrival.TileX), arrival?.Rotation, initialization: initialization, combatActive: combatActive, freshCampaign: true, randomContract: initializationContract, combatContracts: combatContracts);
         if (initialization is not null) player.Inventory.InitializeCreatedItems(initialization.Items);
         return player;
     }
@@ -259,20 +270,34 @@ internal sealed class ClassicPlayerSession
         Combat.RequireExploration();
         var previousMap = MapPath; var previousElevation = Elevation;
         var next = Actors.Project(Residents.Load(mapPath));
-        if (!next.Map.Elevations.ContainsKey(elevation) || rotation is < 0 or >= 6)
-            throw new InvalidDataException("Source exit destination elevation or rotation is invalid.");
+        // Some headers name a floor their map does not have. The nearest one it has is where the player stands.
+        if (!next.Map.Elevations.ContainsKey(elevation)) elevation = next.Map.Elevations.Keys.OrderBy(floor => Math.Abs((long)floor - elevation)).First();
+        if (rotation is < 0 or >= 6) rotation = 0;
         var navigation = new ClassicMapNavigation(next.Map, next.Objects, elevation, row => Combat.Dead(next.Path, row.Serial) ? false : Doors.BlocksAt(next.Path, row),
             row => ActorMotion.Tile(next.Path, row));
         // Authored arrivals can share a hex with scenery or a resident. The map
         // script or the player's next step leaves it, exactly as after a door.
         if (tile is < 0 or >= ClassicHexGrid.Count) throw new InvalidDataException("Source exit arrival is outside its map.");
+        if (next.Path != MapPath) { Detonate(leaving: true); SettleConsequences(); CampaignEvents.LeavingMap(); Actors.Leave(); Sneaking = false; Progress = Progress with { InterfaceDisabled = false }; }
         Animations.Leave(next.Path);
         if (next.Path != MapPath) _leftMaps[MapPath] = Doors.CurrentGameTime ?? 0;
-        if (_chosenStop is { X: { } worldX, Y: { } worldY } stop && stop.MapPath == next.Path) _worldPosition = (worldX, worldY);
-        _chosenStop = null;
+        var journey = 0;
+        if (_chosenStop is { X: { } worldX, Y: { } worldY } stop && stop.MapPath == next.Path)
+        {
+            if ((WorldPosition ?? TownPosition) is { } from) { journey = Journey(from, (worldX, worldY)); Cross(from, (worldX, worldY)); }
+            _worldPosition = (worldX, worldY);
+        }
+        if (_chosenStop is { } entered && First) Record("LOAD_MAP_INDEX", entered.Entry);
+        _chosenStop = null; _road = _afield = false;
         Doors.Leave(next.Path);
+        Road(journey);
         _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
         MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
+        // A script can take the player to another town without a journey.
+        if (journey == 0 && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town) { _worldPosition = town; Cross(town, town); }
+        BringCompanions(previousMap);
+        Encounter();
+        Park();
         ActorMotion.InvalidatePassages();
         Doors.Enter(previousMap != MapPath ? CampaignEvents.EnteredMap : null);
         if (previousMap != MapPath)
@@ -285,6 +310,9 @@ internal sealed class ClassicPlayerSession
         Status = "Click a floor hex to walk."; Changed?.Invoke(); LevelChanged?.Invoke();
     }
 
+    /// <summary>Whether the player stands on the edge of the map.</summary>
+    internal bool ExitTile => _level.Objects.TopLevelObjects.Any(row => row.Elevation == Elevation && row.Tile == Tile && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype));
+
     internal ClassicMapExit? ExitAtPlayer(out bool worldMap)
     {
         worldMap = false;
@@ -294,18 +322,49 @@ internal sealed class ClassicPlayerSession
         var destinations = exits.Select(row => row.InstanceValues.ToArray()).ToArray();
         if (destinations.Any(values => values.Length != 4) || destinations.Skip(1).Any(values => !values.SequenceEqual(destinations[0])))
             throw new InvalidDataException("Source exit grids disagree on this hex.");
-        var target = destinations[0];
-        worldMap = target[0] == ClassicMapCatalog.WorldExitIndex;
+        var target = Progress.ExitGrids.GetValueOrDefault($"{MapPath}:{Elevation}") ?? destinations[0];
+        // One kind of edge opens the town's own map and the other the world map; both choices are on the same screen here.
+        worldMap = target[0] is ClassicMapCatalog.WorldExitIndex or ClassicMapCatalog.TownExitIndex;
         return worldMap ? null : new(_catalog.ResolveMap(target[0]), target[2], target[1], target[3]);
+    }
+
+    /// <summary>Where unscripted stairs or a ladder lead: the hex, facing and floor stored with them, on another map or this one.</summary>
+    internal ClassicMapExit? Passage(Fallout1NativeMapObject way)
+    {
+        if (way.Prototype is not { ObjectType: 2, Subtype: 1 or 3 or 4 }) return null;
+        var (place, map) = (way.Prototype.Subtype, way.InstanceValues) switch
+        {
+            (1, [var stairs, var beyond]) => (stairs, beyond),
+            (_, [var ladder]) => (ladder, 0),
+            (_, [var beyond, var ladder]) => (ladder, beyond),
+            _ => throw new InvalidDataException("Stairs or a ladder have no stored destination."),
+        };
+        var tile = place & 0x3ffffff;
+        if (place is -1 or 0 || tile >= ClassicHexGrid.Count) return null;
+        int rotation = place >> 26 & 7, floor = place >> 29 & 7;
+        if (map <= 0) return _level.Map.Elevations.ContainsKey(floor) ? new(MapPath, floor, tile, rotation) : null;
+        var path = _catalog.ResolveMap(map);
+        if (floor <= 2 && rotation < 6) return new(path, floor, tile, rotation);
+        // A floor or facing no map can have leaves the player at that map's own entrance.
+        var arrival = _catalog.Load(path).Map;
+        return new(path, arrival.EnteringElevation, arrival.EnteringTile, arrival.EnteringRotation);
+    }
+
+    /// <summary>Takes stairs or a ladder that nothing else answered for.</summary>
+    internal bool Climb(Fallout1NativeMapObject way)
+    {
+        if (PendingTravel is not null || Passage(way) is not { } exit) return false;
+        PendingTravel = exit;
+        return true;
     }
 
     internal ClassicTravelStop[] WorldDestinations()
     {
         Combat.RequireExploration();
         ExitAtPlayer(out var gateway);
-        if (!gateway || Moving || Doors.Conversation is not null || HitPoints <= 0)
+        if (!gateway && !_road || Moving || Doors.Conversation is not null || HitPoints <= 0)
             throw new InvalidOperationException("Travel requires a completed step on a world exit.");
-        return _catalog.Destinations.Where(stop => stop.MapPath != MapPath).ToArray();
+        return KnownStops().Where(stop => stop.MapPath != MapPath).ToArray();
     }
 
     internal ClassicMapExit ChooseDestination(ClassicTravelStop stop)
@@ -319,8 +378,11 @@ internal sealed class ClassicPlayerSession
     internal bool RequestMove(int destination)
     {
         if (Doors.Conversation is not null) return false;
-        try { Combat.RequireExploration(); }
-        catch (NotSupportedException error) { Status = error.Message; Changed?.Invoke(); return false; }
+        if (Combat.Active != false && Combat.StepsLeft == 0)
+        {
+            Status = Combat.Phase == ClassicCombatPhase.PlayerTurn ? "No action points left to move." : "Wait for your turn.";
+            Changed?.Invoke(); return false;
+        }
         var from = Moving && StepFraction > 0 ? NextTile : Tile;
         if (destination != from && ClassicHexGrid.Path(from, destination, Walkable).Length == 0)
         { Status = "That hex cannot be reached."; Changed?.Invoke(); return false; }
@@ -336,30 +398,24 @@ internal sealed class ClassicPlayerSession
         Status = "Stopping at the next hex."; Changed?.Invoke();
     }
 
-    internal void CommitCombatHitPoints(int before, int after)
+    internal void SetCombatHealth(int after)
     {
-        if (HitPoints != before || after < 0 || after > before)
-            throw new InvalidDataException("Prepared enemy damage no longer matches player HP.");
-        HitPoints = after; Changed?.Invoke();
+        HitPoints = Math.Clamp(after, 0, Stats.HitPoints); Changed?.Invoke();
     }
 
     internal void AwardCombatExperience(int experience)
     {
-        if (experience < 0 || HitPoints <= 0) throw new InvalidOperationException("Invalid combat reward commit.");
-        Experience = checked(Experience + experience); Changed?.Invoke();
+        if (experience == 0 || HitPoints <= 0) return;
+        GainExperience(experience); Changed?.Invoke();
     }
 
-    internal void FaceCombatTarget(int tile)
-    {
-        if (Moving || ClassicHexGrid.Distance(Tile, tile) != 1)
-            throw new InvalidOperationException("Basic punch facing requires an adjacent completed hex.");
-        Rotation = ClassicHexGrid.Rotation(Tile, tile);
-    }
+    internal void Face(int rotation) { if (!Moving) Rotation = rotation; }
 
     private void Plan(int destination)
     {
         _path.Clear(); _redirect = null;
         foreach (var tile in ClassicHexGrid.Path(Tile, destination, Walkable)) _path.Enqueue(tile);
+        while (_path.Count > Combat.StepsLeft) { var kept = _path.Take(Combat.StepsLeft).ToArray(); _path.Clear(); foreach (var tile in kept) _path.Enqueue(tile); }
         if (Moving) Rotation = ClassicHexGrid.Rotation(Tile, NextTile);
         Status = Moving ? $"Walking · {_path.Count} hexes" : "Click a floor hex to walk.";
     }
@@ -374,6 +430,7 @@ internal sealed class ClassicPlayerSession
         while (Moving && StepFraction >= 1)
         {
             Tile = _path.Dequeue(); CompletedSteps++; StepFraction -= 1;
+            if (!Combat.PayStep()) { _path.Clear(); _redirect = null; }
             if (Spatial.Step() || _level.Objects.TopLevelObjects.Any(row => row.Tile == Tile && row.Elevation == Elevation &&
                 (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)))
             { _path.Clear(); _redirect = null; break; }
@@ -393,10 +450,11 @@ internal sealed class ClassicPlayerSession
         if (Doors.Conversation is not null) throw new InvalidOperationException("Finish this conversation before saving.");
         if (Spatial.Elevator is not null) throw new InvalidOperationException("Finish elevator selection before saving.");
         if (Moving) throw new InvalidOperationException("Finish the current walk before saving.");
+        SettleConsequences();
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
             Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save(),
-            LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null);
+            Afield: _afield ? true : null, LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null, Progress: Progress, Sequences: Sequences.Save());
         var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (_sourceRecoveryBackup is { } recovered)
         {
@@ -408,7 +466,7 @@ internal sealed class ClassicPlayerSession
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
-    internal static ClassicPlayerSession Restore(IFalloutClassicOwnedSource source, string path, ClassicRetailRandomContract? initializationContract = null, Func<bool?>? combatActive = null, ClassicAttackModeCatalog? combatModes = null, ClassicCombatContracts? combatContracts = null)
+    internal static ClassicPlayerSession Restore(IFalloutClassicOwnedSource source, string path, ClassicRetailRandomContract? initializationContract = null, Func<bool?>? combatActive = null, ClassicCombatContracts? combatContracts = null)
     {
         var originalBytes = File.ReadAllBytes(path);
         var save = JsonSerializer.Deserialize<ClassicPlayerSave>(originalBytes) ?? throw new InvalidDataException("Classic player save is empty.");
@@ -434,21 +492,22 @@ internal sealed class ClassicPlayerSession
         if (save.Schema == SaveSchema && (save.Combat is null || save.CampaignEvents is null))
             throw new InvalidDataException("The current save requires its combat lifecycle and campaign event prefix.");
         var result = new ClassicPlayerSession(sourceCatalog, save.MapPath, save.Choice, save.Elevation, save.Tile, save.Rotation,
-            save.Doors, initialization, save.Animations, combatActive, combatModes, savedCombat: save.Combat,
-            savedCampaignEvents: save.CampaignEvents, randomContract: initializationContract, savedRandom: save.CampaignRandom, combatContracts: combatContracts, savedActors: save.ActorScripts);
+            save.Doors, initialization, save.Animations, combatActive, savedCombat: save.Combat,
+            savedCampaignEvents: save.CampaignEvents, randomContract: initializationContract, savedRandom: save.CampaignRandom, combatContracts: combatContracts, savedActors: save.ActorScripts, savedProgress: save.Progress);
         result.Spatial.Restore(save.Spatial ?? []);
+        result.Sequences.Restore(save.Sequences);
         // Earlier saves retained every map's event ledger instead of this list.
         var left = save.LeftMaps ?? save.CampaignEvents?.Events.Select(row => row.Map).Distinct().Where(map => map != save.MapPath).ToDictionary(map => map, _ => 0L) ?? [];
         if (left.Any(row => row.Value < 0 || !sourceCatalog.Maps.Contains(row.Key)) || save.WorldPosition is { } saved && (saved.Length != 2 || saved.Any(value => value < 0)))
             throw new InvalidDataException("Saved travel history names an unknown map or position.");
         foreach (var (map, tick) in left) result._leftMaps[map] = tick;
-        if (save.WorldPosition is { } world) result._worldPosition = (world[0], world[1]);
+        if (save.WorldPosition is { } world) { result._worldPosition = (world[0], world[1]); result._road = result._afield = save.Afield == true; }
         if (sourceChanged) result._sourceRecoveryBackup = originalBytes;
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema or DoorSaveSchema && save.Doors is null) throw new InvalidDataException("The current save requires its complete door state.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema && save.Doors?.ExternalOwners is null) throw new InvalidDataException("The current save requires exported-variable ownership.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema && save.Doors?.Clock is null) throw new InvalidDataException("The current save requires its script clock and pending events.");
         if (save.MapSha256 != result._mapSha256 || save.Elevation != result.Elevation || save.Tile is < 0 or >= ClassicHexGrid.Count ||
-            save.Rotation is < 0 or >= 6 || save.HitPoints is < 0 || save.HitPoints > result.Stats.HitPoints || save.CompletedSteps < 0 || save.Experience < 0 || save.Combat is not null && save.Combat.AwardedExperience != save.Experience || save.Combat?.PlayerHitPoints is >= 0 && save.Combat.PlayerHitPoints != save.HitPoints)
+            save.Rotation is < 0 or >= 6 || save.HitPoints is < 0 || save.HitPoints > result.Stats.HitPoints || save.CompletedSteps < 0 || save.Experience < 0)
             throw new InvalidDataException("Saved player state no longer matches the owned map or character.");
         result.Tile = save.Tile; result.Rotation = save.Rotation; result.HitPoints = save.HitPoints; result.CompletedSteps = save.CompletedSteps; result.Experience = save.Experience;
         if (initialization is not null)

@@ -78,6 +78,13 @@ internal sealed partial class ClassicInventoryScreen : Control
             Action("UnloadInventoryWeapon", "UNLOAD", new(299, 220, 67, 17), () =>
             { var rounds = _player.Inventory.Unload(RequireSelection().Id); _message = $"Unloaded {rounds} rounds."; });
             Action("OpenInventoryContainer", "OPEN", new(369, 220, 65, 17), () => OpenContainer(RequireSelection().Id));
+            Action("UseInventoryItem", "USE", new(299, 239, 135, 17), () =>
+            {
+                var item = RequireSelection();
+                _player.Inventory.Use(item.Id); _message = "Used " + item.Definition.Name + ".";
+                // Whatever the item says or shows takes over from here.
+                if (_player.Doors.Conversation is not null || _player.PendingTravel is not null) QueueFree();
+            });
         }
         else Action("TakeAllInventoryItems", "TAKE ALL", new(261, 282, 117, 23), () =>
         {

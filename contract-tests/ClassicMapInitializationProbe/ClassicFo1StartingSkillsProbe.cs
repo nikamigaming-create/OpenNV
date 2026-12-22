@@ -48,7 +48,7 @@ internal static class ClassicFo1StartingSkillsProbe
         foreach (var (handle, skill, expected, failure) in new (int, int, int, string?)[]
         {
             (0, 9, 0, null), (98, 9, 0, null), (99, 9, 45, null), (99, 18, -5, null),
-            (99, -1, -5, null), (99, 8, 0, "missing-effective-skill-owner"), (97, 9, 0, "missing-world-object"),
+            (99, -1, -5, null), (99, 8, 0, "missing-effective-skill-owner"), (97, 9, 0, null),
         })
         {
             ClassicIntInstruction[] code = [new(0, 0xc001, handle), new(6, 0xc001, skill), new(12, 0x80aa, null), new(14, 0x801c, null)];

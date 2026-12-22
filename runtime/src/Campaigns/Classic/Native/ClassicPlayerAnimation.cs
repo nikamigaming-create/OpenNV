@@ -15,6 +15,7 @@ internal sealed class ClassicPlayerAnimation
     internal string WalkPath { get; }
     internal string CurrentPath => _action?.Path ?? (_moving ? WalkPath : IdlePath);
     internal bool Acting => _action is not null;
+    internal ClassicActionPose? Action => _action;
     internal int FrameIndex { get; private set; }
     internal int Rotation { get; private set; }
     private long _walkCycles;

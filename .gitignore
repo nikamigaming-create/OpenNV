@@ -34,3 +34,4 @@
 !.dev.vars.example
 .env*
 !.env.example
+*.blend1

@@ -107,9 +107,11 @@ internal static class ClassicModuleInitializerProbe
             throw new Exception("Cold export lost its owning module.");
         }
         catch (InvalidOperationException) { }
+        // A shared name nobody has claimed yet belongs to the first module that declares it.
+        if (Run(program, context with { ExternalVariables = result.ExternalVariables, ExternalOwners = new Dictionary<string, string>() }).ExternalOwners["Shared"] != program.Identity)
+            throw new InvalidOperationException("An unclaimed export found no owner.");
         foreach (var (code, game, budget) in new[]
         {
-            (program, context with { ExternalVariables = result.ExternalVariables, ExternalOwners = new Dictionary<string, string>() }, 100),
             (program with { Identity = "other-module" }, context with { ExternalVariables = result.ExternalVariables, ExternalOwners = result.ExternalOwners }, 100),
             (program, context, 5),
             (program, context, result.ExecutedInstructions - 1)
@@ -122,8 +124,9 @@ internal static class ClassicModuleInitializerProbe
         var referenceGlobal = (byte[])bytes.Clone();
         var firstGlobal = program.ModuleInitializer!.Instructions[1];
         BinaryPrimitives.WriteUInt16BigEndian(referenceGlobal.AsSpan(firstGlobal.Offset), 0x9001);
-        try { _ = Run(ClassicNativeIntReader.Read(referenceGlobal, program.Identity), context); throw new Exception("Reference global lost its source type."); }
-        catch (InvalidOperationException error) when (error.Message.Contains("module-reference-value-owner", StringComparison.Ordinal)) { }
+        // A global can hold text; the module starts exactly as it does with a number there.
+        if (Run(ClassicNativeIntReader.Read(referenceGlobal, program.Identity), context).State.ProgramVariables.Count != result.State.ProgramVariables.Count)
+            throw new Exception("A global holding text changed its module's startup.");
         var fault = program.ModuleInitializer!.Instructions.Single(row => row.Opcode == 0x8003);
         BinaryPrimitives.WriteUInt16BigEndian(broken.AsSpan(fault.Offset), 0xffff);
         var unsupported = ClassicNativeIntReader.Read(broken, program.Identity);

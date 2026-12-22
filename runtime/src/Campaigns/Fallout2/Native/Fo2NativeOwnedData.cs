@@ -169,6 +169,7 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
 
     public string ProfileId { get; }
     internal string? InstallRoot { get; private init; }
+    public string? InstallFolder => InstallRoot;
     internal IReadOnlyList<Fo2Dat2Archive> Archives => _precedence;
 
     internal static Fo2NativeOwnedSource Load(string profilePath)

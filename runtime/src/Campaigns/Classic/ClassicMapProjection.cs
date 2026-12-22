@@ -29,8 +29,7 @@ internal static class ClassicMapProjection
     internal static (double X, double Y) FloorScreen(int index)
     {
         // MAP square columns and object hex columns have the same order.
-        // The negative screen-space X basis below already projects that
-        // order; reversing the index here mirrors the floor under the map.
+        // Both run from right to left in the original view.
         var x = index % 100; var y = index / 100;
         return (4752 + 32 * y - 48 * x, 24 * y + 12 * x);
     }
@@ -38,7 +37,7 @@ internal static class ClassicMapProjection
     internal static (double X, double Z) World(double screenX, double screenY)
     {
         var u = screenX - 4816; var v = screenY - 11;
-        return ((4 * v - 3 * u) / (64 * Math.Sqrt(3)), (u + 4 * v) / 64);
+        return ((3 * u - 4 * v) / (64 * Math.Sqrt(3)), (u + 4 * v) / 64);
     }
 
     internal static (double X, double Z) FloorCenter(int index)

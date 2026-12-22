@@ -24,6 +24,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
 {
     private readonly List<string> _unresolved = [];
     private readonly Dictionary<string, int> _spriteGaps = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Walls made solid from their own picture, because no finished model is bound to them.</summary>
+    private readonly Dictionary<string, int> _drawnWalls = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Objects made solid from their own picture for the same reason.</summary>
+    private readonly Dictionary<string, int> _drawnProps = new(StringComparer.OrdinalIgnoreCase);
+    internal int DrawnObjects => _drawnWalls.Values.Sum() + _drawnProps.Values.Sum();
     private ClassicOwnedWorldAssets? _assets;
     private bool _ownsAssets;
     internal MeshInstance3D? Contours { get; private set; }
@@ -63,6 +68,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
     // No pick, collision, contact map, shadow or reflection may consume
     // distant scenery or the clip-space outline as physical geometry.
     internal const uint PresentationLayer = 32, ModelView = ModelLayer | PresentationLayer;
+    /// <summary>What stands in the world, without the screen effects drawn over it.</summary>
+    internal uint ObjectMask => SharedLayer | (ShowModels ? ModelLayer : SpriteLayer);
     internal uint BoardMask => SharedLayer | (ShowModels ? ModelView : SpriteLayer);
     internal uint EyeMask => BoardMask | (ShowModels ? CaveCeilingLayer : 0u);
     private readonly List<(int Serial, Vector3 Position, string Art)> _actors = [];
@@ -154,9 +161,21 @@ internal sealed partial class ClassicWorldPreview : Node3D
         if (sprite is ClassicScenerySprite scenery)
         {
             scenery.Configure(art, path, placed);
+            if (model is ClassicDrawnProp solid)
+            {
+                scenery.BindSolid(solid);
+                RegisterPair(sprite, model);
+                return sprite;
+            }
             if (model is ClassicInteriorAssembly { HasMotion: true } mechanism)
             {
                 scenery.BindAssembly(mechanism);
+                RegisterPair(sprite, model);
+                return sprite;
+            }
+            if (model.HasMeta("matched_prop") && !model.HasMeta("source_animated_overlay"))
+            {
+                scenery.BindMoving(model);
                 RegisterPair(sprite, model);
                 return sprite;
             }
@@ -188,16 +207,33 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private bool PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor)
     {
         if (_assets is null) return false;
-        Node3D? model = _assets.Creature(path, art, placed, Policy);
-        if (model is null && ((placed.Fid >> 16) & 0xff) == 0)
-            model = _assets.Humanoid(path, placed: placed);
-        if (model is null) return false;
+        _drawnActors ??= new(art, Policy);
+        Node3D? model = null;
+        try
+        {
+            model = _assets.Creature(path, art, placed, Policy);
+            if (model is null)
+                model = _assets.Humanoid(path, placed: placed);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+        {
+            // A pose without a model is shaped from its own pictures. Anything else stays listed.
+            if (error is not NotSupportedException) _unresolved.Add($"serial={placed.Serial} 3D body unavailable; shaped from original art: {error.Message}");
+        }
+        if (model is null)
+        {
+            model = DrawnActor();
+            _drawnPeople[path] = _drawnPeople.GetValueOrDefault(path) + 1;
+        }
         model.Name = $"SourceCreature_{placed.Serial}";
         model.Position = Relief.Foot(anchor);
         try
         {
             if (model is ClassicPlayerBody body && body.HasMeta("station_model"))
-                _interior!.BindStation(body, body.GetMeta("station_model").AsString());
+            {
+                var station = body.GetMeta("station_model").AsString();
+                if (_assets.OwnStation(station) is { } seat) body.AttachStation(seat); else _interior!.BindStation(body, station);
+            }
             ClassicGroundContact.Follow(model);
             AddChild(model);
             PairOriginal(model, art, placed, path, frame, anchor);
@@ -226,6 +262,104 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
     }
 
+    private readonly Dictionary<int, (Node3D[] Nodes, Fallout1NativeMapObject Object)> _created = [];
+    private ClassicMapLevel? _drawnLevel;
+
+    /// <summary>Draws the scenery and walls that scripts put on this floor or revealed, and clears what they took away again.</summary>
+    internal void PresentCreated(ClassicPlayerSession player, ClassicArtCache art)
+    {
+        if (ReferenceEquals(_drawnLevel, player.Level)) return;
+        _drawnLevel = player.Level;
+        var original = player.Catalog.Load(player.MapPath).Objects.TopLevelObjects.Where(row => (row.Flags & 1) == 0 && row.Elevation == player.Elevation)
+            .Select(row => row.Serial).ToHashSet();
+        var here = player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType is 2 or 3 or 4 && row.Elevation == player.Elevation && row.Tile >= 0 &&
+            (row.Flags & 1) == 0 && !original.Contains(row.Serial)).ToDictionary(row => row.Serial);
+        foreach (var (serial, drawn) in _created.ToArray())
+        {
+            if (here.TryGetValue(serial, out var now) && (now.Tile, now.Fid, now.Frame, now.Rotation) == (drawn.Object.Tile, drawn.Object.Fid, drawn.Object.Frame, drawn.Object.Rotation)) continue;
+            foreach (var node in drawn.Nodes.Where(IsInstanceValid)) { RemovePair(node); RemoveChild(node); node.QueueFree(); }
+            _created.Remove(serial);
+        }
+        foreach (var placed in here.Values.Where(row => !_created.ContainsKey(row.Serial) && !ClassicDoorWorld.IsDoor(row)))
+        {
+            try { _created.Add(placed.Serial, (PresentScenery(player, art, placed), placed)); }
+            catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
+            { ReportPresentationFailure($"serial={placed.Serial} fid={placed.Fid:x8}: {error.Message}"); }
+        }
+    }
+
+    private readonly SortedDictionary<string, int> _drawnPeople = new(StringComparer.OrdinalIgnoreCase);
+    private ClassicDrawnActors? _drawnActors;
+    internal ClassicDrawnActor DrawnActor()
+    {
+        var actor = new ClassicDrawnActor { Name = "DrawnActor" };
+        actor.Configure(_drawnActors ?? throw new InvalidOperationException("The world has no original art."));
+        return actor;
+    }
+
+    /// <summary>Whether this map belongs to Fallout 2, where some pictures of the first game stand for something else.</summary>
+    internal bool SecondGame { get; private set; }
+    private ClassicDrawnProps? _drawnShapes;
+    private ClassicDrawnProp DrawnProp(ClassicArtCache art, string path, Fallout1NativeMapObject placed, Vector3 anchor)
+    {
+        var solid = new ClassicDrawnProp { Name = $"SourceObject_{placed.Serial}", Position = Relief.Foot(anchor) };
+        solid.Configure(_drawnShapes ??= new(art, Policy, _assets, SecondGame), path, placed.Rotation, placed.Frame, placed.Flags);
+        _drawnProps[path] = _drawnProps.GetValueOrDefault(path) + 1;
+        AddChild(solid);
+        return solid;
+    }
+
+    private Node3D[] PresentScenery(ClassicPlayerSession player, ClassicArtCache art, Fallout1NativeMapObject placed)
+    {
+        var path = Fallout1NativePrototypeReader.ResolveArt(player.Catalog, placed.Fid);
+        var decoded = art.Frame(path, placed.Rotation, placed.Frame);
+        if (!decoded.Frame.PaletteIndexes.Any(index => index != 0)) return [];
+        var shift = ClassicMapProjection.World(4816 + placed.PixelX, 11 + placed.PixelY);
+        var anchor = Fo1HexMath.Center(placed.Tile) + new Vector3((float)shift.X, 0, (float)shift.Z);
+        if (ClassicOwnedWorldAssets.NeverShown(path) || art.Placeholder(path)) return [];
+        Node3D? prop = null; var turn = art.Turn(path, placed.Rotation);
+        if (placed.Prototype.ObjectType == 2)
+            try
+            {
+                prop = _authored?.Prop(path, art, decoded.Frame, Policy.PixelsPerMeter, _assets, turn, null, placed.Frame)
+                    ?? _assets?.Prop(path, decoded.Frame, Policy.PixelsPerMeter, turn, placed.Pid, player.Choice.Campaign);
+            }
+            catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
+            { _unresolved.Add($"serial={placed.Serial} 3D prop unavailable; original FRM retained: {error.Message}"); }
+        if (prop is not null)
+        {
+            prop.Name = $"SourceObject_{placed.Serial}";
+            prop.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
+            prop.Position = Relief.Place(prop, anchor + ClassicSceneryPlacement.ArtOffset(prop, decoded.Frame, Policy.PixelsPerMeter));
+            AddChild(prop);
+            return [prop, PairOriginal(prop, art, placed, path, placed.Frame, anchor)];
+        }
+        if (_assets is not null)
+        {
+            var solid = DrawnProp(art, path, placed, anchor);
+            return [solid, PairOriginal(solid, art, placed, path, placed.Frame, anchor)];
+        }
+        var sprite = new ClassicScenerySprite
+        {
+            Name = $"SourceObject_{placed.Serial}",
+            Texture = decoded.Texture,
+            PixelSize = 1f / Policy.PixelsPerMeter,
+            Position = Relief.Foot(anchor) + Vector3.Up * 0.02f,
+            Offset = new(decoded.Frame.DirectionX + decoded.Frame.FrameX, decoded.Frame.Height / 2f - decoded.Frame.DirectionY - decoded.Frame.FrameY),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Shaded = false,
+            Layers = SharedLayer,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            AlphaCut = SpriteBase3D.AlphaCutMode.OpaquePrepass,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+        };
+        sprite.SetMeta("source_serial", placed.Serial); sprite.SetMeta("source_tile", placed.Tile); sprite.SetMeta("source_art", path);
+        sprite.SetMeta("presentation", "source-sprite-reference; 3D-replacement-missing");
+        _spriteGaps[path] = _spriteGaps.GetValueOrDefault(path) + 1;
+        AddChild(sprite); sprite.Configure(art, path, placed); sprite.BindOwner(player.Animations);
+        return [sprite];
+    }
+
     internal void ReportPresentationFailure(string failure)
     {
         if (_unresolved.Contains(failure)) return;
@@ -239,9 +373,82 @@ internal sealed partial class ClassicWorldPreview : Node3D
         GD.Print("OPENNV_CLASSIC_PRESENTATION_UNBOUND " + failure);
     }
 
+    /// <summary>Whether a map lies under the ground, by the walls and floors most of it is made of.</summary>
+    internal static bool Enclosed(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets, string path)
+    {
+        var level = catalog.Load(path); var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
+        var floors = level.Map.Elevations[level.Map.EnteringElevation].Select(value => (int)(value & 0xfff)).Where(id => id != 1 && id < names.Count).ToArray();
+        if (floors.Count(id => assets.GroundBinding(names[id])?.Enclosed == true) > floors.Length / 2) return true;
+        int walls = 0, cave = 0;
+        foreach (var row in level.Objects.TopLevelObjects.Where(row => row.Elevation == level.Map.EnteringElevation && row.Prototype.ObjectType == 3 && row.Tile >= 0 && (row.Flags & 1) == 0))
+            try
+            {
+                var picture = Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid);
+                if (!art.Frame(picture, row.Rotation, row.Frame).Frame.PaletteIndexes.Any(index => index != 0)) continue;
+                walls++; if (assets.IsCaveWall(picture)) cave++;
+            }
+            catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException) { }
+        return cave > walls / 2;
+    }
+
+    private WorldEnvironment? _air;
+    private DirectionalLight3D? _sun;
+    private Vector3 _soil;
+    /// <summary>The map lies under the open sky, with the land going on around it.</summary>
+    internal bool Outdoors { get; private set; }
+
+    /// <summary>Puts the real country around the map in place of a painted one.</summary>
+    internal ClassicGorge? Gorge { get; private set; }
+    internal void JoinCountry(ClassicCountry country, ClassicCountryPlace? place, Vector2 at)
+    {
+        country.Visible = Outdoors; country.ProcessMode = Outdoors ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        if (!Outdoors) return;
+        foreach (var name in new[] { "DistantRelief", "GroundBeyond" }) if (GetNodeOrNull<Node>(name) is { } painted) { RemoveChild(painted); painted.QueueFree(); }
+        country.Lay(place, at, _soil, Gorge);
+        if (_air?.Environment is { } air) ClassicCountrySky.Haze(air);
+        Camera.Far = 9000;
+    }
+
+    /// <summary>The map is gone from sight: under the ground, or too far behind. Its player and view go on in the open.</summary>
+    internal void GoOutside(Node3D player)
+    {
+        foreach (var child in GetChildren().OfType<Node3D>()) if (child != player && child != Camera && child != _sun) child.Visible = false;
+        if (_air is not null) _air.Environment = ClassicCountrySky.Air();
+        if (_sun is not null)
+        {
+            using var light = ClassicCountrySky.Sun(); _sun.Transform = light.Transform; _sun.LightColor = light.LightColor; _sun.LightEnergy = light.LightEnergy; _sun.ShadowBias = light.ShadowBias; _sun.ShadowNormalBias = light.ShadowNormalBias; _sun.Visible = true; light.Free();
+        }
+        _roomLighting = null; Camera.Far = 9000; _gone = true;
+    }
+    private bool _gone, _quietGrid;
+    internal bool Gone => _gone;
+    internal void QuietGrid(bool quiet) { _quietGrid = quiet; }
+
+    /// <summary>The map stays standing as scenery while its player is out in the country.</summary>
+    internal void Rest(bool resting)
+    {
+        foreach (var layer in GetChildren().OfType<CanvasLayer>()) layer.Visible = !resting;
+        if (_air is not null) { if (resting && _air.GetParent() == this) RemoveChild(_air); else if (!resting && _air.GetParent() is null) AddChild(_air); }
+        if (_sun is not null) _sun.Visible = !resting;
+        Camera.ProcessMode = resting ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit; Camera.SetProcessUnhandledInput(!resting);
+        if (!resting) Camera.MakeCurrent();
+    }
+
     internal static ClassicWorldPreview Build(Node parent, IFalloutClassicOwnedSource source,
         string mapPath = "maps/v13ent.map", int? selectedElevation = null, string? appearanceRoot = null,
         ClassicOwnedWorldAssets? sharedAssets = null, ClassicAuthoredScenery? sharedAuthored = null)
+    {
+        var made = new ClassicWorldPreview?[1];
+        try { foreach (var _ in Stages(made, false, parent, source, mapPath, selectedElevation, appearanceRoot, sharedAssets, sharedAuthored)) { } return made[0]!; }
+        catch { if (made[0] is { } half) { parent.RemoveChild(half); half.Free(); } throw; }
+    }
+
+    /// <summary>Builds a map a little at a time, out of sight and beside the one that is on screen. It is whole when the last stage is over.</summary>
+    internal static IEnumerable<bool> BuildAside(ClassicWorldPreview?[] made, Node parent, IFalloutClassicOwnedSource source, string mapPath, int elevation,
+        ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored) => Stages(made, true, parent, source, mapPath, elevation, null, sharedAssets, sharedAuthored);
+
+    private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, bool aside, Node parent, IFalloutClassicOwnedSource source,
+        string mapPath, int? selectedElevation, string? appearanceRoot, ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored)
     {
         var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(
             Godot.FileAccess.GetFileAsString("res://config/classic-blockout-v1.json"))
@@ -252,6 +459,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         var level = source is ClassicMapCatalog catalog ? catalog.Load(mapPath) : null;
         var resource = level is null ? source.Read(mapPath, out _) : null;
         var map = level?.Map ?? Fallout1NativeMapReader.Read(resource!);
+        var mounted = new List<(Node3D Part, Fallout1NativeFrmFrame Frame, bool Held)>();
         var graph = level?.Objects ?? Fallout1NativeObjectGraphReader.Read(resource!, map, source);
         var elevation = selectedElevation ?? map.EnteringElevation;
         if (!map.Elevations.TryGetValue(elevation, out var tiles))
@@ -263,9 +471,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
             SourceSha256 = level?.Sha256 ?? ClassicPremadeReader.Hash(resource!),
             Policy = policy,
             Navigation = new(map, graph, elevation)
-        };
-        parent.AddChild(result);
-        try
+        }; result.SecondGame = source.ProfileId.Contains("fallout-2", StringComparison.OrdinalIgnoreCase) || source.ProfileId.Contains("fallout2", StringComparison.OrdinalIgnoreCase);
+        result.Visible = !aside; parent.AddChild(result); made[0] = result; yield return true;
         {
             var art = new ClassicArtCache(path => source.Read(path, out _));
             result._ownsAuthored = sharedAuthored is null;
@@ -286,6 +493,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var material = ClassicWallCutaway.From(sourceMaterial, policy.WallCutawayRadius, sourceUv);
                 result._wallMaterials.Add(material); return material;
             }
+            var drawn = new ClassicDrawnWall(policy, WallMaterial, assets is null ? null : new ClassicFinishes(assets, assets.Recipe.WallFinishes));
             var vaultMaterial = assets is null ? null : WallMaterial(assets.Material(assets.Recipe.VaultWall));
             var wallFaces = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
             var vaultShells = new List<Aabb>();
@@ -319,6 +527,14 @@ internal sealed partial class ClassicWorldPreview : Node3D
             // Determine enclosure before choosing the sky, light and eye ceiling.
             var caveGround = assets is not null && (visibleWalls.Count(CaveWall) > visibleWalls.Length / 2 ||
                 floorIds.Count(id => floorProfiles.GetValueOrDefault(id)?.Enclosed == true) > floorIds.Count(id => id != 1) / 2);
+            // One flat colour marks where a map ends; it is not a floor anybody laid.
+            bool Plain(int id) => id != 1 && id < tileNames.Count && art.Frame($"art/tiles/{tileNames[id]}").Frame.PaletteIndexes.Where(index => index != 0)
+                .GroupBy(index => index).Select(row => row.Count()).Order().Reverse().ToArray() is { Length: > 0 } shades && shades.Take(3).Sum() > shades.Sum() * .78;
+            var gorge = assets is null ? null : result.Gorge = ClassicGorge.Find(assets.Recipe.Gorge, floorIds, tileNames, art, result.Navigation); result.Relief.Gorge = gorge;
+            // Open country goes on where the drawn floor stops. The added ground is scenery: nobody can walk on it.
+            var drawnFloor = floorIds.Select(id => id != 1).ToArray();
+            var openCountry = assets is not null && !caveGround && ClassicGroundRelief.Extend(floorIds, floorProfiles, Plain);
+            if (assets is not null && !openCountry) ClassicGroundRelief.Fill(floorIds, result.Navigation);
             var stone = assets is null ? null : assets.Material(caveGround || assets.Recipe.OutdoorStone is null
                 ? assets.Recipe.CaveWall : assets.Recipe.OutdoorStone);
             var surfaceDetail = new ClassicSurfaceDetail();
@@ -368,7 +584,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     bed.Roughness = .33f;
                     layered = bed;
                 }
-                if (layered is ShaderMaterial dressed) dressedFloors.Add(dressed);
+                if (layered is ShaderMaterial dressed)
+                {
+                    dressedFloors.Add(dressed);
+                    if (gorge is not null) { dressed.SetShaderParameter("gorge", gorge.Mask); dressed.SetShaderParameter("gorge_origin", ClassicGorge.Origin); dressed.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
+                }
                 if (overhead is { Corbelled: true, CeilingHeight: > 0 } vaulted && assets is not null)
                 {
                     foreach (var index in indices) corbels.Add(index, vaulted.CeilingHeight);
@@ -396,7 +616,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     });
                 }
                 if (floorProfiles[substrate[indices[0]]] is { GravelDensity: > 0 } ground)
-                    surfaceDetail.AddSoil(indices, ground.GravelDensity);
+                    surfaceDetail.AddSoil([.. indices.Where(index => drawnFloor[index])], ground.GravelDensity);
                 var instances = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -426,12 +646,22 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     }
                 }
                 var floor = new MultiMeshInstance3D { Name = group.Key.Lowered ? $"Recess_{group.Key.Id}" : $"Floor_{group.Key.Id}", Multimesh = instances };
-                floor.SetMeta("source_art", floorPath); result.AddChild(floor);
+                floor.SetMeta("source_art", floorPath); floor.SetMeta("source_squares", indices); result.AddChild(floor);
+                if (openCountry && groundPalette is not null) ClassicHorizon.Surround(result, instances.Mesh, indices);
             }
 
+            // Things the original cut into slices are whole here: the first slice brings the model and the others stay away.
+            var wholes = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 2 or 3).Select(row =>
+            {
+                try { return Path.GetFileNameWithoutExtension(Fallout1NativePrototypeReader.ResolveArt(source, row.Fid).Replace('\\', '/')).ToLowerInvariant(); }
+                catch (Exception error) when (error is IOException or InvalidDataException) { return ""; }
+            }).ToHashSet();
             foreach (var placed in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0))
             {
+                yield return true;
                 if (placed.Prototype.ObjectType == 5 || (placed.Flags & 1) != 0) continue;
+                // The painted rocks and railings of the chasm are there for real.
+                if (gorge is not null && placed.Prototype.ObjectType is 2 or 3 && gorge.Covers(Fo1HexMath.Center(placed.Tile))) { continue; }
                 try
                 {
                     var path = placed.Prototype.ObjectType == 1
@@ -441,6 +671,14 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     ClassicSourceLighting.Add(result, placed, path.Item1, policy);
                     if (!decoded.Frame.PaletteIndexes.Any(index => index != 0)) continue;
                     var sourceOffset = ClassicMapProjection.World(4816 + placed.PixelX, 11 + placed.PixelY);
+                    if (placed.Prototype.ObjectType is 0 or 2 && (ClassicOwnedWorldAssets.NeverShown(path.Item1) || art.Placeholder(path.Item1))) { result.PresentedObjects++; continue; }
+                    if (result._assets is not null && placed.Prototype.ObjectType is 2 or 3 && ClassicOwnedWorldAssets.PartOf(path.Item1) is { } whole && wholes.Contains(whole))
+                    {
+                        // The classic picture still shows its own slice.
+                        var slice = new Node3D { Name = $"SourceSlice_{placed.Serial}" }; result.AddChild(slice);
+                        result.PairOriginal(slice, art, placed, path.Item1, path.Item2, Fo1HexMath.Center(placed.Tile) + new Vector3((float)sourceOffset.X, 0, (float)sourceOffset.Z));
+                        result.PresentedObjects++; continue;
+                    }
                     var anchor = Fo1HexMath.Center(placed.Tile) + new Vector3((float)sourceOffset.X, 0, (float)sourceOffset.Z);
                     if (placed.Prototype.ObjectType == 1) result._actors.Add((placed.Serial, anchor, path.Item1));
                     if (placed.Prototype.ObjectType == 0) result._items.Add((placed.Serial, anchor));
@@ -462,6 +700,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         if (placed.Prototype.ObjectType is 2 or 3 && placed.ScriptId == uint.MaxValue && !ClassicDoorWorld.IsDoor(placed))
                             part.SetMeta("static_ground_contact", true);
                         result.AddChild(part);
+                        if (fitted.Back is null && fitted.Follows is null && !ClassicDoorWorld.IsDoor(placed) && placed.Prototype is { ObjectType: 2 } or { ObjectType: 0, Subtype: 1 } && part.GetChildCount() > 0)
+                            ClassicSceneryPlacement.Match(part, part.GetChild<Node3D>(0), decoded.Frame, policy.PixelsPerMeter);
+                        if (!fitted.OnTable && !fitted.Water && !ClassicDoorWorld.IsDoor(placed) && placed.Prototype.ObjectType is 0 or 2 && part.GetChildCount() > 0) mounted.Add((part, decoded.Frame, fitted.Back is not null || fitted.Follows is not null));
                         result.PairOriginal(part, art, placed, path.Item1, path.Item2, anchor);
                         result.PresentedObjects++;
                         continue;
@@ -473,20 +714,20 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     }
                     else
                     {
-                        Node3D? prop = null;
+                        Node3D? prop = null; var turn = art.Turn(path.Item1, placed.Rotation);
                         var vaultDoor = placed.Prototype.ObjectType == 2 && placed.Prototype.Subtype == 0 &&
                             Path.GetFileName(path.Item1).StartsWith('v');
                         var vaultFrame = placed.Prototype.ObjectType is 2 or 3 && assets is not null && assets.IsVaultFrame(path.Item1);
                         if (assets is not null && (placed.Prototype.ObjectType == 3 && assets.IsVaultWall(path.Item1) || vaultDoor || vaultFrame))
                         {
-                            var mounted = result._authored.Prop(path.Item1, art, decoded.Frame, policy.PixelsPerMeter,
+                            var authoredWall = result._authored.Prop(path.Item1, art, decoded.Frame, policy.PixelsPerMeter,
                                 assets, placed.Rotation, stone, path.Item2);
-                            if (mounted is not null)
+                            if (authoredWall is not null)
                             {
-                                mounted.Position = anchor;
-                                mounted.Name = $"SourceWall_{placed.Serial}";
-                                result.AddChild(mounted);
-                                result.PairOriginal(mounted, art, placed, path.Item1, path.Item2, anchor);
+                                authoredWall.Position = anchor;
+                                authoredWall.Name = $"SourceWall_{placed.Serial}";
+                                result.AddChild(authoredWall);
+                                result.PairOriginal(authoredWall, art, placed, path.Item1, path.Item2, anchor);
                                 result.PresentedObjects++;
                                 continue;
                             }
@@ -511,8 +752,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         try
                         {
                             if (placed.Prototype.ObjectType is 0 or 2)
-                                prop = result._authored.Prop(path.Item1, art, decoded.Frame, policy.PixelsPerMeter, assets, placed.Rotation, stone, path.Item2)
-                                    ?? assets?.Prop(path.Item1, decoded.Frame, policy.PixelsPerMeter, placed.Rotation, placed.Pid, (source as ClassicMapCatalog)?.Campaign);
+                                prop = result._authored.Prop(path.Item1, art, decoded.Frame, policy.PixelsPerMeter, assets, turn, stone, path.Item2)
+                                    ?? assets?.Prop(path.Item1, decoded.Frame, policy.PixelsPerMeter, turn, placed.Pid, (source as ClassicMapCatalog)?.Campaign);
                         }
                         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                         {
@@ -523,12 +764,28 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         if (prop is not null)
                         {
                             prop.Name = $"SourceObject_{placed.Serial}";
-                            prop.Rotation = new(0, -placed.Rotation * Mathf.Pi / 3, 0);
+                            prop.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
                             prop.Position = result.Relief.Place(prop,
                                 anchor + ClassicSceneryPlacement.ArtOffset(prop, decoded.Frame, policy.PixelsPerMeter));
                             prop.SetMeta("source_serial", placed.Serial); prop.SetMeta("source_tile", placed.Tile);
                             prop.SetMeta("source_fid", placed.Fid.ToString("x8")); prop.SetMeta("source_script", placed.ScriptId.ToString("x8"));
                             result.AddChild(prop); result.PairOriginal(prop, art, placed, path.Item1, path.Item2, anchor);
+                            result.PresentedObjects++; continue;
+                        }
+                        if (assets is not null && placed.Prototype.ObjectType == 3 &&
+                            drawn.Add($"{path.Item1}:{placed.Rotation}:{path.Item2}", decoded.Frame, decoded.Texture, anchor, solid =>
+                            {
+                                solid.Name = $"SourceWall_{placed.Serial}";
+                                result.AddChild(solid);
+                                result.PairOriginal(solid, art, placed, path.Item1, path.Item2, anchor);
+                            }))
+                        {
+                            result._drawnWalls[path.Item1] = result._drawnWalls.GetValueOrDefault(path.Item1) + 1;
+                            result.PresentedObjects++; continue;
+                        }
+                        if (assets is not null && placed.Prototype.ObjectType is 0 or 2)
+                        {
+                            result.PairOriginal(result.DrawnProp(art, path.Item1, placed with { Frame = path.Item2 }, anchor), art, placed, path.Item1, path.Item2, anchor);
                             result.PresentedObjects++; continue;
                         }
                         Sprite3D sprite = placed.Prototype.ObjectType == 1 ? new ClassicSourceActorSprite() : new ClassicScenerySprite();
@@ -558,6 +815,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     result._unresolved.Add($"serial={placed.Serial} fid={placed.Fid:x8}: {error.Message}");
                 }
             }
+            drawn.Build();
             var roofHeight = result._interior?.Cover(result, corbels, surfaceDetail, drops?.Keys) ?? 0;
             result.WallHexes = levelWalls.Select(row => row.Tile).Where(tile => tile >= 0).Distinct().Count();
             MeshInstance3D? cavernRoof = null;
@@ -588,9 +846,23 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 if (joins is VisualInstance3D visual) visual.Layers = ModelLayer;
             }
             result._interior?.Join(result, levelWalls.Where(row => (row.Flags & 0x11) == 0).Select(row => row.Tile).ToHashSet());
+            IReadOnlyList<ClassicWallClosure.Leg> standing = [];
+            if (assets is not null)
+            {
+                var kinds = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType == 3 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
+                var upright = result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && node.HasMeta("source_serial") && node.HasMeta("source_tile") && kinds.Contains(node.GetMeta("source_serial").AsInt32()))
+                    .Select(node => (node, node.GetMeta("source_tile").AsInt32())).ToArray();
+                standing = ClassicWallClosure.Close(result, upright, ModelLayer);
+            }
             ClassicSourceLighting.BindFixtures(result);
             result._interior?.MountEquipment(result, tile => floorProfiles.GetValueOrDefault(floorIds[Fo1HexMath.FloorIndex(tile)]),
-                result._unresolved.Add);
+                result._unresolved.Add, standing);
+            foreach (var (part, frame, held) in mounted) { yield return true; ClassicSceneryPlacement.Align(part, part.GetChild<Node3D>(0), frame, policy.PixelsPerMeter, held); }
+            if (standing.Count > 0)
+            {
+                var loose = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType is 0 or 2 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
+                ClassicPropClearance.Clear(result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_serial") && loose.Contains(node.GetMeta("source_serial").AsInt32())), standing);
+            }
             ClassicSourceLighting.BindEmission(result);
             ClassicGroundContact.Bake(result, dressedFloors, caveWalls.Keys);
             result.SetMeta("interior_wall_models", result._interior?.Walls ?? 0);
@@ -636,7 +908,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 VolumetricFogAnisotropy = 0.45f,
             };
 
-            result.AddChild(new WorldEnvironment { Environment = environment });
+            result._air = new WorldEnvironment { Environment = environment }; if (!aside) result.AddChild(result._air);
             // A room-sized reflection supplements direct light. Include the
             // physical ceiling even in overhead view. Exclude actors, swinging
             // doors and billboards so a frozen pose cannot appear in a floor.
@@ -662,7 +934,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             }
             var sun = new DirectionalLight3D
             {
-                RotationDegrees = caveGround ? new(-32, 56, 0) : new(-36, 62, 0),
+                RotationDegrees = caveGround ? new(-32, -56, 0) : new(-36, -62, 0),
                 LightColor = new Color(caveGround ? "c9daf3" : "ffe0b2"),
                 LightEnergy = masonry ? .29f : caveGround ? .71f : 1.52f,
                 ShadowEnabled = true,
@@ -673,9 +945,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 LightAngularDistance = 0f,
                 ShadowBlur = 1.45f
             };
-            result.AddChild(sun);
+            result.AddChild(sun); result._sun = sun;
+            result.Outdoors = assets is not null && !caveGround && stone is not null && groundPalette is not null;
+            if (result.Outdoors) result._soil = ClassicHorizon.Soil(groundPalette!);
+            gorge?.Build(result, assets!, assets!.Recipe.Gorge!, result._soil == default ? new(.12f, .09f, .06f) : result._soil);
             if (groundPalette is not null && !caveGround && stone is not null && DisplayServer.GetName() != "headless")
-                ClassicHorizon.AddTo(result, environment, sun, stone);
+                ClassicHorizon.AddTo(result, environment, sun, stone, groundPalette);
             // Broad, low grazing light represents diffuse bounce on the
             // sheltered side. No additional source object or gameplay light.
             if (caveGround)
@@ -683,7 +958,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var bounce = new DirectionalLight3D
                 {
                     Name = "EnclosureBounce",
-                    RotationDegrees = new(-18, -128, 0),
+                    RotationDegrees = new(-18, 128, 0),
                     LightColor = new Color("ffd2a0"),
                     LightEnergy = masonry ? .16f : .29f,
                     LightSpecular = .23f,
@@ -701,7 +976,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result.Camera = new ClassicWorldCamera
             {
                 Name = "ClassicWorldCamera",
-                Current = true,
+                Current = !aside,
                 Focus = result.Relief.Foot(Fo1HexMath.Center(map.EnteringTile)),
                 Distance = policy.CameraDistance,
                 Pitch = policy.CameraPitch,
@@ -744,18 +1019,24 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 .GroupBy(material => material.ResourceName).ToDictionary(group => group.Key, group => group.Count());
             GD.Print($"OPENNV_CLASSIC_MODELS map={map.Name} elevation={elevation} authored={JsonSerializer.Serialize(authored)} " +
                 $"creatures={creatures.Length} spriteReferences={result.SpriteFallbackObjects} instanceShaderSurfaces={JsonSerializer.Serialize(instanceShaders)}");
+            if (result._drawnWalls.Count != 0)
+                GD.Print($"OPENNV_CLASSIC_DRAWN_WALLS map={map.Name} elevation={elevation} assets={JsonSerializer.Serialize(result._drawnWalls)}");
+            if (result._drawnProps.Count != 0)
+                GD.Print($"OPENNV_CLASSIC_DRAWN_PROPS map={map.Name} elevation={elevation} assets={JsonSerializer.Serialize(result._drawnProps)}");
+            if (result._drawnPeople.Count != 0)
+                GD.Print($"OPENNV_CLASSIC_DRAWN_ACTORS map={map.Name} elevation={elevation} assets={JsonSerializer.Serialize(result._drawnPeople)}");
             if (result._spriteGaps.Count != 0)
                 GD.Print($"OPENNV_CLASSIC_3D_GAPS map={map.Name} elevation={elevation} assets={JsonSerializer.Serialize(result._spriteGaps)}");
             GD.Print($"OPENNV_FO1_WORLD_PREVIEW map={map.Name} elevation={elevation} objects={result.PresentedObjects} " +
                 $"wallHexes={result.WallHexes} structural={result._interior?.Walls ?? 0} unmodeled={result.MissingModels} unresolved={result.Unresolved.Count} scriptPrograms={map.LiveScripts.Count} gameplay=unimplemented");
             foreach (var failure in result.Unresolved) GD.Print($"OPENNV_FO1_WORLD_UNRESOLVED {failure}");
-            return result;
+            if (aside) result.Rest(true);
         }
-        catch { parent.RemoveChild(result); result.Free(); throw; }
     }
 
     public override void _ExitTree()
     {
+        if (_air is not null && _air.GetParent() is null) _air.Free();
         _interior?.Dispose();
         if (_ownsAssets) _assets?.Dispose();
         if (_ownsAuthored) _authored?.Dispose();
@@ -796,7 +1077,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             else _grid.Mesh = mesh;
             _grid.SetMeta("opennv_grid_tiles", visible.Count);
         }
-        if (_grid is not null) _grid.Visible = board && limit >= 0 && _playerPosition.HasValue;
+        if (_grid is not null) _grid.Visible = !_quietGrid && board && limit >= 0 && _playerPosition.HasValue;
         var focus = _playerPosition ?? Camera.Focus;
         _roofs?.Reveal(focus);
         _roomLighting?.Update(focus);

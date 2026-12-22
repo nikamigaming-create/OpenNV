@@ -20,7 +20,11 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     private ShaderMaterial? _overlay;
     private ClassicInteriorAssembly? _assembly;
 
+    private ClassicDrawnProp? _solid;
+    internal void BindSolid(ClassicDrawnProp solid) => _solid = solid;
     internal void BindAssembly(ClassicInteriorAssembly assembly) => _assembly = assembly;
+    private ClassicMovingProp? _moving;
+    internal void BindMoving(Node3D model) { _moving = ClassicMovingProp.Find(model); _moving?.Pose(_frame, _art!.Frame(_path, _rotation, _frame).Frame.FramesPerDirection); }
     private (ImageTexture Texture, Vector2 Offset)[]? _overlayFrames;
 
     internal void BindAnimatedOverlay(Node3D model)
@@ -50,7 +54,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
 
     internal bool ShowContainer(bool open)
     {
-        if (_owner is not null || _autonomous || _art is null || _assembly is null) return false;
+        if (_owner is not null || _autonomous || _art is null || _assembly is null && _moving is null) return false;
         var source = _art.Frame(_path, _rotation, _frame).Frame;
         if (source.FramesPerDirection <= 1) return false;
         // The inventory screen owns this temporary, reversible pose. The
@@ -73,6 +77,27 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         return true;
     }
 
+    private Vector3? _foot;
+    private Transform3D _seenFrom;
+
+    /// <summary>
+    /// Original art reaches below its own hex on the screen, which a flat picture standing on the ground would bury.
+    /// It moves straight towards the eye until all of it is above the ground, shrinking to look exactly as large as before.
+    /// </summary>
+    private void Surface()
+    {
+        if (!HasMeta("presentation") || Texture is null || GetViewport()?.GetCamera3D() is not { } camera) return;
+        var foot = _foot ??= Position;
+        if (_seenFrom == camera.GlobalTransform) return;
+        _seenFrom = camera.GlobalTransform;
+        var ray = camera.GlobalPosition - foot; var distance = ray.Length();
+        var below = Math.Max(0, Texture.GetHeight() / 2f - Offset.Y) * PixelSize * Math.Max(0, camera.GlobalBasis.Y.Y);
+        var rise = distance < .01f ? 0 : ray.Y / distance;
+        var step = below <= 0 || rise < .05f ? 0 : Math.Min(below / rise, distance * .25f);
+        Position = foot + ray * (step / Math.Max(distance, .01f));
+        Scale = Vector3.One * (1 - step / Math.Max(distance, .01f));
+    }
+
     internal void BindOwner(ClassicObjectAnimation owner)
     {
         if (!owner.Contains(_serial)) return;
@@ -88,6 +113,8 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         Offset = new(image.Frame.DirectionX + image.Frame.FrameX,
             image.Frame.Height / 2f - image.Frame.DirectionY - image.Frame.FrameY);
         _assembly?.Pose(_frame, image.Frame.FramesPerDirection);
+        _solid?.Show(_frame);
+        _moving?.Pose(_frame, image.Frame.FramesPerDirection);
         if (_overlay is not null)
         {
             _overlay.SetShaderParameter("source_frame", _overlayFrames![_frame].Texture);
@@ -97,6 +124,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     public override void _Process(double delta)
     {
         if (_art is null) return;
+        Surface();
         if (_owner is not null)
         {
             var frame = _owner.Frame(_serial);

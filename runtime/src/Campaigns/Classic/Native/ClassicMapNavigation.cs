@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -5,21 +6,21 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>Current source floors and MAP collision flags. Scripted changes require their world owner.</summary>
 internal sealed class ClassicMapNavigation
 {
-    internal IReadOnlySet<int> Walkable { get; }
-    internal IReadOnlySet<int> Blocked { get; }
-    internal IReadOnlySet<int> FloorBacked { get; }
+    internal ClassicHexSet Walkable { get; }
+    internal ClassicHexSet Blocked { get; }
+    internal ClassicHexSet FloorBacked { get; }
+
+    // The floor plan of a loaded map never changes.
+    private static readonly ConditionalWeakTable<object, ClassicHexSet> Floors = [];
 
     // The floor and source obstacles stay immutable between passage changes.
     // Only the small set of live critter hexes changes as they move.
     internal ClassicMapNavigation(ClassicMapNavigation passages, HashSet<int> occupied)
     {
         FloorBacked = passages.FloorBacked;
-        var blocked = new HashSet<int>(passages.Blocked);
-        blocked.UnionWith(occupied);
-        Blocked = blocked;
-        var legal = new HashSet<int>(passages.Walkable);
-        legal.ExceptWith(occupied);
-        Walkable = legal;
+        var taken = new ClassicHexSet(occupied);
+        Blocked = passages.Blocked.With(taken);
+        Walkable = passages.Walkable.Without(taken);
     }
 
     internal ClassicMapNavigation(Fallout1NativeMap map, Fallout1NativeObjectGraph graph, int elevation,
@@ -37,9 +38,8 @@ internal sealed class ClassicMapNavigation
             blocked.Add(tile);
             if ((placed.Flags & 0x800) != 0) blocked.UnionWith(ClassicHexGrid.Neighbors(tile));
         }
-        Blocked = blocked;
-        FloorBacked = Enumerable.Range(0, ClassicHexGrid.Count)
-            .Where(tile => (tiles[ClassicHexGrid.FloorIndex(tile)] & 0xfff) != 1).ToHashSet();
-        Walkable = FloorBacked.Where(tile => !blocked.Contains(tile)).ToHashSet();
+        Blocked = new(blocked);
+        FloorBacked = Floors.GetValue(tiles, _ => new(Enumerable.Range(0, ClassicHexGrid.Count).Where(tile => (tiles[ClassicHexGrid.FloorIndex(tile)] & 0xfff) != 1)));
+        Walkable = FloorBacked.Without(Blocked);
     }
 }

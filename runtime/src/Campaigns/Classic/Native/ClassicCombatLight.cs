@@ -28,48 +28,34 @@ internal static class ClassicCombatLight
         _ => 0
     };
 
+    /// <summary>Penalty at one hex under the map's ambient light and the lamps that reach it.</summary>
     internal static int Resolve(int percent, IEnumerable<ClassicLightSample> lights)
     {
-        var ambient = Ambient(percent);
-        if (Penalty(ambient) == 0) return 0;
-        var minimum = Background;
-        var maximum = Background;
+        var intensity = Background;
         foreach (var sample in lights)
         {
-            if (sample.Intensity < 0 || sample.Radius < 0 || sample.Distance < 0)
-                throw new InvalidDataException("Negative MAP light input.");
+            if (sample.Intensity < 0 || sample.Radius < 0 || sample.Distance < 0) throw new InvalidDataException("Negative MAP light input.");
             var radius = Math.Min(8, sample.Radius);
             if (sample.Distance > radius || radius == 0 || sample.Intensity == 0) continue;
-            var intensity = Math.Min(Maximum, sample.Intensity);
-            var decrement = (intensity - Background) / (radius + 1);
-            var contribution = intensity - sample.Distance * decrement;
-            maximum = Math.Min(Maximum, maximum + contribution);
-            // No intervening hex can occlude the source or its first ring.
-            // Beyond that, use both bounds until the engine's propagation
-            // masks are implemented. Never choose between different roll bands.
-            if (sample.Distance <= 1) minimum = Math.Min(Maximum, minimum + contribution);
+            var source = Math.Min(Maximum, sample.Intensity);
+            intensity = Math.Min(Maximum, intensity + source - sample.Distance * ((source - Background) / (radius + 1)));
         }
-        var penalty = Penalty(Math.Max(minimum, ambient));
-        if (penalty != Penalty(Math.Max(maximum, ambient)))
-            throw new NotSupportedException("Attack needs the occluded tile-light propagation mask.");
-        return penalty;
+        return Penalty(Math.Max(intensity, Ambient(percent)));
     }
 
-    internal static int PlayerPenalty(ClassicPlayerSession player, int target)
+    internal static int PlayerPenalty(ClassicPlayerSession player, int target, Func<int, int, bool> reaches)
     {
-        var percent = player.CampaignEvents.AmbientPercent ??
-            throw new NotSupportedException("No source ambient light is available for the attack.");
-        IEnumerable<ClassicLightSample> Samples()
+        var lights = new List<ClassicLightSample>();
+        foreach (var obj in player.Level.Objects.TopLevelObjects)
         {
-            foreach (var obj in player.Level.Objects.TopLevelObjects)
-            {
-                if (obj.Elevation != player.Elevation || obj.Tile < 0 || (obj.Flags & 0x21) != 0x20 ||
-                    obj.LightRadius == 0 || obj.LightIntensity == 0) continue;
-                if (obj.Prototype.ObjectType is 0 or 1)
-                    throw new NotSupportedException("Moving light needs a live emitter location.");
-                yield return new(obj.LightIntensity, obj.LightRadius, ClassicHexGrid.Distance(obj.Tile, target));
-            }
+            if (obj.Elevation != player.Elevation || obj.Tile < 0 || (obj.Flags & 1) != 0) continue;
+            var (intensity, radius) = player.Progress.Lights.TryGetValue(player.MapPath + ":" + obj.Serial, out var set)
+                ? (Maximum * set[0] / 100, set[1]) : (obj.Flags & 0x20) != 0 ? (obj.LightIntensity, obj.LightRadius) : (0, 0);
+            if (radius == 0 || intensity == 0) continue;
+            var tile = obj.Prototype.ObjectType == 1 ? player.ActorMotion.CurrentTile(obj) : obj.Tile;
+            var distance = ClassicHexGrid.Distance(tile, target);
+            if (distance <= 1 || distance <= Math.Min(8, radius) && reaches(tile, target)) lights.Add(new(intensity, radius, distance));
         }
-        return Resolve(percent, Samples());
+        return Resolve(player.CampaignEvents.AmbientPercent ?? 100, lights);
     }
 }

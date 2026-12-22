@@ -54,6 +54,11 @@ internal static class ClassicHorizon
         uniform sampler2D field : filter_linear_mipmap, repeat_enable;
         uniform sampler2D strata : source_color, filter_linear_mipmap, repeat_enable;
         uniform vec3 sun_dir;
+        uniform vec3 soil;
+        uniform vec2 middle;
+        uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
+        uniform vec2 gorge_origin = vec2(0.);
+        uniform float gorge_width = 1.;
         varying vec3 pos;
         varying vec3 slope;
         void vertex() {
@@ -61,6 +66,7 @@ internal static class ClassicHorizon
             slope = NORMAL;
         }
         void fragment() {
+            if (texture(gorge, (pos.xz - gorge_origin) / gorge_width).r > .5) discard;
             vec3 n = normalize(slope);
             float distance_m = length(CAMERA_POSITION_WORLD-pos);
             vec2 uv = pos.xz + vec2(.38,-.22)*pos.y;
@@ -74,6 +80,8 @@ internal static class ClassicHorizon
             vec3 base = mix(vec3(.289,.169,.092),cliff,rock) * shade;
             vec3 texture_color = texture(strata,uv*.205).rgb;
             base *= mix(vec3(.65),vec3(1.42),smoothstep(.014,.334,texture_color));
+            float away = smoothstep(120.,420.,length(pos.xz-middle));
+            base = mix(soil*1.35*(.8+.2*sand.r+.2*grit.r), base, max(away, rock*.8));
             float key = max(0.,dot(n,sun_dir));
             float bounce = .37+.26*n.y;
             vec3 lit = base*(vec3(.61,.83,1.04)*bounce + key*vec3(1.05,.83,.57));
@@ -85,17 +93,34 @@ internal static class ClassicHorizon
 
     private static readonly Lazy<ArrayMesh> Profile = new(Build);
 
-    internal static void AddTo(ClassicWorldPreview world, Godot.Environment environment, DirectionalLight3D sun,
-        StandardMaterial3D rock)
+    internal static Sky Sky()
     {
-        var air = new ShaderMaterial { Shader = SkyProgram };
-        air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
+        var air = new ShaderMaterial { Shader = SkyProgram }; air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
+        return new Sky { SkyMaterial = air, ProcessMode = Godot.Sky.ProcessModeEnum.Quality };
+    }
+
+    // The land right behind the map is of the same soil as the map.
+    internal static Vector3 Soil(ImageTexture ground)
+    {
+        using var tint = ground.GetImage(); if (tint is null || tint.IsEmpty()) return new(.12f, .09f, .06f);
+        tint.ClearMipmaps(); tint.Resize(8, 8, Image.Interpolation.Lanczos);
+        var soil = Vector3.Zero; for (var x = 0; x < 8; x++) for (var y = 0; y < 8; y++) { var color = tint.GetPixel(x, y).SrgbToLinear(); soil += new Vector3(color.R, color.G, color.B) / 64; }
+        return soil;
+    }
+
+    internal static void AddTo(ClassicWorldPreview world, Godot.Environment environment, DirectionalLight3D sun,
+        StandardMaterial3D rock, ImageTexture ground)
+    {
+        var soil = Soil(ground);
+        var middle = (Fo1HexMath.FloorPatchCenter(0) + Fo1HexMath.FloorPatchCenter(9999)) / 2;
         environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-        environment.Sky = new Sky { SkyMaterial = air, ProcessMode = Sky.ProcessModeEnum.Quality };
+        environment.Sky = Sky();
         var material = new ShaderMaterial { Shader = RidgeProgram };
         material.SetShaderParameter("strata", rock.AlbedoTexture);
+        if (world.Gorge is { } gorge) { material.SetShaderParameter("gorge", gorge.Mask); material.SetShaderParameter("gorge_origin", ClassicGorge.Origin); material.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
         material.SetShaderParameter("sun_dir", sun.Basis.Z.Normalized());
         material.SetShaderParameter("field", ClassicSurfaceField.Field);
+        material.SetShaderParameter("soil", soil); material.SetShaderParameter("middle", new Vector2(middle.X, middle.Z));
         world.AddChild(new MeshInstance3D
         {
             Name = "DistantRelief",
@@ -104,6 +129,32 @@ internal static class ClassicHorizon
             Layers = ClassicWorldPreview.PresentationLayer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+    }
+
+    private const int Margin = 18;
+
+    /// <summary>Lays the soil at the rim of the map grid on beyond it, mirrored, up to where the distant land begins to rise.</summary>
+    internal static void Surround(ClassicWorldPreview world, Mesh patch, int[] indices)
+    {
+        const int side = Fo1HexMath.FloorWidth;
+        var here = Fo1HexMath.FloorPatchCenter(0); var column = Fo1HexMath.FloorPatchCenter(1) - here; var row = Fo1HexMath.FloorPatchCenter(side) - here;
+        var spots = new List<(Vector3 At, int From)>();
+        foreach (var index in indices)
+        {
+            int x = index % side, y = index / side;
+            foreach (var across in new[] { x, -1 - x, 2 * side - 1 - x })
+                foreach (var down in new[] { y, -1 - y, 2 * side - 1 - y })
+                    if ((across, down) != (x, y) && across >= -Margin && across < side + Margin && down >= -Margin && down < side + Margin)
+                        spots.Add((here + column * across + row * down, index));
+        }
+        if (spots.Count == 0) return;
+        var ring = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = patch, InstanceCount = spots.Count };
+        for (var i = 0; i < spots.Count; i++)
+        {
+            ring.SetInstanceTransform(i, new Transform3D(Basis.Identity, spots[i].At + Vector3.Down * .01f));
+            ring.SetInstanceCustomData(i, new Color(spots[i].From % side / (float)side, spots[i].From / side / (float)side, 1f / side, 1f / side));
+        }
+        world.AddChild(new MultiMeshInstance3D { Name = "GroundBeyond", Multimesh = ring, Layers = ClassicWorldPreview.PresentationLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private static ArrayMesh Build()

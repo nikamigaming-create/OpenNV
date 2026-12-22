@@ -29,7 +29,7 @@ public sealed partial class ClassicHeldItemAudit : Node
                 foreach (var id in pass == 0 ? ids : ids.Reverse())
                 {
                     var row = placed with { ObjectId = id, Tile = placed.Tile + pass, Serial = placed.Serial + pass };
-                    var model = owner.Create(art, placed: row) ?? throw new InvalidDataException("Missing resident body.");
+                    var model = owner.Create(art, _ => new Node3D(), placed: row) ?? throw new InvalidDataException("Missing resident body.");
                     try
                     {
                         var key = model.GetMeta("donor_face").AsString();
@@ -97,7 +97,7 @@ public sealed partial class ClassicHeldItemAudit : Node
                 foreach (var held in recipe.HeldItems!)
                 {
                     var art = premade.Character.Female ? "art/critters/hfjmpsaa.frm" : "art/critters/hmjmpsaa.frm";
-                    var body = humans.Create(art, choice) ?? throw new InvalidDataException("Source humanoid was not admitted.");
+                    var body = humans.Create(art, _ => new Node3D(), choice) ?? throw new InvalidDataException("Source humanoid was not admitted.");
                     try
                     {
                         AddChild(body); body.BindHeldItem(source, held);

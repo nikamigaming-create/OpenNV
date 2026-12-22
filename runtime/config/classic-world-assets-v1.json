@@ -1,13 +1,53 @@
 {
   "Schema": "opennv-classic-owned-world/v1",
   "CaveWallPattern": "^ca[0-9]+\\.frm$",
-  "VaultWallPattern": "^(?:va|vb|vcn|vt|vtx|ve|dv|mmb)[0-9]+\\.frm$",
+  "VaultWallPattern": "^(?:va|vb|vcn|vt|vtx|ve)[0-9]+\\.frm$",
   "VaultFramePattern": "^(?:vd[0-9]+|velvdr[0-9]+|v13secr3)\\.frm$",
   "RockPattern": "^rock[0-9]+\\.frm$",
   "StalagmitePattern": "^cstalag[0-9]+\\.frm$",
   "RockModel": "meshes/dungeons/caves/rocks/rockcave01.nif",
   "StalagmiteModel": "meshes/dungeons/caves/rocks/cavestalagmite05.nif",
   "GroundSinkFraction": 0.08,
+  "WallFinishes": [
+    {"Pattern": "^(ylf|yar)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.5, "Relief": 0.9},
+    {"Pattern": "^ybk", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.35, "Relief": 0.8},
+    {"Pattern": "^(jas|jds|jbs|jdd|jad|jcd|jaw|cni|cnx|corn|pbc|pac|paf)", "Albedo": "textures/architecture/urban/farmwood01.dds", "Normal": "textures/architecture/urban/farmwood01_n.dds", "RepeatMeters": 1.4, "Weight": 0.42, "Relief": 1},
+    {"Pattern": "^(jcs|jcw|ware)", "Albedo": "textures/dungeons/industrial/corrugatedmetal01.dds", "Normal": "textures/dungeons/industrial/corrugatedmetal01_n.dds", "RepeatMeters": 1.7, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^temple", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.3, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(adb|adw)", "Albedo": "textures/architecture/suburban/crackedplaster01.dds", "Normal": "textures/architecture/suburban/crackedplaster01_n.dds", "RepeatMeters": 2.2, "Weight": 0.55, "Relief": 1},
+    {"Pattern": "^(cath|stb)", "Albedo": "textures/architecture/urban/lincolnmemorial/lmblock01.dds", "Normal": "textures/architecture/urban/lincolnmemorial/lmblock01_n.dds", "RepeatMeters": 2.4, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(enclav|ship|mmb|st[0-9]|encdor|black)", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.28, "Relief": 0.8},
+    {"Pattern": "^(dv|va|vb)", "Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "RepeatMeters": 2.2, "Weight": 0.35, "Relief": 0.9},
+    {"Pattern": "^nec", "Albedo": "textures/architecture/urban/concretequad01.dds", "Normal": "textures/architecture/urban/concretequad01_n.dds", "RepeatMeters": 2.4, "Weight": 0.36, "Relief": 1},
+    {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.2, "Relief": 0.8}
+  ],
+  "RoofFinishes": [
+    {"Pattern": "^(arrf|yrf)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.4, "Relief": 0.9, "Canvas": true},
+    {"Pattern": "^mbrf", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.45, "Relief": 0.8, "Canvas": true},
+    {"Pattern": "^adb", "Albedo": "textures/architecture/suburban/crackedplaster01.dds", "Normal": "textures/architecture/suburban/crackedplaster01_n.dds", "RepeatMeters": 2.2, "Weight": 0.5, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(plk|ruf|grof|jrt|crtp|casa|casb|salbr|levl)", "Albedo": "textures/dungeons/industrial/corrugatedmetal01.dds", "Normal": "textures/dungeons/industrial/corrugatedmetal01_n.dds", "RepeatMeters": 1.7, "Weight": 0.3, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(vrof|nav|plt|stop|enfl)", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.3, "Relief": 0.8, "Canvas": false},
+    {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.3, "Relief": 0.9, "Canvas": false}
+  ],
+  "Gorge": {
+    "PaintedFloor": "^brd[ab][0-9]+\\.frm$",
+    "DeepFloor": "^road02\\.frm$",
+    "Depth": 27,
+    "Rock": "textures/landscape/rockcanyon01nv.dds",
+    "RockNormal": "textures/landscape/rockcanyon01_n.dds",
+    "Bed": "textures/landscape/dirtpebblescanyon01.dds",
+    "BedNormal": "textures/landscape/dirtpebblescanyon01_n.dds",
+    "Bridge": "res://assets/classic/arroyo/rope_bridge.glb",
+    "BridgeWood": "textures/architecture/urban/farmwood01.dds",
+    "BridgeRope": "textures/architecture/thefort/nv_crucifix-rope.dds",
+    "BridgeSag": 0.55,
+    "Boulders": [
+      "meshes/landscape/rocks/boulder/nvboulder01.nif",
+      "meshes/landscape/rocks/boulder/nvbouldersm.nif",
+      "meshes/landscape/nv_rocks/nvn_rockcanyon03.nif",
+      "meshes/landscape/nv_rocks/nvn_rockcanyon07.nif"
+    ]
+  },
   "Joinery": {
     "Albedo": "textures/architecture/urban/farmwood01.dds",
     "Normal": "textures/architecture/urban/farmwood01_n.dds",
@@ -57,14 +97,21 @@
     "NoiseWavelength": 3.2
   },
   "Props": [
+    {"ArtPattern": "^tree1[0-9]\\.frm$", "Model": "meshes/landscape/trees/nvficus02.nif", "Vegetation": true},
+    {"ArtPattern": "^tre1000\\.frm$", "Model": "meshes/landscape/trees/treedead01.nif", "Vegetation": true},
+    {"ArtPattern": "^strlit[1-6]\\.frm$", "Model": "meshes/architecture/urban/streetdressing/streetlight01.nif"},
+    {"ArtPattern": "^junklit1\\.frm$", "Model": "meshes/architecture/urban/streetdressing/streetlight01.nif"},
+    {"ArtPattern": "^rug[1-3]\\.frm$", "Model": "meshes/clutter/rugs/rugsmall02.nif"},
+    {"ArtPattern": "^cac1000\\.frm$", "Model": "meshes/trees/prickly_pear_cactus/nv_pricklypearcactus03.nif", "Vegetation": true},
+    {"ArtPattern": "^cac2000\\.frm$", "Model": "meshes/trees/barrel_cactus/nv_barrelcactus01.nif"},
+    {"ArtPattern": "^tirs00[1-9]\\.frm$", "Model": "meshes/clutter/junk/tirestatic01.nif"},
+    {"ArtPattern": "^bigshlf[24]\\.frm$", "Model": "meshes/furniture/shelveswooden01.nif", "YawDegrees": -90},
+    {"ArtPattern": "^bigshlf1\\.frm$", "Model": "meshes/furniture/shelveswooden01.nif"},
+    {"ArtPattern": "^bigshlf3\\.frm$", "Model": "meshes/furniture/shelvesmetal01.nif"},
+    {"ArtPattern": "^tum1000\\.frm$", "Model": "meshes/clutter/tumbleweednv.nif"},
     {
       "ArtPattern": "^doorcomp\\.frm$",
       "Model": "meshes/dungeons/vault/accessories/controlpanelvault01.nif"
-    },
-    {
-      "ArtPattern": "^weed(?:0[1-9]|1[0-9]|2[0-6])\\.frm$",
-      "Model": "meshes/landscape/grass/grasswasteland01.nif",
-      "TallGrass": true
     },
     {
       "ArtPattern": "^firpit0[12]\\.frm$",
@@ -120,7 +167,7 @@
       "ArtPattern": "^v13bones\\.frm$",
       "Model": "meshes/clutter/skeleton/skeletonwholebodyclothed.nif",
       "PitchDegrees": 90,
-      "YawDegrees": 150,
+      "YawDegrees": -150,
       "Palette": [
         {
           "TexturePattern": "^textures/clutter/skeleton/outfitmale\\.dds$",
@@ -163,7 +210,7 @@
     {
       "ArtPattern": "^toilet2\\.frm$",
       "Model": "meshes/clutter/bathroom/toilet01.nif",
-      "YawDegrees": 120
+      "YawDegrees": -120
     },
     {
       "ArtPattern": "^sink1\\.frm$",
@@ -172,127 +219,130 @@
     {
       "ArtPattern": "^sink2\\.frm$",
       "Model": "meshes/clutter/bathroom/sink01.nif",
-      "YawDegrees": 120
+      "YawDegrees": -120
     },
     {
       "ArtPattern": "^corn1\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered.nif",
       "Vegetation": true,
-      "YawDegrees": 5
+      "YawDegrees": -5
     },
     {
       "ArtPattern": "^corn2\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
-      "YawDegrees": 55
+      "YawDegrees": -55
     },
     {
       "ArtPattern": "^corn3\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered.nif",
       "Vegetation": true,
-      "YawDegrees": 113
+      "YawDegrees": -113
     },
     {
       "ArtPattern": "^corn4\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered_group1.nif",
       "Vegetation": true,
-      "YawDegrees": 4
+      "YawDegrees": -4
     },
     {
       "ArtPattern": "^corn5\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
       "Vegetation": true,
-      "YawDegrees": 30
+      "YawDegrees": -30
     },
     {
       "ArtPattern": "^corn6\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered.nif",
       "Vegetation": true,
-      "YawDegrees": 37
+      "YawDegrees": -37
     },
     {
       "ArtPattern": "^corn7\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered.nif",
       "Vegetation": true,
-      "YawDegrees": 113
+      "YawDegrees": -113
     },
     {
       "ArtPattern": "^corn8\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthyp.nif",
       "Vegetation": true,
-      "YawDegrees": 71
+      "YawDegrees": -71
     },
     {
       "ArtPattern": "^corn9\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
-      "YawDegrees": -9
+      "YawDegrees": 9
     },
     {
       "ArtPattern": "^tree1\\.frm$",
-      "Model": "meshes/landscape/trees/treestump01.nif",
+      "Model": "meshes/landscape/trees/nvsassafrasdead03.nif",
       "Vegetation": true,
-      "YawDegrees": 33
+      "YawDegrees": -33
     },
     {
       "ArtPattern": "^tree2\\.frm$",
-      "Model": "meshes/landscape/trees/treewastelandhardwoodstump01.nif",
+      "Model": "meshes/landscape/trees/nvsassafrasdead02.nif",
       "Vegetation": true,
-      "YawDegrees": 78
+      "YawDegrees": -78
     },
     {
       "ArtPattern": "^tree3\\.frm$",
-      "Model": "meshes/landscape/trees/treewastelandevergreenstump01.nif",
+      "Model": "meshes/landscape/trees/nvsassafrasdead01.nif",
       "Vegetation": true,
-      "YawDegrees": 121
+      "YawDegrees": -121
     },
     {
       "ArtPattern": "^tree4\\.frm$",
-      "Model": "meshes/landscape/trees/treedead01.nif",
+      "Model": "meshes/landscape/trees/nvficusdead01.nif",
       "Vegetation": true,
       "YawDegrees": 0
     },
     {
       "ArtPattern": "^tree5\\.frm$",
-      "Model": "meshes/landscape/trees/treedead04.nif",
+      "Model": "meshes/landscape/trees/nvficusdead02.nif",
       "Vegetation": true,
-      "YawDegrees": 83
+      "YawDegrees": -83
     },
     {
       "ArtPattern": "^tree6\\.frm$",
-      "Model": "meshes/landscape/trees/treedead05.nif",
+      "Model": "meshes/landscape/trees/nvficusdead01.nif",
       "Vegetation": true,
-      "YawDegrees": 145
+      "YawDegrees": -145
     },
     {
       "ArtPattern": "^bush1\\.frm$",
       "Model": "meshes/landscape/plants/nvsagebrush.nif",
       "Vegetation": true,
-      "YawDegrees": 67
+      "YawDegrees": -67
     },
     {
       "ArtPattern": "^bush2\\.frm$",
       "Model": "meshes/landscape/plants/nvsagebrush.nif",
       "Vegetation": true,
-      "YawDegrees": 125
+      "YawDegrees": -125
     },
     {
       "ArtPattern": "^bush3\\.frm$",
       "Model": "meshes/landscape/plants/nvsagebrush.nif",
       "Vegetation": true,
-      "YawDegrees": 241
+      "YawDegrees": -241
     },
     {
       "ArtPattern": "^tree7\\.frm$",
-      "Model": "meshes/landscape/trees/treedead03.nif"
+      "Model": "meshes/landscape/trees/nvgreybirch01.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^tree8\\.frm$",
-      "Model": "meshes/landscape/trees/treedead04.nif"
+      "Model": "meshes/landscape/trees/nvgreybirch02.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^tree9\\.frm$",
-      "Model": "meshes/landscape/trees/treedead02.nif"
+      "Model": "meshes/landscape/trees/nvsassafras01.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^(?:ltharmor\\.frm)$",

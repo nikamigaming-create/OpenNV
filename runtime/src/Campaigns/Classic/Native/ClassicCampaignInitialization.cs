@@ -147,6 +147,23 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         return result;
     }
 
+    /// <summary>Position of a named variable, so its number always follows the installed game.</summary>
+    internal static int VariableIndex(byte[] bytes, string section, string name)
+    {
+        var index = 0; var active = false;
+        foreach (var line in Encoding.Latin1.GetString(bytes).Replace("\r", "", StringComparison.Ordinal).Split('\n'))
+        {
+            var text = line.Split("//", 2)[0].Trim();
+            if (text.Length == 0 || text.StartsWith(';')) continue;
+            if (text.EndsWith(':')) { active = text[..^1] == section; continue; }
+            if (!active) continue;
+            var declared = text.Split(":=", 2)[0].Trim();
+            if (declared == name || declared == "GVAR_" + name) return index;
+            index++;
+        }
+        throw new InvalidDataException("GAM has no variable named " + name + ".");
+    }
+
     internal static Dictionary<int, int> MapVariables(byte[] bytes)
     {
         var count = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(0x30));
@@ -154,15 +171,17 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         return Enumerable.Range(0, count).ToDictionary(index => index, index => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(0xec + index * 4)));
     }
 
-    internal sealed class ItemFactory(ClassicMapCatalog catalog, ClassicMapLevel level, bool bindInstances) : IClassicIntObjectFactory
+    internal sealed class ItemFactory(ClassicMapCatalog catalog, ClassicMapLevel level, bool bindInstances, ClassicItemDefinitions? definitions = null) : IClassicIntObjectFactory
     {
         private readonly Dictionary<int, ClassicIntObjectCreationRequest> _requests = [];
-        private readonly ClassicItemDefinitions _definitions = new(catalog);
+        private readonly ClassicItemDefinitions _definitions = definitions ?? new(catalog);
         internal IReadOnlyDictionary<int, ClassicIntObjectCreationRequest> Requests => _requests;
+        /// <summary>Told about every item whose own program nobody runs yet.</summary>
+        internal Action<int>? Scripted { get; init; }
         public int Create(ClassicIntObjectCreationRequest request)
         {
             var definition = _definitions.Read(request.Source.Pid);
-            if (request.Source.ScriptId != -1 || definition.Script != -1) throw new NotSupportedException("Created item requires its own script lifecycle.");
+            if (request.Source.ScriptId != -1 || definition.Script != -1) Scripted?.Invoke(request.Source.Pid);
             var handle = checked(_requests.Count + 1); _requests.Add(handle, request); return handle;
         }
         public ClassicIntItemInstance? DescribeItem(int handle)

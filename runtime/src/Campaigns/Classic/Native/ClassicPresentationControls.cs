@@ -76,7 +76,7 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
     {
         _mode.Text = _world.ShowModels ? "View: 3D analogs" : "View: original sprites";
         if (_gaps is null) return;
-        _gaps.Text = $"3D models still missing: {_world.MissingModels} · F4: world, inventory and character";
+        _gaps.Text = $"3D models still missing: {_world.MissingModels} · made from original art: {_world.DrawnObjects} · F4: world, inventory and character";
         _gaps.Visible = _world.MissingModels > 0 && _bar.Visible;
     }
     private void Compare()

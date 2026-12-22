@@ -26,7 +26,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
         var valid = Enumerable.Range(0, tiles.Length).Select(Art).Where(id => id != 1).Distinct()
             .Where(id => art.Frame(PathFor(id)).Frame.PaletteIndexes.Any(color => color != 0)).ToHashSet();
         var remaining = Enumerable.Range(0, tiles.Length).Where(index => valid.Contains(Art(index))).ToHashSet();
-        var panels = new Dictionary<int, BoxMesh>();
+        var finishes = assets is null ? null : new ClassicFinishes(assets, assets.Recipe.RoofFinishes);
         var originals = new Dictionary<int, ArrayMesh>();
         while (remaining.Count > 0)
         {
@@ -45,6 +45,12 @@ internal sealed partial class ClassicRoofPresentation : Node3D
             AddChild(building);
             _buildings.Add(building);
             foreach (var index in group) _byTile.Add(index, building);
+            if (assets is not null)
+            {
+                var ceiling = assets.Recipe.RoofLining ?? throw new InvalidDataException("Missing town roof lining.");
+                if (ClassicRoofSurface.Build(group, index => PathFor(Art(index)), art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius) is var (shell, place))
+                    building.AddChild(new MeshInstance3D { Name = "RoofShell", Mesh = shell, Position = place + Vector3.Up * policy.RoofSoffit, Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer });
+            }
             foreach (var pieces in group.GroupBy(Art))
             {
                 var path = PathFor(pieces.Key);
@@ -64,13 +70,6 @@ internal sealed partial class ClassicRoofPresentation : Node3D
                 }
                 Add(source, "SourceRoofArt", policy.RoofHeight, assets is null ? ClassicWorldPreview.SharedLayer : ClassicWorldPreview.SpriteLayer);
                 if (assets is null) continue;
-                if (!panels.TryGetValue(pieces.Key, out var panel))
-                {
-                    var ceiling = assets.Recipe.RoofLining ?? throw new InvalidDataException("Missing town roof lining.");
-                    panel = ClassicRoofSurface.Build(texture, assets.Material(ceiling), ceiling.RepeatMeters);
-                    panels.Add(pieces.Key, panel);
-                }
-                Add(panel, "RoofShell", policy.RoofSoffit + ClassicRoofSurface.Thickness / 2, ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer);
                 foreach (var index in indices) covered[index] = true;
 
                 void Add(Mesh mesh, string name, float height, uint layers)
@@ -94,7 +93,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
 
     internal static void SetOverhead(Node3D building, bool draw)
     {
-        foreach (var panel in building.GetChildren().OfType<MultiMeshInstance3D>())
+        foreach (var panel in building.GetChildren().OfType<GeometryInstance3D>())
         {
             if ((panel.Layers & ClassicWorldPreview.CaveCeilingLayer) != 0)
                 panel.Layers = ClassicWorldPreview.CaveCeilingLayer | (draw ? ClassicWorldPreview.ModelLayer : 0u);

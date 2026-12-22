@@ -528,8 +528,8 @@ public sealed partial class ClassicSceneryFitAudit : Node
                     {
                         var point = placed * vertices[index];
                         visitPoint?.Invoke(point);
-                        var pixel = new Vector2(-16 * MathF.Sqrt(3) * point.X + 16 * point.Z,
-                            4 * MathF.Sqrt(3) * point.X - pixelsPerMeter * point.Y + 12 * point.Z);
+                        var pixel = new Vector2(16 * MathF.Sqrt(3) * point.X + 16 * point.Z,
+                            -4 * MathF.Sqrt(3) * point.X - pixelsPerMeter * point.Y + 12 * point.Z);
                         result = result?.Expand(pixel) ?? new Rect2(pixel, Vector2.Zero);
                     }
                 }

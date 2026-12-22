@@ -12,7 +12,6 @@ internal sealed partial class ClassicWorldBrowser : Node
     private ClassicMapCatalog _source = null!;
     private string _campaign = "fallout-1";
     private ClassicRetailRandomContract? _initializationContract;
-    private ClassicAttackModeCatalog? _combatModes;
     private ClassicCombatContracts? _combatContracts;
     private IReadOnlyList<string> _maps = [];
     private ClassicWorldPreview? _world;
@@ -51,7 +50,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is not null)
         {
             _xr.PreserveCanvasParents = true;
-            _xr.ClassicSubject = () => PlayerController?.PlayerPosition;
+            _xr.ClassicSubject = () => PlayerController?.PlayerPlace;
             _xr.ClassicViewChanged = active => PlayerController?.SetTrackedBoard(active ? _xr.Camera : null);
             _xr.Modal = () => _menuOpen || _error.Visible || GetTree().Paused;
             _xr.GameplayCanvasVisible = () => PlayerController?.Hud.FloatingCount > 0;
@@ -75,12 +74,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         _initializationContract.RequireCampaign(campaign);
         if (campaign == "fallout-2")
         {
-            using var modes = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-attack-modes-fo2-1.02-v1.json"));
-            _combatModes = ClassicAttackModeCatalog.Parse(modes.RootElement);
             using var skill = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-skill-fo2-1.02-v1.json"));
-            using var critical = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-critical-selection-fo2-1.02-v1.json"));
-            using var damage = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://config/classic-retail-damage-fo2-1.02-v1.json"));
-            _combatContracts = new(ClassicSkillContract.Parse(skill.RootElement), ClassicCriticalSelectionContract.Parse(critical.RootElement), ClassicRetailDamageContract.Parse(damage.RootElement));
+            _combatContracts = new(ClassicSkillContract.Parse(skill.RootElement));
             _combatContracts.Validate();
         }
         _savePath = ClassicPlayerSession.SavePathFor(savePath); _appearanceRoot = appearanceRoot;
@@ -141,10 +136,10 @@ internal sealed partial class ClassicWorldBrowser : Node
         {
             if (File.Exists(_savePath)) throw new InvalidOperationException("A game already occupies this save slot. Use Continue.");
             if (_choice is null) throw new InvalidOperationException("Choose and save a character first.");
-            Enter(ClassicPlayerSession.Begin(_source, _choice, _initializationContract, combatModes: _combatModes, combatContracts: _combatContracts));
+            Enter(ClassicPlayerSession.Begin(_source, _choice, _initializationContract, combatContracts: _combatContracts));
             PlayerController!.Player.Save(_savePath); RefreshActions();
         });
-        _continue.Pressed += () => Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatModes: _combatModes, combatContracts: _combatContracts)));
+        _continue.Pressed += () => Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatContracts: _combatContracts)));
         _browse.Pressed += () => Try(() =>
         {
             PlayerController!.Player.Save(_savePath);
@@ -161,7 +156,7 @@ internal sealed partial class ClassicWorldBrowser : Node
                 ClassicPremadeReader.Load(_campaign, path => _source.Read(path, out _))));
         SetMenuOpen(_xr is not null);
         if (DisplayServer.GetName() != "headless" && File.Exists(_savePath))
-            Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatModes: _combatModes, combatContracts: _combatContracts)));
+            Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatContracts: _combatContracts)));
     }
 
     private void RefreshActions()
@@ -176,6 +171,75 @@ internal sealed partial class ClassicWorldBrowser : Node
         _continue.Disabled = active || !File.Exists(_savePath); _browse.Visible = active;
         _choose.Disabled = active; _studio.Disabled = active || string.IsNullOrWhiteSpace(_appearanceRoot);
         _map.Disabled = active; _elevation.Disabled = active;
+    }
+
+    private ClassicCountry? _country;
+    private bool _countryFailed;
+    /// <summary>The land between the towns is there to be walked. Turned off, the world map is the only way from one to another.</summary>
+    internal static bool OpenCountry { get; set; } = true;
+
+    // The whole land is raised once, when somebody first stands under the open sky.
+    private ClassicCountry? Country()
+    {
+        if (!OpenCountry || _countryFailed || _worldAssets is null || DisplayServer.GetName() == "headless" || !_worldAssets.HasLandscape) return null;
+        if (_country is not null) return _country;
+        var country = new ClassicCountry(); AddChild(country); var clock = System.Diagnostics.Stopwatch.StartNew();
+        try { country.Configure(_source, new ClassicArtCache(path => _source.Read(path, out _)), _worldAssets); }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
+        { RemoveChild(country); country.Free(); _countryFailed = true; GD.PushWarning("The open country could not be raised: " + error.Message); return null; }
+        GD.Print($"OPENNV_CLASSIC_COUNTRY campaign={_campaign} places={country.Map.Places.Length} roads={country.Map.Roads.Count} built={clock.ElapsedMilliseconds}ms");
+        return _country = country;
+    }
+
+    // The country lies around whatever map the player is on now.
+    private void Surround(ClassicPlayerController controller)
+    {
+        controller.CountryWanted = Country;
+        controller.Approach = ToTown;
+        controller.TownReached += (town, tile, facing) => Callable.From(() => Try(() =>
+        {
+            var player = controller.Player; player.Reach(town.Way);
+            Transition(new(town.World.GetMeta("source_map").AsString(), town.World.GetMeta("source_elevation").AsInt32(), tile, Facing(facing)), town.World);
+            PlayerController?.Look(facing);
+        })).CallDeferred();
+        var world = _world!;
+        if (!world.Outdoors) { if (_country is not null) { _country.Visible = false; _country.ProcessMode = ProcessModeEnum.Disabled; } return; }
+        if (Country() is not { } country || controller.Player.WorldPosition is not { } at) return;
+        world.JoinCountry(country, country.PlaceAt(at), new(at.X, at.Y));
+    }
+    private static int Facing(Vector3 facing) => Enumerable.Range(0, 6).MaxBy(way => (Fo1HexMath.Center(Fo1HexMath.TileInDirection(20100, way)) - Fo1HexMath.Center(20100)).Dot(facing));
+
+    private (ClassicCountryPlace Place, ClassicTravelStop Way, ClassicMapExit Exit, ClassicWorldPreview?[] Made, IEnumerator<bool> Work, double Longest)? _rising;
+    private void Abandon() { if (_rising is not { } half) return; _rising = null; half.Work.Dispose(); if (half.Made[0] is { } world) { RemoveChild(world); world.Free(); } }
+
+    // Builds the town ahead a little in every frame, then moves the land so that the town stands where it will be entered.
+    private (bool Over, ClassicTownAhead? Town) ToTown(ClassicCountryPlace place, bool now)
+    {
+        var controller = PlayerController!; var player = controller.Player; var country = _country!;
+        try
+        {
+            if (_rising?.Place != place)
+            {
+                Abandon(); if (player.WayInto(place) is not { } way) return (true, null);
+                var exit = way.Resolve(_source); var made = new ClassicWorldPreview?[1];
+                _rising = (place, way, exit, made, ClassicWorldPreview.BuildAside(made, this, _source, exit.MapPath, exit.Elevation, _worldAssets, _authoredScenery).GetEnumerator(), 0);
+            }
+            var rising = _rising!.Value; var clock = System.Diagnostics.Stopwatch.StartNew(); var last = 0.0;
+            while (true)
+            {
+                if (!rising.Work.MoveNext()) break;
+                var spent = clock.Elapsed.TotalMilliseconds; if (spent - last > rising.Longest) rising.Longest = spent - last; last = spent;
+                if (!now && spent > 5) { _rising = rising; return (false, null); }
+            }
+            _rising = rising; var next = rising.Made[0]!; next.Camera.GridDisplay = _gridDisplay;
+            if (!next.Outdoors) throw new NotSupportedException("The town has no open ground.");
+            var before = country.Position; if (controller.Ahead is { } old) { RemoveChild(old.World); old.World.Free(); }
+            next.JoinCountry(country, place, place.At); controller.Moved(country.Position - before); next.Visible = true; _rising = null;
+            GD.Print($"OPENNV_CLASSIC_COUNTRY_TOWN place={place.Name} map={rising.Exit.MapPath} longest={rising.Longest:f0}ms");
+            return (true, new(place, rising.Way, next, ClassicPlayerController.Inside(_source.Load(rising.Exit.MapPath), rising.Exit.Elevation, rising.Exit.Tile, next.Navigation.Walkable)));
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
+        { Abandon(); GD.PushWarning($"{place.Name}: {error.Message}"); controller.Hud.Message(error.Message); return (true, null); }
     }
 
     private void Enter(ClassicPlayerSession player)
@@ -197,6 +261,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is not null) controller.SetTrackedBoard(_xr.BoardActive ? _xr.Camera : null);
         controller.ExitRequested += exit => Callable.From(() => Try(() => Transition(exit))).CallDeferred();
         controller.MenuRequested += () => SetMenuOpen(true);
+        var afield = player.Afield; Surround(controller);
+        if (afield && player.WorldPosition is { } left && Country() is { } land) controller.Resume(land, new(left.X, left.Y));
         GD.Print($"OPENNV_CLASSIC_PLAYER_ENTER name={player.Choice.Character.Name} map={player.MapPath} tile={player.Tile} " +
               $"rotation={player.Rotation} appearance={player.Choice.Appearance is not null} " +
               $"scripts={(player.Initialization is null ? "unbound" : "campaign-start-header")} combat={player.Combat.Phase} combatActive={player.Combat.Active?.ToString() ?? "unknown"}");
@@ -234,11 +300,13 @@ internal sealed partial class ClassicWorldBrowser : Node
         { SetMenuOpen(false); GetViewport().SetInputAsHandled(); }
     }
 
-    private void Transition(ClassicMapExit exit)
+    private void Transition(ClassicMapExit exit, ClassicWorldPreview? ready = null)
     {
         if (PlayerController is null) return;
-        var player = PlayerController.Player;
-        var next = ClassicWorldPreview.Build(this, _source, exit.MapPath, exit.Elevation,
+        var player = PlayerController.Player; var afield = player.Afield; ready?.Rest(false);
+        if (PlayerController.Ahead is { } ahead && ahead.World != ready) { RemoveChild(ahead.World); ahead.World.Free(); }
+        Abandon();
+        var next = ready ?? ClassicWorldPreview.Build(this, _source, exit.MapPath, exit.Elevation,
             sharedAssets: _worldAssets, sharedAuthored: _authoredScenery);
         ClassicPlayerController? controller = null;
         var previous = new ClassicMapExit(player.MapPath, player.Elevation, player.Tile, player.Rotation);
@@ -260,14 +328,14 @@ internal sealed partial class ClassicWorldBrowser : Node
             controller.MenuRequested += () => SetMenuOpen(true);
             player.Save(_savePath);
         }
-        catch
+        catch when (!afield)
         {
             if (controller is not null) { next.RemoveChild(controller); controller.Free(); }
             player.ChangeLevel(previous.MapPath, previous.Elevation, previous.Tile, previous.Rotation);
             RemoveChild(next); next.Free(); _world!.Camera.Current = true; throw;
         }
         RemoveChild(_world!); _world!.Free(); _world = next; PlayerController = controller;
-        BindChrome(next);
+        BindChrome(next); Surround(controller);
         _selectedMap = player.MapPath;
         _map.Select(_maps.ToList().IndexOf(_selectedMap));
         _elevation.Clear();
@@ -296,7 +364,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is null || _world is null) return;
         if (_xr.BoardActive && PlayerController is { } controller)
         {
-            _xr.FollowBoard(controller.PlayerPosition);
+            _xr.FollowBoard(controller.PlayerPlace);
             _xr.Camera.CullMask = _world.BoardMask;
             if (_xr.BoardPointing)
             {
@@ -306,7 +374,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         }
         else
         {
-            _xr.Position = PlayerController?.PlayerPosition ?? _xrEntry;
+            _xr.Position = PlayerController?.PlayerPlace ?? _xrEntry;
             _xr.Camera.CullMask = _world.EyeMask;
         }
         _xr.Camera.MakeCurrent();

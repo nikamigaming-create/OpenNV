@@ -80,13 +80,22 @@ internal sealed partial class ClassicWorldPreview
             }
             catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
             { ReportPresentationFailure($"item={id} art={path}: {error.Message}"); }
-            Sprite3D sprite;
-            if (model is not null)
+            if (model is null && _assets is not null)
+            {
+                model = DrawnProp(art, path, placed, anchor);
+                model.Name = "DroppedItemModel";
+            }
+            else if (model is not null)
             {
                 model.Name = "DroppedItemModel";
                 model.Rotation = new(0, -placed.Rotation * Mathf.Pi / 3, 0);
                 model.Position = anchor + ClassicSceneryPlacement.ArtOffset(model, decoded.Frame, Policy.PixelsPerMeter);
-                AddChild(model); sprite = PairOriginal(model, art, placed, path, placed.Frame, anchor);
+                AddChild(model);
+            }
+            Sprite3D sprite;
+            if (model is not null)
+            {
+                sprite = PairOriginal(model, art, placed, path, placed.Frame, anchor);
             }
             else
             {

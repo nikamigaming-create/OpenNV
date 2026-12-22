@@ -40,15 +40,11 @@ if (ClassicCombatLight.Ambient(0) != 16384 || ClassicCombatLight.Ambient(50) != 
     ClassicCombatLight.Resolve(50, [new(65536, 3, 1)]) != 10 ||
     ClassicCombatLight.Resolve(50, [new(65536, 3, 0)]) != 0 ||
     ClassicCombatLight.Resolve(50, [new(65536, 3, 4)]) != 10 ||
-    ClassicCombatLight.Resolve(50, [new(65536, 3, 1), new(65536, 3, 1)]) != 0)
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 1), new(65536, 3, 1)]) != 0 ||
+    // Two rings into a four ring lamp half its light is gone, whatever the map's own darkness.
+    ClassicCombatLight.Resolve(0, [new(65536, 3, 2)]) != 25)
     throw new InvalidOperationException("Classic light threshold or first-ring attenuation changed.");
-try
-{
-    ClassicCombatLight.Resolve(0, [new(65536, 3, 2)]);
-    throw new InvalidOperationException("Ambiguous illumination selected a combat roll.");
-}
-catch (NotSupportedException) { }
-Console.WriteLine("OPENNV_CLASSIC_COMBAT_LIGHT_PASS boundary=true adjacent=true ambiguous=refused");
+Console.WriteLine("OPENNV_CLASSIC_COMBAT_LIGHT_PASS boundary=true adjacent=true attenuation=true");
 
 using var document = JsonDocument.Parse("""
     {
@@ -438,17 +434,21 @@ var coldCancellation = ClassicIntWorldObjectState.Restore(JsonSerializer.Seriali
 var repeated = ClassicIntProcedureVm.Execute(CancelProgram(0x801c), "cancel", cancelState, gameContext, coldCancellation, null, 3);
 if (JsonSerializer.Serialize(repeated.WorldObjects.Timers) != JsonSerializer.Serialize(remaining))
     throw new InvalidOperationException("Empty/cold timer removal was not idempotent.");
-foreach (var (target, terminal) in new[] { (0, (ushort)0x801c), (999, (ushort)0x801c), (200, (ushort)0xffff) })
+// Whoever is gone has no events left to cancel; everybody else keeps theirs.
+foreach (var target in new[] { 0, 999 })
 {
-    try
-    {
-        _ = ClassicIntProcedureVm.Execute(CancelProgram(terminal), "cancel", cancelState,
-            gameContext with { SelfObject = target }, cancelWorld, null, 3);
-        throw new Exception("Invalid timer cancellation script was accepted.");
-    }
-    catch (InvalidOperationException) { }
-    if (cancelWorld.Timers.Pending.Count != 3) throw new InvalidOperationException("Failed script cancelled live timers.");
+    var absent = ClassicIntProcedureVm.Execute(CancelProgram(0x801c), "cancel", cancelState,
+        gameContext with { SelfObject = target }, cancelWorld, null, 3);
+    if (!absent.WorldObjects.Timers.Pending.SequenceEqual(cancelTimers.Pending))
+        throw new InvalidOperationException("Cancelling a missing object's timers touched another object's.");
 }
+try
+{
+    _ = ClassicIntProcedureVm.Execute(CancelProgram(0xffff), "cancel", cancelState, gameContext, cancelWorld, null, 3);
+    throw new Exception("An unknown command was accepted.");
+}
+catch (InvalidOperationException) { }
+if (cancelWorld.Timers.Pending.Count != 3) throw new InvalidOperationException("Failed script cancelled live timers.");
 Console.WriteLine("OPENNV_CLASSIC_TIMER_REMOVAL_PASS allTargetEvents=true unrelatedPreserved=true clockUnchanged=true cold=true atomic=true");
 ClassicNestedUseProbe.Run(gameContext);
 ClassicModuleInitializerProbe.Run(gameContext);

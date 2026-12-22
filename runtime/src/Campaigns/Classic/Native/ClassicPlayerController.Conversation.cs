@@ -17,6 +17,14 @@ internal sealed partial class ClassicPlayerController
             if (!hasMessages) Hud.Message("No response.");
             return;
         }
+        OpenConversation();
+    }
+
+    /// <summary>Shows whatever conversation the last event opened, whoever or whatever started it.</summary>
+    private void OpenConversation()
+    {
+        if (_talk is not null || Player.Doors.Conversation is not { } opened) return;
+        var serial = opened.Start.ObjectHandle - 1;
         var layer = new CanvasLayer { Name = "DialogueLayer", Layer = 9 };
         AddChild(layer);
         _talk = new ClassicConversationScreen();
@@ -37,9 +45,23 @@ internal sealed partial class ClassicPlayerController
         ShowTurn();
     }
 
+    // Some characters open the conversation themselves, and some objects do when used.
+    private void SpeakFirst()
+    {
+        if (_talk is not null || Player.Moving || Player.Combat.Active != false) return;
+        if (Player.Doors.Conversation is null && Player.TakeTalk() is { } caller)
+        {
+            try { if (Player.Actors.Contains(caller)) Player.Actors.Talk(caller, called: true); else Player.Animations.UseOn(caller, 11); }
+            catch (Exception e) when (e is InvalidOperationException or InvalidDataException or NotSupportedException or IOException or OverflowException)
+            { _world.ReportPresentationFailure($"Conversation {caller}: {e.Message}"); }
+        }
+        OpenConversation();
+    }
+
     private void ShowTurn()
     {
         var turn = Player.Doors.Conversation;
+        if (Player.TakeBarter()) OpenTrade();
         if (turn is null)
         {
             _talk!.Finish();
@@ -48,18 +70,19 @@ internal sealed partial class ClassicPlayerController
             PublishMessages();
             return;
         }
-        var speaker = Player.Inventory.HostName(turn.Serial);
+        var voice = turn.Start.ObjectHandle;
+        var speaker = voice == int.MaxValue ? Player.Choice.Character.Name : Player.Inventory.HostName(voice - 1);
         var reply = turn.Replies[_reply];
         var last = _reply == turn.Replies.Length - 1;
-        var options = last && turn.Options.Length > 0
-            ? turn.Options.Select(o => o.Line.Text).ToArray() : ["Continue"];
+        string[] options = last && turn.Options.Length > 0
+            ? [.. turn.Options.Select(o => o.Line.Text), .. Player.Trades ? new[] { "[Trade]" } : []] : ["Continue"];
         var note = reply.Line.VoiceCue is not null ? "Original recording" :
             Presentation.Speech.RuntimeVoiceStudio.Find(this) is not null ? "Local voice" : "Dialogue";
         _talk!.Display(speaker, reply.Line.Text, options, note, SelectResponse, Play);
         Play();
         GD.Print($"OPENNV_DIALOGUE_TURN map={Player.MapPath} serial={turn.Serial} replies={turn.Replies.Length} " +
             $"options={turn.Options.Length} recorded={reply.Line.VoiceCue is not null} input=player");
-        void Play() => Speak(turn.Serial + 1, reply.Line, $"{reply.List}/{reply.Id}");
+        void Play() => Speak(voice, reply.Line, $"{reply.List}/{reply.Id}");
     }
 
     private void SelectResponse(int index)
@@ -71,7 +94,7 @@ internal sealed partial class ClassicPlayerController
             FinishResponse(turn, _pendingAnswer);
             return;
         }
-        InterruptSpeaker(turn.Serial + 1);
+        InterruptSpeaker(turn.Start.ObjectHandle);
         if (_reply + 1 < turn.Replies.Length)
         {
             _reply++;
@@ -79,6 +102,7 @@ internal sealed partial class ClassicPlayerController
             return;
         }
         if (turn.Options.Length == 0) { FinishResponse(turn, null); return; }
+        if (index == turn.Options.Length && Player.Trades) { OpenTrade(); return; }
         if ((uint)index >= turn.Options.Length) return;
         var option = turn.Options[index];
         _talk.Remember(Player.Choice.Character.Name, option.Line.Text);
@@ -114,7 +138,7 @@ internal sealed partial class ClassicPlayerController
             if (ReferenceEquals(Player.Doors.Conversation, turn))
             {
                 ShowTurn();
-                InterruptSpeaker(turn.Serial + 1);
+                InterruptSpeaker(turn.Start.ObjectHandle);
                 _talk.Report(e.Message);
             }
             else throw;

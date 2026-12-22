@@ -18,6 +18,7 @@ internal static partial class ClassicScriptSurvey
         using var contractDocument = JsonDocument.Parse(File.ReadAllBytes(contractPath));
         var contract = ClassicRetailRandomContract.Parse(contractDocument.RootElement);
         contract.RequireCampaign(campaign);
+        _rules = campaign == "fallout-2" ? new(Rules("classic-skill", ClassicSkillContract.Parse)) : null;
         string[] maps;
         using (var source = Open(install, campaign)) using (var catalog = new ClassicMapCatalog(source, campaign))
             maps = catalog.Maps.Where(map => only.Length == 0 || only.Contains(Path.GetFileNameWithoutExtension(map))).ToArray();
@@ -34,7 +35,11 @@ internal static partial class ClassicScriptSurvey
             // Saves are bound to this identity. A change here orphans them.
             if (ClassicPlayerSession.Begin(catalog, choice, contract).Initialization is { } start) opening[start.Identity[..16]] = 0;
             while (pending.TryDequeue(out var map))
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 foreach (var stop in Visit(catalog, choice, contract, map, seconds)) stops.Add(stop);
+                _times[map] = watch.Elapsed.TotalSeconds;
+            }
         })).ToArray();
         Task.WaitAll(workers);
         foreach (var group in stops.GroupBy(row => (row.Lane, Shape: Shape(row.Message)))
@@ -47,9 +52,25 @@ internal static partial class ClassicScriptSurvey
             .GroupBy(match => (Type: uint.Parse(match.Groups[2].Value) >> 24, Script: match.Groups[5].Value == "-1" ? "none" : "scripted",
                 Place: match.Groups[3].Value == "0" ? "held" : "placed", Event: match.Groups[1].Value)).OrderByDescending(group => group.Count()))
             Console.WriteLine($"  creation {group.Key} count={group.Count()} pids={string.Join(",", group.Select(match => match.Groups[2].Value).Distinct().Take(8))}");
+        Console.WriteLine($"  fights={_fights.Count} longest={_fights.Values.DefaultIfEmpty().Max()} maps={string.Join(" ", _fights.OrderBy(row => row.Key, StringComparer.Ordinal).Take(40).Select(row => Path.GetFileNameWithoutExtension(row.Key) + ":" + row.Value))}");
+        Console.WriteLine($"  slowest={string.Join(" ", _times.OrderByDescending(row => row.Value).Take(8).Select(row => $"{Path.GetFileNameWithoutExtension(row.Key)}:{row.Value:0.0}s"))}");
+        Console.WriteLine($"  created items whose own program does not run: {_silent.Count} ({string.Join(' ', _silent.Keys.Order().Take(20))})");
+        // The shipped data itself names programs and shared variables that no file provides.
+        var faults = stops.Where(row => row.Message.Contains("source contains scripts", StringComparison.Ordinal) ||
+            row.Message.Contains("-external-variable:", StringComparison.Ordinal)).Select(row => row.Map).Distinct()
+            .Where(map => stops.Where(row => row.Map == map && !row.Message.Contains("remains failed", StringComparison.Ordinal))
+                .All(row => row.Message.Contains("source contains scripts", StringComparison.Ordinal) || row.Message.Contains("-external-variable:", StringComparison.Ordinal))).ToArray();
+        Console.WriteLine($"  maps stopped only by files or variables the installed game lacks: {faults.Length} ({string.Join(' ', faults.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal))})");
         var affected = stops.Select(row => row.Map).Distinct().Count();
         Console.WriteLine($"OPENNV_CLASSIC_SCRIPT_SURVEY campaign={campaign} maps={maps.Length} clean={maps.Length - affected} affected={affected} stops={stops.Count} seconds={seconds} opening={string.Join(',', opening.Keys)} placed=true");
         return affected == 0 ? 0 : 2;
+    }
+
+    private static ClassicCombatContracts? _rules;
+    private static T Rules<T>(string name, Func<JsonElement, T> parse)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes($"runtime/config/{name}-fo2-1.02-v1.json"));
+        return parse(document.RootElement);
     }
 
     private static IEnumerable<Stop> Visit(ClassicMapCatalog catalog, ClassicCharacterDraft choice,
@@ -58,7 +79,7 @@ internal static partial class ClassicScriptSurvey
         ClassicPlayerSession player;
         try
         {
-            player = ClassicPlayerSession.Begin(catalog, choice, contract);
+            player = ClassicPlayerSession.Begin(catalog, choice, contract, combatContracts: _rules);
             if (map != player.MapPath)
             {
                 var level = player.Residents.Load(map).Map;
@@ -71,10 +92,18 @@ internal static partial class ClassicScriptSurvey
         {
             for (var tick = 0; tick < seconds * 10; tick++)
             {
-                player.Doors.Advance(.1); player.ActorMotion.Advance(.1); player.Animations.Advance(.1);
+                Step(player);
             }
+            // A fight that broke out is played to its end with ordinary commands.
+            var fought = 0;
+            for (; player.Combat.Active == true && player.Combat.Phase != ClassicCombatPhase.Defeated && fought < 12000; fought++) Step(player);
+            if (player.Combat.Active == true && player.Combat.Phase != ClassicCombatPhase.Defeated)
+                stops.Add(new(map, "fight", $"The fight did not end after {player.Combat.Round} rounds."));
         }
         catch (Exception error) when (Expected(error)) { stops.Add(new(map, "advance", error.Message)); }
+        // A scripted walk of the player ends before anyone can save.
+        for (var wait = 0; player.Moving && wait < 600; wait++) Step(player);
+        foreach (var pid in player.Inventory.SilentItems) _silent.TryAdd(pid, 0);
         // Whatever the scripts changed must survive a save. A second save of the
         // restored session has to hold the same values.
         var path = Path.Combine(Path.GetTempPath(), "opennv-script-survey-" + Guid.NewGuid().ToString("N") + ".json");
@@ -94,6 +123,24 @@ internal static partial class ClassicScriptSurvey
         Add("map", player.CampaignEvents.Failures); Add("spatial", player.Spatial.Failures);
         return stops;
     }
+
+    private static void Step(ClassicPlayerSession player)
+    {
+        if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn && player.Combat.PendingStrike is null)
+        {
+            _fights[player.MapPath] = player.Combat.Round;
+            var before = player.Combat.PlayerActionPoints;
+            var enemy = player.Combat.Members.Where(row => row.Target == ClassicCombatEncounter.PlayerHandle && player.Combat.IsLivingTarget(row.Handle - 1)).Select(row => row.Handle - 1).FirstOrDefault(-1);
+            if (enemy >= 0 && player.Combat.PlayerActionPoints > 0)
+                try { player.Combat.RequestPlayerAttack(enemy); } catch (InvalidOperationException) { }
+            if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn && player.Combat.PlayerActionPoints == before) player.Combat.EndTurn();
+        }
+        player.Advance(.25); player.Doors.Advance(.1); player.ActorMotion.Advance(.1); player.Animations.Advance(.1); player.Combat.AdvanceAction(.1);
+    }
+
+    private static readonly ConcurrentDictionary<int, byte> _silent = [];
+    private static readonly ConcurrentDictionary<string, double> _times = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, int> _fights = new(StringComparer.Ordinal);
 
     private static string? Difference(JsonElement left, JsonElement right, string at)
     {

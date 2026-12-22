@@ -25,8 +25,6 @@ internal sealed partial class ClassicInventory
         void Check(ClassicInventoryEntry container)
         {
             if (!ancestors.Add(Key(container.Origin))) throw new InvalidDataException("Container ownership has a cycle.");
-            if (container.Object.ScriptId != uint.MaxValue || container.Definition.Script != -1)
-                throw new NotSupportedException("This container requires its source script.");
             var flags = container.Object.InstanceFlags;
             if ((flags & 0x02000000) != 0) throw new InvalidOperationException("That container is locked.");
             if ((flags & 0x04000000) != 0) throw new InvalidOperationException("That lock is jammed.");

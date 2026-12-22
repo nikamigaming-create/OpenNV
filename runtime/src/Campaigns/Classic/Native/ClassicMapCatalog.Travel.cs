@@ -8,7 +8,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 // World exits and local map grids are separate requests. Only the session
 // may turn an offered destination into a map transition at a live exit.
 internal sealed record ClassicTravelStop(string Area, string Name, string MapPath, int Elevation = -1,
-    int Tile = -1, int Rotation = -1, int? X = null, int? Y = null)
+    int Tile = -1, int Rotation = -1, int? X = null, int? Y = null, int AreaId = -1, bool Known = true, bool Open = true,
+    int Entry = 0, int KnownBy = 0, int OpenBy = 0)
 {
     internal ClassicMapExit Resolve(ClassicMapCatalog catalog)
     {
@@ -24,14 +25,37 @@ internal sealed record ClassicTravelStop(string Area, string Name, string MapPat
     }
 }
 
+internal sealed record ClassicTownArea(int Id, bool Open, string[] Maps, int X, int Y);
 internal sealed record ClassicWorldTiles(int Columns, string[] Paths);
 
 internal sealed partial class ClassicMapCatalog
 {
     private ClassicTravelStop[]? _destinations;
     internal IReadOnlyList<ClassicTravelStop> Destinations => _destinations ??= Campaign == "fallout-2"
-        ? ReadCities(Read("data/city.txt", out _), ResolveLookup)
-        : FindGateways();
+        ? ReadCities(Read("data/city.txt", out _), ResolveLookup, hidden: true)
+        : FirstTowns();
+
+    private ClassicTownArea[]? _areas;
+    /// <summary>Every town in the world table, open or not, with the maps its entrances name.</summary>
+    internal IReadOnlyList<ClassicTownArea> Areas => _areas ??= Campaign != "fallout-2" ? FirstAreas() : Sections(Read("data/city.txt", out _), "Area").Select(row =>
+        new ClassicTownArea(row.Key, row.Value.TryGetValue("start_state", out var state) && Enabled(state), row.Value.Where(entrance =>
+            entrance.Key.StartsWith("entrance_", StringComparison.OrdinalIgnoreCase)).Select(entrance => entrance.Value.Split(',', StringSplitOptions.TrimEntries))
+            .Where(parts => parts.Length == 7).Select(parts => parts[3]).ToArray(),
+            Coordinate(row.Value, 0), Coordinate(row.Value, 1))).ToArray();
+    private static int Coordinate(Dictionary<string, string> area, int axis) =>
+        area.TryGetValue("world_pos", out var at) && at.Split(',') is { Length: 2 } parts ? Number(parts[axis]) : 0;
+
+    /// <summary>The town a map belongs to: the one with an entrance to it, or to a map of the same named place.</summary>
+    internal int? AreaOf(string path)
+    {
+        if (Campaign == "fallout-1" && Destinations.FirstOrDefault(stop => stop.MapPath == path) is { } way) return way.AreaId;
+        var stem = _mapDescriptions.Where(row => _mapIndices.TryGetValue(row.Key, out var map) && map == path).Select(row => row.Value).FirstOrDefault();
+        if (stem is null) return null;
+        var exact = Areas.FirstOrDefault(area => area.Maps.Contains(stem, StringComparer.OrdinalIgnoreCase));
+        if (exact is not null || Campaign == "fallout-1") return exact?.Id;
+        static string Place(string name) => name.Split(' ', 2)[0];
+        return Areas.FirstOrDefault(area => area.Maps.Any(map => Place(map).Equals(Place(stem), StringComparison.OrdinalIgnoreCase)))?.Id;
+    }
 
     private string ResolveLookup(string name)
     {
@@ -77,14 +101,16 @@ internal sealed partial class ClassicMapCatalog
         return rows;
     }
 
-    internal static ClassicTravelStop[] ReadCities(byte[] bytes, Func<string, string> resolve)
+    /// <summary>Every entrance in the world table. Hidden ones, which a script or a visit may open later, are listed only on request.</summary>
+    internal static ClassicTravelStop[] ReadCities(byte[] bytes, Func<string, string> resolve, bool hidden = false)
     {
         var stops = new List<ClassicTravelStop>();
         foreach (var (id, fields) in Sections(bytes, "Area"))
         {
             if (!fields.TryGetValue("start_state", out var enabled))
                 throw new InvalidDataException($"Unknown initial state for area {id}.");
-            if (!Enabled(enabled)) continue;
+            var known = Enabled(enabled);
+            if (!known && !hidden) continue;
             if (!fields.TryGetValue("area_name", out var name) || string.IsNullOrWhiteSpace(name) ||
                 !fields.TryGetValue("world_pos", out var position) || position.Split(',') is not [var rawX, var rawY])
                 throw new InvalidDataException($"Missing name or position for area {id}.");
@@ -95,45 +121,75 @@ internal sealed partial class ClassicMapCatalog
                 .OrderBy(row => Number(row.Key[9..])))
             {
                 var parts = field.Value.Split(',', StringSplitOptions.TrimEntries);
-                if (parts.Length != 7) throw new InvalidDataException($"Malformed entrance in area {id}.");
-                if (!Enabled(parts[0])) continue;
+                if (parts.Length != 7)
+                {
+                    // Some places nobody can go to at the start are only half written down.
+                    if (!known) continue;
+                    throw new InvalidDataException($"Malformed entrance in area {id}.");
+                }
+                var open = Enabled(parts[0]);
+                if (!open && !hidden) continue;
                 var elevation = Number(parts[4]); var tile = Number(parts[5]); var direction = Number(parts[6]);
                 if (parts[3].Length == 0 || elevation is < -1 or > 2 || tile is < -1 or >= ClassicHexGrid.Count ||
                     direction is < -1 or >= 6)
                     throw new InvalidDataException($"Invalid entrance in area {id}.");
-                stops.Add(new(name, parts[3], resolve(parts[3]), elevation, tile, direction, x, y));
+                string map;
+                // The table still lists a few places that were never made.
+                try { map = resolve(parts[3]); }
+                catch (Exception error) when (!(known && open) && error is InvalidDataException or FileNotFoundException) { continue; }
+                stops.Add(new(name, parts[3], map, elevation, tile, direction, x, y, id, known, open));
             }
         }
-        return stops.Count > 0 ? stops.ToArray() : throw new InvalidDataException("No open world entrances.");
+        return stops.Any(stop => stop is { Known: true, Open: true }) ? stops.ToArray() : throw new InvalidDataException("No open world entrances.");
     }
 
-    // The first game has no city.txt. Its MAP.MSG separates named settlements
-    // from terrain encounters. Require a visible outbound world grid on the
-    // entering level before listing a named gateway. There are no fabricated
-    // overland coordinates or entrances to interior floors.
-    private ClassicTravelStop[] FindGateways()
-    {
-        var messages = Encoding.Latin1.GetString(Read("text/english/game/worldmap.msg", out _));
-        var excluded = Regex.Matches(messages, @"^\s*\{(?:100[0-4]|501)\}\{[^}]*\}\{([^}]*)\}", RegexOptions.Multiline)
-            .Select(match => match.Groups[1].Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var result = new List<ClassicTravelStop>();
-        foreach (var (index, path) in _mapIndices.OrderBy(row => row.Key))
+    internal const int Cathedral = 11, Base = 8, CathedralCrater = 12, BaseCrater = 13;
+    private ClassicOverland? _overland;
+    internal ClassicOverland Overland => _overland ??= Campaign == "fallout-1" ? ClassicOverland.First(Program())
+        : ClassicOverland.Second(Read("data/worldmap.txt", out _), name =>
         {
-            if (!_mapDescriptions.TryGetValue(index, out var name) || excluded.Contains(name) ||
-                result.Any(stop => string.Equals(stop.Area, name, StringComparison.OrdinalIgnoreCase)) ||
-                !Maps.Contains(path) || !Enumerable.Range(0, 3).Any(e => !string.IsNullOrEmpty(_messages.GetValueOrDefault(200 + 3 * index + e)))) continue;
-            var level = Load(path);
-            var elevation = level.Map.EnteringElevation;
-            if (!_messages.TryGetValue(200 + 3 * index + elevation, out var label) || label.Length == 0 ||
-                excluded.Contains(label) || !level.Objects.TopLevelObjects.Any(row => row.Elevation == elevation &&
-                    (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) &&
-                    row.InstanceValues is [WorldExitIndex, _, _, _])) continue;
-            result.Add(new(name, label, path));
-        }
-        return result.Count > 0 ? result.ToArray() : throw new InvalidDataException("No named world gateways.");
+            // The table still lists a few places that were never made.
+            try { return ResolveLookup(name); }
+            catch (Exception error) when (error is InvalidDataException or FileNotFoundException) { return null; }
+        });
+
+    private readonly Dictionary<string, Dictionary<int, string>> _said = new(StringComparer.Ordinal);
+    /// <summary>A line of one of the game's own message files.</summary>
+    internal string? Said(string file, int number)
+    {
+        if (!_said.TryGetValue(file, out var lines)) _said[file] = lines = ClassicItemDefinitions.Messages(Read($"text/english/game/{file}.msg", out _));
+        return lines.GetValueOrDefault(number);
     }
 
-    internal const int WorldExitIndex = -2;
+    // The first game's towns are in its program. The two craters stand where the places they were made of stood.
+    private ClassicTravelStop[] FirstTowns()
+    {
+        var stops = new List<ClassicTravelStop>();
+        foreach (var town in Overland.Towns)
+            for (var way = 0; way < town.Ways.Length; way++)
+            {
+                var path = Canonical("maps/" + town.Ways[way].Map);
+                if (!_pathIndices.TryGetValue(path, out var index) || !_mapDescriptions.TryGetValue(index, out var area)) throw new InvalidDataException($"The town map '{path}' has no name.");
+                stops.Add(new(area, Said("worldmap", 200 + 10 * town.Id + way) is { Length: > 0 } name ? name : area, path, AreaId: town.Id, Known: town.Id == 0,
+                    X: town.Column < 0 ? null : town.Column * ClassicOverland.Square + ClassicOverland.Square / 2, Y: town.Row < 0 ? null : town.Row * ClassicOverland.Square + ClassicOverland.Square / 2,
+                    Entry: town.Ways[way].Entrance, KnownBy: town.KnownBy, OpenBy: town.Ways[way].OpenBy));
+            }
+        return [.. stops];
+    }
+
+    private ClassicTownArea[] FirstAreas() => [.. Destinations.Where(stop => stop.X is not null).GroupBy(stop => stop.AreaId).Select(town =>
+        new ClassicTownArea(town.Key, town.Key == 0, [.. town.Select(stop => stop.Area).Distinct()], town.First().X!.Value, town.First().Y!.Value))];
+
+    /// <summary>The hexes a chance meeting on this map may begin on.</summary>
+    internal (int Elevation, int Tile)[] RandomStarts(string path)
+    {
+        if (Campaign == "fallout-1" || !_pathIndices.TryGetValue(path, out var index)) return [];
+        var section = Regex.Match(Encoding.Latin1.GetString(Read("data/maps.txt", out _)), @"^\s*\[Map\s+0*" + index + @"\](.*?)(?=^\s*\[|\z)", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline);
+        return [.. Regex.Matches(section.Groups[1].Value, @"^\s*random_start_point_\d+\s*=\s*elev:\s*(\d+)\s*,\s*tile_num:\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)
+            .Select(match => (Number(match.Groups[1].Value), Number(match.Groups[2].Value)))];
+    }
+
+    internal const int WorldExitIndex = -2, TownExitIndex = -1;
     internal ClassicWorldTiles TravelArt()
     {
         if (Campaign == "fallout-1") return new(1, ["art/intrface/worldmap.frm"]);

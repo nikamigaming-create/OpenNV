@@ -27,6 +27,7 @@ internal sealed partial class ClassicPlayerHud : Control
     internal event Action? FocusRequested;
     internal event Action? MenuRequested;
     internal event Action? InventoryRequested;
+    internal event Action? PipBoyRequested;
     internal int DisplayedHitPoints => _player.HitPoints;
     internal int DisplayedArmorClass => _player.ArmorClass;
 
@@ -39,7 +40,7 @@ internal sealed partial class ClassicPlayerHud : Control
         // Source IFACE.FRM positions remain in their original 640x100 canvas.
         Button("PlayerCharacter", "chaup.frm", "chadn.frm", new(526, 59), ShowCharacter, "Character");
         Button("PlayerInventory", "invbutup.frm", "invbutdn.frm", new(211, 41), () => InventoryRequested?.Invoke(), "Inventory");
-        Button("PlayerPipBoy", "pipup.frm", "pipdn.frm", new(526, 78), () => Message("Pip-Boy restoration is in progress."), "Pip-Boy");
+        Button("PlayerPipBoy", "pipup.frm", "pipdn.frm", new(526, 78), () => PipBoyRequested?.Invoke(), "Pip-Boy · P");
         Button("PlayerMap", "mapup.frm", "mapdn.frm", new(526, 40), () => FocusRequested?.Invoke(), "Center on player");
         Button("PlayerOptions", "optiup.frm", "optidn.frm", new(210, 62), () => MenuRequested?.Invoke(), "Menu · Escape");
         _models = new ClassicInventoryModels(); AddChild(_models); _models.Configure(_font);

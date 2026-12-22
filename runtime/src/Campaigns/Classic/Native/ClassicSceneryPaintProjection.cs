@@ -39,7 +39,7 @@ internal sealed class ClassicSceneryPaintProjection
         // A multipart model uses the same qualified FRM rectangle for placement,
         // UVs and the depth atlas. Cropping each part to its mesh bounds breaks seams.
         _center = paintCenter ?? ClassicSceneryPlacement.Project(instance, pixelsPerMeter, orientation).GetCenter();
-        View = orientation.Basis.Inverse() * _screenX.Cross(_screenY).Normalized();
+        View = orientation.Basis.Inverse() * _screenY.Cross(_screenX).Normalized();
         DepthTolerance = depthTolerancePixels / Math.Min(_screenX.Length(), _screenY.Length());
         Depth = sharedDepth ?? BuildDepth(width, height);
     }
@@ -61,7 +61,7 @@ internal sealed class ClassicSceneryPaintProjection
     private ImageTexture BuildDepth(int width, int height)
     {
         var depth = Enumerable.Repeat(float.MinValue, checked(width * height)).ToArray();
-        var canonicalView = _screenX.Cross(_screenY).Normalized();
+        var canonicalView = _screenY.Cross(_screenX).Normalized();
         Vector3 Project(Vector3 point) => new(_screenX.Dot(point) - _center.X + width / 2f,
             _screenY.Dot(point) - _center.Y + height / 2f, canonicalView.Dot(point));
         foreach (var part in Parts)

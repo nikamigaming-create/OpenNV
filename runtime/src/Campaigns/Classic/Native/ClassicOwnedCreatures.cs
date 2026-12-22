@@ -6,17 +6,17 @@ using OpenNV.Runtime.Formats.Gamebryo;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame, string Skeleton, string Model,
-    float ForwardYawDegrees, Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
-    Dictionary<string, string>? SequenceNames = null);
+    Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
+    Dictionary<string, string>? SequenceNames = null, string[]? Parts = null, Dictionary<int, string[]>? Held = null, float Scale = 0, float WeaponScale = 1);
 internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
 internal sealed class ClassicOwnedCreatures
 {
-    private sealed record ModelSource(RuntimeLiveContentSource Library, byte[] Skeleton, byte[] Model,
+    private sealed record ModelSource(RuntimeLiveContentSource Library, byte[] Skeleton, byte[] Model, byte[][] Parts,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> Clips);
     private readonly ClassicCreatureRecipe _recipe;
-    private readonly Dictionary<ClassicCreatureBinding, ModelSource> _sources = [];
+    private readonly Dictionary<(ClassicCreatureBinding Binding, int Weapon), ModelSource> _sources = [];
 
     internal ClassicOwnedCreatures()
     {
@@ -44,43 +44,51 @@ internal sealed class ClassicOwnedCreatures
     }
 
     internal ClassicCreatureBody? Create(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed,
-        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve)
+        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf)
     {
         var name = Path.GetFileNameWithoutExtension(artPath);
         var binding = _recipe.Bindings.SingleOrDefault(row => name.Length == row.ArtBase.Length + 2 &&
             name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
         if (binding is null) return null;
-        if (((placed.Fid >> 12) & 0xf) != 0)
-            throw new NotSupportedException($"Creature {binding.ArtBase} held equipment needs its weapon/socket/clip binding; original armed art retained.");
-        var sourceState = (int)((placed.Fid >> 16) & 0xff);
+        if (binding.Model.StartsWith("own:", StringComparison.Ordinal))
+        {
+            var made = new ClassicCreatureBody();
+            try { made.ConfigureOwn(binding, own(binding.Model[4..]), placed, art.Frame(artPath, placed.Rotation, placed.Frame).Frame, art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0), policy); return made; }
+            catch { made.Free(); throw; }
+        }
+        // A robot's weapon is part of it. Others hold the owned model of what the original gave them.
+        var weapon = (int)((placed.Fid >> 12) & 0xf); var held = binding.Held?.GetValueOrDefault(weapon); if (held is null) weapon = 0;
+        var sourceState = (int)((placed.Fid >> 16) & 0xff); if (sourceState >= 20) sourceState = 0;
         if (!binding.SourceAnimations.TryGetValue(sourceState, out var role))
             throw new NotSupportedException($"Creature {binding.ArtBase} action {sourceState} has no faithful 3D clip; original art retained.");
-        if (!_sources.TryGetValue(binding, out var model))
+        if (!_sources.TryGetValue((binding, weapon), out var model))
         {
             var library = resolve(binding.Model, binding.SourceGame);
             byte[] Read(string path) => library.TryRead(path, null, out var bytes, out _)
                 ? bytes : throw new FileNotFoundException("Owned creature resource is absent: " + path);
             var clips = new Dictionary<string, (FalloutNifFile, FalloutNifControllerSequence)>();
-            foreach (var (key, path) in binding.Animations)
+            foreach (var (key, usual) in binding.Animations)
             {
+                var path = held is not null && key is "idle" or "attack" && held is not null ? held[key == "idle" ? 0 : 1] : usual;
                 var file = FalloutNifFile.Read(Read(path));
                 var clipsInFile = file.Roots.Select(file.ReadObject).OfType<FalloutNifControllerSequence>().ToArray();
                 var sequence = clipsInFile[SelectSequence(clipsInFile.Select(clip => clip.Name).ToArray(),
-                    binding.SequenceNames?.GetValueOrDefault(key), path)];
-                if (!float.IsFinite(sequence.StartTime) || !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime)
+                    path == usual ? binding.SequenceNames?.GetValueOrDefault(key) : null, path)];
+                if (!float.IsFinite(sequence.StartTime) || !float.IsFinite(sequence.StopTime) || sequence.StopTime < sequence.StartTime)
                     throw new InvalidDataException("Creature clip has no complete source duration: " + path);
                 clips.Add(key, (file, sequence));
             }
-            model = new(library, Read(binding.Skeleton), Read(binding.Model), clips);
-            _sources.Add(binding, model);
+            model = new(library, Read(binding.Skeleton), Read(binding.Model), (binding.Parts ?? []).Select(Read).ToArray(), clips);
+            _sources.Add((binding, weapon), model);
         }
         var body = new ClassicCreatureBody();
         try
         {
-            var reference = art.Frame($"art/critters/{binding.ArtBase}aa.frm", placed.Rotation, 0).Frame;
+            // Seen from the side it shows how long and how high it is, whichever way this one faces.
+            var reference = art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0);
             var frame = art.Frame(artPath, placed.Rotation, placed.Frame).Frame;
             body.Configure(binding, model.Library, model.Skeleton, model.Model, model.Clips,
-                placed, role, frame, reference, policy);
+                placed, role, frame, reference, policy, model.Parts, weapon == 0 ? null : weaponOf(placed, weapon));
             return body;
         }
         catch { body.Free(); throw; }

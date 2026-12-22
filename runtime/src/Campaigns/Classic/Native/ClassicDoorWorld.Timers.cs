@@ -9,8 +9,9 @@ internal sealed partial class ClassicDoorWorld
     internal ClassicIntTimerContract? TimerContract => player.HasCampaignClock ? new(10) : null;
     private ClassicIntTimerState _timers = ClassicIntTimerState.Initial with
     { CurrentTick = player.Choice.Campaign == "fallout-1" ? 264600 : player.HasCampaignClock ? 302400 : 0 };
-    internal long? CurrentGameTime => TimerContract is null || _timerFailure is not null ? null : _timers.CurrentTick;
+    internal long? CurrentGameTime => TimerContract is null ? null : _timers.CurrentTick;
     private double _timerElapsed;
+    // The latest timed event that could not finish. It is reported and dropped; the clock and everybody else go on.
     private string? _timerFailure;
 
     internal void RemoveActorTimers(int serial) => _timers = _timers with
@@ -18,8 +19,8 @@ internal sealed partial class ClassicDoorWorld
 
     internal void CompleteCombatRound()
     {
-        if (player.Choice.Campaign != "fallout-2" || CurrentGameTime is null || player.Combat.Active != true)
-            throw new NotSupportedException("Combat round requires the active shared FO2 clock.");
+        // A fight in a session without a clock still has rounds; time just stands still.
+        if (CurrentGameTime is null) return;
         // The source sequence boundary adds five seconds, not wall-clock animation time.
         _timers = _timers with { CurrentTick = checked(_timers.CurrentTick + 50) };
     }
@@ -27,11 +28,19 @@ internal sealed partial class ClassicDoorWorld
     internal void Leave(string destination)
     {
         if (destination == player.MapPath) return;
-        if (_timerFailure is not null) throw new NotSupportedException(_timerFailure);
         // Source transition cleanup removes script events. Changing elevation
         // within the same MAP does not leave that map.
         _timers = _timers with { Pending = [] };
+        _nextMinute = null;
         SwitchExports(destination);
+    }
+
+    /// <summary>Time spent between maps, where nothing is waiting to happen.</summary>
+    internal void Journey(int ticks)
+    {
+        if (ticks <= 0 || CurrentGameTime is not { } before) return;
+        _timers = _timers with { CurrentTick = checked(_timers.CurrentTick + ticks) };
+        player.Passed(before, _timers.CurrentTick);
     }
 
     private ClassicDoorClockSave SaveClock() => new(player.MapPath, _timers, _timerElapsed, _timerFailure);
@@ -49,67 +58,94 @@ internal sealed partial class ClassicDoorWorld
             if (!OwnsTimer(saved.Map, timer.TargetHandle))
                 throw new InvalidDataException("Saved timer has no source-bound native event owner.");
         _timers = saved.Timers; _timerElapsed = saved.Elapsed; _timerFailure = saved.Failure;
-        if (_timerFailure is not null) _pendingMessages.Enqueue(_timerFailure);
     }
 
     private void AdvanceScriptTime(double delta)
     {
-        if (TimerContract is null || _timerFailure is not null) return;
+        if (TimerContract is null) return;
         _timerElapsed += delta;
         if (_timerElapsed < .1 - 1e-9) return;
         // The original ordinary update advances one tick after the elapsed-time
         // threshold and resets its wall-clock marker; it does not catch up a
         // stalled frame by advancing several seconds of game time.
         _timerElapsed = 0;
-        try
+        if (player.Choice.Campaign == "fallout-2" && player.Combat.Active is null) return;
+        AdvanceClock(player.Choice.Campaign == "fallout-2" && player.Combat.Active == true ? _timers.CurrentTick : checked(_timers.CurrentTick + 1), ClassicIntEvents.InstructionBudget);
+        Minute();
+    }
+
+    // Every script on a map hears of each minute that goes by there, or once of a longer wait.
+    private const int MinuteTicks = 600;
+    private long? _nextMinute;
+    private void Minute()
+    {
+        _nextMinute ??= _timers.CurrentTick + MinuteTicks;
+        if (_timers.CurrentTick < _nextMinute || Conversation is not null || player.Combat.Active == true || player.PendingTravel is not null) return;
+        _nextMinute = _timers.CurrentTick + MinuteTicks;
+        player.CampaignEvents.PassedMinute();
+    }
+
+    /// <summary>Lets game time go by at once, as resting does. Whatever falls due on this map happens on the way.</summary>
+    internal void PassTime(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        player.Combat.RequireExploration();
+        if (TimerContract is null) return;
+        var until = checked(_timers.CurrentTick + ticks);
+        // An event may end the wait: it can start a fight, a conversation or a journey.
+        while (_timers.CurrentTick < until && Conversation is null && player.Combat.Active != true && player.PendingTravel is null)
+            AdvanceClock(_timers.Pending.Count != 0 && _timers.Pending[0].DueTick < until ? Math.Max(_timers.Pending[0].DueTick, _timers.CurrentTick + 1) : until, ClassicIntEvents.InstructionBudget);
+        Minute();
+    }
+
+    private void AdvanceClock(int through, int budget)
+    {
+        var before = _timers.CurrentTick;
+        while (_timers.Pending.Count != 0 && _timers.Pending[0].DueTick <= (through = Math.Max(through, _timers.CurrentTick)))
         {
-            if (player.Choice.Campaign == "fallout-2" && player.Combat.Active is null) return;
-            var through = player.Choice.Campaign == "fallout-2" && player.Combat.Active == true
-                ? _timers.CurrentTick : checked(_timers.CurrentTick + 1);
-            var budget = 100000;
-            while (_timers.Pending.Count != 0 && _timers.Pending[0].DueTick <= through)
+            // Everyone else waits while somebody talks. What is still due after an endless chain waits for the next tick.
+            if (Conversation is not null || budget <= 0) return;
+            var delivery = ClassicIntTimerOwner.TakeNextDue(_timers, through);
+            var waiting = _timers.Pending.Count;
+            try { budget -= Deliver(delivery); }
+            catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or FileNotFoundException or OverflowException)
             {
-                if (budget <= 0) throw new NotSupportedException("Script timer callbacks exceeded the per-tick execution budget.");
-                var delivery = ClassicIntTimerOwner.TakeNextDue(_timers, through);
-                if (player.Actors.Contains(delivery.Event.TargetHandle - 1))
-                {
-                    player.Actors.Dispatch(delivery.Event.TargetHandle - 1, 22, delivery.Event.FixedParameter, timers: delivery.State);
-                    budget--;
-                    continue;
-                }
-                if (delivery.Event.TargetHandle == MapController || player.Animations.Contains(delivery.Event.TargetHandle - 1))
-                {
-                    var delivered = delivery.Event.TargetHandle == MapController
-                        ? player.CampaignEvents.DispatchTimer(delivery) : player.Animations.DispatchTimer(delivery);
-                    // An object without a timed procedure still consumes its event.
-                    if (!delivered) _timers = delivery.State;
-                    budget--;
-                    continue;
-                }
-                var entry = _entries[Key(player.MapPath, delivery.Event.TargetHandle - 1)];
-                if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
-                if (entry.State is null || entry.Definition.Program is null)
-                    throw new NotSupportedException("Scheduled source object has no admitted timed-event procedure.");
-                var execution = Execute(entry, 22, timerState: delivery.State,
-                    fixedParameter: delivery.Event.FixedParameter, budget: budget);
-                Validate(execution.Result, player.MapPath);
-                budget -= Math.Max(1, execution.Result.ExecutedInstructions);
-                Commit(entry, execution);
+                _timerFailure = $"Timed event stopped on {player.MapPath}: {error.Message}";
+                _pendingMessages.Enqueue(_timerFailure);
+                if (_timers.Pending.Count == waiting) _timers = delivery.State;
             }
-            _timers = ClassicIntTimerOwner.AdvanceIdle(_timers, through);
         }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or FileNotFoundException or OverflowException)
+        _timers = ClassicIntTimerOwner.AdvanceIdle(_timers, Math.Max(through, _timers.CurrentTick));
+        player.Passed(before, _timers.CurrentTick);
+    }
+
+    private int Deliver(ClassicIntTimerDelivery delivery)
+    {
+        var target = delivery.Event.TargetHandle;
+        if (player.Actors.Contains(target - 1))
         {
-            // Keep the failed event and freeze this clock rather than losing
-            // work, retrying each frame or publishing a partial callback.
-            _timerFailure = $"Script timer stopped on {player.MapPath}: {error.Message}";
-            _pendingMessages.Enqueue(_timerFailure);
+            player.Actors.Dispatch(target - 1, 22, delivery.Event.FixedParameter, timers: delivery.State);
+            return 1;
         }
+        if (target == MapController || player.Animations.Contains(target - 1))
+        {
+            // An object without a timed procedure still consumes its event.
+            if (!(target == MapController ? player.CampaignEvents.DispatchTimer(delivery) : player.Animations.DispatchTimer(delivery))) _timers = delivery.State;
+            return 1;
+        }
+        if (player.Inventory.Wake(delivery)) return 1;
+        // Whoever has gone since asking to be woken is not there to answer.
+        if (!_entries.TryGetValue(Key(player.MapPath, target - 1), out var entry)) { _timers = delivery.State; return 1; }
+        if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
+        if (entry.State is null || entry.Definition.Program is null)
+            throw new NotSupportedException("Scheduled source object has no admitted timed-event procedure.");
+        return Math.Max(1, Run(entry, 22, delivery.State, delivery.Event.FixedParameter).ExecutedInstructions);
     }
 
     private sealed class UseTransaction(ClassicDoorWorld owner, string map, int? sceneryCaller = null) : IClassicIntObjectUseDispatcher
     {
         internal Dictionary<string, ClassicIntProcedureState> States { get; } = [];
+        internal List<int> Later { get; } = [];
         private int _depth;
 
         public ClassicIntProcedureResult Use(int sourceObject, int targetObject,
@@ -120,10 +156,15 @@ internal sealed partial class ClassicDoorWorld
             var sourceKey = Key(map, sourceObject - 1);
             var targetKey = Key(map, targetObject - 1);
             var fromScenery = _depth == 0 && sourceObject == sceneryCaller;
-            if ((!fromScenery && !owner._entries.ContainsKey(sourceKey)) || !owner._entries.TryGetValue(targetKey, out var target))
-                throw new NotSupportedException("Script use target has no native interaction owner.");
+            if (!fromScenery && !owner._entries.ContainsKey(sourceKey)) throw new NotSupportedException("Script use source has no native interaction owner.");
+            if (!owner._entries.TryGetValue(targetKey, out var target))
+            {
+                // Other scenery answers once this event is over. Characters and the player do nothing when used.
+                Later.Add(targetObject);
+                return current;
+            }
             if (target.Failure is not null) throw new NotSupportedException(target.Failure);
-            if (target.Pose.Direction != 0) throw new NotSupportedException("Script use requires an unbound overlapping door animation.");
+            if (target.Pose.Direction != 0) return current; // A door that is already moving finishes first.
             if (!fromScenery) States[sourceKey] = current.State;
             var state = States.GetValueOrDefault(targetKey) ?? target.State;
             if (target.Definition.Program is not null && state is null)

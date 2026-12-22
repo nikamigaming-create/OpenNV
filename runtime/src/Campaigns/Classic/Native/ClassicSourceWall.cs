@@ -97,8 +97,8 @@ internal static class ClassicSourceWall
             foreach (var point in corners)
             {
                 vertices.Add(point); normals.Add(normal);
-                var screenX = -16 * MathF.Sqrt(3) * point.X + 16 * point.Z;
-                var screenY = 4 * MathF.Sqrt(3) * point.X + 12 * point.Z - policy.PixelsPerMeter * point.Y;
+                var screenX = 16 * MathF.Sqrt(3) * point.X + 16 * point.Z;
+                var screenY = -4 * MathF.Sqrt(3) * point.X + 12 * point.Z - policy.PixelsPerMeter * point.Y;
                 uv.Add(new((screenX - left + 0.5f) / frame.Width, (screenY - topOffset + 0.5f) / frame.Height));
             }
             if ((corners[2] - corners[0]).Cross(corners[1] - corners[0]).Dot(normal) > 0)

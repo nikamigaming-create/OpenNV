@@ -16,7 +16,7 @@ internal static class ClassicHexBlockout
         Vector2I Corner(int tile, int index)
         {
             var hex = Fo1HexMath.Coordinate(tile);
-            return new Vector2I(hex.X * 3, hex.Y * 2 - (hex.X & 1)) + CornerOffsets[index];
+            return new Vector2I(hex.X * -3, hex.Y * 2 - (hex.X & 1)) + CornerOffsets[index];
         }
         static (Vector2I, Vector2I) Edge(Vector2I a, Vector2I b) => a.X < b.X || a.X == b.X && a.Y < b.Y ? (a, b) : (b, a);
         foreach (var (tile, height) in walls)
@@ -234,7 +234,7 @@ internal static class ClassicHexBlockout
             var ring = new int[6];
             for (var side = 0; side < 6; side++)
             {
-                var key = new Vector2I(coordinate.X * 3, coordinate.Y * 2 - (coordinate.X & 1)) + CornerOffsets[side];
+                var key = new Vector2I(coordinate.X * -3, coordinate.Y * 2 - (coordinate.X & 1)) + CornerOffsets[side];
                 if (!corners.TryGetValue(key, out var index))
                 { index = vertices.Count; corners.Add(key, index); vertices.Add(new(key.X / (2f * MathF.Sqrt(3)), 0, key.Y / 2f)); }
                 ring[side] = index;
@@ -276,11 +276,12 @@ internal static class ClassicHexBlockout
     {
         var halfWidth = Fo1HexMath.ColumnSpacingMeters;
         Vector3[] vertices = [new(-halfWidth, 0, -1), new(-halfWidth, 0, 1), new(halfWidth, 0, 1), new(halfWidth, 0, -1)];
-        Vector2[] uv = [new(0, 0), new(0, 1), new(1, 1), new(1, 0)];
+        // The picture's columns run with the map's, towards negative X.
+        Vector2[] uv = [new(1, 0), new(1, 1), new(0, 1), new(0, 0)];
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices; arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();
-        arrays[(int)Mesh.ArrayType.Tangent] = new float[] { 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1 };
+        arrays[(int)Mesh.ArrayType.Tangent] = new float[] { -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1 };
         arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 3, 2, 0, 2, 1 };
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(0, material);
         return mesh;

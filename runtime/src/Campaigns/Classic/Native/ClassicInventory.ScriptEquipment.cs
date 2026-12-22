@@ -38,7 +38,9 @@ internal sealed partial class ClassicInventory
 
         public int ReadSlot(int owner, int slot)
         {
-            if (slot is < 0 or > 2) throw new NotSupportedException($"Unsupported critter inventory slot {slot}.");
+            // Minus two asks how many stacks there are; any other number names no slot.
+            if (slot == -2) return Everything(owner).Count;
+            if (slot is < 0 or > 2) return 0;
             ClassicInventoryEntry? item;
             if (owner == int.MaxValue)
             {
@@ -50,7 +52,8 @@ internal sealed partial class ClassicInventory
             {
                 uint mask = slot switch { 0 => 0x04000000, 1 => 0x02000000, _ => 0x01000000 };
                 var location = ClassicItemLocation.Container(session.MapPath, owner - 1);
-                item = inventory.At(location).SingleOrDefault(row => (row.Object.Flags & mask) != 0 &&
+                if (slot != 0 && inventory.Rearmed(owner - 1)) item = slot == 1 ? inventory.ResidentHeld(owner - 1) : null;
+                else item = inventory.At(location).SingleOrDefault(row => (row.Object.Flags & mask) != 0 &&
                     row.Object.Pid == row.Origin.Pid && inventory.Original(row.Origin).Location == location);
             }
             return item is null ? 0 : Handle(item);
@@ -63,6 +66,12 @@ internal sealed partial class ClassicInventory
                 .Select(row => new ClassicIntInventoryEntry(owner, Handle(row), row.Object.Quantity)).ToArray();
         }
 
+        public IReadOnlyList<ClassicIntInventoryEntry> Everything(int owner)
+        {
+            var location = owner == int.MaxValue ? ClassicItemLocation.Player : ClassicItemLocation.Container(session.MapPath, owner - 1);
+            return inventory.At(location).Select(row => new ClassicIntInventoryEntry(owner, Handle(row), row.Object.Quantity)).ToArray();
+        }
+
         public int ItemSubtype(int pid) => inventory.Definition(pid).Subtype;
 
         internal ClassicInventoryEntry Entry(int handle) => Find(handle) is null
@@ -73,7 +82,9 @@ internal sealed partial class ClassicInventory
             if (Find(handle) is null) return null;
             var item = _known[handle];
             return item.Location.Kind == "player" ? new(int.MaxValue, item.Object.Quantity) :
-                item.Location.Kind == "container" && item.Location.Map == session.MapPath ? new(checked(item.Location.Host!.Value + 1), item.Object.Quantity) : null;
+                item.Location.Kind == "container" && item.Location.Map == session.MapPath ? new(checked(item.Location.Host!.Value + 1), item.Object.Quantity) :
+                // Taken from its owner by an earlier turn and not given back yet.
+                item.Location == ClassicItemLocation.Removed ? new(0, item.Object.Quantity) : null;
         }
 
         public ClassicIntWorldObject? Find(int handle)
@@ -83,8 +94,10 @@ internal sealed partial class ClassicInventory
             {
                 // Rebind a retained script reference after a turn/save.
                 foreach (var item in inventory.Carried) Handle(item);
-                foreach (var actor in session.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType is 0 or 1))
+                // What the player carries is asked about far more often than all the rest.
+                if (!_known.ContainsKey(handle)) foreach (var actor in session.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType is 0 or 1))
                     foreach (var item in inventory.At(ClassicItemLocation.Container(session.MapPath, actor.Serial))) Handle(item);
+                if (!_known.ContainsKey(handle)) foreach (var item in inventory.At(ClassicItemLocation.Removed)) Handle(item);
             }
             return !_known.TryGetValue(handle, out var stack) ? null :
                 new ClassicIntWorldObject(handle, stack.Object.Pid, -1, session.Elevation, false);

@@ -25,11 +25,14 @@ internal sealed partial class ClassicWorldTravelScreen : Control
     private string? _failure;
     private int _held = -1;
     private Vector2? _drag;
-    private bool _moving;
+    private bool _moving, _underway, _departed;
+    private Action<Action> _leave = null!;
+    private ClassicArtCache _art = null!;
+    private Func<ClassicPlayerBody?> _walker = null!;
 
-    internal void Configure(ClassicArtCache art, ClassicPlayerSession player, Action<ClassicMapExit> travel)
+    internal void Configure(ClassicArtCache art, ClassicPlayerSession player, Func<ClassicPlayerBody?> walker, Action<Action> leave, Action<ClassicMapExit> travel)
     {
-        _player = player;
+        _player = player; _art = art; _walker = walker; _leave = leave;
         _offers = player.WorldDestinations();
         if (_offers.Length == 0) throw new InvalidDataException("No other overland destinations were found.");
         _travel = travel;
@@ -94,7 +97,7 @@ internal sealed partial class ClassicWorldTravelScreen : Control
 
     public override void _Draw()
     {
-        if (!_showing) return;
+        if (!_showing || _underway) return;
         DrawRect(new Rect2(-Position / Scale, ClassicCanvas.Bounds(this).Size / Scale), new Color("0c0d0c"));
         for (var index = 0; index < _tiles.Length; index++)
         {
@@ -113,6 +116,12 @@ internal sealed partial class ClassicWorldTravelScreen : Control
             if (!Chart.Grow(-6).HasPoint(center)) continue;
             var marker = stop == _offers[_selected] ? _target : _site;
             DrawTexture(marker, (center - marker.GetSize() * .5f).Round());
+        }
+        if (_player.WorldPosition is { } here)
+        {
+            var at = (_origin + new Vector2(here.X, here.Y) * _scale).Round();
+            DrawLine(at - new Vector2(6, 0), at + new Vector2(7, 0), Colors.Red);
+            DrawLine(at - new Vector2(0, 6), at + new Vector2(0, 7), Colors.Red);
         }
         DrawTexture(_plate, Vector2.Zero);
         DrawRect(new Rect2(500, 140, 118, 171), new Color("131a11"));
@@ -153,7 +162,7 @@ internal sealed partial class ClassicWorldTravelScreen : Control
 
     public override void _Input(InputEvent input)
     {
-        if (!_showing) return;
+        if (!_showing || _underway) return;
         if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             GetViewport().SetInputAsHandled();
@@ -207,7 +216,10 @@ internal sealed partial class ClassicWorldTravelScreen : Control
             for (var i = 0; i < _offers.Length; i++)
                 if (_offers[i] is { X: { } x, Y: { } y } &&
                     point.DistanceTo(_origin + new Vector2(x, y) * _scale) <= 7)
-                { SelectStop(i); break; }
+                { SelectStop(i); return; }
+            // Anywhere else is open country to walk through.
+            var spot = (point - _origin) / _scale;
+            Travel(spot, () => { _offers = _player.WorldDestinations(); _selected = Math.Clamp(_selected, 0, _offers.Length - 1); QueueRedraw(); });
         }
         else if (Up.HasPoint(point)) SelectStop(Top - Rows);
         else if (Down.HasPoint(point)) SelectStop(Top + Rows);
@@ -222,9 +234,59 @@ internal sealed partial class ClassicWorldTravelScreen : Control
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or
             FileNotFoundException or NotSupportedException)
         { _failure = error.Message; QueueRedraw(); return; }
+        if (target is not null && _offers[_selected] is { X: { } x, Y: { } y }) Travel(new(x, y), () => Close(target));
+        else Close(target);
+    }
+
+    private void Close(ClassicMapExit? target)
+    {
         Restore();
         QueueFree();
+        if (target is null) _player.StepOut();
         if (target is not null) _travel(target);
+    }
+
+    // Shows the way there before anything happens at its end.
+    private void Travel(Vector2 to, Action arrived)
+    {
+        var start = _player.WorldPosition ?? _player.TownPosition;
+        if (start is not { } from || new Vector2(from.X, from.Y).DistanceTo(to) < 4) { arrived(); return; }
+        ClassicPlayerBody? body = null;
+        try { body = _walker(); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException) { GD.PushWarning("Traveller: " + error.Message); }
+        // The way there is gone first, up to where it ends or somebody is met; then it is shown.
+        var car = _player.Driven(from, ((int)to.X, (int)to.Y)); ClassicRoadTrip trip;
+        try { trip = _player.SetOff((int)to.X, (int)to.Y); }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { _failure = error.Message; QueueRedraw(); return; }
+        var goal = to; var whole = new Vector2(from.X, from.Y).DistanceTo(to); to = new(trip.End.X, trip.End.Y); car = Math.Min(1, car * whole / Math.Max(1, new Vector2(from.X, from.Y).DistanceTo(to)));
+        _failure = null; _underway = true; QueueRedraw();
+        void Set(Action go) { if (_departed) go(); else { _departed = true; _leave(go); } }
+        Set(() =>
+        {
+            var drive = new ClassicWorldDrive();
+            GetParent().AddChild(drive);
+            drive.Configure(_tiles.Cast<ImageTexture>().ToArray(), _columns, new(from.X, from.Y), to, car, body,
+                _offers.Where(stop => stop is { X: not null, Y: not null }).Select(stop => (stop.Area, new Vector2(stop.X!.Value, stop.Y!.Value))).Distinct(),
+                () => { if (trip.Over) Close(null); else if (trip.Meeting is { } meeting) Face(meeting, goal, arrived); else { _underway = false; QueueRedraw(); arrived(); } });
+        });
+    }
+
+    // Whoever is seen in time can be left alone; the journey then goes on.
+    private void Face(ClassicRoadMeeting meeting, Vector2 goal, Action arrived)
+    {
+        var meet = meeting.Sight is null;
+        void Go()
+        {
+            if (!meet) { _underway = false; Travel(goal, arrived); return; }
+            ClassicMapExit exit;
+            try { exit = _player.Meet(meeting); }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { _failure = error.Message; _underway = false; QueueRedraw(); return; }
+            Close(exit);
+        }
+        if (meet) { Go(); return; }
+        var choice = ClassicChoiceScreen.Open(GetParent(), _art, () => (_player.Catalog.Said("worldmap", 2999) ?? "Do you wish to encounter:", meeting.Sight!,
+            [new("Go there", ""), new("Go round", "")]), index => { meet = index == 0; return false; });
+        choice.TreeExited += () => { if (IsInsideTree()) Go(); };
     }
 
     private void Restore()

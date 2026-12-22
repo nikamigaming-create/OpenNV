@@ -293,7 +293,7 @@ public sealed partial class ClassicStudioAudit : Node
                     using var combatExcerpt = PlayExcerpt.Begin(this);
                     var targets = live.Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
                         row.Elevation == live.Player.Elevation && row.Inventory.Count == 0 && row.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(row).Dead)
-                        .Select(row => (Source: row, Actor: live.Player.Combat.SourceParticipant(row.Serial)))
+                        .Select(row => (Source: row, Actor: (Tile: live.Player.ActorMotion.CurrentTile(row), Rotation: live.Player.ActorMotion.Rotation(live.Player.MapPath, row))))
                         .Select(row => (row.Source, Front: ClassicHexGrid.Neighbor(row.Actor.Tile, row.Actor.Rotation)))
                         .Where(row => live.Player.Walkable.Contains(row.Front))
                         .Select(row => (row.Source, row.Front, Path: ClassicHexGrid.Path(live.Player.Tile, row.Front, live.Player.Walkable)))
@@ -307,7 +307,7 @@ public sealed partial class ClassicStudioAudit : Node
                         var untilStill = Time.GetTicksMsec() + 8000;
                         while (live.Player.ActorMotion.Moving(chosen.Source.Serial) && Time.GetTicksMsec() < untilStill)
                             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                        var now = live.Player.Combat.SourceParticipant(chosen.Source.Serial);
+                        var now = (chosen.Source.Serial, Tile: live.Player.ActorMotion.CurrentTile(chosen.Source), Rotation: live.Player.ActorMotion.Rotation(live.Player.MapPath, chosen.Source));
                         var front = ClassicHexGrid.Neighbor(now.Tile, now.Rotation);
                         GD.Print($"OPENNV_ENCOUNTER_APPROACH actor={now.Serial} location={now.Tile} front={front} player={live.Player.Tile} " +
                             $"moving={live.Player.ActorMotion.Moving(now.Serial)} failures={string.Join(" | ", live.Player.Actors.Failures.Distinct().Take(3))}");
@@ -348,7 +348,7 @@ public sealed partial class ClassicStudioAudit : Node
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     if (live.Player.Combat.Phase == ClassicCombatPhase.PlayerTurn) { Key(Godot.Key.Space); await Settle(); }
                     deadline = Time.GetTicksMsec() + 20000;
-                    while (live.Player.Combat.Phase == ClassicCombatPhase.AttackPending && Time.GetTicksMsec() < deadline)
+                    while (live.Player.Combat.Phase is ClassicCombatPhase.AttackPending or ClassicCombatPhase.ActorTurn && Time.GetTicksMsec() < deadline)
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     if (combatExcerpt is not null)
                     {
@@ -367,15 +367,14 @@ public sealed partial class ClassicStudioAudit : Node
                         mapFailures = live.Player.CampaignEvents.Failures,
                         timerFailures = live.Player.Doors.Failures.Take(3),
                         phase = encounter.Phase.ToString(),
-                        encounter.Failure,
                         sourceActorFailures = live.Player.Actors.Failures.ToArray(),
                         actorWalks = live.Player.ActorMotion.Save().Length,
                         activeFloors = live.Player.ActorMotion.Save().Select(row => row.Elevation).Distinct().ToArray(),
-                        actions = encounter.Actions?.Length,
-                        deaths = encounter.Deaths?.Length,
+                        round = encounter.Round,
+                        kills = encounter.Kills,
                         live.Player.Experience
                     }));
-                    GetTree().Quit(encounter.Phase == ClassicCombatPhase.Exploration && encounter.Deaths?.Length > 0 ? 0 : 2); return;
+                    GetTree().Quit(encounter.Phase == ClassicCombatPhase.Exploration && encounter.Kills > 0 ? 0 : 2); return;
                 }
                 GetTree().Quit(); return;
             }

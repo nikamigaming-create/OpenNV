@@ -39,6 +39,32 @@ internal static class ClassicDonorPresentation
         (root.GetType() == typeof(Node3D) || root.GetType() == typeof(MeshInstance3D) && ((MeshInstance3D)root).Skin is null) &&
         root.GetChildren().All(child => child is Node3D spatial && CanShareStatic(spatial));
 
+    /// <summary>Freezes a model as it first stands, for props that never open, smoke or swing. Smoke and shadow cards go, moving parts stay where they are.</summary>
+    internal static void Still(Node3D root)
+    {
+        foreach (var node in root.FindChildren("*", "", true, false).ToArray())
+        {
+            if (!GodotObject.IsInstanceValid(node)) continue;
+            if (node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or MultiMeshInstance3D || node.Name.ToString().Contains("shadow", StringComparison.OrdinalIgnoreCase) && node is MeshInstance3D) { node.Free(); continue; }
+            if (node is MeshInstance3D { Skin: not null } worn) { worn.Skin = null; worn.Skeleton = new NodePath(); }
+        }
+        // A flat card under a standing prop is its painted shadow. The real light throws one.
+        var whole = ClassicSceneryPlacement.Bounds(root);
+        if (whole.Size.Y > .3f)
+            foreach (var mesh in root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null).ToArray())
+            {
+                var pose = Transform3D.Identity; for (Node? node = mesh; node is Node3D spatial && node != root.GetParent(); node = node.GetParent()) pose = spatial.Transform * pose;
+                var box = pose * mesh.GetAabb(); if (box.Size.Y < .03f && box.End.Y < whole.Position.Y + .06f && box.Size.X * box.Size.Z > whole.Size.X * whole.Size.Z * .4f) mesh.Free();
+            }
+        foreach (var node in root.FindChildren("*", "", true, false).OfType<Node3D>().Reverse().ToArray())
+        {
+            if (node.GetType() == typeof(Node3D) || node.GetType() == typeof(MeshInstance3D) || node.GetParent() is not { } parent) continue;
+            var plain = new Node3D { Transform = node.Transform, Visible = node.Visible }; parent.AddChild(plain);
+            foreach (var child in node.GetChildren().ToArray()) { node.RemoveChild(child); if (child is Node3D) plain.AddChild(child); else child.Free(); }
+            var name = node.Name; parent.RemoveChild(node); node.Free(); plain.Name = name;
+        }
+    }
+
     internal static Node3D CloneStatic(Node3D source)
     {
         if (!CanShareStatic(source)) throw new InvalidOperationException("Static appearance has a live node owner.");

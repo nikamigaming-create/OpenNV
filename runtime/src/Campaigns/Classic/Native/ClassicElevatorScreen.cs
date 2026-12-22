@@ -13,6 +13,8 @@ internal sealed partial class ClassicElevatorScreen : Control
     private double _seconds;
     private bool _previousPause;
     private bool _running;
+    // The needle crosses the whole dial between the first floor and the last.
+    private int Step => 12 / (_lift.Stops.Length - 1);
 
     internal void Configure(ClassicArtCache art, ClassicElevator lift, Action<int?> finish)
     {
@@ -26,12 +28,12 @@ internal sealed partial class ClassicElevatorScreen : Control
         var pressed = art.Frame("art/intrface/ebut_in.frm").Texture;
         if (_plate.GetSize() != new Vector2(230, 284) || normal.GetSize() != new Vector2(48, 50) ||
             pressed.GetSize() != normal.GetSize() || _gauge.GetSize() != new Vector2(92, 715) ||
-            lift.Stops.Length != 3 || lift.Current is < 0 or >= 3)
+            lift.Stops.Length is < 2 or > 4 || lift.Current < 0 || lift.Current >= lift.Stops.Length)
             throw new InvalidDataException("Unrecognized source elevator controls.");
         Size = _plate.GetSize();
         TextureFilter = TextureFilterEnum.Nearest;
         MouseFilter = MouseFilterEnum.Stop;
-        _needle = lift.Current * 6;
+        _needle = lift.Current * Step;
         for (var i = 0; i < lift.Stops.Length; i++)
         {
             var index = i;
@@ -72,7 +74,7 @@ internal sealed partial class ClassicElevatorScreen : Control
 
     private void Choose(int index)
     {
-        if (!_running || _destination >= 0) return;
+        if (!_running || _destination >= 0 || index >= _lift.Stops.Length) return;
         _destination = index;
         foreach (var button in _buttons) button.Disabled = true;
     }
@@ -84,8 +86,8 @@ internal sealed partial class ClassicElevatorScreen : Control
         while (_seconds >= .055)
         {
             _seconds -= .055;
-            if (_needle == _destination * 6) { Finish(_destination); return; }
-            _needle += Math.Sign(_destination * 6 - _needle);
+            if (_needle == _destination * Step) { Finish(_destination); return; }
+            _needle += Math.Sign(_destination * Step - _needle);
             QueueRedraw();
         }
     }
@@ -101,6 +103,7 @@ internal sealed partial class ClassicElevatorScreen : Control
             case Key.Key1 or Key.Kp1: Choose(0); break;
             case Key.Key2 or Key.Kp2: Choose(1); break;
             case Key.Key3 or Key.Kp3: Choose(2); break;
+            case Key.Key4 or Key.Kp4: Choose(3); break;
         }
     }
 

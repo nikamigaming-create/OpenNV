@@ -17,7 +17,7 @@ internal sealed record ClassicItemChange(ClassicItemOrigin Origin, ClassicItemSt
 internal sealed record ClassicAmmoExpenditure(long ActionSequence, string WeaponId, ClassicItemOrigin Origin, int AmmoPid, int Rounds);
 internal sealed record ClassicShotPlan(long ActionSequence, string WeaponId, ClassicItemOrigin Origin, int AmmoPid, int BeforeRounds, int Rounds);
 internal sealed record ClassicInventoryState(ClassicItemChange[] Changes, string? LeftHand, string? RightHand, string? Armor, int ActiveHand, long NextId,
-    ClassicAmmoExpenditure[]? Expenditures = null, ClassicGrantedItem[]? Grants = null);
+    ClassicAmmoExpenditure[]? Expenditures = null, ClassicGrantedItem[]? Grants = null, Dictionary<string, string>? Hands = null, Dictionary<string, ClassicIntProcedureState>? Programs = null);
 internal sealed record ClassicInventoryEntry(ClassicItemOrigin Origin, Fallout1NativeMapObject Object, ClassicItemDefinition Definition,
     string Id, ClassicItemLocation Location, int Amount);
 
@@ -42,6 +42,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
     internal int Weight => WeightOf(Carried, []);
     internal int Capacity => 25 + 25 * player.Stats.Special[0];
     internal ClassicItemDefinition Definition(Fallout1NativeMapObject item) => _definitions.Read(item.Pid);
+    internal ClassicItemDefinitions Definitions => _definitions;
     internal ClassicItemDefinition Definition(int pid) => _definitions.Read(pid);
     internal ClassicInventoryEntry? Held => Equipped(ActiveHand == 0 ? RightHand : LeftHand);
     internal ClassicInventoryEntry? Worn => Equipped(Armor);
@@ -54,7 +55,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
         {
             if (item.Origin.Serial >= 0 || !_originals.TryAdd(Key(item.Origin), (item.Object, item.Location)))
                 throw new InvalidDataException("Created source item identity collided.");
-            _createdOrigins.Add(item.Origin);
+            _createdOrigins.Add(item.Origin); Moved();
         }
     }
 
@@ -123,14 +124,15 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
         if (location.Kind == "ground") return level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 0 &&
             row.Prototype.LogicalPath is not null && row.Tile == location.Tile && row.Elevation == location.Elevation && (row.Flags & 1) == 0);
         if (location.Kind != "container" || location.Host is null) throw new InvalidDataException("Item owner is invalid.");
+        // A character born in the event being settled has only what that event gives it.
+        if (level.Path == player.MapPath && _expected.Contains(location.Host.Value + 1)) return [];
         return FindHost(level.Path, location.Host.Value).Inventory;
     }
     internal IReadOnlyList<ClassicInventoryEntry> At(ClassicItemLocation location)
     {
+        if (location.Kind == "player" && _carried is not null) return _carried;
         var result = new List<ClassicInventoryEntry>();
-        foreach (var origin in _createdOrigins)
-            if (!_changes.ContainsKey(Key(origin)) && Initial(origin) is { Amount: > 0 } initial && initial.Location == location) result.Add(Entry(initial));
-        if (location.Kind != "player")
+        if (location.Kind is not ("player" or "removed"))
         {
             var level = player.Residents.Load(location.Map!);
             foreach (var row in SourceRows(location))
@@ -139,8 +141,32 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
                 if (!_changes.ContainsKey(Key(origin)) && Initial(origin) is { Amount: > 0 } stack) result.Add(Entry(stack));
             }
         }
-        result.AddRange(_changes.Values.SelectMany(row => row.Stacks).Where(stack => stack.Location == location && stack.Amount > 0).Select(Entry));
-        return result.OrderBy(row => row.Origin.Map).ThenBy(row => row.Object.Serial).ThenBy(row => row.Id).ToArray();
+        if (Placed.TryGetValue(location, out var placed)) result.AddRange(placed.Select(Entry));
+        var rows = result.OrderBy(row => row.Origin.Map, StringComparer.Ordinal).ThenBy(row => row.Object.Serial).ThenBy(row => row.Id, StringComparer.Ordinal).ToArray();
+        if (location.Kind == "player") _carried = rows;
+        return rows;
+    }
+
+    // Where every moved or created stack lies now, worked out again after any change.
+    private Dictionary<ClassicItemLocation, List<ClassicItemStack>>? _placed;
+    private ClassicInventoryEntry[]? _carried;
+    private void Moved() { _placed = null; _carried = null; }
+    private Dictionary<ClassicItemLocation, List<ClassicItemStack>> Placed
+    {
+        get
+        {
+            if (_placed is not null) return _placed;
+            var placed = new Dictionary<ClassicItemLocation, List<ClassicItemStack>>();
+            void Put(ClassicItemStack stack)
+            {
+                if (stack.Amount <= 0) return;
+                if (!placed.TryGetValue(stack.Location, out var rows)) placed.Add(stack.Location, rows = []);
+                rows.Add(stack);
+            }
+            foreach (var origin in _createdOrigins) if (!_changes.ContainsKey(Key(origin))) Put(Initial(origin));
+            foreach (var change in _changes.Values) foreach (var stack in change.Stacks) Put(stack);
+            return _placed = placed;
+        }
     }
     private int WeightOf(IEnumerable<ClassicInventoryEntry> entries, HashSet<string> ancestors)
     {
@@ -168,9 +194,9 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
         row.Prototype.ObjectType == 1 && row.InstanceValues.Count == 11 && ClassicCritterInstance.Read(row).Dead;
     internal string HostName(int serial)
     {
-        var host = Host(serial);
+        var host = player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
         if (host.Prototype.ObjectType == 0) return Definition(host).Name;
-        return ClassicItemDefinitions.Messages(player.Catalog.Read("text/english/game/pro_crit.msg", out _))
+        return ClassicItemDefinitions.Messages(player.Catalog.Read(host.Prototype.ObjectType == 2 ? "text/english/game/pro_scen.msg" : "text/english/game/pro_crit.msg", out _))
             .GetValueOrDefault(host.Prototype.MessageNumber ?? -1, "Remains");
     }
     internal void CheckAccess(int serial)
@@ -178,10 +204,8 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
         var host = Host(serial);
         if (player.Moving || ClassicHexGrid.Distance(player.Tile, host.Tile) > 1) throw new InvalidOperationException("Walk next to the object first.");
         if (!IsLootHost(host) && !player.Combat.Dead(host.Serial)) throw new InvalidOperationException("That character is alive.");
-        if (host.ScriptId != uint.MaxValue && !player.Combat.Dead(host.Serial)) throw new NotSupportedException("This interaction requires its source script.");
         if (host.Prototype.ObjectType == 1) return;
         var definition = Definition(host);
-        if (definition.Script != -1) throw new NotSupportedException("This interaction requires its source script.");
         if (definition.Subtype == 1)
         {
             if ((host.InstanceFlags & 0x02000000) != 0) throw new InvalidOperationException("That container is locked.");
@@ -199,7 +223,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
     internal IReadOnlyList<ClassicInventoryEntry> Contents(int serial) => At(HostLocation(serial));
     internal void Take(int hostSerial, int itemSerial) => Take(hostSerial, Contents(hostSerial).Single(row => row.Object.Serial == itemSerial).Id);
     internal void Take(int hostSerial, string id, int? quantity = null)
-    { CheckAccess(hostSerial); var entry = Contents(hostSerial).Single(row => row.Id == id); Transfer(entry, ClassicItemLocation.Player, quantity ?? entry.Amount); }
+    { CheckAccess(hostSerial); var entry = Contents(hostSerial).Single(row => row.Id == id); if (!PickUp(entry)) Transfer(entry, ClassicItemLocation.Player, quantity ?? entry.Amount); }
     internal void Return(int hostSerial, ClassicItemOrigin origin) => Deposit(hostSerial, Carried.Single(row => row.Origin == origin).Id);
     internal void Deposit(int hostSerial, string id, int? quantity = null)
     {
@@ -212,24 +236,28 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
         if (player.Moving) throw new InvalidOperationException("Stop walking before dropping an item.");
         var entry = Carried.Single(row => row.Id == id); Transfer(entry, ClassicItemLocation.Ground(player.MapPath, player.Tile, player.Elevation), quantity ?? entry.Amount);
     }
-    internal void TakeGround(string id, int? quantity = null)
+    /// <summary>False when the item's own program settled the matter.</summary>
+    internal bool TakeGround(string id, int? quantity = null)
     {
         var entry = GroundItems.Single(row => row.Id == id);
         if (player.Moving || ClassicHexGrid.Distance(player.Tile, entry.Location.Tile!.Value) > 1) throw new InvalidOperationException("Walk next to the item first.");
+        if (PickUp(entry)) return false;
         Transfer(entry, ClassicItemLocation.Player, quantity ?? entry.Amount);
+        return true;
     }
     internal IReadOnlyList<ClassicInventoryEntry> GroundItems => player.Level.Objects.TopLevelObjects
         .Where(row => row.Prototype.ObjectType == 0 && row.Prototype.LogicalPath is not null && row.Elevation == player.Elevation && (row.Flags & 1) == 0)
         .Select(row => ClassicItemLocation.Ground(player.MapPath, row.Tile, row.Elevation))
         .Concat(_changes.Values.SelectMany(row => row.Stacks).Where(row => row.Location.Kind == "ground" && row.Location.Map == player.MapPath && row.Location.Elevation == player.Elevation)
-            .Select(row => row.Location)).Distinct().SelectMany(At).ToArray();
+            .Select(row => row.Location))
+        .Concat(_grants.Where(row => row.Location.Kind == "ground" && row.Location.Map == player.MapPath && row.Location.Elevation == player.Elevation).Select(row => row.Location))
+        .Distinct().SelectMany(At).ToArray();
 
     private void CheckItem(ClassicInventoryEntry entry)
     {
-        if (entry.Object.ScriptId != uint.MaxValue || entry.Definition.Script != -1) throw new NotSupportedException("This item requires its source script.");
         if (entry.Definition.Subtype == 1 && (entry.Definition.ContainerFlags & 1) != 0) throw new InvalidOperationException("That container cannot be picked up.");
     }
     private string NewId(ClassicItemOrigin origin) => Key(origin) + ":" + (++_nextId).ToString(System.Globalization.CultureInfo.InvariantCulture);
     private List<ClassicItemStack> Touch(ClassicItemOrigin origin) => _changes.TryGetValue(Key(origin), out var change) ? change.Stacks.ToList() : [Initial(origin)];
-    private void Set(ClassicItemOrigin origin, List<ClassicItemStack> stacks) => _changes[Key(origin)] = new(origin, stacks.ToArray());
+    private void Set(ClassicItemOrigin origin, List<ClassicItemStack> stacks) { _changes[Key(origin)] = new(origin, stacks.ToArray()); Moved(); }
 }

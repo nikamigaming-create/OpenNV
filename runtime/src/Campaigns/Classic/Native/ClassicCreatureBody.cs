@@ -17,19 +17,23 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private double _cycleSeconds;
     private bool _idle;
     private bool _staticSourceIdle;
-    private float _forwardYaw;
+    private float _size = 1, _foot, _girth, _fallen, _thrown;
     internal float PresentationHeight { get; private set; }
+    private int _missing;
 
     internal void Configure(ClassicCreatureBinding binding, RuntimeLiveContentSource library,
         byte[] skeletonBytes, byte[] modelBytes,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> clips,
         Fallout1NativeMapObject placed, string role, Fallout1NativeFrmFrame frame,
-        Fallout1NativeFrmFrame reference, ClassicBlockoutPolicy policy)
+        (ImageTexture Texture, Fallout1NativeFrmFrame Frame) reference, ClassicBlockoutPolicy policy,
+        IReadOnlyList<byte[]>? others = null, string? weapon = null)
     {
         _skeleton = NativeNifMeshBuilder.BuildActorSkeleton(skeletonBytes, RuntimeConfiguration.Load().World.GameUnitsToMeters);
         AddChild(_skeleton.Node);
         var part = NativeNifMeshBuilder.AddActorPart(modelBytes, _skeleton, contentSource: library);
         part.Root.SetMeta("opennv_source_model", binding.Model);
+        // A robot is put together from its arms, treads and brain, a mutant from a body and what it wears.
+        List<Node3D> whole = [part.Root]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
         RuntimeNativeNifAnimation Bind((FalloutNifFile File, FalloutNifControllerSequence Sequence) clip)
         {
             var animation = new RuntimeNativeNifAnimation(clip.File, clip.Sequence, _skeleton,
@@ -40,10 +44,9 @@ internal sealed partial class ClassicCreatureBody : Node3D
                     if (sample.Translation is { } translation && (!float.IsFinite(translation.X) ||
                         !float.IsFinite(translation.Y) || !float.IsFinite(translation.Z)))
                         throw new InvalidDataException("Creature root animation is nonfinite.");
-                });
-            if (animation.UnboundChannels.Count != 0)
-                throw new NotSupportedException("Creature animation has unbound channels: " +
-                    string.Join("; ", animation.UnboundChannels.Select(row => row.Source.NodeName + ": " + row.Reason)));
+                }, externalObjectTargets: new HashSet<string>());
+            // A clip may move parts that this skeleton does not have. They have nothing to show.
+            _missing += animation.UnboundChannels.Count;
             _skeleton.Node.SetBonePose(_skeleton.BoneIndex(clip.Sequence.TargetName), Transform3D.Identity);
             return animation;
         }
@@ -52,16 +55,32 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var neighbor = ClassicHexGrid.Neighbor(placed.Tile, placed.Rotation);
         if (neighbor < 0) throw new InvalidDataException("Creature facing leaves the source grid.");
         var facing = Fo1HexMath.Center(neighbor) - Fo1HexMath.Center(placed.Tile);
-        _forwardYaw = Mathf.DegToRad(binding.ForwardYawDegrees);
         Face(facing);
-        var bounds = PosedBounds(part.Root);
-        var projected = ClassicSceneryPlacement.Project(_skeleton.Node.Transform * bounds, policy.PixelsPerMeter);
-        var scale = Math.Min(reference.Width / projected.Size.X, reference.Height / projected.Size.Y);
+        var bounds = PosedBounds(whole);
+        var picture = ClassicDrawnProps.Unshadowed(reference.Texture, reference.Frame); var wide = reference.Frame.Width;
+        var shown = Enumerable.Range(0, picture.Length).Where(index => picture[index]).ToArray();
+        if (shown.Length == 0) throw new InvalidDataException("Creature has no source picture.");
+        var side = Basis.LookingAt(new Vector3(.8660254f, 0, .5f), Vector3.Up);
+        Vector2 least = new(1e9f, 1e9f), most = -least;
+        foreach (var point in whole.SelectMany(Posed))
+        {
+            var placedPoint = side * point; var seen = new Vector2(ClassicSceneryPlacement.ScreenX.Dot(placedPoint), ClassicSceneryPlacement.ScreenY(policy.PixelsPerMeter).Dot(placedPoint));
+            least = least.Min(seen); most = most.Max(seen);
+        }
+        var outline = most - least;
+        var high = (shown[^1] / wide - shown[0] / wide + 1) / outline.Y;
+        // Something that crouches in the picture and stands upright here is no taller for it.
+        var scale = Math.Min(high * 1.12f, MathF.Sqrt((shown.Max(index => index % wide) - shown.Min(index => index % wide) + 1) / outline.X * high));
         if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Creature source-art scale is invalid.");
         _skeleton.Node.Scale = Vector3.One * scale;
         _skeleton.Node.Position = Vector3.Up * -bounds.Position.Y * scale;
-        PresentationHeight = bounds.Size.Y * scale;
-        ClassicDonorPresentation.BindEnvironment(part.Root, new Vector3(0.22f, 0.23f, 0.20f));
+        PresentationHeight = bounds.Size.Y * scale; _size = scale; _foot = -bounds.Position.Y * scale; _girth = bounds.Size.X * scale * .42f;
+        foreach (var piece in whole)
+        {
+            ClassicPropMaterials.Tone(piece, reference.Texture, picture);
+            ClassicDonorPresentation.BindEnvironment(piece, new Vector3(0.22f, 0.23f, 0.20f));
+        }
+        if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon").Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
         _restState = (int)((placed.Fid >> 16) & 0xff);
         _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);
@@ -70,18 +89,20 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _staticSourceIdle = role == "idle" && !_idle;
         _cycleSeconds = frame.StoredFps == 0 ? 0 : (double)frame.FramesPerDirection / frame.StoredFps;
         _phase = frame.FramesPerDirection <= 1 ? 0 : (double)placed.Frame / (frame.FramesPerDirection - 1);
-        Publish();
+        Publish(); if (_restState >= 20) { PublishPhase(null, 1); Face(facing); }
         SetMeta("owned_model", binding.Model); SetMeta("owned_game", library.Game); SetMeta("owned_stack", library.StackId);
         SetMeta("source_serial", placed.Serial); SetMeta("source_tile", placed.Tile); SetMeta("source_rotation", placed.Rotation);
         SetMeta("source_fid", placed.Fid.ToString("x8")); SetMeta("source_script", placed.ScriptId.ToString("x8"));
         SetMeta("source_art", binding.ArtBase); SetMeta("source_animation", (int)((placed.Fid >> 16) & 0xff));
         SetMeta("owned_animation", binding.Animations[role]); SetMeta("bound_animation_roles", animations.Keys.ToArray());
+        SetMeta("clip_parts_without_bone", _missing);
         SetMeta("presentation", "owned-skinned-creature; source-pose-and-idle; AI-and-combat-unbound");
     }
 
     public override void _Process(double delta)
     {
         if (!_idle) return;
+        if (_own is not null) { PublishOwn(null, 0); return; }
         _phase = (_phase + delta / _cycleSeconds) % 1;
         Publish();
     }
@@ -96,13 +117,23 @@ internal sealed partial class ClassicCreatureBody : Node3D
 
     internal void Face(Vector3 facing)
     {
-        var scale = _skeleton.Node.Scale;
-        _skeleton.Node.Basis = (Basis.LookingAt(facing, Vector3.Up) * new Basis(Vector3.Up, _forwardYaw)).Scaled(scale);
+        // Something killed goes over onto its side. A blow it has no clip for throws it forward or back.
+        if (_own is not null) { _own.Basis = Basis.LookingAt(-facing, Vector3.Up).Scaled(Vector3.One * _size); _own.Position = Vector3.Up * _foot; return; }
+        var way = Basis.LookingAt(facing, Vector3.Up); var over = _fallen * 1.45f;
+        _skeleton.Node.Basis = (way * new Basis(Vector3.Back, over) * new Basis(Vector3.Right, _thrown * .25f)).Scaled(Vector3.One * _size);
+        _skeleton.Node.Position = way * new Vector3(MathF.Sin(over) * PresentationHeight * .4f, _foot * MathF.Cos(over) + MathF.Sin(over) * _girth, _thrown * -.28f);
     }
 
     internal bool PublishPhase(int? action, double phase)
     {
+        if (_own is not null) { PublishOwn(action, phase); return true; }
         var state = action ?? _restState;
+        // Shooting and swinging what it carries is the same blow; drawing and lowering it is standing.
+        if (state is >= 41 and <= 47 && !_actions.ContainsKey(state)) state = 16; else if (state is >= 38 and <= 40) state = 0;
+        var kind = state is >= 48 and < 64 ? state - 28 : state; var clip = _actions.ContainsKey(kind);
+        _fallen = kind is >= 20 and < 36 ? state >= 48 ? 1 : (float)Math.Clamp(phase * 1.6, 0, 1) : 0; _fallen *= _fallen;
+        _thrown = !clip && kind is >= 13 and < 20 or >= 36 and < 48 ? MathF.Sin((float)Math.Clamp(phase, 0, 1) * MathF.PI) * (kind is 14 or 15 ? -1 : 1) : 0;
+        if (!clip) { state = 0; action = null; }
         if (!_actions.TryGetValue(state, out var next)) return false;
         if (!ReferenceEquals(next, _animation))
         {
@@ -117,14 +148,21 @@ internal sealed partial class ClassicCreatureBody : Node3D
         }
         // Only a static standing source pose permits a free-running 3D idle.
         // Walk, attack and reaction timing belong to the original FRM clock.
-        _phase = action is null && _staticSourceIdle && IsInsideTree()
+        _phase = _fallen > 0 ? 0 : !clip ? _phase : action is null && _staticSourceIdle && IsInsideTree()
             ? (_phase + GetProcessDeltaTime() / (_animation.Sequence.StopTime - _animation.Sequence.StartTime)) % 1
             : Math.Clamp(phase, 0, 1);
         Publish();
         return true;
     }
 
-    private Aabb PosedBounds(Node3D part)
+    private Aabb PosedBounds(IEnumerable<Node3D> parts)
+    {
+        Aabb? bounds = null;
+        foreach (var point in parts.SelectMany(Posed)) bounds = bounds?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+        return bounds ?? throw new InvalidDataException("Creature has no visible skinned bounds.");
+    }
+
+    private IEnumerable<Vector3> Posed(Node3D part)
     {
         // Measure the visible, posed skin rather than its unanimated vertex box.
         var poses = new Transform3D[_skeleton.Node.GetBoneCount()];
@@ -135,7 +173,6 @@ internal sealed partial class ClassicCreatureBody : Node3D
             poses[bone] = (parent < 0 ? Transform3D.Identity : poses[parent]) *
                 _skeleton.Node.GetBonePose(bone);
         }
-        Aabb? bounds = null;
         foreach (var mesh in part.GetChildren().OfType<MeshInstance3D>().Where(mesh => mesh.Visible && mesh.Skin is not null))
         {
             var arrays = mesh.Mesh.SurfaceGetArrays(0);
@@ -152,10 +189,8 @@ internal sealed partial class ClassicCreatureBody : Node3D
                     var bind = bones[offset];
                     point += (poses[mesh.Skin!.GetBindBone(bind)] * mesh.Skin.GetBindPose(bind) * vertices[vertex]) * weights[offset];
                 }
-                point = part.Transform * mesh.Transform * point;
-                bounds = bounds?.Expand(point) ?? new Aabb(point, Vector3.Zero);
+                yield return part.Transform * mesh.Transform * point;
             }
         }
-        return bounds ?? throw new InvalidDataException("Creature has no visible skinned bounds.");
     }
 }

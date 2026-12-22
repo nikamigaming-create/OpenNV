@@ -13,6 +13,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
 {
     private readonly Dictionary<(string Map, uint Script), ClassicSpatialSave> _entries = [];
     private readonly Dictionary<string, ClassicSpatialSite[]> _sites = new(StringComparer.Ordinal);
+    internal void Forget(string map) { foreach (var key in _entries.Keys.Where(key => key.Map == map).ToArray()) _entries.Remove(key); }
     internal ClassicElevator? Elevator { get; private set; }
     internal IEnumerable<string> Failures => _entries.Values.Where(row => row.Map == player.MapPath && row.Failure is not null)
         .Select(row => row.Failure!);
@@ -46,8 +47,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
         if ((uint)site.Slot.ScriptProgramIndex >= names.Count)
             throw new InvalidDataException("Spatial program index exceeds scripts.lst.");
         var path = ClassicMapCatalog.Canonical("scripts/" + Path.ChangeExtension(names[site.Slot.ScriptProgramIndex], ".int"));
-        var bytes = player.Catalog.Read(path, out _);
-        return (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
+        return player.Catalog.Script(path);
     }
 
     internal void DispatchMapUpdate(uint script)
@@ -83,6 +83,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
                 }
                 var result = player.Doors.SpatialEvent(site, program, entry.State, entry.Activations == 0, Request, action);
                 _entries[key] = entry with { Activations = checked(entry.Activations + 1), State = result.State };
+                player.Doors.Keep(state => _entries[key] = _entries[key] with { State = state });
                 if (pending is not null) Elevator = pending;
             }
             catch (Exception error) when (error is InvalidOperationException or NotSupportedException or InvalidDataException or FileNotFoundException or OverflowException)
@@ -92,29 +93,14 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
         }
     }
 
-    // Only accept an unambiguous three-stop vault. The three MAP spatial
-    // triggers supply the destination hexes. Their adjacent cabin doors
-    // supply the exit directions. Never infer a different MAP or floor.
     private ClassicElevator ResolveElevator(ClassicSpatialSite current, int type)
     {
         player.Combat.RequireExploration();
-        var sites = Current.Where(site => site.Slot.ScriptProgramIndex == current.Slot.ScriptProgramIndex)
-            .OrderBy(site => site.Elevation).ToArray();
-        if (type < 0 || sites.Any(site => site.Radius != 0) ||
-            !sites.Select(site => site.Elevation).SequenceEqual(new[] { 0, 1, 2 }))
-            throw new NotSupportedException($"Elevator {type} requires a different stop layout.");
-        var stops = new List<ClassicMapExit>();
-        foreach (var site in sites)
-        {
-            var doors = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == site.Elevation &&
-                row.Tile >= 0 && (row.Flags & 1) == 0 && ClassicDoorWorld.IsDoor(row) &&
-                ClassicHexGrid.Distance(site.Tile, row.Tile) == 1).ToArray();
-            if (doors.Length != 1 || !Path.GetFileName(Fallout1NativePrototypeReader.ResolveArt(player.Catalog, doors[0].Fid).Replace('\\', '/'))
-                .StartsWith("velev", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException($"Elevator {type} has no unique adjacent vault cabin door on {site.Elevation}.");
-            stops.Add(new(player.MapPath, site.Elevation, site.Tile, ClassicHexGrid.Rotation(site.Tile, doors[0].Tile)));
-        }
-        return new(type, "art/intrface/el_vault.frm", current.Elevation, [.. stops]);
+        var lifts = player.Catalog.Elevators;
+        var here = lifts.Find(current, player.MapPath, type);
+        var line = lifts.Line(here.Type);
+        return new(here.Type, lifts.Panel(here.Type), Array.IndexOf(line, here),
+            [.. line.Select(stop => new ClassicMapExit(stop.Map, stop.Elevation, stop.Arrival, player.Rotation))]);
     }
 
     internal ClassicMapExit? Select(int? index)

@@ -12,6 +12,27 @@ internal sealed record ClassicIntProcedure(
     IReadOnlyList<ClassicIntInstruction> Instructions)
 {
     internal int ArgumentCount { get; init; }
+
+    // Every executed instruction asks where the next one is. The answers depend
+    // only on the immutable list, so they are kept beside it.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<ClassicIntInstruction>, Dictionary<int, int>> Following = [];
+    private Dictionary<int, int> Offsets => Following.GetValue(Instructions, rows =>
+    {
+        var offsets = rows.Select(row => row.Offset).Distinct().Order().ToArray();
+        return offsets.Select((offset, index) => (offset, Next: index + 1 < offsets.Length ? offsets[index + 1] : -1)).ToDictionary(row => row.offset, row => row.Next);
+    });
+    internal bool Contains(int offset) => Offsets.ContainsKey(offset);
+    internal int After(int offset) => Offsets.TryGetValue(offset, out var next) ? next
+        : Instructions.Select(row => row.Offset).Where(value => value > offset).DefaultIfEmpty(-1).Min();
+}
+
+/// <summary>Watches which instructions run and may pick the side a branch takes. Only the development lab installs one.</summary>
+internal abstract class ClassicIntExplorer
+{
+    [ThreadStatic] private static ClassicIntExplorer? _current;
+    internal static ClassicIntExplorer? Current { get => _current; set => _current = value; }
+    internal abstract void Visit(string program, int offset);
+    internal abstract bool Decide(string program, int offset, bool condition);
 }
 
 internal sealed record ClassicIntProgram(
@@ -78,6 +99,8 @@ internal sealed record ClassicIntMovement(
     // position relative to the animation list even when a procedure branches.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int PriorAnimationCommands { get; init; }
+    /// <summary>Ticks after the previous registered animation started, or -1 to follow its end.</summary>
+    public int Delay { get; init; } = -1;
 }
 
 internal sealed record ClassicIntTraitAssignment(
@@ -112,12 +135,14 @@ internal sealed record ClassicIntDialogueOption(
 internal static class ClassicIntInjury
 {
     internal const int Trait = 1000;
-    internal const int Mask = 0x7c;
+    internal const int Mask = 0x7f;
     internal const int Heal = 0x800000;
 }
 
 internal interface IClassicIntActorQueries
 {
+    bool Sheltered(int fromTile, int toTile, int elevation) => false;
+    bool CanHear(int observer, int target) => throw new NotSupportedException("This owner has no hearing query.");
     bool CanSee(int observerHandle, int targetHandle);
 }
 
@@ -167,6 +192,8 @@ internal interface IClassicIntObjectFactory
 internal interface IClassicIntActorCreation : IClassicIntObjectFactory
 {
     void Wield(int actor, int item, IReadOnlyList<ClassicIntInventoryEntry> inventory);
+    /// <summary>Whether this owner arms new residents itself instead of the item ledger.</summary>
+    bool OwnsEquipment => true;
     void Face(int actor, int rotation);
     int Place(int actor, int tile, int elevation, IReadOnlyDictionary<int, ClassicIntWorldObject> objects);
 }
@@ -194,7 +221,7 @@ internal sealed record ClassicIntInventoryContract(
 // Original neutral requests emitted by source INTs. The native owner validates
 // and commits them with the containing script event, never from presentation.
 internal sealed record ClassicIntAnimationCommand(int Command, int Parameter, int ObjectHandle = 0,
-    bool SuppressedByCombat = false);
+    bool SuppressedByCombat = false, int Delay = -1, string? Sound = null);
 
 internal interface IClassicIntWorldObjectState
 {
@@ -224,6 +251,7 @@ internal interface IClassicIntWorldObjectState
     IReadOnlyList<ClassicIntDialogueReply> DialogueReplies { get; }
     IReadOnlyList<ClassicIntDialogueOption> DialogueOptions { get; }
     bool DialogueReady { get; }
+    ClassicIntScriptEffects Effects => ClassicIntScriptEffects.Empty;
 }
 
 internal sealed record ClassicIntWorldObjectState(
@@ -282,6 +310,8 @@ internal sealed record ClassicIntWorldObjectState(
     { get; init; } = [];
 
     public bool DialogueReady { get; init; }
+
+    public ClassicIntScriptEffects Effects { get; init; } = ClassicIntScriptEffects.Empty;
 
     internal static ClassicIntWorldObjectState Empty { get; } = new(
         false, new Dictionary<int, ClassicIntDoorObjectState>());
@@ -717,6 +747,7 @@ internal static class ClassicIntProcedureVm
             instructionBudget <= 0)
             throw new InvalidOperationException(
                 $"Classic INT procedure dispatch is invalid: {program.Identity}:{procedure}.");
+        var explorer = ClassicIntExplorer.Current;
         var programVariables = new Dictionary<int, int>(source.ProgramVariables);
         var locals = new Dictionary<int, int>(source.LocalVariables);
         var scriptLocals = new Dictionary<int, int>(source.ScriptLocalVariables);
@@ -758,11 +789,13 @@ internal static class ClassicIntProcedureVm
         var dialogueReplies = sourceWorldObjects.DialogueReplies.ToList();
         var dialogueOptions = sourceWorldObjects.DialogueOptions.ToList();
         var dialogueReady = sourceWorldObjects.DialogueReady;
+        var effects = sourceWorldObjects.Effects;
         var returnValue = 0;
         var initializing = initializeModule && program.ModuleInitializer is not null;
         if (initializeModule && (procedure != program.StartupProcedure || source.ValueStack.Count != 0))
             throw new InvalidOperationException("Module initialization requires its startup procedure and an empty value stack.");
         var strings = new Dictionary<int, string>(resume?.Strings ?? []);
+        var fractions = new Dictionary<int, double>();
         var current = initializing ? program.ModuleInitializer! : entry;
         var offset = current.BodyOffset;
         int? globalBase = null;
@@ -810,9 +843,26 @@ internal static class ClassicIntProcedureVm
             }
             if (++executed > instructionBudget ||
                 !program.Instructions.TryGetValue(offset, out var instruction) ||
-                !current.Instructions.Any(row => row.Offset == offset))
+                !current.Contains(offset))
                 throw Failure(program, procedure, offset, "instruction-budget-or-target");
+            explorer?.Visit(program.Identity, offset);
             var next = NextOffset(current, instruction.Offset);
+            // The original reports a command given no object and carries on with a fixed answer.
+            // A name kept for something that has since left the world is treated the same way.
+            if (Objectless.TryGetValue(instruction.Opcode, out var absent) && stack.Count >= absent.Arguments && absent.Objects.Any(depth => Gone(stack[^(depth + 1)])))
+            {
+                stack.RemoveRange(stack.Count - absent.Arguments, absent.Arguments);
+                if (instruction.Opcode == CritterAddTrait ? !game.VoidCritterAddTrait : absent.Answer is not null) stack.Add(absent.Answer ?? -1);
+                offset = next;
+                continue;
+            }
+            // Without an open conversation there is nowhere to say anything, so the original says nothing.
+            if (dialogueStart is null && Unspoken.TryGetValue(instruction.Opcode, out var words) && stack.Count >= words)
+            {
+                stack.RemoveRange(stack.Count - words, words);
+                offset = next;
+                continue;
+            }
             switch (instruction.Opcode)
             {
                 case 0x802c:
@@ -830,12 +880,6 @@ internal static class ClassicIntProcedureVm
                         program, procedure, offset, "missing-integer-operand"));
                     break;
                 case PushReference:
-                    // The initializer frame currently owns integer globals.
-                    // Export names are consumed immediately; admitting other
-                    // reference values would erase their source type.
-                    if (initializing && (!program.Instructions.TryGetValue(next, out var consumer) ||
-                        consumer.Opcode is not (FetchExternal or StoreExternal or 0x8016)))
-                        throw Failure(program, procedure, offset, "module-reference-value-owner");
                     stack.Add(instruction.Operand ?? throw Failure(
                         program, procedure, offset, "missing-reference-operand"));
                     break;
@@ -914,8 +958,8 @@ internal static class ClassicIntProcedureVm
                         var reference = Pop(stack, program, procedure, offset);
                         var name = Read(program.IdentifierReferences, reference, program, procedure, offset, "identifier-reference");
                         var existing = externalVariables.Keys.SingleOrDefault(key => ClassicIntExportNames.Equal(key, name));
-                        if (existing is not null && (!externalOwners.TryGetValue(existing, out var owner) ||
-                            !ClassicIntExportNames.Equal(owner, program.Identity)))
+                        if (existing is not null && externalOwners.TryGetValue(existing, out var owner) &&
+                            !ClassicIntExportNames.Equal(owner, program.Identity))
                             throw Failure(program, procedure, offset, "external-variable-owner-conflict");
                         var key = existing ?? name;
                         externalVariables[key] = 0;
@@ -927,15 +971,16 @@ internal static class ClassicIntProcedureVm
                         var reference = Pop(stack, program, procedure, offset);
                         var name = ExternalName(Read(program.IdentifierReferences, reference,
                             program, procedure, offset, "identifier-reference"));
-                        stack.Add(Read(externalVariables, name,
-                            program, procedure, offset, "external-variable"));
+                        // Another map's program may own this name; here it holds nothing until this map sets it.
+                        stack.Add(!externalVariables.ContainsKey(name) && game.DeclaredElsewhere?.Invoke(name) == true ? 0
+                            : Read(externalVariables, name, program, procedure, offset, "external-variable"));
                         break;
                     }
                 case StoreExternal:
                     {
                         var reference = Pop(stack, program, procedure, offset);
                         var name = ExternalName(Read(program.IdentifierReferences, reference, program, procedure, offset, "identifier-reference"));
-                        if (!externalVariables.ContainsKey(name))
+                        if (!externalVariables.ContainsKey(name) && game.DeclaredElsewhere?.Invoke(name) != true)
                             throw Failure(program, procedure, offset, "undeclared-external-variable:" + name);
                         externalVariables[name] = Pop(stack, program, procedure, offset);
                         break;
@@ -986,18 +1031,19 @@ internal static class ClassicIntProcedureVm
                     Store(scriptLocals, stack, program, procedure, offset, false);
                     break;
                 case MapVariable:
-                    stack.Add(Read(mapVariables, Pop(stack, program, procedure, offset),
-                        program, procedure, offset, "map-variable"));
+                    // A variable the map never declared reads as zero.
+                    stack.Add(mapVariables.GetValueOrDefault(Pop(stack, program, procedure, offset)));
                     break;
                 case SetMapVariable:
                     Store(mapVariables, stack, program, procedure, offset, false);
                     break;
                 case GlobalVariable:
-                    stack.Add(Read(globals, Pop(stack, program, procedure, offset),
-                        program, procedure, offset, "global-variable"));
+                    // A campaign variable that does not exist reads as nothing and is never written.
+                    stack.Add(globals.GetValueOrDefault(Pop(stack, program, procedure, offset)));
                     break;
                 case SetGlobalVariable:
-                    Store(globals, stack, program, procedure, offset, false);
+                    if (stack.Count < 2 || globals.ContainsKey(stack[^2])) Store(globals, stack, program, procedure, offset, false);
+                    else stack.RemoveRange(stack.Count - 2, 2);
                     break;
                 case DudeObject:
                     stack.Add(game.DudeObject);
@@ -1030,11 +1076,11 @@ internal static class ClassicIntProcedureVm
                     {
                         var slot = Pop(stack, program, procedure, offset);
                         var owner = Pop(stack, program, procedure, offset);
-                        if (WorldObject(owner).Pid is not { } pid || pid >> 24 != 1)
-                            throw Failure(program, procedure, offset, "equipped-owner-not-critter");
+                        // Only characters wear and wield anything.
+                        if (WorldObject(owner).Pid >> 24 != 1) { stack.Add(0); break; }
                         var equipment = game.Equipment ?? throw Failure(program, procedure, offset, "missing-equipment-view");
                         var item = equipment.ReadSlot(owner, slot);
-                        if (item != 0 && slot >= 0 && WorldObject(item).Pid is not (>= 0 and < 0x01000000))
+                        if (item != 0 && slot is >= 0 and <= 2 && WorldObject(item).Pid is not (>= 0 and < 0x01000000))
                             throw Failure(program, procedure, offset, "equipped-object-not-item");
                         stack.Add(item);
                         break;
@@ -1066,11 +1112,20 @@ internal static class ClassicIntProcedureVm
                     {
                         var change = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
-                        if (handle == game.DudeObject || WorldObject(handle).Pid >> 24 != 1)
+                        if (WorldObject(handle).Pid >> 24 != 1)
                             throw Failure(program, procedure, offset, "unbound-injury-owner");
                         if ((change & ~(ClassicIntInjury.Mask | ClassicIntInjury.Heal)) != 0)
                             throw Failure(program, procedure, offset, $"unsupported-injury-{change:x}");
                         var injuries = change & ClassicIntInjury.Mask;
+                        if (handle == game.DudeObject)
+                        {
+                            var (hurt, healed) = effects.PlayerInjuries;
+                            effects = effects with
+                            {
+                                PlayerInjuries = (change & ClassicIntInjury.Heal) != 0 ? (hurt & ~injuries, healed | injuries) : (hurt | injuries, healed & ~injuries)
+                            };
+                            break;
+                        }
                         var suffered = traitAssignments.TryGetValue((handle, 1, ClassicIntInjury.Trait), out var pending) ? pending.Amount
                             : game.Traits?.GetValueOrDefault((1, handle, ClassicIntInjury.Trait)) ?? 0;
                         traitAssignments[(handle, 1, ClassicIntInjury.Trait)] = new(handle, 1, ClassicIntInjury.Trait,
@@ -1088,7 +1143,8 @@ internal static class ClassicIntProcedureVm
                     {
                         var pid = Pop(stack, program, procedure, offset);
                         var owner = Pop(stack, program, procedure, offset);
-                        stack.Add(owner == 0 ? 0 : checked(CarriedBy(owner, pid).Sum(row => row.Quantity)));
+                        // Money handed over earlier in the same event is already theirs.
+                        stack.Add(owner == 0 ? 0 : checked(CarriedBy(owner, pid).Sum(row => row.Quantity) + (pid == CurrencyPid ? currencyGrants.GetValueOrDefault(owner) : 0)));
                         break;
                     }
                 case 0x810d: // obj_carrying_pid_obj(owner, pid)
@@ -1102,8 +1158,11 @@ internal static class ClassicIntProcedureVm
                     {
                         var handle = Pop(stack, program, procedure, offset);
                         _ = WorldObject(handle);
+                        // A walk this event already asked for counts once it can actually start.
+                        var asked = movements.LastOrDefault(row => row.ObjectHandle == handle && row.DestinationElevation is null);
                         stack.Add(Bool((game.AnimationBusy ?? throw Failure(
-                            program, procedure, offset, "missing-animation-owner"))(handle)));
+                            program, procedure, offset, "missing-animation-owner"))(handle) ||
+                            asked is not null && game.CanWalk?.Invoke(handle, asked.DestinationTile) == true));
                         break;
                     }
                 case 0x8150: // obj_on_screen(object)
@@ -1120,7 +1179,7 @@ internal static class ClassicIntProcedureVm
                     {
                         var stat = Pop(stack, program, procedure, offset);
                         var obj = Pop(stack, program, procedure, offset);
-                        stack.Add(Read(game.CritterStats,
+                        stack.Add(effects.Stats.TryGetValue((obj, stat), out var altered) ? altered : Read(game.CritterStats,
                             (obj, stat),
                             program, procedure, offset, "critter-stat"));
                         break;
@@ -1135,9 +1194,22 @@ internal static class ClassicIntProcedureVm
                             game.RequestElevator(argument);
                             break;
                         }
-                        stack.Add(Read(game.MetaruleValues,
-                            (rule, argument),
-                            program, procedure, offset, "metarule"));
+                        switch (rule)
+                        {
+                            case 13: effects = effects with { Finished = true }; stack.Add(0); goto ruled;
+                            case 31: effects = effects with { CarGiven = true }; stack.Add(0); goto ruled;
+                            case 42: _ = WorldObject(argument); effects = effects with { Drops = [.. effects.Drops, argument] }; stack.Add(0); goto ruled;
+                            case 43:
+                                _ = WorldObject(argument);
+                                effects = effects with { Wields = new Dictionary<int, int>(effects.Wields) { [argument] = 0 } };
+                                stack.Add(0);
+                                goto ruled;
+                            case 52: effects = effects with { CarCargo = argument }; stack.Add(0); goto ruled;
+                            case 53 when effects.CarCargo is { } cargo: stack.Add(cargo); goto ruled;
+                        }
+                        stack.Add(game.MetaruleValues.TryGetValue((rule, argument), out var answer) ? answer
+                            : game.Metarule?.Invoke(rule, argument) ?? Read(game.MetaruleValues, (rule, argument), program, procedure, offset, "metarule"));
+                    ruled:
                         break;
                     }
                 case 0x80e1: // metarule3(rule, first, second, third)
@@ -1146,12 +1218,23 @@ internal static class ClassicIntProcedureVm
                         var second = Pop(stack, program, procedure, offset);
                         var first = Pop(stack, program, procedure, offset);
                         var rule = Pop(stack, program, procedure, offset);
+                        switch (rule)
+                        {
+                            case 101: effects = effects with { Revealed = [.. effects.Revealed, (first, second, third)] }; stack.Add(0); goto worldRuled;
+                            case 106: // the next character standing on a hex, after the one already seen
+                                stack.Add(objects.Values.Where(row => row.Tile == first && row.Elevation == second && row.Pid >> 24 == 1 && row.Visible && row.Handle > third)
+                                    .Select(row => row.Handle).DefaultIfEmpty(0).Min());
+                                goto worldRuled;
+                            case 108: effects = effects with { CameraTile = first }; stack.Add(0); goto worldRuled;
+                            case not 100 when game.WorldRule?.Invoke(rule, first, second) is { } fact: stack.Add(fact); goto worldRuled;
+                        }
                         if (rule != 100)
                             throw Failure(program, procedure, offset, $"unsupported-metarule3-{rule}:{first},{second},{third}");
                         // Rule 100 cancels an object's pending events that carry one parameter.
-                        if (!objects.ContainsKey(first)) throw Failure(program, procedure, offset, "missing-timer-target");
+                        if (!objects.ContainsKey(first)) { stack.Add(0); goto worldRuled; }
                         timers = ClassicIntTimerOwner.RemoveForObject(timers, first, second);
                         stack.Add(0);
+                    worldRuled:
                         break;
                     }
                 case SfallArrayLength:
@@ -1159,6 +1242,14 @@ internal static class ClassicIntProcedureVm
                         Pop(stack, program, procedure, offset),
                         program, procedure, offset, "sfall-array"));
                     break;
+                case Add or Subtract or Multiply or Divide when fractions.Count != 0 && stack.Count > 1 && (fractions.ContainsKey(stack[^1]) || fractions.ContainsKey(stack[^2])):
+                    {
+                        var right = Pop(stack, program, procedure, offset); var left = Pop(stack, program, procedure, offset);
+                        double first = fractions.TryGetValue(left, out var part) ? part : left, second = fractions.TryGetValue(right, out part) ? part : right;
+                        if (instruction.Opcode == Divide && second == 0) throw Failure(program, procedure, offset, "division-by-zero");
+                        stack.Add(checked((int)(instruction.Opcode switch { Add => first + second, Subtract => first - second, Multiply => first * second, _ => first / second })));
+                        break;
+                    }
                 case Equal: Binary(stack, (left, right) => Bool(left == right), program, procedure, offset); break;
                 case NotEqual: Binary(stack, (left, right) => Bool(left != right), program, procedure, offset); break;
                 case LessThanOrEqual: Binary(stack, (left, right) => Bool(left <= right), program, procedure, offset); break;
@@ -1168,8 +1259,9 @@ internal static class ClassicIntProcedureVm
                 case Add: Binary(stack, Sum, program, procedure, offset); break;
                 case Subtract: Binary(stack, (left, right) => unchecked(left - right), program, procedure, offset); break;
                 case Multiply: Binary(stack, (left, right) => unchecked(left * right), program, procedure, offset); break;
-                case Divide: Binary(stack, (left, right) => left / right, program, procedure, offset); break;
-                case Modulo: Binary(stack, (left, right) => left % right, program, procedure, offset); break;
+                case Divide: Binary(stack, (left, right) => right == 0 ? throw Failure(program, procedure, offset, "division-by-zero") : unchecked((int)((long)left / right)), program, procedure, offset); break;
+                // Wanderers divide by the distance to a goal they may already stand on; nothing is left over then.
+                case Modulo: Binary(stack, (left, right) => right == 0 ? 0 : (int)((long)left % right), program, procedure, offset); break;
                 case And: Binary(stack, (left, right) => Bool(left != 0 && right != 0), program, procedure, offset); break;
                 case Or: Binary(stack, (left, right) => Bool(left != 0 || right != 0), program, procedure, offset); break;
                 case BitwiseAnd: Binary(stack, (left, right) => left & right, program, procedure, offset); break;
@@ -1196,6 +1288,8 @@ internal static class ClassicIntProcedureVm
                         var elevation = Pop(stack, program, procedure, offset);
                         var tile = Pop(stack, program, procedure, offset);
                         var pid = Pop(stack, program, procedure, offset);
+                        // The first number names a kind of thing, not something in the world. Kind zero makes nothing.
+                        if (pid == 0) { stack.Add(0); break; }
                         var creation = new ClassicIntObjectCreation(
                             pid, tile, elevation, scriptId);
                         var handle = game.ObjectFactory.Create(
@@ -1222,9 +1316,10 @@ internal static class ClassicIntProcedureVm
                     {
                         var item = Pop(stack, program, procedure, offset);
                         var actor = Pop(stack, program, procedure, offset);
-                        if (game.ObjectFactory is not IClassicIntActorCreation creation)
-                            throw Failure(program, procedure, offset, "unbound-wield-owner");
-                        creation.Wield(actor, item, inventory);
+                        if (game.ObjectFactory is IClassicIntActorCreation { OwnsEquipment: true } creation && createdObjects.ContainsKey(actor))
+                        { creation.Wield(actor, item, inventory); break; }
+                        if (WorldObject(actor).Pid >> 24 != 1) throw Failure(program, procedure, offset, "wielding-object-not-critter");
+                        if (item != 0) effects = effects with { Wields = new Dictionary<int, int>(effects.Wields) { [actor] = item } };
                         break;
                     }
                 case 0x80ff: // critter_attempt_placement
@@ -1236,10 +1331,15 @@ internal static class ClassicIntProcedureVm
                         var destination = tile;
                         if (game.ObjectFactory is IClassicIntActorCreation creation && createdObjects.ContainsKey(handle))
                             destination = creation.Place(handle, tile, elevation, objects);
-                        else if (game.CanPlaceActor?.Invoke(handle, tile, elevation) == true &&
-                            !objects.Values.Any(row => row.Handle != handle && row.Visible && row.Pid >> 24 == 1 && row.Tile == tile && row.Elevation == elevation))
-                            movements.Add(new(handle, actor.Tile, tile, null, elevation));
-                        else throw Failure(program, procedure, offset, "unbound-critter-placement");
+                        else
+                        {
+                            var canPlace = game.CanPlaceActor ?? throw Failure(program, procedure, offset, "unbound-critter-placement");
+                            var taken = objects.Values.Where(row => row.Handle != handle && row.Visible && row.Pid >> 24 == 1 && row.Elevation == elevation).Select(row => row.Tile).ToHashSet();
+                            destination = NearestFree(tile, candidate => !taken.Contains(candidate) && canPlace(handle, candidate, elevation));
+                            // With no room anywhere near, the character stays where it is.
+                            if (destination < 0) { stack.Add(-1); break; }
+                            movements.Add(new(handle, actor.Tile, destination, null, elevation));
+                        }
                         objects[handle] = actor with { Tile = destination, Elevation = elevation };
                         next = DiscardUnobservedResult(next);
                         break;
@@ -1249,11 +1349,18 @@ internal static class ClassicIntProcedureVm
                         var direction = Pop(stack, program, procedure, offset);
                         var animation = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
-                        if (animation != 1000) throw Failure(program, procedure, offset, "unbound-animation-" + animation);
+                        if (animation != 1000)
+                        {
+                            // 1010 selects a frame; other codes play forward, or backward when a frame is given.
+                            if (animation is < 0 or (> 64 and not 1010)) throw Failure(program, procedure, offset, "unbound-animation-" + animation);
+                            _ = WorldObject(handle);
+                            animationCommands.Add(animation == 1010 ? new(12, direction, handle) : new(direction == 0 ? 5 : 6, animation, handle));
+                            break;
+                        }
                         if (game.ObjectFactory is IClassicIntActorCreation creation && createdObjects.ContainsKey(handle))
                         { creation.Face(handle, direction); break; }
-                        if (WorldObject(handle).Pid >> 24 != 1 || direction is < 0 or > 5)
-                            throw Failure(program, procedure, offset, "unbound-facing");
+                        if (direction is < 0 or > 5) break;
+                        if (WorldObject(handle).Pid >> 24 != 1) { effects = effects with { Facings = [.. effects.Facings, (handle, direction)] }; break; }
                         traitAssignments[(handle, 1, 10)] = new(handle, 1, 10, direction);
                         break;
                     }
@@ -1266,10 +1373,8 @@ internal static class ClassicIntProcedureVm
                         var matches = objects.Values.Where(row =>
                             row.Pid == pid && row.Tile == tile &&
                             row.Elevation == elevation).Take(2).ToArray();
-                        if (matches.Length != 1)
-                            throw Failure(program, procedure, offset,
-                                "tile-pid-object-lookup");
-                        stack.Add(matches[0].Handle);
+                        // One command answers with the object, the other only whether there is one.
+                        stack.Add(instruction.Opcode == TileContainsObjectPid ? Bool(matches.Length != 0) : matches.Length == 0 ? 0 : matches[0].Handle);
                         break;
                     }
                 case MoveTo:
@@ -1285,7 +1390,7 @@ internal static class ClassicIntProcedureVm
                             Tile = destination,
                             Elevation = elevation,
                         };
-                        next = DiscardUnobservedResult(next);
+                        stack.Add(destination);
                         break;
                     }
                 case 0x8128: // is_in_combat
@@ -1360,6 +1465,7 @@ internal static class ClassicIntProcedureVm
                         dialogueStart = changed.DialogueStart;
                         dialogueReplies = changed.DialogueReplies.ToList();
                         dialogueOptions = changed.DialogueOptions.ToList();
+                        effects = changed.Effects;
                         dialogueReady = changed.DialogueReady;
                         break;
                     }
@@ -1377,15 +1483,14 @@ internal static class ClassicIntProcedureVm
                 case PlaySound:
                     {
                         var reference = Pop(stack, program, procedure, offset);
-                        soundEffects.Add(Read(program.StringReferences, reference,
-                            program, procedure, offset, "string-reference"));
+                        soundEffects.Add(Text(reference));
                         break;
                     }
                 case DebugMessage:
                     _ = Pop(stack, program, procedure, offset);
                     break;
                 case GameTime:
-                    stack.Add(game.GameTime ?? throw Failure(
+                    stack.Add(TimeMoved() ? timers.CurrentTick : game.GameTime ?? throw Failure(
                         program, procedure, offset, "missing-game-time"));
                     break;
                 case ObjectElevation:
@@ -1400,10 +1505,10 @@ internal static class ClassicIntProcedureVm
                         var rotation = Pop(stack, program, procedure, offset);
                         var origin = Pop(stack, program, procedure, offset);
                         if (origin == -1 || rotation is < 0 or >= 6 || distance == 0) { stack.Add(-1); break; }
-                        if (origin is < 0 or >= 40000 || distance < 0)
-                            throw Failure(program, procedure, offset, "invalid-directional-tile-query");
+                        if (origin is < 0 or >= ClassicHexGrid.Count) { stack.Add(-1); break; }
                         var tile = origin;
-                        for (var step = 0; step < distance && tile >= 0; step++) tile = ClassicHexGrid.Neighbor(tile, rotation);
+                        // The way ends on the outermost hexes of the map.
+                        for (var step = 0; step < distance && !ClassicHexGrid.Outermost(tile); step++) tile = ClassicHexGrid.Neighbor(tile, rotation);
                         stack.Add(tile);
                         break;
                     }
@@ -1412,6 +1517,7 @@ internal static class ClassicIntProcedureVm
                         var handle = Pop(stack, program, procedure, offset);
                         if (handle == 0 || WorldObject(handle).Pid is not { } pid || (uint)pid >> 24 != 1)
                         { stack.Add(1); break; }
+                        if (effects.Deaths.ContainsKey(handle)) { stack.Add(1); break; }
                         if (game.CritterStates is null || !game.CritterStates.TryGetValue(handle, out var value))
                             throw Failure(program, procedure, offset, "missing-critter-state-owner");
                         stack.Add(value);
@@ -1431,7 +1537,7 @@ internal static class ClassicIntProcedureVm
                         break;
                     }
                 case GameTimeHour:
-                    stack.Add(game.GameTimeHour ?? throw Failure(
+                    stack.Add(TimeMoved() && game.TimerContract is { } hourClock ? ClassicIntTimerOwner.GameTimeHour(hourClock, timers.CurrentTick) : game.GameTimeHour ?? throw Failure(
                         program, procedure, offset, "missing-game-time-hour"));
                     break;
                 case GameTicks:
@@ -1445,9 +1551,8 @@ internal static class ClassicIntProcedureVm
                         var fixedParameter = Pop(stack, program, procedure, offset);
                         var delay = Pop(stack, program, procedure, offset);
                         var target = Pop(stack, program, procedure, offset);
-                        if (!objects.ContainsKey(target))
-                            throw Failure(program, procedure, offset,
-                                "missing-timer-target");
+                        // Nothing would ever answer an event for something that is not on the map.
+                        if (!objects.ContainsKey(target)) break;
                         timers = ClassicIntTimerOwner.Schedule(
                             timers, target, delay, fixedParameter);
                         break;
@@ -1455,14 +1560,13 @@ internal static class ClassicIntProcedureVm
                 case RemoveTimerEvent:
                     {
                         var target = Pop(stack, program, procedure, offset);
-                        if (!objects.ContainsKey(target))
-                            throw Failure(program, procedure, offset, "missing-timer-target");
+                        if (!objects.ContainsKey(target)) break;
                         timers = ClassicIntTimerOwner.RemoveForObject(timers, target);
                         break;
                     }
                 case FixedParameter:
-                    stack.Add(game.FixedParameter ?? throw Failure(
-                        program, procedure, offset, "missing-fixed-parameter"));
+                    // Events that carry no number leave it at zero.
+                    stack.Add(game.FixedParameter ?? 0);
                     break;
                 case CurrentMapIndex:
                     stack.Add(game.CurrentMapIndex ?? throw Failure(
@@ -1476,7 +1580,9 @@ internal static class ClassicIntProcedureVm
                         var handle = Pop(stack, program, procedure, offset);
                         // Teams and AI packets exist only on characters. Scripts
                         // shared with containers assign them to nothing.
-                        if (WorldObject(handle).Pid is not { } pid || pid >> 24 is not (0 or 2 or 3 or 5))
+                        if (traitType == 0 && handle == game.DudeObject)
+                            effects = effects with { Perks = new Dictionary<int, int>(effects.Perks) { [trait] = effects.Perks.GetValueOrDefault(trait) + amount } };
+                        else if (WorldObject(handle).Pid is not { } pid || pid >> 24 is not (0 or 2 or 3 or 5))
                             traitAssignments[(handle, traitType, trait)] =
                                 new ClassicIntTraitAssignment(
                                     handle, traitType, trait, amount);
@@ -1486,11 +1592,11 @@ internal static class ClassicIntProcedureVm
                         break;
                     }
                 case GetMonth:
-                    stack.Add(game.Month ?? throw Failure(
+                    stack.Add(TimeMoved() && game.Calendar is { } months ? months(timers.CurrentTick).Month : game.Month ?? throw Failure(
                         program, procedure, offset, "missing-month"));
                     break;
                 case 0x8119: // get_day
-                    stack.Add(game.Day ?? throw Failure(program, procedure, offset, "missing-day"));
+                    stack.Add(TimeMoved() && game.Calendar is { } days ? days(timers.CurrentTick).Day : game.Day ?? throw Failure(program, procedure, offset, "missing-day"));
                     break;
                 case SetLightLevel:
                     lightLevel = Pop(stack, program, procedure, offset);
@@ -1540,9 +1646,9 @@ internal static class ClassicIntProcedureVm
                     {
                         var second = Pop(stack, program, procedure, offset);
                         var first = Pop(stack, program, procedure, offset);
-                        if (first is < 0 or >= ClassicHexGrid.Count || second is < 0 or >= ClassicHexGrid.Count)
-                            throw Failure(program, procedure, offset, "rotation-outside-map");
-                        stack.Add(ClassicMapProjection.RotationToward(first, second));
+                        // From or to nowhere has no direction; the first one stands in for it.
+                        stack.Add(first is < 0 or >= ClassicHexGrid.Count || second is < 0 or >= ClassicHexGrid.Count ? 0
+                            : ClassicMapProjection.RotationToward(first, second));
                         break;
                     }
                 case 0x811b: // days_since_visited
@@ -1562,9 +1668,8 @@ internal static class ClassicIntProcedureVm
                             Pop(stack, program, procedure, offset));
                         var sourceObject = WorldObject(
                             Pop(stack, program, procedure, offset));
-                        if (sourceObject.Elevation != target.Elevation)
-                            throw Failure(program, procedure, offset,
-                                "cross-elevation-tile-distance");
+                        // Nothing on another floor is ever near.
+                        if (sourceObject.Elevation != target.Elevation) { stack.Add(9999); break; }
                         stack.Add(Fallout1.Fo1HexMath.Distance(
                             sourceObject.Tile, target.Tile));
                         break;
@@ -1587,11 +1692,10 @@ internal static class ClassicIntProcedureVm
                         var delay = Pop(stack, program, procedure, offset);
                         var destination = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
-                        if (delay != -1) throw Failure(program, procedure, offset, "delayed-animation-registration");
                         // Registration is discarded while combat owns movement.
                         if (RequireCombat()) break;
                         movements.Add(new ClassicIntMovement(handle, WorldObject(handle).Tile, destination, 0)
-                        { PriorAnimationCommands = animationCommands.Count });
+                        { PriorAnimationCommands = animationCommands.Count, Delay = delay });
                         break;
                     }
                 case SetObjectVisibility:
@@ -1602,7 +1706,8 @@ internal static class ClassicIntProcedureVm
                         if (invisible is not (0 or 1))
                             throw Failure(program, procedure, offset,
                                 "object-visibility-flag");
-                        objects[handle] = worldObject with { Visible = invisible == 0 };
+                        // Nothing brings back what this event has already done away with.
+                        if (!destroyed.Contains(handle)) objects[handle] = worldObject with { Visible = invisible == 0 };
                         break;
                     }
                 case DialogueSystemEnter:
@@ -1623,17 +1728,23 @@ internal static class ClassicIntProcedureVm
                         var member = Pop(stack, program, procedure, offset);
                         var pid = Pop(stack, program, procedure, offset);
                         // The selected character owns the runtime name of the player prototype.
-                        if (member != 1 || pid != 0x01000000 || WorldObject(game.DudeObject).Pid != pid)
-                            throw Failure(program, procedure, offset, $"unsupported-prototype-field-{pid:x8}-{member}");
-                        stack.Add(Compose(game.ObjectName?.Invoke(game.DudeObject) ??
-                            throw Failure(program, procedure, offset, "missing-object-name")));
+                        if (member == 1 && pid == 0x01000000 && WorldObject(game.DudeObject).Pid == pid)
+                        {
+                            stack.Add(Compose(game.ObjectName?.Invoke(game.DudeObject) ??
+                                throw Failure(program, procedure, offset, "missing-object-name")));
+                            break;
+                        }
+                        var data = game.Prototype?.Invoke(pid, member) ?? throw Failure(program, procedure, offset, $"unsupported-prototype-field-{pid:x8}-{member}");
+                        stack.Add(data.Text is { } text ? Compose(text) : data.Number);
                         break;
                     }
                 case ObjectPid:
-                    stack.Add(WorldObject(
-                        Pop(stack, program, procedure, offset)).Pid ?? throw Failure(
-                            program, procedure, offset, "missing-object-pid"));
-                    break;
+                    {
+                        // An empty hand or slot is no object, and no object has no prototype.
+                        var handle = Pop(stack, program, procedure, offset);
+                        stack.Add(handle == 0 ? -1 : WorldObject(handle).Pid ?? throw Failure(program, procedure, offset, "missing-object-pid"));
+                        break;
+                    }
                 case HasTrait:
                     {
                         var trait = Pop(stack, program, procedure, offset);
@@ -1648,7 +1759,7 @@ internal static class ClassicIntProcedureVm
                         stack.Add(traits.TryGetValue(
                             (traitType, obj, trait), out var traitValue)
                                 ? traitValue
-                                : traitType != 1 || WorldObject(obj).Pid >> 24 != 1 ? 0
+                                : traitType != 1 || trait is not (5 or 6 or 10) || WorldObject(obj).Pid >> 24 != 1 ? 0
                                 : throw Failure(program, procedure, offset, $"missing-object-trait-{trait}"));
                         break;
                     }
@@ -1660,8 +1771,9 @@ internal static class ClassicIntProcedureVm
                         var obj = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         _ = WorldObject(obj);
-                        if (dialogueStart is not null || dialogueReplies.Count != 0 ||
-                            dialogueOptions.Count != 0)
+                        if (combatActive == true) break; // Nobody stops a fight to talk.
+                        // Starting again inside a conversation only changes who is speaking.
+                        if (dialogueReplies.Count != 0 || dialogueOptions.Count != 0)
                             throw Failure(program, procedure, offset,
                                 "dialogue-already-started");
                         dialogueStart = new ClassicIntDialogueStart(
@@ -1670,7 +1782,7 @@ internal static class ClassicIntProcedureVm
                         break;
                     }
                 case GsayStart:
-                    if (dialogueStart is null || dialogueReady)
+                    if (dialogueStart is not null && dialogueReady)
                         throw Failure(program, procedure, offset,
                             "dialogue-sequence-start");
                     break;
@@ -1722,20 +1834,27 @@ internal static class ClassicIntProcedureVm
                 case GsayEnd:
                     if (yieldDialogue && dialogueReady && dialogueStart is not null && dialogueReplies.Count == 0 && dialogueOptions.Count == 0)
                         break;
-                    if (dialogueStart is null || dialogueReplies.Count == 0)
+                    if (dialogueStart is null)
                         throw Failure(program, procedure, offset,
                             "dialogue-sequence-end");
+                    // Answers without anything said are still offered; nothing at all is no turn.
+                    if (dialogueReplies.Count == 0)
+                    {
+                        if (dialogueOptions.Count == 0) { dialogueReady = true; break; }
+                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { ComposedText = "" });
+                    }
                     dialogueReady = true;
                     if (yieldDialogue) return Suspend(next);
                     break;
                 case EndDialogue:
-                    if (!dialogueReady)
+                    if (!dialogueReady && !yieldDialogue)
                         throw Failure(program, procedure, offset,
                             "dialogue-end-before-ready");
                     if (yieldDialogue)
                     {
-                        if (dialogueReplies.Count != 0 || dialogueOptions.Count != 0)
-                            throw Failure(program, procedure, offset, "dialogue-end-with-unread-reply");
+                        // Whatever was prepared but never shown goes with the conversation.
+                        dialogueReplies.Clear();
+                        dialogueOptions.Clear();
                         dialogueStart = null;
                         dialogueReady = false;
                         dialogueSystemEntered = false;
@@ -1752,8 +1871,8 @@ internal static class ClassicIntProcedureVm
                         var color = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
                         var objectHandle = Pop(stack, program, procedure, offset);
-                        messageEffects.Add(MessageEffect(
-                            handle, objectHandle, color));
+                        // Words over something that is not on the map have nowhere to float.
+                        if (objects.ContainsKey(objectHandle)) messageEffects.Add(MessageEffect(handle, objectHandle, color));
                         break;
                     }
                 case AddToInventory:
@@ -1862,14 +1981,15 @@ internal static class ClassicIntProcedureVm
                     {
                         var condition = Pop(stack, program, procedure, offset);
                         var target = Pop(stack, program, procedure, offset);
-                        if (condition == 0)
+                        if (!(explorer?.Decide(program.Identity, offset, condition != 0) ?? condition != 0))
                             next = target;
                         break;
                     }
                 case 0x8030: // while(condition)
                     // The exit address is pushed once, before the first test.
                     // The loop returns to the test, so only its exit consumes it.
-                    if (Pop(stack, program, procedure, offset) == 0)
+                    var repeat = Pop(stack, program, procedure, offset) != 0;
+                    if (!(explorer?.Decide(program.Identity, offset, repeat) ?? repeat))
                         next = Pop(stack, program, procedure, offset);
                     break;
                 case Call:
@@ -1888,6 +2008,8 @@ internal static class ClassicIntProcedureVm
                             throw Failure(program, procedure, offset,
                                 "call-return-address");
                         pendingArguments = argumentCount;
+                        // A procedure that keeps calling itself runs out of room, as it does in the original.
+                        if (calls.Count >= 512) throw Failure(program, procedure, offset, "endless-recursion");
                         calls.Push((returnOffset, current, bases.Count, addressStack.Count));
                         current = called;
                         next = called.BodyOffset;
@@ -1905,9 +2027,294 @@ internal static class ClassicIntProcedureVm
                         current = returned.Procedure;
                         break;
                     }
+                case 0x801b: // duplicate the top value
+                    stack.Add(stack.Count == 0 ? throw Failure(program, procedure, offset, "stack-underflow") : stack[^1]);
+                    break;
+                case 0x8028: // procedure index by name
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        var name = strings.GetValueOrDefault(handle) ?? program.StringReferences.GetValueOrDefault(handle)
+                            ?? throw Failure(program, procedure, offset, "called-procedure-name");
+                        var found = program.ProcedureOrder.Select((row, index) => (row, index))
+                            .Where(row => row.row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                        if (found.Length != 1) throw Failure(program, procedure, offset, "called-procedure-" + name);
+                        stack.Add(found[0].index);
+                        break;
+                    }
+                case 0x8027: // require an argument count
+                    {
+                        var arguments = Pop(stack, program, procedure, offset);
+                        var target = Pop(stack, program, procedure, offset);
+                        if (target < 0 || target >= program.ProcedureOrder.Count || program.ProcedureOrder[target].ArgumentCount != arguments)
+                            throw Failure(program, procedure, offset, "called-procedure-arguments");
+                        break;
+                    }
+                case 0x8044: // floor: every value kept on the stack is already whole
+                    break;
+                case 0xa001:
+                    {
+                        // Fractions occur only as the second factor or term of
+                        // whole arithmetic whose result is used as an integer.
+                        var fraction = (double)BitConverter.Int32BitsToSingle(instruction.Operand ??
+                            throw Failure(program, procedure, offset, "missing-float-operand"));
+                        // One that is handed on instead, such as an odds table's answer, waits for its sum.
+                        if (!program.Instructions.TryGetValue(next, out var arithmetic) || !current.Contains(next) || arithmetic.Opcode is not (>= 0x8039 and <= 0x803c))
+                        {
+                            var kept = 0x7f7f0000 + fractions.Count;
+                            fractions.Add(kept, fraction);
+                            stack.Add(kept);
+                            break;
+                        }
+                        var after = NextOffset(current, next);
+                        if (program.Instructions.TryGetValue(after, out var chained) && chained.Opcode is 0x803b or 0x803c)
+                            throw Failure(program, procedure, offset, "chained-fraction");
+                        double whole = Pop(stack, program, procedure, offset);
+                        var total = arithmetic.Opcode switch
+                        {
+                            0x8039 => whole + fraction,
+                            0x803a => whole - fraction,
+                            0x803b => whole * fraction,
+                            0x803c when fraction != 0 => whole / fraction,
+                            _ => throw Failure(program, procedure, offset, "fraction-consumer"),
+                        };
+                        stack.Add(checked((int)total));
+                        executed++;
+                        next = after;
+                        break;
+                    }
+                case 0x811f: // gsay_option(list, message, procedure, reaction)
+                    {
+                        if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-option-before-start");
+                        var reaction = Pop(stack, program, procedure, offset);
+                        var target = Pop(stack, program, procedure, offset);
+                        var messageId = Pop(stack, program, procedure, offset);
+                        var messageList = Pop(stack, program, procedure, offset);
+                        if (target < 0 || target >= program.ProcedureOrder.Count) throw Failure(program, procedure, offset, "dialogue-option-target");
+                        dialogueOptions.Add(new ClassicIntDialogueOption(0, messageList, messageId, target, reaction)
+                        { ComposedText = strings.GetValueOrDefault(messageId) });
+                        break;
+                    }
+                case 0x80e4: // load_map(name or index, entrance)
+                    {
+                        var entrance = Pop(stack, program, procedure, offset);
+                        var destination = Pop(stack, program, procedure, offset);
+                        // The value's type decides between a name and an index.
+                        var pushed = current.Instructions.Where(row => row.Offset < offset).TakeLast(2).ToArray();
+                        var name = strings.GetValueOrDefault(destination) ??
+                            (pushed.Length == 2 && pushed[0].Opcode == PushReference ? Read(program.StringReferences, destination, program, procedure, offset, "map-name") : null);
+                        if (name is null && (pushed.Length != 2 || pushed[0].Opcode != PushInteger))
+                            throw Failure(program, procedure, offset, "map-destination-type");
+                        var variable = game.TravelVariable ?? throw Failure(program, procedure, offset, "missing-travel-owner");
+                        globals[variable] = entrance;
+                        effects = effects with { Travel = new(name, name is null ? destination : -1, entrance) };
+                        break;
+                    }
+                case 0x8147: // move_obj_inven_to_obj(from, to)
+                    {
+                        var receiver = Pop(stack, program, procedure, offset);
+                        var giver = Pop(stack, program, procedure, offset);
+                        if (giver == 0 || receiver == 0) break;
+                        foreach (var item in EverythingCarriedBy(giver).ToArray())
+                        {
+                            var moved = TakeItem(giver, item.ObjectHandle, item.Quantity);
+                            if (moved == 0) continue;
+                            if (IsHeld(item.ObjectHandle)) GiveHeld(receiver, item.ObjectHandle, moved);
+                            else TransferItem(receiver, item.ObjectHandle, moved, false);
+                        }
+                        if (currencyGrants.Remove(giver, out var coins)) currencyGrants[receiver] = checked(currencyGrants.GetValueOrDefault(receiver) + coins);
+                        break;
+                    }
+                case 0x8151: // critter_is_fleeing(critter)
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        _ = WorldObject(handle);
+                        stack.Add(traitAssignments.TryGetValue((handle, 1, ClassicIntScriptEffects.FleeTrait), out var state) ? state.Amount
+                            : game.Traits?.GetValueOrDefault((1, handle, ClassicIntScriptEffects.FleeTrait)) ?? 0);
+                        break;
+                    }
+                case 0x8152: // critter_set_flee_state(critter, state)
+                    {
+                        var state = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (handle == game.DudeObject || WorldObject(handle).Pid >> 24 != 1) throw Failure(program, procedure, offset, "unbound-flee-owner");
+                        traitAssignments[(handle, 1, ClassicIntScriptEffects.FleeTrait)] = new(handle, 1, ClassicIntScriptEffects.FleeTrait, Bool(state != 0));
+                        break;
+                    }
+                case 0x80cc: // animate_stand_obj(object)
+                case 0x80cd: // animate_stand_reverse_obj(object)
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (handle == 0) handle = game.SelfObject;
+                        _ = WorldObject(handle);
+                        animationCommands.Add(new(instruction.Opcode == 0x80cc ? 5 : 6, 0, handle, combatActive == true));
+                        break;
+                    }
+                case 0x810f: // reg_anim_animate(object, animation, delay)
+                case 0x8110: // reg_anim_animate_reverse(object, animation, delay)
+                case 0x8111: // reg_anim_obj_move_to_obj(object, target, delay)
+                case 0x8112: // reg_anim_obj_run_to_obj(object, target, delay)
+                case 0x8114: // reg_anim_obj_run_to_tile(object, tile, delay)
+                    {
+                        var delay = Pop(stack, program, procedure, offset);
+                        var value = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (RequireCombat()) break;
+                        _ = WorldObject(handle);
+                        if (instruction.Opcode is 0x8111 or 0x8112) _ = WorldObject(value);
+                        animationCommands.Add(new(instruction.Opcode switch { 0x810f => 5, 0x8110 => 6, 0x8111 => 7, 0x8112 => 11, _ => 8 }, value, handle, Delay: delay));
+                        break;
+                    }
+                case 0x813b: // reg_anim_play_sfx(object, sound, delay)
+                    {
+                        var delay = Pop(stack, program, procedure, offset);
+                        var sound = Text(Pop(stack, program, procedure, offset));
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (RequireCombat()) break;
+                        animationCommands.Add(new(9, 0, handle, Delay: delay, Sound: sound));
+                        break;
+                    }
+                case 0x813d: // sfx_build_char_name(critter, animation, effect)
+                    {
+                        var effect = Pop(stack, program, procedure, offset);
+                        var animation = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        var build = game.CharacterSound ?? throw Failure(program, procedure, offset, "missing-character-sound-owner");
+                        stack.Add(Compose(build(handle, animation, effect)));
+                        break;
+                    }
+                case 0x8141: // sfx_build_weapon_name(effect, weapon, mode, target)
+                    {
+                        var target = Pop(stack, program, procedure, offset);
+                        var mode = Pop(stack, program, procedure, offset);
+                        var weapon = Pop(stack, program, procedure, offset);
+                        var effect = Pop(stack, program, procedure, offset);
+                        var build = game.WeaponSound ?? throw Failure(program, procedure, offset, "missing-weapon-sound-owner");
+                        stack.Add(Compose(build(effect, WorldObject(weapon).Pid ?? -1, mode, target == 0 ? null : WorldObject(target).Pid)));
+                        break;
+                    }
+                case 0x814a: // art_anim(art id)
+                    stack.Add(Pop(stack, program, procedure, offset) >> 16 & 0xff);
+                    break;
+                case 0x80a2: // script_returns(value): retained by the caller, which reads the override flag instead
+                case 0x80e0: // dialogue_reaction(value)
+                case 0x806b: // Writes its value to the original debug window.
+                    _ = Pop(stack, program, procedure, offset);
+                    break;
+                case 0x800f: // exit_prog
+                    if (initializing) throw Failure(program, procedure, offset, "module-exited-before-startup");
+                    stack.Clear();
+                    return Result();
+                case 0x804e: // say_start: start_gdialog already opened this conversation
+                    if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-start-owner");
+                    break;
+                case 0x8052: // say_reply(name, text)
+                case 0x8054: // say_message(name, text)
+                    {
+                        if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-reply-before-start");
+                        var text = Text(Pop(stack, program, procedure, offset));
+                        _ = Pop(stack, program, procedure, offset);
+                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { ComposedText = text });
+                        if (instruction.Opcode == 0x8052) break;
+                        dialogueReady = true;
+                        if (yieldDialogue) return Suspend(next);
+                        break;
+                    }
+                case 0x8053: // say_option(text, procedure)
+                    {
+                        if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-option-before-start");
+                        var target = Pop(stack, program, procedure, offset);
+                        var text = Text(Pop(stack, program, procedure, offset));
+                        if (target < 0 || target >= program.ProcedureOrder.Count) throw Failure(program, procedure, offset, "dialogue-option-target");
+                        dialogueOptions.Add(new ClassicIntDialogueOption(0, 0, 0, target, 50) { ComposedText = text });
+                        break;
+                    }
+                case 0x804d: // say_end
+                    if (yieldDialogue && dialogueReady && dialogueStart is not null && dialogueReplies.Count == 0 && dialogueOptions.Count == 0) break;
+                    if (dialogueStart is null || dialogueReplies.Count == 0) throw Failure(program, procedure, offset, "dialogue-sequence-end");
+                    dialogueReady = true;
+                    if (yieldDialogue) return Suspend(next);
+                    break;
+                case 0x80f5: // obj_can_hear_obj(listener, target)
+                    {
+                        var target = Pop(stack, program, procedure, offset);
+                        var listener = Pop(stack, program, procedure, offset);
+                        stack.Add(Bool((game.ActorQueries ?? throw Failure(program, procedure, offset, "missing-actor-queries")).CanHear(listener, target)));
+                        break;
+                    }
+                case 0x80f8: // tile_is_visible(tile)
+                    {
+                        var tile = Pop(stack, program, procedure, offset);
+                        stack.Add(Bool(tile >= 0 && ClassicMapProjection.InPlayfield(WorldObject(game.DudeObject).Tile, tile)));
+                        break;
+                    }
+                case 0x80d7: // drop_obj(item): the carrier leaves it on its own hex
+                    {
+                        var item = Pop(stack, program, procedure, offset);
+                        var carried = EverythingCarriedBy(game.SelfObject).SingleOrDefault(row => row.ObjectHandle == item) ??
+                            throw Failure(program, procedure, offset, "dropped-item-not-carried");
+                        if (TakeItem(game.SelfObject, item, carried.Quantity) == 0) break;
+                        if (IsHeld(item))
+                        {
+                            var owners = HeldBy(item);
+                            owners[ClassicIntScriptEffects.Ground] = owners.GetValueOrDefault(ClassicIntScriptEffects.Ground) + owners[0];
+                            owners[0] = 0;
+                        }
+                        else
+                        {
+                            var place = WorldObject(game.SelfObject);
+                            objects[item] = WorldObject(item) with { Tile = place.Tile, Elevation = place.Elevation, Visible = true };
+                        }
+                        break;
+                    }
+                case 0x8144: // destroy_mult_objs(item, quantity)
+                    {
+                        var quantity = Pop(stack, program, procedure, offset);
+                        var item = Pop(stack, program, procedure, offset);
+                        if (!IsHeld(item)) { DestroyObject(item); stack.Add(1); break; }
+                        var owner = HeldBy(item).Where(row => row.Key > 0 && row.Value > 0).Select(row => row.Key).FirstOrDefault();
+                        stack.Add(owner == 0 ? 0 : TakeItem(owner, item, quantity));
+                        break;
+                    }
+                case 0x8155: // critter_stop_attacking(critter)
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (handle == game.DudeObject) break; // The player's turns are the player's own.
+                        if (WorldObject(handle).Pid >> 24 != 1) throw Failure(program, procedure, offset, "unbound-attack-owner");
+                        traitAssignments[(handle, 1, ClassicIntScriptEffects.TruceTrait)] = new(handle, 1, ClassicIntScriptEffects.TruceTrait, 1);
+                        break;
+                    }
+                case 0x8109 when game.TownMapCommand: // town_map
+                case 0x8108: // world_map
+                    effects = effects with { WorldMap = true };
+                    break;
+                case 0x8109: // inven_cmds(owner, 13, index): the item at one inventory position
+                    {
+                        var index = Pop(stack, program, procedure, offset);
+                        var command = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        if (command != 13) throw Failure(program, procedure, offset, $"unsupported-inventory-command-{command}");
+                        stack.Add(EverythingCarriedBy(owner).Skip(Math.Max(0, index)).Select(row => row.ObjectHandle).FirstOrDefault());
+                        break;
+                    }
                 default:
-                    throw Failure(program, procedure, offset,
-                        $"unsupported-opcode-{instruction.Opcode:x4}");
+                    {
+                        var command = new ClassicIntCommandFrame(game, stack, globals, objects.Values, WorldObject,
+                            reason => Failure(program, procedure, offset, reason),
+                            (minimum, maximum) =>
+                            {
+                                if (random is null || randomContract is null) throw Failure(program, procedure, offset, "campaign-random-owner-missing");
+                                var rolled = ClassicRetailRandomLifecycle.Consume(random, randomContract,
+                                    $"int-random:{program.Identity}:{procedure}:{offset:x}", $"int-procedure:{program.Identity}:{procedure}", minimum, maximum);
+                                random = rolled.State;
+                                return rolled.Value;
+                            })
+                        { Effects = effects, Timers = timers };
+                        if (!ClassicIntCampaignCommands.Execute(instruction.Opcode, command))
+                            throw Failure(program, procedure, offset, $"unsupported-opcode-{instruction.Opcode:x4}");
+                        effects = command.Effects;
+                        timers = command.Timers;
+                        break;
+                    }
             }
             offset = next;
         }
@@ -1953,8 +2360,22 @@ internal static class ClassicIntProcedureVm
                 DialogueReplies = dialogueReplies,
                 DialogueOptions = dialogueOptions,
                 DialogueReady = dialogueReady,
+                Effects = effects,
             })
         { ExternalVariables = externalVariables, ExternalOwners = externalOwners, ModuleInitializationInstructions = initializerInstructions };
+
+        IEnumerable<ClassicIntInventoryEntry> EverythingCarriedBy(int owner)
+        {
+            _ = WorldObject(owner);
+            var held = createdObjects.ContainsKey(owner) ? [] : (game.Equipment ?? throw Failure(
+                program, procedure, offset, "missing-equipment-view")).Everything(owner)
+                .Where(row => !heldItems.ContainsKey(row.ObjectHandle)).ToArray();
+            return held.Concat(heldItems.Where(row => row.Value.GetValueOrDefault(owner) > 0)
+                .Select(row => new ClassicIntInventoryEntry(owner, row.Key, row.Value[owner])))
+                .Concat(inventory.Where(row => row.OwnerHandle == owner));
+        }
+
+        bool TimeMoved() => timers.CurrentTick != sourceWorldObjects.Timers.CurrentTick;
 
         bool RequireCombat() => combatActive ?? throw Failure(program, procedure, offset, "missing-combat-owner");
 
@@ -1989,13 +2410,16 @@ internal static class ClassicIntProcedureVm
         ClassicIntDoorObjectState Door(int objectHandle) =>
             doors.TryGetValue(objectHandle, out var door)
                 ? door
-                : throw Failure(program, procedure, offset, "missing-door-object");
+                // Anything else on the map has no lid and no lock to report.
+                : objects.ContainsKey(objectHandle) ? new(false, false) : throw Failure(program, procedure, offset, "missing-door-object");
+
+        bool Gone(int handle) => handle == 0 || !objects.ContainsKey(handle) && !createdObjects.ContainsKey(handle) && game.Equipment?.Find(handle) is null;
 
         ClassicIntWorldObject WorldObject(int objectHandle) =>
             objects.TryGetValue(objectHandle, out var worldObject)
                 ? worldObject
                 : game.Equipment?.Find(objectHandle) ?? throw Failure(program, procedure, offset,
-                    "missing-world-object");
+                    $"missing-world-object:{objectHandle}");
 
         // Items already held in the live world come first; this event's own
         // grants follow in the order they were added.
@@ -2036,21 +2460,22 @@ internal static class ClassicIntProcedureVm
             _ = WorldObject(item);
             var entry = inventory.SingleOrDefault(row => row.OwnerHandle == owner && row.ObjectHandle == item);
             if (entry is null) return 0;
-            if (entry.Quantity > count || itemInstances.ContainsKey(owner))
-                throw Failure(program, procedure, offset, "partial-created-item-removal");
             inventory.Remove(entry);
-            return entry.Quantity;
+            if (entry.Quantity <= count) return entry.Quantity;
+            inventory.Add(entry with { Quantity = entry.Quantity - count });
+            return count;
         }
 
         void GiveHeld(int owner, int item, int quantity)
         {
             if (owner == 0) return;
-            if (WorldObject(owner).Pid is not { } pid || pid >> 24 is not (0 or 1))
+            if (WorldObject(owner).Pid is not { } pid || pid >> 24 is not (0 or 1 or 2))
                 throw Failure(program, procedure, offset, "inventory-owner-type");
             var owners = HeldBy(item);
             // An item that somebody still carries is not duplicated.
             if (owners.GetValueOrDefault(0) == 0 || quantity <= 0) return;
-            if (quantity > owners[0]) throw Failure(program, procedure, offset, "inventory-quantity-exceeds-removed-stack");
+            // Nor can anyone be handed more of it than was taken away.
+            quantity = Math.Min(quantity, owners[0]);
             owners[0] -= quantity;
             owners[owner] = owners.GetValueOrDefault(owner) + quantity;
         }
@@ -2068,7 +2493,8 @@ internal static class ClassicIntProcedureVm
                 return;
             }
             var target = WorldObject(handle);
-            if (handle == game.DudeObject || movements.Any(row => row.ObjectHandle == handle))
+            movements.RemoveAll(row => row.ObjectHandle == handle);
+            if (handle == game.DudeObject)
                 throw Failure(program, procedure, offset, "destroyed-object-effects-owner");
             timers = ClassicIntTimerOwner.RemoveForObject(timers, handle);
             if (createdObjects.ContainsKey(handle))
@@ -2169,6 +2595,7 @@ internal static class ClassicIntProcedureVm
         void SetDoor(int objectHandle, bool? open = null, bool? locked = null)
         {
             var door = Door(objectHandle);
+            if (!doors.ContainsKey(objectHandle)) return;
             doors[objectHandle] = door with
             {
                 Open = open ?? door.Open,
@@ -2176,11 +2603,21 @@ internal static class ClassicIntProcedureVm
             };
         }
 
+        static int NearestFree(int tile, Func<int, bool> free)
+        {
+            const int reach = 7;
+            if (tile is < 0 or >= ClassicHexGrid.Count) return -1;
+            var ring = new HashSet<int> { tile };
+            for (var step = 0; step <= reach; step++, ring = [.. ring.SelectMany(ClassicHexGrid.Neighbors)])
+                if (ring.Order().FirstOrDefault(free, -1) is >= 0 and var found) return found;
+            return -1;
+        }
+
         int DiscardUnobservedResult(int resultConsumerOffset)
         {
             if (!program.Instructions.TryGetValue(
                     resultConsumerOffset, out var consumer) ||
-                !current.Instructions.Any(row => row.Offset == resultConsumerOffset) ||
+                !current.Contains(resultConsumerOffset) ||
                 consumer.Opcode != PopOpcode)
                 throw Failure(program, procedure, offset,
                     "opcode-result-is-observed");
@@ -2189,6 +2626,9 @@ internal static class ClassicIntProcedureVm
                     "instruction-budget");
             return NextOffset(current, resultConsumerOffset);
         }
+
+        string Text(int handle) => strings.GetValueOrDefault(handle) ?? game.MessageSource?.TextForHandle(handle) ??
+            program.StringReferences.GetValueOrDefault(handle) ?? throw Failure(program, procedure, offset, "string-reference");
 
         int Compose(string value)
         {
@@ -2223,6 +2663,8 @@ internal static class ClassicIntProcedureVm
                 .Take(2).ToArray();
             if (matches.Length == 0 && program.StringReferences.TryGetValue(handle, out var text))
                 return new(0, 0, handle, objectHandle, color) { Text = text };
+            // A plain number where text belongs shows nothing.
+            if (matches.Length == 0) return new(0, 0, handle, objectHandle, color) { Text = "" };
             if (matches.Length != 1)
                 throw Failure(program, procedure, offset,
                     "ambiguous-message-handle");
@@ -2272,9 +2714,80 @@ internal static class ClassicIntProcedureVm
         return actual.Length;
     }
 
-    private static int NextOffset(ClassicIntProcedure procedure, int offset) =>
-        procedure.Instructions.Select(row => row.Offset).Where(value => value > offset)
-            .DefaultIfEmpty(-1).Min();
+    private static int NextOffset(ClassicIntProcedure procedure, int offset) => procedure.After(offset);
+
+    /// <summary>What each conversation command takes from the stack.</summary>
+    private static readonly Dictionary<ushort, int> Unspoken = new()
+    {
+        [GsayStart] = 0,
+        [GsayReply] = 2,
+        [GiqOption] = 5,
+        [GsayMessage] = 3,
+        [GsayEnd] = 0,
+        [0x811f] = 4,
+        [0x804e] = 0,
+        [0x8052] = 2,
+        [0x8053] = 2,
+        [0x8054] = 2,
+    };
+
+    /// <summary>Commands that accept a missing object: how many arguments, which of them (from the last) name objects, and the answer.</summary>
+    private static readonly Dictionary<ushort, (int Arguments, int[] Objects, int? Answer)> Objectless = new()
+    {
+        [HasTrait] = (3, [1], 0),
+        [CritterInventoryObject] = (2, [1], 0),
+        [ObjectItemSubtype] = (1, [0], -1),
+        [0x8127] = (2, [1], null),
+        [0x80c8] = (1, [0], -1),
+        [0x80e7] = (1, [0], 0),
+        [CritterStat] = (2, [1], 5),
+        [HasSkill] = (2, [1], 0),
+        [0x80da] = (2, [0, 1], null),
+        [MoveTo] = (3, [2], -1),
+        [UseObject] = (1, [0], null),
+        [ObjectArt] = (1, [0], 0),
+        [ObjectElevation] = (1, [0], 0),
+        [TileNumber] = (1, [0], -1),
+        [CritterState] = (1, [0], 1),
+        [AddTimerEvent] = (3, [2], null),
+        [RemoveTimerEvent] = (1, [0], null),
+        [CritterAddTrait] = (4, [3], null),
+        [DoorIsOpen] = (1, [0], 0),
+        [DoorIsLocked] = (1, [0], 0),
+        [DoorOpen] = (1, [0], null),
+        [DoorClose] = (1, [0], null),
+        [DoorLock] = (1, [0], null),
+        [DoorUnlock] = (1, [0], null),
+        [TileDistanceObjects] = (2, [0, 1], 9999),
+        [AnimateMoveObjectToTile] = (3, [2], null),
+        [0x8113] = (3, [2], null),
+        [0x810c] = (3, [2], null),
+        [0x810f] = (3, [2], null),
+        [0x8110] = (3, [2], null),
+        [0x8111] = (3, [2], null),
+        [0x8112] = (3, [2], null),
+        [0x8114] = (3, [2], null),
+        [SetObjectVisibility] = (2, [1], null),
+        [0x80f4] = (1, [0], null),
+        [ItemCapsTotal] = (1, [0], -1),
+        [ItemCapsAdjust] = (2, [1], -1),
+        [0x8151] = (1, [0], 0),
+        [0x8152] = (2, [1], null),
+        [0x80cc] = (1, [0], null),
+        [0x80cd] = (1, [0], null),
+        [0x80d7] = (1, [0], null),
+        [0x8144] = (2, [1], 0),
+        [0x8155] = (1, [0], null),
+        [AddToInventory] = (2, [0, 1], null),
+        [0x80d9] = (2, [0, 1], null),
+        [AddMultipleToInventory] = (3, [1, 2], null),
+        [0x8117] = (3, [1, 2], 0),
+        [0x80e8] = (2, [1], null),
+        [0x80ff] = (3, [2], -1),
+        [0x80ed] = (2, [1], null),
+        [0x8147] = (2, [0, 1], null),
+        [FloatMessage] = (3, [2], null),
+    };
 
     private static int Pop(
         List<int> stack,

@@ -53,8 +53,8 @@ internal static class ClassicSceneryPlacement
         return result ?? throw new InvalidDataException("Classic scenery model has no mesh bounds.");
     }
 
-    internal static Vector3 ScreenX => new(-16 * MathF.Sqrt(3), 0, 16);
-    internal static Vector3 ScreenY(float pixelsPerMeter) => new(4 * MathF.Sqrt(3), -pixelsPerMeter, 12);
+    internal static Vector3 ScreenX => new(16 * MathF.Sqrt(3), 0, 16);
+    internal static Vector3 ScreenY(float pixelsPerMeter) => new(-4 * MathF.Sqrt(3), -pixelsPerMeter, 12);
 
     internal static Rect2 Project(Aabb bounds, float pixelsPerMeter, Transform3D? transform = null)
     {
@@ -142,10 +142,66 @@ internal static class ClassicSceneryPlacement
         return (scale, measure.GetCenter());
     }
 
+    /// <summary>The part of a picture that shows something, in pixels from the spot it stands on.</summary>
+    internal static Rect2 Shown(Fallout1NativeFrmFrame frame)
+    {
+        int left = frame.Width, right = -1, top = frame.Height, bottom = -1;
+        for (var y = 0; y < frame.Height; y++)
+            for (var x = 0; x < frame.Width; x++)
+                if (frame.PaletteIndexes[y * frame.Width + x] != 0) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+        if (right < 0) return default;
+        return new(-frame.Width / 2f + frame.DirectionX + frame.FrameX + left, -frame.Height + 1 + frame.DirectionY + frame.FrameY + top, right - left + 1, bottom - top + 1);
+    }
+
+    /// <summary>
+    /// Brings what stands on the floor to the size and place of its picture, so that changing between the two views
+    /// moves nothing. <c>part</c> is a child of the node that stands on the source spot.
+    /// </summary>
+    internal static void Match(Node3D root, Node3D part, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
+    {
+        var picture = Shown(frame); var into = root.Transform.AffineInverse();
+        if (picture.Size.X < 4 || picture.Size.Y < 4) return;
+        var bounds = into * Bounds(root);
+        if (bounds.Position.Y > .17f || bounds.Size.Y < .05f) return;
+        var seen = Project(root, pixelsPerMeter, into);
+        var broad = Math.Clamp(picture.Size.X / seen.Size.X, .72f, 1.4f); if (Math.Abs(broad - 1) < .06f) broad = 1;
+        // The ground it covers takes up part of the picture's height, and the rest is its own.
+        var own = bounds.Size.Y * pixelsPerMeter; var floor = Math.Max(0, seen.Size.Y - own) * broad;
+        var tall = Math.Clamp((picture.Size.Y - floor) / own, .6f, 1.5f); if (Math.Abs(tall - 1) < .06f) tall = 1;
+        part.Transform = new Transform3D(Basis.FromScale(new(broad, tall, broad)), Vector3.Zero) * part.Transform;
+        seen = Project(root, pixelsPerMeter, into);
+        var aside = picture.GetCenter().X - seen.GetCenter().X; var down = picture.End.Y - seen.End.Y;
+        if (Math.Abs(aside) > 40 || Math.Abs(down) > 32) return;
+        var level = ScreenY(0);
+        part.Position += ScreenX * (aside / ScreenX.LengthSquared()) + level * (down / level.LengthSquared());
+    }
+
+    /// <summary>
+    /// Brings what is fixed to a wall or to something else to the place of its picture, along that wall and up or down.
+    /// What stands against a wall also gets its picture's height.
+    /// </summary>
+    internal static void Align(Node3D root, Node3D part, Fallout1NativeFrmFrame frame, float pixelsPerMeter, bool held)
+    {
+        var picture = Shown(frame); var into = root.Transform.AffineInverse(); if (picture.Size.X < 2 || picture.Size.Y < 2) return;
+        var bounds = into * Bounds(root); var seen = Project(root, pixelsPerMeter, into); var stands = bounds.Position.Y < .17f; if (stands && !held) return;
+        if (stands)
+        {
+            var own = bounds.Size.Y * pixelsPerMeter; var tall = Math.Clamp((picture.Size.Y - Math.Max(0, seen.Size.Y - own)) / own, .6f, 1.5f);
+            if (Math.Abs(tall - 1) >= .06f) { part.Transform = new Transform3D(Basis.FromScale(new(1, tall, 1)), Vector3.Zero) * part.Transform; seen = Project(root, pixelsPerMeter, into); }
+        }
+        var along = part.Transform.Basis.X with { Y = 0 }; if (along.LengthSquared() < 1e-6f) return; along = along.Normalized();
+        var across = ScreenX.Dot(along); if (Math.Abs(across) < 8) return;
+        var aside = Math.Clamp((picture.GetCenter().X - seen.GetCenter().X) / across, -1.2f, 1.2f);
+        var up = stands ? 0 : Math.Clamp((picture.GetCenter().Y - seen.GetCenter().Y - ScreenY(pixelsPerMeter).Dot(along) * aside) / -pixelsPerMeter, -1.2f, 1.2f);
+        if (bounds.Position.Y + up < 0) up = -bounds.Position.Y;
+        part.Position += along * aside + Vector3.Up * up;
+    }
+
     internal static Vector3 ArtOffset(Node3D prop, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
     {
         // A physical item is already bottom-centered on its authoritative hex.
         // Its pickup FRM is an icon, not a second ground-placement transform.
+        if (prop.HasMeta("matched_prop")) return Vector3.Zero;
         if (prop.HasMeta("physical_item_anchor") && prop.GetMeta("physical_item_anchor").AsBool()) return Vector3.Zero;
         // The original art rectangle is centered at DirectionX, with its
         // bottom at DirectionY. A model centered blindly on the hex drops

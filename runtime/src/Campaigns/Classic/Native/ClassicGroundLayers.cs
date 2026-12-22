@@ -15,7 +15,7 @@ internal static class ClassicGroundLayers
         render_mode cull_back;
         uniform sampler2D contact_map : hint_default_black, filter_linear_mipmap, repeat_disable;
         uniform float contact_width = 1.;
-        uniform float contact_origin = 0.;
+        uniform vec2 contact_origin = vec2(0.);
         uniform sampler2D source_tiles : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D soil_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -31,6 +31,10 @@ internal static class ClassicGroundLayers
         uniform float dampness;
         uniform bool woven;
         uniform bool paved;
+        // Where the ground is gone.
+        uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
+        uniform vec2 gorge_origin = vec2(0.);
+        uniform float gorge_width = 1.;
         varying vec3 ground_position;
         varying vec2 palette_uv;
         void vertex() {
@@ -38,6 +42,7 @@ internal static class ClassicGroundLayers
             palette_uv = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
         }
         void fragment() {
+            if (texture(gorge, (ground_position.xz - gorge_origin) / gorge_width).r > .5) discard;
             vec2 ground_uv = ground_position.xz / repeat_meters;
             // A bias alone still magnifies the original pixels at eye level.
             // Choose a minimum footprint for the colour layer while retaining
@@ -67,8 +72,8 @@ internal static class ClassicGroundLayers
             // offset in the atlas keeps the derivative continuous over seams.
             vec2 texel = 1.0 / vec2(textureSize(source_tiles, 0));
             vec2 slope_source = vec2(
-                textureLod(source_tiles, palette_uv - vec2(texel.x,0), lod).g -
-                textureLod(source_tiles, palette_uv + vec2(texel.x,0), lod).g,
+                textureLod(source_tiles, palette_uv + vec2(texel.x,0), lod).g -
+                textureLod(source_tiles, palette_uv - vec2(texel.x,0), lod).g,
                 textureLod(source_tiles, palette_uv + vec2(0,texel.y), lod).g -
                 textureLod(source_tiles, palette_uv - vec2(0,texel.y), lod).g);
             slope += slope_source * (1.-finish_weight) * 2.9;

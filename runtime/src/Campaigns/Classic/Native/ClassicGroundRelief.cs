@@ -56,6 +56,51 @@ internal sealed class ClassicGroundRelief
         return result;
     }
 
+    /// <summary>Carries the soil at the edge of a map outwards over every square without a floor.</summary>
+    internal static bool Extend(int[] tiles, IReadOnlyDictionary<int, ClassicGroundBinding?> profiles, Func<int, bool> plain)
+    {
+        const int empty = 1; var width = Fo1HexMath.FloorWidth;
+        bool Soil(int id) => id != empty && profiles.GetValueOrDefault(id) is { Enclosed: false, Paved: false, GravelDensity: > 0 };
+        // A marked edge is a single row of squares with soil beside it.
+        var marks = tiles.Distinct().Where(id => profiles.GetValueOrDefault(id) is null or { Enclosed: true } && plain(id)).ToHashSet();
+        foreach (var index in Enumerable.Range(0, tiles.Length).Where(index => marks.Contains(tiles[index])).ToArray())
+            if (new[] { index - 1, index + 1, index - width, index + width }.Any(next => next >= 0 && next < tiles.Length && Soil(tiles[next]))) tiles[index] = empty;
+        var nearest = new int[tiles.Length]; Array.Fill(nearest, -1);
+        var pending = new Queue<int>(Enumerable.Range(0, tiles.Length).Where(index => Soil(tiles[index])));
+        if (pending.Count == 0) return false;
+        foreach (var index in pending) nearest[index] = index;
+        while (pending.TryDequeue(out var cell))
+            foreach (var next in new[] { cell % width > 0 ? cell - 1 : -1, cell % width < width - 1 ? cell + 1 : -1, cell - width, cell + width })
+                if (next >= 0 && next < tiles.Length && nearest[next] < 0 && tiles[next] == empty) { nearest[next] = nearest[cell]; pending.Enqueue(next); }
+        var source = tiles.ToArray();
+        for (var index = 0; index < tiles.Length; index++)
+        {
+            if (source[index] != empty || nearest[index] < 0) continue;
+            // Mirrored at the edge, so that one square is not smeared out into a stripe.
+            var edge = nearest[index]; int x = 2 * (edge % width) - index % width, y = 2 * (edge / width) - index / width;
+            var mirror = x >= 0 && x < width && y >= 0 && y < width ? source[y * width + x] : empty;
+            tiles[index] = Soil(mirror) ? mirror : source[edge];
+        }
+        return true;
+    }
+
+    /// <summary>Lays the nearest floor under every spot without one that can be walked to.</summary>
+    internal static void Fill(int[] tiles, ClassicMapNavigation ways)
+    {
+        const int empty = 1; var width = Fo1HexMath.FloorWidth; var reached = new HashSet<int>(); var pending = new Queue<int>();
+        foreach (var tile in ways.FloorBacked) if (ways.Walkable.Contains(tile) && reached.Add(tile)) pending.Enqueue(tile);
+        while (pending.TryDequeue(out var tile)) foreach (var next in Fo1HexMath.Neighbors(tile)) if (ways.Walkable.Contains(next) && reached.Add(next)) pending.Enqueue(next);
+        var bare = reached.Select(ClassicHexGrid.FloorIndex).Where(index => tiles[index] == empty).ToHashSet(); if (bare.Count == 0) return;
+        // One square further, so that nobody stands on the very edge.
+        foreach (var index in bare.ToArray()) foreach (var next in new[] { index - 1, index + 1, index - width, index + width }) if (next >= 0 && next < tiles.Length && tiles[next] == empty) bare.Add(next);
+        var from = new int[tiles.Length]; Array.Fill(from, -1); var spread = new Queue<int>();
+        for (var index = 0; index < tiles.Length; index++) if (tiles[index] != empty) { from[index] = tiles[index]; spread.Enqueue(index); }
+        while (spread.TryDequeue(out var cell))
+            foreach (var next in new[] { cell % width > 0 ? cell - 1 : -1, cell % width < width - 1 ? cell + 1 : -1, cell - width, cell + width })
+                if (next >= 0 && next < tiles.Length && from[next] < 0) { from[next] = from[cell]; spread.Enqueue(next); }
+        foreach (var index in bare) if (from[index] >= 0) tiles[index] = from[index];
+    }
+
     internal void Add(Vector3 origin, ClassicStairs flight)
     {
         if (!origin.IsFinite() || !float.IsFinite(flight.Left + flight.Right + flight.Back + flight.Front +
@@ -76,10 +121,12 @@ internal sealed class ClassicGroundRelief
         if (last > flight.Back) Plate(flight.Back, last, flight.Height);
     }
 
+    internal ClassicGorge? Gorge { get; set; }
     internal Vector3 Foot(Vector3 point)
     {
         foreach (var surface in _surfaces)
             if (surface.Contains(point)) point.Y = Math.Max(point.Y, surface.Top);
+        if (Gorge is not null) point.Y -= Gorge.Sag(point);
         return point;
     }
 
@@ -152,12 +199,13 @@ internal sealed class ClassicGroundRelief
             parent.AddChild(root);
             root.Name = "ClassicFloorAssembly";
             root.Position = origin;
+            root.Scale = new(-1, 1, 1);
             root.SetMeta("source_marker", marker);
             root.SetMeta("source_tile_count", source.Length);
             ClassicAssembly.Dress(root, assets.Material(surface), []);
             foreach (var part in root.FindChildren("*", "MeshInstance3D", true, false).Prepend(root).OfType<MeshInstance3D>())
                 part.Layers = ClassicWorldPreview.ModelLayer;
-            foreach (var flight in assembly.Flights) Add(origin, flight);
+            foreach (var flight in assembly.Flights) Add(origin, flight with { Left = -flight.Right, Right = -flight.Left });
             foreach (var name in source) _covered.Add(floorIds[squares[name].Single()]);
             _pivots.Add(origin);
         }

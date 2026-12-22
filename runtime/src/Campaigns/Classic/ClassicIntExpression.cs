@@ -54,8 +54,24 @@ internal sealed record ClassicIntExpressionContext(
     IClassicIntEquipment? Equipment = null,
     int? Day = null,
     Func<int, bool>? AnimationBusy = null,
+    Func<int, int, bool>? CanWalk = null,
+    Func<int, int, int?>? Metarule = null,
+    Func<int, int, int, int?>? WorldRule = null,
+    Func<int, int, (int Number, string? Text)?>? Prototype = null,
+    Func<string, bool>? DeclaredElsewhere = null,
     int? DaysSinceVisited = null,
-    Func<int, int, int, bool>? CanPlaceActor = null);
+    Func<int, int, int, bool>? CanPlaceActor = null,
+    int TargetObject = 0,
+    int UsedItem = 0,
+    int UsedSkill = -1,
+    bool Sneaking = false,
+    bool InterfaceDisabled = false,
+    ClassicIntPlayerProgress? Progress = null,
+    int? TravelVariable = null,
+    Func<int, (int Year, int Month, int Day)>? Calendar = null,
+    Func<int, int, int, string>? CharacterSound = null,
+    Func<int, int, int, int?, string>? WeaponSound = null,
+    bool TownMapCommand = false);
 
 /// <summary>Whole items of one live stack and the object that carries them.</summary>
 internal sealed record ClassicIntHeldItem(int OwnerHandle, int Quantity);
@@ -65,6 +81,7 @@ internal interface IClassicIntEquipment
     int ReadSlot(int owner, int slot);
     int ItemSubtype(int pid);
     IReadOnlyList<ClassicIntInventoryEntry> Carried(int owner, int pid);
+    IReadOnlyList<ClassicIntInventoryEntry> Everything(int owner) => throw new NotSupportedException("This inventory view cannot list a whole inventory.");
     ClassicIntWorldObject? Find(int handle);
     ClassicIntHeldItem? Held(int handle);
 }

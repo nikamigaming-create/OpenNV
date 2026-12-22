@@ -2,7 +2,7 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal enum ClassicMapUpdateOrigin { CommittedElevation, CommittedCombatExit, EnteredMap }
+internal enum ClassicMapUpdateOrigin { CommittedElevation, CommittedCombatExit, EnteredMap, PassingTime }
 internal sealed record ClassicCampaignEventReceipt(long Sequence, ClassicMapUpdateOrigin Origin, string Map,
     string MapSha256, int Elevation, bool HeaderConsumed, uint[] ConsumedScripts, string? Failure,
     long? BlockedBySequence = null);
@@ -10,7 +10,7 @@ internal sealed record ClassicCampaignEventSave(string Schema, long NextSequence
     ClassicCampaignEventReceipt[] Events, IReadOnlyDictionary<string, ClassicIntProcedureState> MapStates,
     IReadOnlyDictionary<string, string> ProgramHashes, IReadOnlyDictionary<string, int>? MapLights = null);
 
-/// <summary>Ordered source update delivery from committed native events. No polling timer.</summary>
+/// <summary>Ordered source update delivery: on arrival, after a fight, and once a minute of game time.</summary>
 internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
 {
     private const string Schema = "opennv-classic-campaign-events/v1";
@@ -22,10 +22,26 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
     internal int? AmbientPercent => _mapLights.TryGetValue(player.MapPath, out var light)
         ? light : player.Initialization?.Map == player.MapPath ? player.Initialization.Light : null;
 
+    internal void SetLight(int percent) => _mapLights[player.MapPath] = percent;
+
     internal void EnteredMap()
     {
         if (player.Level.Map.MapScriptIndex > 0)
             Dispatch(ClassicMapUpdateOrigin.EnteredMap);
+    }
+
+    /// <summary>The map's own script hears the player leave before anyone on the map does. It cannot hold the player there.</summary>
+    internal void LeavingMap()
+    {
+        var path = player.MapPath;
+        if (player.Level.Map.MapScriptIndex <= 0 || !_mapStates.TryGetValue(path, out var state)) return;
+        try
+        {
+            var program = ReadProgram(player.Level.Map.MapScriptIndex - 1);
+            if (ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 16))
+                _mapStates[path] = player.Doors.MapHeaderEvent(program, state, 16, player.Animations.AcceptEventCommands).State;
+        }
+        catch (Exception error) when (Fault(error)) { player.Doors.Notify($"{path}: leaving the map: {error.Message}"); }
     }
 
     internal IReadOnlyList<string> Failures => _events.Where(row => row.Failure is not null).Select(row => row.Failure!).ToArray();
@@ -34,7 +50,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
     {
         if (previousMap == player.MapPath && previousElevation == player.Elevation) return;
         // The qualified source elevation commit requests update only when the
-        // current map has a system script. Do not invent an initial/periodic call.
+        // current map has a system script.
         if (player.Level.Map.MapScriptIndex > 0) Dispatch(ClassicMapUpdateOrigin.CommittedElevation);
     }
 
@@ -44,29 +60,25 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         Dispatch(ClassicMapUpdateOrigin.CommittedCombatExit);
     }
 
+    /// <summary>A minute has gone by on this map. Every script on it looks around.</summary>
+    internal void PassedMinute()
+    {
+        player.Actors.EnterCreated();
+        player.Animations.EnterCreated();
+        Dispatch(ClassicMapUpdateOrigin.PassingTime);
+    }
+
     private void Dispatch(ClassicMapUpdateOrigin origin)
     {
         var level = player.Level;
-        // Retain each actual producer request even when an earlier callback
-        // prevents delivery. This is a blocked ledger entry, never a retry or
-        // a successful source callback prefix.
-        var blockedBy = _events.FirstOrDefault(row => row.Failure is not null);
+        // One visit's uneventful minutes share a single entry in the ledger.
+        if (origin == ClassicMapUpdateOrigin.PassingTime && _events is [.., { Origin: ClassicMapUpdateOrigin.PassingTime, Failure: null } last] && last.Map == level.Path)
+        { _events.RemoveAt(_events.Count - 1); _nextSequence--; }
         var receipt = new ClassicCampaignEventReceipt(_nextSequence++, origin, level.Path, level.Sha256,
             player.Elevation, false, [], null);
         _events.Add(receipt);
-        if (blockedBy is not null)
-        {
-            Publish(receipt with
-            {
-                BlockedBySequence = blockedBy.Sequence,
-                Failure = $"{level.Path}: map-update {origin} retained without dispatch; source event {blockedBy.Sequence} remains failed."
-            });
-            return;
-        }
         try
         {
-            if (player.Choice.Campaign != "fallout-2" && origin == ClassicMapUpdateOrigin.CommittedCombatExit)
-                throw new NotSupportedException("This campaign's native map-update origin contract is not yet qualified.");
             if (level.Map.MapScriptIndex > 0)
             {
                 var program = ReadProgram(level.Map.MapScriptIndex - 1);
@@ -76,37 +88,44 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                     state = initial;
                 if (!entering && state is null)
                     throw new NotSupportedException("Map-update header requires this map's completed source entry state.");
-                var result = player.Doors.MapHeaderEvent(program, state, entering, player.Animations.AcceptEventCommands);
+                var result = player.Doors.MapHeaderEvent(program, state, entering ? 15 : 23, player.Animations.AcceptEventCommands);
                 _mapStates[level.Path] = result.State;
+                player.Doors.Keep(state => _mapStates[level.Path] = state);
                 if (result.WorldObjects.LightLevel is { } percent) _mapLights[level.Path] = percent;
             }
             receipt = receipt with { HeaderConsumed = true }; Publish(receipt);
             if (origin == ClassicMapUpdateOrigin.EnteredMap) return;
+            // One script's fault stays its own; the rest of the map still hears the update.
             foreach (var slot in level.BoundScripts)
-            {
-                var program = ReadProgram(slot.ScriptProgramIndex);
-                if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 23)) continue;
-                if (slot.ScriptId >> 24 == 1)
+                try
                 {
-                    player.Spatial.DispatchMapUpdate(slot.ScriptId);
+                    var program = ReadProgram(slot.ScriptProgramIndex);
+                    if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 23)) continue;
+                    if (slot.ScriptId >> 24 == 1)
+                    {
+                        player.Spatial.DispatchMapUpdate(slot.ScriptId);
+                        receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
+                        continue;
+                    }
+                    var source = level.Objects.TopLevelObjects.SingleOrDefault(row => row.ScriptId == slot.ScriptId && row.ObjectId == slot.ObjectId)
+                        ?? throw new NotSupportedException($"Map-update script {slot.ScriptId} has no bound source object owner.");
+                    if (source.Prototype.ObjectType == 1 && player.Combat.Dead(source.Serial)) continue;
+                    if (ClassicDoorWorld.IsDoor(source)) player.Doors.DispatchMapUpdate(source.Serial);
+                    else if (player.Actors.Contains(source.Serial)) player.Actors.Dispatch(source.Serial, 23);
+                    else if (player.Animations.Contains(source.Serial)) player.Animations.DispatchMapUpdate(source.Serial);
+                    else if (source.Prototype.ObjectType != 1) throw new NotSupportedException($"Map-update script {slot.ScriptId} requires its {source.Prototype.ObjectType} object lifecycle owner.");
                     receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
-                    continue;
                 }
-                var source = level.Objects.TopLevelObjects.SingleOrDefault(row => row.ScriptId == slot.ScriptId && row.ObjectId == slot.ObjectId)
-                    ?? throw new NotSupportedException($"Map-update script {slot.ScriptId} has no bound source object owner.");
-                if (source.Prototype.ObjectType == 1 && player.Combat.Dead(source.Serial)) continue;
-                if (ClassicDoorWorld.IsDoor(source)) player.Doors.DispatchMapUpdate(source.Serial);
-                else if (player.Actors.Contains(source.Serial)) player.Actors.Dispatch(source.Serial, 23);
-                else if (player.Animations.Contains(source.Serial)) player.Animations.DispatchMapUpdate(source.Serial);
-                else throw new NotSupportedException($"Map-update script {slot.ScriptId} requires its {source.Prototype.ObjectType} object lifecycle owner.");
-                receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
-            }
+                catch (Exception error) when (Fault(error)) { receipt = receipt with { Failure = receipt.Failure ?? $"{level.Path}: map-update {origin}: {error.Message}" }; Publish(receipt); }
         }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)
+        catch (Exception error) when (Fault(error))
         {
             Publish(receipt with { Failure = $"{level.Path}: map-update {origin}: {error.Message}" });
         }
     }
+
+    private static bool Fault(Exception error) =>
+        error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException;
 
     internal bool DispatchTimer(ClassicIntTimerDelivery timer)
     {
@@ -117,6 +136,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 22)) return false;
         var result = player.Doors.MapTimerEvent(program, state, timer);
         _mapStates[path] = result.State;
+        player.Doors.Keep(state => _mapStates[path] = state);
         if (result.WorldObjects.LightLevel is { } percent) _mapLights[path] = percent;
         return true;
     }
@@ -125,16 +145,15 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
 
     private ClassicIntProgram ReadProgram(int index)
     {
-        var names = Fallout1NativeLists.Read(player.Catalog.Read("scripts/scripts.lst", out _));
-        if (index < 0 || index >= names.Count) throw new InvalidDataException("Campaign script index exceeds scripts.lst.");
-        var path = ClassicMapCatalog.Canonical("scripts/" + Path.ChangeExtension(names[index], ".int"));
-        var bytes = player.Catalog.Read(path, out _);
-        var hash = ClassicPremadeReader.Hash(bytes);
+        var path = player.Catalog.ScriptPath(index);
+        var (program, hash) = player.Catalog.Script(path);
         if (_programHashes.TryGetValue(path, out var previous) && previous != hash)
             throw new InvalidDataException("Campaign event INT changed while its source prefix is retained.");
         _programHashes[path] = hash;
-        return ClassicNativeIntReader.Read(bytes, path);
+        return program;
     }
+
+    internal void Forget(string map) { _mapStates.Remove(map); _mapLights.Remove(map); }
 
     internal ClassicCampaignEventSave Save() => new(Schema, _nextSequence, _events.ToArray(),
         new Dictionary<string, ClassicIntProcedureState>(_mapStates, StringComparer.Ordinal),
@@ -152,16 +171,13 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
             _programHashes.Add(path, hash);
         }
         long sequence = 0;
-        long? firstFailure = null;
         foreach (var receipt in saved.Events)
         {
             var level = player.Residents.Load(receipt.Map);
             if (receipt.Sequence != sequence++ || !Enum.IsDefined(receipt.Origin) ||
                 level.Path != receipt.Map || level.Sha256 != receipt.MapSha256 || !level.Map.Elevations.ContainsKey(receipt.Elevation) ||
                 receipt.ConsumedScripts is null || receipt.ConsumedScripts.Distinct().Count() != receipt.ConsumedScripts.Length ||
-                (!receipt.HeaderConsumed || receipt.Origin == ClassicMapUpdateOrigin.EnteredMap) && receipt.ConsumedScripts.Length != 0 ||
-                receipt.BlockedBySequence != firstFailure || firstFailure is not null &&
-                (receipt.HeaderConsumed || receipt.ConsumedScripts.Length != 0 || receipt.Failure is null))
+                (!receipt.HeaderConsumed || receipt.Origin == ClassicMapUpdateOrigin.EnteredMap) && receipt.ConsumedScripts.Length != 0)
                 throw new InvalidDataException("Saved campaign source event/prefix is invalid.");
             var order = level.BoundScripts.Select(slot => slot.ScriptId).ToArray();
             var previous = -1;
@@ -172,7 +188,6 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                 previous = index;
             }
             _events.Add(receipt);
-            if (receipt.Failure is not null) firstFailure ??= receipt.Sequence;
         }
         if (sequence != saved.NextSequence) throw new InvalidDataException("Saved campaign event cursor is inconsistent.");
         foreach (var (map, state) in saved.MapStates)
@@ -184,8 +199,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         if (saved.MapLights is not null)
             foreach (var (map, percent) in saved.MapLights)
             {
-                if (!_mapStates.ContainsKey(map) || percent is < 0 or > 100)
-                    throw new InvalidDataException("Saved map light requires a committed header and a valid percentage.");
+                if (percent is < 0 or > 100) throw new InvalidDataException("Saved map light is outside 0 through 100.");
                 _mapLights.Add(map, percent);
             }
         _nextSequence = saved.NextSequence;

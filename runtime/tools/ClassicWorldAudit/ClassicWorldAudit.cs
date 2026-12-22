@@ -15,18 +15,51 @@ public sealed partial class ClassicWorldAudit : Node
     {
         try
         {
-            var args = OS.GetCmdlineUserArgs();
+            var args = OS.GetCmdlineUserArgs(); var args2 = args;
             var inspectViews = args.Contains("--views", StringComparer.Ordinal);
-            args = args.Where(argument => argument != "--views").ToArray();
+            var donor = args.FirstOrDefault(argument => argument.StartsWith("--assets=", StringComparison.Ordinal))?[9..];
+            var sheet = args.FirstOrDefault(argument => argument.StartsWith("--sheet=", StringComparison.Ordinal))?[8..];
+            var scan = args.FirstOrDefault(argument => argument.StartsWith("--scan=", StringComparison.Ordinal))?[7..];
+            var look = args.FirstOrDefault(argument => argument.StartsWith("--look=", StringComparison.Ordinal))?[7..];
+            args = args.Where(argument => !argument.StartsWith("--", StringComparison.Ordinal)).ToArray();
             if (args.Length < 1) throw new ArgumentException("Provide an owned classic installation, optional MAP/output/campaign/model prefix, and optional candidate recipe/model root.");
             using IFalloutClassicOwnedSource source = args.Length > 3 && args[3] == "fallout-2"
                 ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
-            var maps = args.Length > 1 && args[1] != "all" ? new[] { args[1] } : source.EffectiveLogicalPaths("maps/", ".map");
+            var maps = args.Length > 1 && args[1] != "all" ? args[1].Split(',') : source.EffectiveLogicalPaths("maps/", ".map");
+            // "part:3/8" takes every eighth map from the third on, so that several runs can share the work.
+            if (args.Length > 1 && args[1].StartsWith("part:", StringComparison.Ordinal) && args[1][5..].Split('/') is [var part, var parts])
+                maps = [.. source.EffectiveLogicalPaths("maps/", ".map").Order(StringComparer.Ordinal).Where((_, index) => index % int.Parse(parts) == int.Parse(part))];
+            if (args2.FirstOrDefault(argument => argument.StartsWith("--match=", StringComparison.Ordinal))?[8..] is { } candidates)
+            {
+                await Match(source, donor ?? throw new ArgumentException("A match needs --assets."), candidates, args[2]);
+                GetTree().Quit(); return;
+            }
+            if (args2.FirstOrDefault(argument => argument.StartsWith("--people=", StringComparison.Ordinal))?[9..] is { } folk)
+            {
+                await People(source, donor ?? throw new ArgumentException("A comparison needs --assets."), args[2], folk);
+                GetTree().Quit(); return;
+            }
+            if (args2.FirstOrDefault(argument => argument.StartsWith("--pairs=", StringComparison.Ordinal))?[8..] is { } some)
+            {
+                await Pairs(source, donor ?? throw new ArgumentException("A comparison needs --assets."), args[2], some);
+                GetTree().Quit(); return;
+            }
+            if (args2.FirstOrDefault(argument => argument.StartsWith("--around=", StringComparison.Ordinal))?[9..] is { } only)
+            {
+                await Around(donor ?? throw new ArgumentException("A look around needs --assets."), args[2], only);
+                GetTree().Quit(); return;
+            }
+            if (sheet is not null)
+            {
+                await Sheet(source, donor ?? throw new ArgumentException("A sheet needs --assets."), sheet, args[1].Split(','));
+                GetTree().Quit(); return;
+            }
             var failures = new List<string>(); var elevations = 0;
             if (args.Length == 6) throw new ArgumentException("Candidate recipe and model root must be supplied together.");
             using var authored = args.Length > 6 ? new ClassicAuthoredScenery(
                 JsonSerializer.Deserialize<ClassicAuthoredSceneryRecipe>(File.ReadAllText(args[5])) ??
                     throw new InvalidDataException("Candidate recipe is absent."), args[6]) : null;
+            using var shared = donor is null ? null : new ClassicOwnedWorldAssets(donor);
             foreach (var path in maps)
             {
                 try
@@ -34,11 +67,12 @@ public sealed partial class ClassicWorldAudit : Node
                     var map = Fallout1NativeMapReader.Read(source.Read(path, out _));
                     foreach (var elevation in map.Elevations.Keys)
                     {
-                        var world = ClassicWorldPreview.Build(this, source, path, elevation, sharedAuthored: authored);
+                        var world = ClassicWorldPreview.Build(this, source, path, elevation, sharedAssets: shared, sharedAuthored: authored);
                         try
                         {
                             if (world.Unresolved.Count != 0) failures.Add($"{path}/{elevation}: {world.Unresolved.Count} unresolved objects");
-                            if (args.Length > 2 && DisplayServer.GetName() != "headless")
+                            if (look is not null) await Look(world, path, elevation, look, args[2]);
+                            else if (args.Length > 2 && DisplayServer.GetName() != "headless")
                             {
                                 if (args.Length > 4)
                                 {
@@ -100,8 +134,9 @@ public sealed partial class ClassicWorldAudit : Node
                                 if (image.SavePng(Path.Combine(args[2], Path.GetFileNameWithoutExtension(path.Replace('\\', '/')) + $"-{elevation}.png")) != Error.Ok)
                                     throw new IOException("Could not save the selected private visual diagnostic.");
                             }
+                            if (scan is not null) Scan(source, world, path, elevation, scan);
                             var walls = world.FindChild("SourceJoinedWallBlockout", true, false) as MeshInstance3D;
-                            ValidateWallShell(world.VisibleWallObjects, walls);
+                            if (donor is null) ValidateWallShell(world.VisibleWallObjects, walls);
                             GD.Print($"OPENNV_CLASSIC_WALL_PRESENTATION sourceWallHexes={world.WallHexes} visibleSourceWalls={world.VisibleWallObjects} shell={walls is not null}");
                             elevations++;
                         }

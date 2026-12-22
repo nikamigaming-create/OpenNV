@@ -18,6 +18,27 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         return bytes;
     }
 
+    /// <summary>Whether the archive holds only a coloured card with a few words on it where this picture should be.</summary>
+    internal bool Placeholder(string path)
+    {
+        if (_placeholders.TryGetValue(path, out var known)) return known;
+        var (_, frame) = Frame(path); if (frame.Width > 48 || frame.Height > 24 || frame.PaletteIndexes.Contains((byte)0)) return _placeholders[path] = false;
+        var (index, count) = frame.PaletteIndexes.CountBy(value => value).MaxBy(pair => pair.Value);
+        int red = _palette[index * 3], green = _palette[index * 3 + 1], blue = _palette[index * 3 + 2];
+        return _placeholders[path] = count > frame.PaletteIndexes.Length * .4f && Math.Max(red, green) > 36 && Math.Min(red, green) < 3 && blue < 3;
+    }
+    private readonly Dictionary<string, bool> _placeholders = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How far a model of this picture is turned. Most scenery has one picture, whichever way its map row faces.</summary>
+    internal int Turn(string path, int rotation)
+    {
+        if (rotation == 0 || !path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase)) return rotation;
+        var bytes = Read(path);
+        for (var side = 1; side < 6; side++)
+            if (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(34 + side * 4)) != System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(34))) return rotation;
+        return 0;
+    }
+
     internal (ImageTexture Texture, Fallout1NativeFrmFrame Frame) Frame(string path, int rotation = 0, int index = 0)
     {
         var extension = Path.GetExtension(path);
@@ -73,8 +94,19 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         }).ToArray();
     }
 
-    internal Image Decode(Fallout1NativeFrmFrame frame)
+    /// <summary>A full-screen picture, in the colors of its own palette when it has one.</summary>
+    internal ImageTexture Picture(string path)
     {
+        byte[]? palette = null;
+        try { palette = Read(Path.ChangeExtension(path, ".pal")); }
+        catch (FileNotFoundException) { }
+        using var image = Decode(Fallout1NativeFrmReader.ReadFrame(Read(path), 0, 0), palette);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    internal Image Decode(Fallout1NativeFrmFrame frame, byte[]? own = null)
+    {
+        var _palette = own is { Length: >= 768 } ? own : this._palette;
         if (_palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
         var rgba = new byte[frame.PaletteIndexes.Length * 4];
         for (var pixel = 0; pixel < frame.PaletteIndexes.Length; pixel++)
@@ -82,9 +114,11 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             var color = frame.PaletteIndexes[pixel];
             for (var channel = 0; channel < 3; channel++)
                 rgba[pixel * 4 + channel] = (byte)Math.Min(255, _palette[color * 3 + channel] * 4);
-            rgba[pixel * 4 + 3] = color == 0 ? (byte)0 : (byte)255;
+            // A full picture with its own colours covers everything; in the shared colours the first one is see-through.
+            rgba[pixel * 4 + 3] = color == 0 && own is null ? (byte)0 : (byte)255;
         }
-        return Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba);
+        // What is not drawn takes the colour beside it, or it would shine through at every outline.
+        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return image;
     }
 
     internal ImageTexture Floor(string path, int size, bool extendPadding = true)
@@ -95,10 +129,18 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         cached = ImageTexture.CreateFromImage(result); _floors.Add(key, cached); return cached;
     }
 
-    internal Image FloorImage(string path, int size, bool extendPadding = true)
+    internal Image FloorImage(string path, int size, bool extendPadding = true, bool speckled = true)
     {
         if (size < 4) throw new InvalidDataException("Classic floor sampling extent is invalid.");
         using var source = Decode(Frame(path).Frame);
+        if (!speckled)
+        {
+            // Shadows were drawn as a pattern of single dots. They are not part of what throws them.
+            using var before = (Image)source.Duplicate(); int across = before.GetWidth(), down = before.GetHeight(); bool Drawn(int x, int y) => x >= 0 && y >= 0 && x < across && y < down && before.GetPixel(x, y).A > .5f;
+            for (var x = 0; x < across; x++)
+                for (var y = 0; y < down; y++)
+                    if (Drawn(x, y) && (Drawn(x - 1, y) ? 1 : 0) + (Drawn(x + 1, y) ? 1 : 0) + (Drawn(x, y - 1) ? 1 : 0) + (Drawn(x, y + 1) ? 1 : 0) < 2 && before.GetPixel(x, y).Luminance < .16f) source.SetPixel(x, y, Colors.Transparent);
+        }
         // Some decoded diamonds omit the bottom padding row. Keep the
         // 80 by 36 projection and sample the last stored texel at the tip.
         var lastRow = source.GetHeight() - 1;
@@ -183,20 +225,39 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst"))
             .Replace("\r", "", StringComparison.Ordinal).Split('\n');
         if (index >= entries.Length) throw new InvalidDataException($"Critter FID {fid:x8} exceeds critters.lst.");
+        // The picture for aimed attacks belongs to the targeting window. A body stored with it stands.
+        if (animation == 63) animation = 0;
         var terminal = animation is >= 48 and <= 62;
         if (animation is >= 48 and <= 60) animation = animation - 48 + 20;
         else if (animation is 61 or 62) animation = animation - 61 + 34;
+        // Falls have ordinary art; what is left of a body afterwards has its own.
+        var fallen = terminal ? 'r' : 'b';
         string Suffix() => animation switch
         {
-            < 20 => $"{weapons[weapon]}{(char)('a' + animation)}",
-            >= 20 and <= 35 => $"r{(char)('a' + animation - 20)}",
-            63 => "na",
+            13 when weapon != 0 => $"{weapons[weapon]}e",
+            13 => "an",
+            18 when weapon is 1 or 4 => $"{weapons[weapon]}m",
+            18 => "as",
+            0 or 1 => $"{weapons[weapon]}{(char)('a' + animation)}",
+            < 20 => $"a{(char)('a' + animation)}",
+            >= 20 and <= 35 => $"{fallen}{(char)('a' + animation - 20)}",
+            36 => "ch",
+            37 => "cj",
+            >= 38 and <= 47 => $"{weapons[weapon]}{(char)('c' + animation - 38)}",
             _ => throw new NotSupportedException($"Classic critter animation {animation} is unsupported."),
         };
         var fields = entries[index].Split(',');
         var extension = splitDirection == 0 ? ".frm" : $".fr{splitDirection - 1}";
+        bool Exists(string candidate)
+        {
+            try { read(candidate); return true; }
+            catch (FileNotFoundException) { return false; }
+        }
+        bool Aliased() => fields.Length > 1 && int.TryParse(fields[1], out var other) && other >= 0 && other < entries.Length && other != index && Exists(PathFor(entries[other]));
         string PathFor(string entry) => $"art/critters/{entry.Split(',')[0].Trim()}{Suffix()}{extension}";
         var path = PathFor(entries[index]);
+        if (fallen == 'b' && animation is >= 20 and <= 35 && !Exists(path) && !Aliased()) fallen = 'r';
+        path = PathFor(entries[index]);
         try { read(path); }
         catch (FileNotFoundException) when (fields.Length > 1 && int.TryParse(fields[1], out var alias) &&
             alias >= 0 && alias < entries.Length && alias != index)

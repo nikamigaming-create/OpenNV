@@ -11,7 +11,7 @@ internal sealed class ClassicSight(ClassicPlayerSession player, IReadOnlyDiction
     {
         if (observerHandle == 0 || targetHandle == 0) return false;
         if (!objects.TryGetValue(observerHandle, out var observer) || !objects.TryGetValue(targetHandle, out var target) || observer.Pid >> 24 != 1)
-            throw new NotSupportedException("A sight check names an object without a live observer.");
+            return false; // Something carried or gone neither sees nor is seen.
         if (observer.Elevation != target.Elevation || observer.Tile < 0 || target.Tile < 0) return false;
         var facing = observerHandle == Player ? player.Rotation
             : player.ActorMotion.Rotation(player.MapPath, player.Level.Objects.TopLevelObjects.Single(row => row.Serial == observerHandle - 1));
@@ -23,6 +23,20 @@ internal sealed class ClassicSight(ClassicPlayerSession player, IReadOnlyDiction
         var blocked = new ClassicMapNavigation(player.Level.Map, player.Level.Objects, observer.Elevation,
             row => player.Combat.Dead(row.Serial) ? false : player.Doors.Blocks(row), row => player.ActorMotion.Tile(player.MapPath, row)).Blocked;
         return Line(observer.Tile, target.Tile).All(tile => tile == observer.Tile || tile == target.Tile || !blocked.Contains(tile));
+    }
+
+    public bool CanHear(int listenerHandle, int targetHandle)
+    {
+        if (!objects.TryGetValue(listenerHandle, out var listener) || !objects.TryGetValue(targetHandle, out var target) ||
+            listener.Elevation != target.Elevation || listener.Tile < 0 || target.Tile < 0 || listener.Pid >> 24 != 1) return false;
+        return ClassicHexGrid.Distance(listener.Tile, target.Tile) <= Range(stats[(listenerHandle, Perception)], false, player.CombatActive?.Invoke() == true);
+    }
+
+    public bool Sheltered(int fromTile, int toTile, int elevation)
+    {
+        var walls = new ClassicMapNavigation(player.Level.Map, player.Level.Objects, elevation,
+            row => row.Prototype.ObjectType == 1 ? false : player.Doors.Blocks(row)).Blocked;
+        return Line(fromTile, toTile).Any(tile => tile != fromTile && tile != toTile && walls.Contains(tile));
     }
 
     internal static int Range(int perception, bool front, bool combat) => front ? perception * 5 : combat ? perception * 2 : perception;

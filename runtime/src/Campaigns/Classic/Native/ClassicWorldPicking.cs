@@ -12,9 +12,9 @@ internal static class ClassicWorldPicking
 
     internal static ClassicWorldPick? Actor(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction)
     {
-        // Original sprites need their own alpha/pose pick contract. Do not
-        // replace missing visible geometry with a tile, AABB or metadata hit.
-        if (!world.ShowModels) return null;
+        // A tile, box or metadata hit never stands in for what is drawn: models
+        // answer with their triangles and original art with its painted pixels.
+        var seen = world.ObjectMask;
         var eligible = player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && player.Combat.IsLivingTarget(row.Serial))
             .Select(row => row.Serial).ToHashSet();
@@ -25,9 +25,10 @@ internal static class ClassicWorldPicking
             if (!eligible.Contains(serial)) continue;
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).Prepend(root).OfType<MeshInstance3D>())
             {
-                if (Hit(mesh, origin, direction, nearest, posed: true) is not { } distance) continue;
+                if (Hit(mesh, seen, origin, direction, nearest, posed: true) is not { } distance) continue;
                 nearest = distance; selected = serial; selectedRoot = root;
             }
+            if (Painted(root, world, seen, origin, direction, nearest) is { } painted) { nearest = painted; selected = serial; selectedRoot = root; }
         }
         if (selected is null) return null;
         foreach (var mesh in world.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -35,7 +36,7 @@ internal static class ClassicWorldPicking
             Node? parent = mesh;
             while (parent is not null && parent != world && !parent.HasMeta("source_serial")) parent = parent.GetParent();
             if (parent == selectedRoot) continue;
-            if (Hit(mesh, origin, direction, nearest - .001f, posed: true) is not null) return null;
+            if (Hit(mesh, seen, origin, direction, nearest - .001f, posed: true) is not null) return null;
         }
         return new(Serial: selected);
     }
@@ -45,7 +46,7 @@ internal static class ClassicWorldPicking
 
     internal static ClassicWorldPick? Item(ClassicWorldPreview world, ClassicPlayerSession player, Vector3 origin, Vector3 direction, bool examine = false)
     {
-        if (!world.ShowModels) return null;
+        var seen = world.ObjectMask;
         var eligible = player.Level.Objects.TopLevelObjects.Where(row => (ClassicInventory.IsLootHost(row) || player.Combat.Dead(row.Serial) || ClassicDoorWorld.IsDoor(row) || player.Animations.Interactive(row.Serial, examine)) &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && !player.Inventory.Taken(player.MapPath, row.Serial))
             .Select(row => row.Serial).ToHashSet();
@@ -56,11 +57,12 @@ internal static class ClassicWorldPicking
             var serial = root.GetMeta("source_serial").AsInt32();
             var itemId = root.HasMeta("source_item_id") ? root.GetMeta("source_item_id").AsString() : null;
             if (!(itemId is null ? eligible.Contains(serial) : ground.Contains(itemId)) || !root.IsVisibleInTree()) continue;
-            foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).Prepend(root).OfType<MeshInstance3D>())
             {
-                if (Hit(mesh, origin, direction, nearest) is not { } distance) continue;
+                if (Hit(mesh, seen, origin, direction, nearest) is not { } distance) continue;
                 nearest = distance; selected = new(itemId is null ? serial : null, itemId); selectedRoot = root;
             }
+            if (Painted(root, world, seen, origin, direction, nearest) is { } painted) { nearest = painted; selected = new(itemId is null ? serial : null, itemId); selectedRoot = root; }
         }
         if (selected is null) return null;
         // Joined walls do not have individual source serials. Include them in
@@ -70,14 +72,39 @@ internal static class ClassicWorldPicking
             Node? parent = mesh;
             while (parent is not null && parent != world && !parent.HasMeta("source_serial")) parent = parent.GetParent();
             if (parent == selectedRoot) continue;
-            if (Hit(mesh, origin, direction, nearest - 0.001f) is not null) return null;
+            if (Hit(mesh, seen, origin, direction, nearest - 0.001f) is not null) return null;
         }
         return selected;
     }
 
-    private static float? Hit(MeshInstance3D mesh, Vector3 origin, Vector3 direction, float nearest, bool posed = false)
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, Image> Pixels = [];
+
+    /// <summary>Where a ray meets the painted part of original art, which always turns to face the camera.</summary>
+    private static float? Painted(Node3D root, ClassicWorldPreview world, uint seen, Vector3 origin, Vector3 direction, float nearest)
     {
-        if (!mesh.IsVisibleInTree() || (mesh.Layers & (ClassicWorldPreview.ModelLayer | ClassicWorldPreview.SharedLayer)) == 0 ||
+        float? result = null;
+        foreach (var sprite in root.FindChildren("*", "Sprite3D", true, false).Prepend(root).OfType<Sprite3D>())
+        {
+            if (!sprite.IsVisibleInTree() || (sprite.Layers & seen) == 0 || sprite.Texture is not { } texture) continue;
+            var facing = world.Camera.GlobalBasis.Orthonormalized();
+            var slope = direction.Dot(facing.Z);
+            if (Math.Abs(slope) < 0.0000001f) continue;
+            var distance = (sprite.GlobalPosition - origin).Dot(facing.Z) / slope;
+            if (distance < 0 || distance >= nearest) continue;
+            var from = origin + direction * distance - sprite.GlobalPosition;
+            var size = texture.GetSize(); var scale = sprite.PixelSize * sprite.GlobalBasis.Scale;
+            var x = Mathf.FloorToInt(from.Dot(facing.X) / scale.X - sprite.Offset.X + size.X / 2);
+            var y = Mathf.FloorToInt(size.Y / 2 + sprite.Offset.Y - from.Dot(facing.Y) / scale.Y);
+            if (x < 0 || y < 0 || x >= size.X || y >= size.Y) continue;
+            if (Pixels.GetValue(texture, static row => row.GetImage()).GetPixel(x, y).A < .5f) continue;
+            nearest = distance; result = distance;
+        }
+        return result;
+    }
+
+    private static float? Hit(MeshInstance3D mesh, uint seen, Vector3 origin, Vector3 direction, float nearest, bool posed = false)
+    {
+        if (!mesh.IsVisibleInTree() || (mesh.Layers & seen) == 0 ||
             mesh.Mesh is null || mesh.Skin is not null && !posed) return null;
         var inverse = mesh.GlobalTransform.AffineInverse();
         var localOrigin = inverse * origin; var localDirection = inverse.Basis * direction;

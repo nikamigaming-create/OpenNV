@@ -16,7 +16,7 @@ internal sealed record ClassicMiscDefinition(int PowerPid, int PowerType, int Ch
 internal sealed record ClassicItemDefinition(int Pid, string Name, string Description, string? Icon, int Weight,
     int Size, int Subtype, int Script, uint ContainerFlags, int ContainerSize = 0, uint ExtendedFlags = 0,
     ClassicArmorDefinition? Armor = null, ClassicWeaponDefinition? Weapon = null, ClassicAmmoDefinition? Ammo = null,
-    ClassicDrugDefinition? Drug = null, ClassicMiscDefinition? Misc = null, int? KeyCode = null);
+    ClassicDrugDefinition? Drug = null, ClassicMiscDefinition? Misc = null, int? KeyCode = null, int Cost = 0);
 
 /// <summary>Both classic games' original item PRO payloads. The donor library supplies no item rules.</summary>
 internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
@@ -83,6 +83,6 @@ internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
             subtype == 4 ? new(Word(57), Word(61), Word(65), Word(69), Word(73), Word(77)) : null,
             subtype == 2 ? new(Words(57, 3), Words(69, 3), Word(81), Words(85, 3), Word(97), Words(101, 3), Word(113), Word(117), Word(121)) : null,
             subtype == 5 ? new(Word(57), Word(61), Word(65)) : null,
-            subtype == 6 ? Word(57) : null);
+            subtype == 6 ? Word(57) : null, Math.Max(0, Word(48)));
     }
 }

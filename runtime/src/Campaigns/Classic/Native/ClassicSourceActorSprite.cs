@@ -44,7 +44,12 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         _body = model as ClassicPlayerBody;
         _creature = model as ClassicCreatureBody;
         _creature?.SetProcess(false);
+        _drawn = model as ClassicDrawnActor;
+        _drawn?.Show(_path, _frame, _idle, Fo1HexMath.Center(ClassicHexGrid.Neighbor(_placed.Tile, _placed.Rotation)) - Fo1HexMath.Center(_placed.Tile));
     }
+
+    // Shaped from the original pictures, for bodies and poses that no model has.
+    private ClassicDrawnActor? _drawn;
     private int _lastRotation = -1, _lastFrame = -1;
 
     internal void Configure(ClassicArtCache art, ClassicWorldPreview world, Fallout1NativeMapObject placed, string path, int frame)
@@ -65,9 +70,9 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         if (_motion is not null)
         {
             Visible = _motion.Visible(_placed);
-            if (!Visible) { if (_analog is not null) _analog.Visible = false; return; }
+            if (!Visible) { if (_analog is not null) _analog.Visible = false; if (_drawn is not null) _drawn.Visible = false; return; }
         }
-        var action = _combat?.ActorActionPose(_placed.Serial);
+        var action = _combat?.PresentedPose(_placed.Serial);
         var walk = _motion?.Pose(_placed.Serial);
         var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
         if (!walking && _wasWalking) { _frame = 0; _clock = 0; }
@@ -80,7 +85,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         if (_analog is not null) _analog.Position = _analogPosition + displacement;
         var path = action?.Path ?? (walking ? walk!.Path : _path);
         var frame = action?.Frame ?? (walking ? walk!.Frame : _frame);
-        if (_body is not null) _body.Visible = action is null;
+        if (_body is not null) _body.Visible = _body.Act(action?.Animation, action?.Phase ?? 0);
         if (_idle && action is null && !walking)
         {
             _clock += delta;
@@ -98,11 +103,20 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             _creature.Visible = _creature.PublishPhase(action?.Animation ?? (walking ? 1 : null), action?.Phase ?? phase);
         if (_combat is not null)
         {
-            // No guessed role for absent clips. Keep the real source frame
-            // visible in the model view until a corresponding motion exists.
-            var fallback = (walking || action is not null) && _creature?.Visible != true && _body?.Visible != true;
-            Layers = fallback ? ClassicWorldPreview.ModelLayer | ClassicWorldPreview.SpriteLayer : _restLayers;
+            Layers = _restLayers;
         }
+        // No guessed role for absent clips: the original pose itself is shown, in the round.
+        if (_analog is ClassicDrawnActor || _creature?.Visible == false || _body?.Visible == false)
+        {
+            if (_drawn is null)
+            {
+                _drawn = _world.DrawnActor(); _drawn.Position = _analogPosition; _drawn.Layers = ClassicWorldPreview.ModelLayer;
+                _world.AddChild(_drawn);
+            }
+            _drawn.Visible = true; _drawn.Position = _analogPosition + displacement;
+            _drawn.Show(path, frame, _idle && action is null && !walking, facing);
+        }
+        else if (_drawn is not null) _drawn.Visible = false;
         var camera = _world.Camera;
         var projected = camera.UnprojectPosition(GlobalPosition + facing) - camera.UnprojectPosition(GlobalPosition);
         Vector2[] directions = [new(16, -12), new(32, 0), new(16, 12), new(-16, 12), new(-32, 0), new(-16, -12)];

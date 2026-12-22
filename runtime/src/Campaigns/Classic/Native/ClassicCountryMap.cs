@@ -1,0 +1,353 @@
+using Godot;
+
+namespace OpenNV.Runtime.Campaigns.Classic.Native;
+
+/// <summary>A town, vault or other place standing in the land. Its own map, laid square to the hexes, fills the level ground around it.</summary>
+internal sealed record ClassicCountryPlace(int Area, string Name, Vector2 At, ClassicTravelStop[] Ways)
+{
+    internal float Level;
+    /// <summary>It stands out at sea, where neither road nor foot goes.</summary>
+    internal bool AtSea;
+    /// <summary>What lies there is under the ground; only a way in shows.</summary>
+    internal bool Under { get; init; }
+    /// <summary>Where the way in opens to, on the ground of the scene.</summary>
+    internal Vector2 Opens = Vector2.Down;
+    internal Vector2 Half => Under ? new(9, 9) : new(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong);
+}
+
+/// <summary>
+/// The whole world map as one piece of land: its painted hills raised, its sea sunk, the towns on level ground and roads
+/// between them. One cell is one pixel of the map and <see cref="Metres"/> long. Holds no nodes, so any thread may read it.
+/// </summary>
+internal sealed class ClassicCountryMap
+{
+    internal const float Metres = 3, Sea = -4;
+    internal const float HalfAcross = 87, HalfAlong = 101;
+    // East and south of the world map as the hexes of every map lie.
+    internal static readonly Vector2 East = new(.8660254f, .5f), South = new(-.5f, .8660254f);
+    internal int Width { get; }
+    internal int Height { get; }
+    internal float[] Heights { get; }
+    internal float[] Rugged { get; }
+    /// <summary>How far each cell is from the middle of a road, in cells, up to sixteen.</summary>
+    internal float[] Road { get; }
+    internal bool[] Water { get; }
+    internal byte[] Colours { get; }
+    internal ClassicCountryPlace[] Places { get; }
+    internal List<Vector2[]> Roads { get; } = [];
+
+    /// <summary>From the map to the ground, in metres from the map's corner.</summary>
+    internal static Vector2 Ground(Vector2 at) => (East * at.X + South * at.Y) * Metres;
+    internal static Vector2 Map(Vector2 ground) => new Vector2(ground.Dot(East), ground.Dot(South)) / Metres;
+
+    internal ClassicCountryMap(Image picture, ClassicOverland land, ClassicCountryPlace[] places)
+    {
+        Width = picture.GetWidth(); Height = picture.GetHeight(); Places = places; Colours = picture.GetData();
+        if (picture.GetFormat() != Image.Format.Rgba8 || Colours.Length < Width * Height * 4) throw new InvalidDataException("The world map cannot be raised into land.");
+        CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
+        Level(); Lay(); Level(); foreach (var place in places.Where(place => place.Under)) Open(place);
+    }
+
+    /// <summary>A stretch of ground somebody was met on, level for as long as the party is there.</summary>
+    internal ClassicCountryPlace? Clearing { get; private set; }
+    internal void Clear(Vector2? at) => Clearing = at is { } spot ? new(-1, "", spot, []) { Level = HeightAt(spot) } : null;
+
+    // The ground climbs behind a way in, and the road comes up to its front.
+    private void Open(ClassicCountryPlace place)
+    {
+        var road = Roads.SelectMany(way => way).Where(spot => spot.DistanceTo(place.At) is > 5 and < 30).ToArray(); var ground = Ground(place.At);
+        place.Opens = road.Length == 0 ? Vector2.Down : road.Aggregate(Vector2.Zero, (sum, spot) => sum + (Ground(spot) - ground).Normalized()).Normalized();
+        if (!place.Opens.IsNormalized()) place.Opens = Vector2.Down;
+        for (var y = Math.Max(0, (int)place.At.Y - 40); y < Math.Min(Height, place.At.Y + 40); y++)
+            for (var x = Math.Max(0, (int)place.At.X - 40); x < Math.Min(Width, place.At.X + 40); x++)
+            {
+                var off = Ground(new(x, y)) - ground; var back = -off.Dot(place.Opens); var aside = Math.Abs(off.Dot(place.Opens.Orthogonal()));
+                var rise = Mathf.SmoothStep(5, 15, back) * (1 - Mathf.SmoothStep(16, 62, aside)) * (1 - Mathf.SmoothStep(38, 105, back)); var index = y * Width + x;
+                if (rise > 0) Heights[index] = Math.Max(Heights[index], place.Level + rise * (17 + 6 * Fractal(x * .1f, y * .1f, 3, 19)));
+            }
+    }
+
+    private int Index(int x, int y) => Math.Clamp(y, 0, Height - 1) * Width + Math.Clamp(x, 0, Width - 1);
+
+    /// <summary>The height of the ground at a spot of the map, over the same two triangles that are drawn there.</summary>
+    internal float HeightAt(Vector2 at)
+    {
+        int x = Mathf.FloorToInt(at.X), y = Mathf.FloorToInt(at.Y); float u = at.X - x, v = at.Y - y;
+        float a = Cell(x, y), b = Cell(x + 1, y), c = Cell(x, y + 1), d = Cell(x + 1, y + 1);
+        return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+    }
+
+    /// <summary>Beyond its edges the land climbs into a rim nobody crosses; out at sea it stays under water.</summary>
+    internal float Cell(int x, int y)
+    {
+        var height = Heights[Index(x, y)];
+        if (Clearing is { } here && Outside(here, new(x, y)) is < 70 and var off) height = Mathf.Lerp(here.Level, height, Mathf.SmoothStep(4, 70, off));
+        var beyond = Math.Max(Math.Max(-x, x - Width + 1), Math.Max(-y, y - Height + 1));
+        if (beyond <= 0 || Water[Index(x, y)]) return height;
+        var rise = Mathf.SmoothStep(0, 260, beyond);
+        return height + rise * (70 + 90 * Fractal(x * .011f, y * .011f, 4, 77));
+    }
+
+    internal float Slope(Vector2 at) => new Vector2(HeightAt(at + Vector2.Right * .5f) - HeightAt(at - Vector2.Right * .5f), HeightAt(at + Vector2.Down * .5f) - HeightAt(at - Vector2.Down * .5f)).Length() / Metres;
+    internal bool Dry(Vector2 at) => HeightAt(at) > Sea + .35f;
+
+    /// <summary>How far a spot is from the level ground of a place, in metres.</summary>
+    internal static float Outside(ClassicCountryPlace place, Vector2 at)
+    {
+        var off = (Ground(at) - Ground(place.At)).Abs() - place.Half;
+        return off.Max(Vector2.Zero).Length();
+    }
+
+    internal static float Hash(int x, int y, int seed)
+    {
+        unchecked
+        {
+            var value = (uint)(x * 374761393 + y * 668265263 + seed * 974634777); value = (value ^ value >> 13) * 1274126177u; value ^= value >> 16;
+            return (value & 0xffffff) / 16777216f;
+        }
+    }
+
+    internal static float Noise(float x, float y, int seed)
+    {
+        int column = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y); float u = x - column, v = y - row; u = u * u * u * (u * (u * 6 - 15) + 10); v = v * v * v * (v * (v * 6 - 15) + 10);
+        return Mathf.Lerp(Mathf.Lerp(Hash(column, row, seed), Hash(column + 1, row, seed), u), Mathf.Lerp(Hash(column, row + 1, seed), Hash(column + 1, row + 1, seed), u), v);
+    }
+
+    internal static float Fractal(float x, float y, int octaves, int seed)
+    {
+        float sum = 0, whole = 0, share = 1;
+        for (var octave = 0; octave < octaves; octave++) { sum += Noise(x, y, seed + octave) * share; whole += share; share *= .5f; (x, y) = (x * 1.62f - y * 1.18f + 13.7f, x * 1.18f + y * 1.62f - 7.1f); }
+        return sum / whole;
+    }
+
+    // The original rules its map into squares with thin lines. They would lie across the land like roads.
+    private void CleanLines()
+    {
+        var clean = (byte[])Colours.Clone(); const int square = ClassicOverland.Square;
+        Parallel.For(0, Height, y =>
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                int across = x % square, down = y % square; bool Near(int at) => at <= 1 || at >= square - 1; var at = (y * Width + x) * 4;
+                var yellow = Colours[at] > 90 && Colours[at + 1] > 70 && Colours[at + 2] < Colours[at] * .42f && Colours[at + 1] > Colours[at] * .62f;
+                if (!Near(across) && !Near(down) && !yellow) continue;
+                int red = 0, green = 0, blue = 0, count = 0;
+                for (var v = -4; v <= 4; v++)
+                    for (var u = -4; u <= 4; u++)
+                    {
+                        int column = x + u, row = y + v;
+                        if (column < 0 || row < 0 || column >= Width || row >= Height || Near(column % square) || Near(row % square)) continue;
+                        var from = (row * Width + column) * 4; red += Colours[from]; green += Colours[from + 1]; blue += Colours[from + 2]; count++;
+                    }
+                if (count > 0) { clean[at] = (byte)(red / count); clean[at + 1] = (byte)(green / count); clean[at + 2] = (byte)(blue / count); }
+            }
+        });
+        Buffer.BlockCopy(clean, 0, Colours, 0, clean.Length);
+    }
+
+    private float[] Soft(float[] from, int reach)
+    {
+        foreach (var across in new[] { true, false })
+        {
+            var next = new float[from.Length]; var source = from; int lines = across ? Height : Width, length = across ? Width : Height, step = across ? 1 : Width;
+            Parallel.For(0, lines, line =>
+            {
+                var start = across ? line * Width : line; float sum = 0; var count = 0;
+                for (var at = 0; at < Math.Min(reach, length); at++) { sum += source[start + at * step]; count++; }
+                for (var at = 0; at < length; at++)
+                {
+                    if (at + reach < length) { sum += source[start + (at + reach) * step]; count++; }
+                    if (at - reach - 1 >= 0) { sum -= source[start + (at - reach - 1) * step]; count--; }
+                    next[start + at * step] = sum / count;
+                }
+            });
+            from = next;
+        }
+        return from;
+    }
+
+    // The sea is the smooth stretch of one colour that runs in from the western edge.
+    private bool[] Shore()
+    {
+        const int block = 4; int columns = Width / block, rows = Height / block; var colour = new Vector3[columns * rows]; var rough = new float[columns * rows];
+        Parallel.For(0, rows, row =>
+        {
+            for (var column = 0; column < columns; column++)
+            {
+                var sum = Vector3.Zero; float light = 0, square = 0; var count = 0;
+                for (var v = -2; v < block + 2; v++)
+                    for (var u = -2; u < block + 2; u++)
+                    {
+                        var at = Index(column * block + u, row * block + v) * 4; var one = new Vector3(Colours[at], Colours[at + 1], Colours[at + 2]);
+                        sum += one; var value = one.X * .3f + one.Y * .59f + one.Z * .11f; light += value; square += value * value; count++;
+                    }
+                colour[row * columns + column] = sum / count; rough[row * columns + column] = MathF.Sqrt(Math.Max(0, square / count - light / count * (light / count)));
+            }
+        });
+        // The south-western corner is open sea on both maps.
+        var seeds = Enumerable.Range(rows * 3 / 4, rows / 4 - 2).Select(row => row * columns + 1).ToArray();
+        var mean = seeds.Aggregate(Vector3.Zero, (sum, at) => sum + colour[at]) / seeds.Length; var still = seeds.Average(at => rough[at]);
+        bool Open(int at) => (colour[at] - mean).Length() < 26 && rough[at] < still + 7;
+        var sea = new bool[columns * rows]; var pending = new Queue<int>(); foreach (var at in seeds.Where(Open)) if (!sea[at]) { sea[at] = true; pending.Enqueue(at); }
+        while (pending.TryDequeue(out var cell))
+            foreach (var next in new[] { cell % columns > 0 ? cell - 1 : -1, cell % columns < columns - 1 ? cell + 1 : -1, cell - columns, cell + columns })
+                if (next >= 0 && next < sea.Length && !sea[next] && Open(next)) { sea[next] = true; pending.Enqueue(next); }
+        var fine = new float[Width * Height];
+        Parallel.For(0, Height, y => { for (var x = 0; x < Width; x++) fine[y * Width + x] = sea[Math.Min(rows - 1, y / block) * columns + Math.Min(columns - 1, x / block)] ? 1 : 0; });
+        fine = Soft(Soft(fine, 4), 4);
+        return [.. fine.Select((share, index) => share + (Fractal(index % Width * .06f, index / Width * .06f, 3, 5) - .5f) * .5f > .55f)];
+    }
+
+    // Whatever is drawn upon the sea and is no small rock is ink: a scale, a compass, a platform's mark.
+    private void Strike()
+    {
+        var seen = new bool[Water.Length]; var parts = new List<List<int>>();
+        for (var start = 0; start < Water.Length; start++)
+        {
+            if (Water[start] || seen[start]) continue;
+            var part = new List<int> { start }; seen[start] = true;
+            for (var at = 0; at < part.Count; at++)
+            {
+                var cell = part[at]; int x = cell % Width;
+                foreach (var next in new[] { x > 0 ? cell - 1 : -1, x < Width - 1 ? cell + 1 : -1, cell - Width, cell + Width })
+                    if (next >= 0 && next < Water.Length && !Water[next] && !seen[next]) { seen[next] = true; part.Add(next); }
+            }
+            parts.Add(part);
+        }
+        var most = parts.Max(part => part.Count);
+        foreach (var part in parts.Where(part => part.Count != most && part.Count > 700)) foreach (var cell in part) Water[cell] = true;
+        Parallel.For(0, Water.Length, index => { if (Water[index]) { Colours[index * 4] = 40; Colours[index * 4 + 1] = 52; Colours[index * 4 + 2] = 50; } });
+    }
+
+    private bool Away(Vector2 at)
+    {
+        for (var turn = 0; turn < 24; turn++) if (!Water[Index((int)(at.X + 70 * MathF.Cos(turn * Mathf.Tau / 24)), (int)(at.Y + 70 * MathF.Sin(turn * Mathf.Tau / 24)))]) return false;
+        return true;
+    }
+
+    private float[] Roughness(ClassicOverland land)
+    {
+        var rough = new float[Width * Height];
+        Parallel.For(0, Height, y =>
+        {
+            for (var x = 0; x < Width; x++)
+                rough[y * Width + x] = land.Ground(Math.Min(x, land.Columns * ClassicOverland.Square - 1), Math.Min(y, land.Rows * ClassicOverland.Square - 1)) switch { "Mountain" => 1, "City" => .12f, "Coast" or "Ocean" => .3f, _ => .28f };
+        });
+        return Soft(Soft(rough, 26), 26);
+    }
+
+    // The painted hills are lit from one side. What stands out from the land around it is taken as high.
+    private float[] Raise()
+    {
+        var light = new float[Width * Height];
+        Parallel.For(0, light.Length, index => light[index] = (.3f * Colours[index * 4] + .59f * Colours[index * 4 + 1] + .11f * Colours[index * 4 + 2]) / 255);
+        var near = Soft(Soft(light, 6), 6); var far = Soft(Soft(light, 45), 45); var shore = Soft(Soft([.. Water.Select(wet => wet ? 1f : 0)], 7), 7);
+        var bold = new float[light.Length];
+        Parallel.For(0, light.Length, index =>
+        {
+            int x = index % Width, y = index / Width; var wild = Rugged[index];
+            // Long swells everywhere, broken ridges where the map shows mountains.
+            var ridge = 1 - Math.Abs(2 * Fractal(x * .018f, y * .018f, 5, 21) - 1); ridge *= ridge;
+            var height = Math.Clamp((near[index] - far[index]) * 3.2f, -.3f, 1) * (16 + 44 * wild) + (Fractal(x * .012f, y * .012f, 4, 3) - .5f) * 16
+                + ridge * 62 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 5 * wild) + 7;
+            // Hard layers in the hills stand out as steps, with steep faces between them.
+            var layers = Mathf.SmoothStep(.4f, .8f, wild) * Mathf.SmoothStep(.35f, .6f, Fractal(x * .02f, y * .02f, 2, 61)); var layer = (height + (Fractal(x * .03f, y * .03f, 3, 44) - .5f) * 9) / 12.5f; var whole = MathF.Floor(layer);
+            height = Mathf.Lerp(height, (whole + Mathf.SmoothStep(.34f, .66f, layer - whole)) * 12.5f + (layer - whole) * 1.2f, layers * .85f);
+            var wet = shore[index];
+            bold[index] = Water[index] ? Mathf.Lerp(Sea - .6f, Sea - 9, Mathf.SmoothStep(.5f, 1, wet)) : Mathf.Lerp(Math.Max(Sea + 2.4f, height), Sea + .5f, Mathf.SmoothStep(.02f, .5f, wet));
+        });
+        return Soft(bold, 1);
+    }
+
+    private void Level()
+    {
+        foreach (var place in Places)
+        {
+            if (place.AtSea) { place.Level = Sea + 4; continue; }
+            // A place is as high as the land around it lies on the whole, and never in the sea.
+            if (place.Level == 0)
+            {
+                float sum = 0; var count = 0;
+                for (var v = -30; v <= 30; v += 3) for (var u = -30; u <= 30; u += 3) { sum += Heights[Index((int)place.At.X + u, (int)place.At.Y + v)]; count++; }
+                place.Level = Math.Max(Sea + 3, sum / count);
+            }
+            const int reach = 75;
+            for (var y = Math.Max(0, (int)place.At.Y - reach); y < Math.Min(Height, place.At.Y + reach); y++)
+                for (var x = Math.Max(0, (int)place.At.X - reach); x < Math.Min(Width, place.At.X + reach); x++)
+                {
+                    var share = Mathf.SmoothStep(4, 75, Outside(place, new(x, y))); var index = y * Width + x;
+                    if (share >= 1) continue;
+                    Heights[index] = Mathf.Lerp(place.Level, Heights[index], share); if (share < .6f) Water[index] = false;
+                }
+        }
+    }
+
+    // Every place is joined to the rest by the shortest set of roads, and to near neighbours besides.
+    private void Lay()
+    {
+        var ashore = Enumerable.Range(0, Places.Length).Where(at => !Places[at].AtSea).ToArray(); var joined = new HashSet<int> { ashore[0] }; var ways = new HashSet<(int, int)>();
+        while (joined.Count < ashore.Length)
+        {
+            var (from, to) = (from one in joined from other in ashore where !joined.Contains(other) select (one, other)).MinBy(pair => Places[pair.one].At.DistanceTo(Places[pair.other].At));
+            joined.Add(to); ways.Add((Math.Min(from, to), Math.Max(from, to)));
+        }
+        foreach (var one in ashore)
+            foreach (var other in ashore.Where(other => other > one))
+            {
+                var direct = Places[one].At.DistanceTo(Places[other].At);
+                if (direct < 330 && !Enumerable.Range(0, Places.Length).Any(by => by != one && by != other && Places[one].At.DistanceTo(Places[by].At) + Places[by].At.DistanceTo(Places[other].At) < direct * 1.25f)) ways.Add((one, other));
+            }
+        var laid = new Vector2[ways.Count][]; var list = ways.ToArray();
+        Parallel.For(0, list.Length, index => laid[index] = Way(Places[list[index].Item1].At, Places[list[index].Item2].At));
+        var heights = (float[])Heights.Clone();
+        foreach (var way in laid.Where(way => way.Length > 1))
+        {
+            Roads.Add(way);
+            var profile = way.Select(at => heights[Index((int)at.X, (int)at.Y)]).ToArray();
+            var gentle = profile.Select((_, at) => Enumerable.Range(at - 14, 29).Average(near => profile[Math.Clamp(near, 0, profile.Length - 1)])).ToArray();
+            for (var at = 0; at + 1 < way.Length; at++)
+            {
+                Vector2 from = way[at], to = way[at + 1]; var low = from.Min(to) - Vector2.One * 16; var high = from.Max(to) + Vector2.One * 16; var along = to - from; var length = along.LengthSquared(); if (length == 0) continue;
+                for (var y = Math.Max(0, (int)low.Y); y <= Math.Min(Height - 1, high.Y); y++)
+                    for (var x = Math.Max(0, (int)low.X); x <= Math.Min(Width - 1, high.X); x++)
+                    {
+                        var spot = new Vector2(x, y); var share = Math.Clamp((spot - from).Dot(along) / length, 0, 1); var off = spot.DistanceTo(from + along * share); var index = y * Width + x;
+                        if (off >= Road[index]) continue;
+                        Road[index] = off; Heights[index] = Math.Max(Sea + 1.2f, Mathf.Lerp(Mathf.Lerp(gentle[at], gentle[at + 1], share), heights[index], Mathf.SmoothStep(1.6f, 14, off)));
+                        if (off < 3) Water[index] = false;
+                    }
+            }
+        }
+    }
+
+    private Vector2[] Way(Vector2 start, Vector2 goal)
+    {
+        const int grid = 5; int columns = Width / grid, rows = Height / grid; int Node(Vector2 at) => Math.Clamp((int)at.Y / grid, 0, rows - 1) * columns + Math.Clamp((int)at.X / grid, 0, columns - 1);
+        int from = Node(start), to = Node(goal); var cost = new float[columns * rows]; Array.Fill(cost, float.MaxValue); var before = new int[cost.Length]; Array.Fill(before, -1);
+        var open = new PriorityQueue<int, float>(); cost[from] = 0; open.Enqueue(from, 0); float High(int node) => Heights[Index(node % columns * grid + 2, node / columns * grid + 2)];
+        while (open.TryDequeue(out var node, out _))
+        {
+            if (node == to) break;
+            int x = node % columns, y = node / columns;
+            for (var v = -1; v <= 1; v++)
+                for (var u = -1; u <= 1; u++)
+                {
+                    if ((u, v) == (0, 0) || x + u < 0 || y + v < 0 || x + u >= columns || y + v >= rows) continue;
+                    var next = (y + v) * columns + x + u; var length = MathF.Sqrt(u * u + v * v); var climb = Math.Abs(High(next) - High(node)) / (length * grid * Metres);
+                    var price = cost[node] + length * (1 + 14 * climb + 40 * climb * climb + (Water[Index((x + u) * grid + 2, (y + v) * grid + 2)] ? 30 : 0) + .5f * Hash(x + u, y + v, 31));
+                    if (price >= cost[next]) continue;
+                    cost[next] = price; before[next] = node; open.Enqueue(next, price + (new Vector2(x + u, y + v) - new Vector2(to % columns, to / columns)).Length());
+                }
+        }
+        var path = new List<Vector2> { goal };
+        for (var node = before[to]; node >= 0 && node != from; node = before[node]) path.Add(new(node % columns * grid + 2, node / columns * grid + 2));
+        path.Add(start); path.Reverse();
+        for (var pass = 0; pass < 4; pass++)
+        {
+            var round = new List<Vector2> { path[0] };
+            for (var at = 0; at + 1 < path.Count; at++) { round.Add(path[at].Lerp(path[at + 1], .25f)); round.Add(path[at].Lerp(path[at + 1], .75f)); }
+            round.Add(path[^1]); path = pass < 2 ? round : [.. round.Where((_, at) => at % 2 == 0 || at == round.Count - 1)];
+        }
+        return [.. path];
+    }
+}

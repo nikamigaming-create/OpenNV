@@ -53,10 +53,11 @@ internal sealed class ClassicScriptSounds(string campaign, Func<string, byte[]> 
     private long _revision;
     private long _next;
     internal int ActiveCount => _voices.Count;
+    internal HashSet<string> Absent { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal string Campaign => campaign;
     internal ClassicSoundBatch Prepare(IReadOnlyList<string> names)
     {
         if (names.Count == 0) return new(_revision, [], 0);
-        if (campaign != "fallout-1") throw new NotSupportedException("This campaign's script sound voice contract is not bound.");
         var options = settings();
         if (!options.Enabled) return new(_revision, [], options.Decibels);
         var accepted = new List<ClassicSoundPcm>();
@@ -69,6 +70,9 @@ internal sealed class ClassicScriptSounds(string campaign, Func<string, byte[]> 
             try { source = read(path); }
             catch (FileNotFoundException) when (name.StartsWith("MALIEU", StringComparison.Ordinal) || name.StartsWith("MAMTN2", StringComparison.Ordinal))
             { path = "sound/sfx/MAMTNT" + name[6..] + ".acm"; source = read(path); }
+            // Scripts name effects the discs never shipped. The original plays
+            // nothing for those and carries on.
+            catch (FileNotFoundException) { Absent.Add(name); continue; }
             var decoder = new ClassicAcmDecoder(source);
             var bytes = new byte[checked(decoder.Header.Samples * 2)];
             var buffer = new short[4096]; var position = 0;

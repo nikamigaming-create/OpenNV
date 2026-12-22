@@ -35,11 +35,13 @@ internal static class Fo1HexMath
         return coordinate.Y * Width + coordinate.X;
     }
 
+    // Columns count from right to left in the original view, so they run towards negative X here. Counting them the
+    // other way builds every map as its own mirror image.
     internal static Vector3 Center(int tile)
     {
         var coordinate = Coordinate(tile);
         return new Vector3(
-            coordinate.X * ColumnSpacingMeters,
+            -coordinate.X * ColumnSpacingMeters,
             0.0f,
             coordinate.Y - Fo1HexMathNumericContracts.GeometryFloat0Point5f * (coordinate.X & 1));
     }
@@ -63,7 +65,7 @@ internal static class Fo1HexMath
 
     internal static int NearestTile(Vector3 world)
     {
-        var fractionalQ = world.X / ColumnSpacingMeters;
+        var fractionalQ = -world.X / ColumnSpacingMeters;
         var fractionalR = world.Z - fractionalQ / 2.0f;
         var cubeX = fractionalQ;
         var cubeZ = fractionalR;
@@ -103,12 +105,12 @@ internal static class Fo1HexMath
             throw new ArgumentOutOfRangeException(nameof(edge), edge, "Fallout hex edge is invalid.");
         var rotation = edge switch
         {
-            0 => 3,
+            0 => 1,
             1 => 2,
-            2 => 1,
-            3 => 0,
+            2 => 3,
+            3 => 4,
             4 => Fo1HexMathNumericContracts.GeometryInt5,
-            Fo1HexMathNumericContracts.GeometryInt5 => 4,
+            Fo1HexMathNumericContracts.GeometryInt5 => 0,
             _ => throw new InvalidOperationException("Fallout hex edge dispatch failed."),
         };
         return TileInDirection(tile, rotation);

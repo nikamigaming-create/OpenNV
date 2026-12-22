@@ -48,15 +48,14 @@ internal sealed partial class ClassicPlayerBody : Node3D
         var contract = FalloutNativeRaceSexResolver.Resolve(_records);
         FalloutNativeRaceSexResolver.Validate(contract, appearance.Character);
         // This donor has the unarmored jumpsuit silhouette. It supplies meshes,
-        // never classic equipment or armor values. Vault 13 texture fidelity is
-        // still unbound, and is explicitly reported by the classic player view.
+        // never classic equipment or armor values.
         var outfit = FalloutDialogueTopic.Find(_records, "ARMO", "VaultSuit101");
         var state = FalloutNativeCharacterCreation.ActorState(_records, contract.Player, appearance.Character);
         var resolved = FalloutNpcAppearanceResolver.Resolve(_records, contract.Player, equippedArmor: [outfit.FormKey], appearanceState: state);
         Configure(source, _records, resolved);
         SetMeta("appearance_identity", System.Text.Json.JsonSerializer.Serialize(appearance));
         SetMeta("clothing_donor", outfit.FormKey.ToString());
-        SetMeta("unbound", "vault13-clothing-texture,retail-stride-and-turn-blending");
+        SetMeta("unbound", "retail-stride-and-turn-blending");
     }
 
     internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null)
@@ -65,7 +64,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
         _actor = RuntimeNativeNpc.Create(resolved, source, units,
             (npc, part, nif, geometry) => ClassicPropMaterials.Surface(
-                NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, palette));
+                ClassicVaultSuit.Numbered(NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, source), nif, geometry, palette));
         AddChild(_actor); _actor.SetProcess(false);
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
@@ -119,7 +118,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
     internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
     {
         _actor.RestoreAuthoredHeadPose();
-        _shape?.Restore();
+        Unpose(); _shape?.Restore();
         var animation = moving ? _walk : _idle;
         var duration = animation.Sequence.StopTime - animation.Sequence.StartTime;
         if (moving) _idleSeconds = 0;
@@ -128,7 +127,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         if (_heldPose is null) animation.ApplySourceTime(seconds);
         else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime));
         else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
-        _shape?.Apply();
+        _shape?.Apply(); Pose();
         if (facing.LengthSquared() > 0)
         {
             var desired = Basis.LookingAt(facing.Normalized(), Vector3.Up);
