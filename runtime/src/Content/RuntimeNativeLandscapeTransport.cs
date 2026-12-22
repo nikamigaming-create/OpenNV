@@ -239,7 +239,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             .AppendLine("ALBEDO = albedo * COLOR.rgb; EMISSION = ALBEDO * owned_environment_ambient(); NORMAL_MAP = normalize(normal_sample) * 0.5 + 0.5; FOG = vec4(owned_environment_fog_color(), source_fog_factor); }");
         RetailLighting.AppendDiffuseLightFunction(shader);
         var code = shader.ToString();
-        if (!Shaders.TryGetValue(code, out var compiled)) Shaders.Add(code, compiled = new Shader { Code = code });
+        Shader? compiled; lock (Shaders) if (!Shaders.TryGetValue(code, out compiled)) Shaders.Add(code, compiled = new Shader { Code = code });
         material.Shader = compiled;
         foreach (var (name, value) in parameters) material.SetShaderParameter(name, value);
         return material;

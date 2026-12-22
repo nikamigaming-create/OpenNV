@@ -2488,7 +2488,7 @@
     {"ArtPattern": "^cabrik[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/pavement.dds", "Normal": "textures/landscape/pavement_n.dds", "Tint": "5a5650", "RepeatMeters": 2.0, "Roughness": 0.75, "NormalScale": 0.7}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.03, "FinishWeight": 0.3, "Paved": true},
     {"ArtPattern": "^grass[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/grassgolfcoursenv01.dds", "Normal": "textures/landscape/grassgolfcoursenv01_n.dds", "Tint": "8a9a60", "RepeatMeters": 2.2, "Roughness": 0.95, "NormalScale": 0.7}, "SourceMipBias": 1.5, "GrainStrength": 0.6, "DustStrength": 0.08, "FinishWeight": 0.55, "Paved": true},
     {"ArtPattern": "^brick[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/asphalt03.dds", "Normal": "textures/landscape/asphalt03_n.dds", "Tint": "8c8880", "RepeatMeters": 2.7, "Roughness": 0.85, "NormalScale": 0.8}, "SourceMipBias": 1.2, "GrainStrength": 0.5, "DustStrength": 0.04, "FinishWeight": 0.32, "Paved": true},
-    {"ArtPattern": "^mnt[a-d][0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/rockcanyon01.dds", "Normal": "textures/landscape/rockcanyon01_n.dds", "Tint": "b59a80", "RepeatMeters": 2.4, "Roughness": 0.92, "NormalScale": 0.9}, "SourceMipBias": 1.1, "GrainStrength": 0.5, "DustStrength": 0.12, "GravelDensity": 0.35, "FinishWeight": 0.25},
+    {"ArtPattern": "^mnt[a-d][0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/rockcanyon01.dds", "Normal": "textures/landscape/rockcanyon01_n.dds", "Tint": "b59a80", "RepeatMeters": 2.4, "Roughness": 0.92, "NormalScale": 0.9}, "SourceMipBias": 1.1, "GrainStrength": 0.5, "DustStrength": 0.12, "GravelDensity": 0.35, "FinishWeight": 0.25, "Wild": true},
     {"ArtPattern": "^(aft|brd[ab]|arfl)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "ffffff", "RepeatMeters": 1.6, "Roughness": 0.96, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.5, "DustStrength": 0.2, "GravelDensity": 0.4, "Paved": true},
     {"ArtPattern": "^cavb[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/caves/cavesmoothfloor01.dds", "Normal": "textures/dungeons/caves/cavesmoothfloor01_n.dds", "Tint": "d7d8db", "RepeatMeters": 2.2, "Roughness": 0.85, "NormalScale": 0.9}, "SourceMipBias": 1.2, "GrainStrength": 0.7, "DustStrength": 0.1, "GravelDensity": 0.3, "FinishWeight": 0.35, "Paved": true},
     {"ArtPattern": "^slime[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "b8c0a0", "RepeatMeters": 1.6, "Roughness": 0.9, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.1, "Dampness": 0.5, "Paved": true},
@@ -2634,6 +2634,7 @@
         "Roughness": 0.96,
         "NormalScale": 0.58
       },
+      "Wild": true,
       "GravelDensity": 0.61,
       "SourceMipBias": 0.95,
       "GrainStrength": 0.49,

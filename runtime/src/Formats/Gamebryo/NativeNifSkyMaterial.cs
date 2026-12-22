@@ -23,7 +23,7 @@ internal static class NativeNifSkyMaterial
         };
         if (declaration.Controller != -1 || declaration.ExtraData.Length != 0)
             throw new NotSupportedException("Sky material has an unbound controller or extra data.");
-        if (!Shaders.TryGetValue(declaration.SkyObjectType, out var shader))
+        Shader? shader; lock (Shaders) if (!Shaders.TryGetValue(declaration.SkyObjectType, out shader))
             Shaders.Add(declaration.SkyObjectType, shader = new Shader { Code = code });
         var result = new ShaderMaterial
         {

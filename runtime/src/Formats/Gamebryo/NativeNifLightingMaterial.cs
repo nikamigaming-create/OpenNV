@@ -105,7 +105,8 @@ internal static class NativeNifLightingMaterial
         var modeText = string.Join(", ", modes);
         var key = new ShaderKey(modeText, textureRepeat, state.Blend, state.TestEnabled,
             state.TestEnabled ? state.TestFunction : (byte)0, state.TestEnabled ? state.Threshold : (byte)0);
-        created = !Shaders.TryGetValue(key, out var compiled);
+        // Models are made on more than one thread.
+        Shader? compiled; lock (Shaders) created = !Shaders.TryGetValue(key, out compiled);
         if (created)
         {
             var code = new StringBuilder($$"""
@@ -210,7 +211,7 @@ internal static class NativeNifLightingMaterial
             var pass = new NativeSurfacePass(modeText, textureRepeat,
                 state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
             compiled = pass.Describe(new Shader { Code = code.ToString() });
-            Shaders.Add(key, compiled);
+            lock (Shaders) if (!Shaders.TryAdd(key, compiled)) compiled = Shaders[key];
         }
         return compiled!;
     }

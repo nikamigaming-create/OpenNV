@@ -204,7 +204,12 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 if (node is MeshInstance3D { Layers: not 0, Mesh: { } mesh } drawn && drawn.Skin is null)
                 {
                     var own = (Mesh)mesh.Duplicate();
-                    for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++) if (drawn.GetActiveMaterial(surface) is { } material) own.SurfaceSetMaterial(surface, material);
+                    for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++) if (drawn.GetActiveMaterial(surface) is { } material)
+                    {
+                        // Loose rock is of the same stone as the cliffs it came down from.
+                        if (material is ShaderMaterial stone && model.Contains("/nv_rocks/", StringComparison.OrdinalIgnoreCase)) stone.SetShaderParameter("base_map", Texture("textures/landscape/rockcanyon01nv.dds"));
+                        own.SurfaceSetMaterial(surface, material);
+                    }
                     parts.Add((own, at));
                 }
                 foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, at);

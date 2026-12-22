@@ -5,7 +5,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicGroundBinding(string ArtPattern, ClassicSurfaceProfile Surface,
     float SourceMipBias = 1.7f, float GrainStrength = 0.65f, float DustStrength = 0.12f, float GravelDensity = 0, bool Enclosed = false,
     float CeilingHeight = 0, float FinishWeight = .28f, float Metallic = 0, ClassicSurfaceProfile? CeilingSurface = null,
-    bool Corbelled = false, float Dampness = 0, bool Woven = false, bool Paved = false);
+    bool Corbelled = false, float Dampness = 0, bool Woven = false, bool Paved = false, bool Wild = false);
 
 /// <summary>Original tile colour and boundaries under meter-scaled soil, relief and dust.</summary>
 internal static class ClassicGroundLayers
@@ -13,6 +13,11 @@ internal static class ClassicGroundLayers
     private static readonly Shader Shader = new() { Code = """
         shader_type spatial;
         render_mode cull_back;
+        """ + "\n" + ClassicCountryLand.LandLook + "\n" + """
+        // How much of the ground somebody made, and where the world map begins.
+        uniform bool in_country = false;
+        uniform sampler2D made_ground : hint_default_white, filter_linear, repeat_disable;
+        uniform vec3 land_from = vec3(0.);
         uniform sampler2D contact_map : hint_default_black, filter_linear_mipmap, repeat_disable;
         uniform float contact_width = 1.;
         uniform vec2 contact_origin = vec2(0.);
@@ -104,8 +109,20 @@ internal static class ClassicGroundLayers
                 ROUGHNESS = .96;
                 SPECULAR = .16;
             }
+            float shade = .74 + .26*smoothstep(0.,.11,lightness);
+            if (in_country) {
+                vec2 off = ground_position.xz - land_from.xz; vec2 spot_at = vec2(dot(off, vec2(.8660254, .5)), dot(off, vec2(-.5, .8660254))) / 3.;
+                float made = texture(made_ground, palette_uv).r; made = smoothstep(.3, .72, made + (field(ground_position.xz * .45) - .5) * .7 * (1. - made));
+                if (made < .999) {
+                    float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 land, relief; land_look(spot_at, ground_position.y - land_from.y, vec3(0, 1, 0), away, land, relief);
+                    vec2 tilt = (relief.xy * 2. - 1.) * mix(.65, .3, away);
+                    vec3 lies = normalize(vec3(.8660254, 0, .5) * tilt.x + vec3(.5, 0, -.8660254) * tilt.y + vec3(0, 1, 0));
+                    ALBEDO = mix(land, ALBEDO, made); NORMAL = normalize(mix((VIEW_MATRIX * vec4(lies, 0)).xyz, NORMAL, made));
+                    ROUGHNESS = mix(.95, ROUGHNESS, made); METALLIC *= made; SPECULAR = mix(.18, SPECULAR, made); shade = mix(1., shade, made);
+                }
+            }
             ALBEDO *= (1.-.48*contact) * (1.-wet*.35);
-            AO = (.74 + .26*smoothstep(0.,.11,lightness))*(1.-.82*contact);
+            AO = shade*(1.-.82*contact);
             AO_LIGHT_AFFECT = .36;
         }
         """ };

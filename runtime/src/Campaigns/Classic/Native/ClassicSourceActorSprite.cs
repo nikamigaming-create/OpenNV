@@ -64,6 +64,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         _idle = ((placed.Fid >> 16) & 0xff) == 0 && _frames > 1 && _fps > 0;
     }
 
+    private Vector3 _faced;
     public override void _Process(double delta)
     {
         if (_art is null || _world.Camera is null) return;
@@ -97,9 +98,11 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         var phase = walking ? (walk!.Frame + walk.FrameSeconds * _art.Frame(path, walk.Rotation, walk.Frame).Frame.StoredFps) /
             _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerDirection :
             _idle ? (_frame + _clock * _fps) / _frames : (_frames <= 1 ? 0 : (double)_frame / (_frames - 1));
-        _body?.Publish(walking, phase, facing);
-        _creature?.Face(facing);
-        if (_creature is not null)
+        // A pose costs far more to work out than to draw. Whoever is far off, or behind the eye, takes theirs every few frames.
+        var eye = GetViewport().GetCamera3D() ?? _world.Camera; var far = eye.GlobalPosition.DistanceTo(GlobalPosition) * (eye.IsPositionBehind(GlobalPosition) ? 4 : 1);
+        var due = action is not null || facing != _faced || (Engine.GetProcessFrames() + (ulong)_placed.Serial) % (ulong)Math.Clamp((int)(far / (walking ? 30 : 12)), 1, 12) == 0;
+        if (due) { _body?.Publish(walking, phase, facing); _creature?.Face(facing); _faced = facing; } else _body?.Wait(delta);
+        if (_creature is not null && due)
             _creature.Visible = _creature.PublishPhase(action?.Animation ?? (walking ? 1 : null), action?.Phase ?? phase);
         if (_combat is not null)
         {

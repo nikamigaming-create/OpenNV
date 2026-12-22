@@ -24,7 +24,8 @@ internal sealed partial class ClassicCountryLand : Node3D
     {
         Name = "ClassicCountryLand"; _map = map; _order = Order();
         _ground = new ShaderMaterial { Shader = new Shader { Code = Program } };
-        void Texture(string name, string path) => _ground.SetShaderParameter(name, assets.Texture("textures/landscape/" + path + ".dds"));
+        void Set(string name, Variant value) { _ground.SetShaderParameter(name, value); _look.Add((name, value)); }
+        void Texture(string name, string path) => Set(name, assets.Texture("textures/landscape/" + path + ".dds"));
         Texture("dirt", "dirtwasteland01"); Texture("dirt_n", "dirtwasteland01_n"); Texture("scrub", "scrubdirtcanyon01"); Texture("scrub_n", "scrubdirtcanyon01_n");
         Texture("stony", "dirtpebblescanyon01"); Texture("stony_n", "dirtpebblescanyon01_n"); Texture("rock", "rockcanyon01nv"); Texture("rock_n", "rockcanyon01_n");
         Texture("asphalt", "asphaltwasteland01"); Texture("asphalt_n", "asphaltwasteland01_n"); Texture("sand", "watersandnv01"); Texture("sand_n", "watersandnv01_n");
@@ -32,19 +33,23 @@ internal sealed partial class ClassicCountryLand : Node3D
         var marks = new byte[map.Width * map.Height * 2];
         for (var index = 0; index < map.Road.Length; index++) { marks[index * 2] = (byte)Math.Min(255, map.Road[index] * 16); marks[index * 2 + 1] = (byte)(map.Rugged[index] * 255); }
         using var ways = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rg8, marks);
-        _ground.SetShaderParameter("paint", ImageTexture.CreateFromImage(paint)); _ground.SetShaderParameter("marks", ImageTexture.CreateFromImage(ways));
-        _ground.SetShaderParameter("extent", new Vector2(map.Width, map.Height)); _ground.SetShaderParameter("sea", ClassicCountryMap.Sea);
+        Set("paint", ImageTexture.CreateFromImage(paint)); Set("marks", ImageTexture.CreateFromImage(ways));
+        Set("extent", new Vector2(map.Width, map.Height)); Set("sea", ClassicCountryMap.Sea);
         var water = new ShaderMaterial { Shader = new Shader { Code = SeaProgram } }; water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
         var middle = ClassicCountryMap.Ground(new Vector2(map.Width, map.Height) / 2);
         AddChild(new MeshInstance3D { Name = "Sea", Mesh = new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }, Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
     }
 
-    /// <summary>Where a map lies on the land, the land lies a little lower, and takes on the colour of its soil around it.</summary>
-    internal void Under(Vector3? soil, ClassicGorge? gorge = null)
+    private readonly List<(string Name, Variant Value)> _look = [];
+    /// <summary>Gives the ground of a town everything it needs to look like the land it stands on.</summary>
+    internal void Lend(ShaderMaterial ground) { foreach (var (name, value) in _look) ground.SetShaderParameter(name, value); }
+
+    /// <summary>Where a map lies on the land, the land lies a little lower.</summary>
+    internal void Under(bool here, ClassicGorge? gorge = null)
     {
-        _ground.SetShaderParameter("gorge_on", soil is not null && gorge is not null); if (gorge is not null) { _ground.SetShaderParameter("gorge", gorge.Mask); _ground.SetShaderParameter("gorge_origin", ClassicGorge.Origin); _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
-        _ground.SetShaderParameter("here_on", soil is not null); _ground.SetShaderParameter("here_middle", new Vector2(ClassicCountry.Middle.X, ClassicCountry.Middle.Z));
-        _ground.SetShaderParameter("here_half", new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong)); if (soil is { } tone) _ground.SetShaderParameter("here_soil", tone);
+        _ground.SetShaderParameter("gorge_on", here && gorge is not null); if (gorge is not null) { _ground.SetShaderParameter("gorge", gorge.Mask); _ground.SetShaderParameter("gorge_origin", ClassicGorge.Origin); _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
+        _ground.SetShaderParameter("here_on", here); _ground.SetShaderParameter("here_middle", new Vector2(ClassicCountry.Middle.X, ClassicCountry.Middle.Z));
+        _ground.SetShaderParameter("here_half", new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong));
     }
 
     /// <summary>The ground itself has changed: everything is drawn anew.</summary>
@@ -122,9 +127,8 @@ internal sealed partial class ClassicCountryLand : Node3D
         return (patch, points, normals, places);
     }
 
-    private const string Program = """
-        shader_type spatial;
-        render_mode cull_back;
+    /// <summary>What the land looks like at a spot of the world map. The ground of a town that nobody paved uses it too, so that the two are one.</summary>
+    internal const string LandLook = """
         uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_disable;
         uniform sampler2D marks : filter_linear, repeat_disable;
         uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -141,18 +145,6 @@ internal sealed partial class ClassicCountryLand : Node3D
         uniform sampler2D sand_n : filter_linear_mipmap_anisotropic, repeat_enable;
         uniform vec2 extent;
         uniform float sea;
-        varying vec2 at;
-        varying float high;
-        varying vec3 lie;
-        varying vec3 world;
-        uniform bool here_on = false;
-        uniform vec2 here_middle;
-        uniform vec2 here_half;
-        uniform vec3 here_soil : source_color;
-        uniform bool gorge_on = false;
-        uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
-        uniform vec2 gorge_origin;
-        uniform float gorge_width = 1.;
 
         float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float grain(vec2 p) {
@@ -164,6 +156,52 @@ internal sealed partial class ClassicCountryLand : Node3D
         // Two sizes of the same stuff, so that it never lies there in rows.
         vec3 lay(sampler2D stuff, vec2 p, float blend) { return mix(texture(stuff, p).rgb, texture(stuff, mat2(vec2(.8, .6), vec2(-.6, .8)) * p * .37 + .31).rgb, blend); }
 
+        void land_look(vec2 at, float high, vec3 up, float away, out vec3 ground, out vec3 relief) {
+            vec2 metres = at * 3., where = at / extent; float slope = 1. - up.y;
+            vec4 mark = texture(marks, where); float road = mark.r * 16. * 3.; float wild = mark.g;
+            float patches = field(metres * .021), fine = field(metres * .17); float two = mix(.32, .62, away);
+            vec2 p = metres / 4.3;
+            ground = lay(dirt, p, two); relief = texture(dirt_n, p).rgb;
+            float w = smoothstep(.46, .6, patches + (fine - .5) * .35); ground = mix(ground, lay(scrub, p * 1.1, two), w); relief = mix(relief, texture(scrub_n, p * 1.1).rgb, w);
+            w = smoothstep(.5, .66, field(metres * .035 + 40.) + (fine - .5) * .3 + wild * .12); ground = mix(ground, lay(stony, p * .9, two), w); relief = mix(relief, texture(stony_n, p * .9).rgb, w);
+            // The colours of the old map show through from far and near.
+            vec3 old = textureLod(paint, where, 3.2).rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
+            vec3 tint = clamp(old / light, vec3(.45), vec3(1.75));
+            // The rings drawn round the old towns and its violet shadows are ink, not ground.
+            tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
+            // Bare rock where it is steep, seen from the side it faces.
+            float steep = smoothstep(.12, .27, slope + (fine - .5) * .12);
+            if (steep > .003) {
+                vec3 side = pow(abs(up), vec3(4.)); side /= side.x + side.y + side.z; vec3 place = vec3(metres.x, high, metres.y) / 6.5;
+                vec3 stone = texture(rock, place.zy).rgb * side.x + texture(rock, place.xz).rgb * side.y + texture(rock, place.xy).rgb * side.z;
+                ground = mix(ground, stone * vec3(1.09, 1., .84) * mix(vec3(1), tint, .35) * 1.1, steep); relief = mix(relief, texture(rock_n, place.xz + place.y * .7).rgb, steep);
+            }
+            float beach = smoothstep(sea + 2.6, sea + 1.1, high + fine * .8); ground = mix(ground, lay(sand, p, two) * vec3(1.05, 1., .88), beach); relief = mix(relief, texture(sand_n, p).rgb, beach);
+            // What is left of the road: broken asphalt with dirt washed over it.
+            float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float tarred = smoothstep(edge + .35, edge - .35, road) * smoothstep(.66, .52, patches * .55 + broken * .45);
+            float track = smoothstep(7.2, 4.4, road + (fine - .5) * 3.); ground = mix(ground, lay(dirt, p * 1.3, two) * 1.12, track * .7);
+            vec2 q = metres / 3.6; vec3 tar = lay(asphalt, q, two * .7); ground = mix(ground, tar, tarred * .93); relief = mix(relief, texture(asphalt_n, q).rgb, tarred);
+            float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * tarred * .55);
+            ground *= mix(1., .45, smoothstep(sea + .5, sea - .2, high));
+            ground *= .92;
+        }
+        """;
+    private const string Program = """
+        shader_type spatial;
+        render_mode cull_back;
+        """ + "\n" + LandLook + "\n" + """
+        varying vec2 at;
+        varying float high;
+        varying vec3 lie;
+        varying vec3 world;
+        uniform bool here_on = false;
+        uniform vec2 here_middle;
+        uniform vec2 here_half;
+        uniform bool gorge_on = false;
+        uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
+        uniform vec2 gorge_origin;
+        uniform float gorge_width = 1.;
+
         void vertex() {
             at = UV; high = VERTEX.y; lie = NORMAL; world = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz;
             if (here_on) { vec2 off = here_half - abs(world.xz - here_middle); VERTEX.y -= .7 * smoothstep(0., 3.5, min(off.x, off.y)); }
@@ -172,35 +210,8 @@ internal sealed partial class ClassicCountryLand : Node3D
 
         void fragment() {
             if (gorge_on && texture(gorge, (world.xz - gorge_origin) / gorge_width).r > .5) discard;
-            vec2 metres = at * 3., where = at / extent; vec3 up = normalize(lie); float slope = 1. - up.y;
-            vec4 mark = texture(marks, where); float road = mark.r * 16. * 3.; float wild = mark.g;
-            float patches = field(metres * .021), fine = field(metres * .17), away = clamp(length(VERTEX) / 260., 0., 1.); float two = mix(.32, .62, away);
-            vec2 p = metres / 4.3;
-            vec3 ground = lay(dirt, p, two), relief = texture(dirt_n, p).rgb;
-            float w = smoothstep(.46, .6, patches + (fine - .5) * .35); ground = mix(ground, lay(scrub, p * 1.1, two), w); relief = mix(relief, texture(scrub_n, p * 1.1).rgb, w);
-            w = smoothstep(.5, .66, field(metres * .035 + 40.) + (fine - .5) * .3 + wild * .12); ground = mix(ground, lay(stony, p * .9, two), w); relief = mix(relief, texture(stony_n, p * .9).rgb, w);
-            // The colours of the old map show through from far and near.
-            vec3 old = textureLod(paint, where, 3.2).rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
-            vec3 tint = clamp(old / light, vec3(.45), vec3(1.75)); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
-            // Bare rock where it is steep, seen from the side it faces.
-            float steep = smoothstep(.12, .27, slope + (fine - .5) * .12);
-            if (steep > .003) {
-                vec3 side = pow(abs(up), vec3(4.)); side /= side.x + side.y + side.z; vec3 place = vec3(metres.x, high, metres.y) / 6.5;
-                vec3 stone = texture(rock, place.zy).rgb * side.x + texture(rock, place.xz).rgb * side.y + texture(rock, place.xy).rgb * side.z;
-                ground = mix(ground, stone * mix(vec3(1), tint, .35) * 1.1, steep); relief = mix(relief, texture(rock_n, place.xz + place.y * .7).rgb, steep);
-            }
-            float beach = smoothstep(sea + 2.6, sea + 1.1, high + fine * .8); ground = mix(ground, lay(sand, p, two) * vec3(1.05, 1., .88), beach); relief = mix(relief, texture(sand_n, p).rgb, beach);
-            if (here_on) {
-                float off = length(max(abs(world.xz - here_middle) - here_half, vec2(0))); float near = 1. - smoothstep(2., 75., off + (patches - .5) * 40.);
-                ground = mix(ground, here_soil * (.55 + dot(ground, vec3(.3, .59, .11)) * 3.4), near * .85 * (1. - steep));
-            }
-            // What is left of the road: broken asphalt with dirt washed over it.
-            float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float paved = smoothstep(edge + .35, edge - .35, road) * smoothstep(.66, .52, patches * .55 + broken * .45);
-            float track = smoothstep(7.2, 4.4, road + (fine - .5) * 3.); ground = mix(ground, lay(dirt, p * 1.3, two) * 1.12, track * .7);
-            vec2 q = metres / 3.6; vec3 tar = lay(asphalt, q, two * .7); ground = mix(ground, tar, paved * .93); relief = mix(relief, texture(asphalt_n, q).rgb, paved);
-            float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * paved * .55);
-            ground *= mix(1., .45, smoothstep(sea + .5, sea - .2, high));
-            ALBEDO = ground * .92; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .3, away); ROUGHNESS = .95; SPECULAR = .18;
+            float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 ground, relief; land_look(at, high, normalize(lie), away, ground, relief);
+            ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .3, away); ROUGHNESS = .95; SPECULAR = .18;
         }
         """;
 

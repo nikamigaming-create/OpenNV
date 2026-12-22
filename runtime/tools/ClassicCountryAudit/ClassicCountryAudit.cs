@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Starts a campaign, leaves the first map on foot and walks the land in real time to a town, along the road that leads there.
 /// Looks round on the way in both views and checks that the town is entered where it was walked into.
-/// Arguments: install, campaign, New Vegas data, folder for a few pictures, town to walk to, "hex", "eyes" or "drive".
+/// Arguments: install, campaign, New Vegas data, folder for a few pictures, town to walk to, "hex", "eyes", "drive", or "fly" to go there with the free camera while the player stays.
 /// </summary>
 public sealed partial class ClassicCountryAudit : Node
 {
@@ -85,7 +85,7 @@ public sealed partial class ClassicCountryAudit : Node
                 var player = Player();
                 for (var step = 0; step < 25 && browser.PlayerController?.Afield != true; step++)
                 {
-                    await Fight(player); var from = player.MapPath;
+                    await Fight(player); var from = player.MapPath; if (player.HitPoints <= 0) throw new InvalidOperationException($"The traveller died in a fight on {from}.");
                     var exits = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == player.Elevation && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) &&
                         row.InstanceValues is [ClassicMapCatalog.WorldExitIndex or ClassicMapCatalog.TownExitIndex, ..]).Select(row => row.Tile).ToHashSet();
                     var way = exits.Select(tile => ClassicHexGrid.Path(player.Tile, tile, player.Walkable)).Where(path => path.Length != 0).MinBy(path => path.Length) ?? throw new InvalidOperationException($"No way on foot out of {from}.");
@@ -130,6 +130,34 @@ public sealed partial class ClassicCountryAudit : Node
                 return [.. turns.Select(corner => country.MapPoint(country.ToGlobal(new Vector3(middle.X + corner.X, 0, middle.Y + corner.Y)))), .. clear];
             }
             var path = Round(country.MapPoint(browser.PlayerController!.PlayerPlace), Way(country.MapPoint(browser.PlayerController!.PlayerPlace))); var leg = 0; var length = path.Zip(path.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres; var shown = 0; var stuck = 0; var last = Vector3.Zero; var detour = 0; var tries = 0; var side = 1;
+            if (args[5] == "fly")
+            {
+                var stood = browser.PlayerController!.PlayerPlace; var stoodAt = country.MapPoint(stood); if (!browser.Flight.TakeOff()) throw new InvalidOperationException("The camera did not take off.");
+                // Points over the road, high enough to clear the hills on it, then once round the town.
+                Vector3 Over(Vector2 at, float high) => country.Scene(at) + Vector3.Up * high; var line = Way(country.MapPoint(stood)); var road = new List<Vector2> { country.MapPoint(stood) };
+                foreach (var spot in line) if (spot.DistanceTo(road[^1]) * ClassicCountryMap.Metres > 8) road.Add(spot);
+                float along = 0, total = road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres, high = 6, round = 0; var seconds = 0.0; var shot = 0.0; Vector3? toward = null; Vector3 middle = Vector3.Zero;
+                Vector2 On(float metres) { for (var leg = 0; leg + 1 < road.Count; leg++) { var span = road[leg].DistanceTo(road[leg + 1]) * ClassicCountryMap.Metres; if (metres <= span) return road[leg].Lerp(road[leg + 1], metres / span); metres -= span; } return road[^1]; }
+                Vector2 Smooth(float metres) => Enumerable.Range(-6, 13).Select(step => On(Math.Clamp(metres + step * 7, 0, total))).Aggregate(Vector2.Zero, (sum, at) => sum + at) / 13; const float ring = 125; var near = total - ring;
+                while (round < Mathf.Tau)
+                {
+                    await Frames(1); var delta = (float)Math.Min(.1, GetProcessDeltaTime()); seconds += delta; Vector3 at, look;
+                    if (along < near)
+                    {
+                        along += delta * 34 * Mathf.SmoothStep(0, 3, (float)seconds + .3f); var here = Smooth(along); var peak = Enumerable.Range(-2, 8).Max(step => map.HeightAt(Smooth(along + step * 14))) - map.HeightAt(here);
+                        high = Mathf.Lerp(high, 20 + Math.Max(0, peak), 1 - MathF.Exp(-delta * 1.1f)); at = Over(here, high); look = Over(Smooth(along + 70), 9).Lerp(Over(goal.At, 6), Mathf.SmoothStep(near - 260, near, along));
+                    }
+                    else
+                    {
+                        middle = Over(goal.At, 0); var start = Over(Smooth(near), 0) - middle; round += delta * .2f; at = middle + new Vector3(start.X, 0, start.Z).Rotated(Vector3.Up, round) + Vector3.Up * (high = Mathf.Lerp(high, 34, delta * .5f)); look = middle + Vector3.Up * 4;
+                    }
+                    toward = toward is { } old ? old.Lerp(look, 1 - MathF.Exp(-delta * 2.2f)) : look; browser.Flight.Place(at, toward.Value);
+                    if (seconds >= shot) { shot += 7; await Shot("fly"); GD.Print($"OPENNV_CLASSIC_COUNTRY_FLIGHT {seconds:f0}s fps={Engine.GetFramesPerSecond():f0} along={along:f0}/{total:f0} round={round:f1}"); }
+                }
+                browser.Flight.Land(); await Frames(20); await Shot("landed"); var off = country.MapPoint(browser.PlayerController!.PlayerPlace).DistanceTo(stoodAt) * ClassicCountryMap.Metres;
+                if (off > .5f || browser.PlayerController.Afield != true) throw new InvalidOperationException($"The player was {off:f1} m from where the camera left them.");
+                GD.Print("OPENNV_CLASSIC_COUNTRY_PASS"); browser.QueueFree(); await Frames(2); Directory.Delete(temporary, true); GetTree().Quit(0); return;
+            }
             var first = Player().MapPath; Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = true }); Engine.TimeScale = 4;
             GD.Print($"OPENNV_CLASSIC_COUNTRY_WAY to={goal.Name} road={length:f0}m");
             while (true)
@@ -150,7 +178,7 @@ public sealed partial class ClassicCountryAudit : Node
                 if (stuck > 6 && detour == 0 || detour > 0 && stuck > 12) { side = detour > 0 || tries % 2 == 1 ? -side : side; tries++; detour = 25 + tries * 12; stuck = 0; }
                 if (tries > 40) { await Shot("stuck"); throw new InvalidOperationException($"Stuck at {at} on the way to {goal.Name}, leg {leg}/{path.Length} toward {path[leg]}: slope {map.Slope(at):f2}, {walker.Hindrance(new Vector3(toward.X, 0, toward.Y))}."); }
                 if (frames % 150 == 0) GD.Print($"  {clock.Elapsed.TotalSeconds:f0}s at={at} leg={leg}/{path.Length} next={path[leg]} fps={Engine.GetFramesPerSecond():f0} ahead={walker.Ahead?.Place.Name} detour={detour} tries={tries} {(tries > 0 ? walker.Hindrance(new Vector3(toward.X, 0, toward.Y)) : "")}");
-                var share = leg / (float)path.Length; if (share * 8 > shown) { shown++; var eyes = Shown<ClassicWorldPreview>()!.Camera; await Shot($"way{shown}"); GD.Print($"OPENNV_CLASSIC_COUNTRY_AT {share:p0} at={at} high={map.HeightAt(at):f1} fps={Engine.GetFramesPerSecond():f0} things={country.Growth.Drawn} day={((Player().Doors.CurrentGameTime ?? 0) - began) / 864000.0:f1}"); }
+                var share = leg / (float)path.Length; if (share * 8 > shown) { shown++; var eyes = Shown<ClassicWorldPreview>()!.Camera; await Shot($"way{shown}"); GD.Print($"OPENNV_CLASSIC_COUNTRY_AT {share:p0} at={at} high={map.HeightAt(at):f1} fps={Engine.GetFramesPerSecond():f0} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} nodes={GetTree().GetNodeCount()} cpu={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f0}ms things={country.Growth.Drawn} day={((Player().Doors.CurrentGameTime ?? 0) - began) / 864000.0:f1}"); }
                 if (shown == 4) { shown++; Press(Key.V); await Frames(6); await Shot("switched"); Press(Key.V); await Frames(3); }
                 if (clock.Elapsed.TotalSeconds > 200) { await Shot("late"); throw new InvalidOperationException($"Not there after 200 seconds; at {at}, leg {leg}/{path.Length}."); }
             }

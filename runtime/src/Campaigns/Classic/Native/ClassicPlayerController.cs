@@ -455,12 +455,15 @@ internal sealed partial class ClassicPlayerController : Node3D
         catch (Exception error) { _saveRequested = false; Hud.Message("Save failed. " + error.Message); GD.PushError($"OPENNV_CLASSIC_SAVE_FAILED {error}"); }
     }
 
+    // Somebody flying about sees the player standing there.
+    private bool _watched;
     public override void _Process(double delta)
     {
         if (Player is not null) _world.PresentCreated(Player, _art);
         if (Player is null || _departure is not null) return;
         if (_country is not null) { Wander(delta); return; }
-        if (_world.Camera.FirstPerson && !Player.Moving && !_menuRequested && !_saveRequested && _pendingLoot is null)
+        if (Presentation.FreeFlight.Active != _watched) { _watched = Presentation.FreeFlight.Active; _position.Visible = _watched || !_world.Camera.FirstPerson; }
+        if (_world.Camera.FirstPerson && !_watched && !Player.Moving && !_menuRequested && !_saveRequested && _pendingLoot is null)
         {
             var input = new Vector3(
                 (Input.IsPhysicalKeyPressed(Key.D) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.A) ? 1 : 0),

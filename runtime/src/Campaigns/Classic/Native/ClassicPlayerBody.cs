@@ -115,6 +115,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
         _releaseHead = 20;
     }
 
+    /// <summary>Time that passes for somebody whose pose is not wanted this frame.</summary>
+    internal void Wait(double delta) => _idleSeconds += delta;
     internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
     {
         _actor.RestoreAuthoredHeadPose();

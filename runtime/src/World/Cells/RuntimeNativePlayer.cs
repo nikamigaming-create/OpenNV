@@ -497,6 +497,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.PlayerPhysics);
+        // Left standing while the camera flies, and until the ground here is loaded again.
+        if (Presentation.FreeFlight.Active || Presentation.FreeFlight.Settling && CanOccupyPosition?.Invoke(GlobalPosition) == false) { Velocity = Vector3.Zero; return; }
+        Presentation.FreeFlight.Settling = false;
         PublishXrPointer();
         AdvancePipBoyButton(delta);
         AdvanceGrab();

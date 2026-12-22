@@ -82,6 +82,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         _worldAssets = string.IsNullOrWhiteSpace(appearanceRoot) && string.IsNullOrWhiteSpace(fallout3WorldRoot)
             ? null : new ClassicOwnedWorldAssets(appearanceRoot, fallout3WorldRoot);
         _authoredScenery = new ClassicAuthoredScenery();
+        Flight = Presentation.FreeFlight.Attach(this, () => PlayerController is not null && !_menuOpen && !GetTree().Paused);
         _maps = _source.Maps;
         if (_maps.Count == 0) throw new InvalidDataException("The owned installation contains no maps.");
         var ui = new CanvasLayer(); AddChild(ui);
@@ -209,34 +210,100 @@ internal sealed partial class ClassicWorldBrowser : Node
     }
     private static int Facing(Vector3 facing) => Enumerable.Range(0, 6).MaxBy(way => (Fo1HexMath.Center(Fo1HexMath.TileInDirection(20100, way)) - Fo1HexMath.Center(20100)).Dot(facing));
 
-    private (ClassicCountryPlace Place, ClassicTravelStop Way, ClassicMapExit Exit, ClassicWorldPreview?[] Made, IEnumerator<bool> Work, double Longest)? _rising;
-    private void Abandon() { if (_rising is not { } half) return; _rising = null; half.Work.Dispose(); if (half.Made[0] is { } world) { RemoveChild(world); world.Free(); } }
-
-    // Builds the town ahead a little in every frame, then moves the land so that the town stands where it will be entered.
-    private (bool Over, ClassicTownAhead? Town) ToTown(ClassicCountryPlace place, bool now)
+    private sealed record Rising(ClassicCountryPlace Place, ClassicTravelStop Way, ClassicMapExit Exit, Task<ClassicWorldPreview?> Work, CancellationTokenSource Over);
+    private Rising? _rising;
+    private readonly List<Task> _left = [];
+    private void Abandon()
     {
-        var controller = PlayerController!; var player = controller.Player; var country = _country!;
+        _left.RemoveAll(work => work.IsCompleted); if (_rising is not { } half) return; _rising = null; half.Over.Cancel();
+        // A town that was whole before anybody heard of it still has to go.
+        _left.Add(half.Work.ContinueWith(work => { if (work.Status == TaskStatus.RanToCompletion) work.Result?.Discard(); else _ = work.Exception; half.Over.Dispose(); }, TaskScheduler.Default));
+    }
+    // The other thread waits for the renderer now and then, which only this one can serve.
+    private static void Await(Task work) { while (!work.IsCompleted) RenderingServer.ForceSync(); }
+
+    // Towns within sight stand on the horizon. Each is a whole map, and becomes the town ahead when the player comes to it.
+    private const float Sight = 1000; private const int MostTowns = 3;
+    private sealed record Town(ClassicCountryPlace Place, ClassicTravelStop Way, ClassicMapExit Exit, ClassicWorldPreview World);
+    private readonly Dictionary<ClassicCountryPlace, Town> _towns = [];
+    private readonly HashSet<ClassicCountryPlace> _unfit = [];
+    private ClassicCountryPlace? _nearest;
+    private void Drop(ClassicCountryPlace place) { if (_towns.Remove(place, out var town)) { RemoveChild(town.World); town.World.Free(); } }
+
+    private bool Raise(ClassicCountryPlace place)
+    {
+        if (PlayerController!.Player.WayInto(place) is not { } way) return false;
+        var exit = way.Resolve(_source); var over = new CancellationTokenSource(); var tracked = ClassicWorldPreview.Tracked(this); var (source, assets) = (_source, _worldAssets);
+        _rising = new(place, way, exit, Task.Factory.StartNew(() => ClassicWorldPreview.BuildAside(tracked, source, exit.MapPath, exit.Elevation, assets, over.Token), over.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default), over);
+        return true;
+    }
+
+    // Takes a finished town from the other thread and sets it up where it lies.
+    private void Collect()
+    {
+        if (_rising is not { Work.IsCompleted: true } done) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew(); _rising = null; done.Over.Dispose();
         try
         {
-            if (_rising?.Place != place)
+            var world = done.Work.GetAwaiter().GetResult() ?? throw new InvalidOperationException("The town was given up.");
+            if (!world.Outdoors) { world.Discard(); throw new NotSupportedException("The town has no open ground."); }
+            world.Distant(); if (world.Yard is { } yard) _country!.Growth.Yard(done.Place, yard); AddChild(world); world.Camera.GridDisplay = _gridDisplay; _towns[done.Place] = new(done.Place, done.Way, done.Exit, world); SetTowns();
+            GD.Print($"OPENNV_CLASSIC_COUNTRY_TOWN place={done.Place.Name} map={done.Exit.MapPath} longest={clock.ElapsedMilliseconds}ms");
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException) { _unfit.Add(done.Place); GD.PushWarning($"{done.Place.Name}: {error.Message}"); }
+    }
+
+    private void SetTowns()
+    {
+        foreach (var (place, town) in _towns)
+        {
+            var ground = ClassicCountryMap.Ground(place.At); var stands = _country!.Position + new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle;
+            // Setting it anew, even to the same, would tell every one of its thousands of parts.
+            if (!town.World.Position.IsEqualApprox(stands)) town.World.Position = stands; town.World.Wear(_country, _country.Position);
+            town.World.ProcessMode = place == _nearest ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+            town.World.Visible = _country.Visible && !(PlayerController!.Behind == place && _world!.StillStanding);
+        }
+    }
+
+    // What of the country can be seen from here, nearest first.
+    private bool _flew;
+    internal Presentation.FreeFlight Flight { get; private set; } = null!;
+    private void Horizon()
+    {
+        if (_country is not { } country || PlayerController is not { } controller) return;
+        _world!.Wear(country, country.Position); Collect(); SetTowns(); if (!country.Visible) return;
+        var eye = Presentation.FreeFlight.Eye?.Origin; if (eye is { } flying) country.Look(flying); else if (_flew) country.Look(controller.PlayerPlace); _flew = eye is not null;
+        var at = country.MapPoint(eye ?? _world!.Camera.GlobalPosition); float Far(ClassicCountryPlace place) => ClassicCountryMap.Outside(place, at);
+        // The map the player is on, or beside, is there already.
+        var own = controller.Afield ? controller.Here : country.PlaceAt(controller.Player.WorldPosition); if (own is not null) Drop(own);
+        if (controller.Behind is { } left && _towns.ContainsKey(left)) controller.Vanish();
+        var wanted = country.Map.Places.Where(place => !place.Under && !place.AtSea && place != own && place != controller.Ahead?.Place && !_unfit.Contains(place) && Far(place) < Sight).OrderBy(Far).Take(MostTowns).ToArray();
+        _nearest = wanted.FirstOrDefault(place => Far(place) < 150);
+        foreach (var place in _towns.Keys.Where(place => !wanted.Contains(place) && Far(place) > Sight * 1.15f).ToArray()) Drop(place);
+        if (_rising is null && wanted.FirstOrDefault(place => !_towns.ContainsKey(place)) is { } next)
+        {
+            if (_towns.Count >= MostTowns) Drop(_towns.Keys.MaxBy(Far)!);
+            try { if (!Raise(next)) _unfit.Add(next); }
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException) { _unfit.Add(next); GD.PushWarning($"{next.Name}: {error.Message}"); }
+        }
+    }
+
+    // The land moves so that the town stands where it will be entered.
+    private (bool Over, ClassicTownAhead? Town) ToTown(ClassicCountryPlace place, bool now)
+    {
+        var controller = PlayerController!; var country = _country!;
+        try
+        {
+            Collect(); if (_unfit.Contains(place)) return (true, null);
+            if (!_towns.ContainsKey(place))
             {
-                Abandon(); if (player.WayInto(place) is not { } way) return (true, null);
-                var exit = way.Resolve(_source); var made = new ClassicWorldPreview?[1];
-                _rising = (place, way, exit, made, ClassicWorldPreview.BuildAside(made, this, _source, exit.MapPath, exit.Elevation, _worldAssets, _authoredScenery).GetEnumerator(), 0);
+                if (_rising?.Place != place) { if (_rising is not null && !now) return (false, null); Abandon(); if (!Raise(place)) return (true, null); }
+                if (!now) return (false, null); Await(_rising!.Work); Collect(); if (!_towns.ContainsKey(place)) return (true, null);
             }
-            var rising = _rising!.Value; var clock = System.Diagnostics.Stopwatch.StartNew(); var last = 0.0;
-            while (true)
-            {
-                if (!rising.Work.MoveNext()) break;
-                var spent = clock.Elapsed.TotalMilliseconds; if (spent - last > rising.Longest) rising.Longest = spent - last; last = spent;
-                if (!now && spent > 5) { _rising = rising; return (false, null); }
-            }
-            _rising = rising; var next = rising.Made[0]!; next.Camera.GridDisplay = _gridDisplay;
-            if (!next.Outdoors) throw new NotSupportedException("The town has no open ground.");
-            var before = country.Position; if (controller.Ahead is { } old) { RemoveChild(old.World); old.World.Free(); }
-            next.JoinCountry(country, place, place.At); controller.Moved(country.Position - before); next.Visible = true; _rising = null;
-            GD.Print($"OPENNV_CLASSIC_COUNTRY_TOWN place={place.Name} map={rising.Exit.MapPath} longest={rising.Longest:f0}ms");
-            return (true, new(place, rising.Way, next, ClassicPlayerController.Inside(_source.Load(rising.Exit.MapPath), rising.Exit.Elevation, rising.Exit.Tile, next.Navigation.Walkable)));
+            _towns.Remove(place, out var town); var next = town!.World; next.Position = Vector3.Zero; next.ProcessMode = ProcessModeEnum.Inherit;
+            if (controller.Ahead is { } old) _towns[old.Place] = new(old.Place, old.Way, old.Way.Resolve(_source), old.World);
+            var before = country.Position; next.JoinCountry(country, place, place.At); controller.Moved(country.Position - before); next.Visible = true; SetTowns();
+            return (true, new(place, town.Way, next, ClassicPlayerController.Inside(_source.Load(town.Exit.MapPath), town.Exit.Elevation, town.Exit.Tile, next.Navigation.Walkable)));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         { Abandon(); GD.PushWarning($"{place.Name}: {error.Message}"); controller.Hud.Message(error.Message); return (true, null); }
@@ -356,11 +423,13 @@ internal sealed partial class ClassicWorldBrowser : Node
         }
         if (_desktopSmoothing && GetViewport().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Smaa)
             GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
+        Abandon(); foreach (var work in _left) Await(work);
         _worldAssets?.Dispose(); _authoredScenery?.Dispose(); _source?.Dispose();
     }
 
     public override void _Process(double delta)
     {
+        Horizon();
         if (_xr is null || _world is null) return;
         if (_xr.BoardActive && PlayerController is { } controller)
         {

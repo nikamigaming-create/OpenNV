@@ -39,10 +39,10 @@ internal sealed partial class ClassicCountry : Node3D
     }
 
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>
-    internal void Lay(ClassicCountryPlace? place, Vector2 at, Vector3? soil, ClassicGorge? gorge = null)
+    internal void Lay(ClassicCountryPlace? place, Vector2 at, bool here, ClassicGorge? gorge = null, ClassicCountryYard? yard = null)
     {
-        var was = Map.Clearing; Map.Clear(place is null ? at : null); if (was is not null || Map.Clearing is not null) { Anchor(at, Middle); Look(Middle); Land.Renew(); Growth.Look(at); Growth.Renew(); Sites.Renew(); }
-        Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level); Land.Under(soil, gorge); Look(Middle);
+        var was = Map.Clearing; Map.Clear(place is null ? at : null); if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard); if (was is not null || Map.Clearing is not null) { Anchor(at, Middle); Look(Middle); Land.Renew(); Growth.Look(at); Growth.Renew(); Sites.Renew(); }
+        Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level); Land.Under(here, gorge); Look(Middle);
     }
     internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.At == new Vector2(spot.X, spot.Y)) : null;
 

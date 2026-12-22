@@ -62,7 +62,7 @@ internal sealed partial class ClassicPlayerController
         {
             // Out of the ground into the light, a few steps before the way in.
             _world.GoOutside(this); _within = []; var opens = _here?.Opens ?? Vector2.Down; country.Visible = true; country.ProcessMode = ProcessModeEnum.Inherit;
-            country.Lay(_here, at, null); _facing = new Vector3(opens.X, 0, opens.Y); _feet = country.Foot(ClassicCountry.Middle + _facing * 9);
+            country.Lay(_here, at, false); _facing = new Vector3(opens.X, 0, opens.Y); _feet = country.Foot(ClassicCountry.Middle + _facing * 9);
             if (_world.Camera.FirstPerson) _world.Camera.EnterFirstPerson(_feet, _facing);
         }
         Begin(country); return true;
@@ -71,7 +71,7 @@ internal sealed partial class ClassicPlayerController
     /// <summary>Goes on from where a game was saved out in the country.</summary>
     internal void Resume(ClassicCountry country, Vector2 at)
     {
-        _world.GoOutside(this); country.Visible = true; country.ProcessMode = ProcessModeEnum.Inherit; country.Lay(null, at, null); country.Map.Clear(null); country.Land.Renew(); country.Growth.Renew();
+        _world.GoOutside(this); country.Visible = true; country.ProcessMode = ProcessModeEnum.Inherit; country.Lay(null, at, false); country.Map.Clear(null); country.Land.Renew(); country.Growth.Renew();
         _feet = country.Foot(country.Scene(at)); Begin(country); if (_world.Camera.FirstPerson) _world.Camera.EnterFirstPerson(_feet, _facing);
     }
 
@@ -127,7 +127,8 @@ internal sealed partial class ClassicPlayerController
         Player.Doors.Advance(seconds); Player.Animations.Advance(seconds); PublishMessages(); AnswerRequests(seconds);
         if (!IsInsideTree() || _left || _asking || GetTree().Paused) return;
         var input = _push; _push = Vector3.Zero;
-        if (!tracked)
+        if (Presentation.FreeFlight.Active != _watched) { _watched = Presentation.FreeFlight.Active; _position.Visible = _watched || !eyes; }
+        if (!tracked && !_watched)
         {
             var keys = new Vector3((Input.IsPhysicalKeyPressed(Key.D) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.A) ? 1 : 0), 0, (Input.IsPhysicalKeyPressed(Key.S) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.W) ? 1 : 0));
             if (keys != Vector3.Zero && (_car is null || !eyes)) keys = keys.Rotated(Vector3.Up, _world.Camera.Rotation.Y);
@@ -143,7 +144,7 @@ internal sealed partial class ClassicPlayerController
             if (_speed > 0) { _facing = input.Normalized(); if (!Slide(_facing * _speed * delta, .35f)) _goal = null; }
         }
         Stand(delta); var gone = _feet.DistanceTo(before); _stride += gone / 1.55f;
-        country.Look(_world.ToGlobal(_feet)); if (country.Sites.Found(country.MapPoint(_world.ToGlobal(_feet))) is { } found) Hud.Message(found.Recipe.Story); March();
+        if (!_watched) country.Look(_world.ToGlobal(_feet)); if (country.Sites.Found(country.MapPoint(_world.ToGlobal(_feet))) is { } found) Hud.Message(found.Recipe.Story); March();
         if (_left || _asking) return;
         Arrive();
     }
@@ -252,14 +253,24 @@ internal sealed partial class ClassicPlayerController
         if (_ahead is { Place.Under: false } town && Standing(scene, out var tile) && town.Within.Contains(tile) && town.World.Navigation.Walkable.Contains(tile)) { _left = true; TownReached?.Invoke(town, tile, _facing); return; }
         var next = _country.Map.Places.Where(place => !place.AtSea && place != _here).MinBy(place => ClassicCountryMap.Outside(place, at))!;
         if (_here is { Under: true } hole && Mouth(hole, at)) { Enter(hole); return; }
-        if (_here is not null && ClassicCountryMap.Outside(_here, at) > Near * 1.3f) { _here = null; if (!_world.Gone && _world.Outdoors) _world.GoOutside(this); }
+        if (_here is not null && ClassicCountryMap.Outside(_here, at) > Near * 1.3f) Leave();
         var far = ClassicCountryMap.Outside(next, at); if (far > (next.Under ? 60 : _car is null ? Near : Near * 2.2f)) return;
         if (next.Under) { if (Mouth(next, at)) Enter(next); return; }
         if (_ahead?.Place == next || _refused == next) return;
         var (over, town_) = Approach?.Invoke(next, far < 12) ?? (true, null); if (!over) return;
-        _ahead = town_; if (_ahead is null) _refused = next; else { _here = null; if (!_world.Gone && _world.Outdoors) _world.GoOutside(this); }
+        _ahead = town_; if (_ahead is null) _refused = next; else Leave();
     }
     private ClassicCountryPlace? _refused;
+    // The town left behind goes on standing there until its copy for the horizon is ready.
+    private void Leave()
+    {
+        // The ground of a meeting on the road is no place of its own: the hills come back where it lay.
+        var town = _here is not null; if (town) Behind = _here; _here = null; if (!_world.Gone && _world.Outdoors) _world.GoOutside(this, vanish: !town);
+    }
+    internal ClassicCountryPlace? Behind { get; private set; }
+    /// <summary>The place whose own map the player is still beside.</summary>
+    internal ClassicCountryPlace? Here => _here;
+    internal void Vanish() { if (_world.StillStanding) _world.Vanish(this); Behind = null; }
 
     // Who walks away from a town does not mean to enter it.
     private bool Heading(int tile, Vector3 from) => _speed > 0 && _inner >= 0 && (Fo1HexMath.Center(_inner) - from).Dot(_facing) > .2f;

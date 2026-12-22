@@ -79,6 +79,8 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
 
     private Vector3? _foot;
     private Transform3D _seenFrom;
+    private uint? _own; private bool? _standing;
+    private static ulong _eyeAt = ulong.MaxValue; private static Transform3D _eye; private static uint _eyeMask;
 
     /// <summary>
     /// Original art reaches below its own hex on the screen, which a flat picture standing on the ground would bury.
@@ -86,12 +88,14 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     /// </summary>
     private void Surface()
     {
-        if (!HasMeta("presentation") || Texture is null || GetViewport()?.GetCamera3D() is not { } camera) return;
-        var foot = _foot ??= Position;
-        if (_seenFrom == camera.GlobalTransform) return;
-        _seenFrom = camera.GlobalTransform;
-        var ray = camera.GlobalPosition - foot; var distance = ray.Length();
-        var below = Math.Max(0, Texture.GetHeight() / 2f - Offset.Y) * PixelSize * Math.Max(0, camera.GlobalBasis.Y.Y);
+        // A town holds a thousand of these, so the eye is looked up once in a frame, and whoever it does not see rests.
+        var now = Engine.GetProcessFrames();
+        if (_eyeAt != now) { _eyeAt = now; var camera = GetViewport()?.GetCamera3D(); (_eye, _eyeMask) = camera is null ? (default, 0) : (camera.GlobalTransform, camera.CullMask); }
+        if (_seenFrom == _eye || (_eyeMask & (_own ??= Layers)) == 0 || !(_standing ??= HasMeta("presentation")) || Texture is null) return;
+        var foot = _foot ??= Position; var eye = GetParentNode3D().Transform.AffineInverse() * _eye;
+        _seenFrom = _eye;
+        var ray = eye.Origin - foot; var distance = ray.Length();
+        var below = Math.Max(0, Texture.GetHeight() / 2f - Offset.Y) * PixelSize * Math.Max(0, eye.Basis.Y.Y);
         var rise = distance < .01f ? 0 : ray.Y / distance;
         var step = below <= 0 || rise < .05f ? 0 : Math.Min(below / rise, distance * .25f);
         Position = foot + ray * (step / Math.Max(distance, .01f));

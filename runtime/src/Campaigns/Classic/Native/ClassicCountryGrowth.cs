@@ -14,13 +14,13 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     private static readonly Kind[] Kinds =
     [
         .. Many(Ground.Open, 78, .95f, .8f, 1.35f, 0, "landscape/grass/grasswasteland01", "landscape/grass/grasswasteland03", "landscape/grass/grasswasteland05", "landscape/grass/grasswasteland07"),
-        .. Many(Ground.Open, 270, 7.5f, .7f, 1.4f, 0, "landscape/plants/nvsagebrush", "landscape/plants/nvfalsespireaplant", "landscape/plants/nvbuffalogourd_withered", "landscape/trees/yuccaanv", "landscape/trees/yuccabnv", "landscape/trees/yuccacnv"),
+        .. Many(Ground.Open, 270, 7.5f, .7f, 1.4f, 0, "landscape/plants/nvsagebrush", "landscape/plants/nvfalsespireaplant", "landscape/trees/yuccaanv", "landscape/trees/yuccabnv", "landscape/trees/yuccacnv"),
         .. Many(Ground.Open, 750, 34, .75f, 1.25f, .35f, "landscape/trees/treejoshanv", "landscape/trees/treejoshbnv", "landscape/trees/treejoshcnv", "landscape/trees/treejoshdnv", "landscape/trees/nvhoneymesquitewithered"),
         .. Many(Ground.Open, 750, 75, .8f, 1.2f, .4f, "landscape/trees/treedead01", "landscape/trees/treedead03", "landscape/trees/nvsassafrasdead01", "landscape/trees/nvficusdead01"),
         .. Many(Ground.Slope, 750, 27, .7f, 1.15f, .45f, "landscape/trees/treewastelandevergreen03", "landscape/trees/treewastelandevergreen04"),
         .. Many(Ground.Open, 240, 13, .6f, 1.4f, 0, "landscape/rocks/pebblepilenv", "landscape/rocks/boulder/nvbouldersm"),
-        .. Many(Ground.Slope, 900, 38, .5f, 1.1f, 2, "landscape/rocks/boulder/nvboulder01", "landscape/nv_rocks/nvn_rockcanyon03", "landscape/nv_rocks/nvn_rockcanyon07", "landscape/nv_rocks/nvn_rockcanyon12", "landscape/nv_rocks/nvn_rockcanyon14"),
-        .. Many(Ground.Slope, 1500, 95, .55f, 1, 5, "landscape/nv_rocks/nvn_cliffcanyonl01", "landscape/nv_rocks/nvn_cliffcanyonl02", "landscape/nv_rocks/nvn_cliffcanyonl03", "landscape/nv_rocks/nvn_cliffcanyonm01"),
+        .. Many(Ground.Slope, 900, 38, .5f, 1.1f, 2, "landscape/nv_rocks/nvn_rockcanyon01", "landscape/nv_rocks/nvn_rockcanyon03", "landscape/nv_rocks/nvn_rockcanyon07", "landscape/nv_rocks/nvn_rockcanyon12", "landscape/nv_rocks/nvn_rockcanyon14"),
+        .. Many(Ground.Slope, 1500, 95, 1.2f, 1.9f, 5, "landscape/nv_rocks/nvn_rockcanyon11", "landscape/nv_rocks/nvn_rockcanyon17", "landscape/nv_rocks/nvn_rockcanyon07"),
         .. Many(Ground.Side, 600, 95, 1, 1, 1.5f, "vehicles/carhulk01", "vehicles/carhulk02", "vehicles/carhulk03", "vehicles/truckhulk01", "vehicles/car10hulk", "vehicles/motorcycle01hulk"),
         .. Many(Ground.Side, 900, 340, 1, 1, .6f, "clutter/billboards/billboard01cv1", "clutter/billboards/billboard05cv1", "clutter/billboards/billboardempty01a", "clutter/billboards/billboard08b"),
         .. Many(Ground.Ruin, 1100, 420, 1, 1, 5, "architecture/suburban/houseruined01", "architecture/suburban/houseruined02", "architecture/suburban/houseruined03", "vehicles/camper01", "vehicles/wreckage/bushulkbackstatic01"),
@@ -91,6 +91,20 @@ internal sealed partial class ClassicCountryGrowth : Node3D
         }
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ClassicCountryPlace, ClassicCountryYard> _yards = [];
+    /// <summary>The ground of a map is known now, and brush can grow where nobody built.</summary>
+    internal void Yard(ClassicCountryPlace place, ClassicCountryYard yard)
+    {
+        if (_yards.TryGetValue(place, out var known) && known == yard) return; _yards[place] = yard;
+        foreach (var stand in _stands) stand.Centre = (int.MinValue, 0);
+    }
+    private bool Taken(ClassicCountryPlace place, Vector2 at, Kind kind)
+    {
+        if (ClassicCountryMap.Outside(place, at) >= 5 + kind.Block) return false;
+        // The bigger things would stand in the way of whoever walks there.
+        return !_yards.TryGetValue(place, out var yard) || kind.Block > 1 || !yard.Grows(ClassicCountryMap.Ground(at) - ClassicCountryMap.Ground(place.At), kind.Block > 0);
+    }
+
     private (float[][], List<(Vector2, float)>) Grow(Stand stand, Vector2 middle)
     {
         var kind = stand.Kind; var every = kind.Every / ClassicCountryMap.Metres; var reach = kind.Reach / ClassicCountryMap.Metres; var solid = new List<(Vector2, float)>();
@@ -107,7 +121,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                 switch (kind.Where)
                 {
                     case Ground.Open: chance = road < 6 ? 0 : Mathf.SmoothStep(.38f, .62f, thick) * (1 - .55f * wild) * (slope > .5f ? .15f : 1); break;
-                    case Ground.Slope: chance = road < 11 ? 0 : Mathf.SmoothStep(.35f, .7f, wild * .75f + slope * .7f) * Mathf.SmoothStep(.3f, .6f, thick) + (kind.Model.Contains("nvboulder") ? .12f : 0); break;
+                    case Ground.Slope: chance = road < 11 ? 0 : Mathf.SmoothStep(.35f, .7f, wild * .75f + slope * .7f) * Mathf.SmoothStep(.3f, .6f, thick) + (kind.Model.Contains("canyon01") ? .1f : 0); break;
                     case Ground.Side:
                     case Ground.Ruin:
                         // Moved over to stand beside the nearest road, or not there at all.
@@ -121,7 +135,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                         chance = .8f; break;
                     default: continue;
                 }
-                if (Dice(3) >= chance || _map.Places.Any(place => ClassicCountryMap.Outside(place, at) < 5 + kind.Block) || _map.Clearing is { } here && ClassicCountryMap.Outside(here, at) < 5 + kind.Block) continue;
+                if (Dice(3) >= chance || _map.Places.Any(place => Taken(place, at, kind)) || _map.Clearing is { } here && Taken(here, at, kind)) continue;
                 // Grass grows between the things people left; nothing bigger does.
                 if (kind.Reach >= 100 && _map.Sites.Any(site => site.Far(at) < site.Recipe.Clear + 1 + kind.Block)) continue;
                 var size = Mathf.Lerp(kind.Least, kind.Most, Dice(4)); var ground = ClassicCountryMap.Ground(at); var height = _map.HeightAt(at);

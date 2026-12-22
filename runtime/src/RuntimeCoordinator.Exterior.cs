@@ -101,6 +101,7 @@ public partial class RuntimeCoordinator
         error = _nativeGridError
     };
 
+    private Presentation.FreeFlight _flight = null!;
     private void AdvanceNativeExteriorStreaming(double delta)
     {
         NativePublicationBudget.SetPending(false, false);
@@ -113,7 +114,8 @@ public partial class RuntimeCoordinator
         if (_nativePlayer is not { } player || _nativeActiveCell?.Cell.Worldspace is not { } world ||
             _nativeDoorLoading || GetTree().Paused) return;
         var units = _configuration.World.GameUnitsToMeters;
-        var position = player.GlobalPosition;
+        // The world is loaded around whoever looks at it: the player, or the camera that flew off.
+        var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
         var coordinates = ((int)MathF.Floor(position.X / (4096 * units)), (int)MathF.Floor(-position.Z / (4096 * units)));
         try
         {

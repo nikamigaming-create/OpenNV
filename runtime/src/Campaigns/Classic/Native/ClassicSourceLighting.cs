@@ -19,6 +19,8 @@ internal static class ClassicSourceLighting
             if (!kind.StartsWith("architecture/cell_", StringComparison.Ordinal)) continue;
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
+                // The world may still be lying outside the tree here, so its own placement cannot be asked for.
+                var place = mesh.Transform; for (var above = mesh.GetParent() as Node3D; above is not null && above != root; above = above.GetParent() as Node3D) place = above.Transform * place;
                 for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
                     var surface = mesh.GetActiveMaterial(i).ResourceName;
@@ -34,8 +36,8 @@ internal static class ClassicSourceLighting
                     foreach (var cluster in points.GroupBy(point => lamp && point.X > 0))
                     {
                         var center = cluster.Aggregate(Vector3.Zero, (accum, point) => accum + point) / cluster.Count();
-                        var origin = mesh.GlobalTransform * center;
-                        var facing = mesh.GlobalBasis.Z.Normalized();
+                        var origin = root.Transform * place * center;
+                        var facing = (root.Basis * place.Basis).Z.Normalized();
                         var screen = !alarm && !lamp;
                         var offset = readingLight ? .141f : lamp ? .086f : alarm ? .23f : .29f;
                         var light = new OmniLight3D
@@ -54,7 +56,7 @@ internal static class ClassicSourceLighting
                             ShadowEnabled = lamp,
                             ShadowBlur = 1.33f,
                             ShadowNormalBias = .23f,
-                            Position = root.ToLocal(origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
+                            Position = root.Transform.AffineInverse() * (origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
                         };
                         root.AddChild(light);
                     }

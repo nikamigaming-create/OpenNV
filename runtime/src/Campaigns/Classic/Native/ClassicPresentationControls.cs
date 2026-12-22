@@ -14,6 +14,9 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
     private readonly List<Camera3D> _cameras = [];
     private readonly List<SubViewport> _views = [];
 
+    // A map can be built before it has a scene to be in.
+    public override void _EnterTree() { foreach (var view in _views) view.World3D = _world.GetWorld3D(); }
+
     internal void Configure(ClassicWorldPreview world)
     {
         Name = "ClassicPresentationControls"; Layer = 4; _world = world; ProcessMode = ProcessModeEnum.Always;
@@ -26,11 +29,11 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
             var view = new SubViewport
             {
                 OwnWorld3D = false,
-                World3D = world.GetWorld3D(),
                 HandleInputLocally = false,
                 RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
                 Msaa3D = Viewport.Msaa.Msaa2X
             };
+            if (world.IsInsideTree()) view.World3D = world.GetWorld3D();
             container.AddChild(view); _views.Add(view);
             var camera = new Camera3D
             {

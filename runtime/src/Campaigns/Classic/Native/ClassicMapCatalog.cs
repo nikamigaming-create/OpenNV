@@ -125,7 +125,12 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
 
     public byte[] Read(string logicalPath, out int sourceIndex)
     {
-        var path = Canonical(logicalPath);
+        lock (_resources) return Held(Canonical(logicalPath), out sourceIndex);
+    }
+
+    // The town ahead is built on a second thread, which reads the same installation.
+    private byte[] Held(string path, out int sourceIndex)
+    {
         if (_resources.TryGetValue(path, out var cached)) { sourceIndex = cached.Index; return cached.Bytes; }
         if (_recent.TryGetValue(path, out var kept))
         {
@@ -198,23 +203,26 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     /// <summary>One decoded program for every object that shares it; programs never change while they run.</summary>
     internal (ClassicIntProgram Program, string Hash) Script(string path)
     {
-        if (_scripts.TryGetValue(path, out var known)) return known;
-        var bytes = Read(path, out _);
-        return _scripts[path] = (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
+        lock (_scripts) if (_scripts.TryGetValue(path, out var known)) return known;
+        var bytes = Read(path, out _); var made = (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
+        lock (_scripts) return _scripts[path] = made;
     }
 
     internal ClassicMapLevel Load(string path)
     {
         path = Canonical(path);
-        if (_loaded.TryGetValue(path, out var level)) return level;
+        lock (_loaded) if (_loaded.TryGetValue(path, out var known)) return known;
         if (!Maps.Contains(path)) throw new FileNotFoundException("Source map is absent from the active installation: " + path);
         var bytes = Read(path, out _); var map = Fallout1NativeMapReader.Read(bytes);
         if (Campaign == "fallout-1" && map.Version != 19)
             throw new InvalidDataException("Fallout 1 requires its own MAP format and campaign data.");
         if (_pathIndices.TryGetValue(path, out var number)) map.MapIndex = number;
-        level = new(path, ClassicPremadeReader.Hash(bytes), map, Fallout1NativeObjectGraphReader.Read(bytes, map, this));
-        _loaded.Add(path, level); _loadOrder.Enqueue(path);
-        while (_loadOrder.Count > 4) _loaded.Remove(_loadOrder.Dequeue());
+        var level = new ClassicMapLevel(path, ClassicPremadeReader.Hash(bytes), map, Fallout1NativeObjectGraphReader.Read(bytes, map, this));
+        lock (_loaded)
+        {
+            if (!_loaded.TryAdd(path, level)) return _loaded[path];
+            _loadOrder.Enqueue(path); while (_loadOrder.Count > 4) _loaded.Remove(_loadOrder.Dequeue());
+        }
         return level;
     }
 

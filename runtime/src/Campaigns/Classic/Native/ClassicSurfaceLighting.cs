@@ -19,7 +19,8 @@ internal static class ClassicSurfaceLighting
         var pass = NativeSurfacePass.For(material.Shader);
         if (pass is null) return false;
         if (material.HasMeta("classic_opaque_coverage")) pass = pass with { Blend = FalloutNifBlendMode.Opaque };
-        if (!Programs.TryGetValue((pass, plant), out var program))
+        Shader? program;
+        lock (Programs) if (!Programs.TryGetValue((pass, plant), out program))
         {
             program = new Shader { Code = Generate(pass, plant) };
             Programs.Add((pass, plant), program);

@@ -90,7 +90,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     public override void _Process(double delta)
     {
-        if (FirstPerson) return;
+        if (FirstPerson || Presentation.FreeFlight.Active) return;
         if (_shotSeconds >= 0 && _savedView is { } view)
         {
             _shotSeconds = Math.Min(22, _shotSeconds + delta);

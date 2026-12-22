@@ -32,7 +32,7 @@ internal static class NativeNifLodMaterial
         // LOD_Landscape/LOD_Building select a separate depth-writing source
         // pass. Their serialized flags do not carry the ordinary material's
         // ZBuffer_Test/Write bits; treating them as ordinary SLS disables depth.
-        if (!Shaders.TryGetValue(landscape, out var compiled)) Shaders.Add(landscape, compiled = BuildShader(landscape));
+        Shader? compiled; lock (Shaders) if (!Shaders.TryGetValue(landscape, out compiled)) Shaders.Add(landscape, compiled = BuildShader(landscape));
         var material = new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity };
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("LOD textures require owned data.");
         var cache = Textures.GetOrCreateValue(source);

@@ -59,6 +59,7 @@ public partial class RuntimeCoordinator : Node3D
     public override void _Ready()
     {
         AddChild(new Formats.Gamebryo.RuntimeNifApplicationClock());
+        _flight = Presentation.FreeFlight.Attach(this, () => _nativePlayer is not null && !GetTree().Paused);
         BeginLoadingScreen("Starting OpenNV");
         Callable.From(StartRuntimeAfterLoadingFrame).CallDeferred();
     }

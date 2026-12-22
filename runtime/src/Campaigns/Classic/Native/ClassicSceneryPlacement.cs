@@ -53,6 +53,20 @@ internal static class ClassicSceneryPlacement
         return result ?? throw new InvalidDataException("Classic scenery model has no mesh bounds.");
     }
 
+    // Reading a mesh back from the graphics card is slow, and a town asks for the same few hundred again and again.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, Vector3[]> Corners = [];
+    /// <summary>Every different point the triangles of a still mesh stand on.</summary>
+    internal static Vector3[] Points(Mesh mesh) => Corners.GetValue(mesh, static mesh =>
+    {
+        var points = new HashSet<Vector3>();
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            var arrays = mesh.SurfaceGetArrays(surface); var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if (indices.Length == 0) points.UnionWith(vertices); else foreach (var index in indices) points.Add(vertices[index]);
+        }
+        return [.. points];
+    });
+
     internal static Vector3 ScreenX => new(16 * MathF.Sqrt(3), 0, 16);
     internal static Vector3 ScreenY(float pixelsPerMeter) => new(-4 * MathF.Sqrt(3), -pixelsPerMeter, 12);
 
@@ -87,19 +101,19 @@ internal static class ClassicSceneryPlacement
                     // A mesh's box includes corners outside the geometry.
                     // Project the actual static surfaces so irregular furniture
                     // fits and anchors to the FRM without artificial shrinkage.
-                    for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
+                    var across = placed.Basis.Transposed() * ScreenX; var down = placed.Basis.Transposed() * ScreenY(pixelsPerMeter);
+                    var start = new Vector2(ScreenX.Dot(placed.Origin), ScreenY(pixelsPerMeter).Dot(placed.Origin));
+                    var least = new Vector2(float.MaxValue, float.MaxValue); var most = -least; var points = Points(mesh.Mesh);
+                    foreach (var point in points)
                     {
-                        var arrays = mesh.Mesh.SurfaceGetArrays(surface);
-                        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                        var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                        var count = indices.Length == 0 ? vertices.Length : indices.Length;
-                        for (var index = 0; index < count; index++)
-                        {
-                            var point = placed * vertices[indices.Length == 0 ? index : indices[index]];
-                            if (!point.IsFinite()) throw new InvalidDataException("Classic scenery has nonfinite geometry.");
-                            var pixel = new Vector2(ScreenX.Dot(point), ScreenY(pixelsPerMeter).Dot(point));
-                            result = result?.Expand(pixel) ?? new Rect2(pixel, Vector2.Zero);
-                        }
+                        var x = across.X * point.X + across.Y * point.Y + across.Z * point.Z; var y = down.X * point.X + down.Y * point.Y + down.Z * point.Z;
+                        if (x < least.X) least.X = x; if (x > most.X) most.X = x; if (y < least.Y) least.Y = y; if (y > most.Y) most.Y = y;
+                    }
+                    if (points.Length > 0)
+                    {
+                        var seen = new Rect2(start + least, most - least);
+                        if (!seen.IsFinite()) throw new InvalidDataException("Classic scenery has nonfinite geometry.");
+                        result = result?.Merge(seen) ?? seen;
                     }
                 }
             }

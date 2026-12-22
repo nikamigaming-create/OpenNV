@@ -431,16 +431,33 @@ internal sealed partial class ClassicWorldPreview : Node3D
     {
         country.Visible = Outdoors; country.ProcessMode = Outdoors ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         if (!Outdoors) return;
-        foreach (var name in new[] { "DistantRelief", "GroundBeyond" }) if (GetNodeOrNull<Node>(name) is { } painted) { RemoveChild(painted); painted.QueueFree(); }
-        country.Lay(place, at, _soil, Gorge);
+        Unpaint();
+        country.Lay(place, at, true, Gorge, _yard); Wear(country, country.Position);
         if (_air?.Environment is { } air) ClassicCountrySky.Haze(air);
         Camera.Far = 9000;
     }
 
-    /// <summary>The map is gone from sight: under the ground, or too far behind. Its player and view go on in the open.</summary>
-    internal void GoOutside(Node3D player)
+    private ClassicCountryYard? _yard;
+    private List<ShaderMaterial> _dressed = [];
+    private ClassicCountry? _worn;
+    private Vector3 _wornAt;
+    internal ClassicCountryYard? Yard => _yard;
+    /// <summary>Ground that nobody made looks like the land the map lies on, wherever that lies now.</summary>
+    internal void Wear(ClassicCountry? country, Vector3 from)
     {
-        foreach (var child in GetChildren().OfType<Node3D>()) if (child != player && child != Camera && child != _sun) child.Visible = false;
+        if (_yard is null || country == _worn && from == _wornAt) return;
+        foreach (var floor in _dressed)
+        {
+            if (country != _worn) { floor.SetShaderParameter("in_country", country is not null); if (country is not null) { country.Land.Lend(floor); floor.SetShaderParameter("made_ground", _yard.Made); } }
+            floor.SetShaderParameter("land_from", from);
+        }
+        _worn = country; _wornAt = from;
+    }
+
+    /// <summary>The map is gone from sight: under the ground, or too far behind. Its player and view go on in the open.</summary>
+    internal void GoOutside(Node3D player, bool vanish = true)
+    {
+        _standing = !vanish; if (vanish) Vanish(player);
         if (_air is not null) _air.Environment = ClassicCountrySky.Air();
         if (_sun is not null)
         {
@@ -448,11 +465,32 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
         _roomLighting = null; Camera.Far = 9000; _gone = true;
     }
+    /// <summary>Takes the map itself away from around its player.</summary>
+    internal void Vanish(Node3D player) { _standing = false; foreach (var child in GetChildren().OfType<Node3D>()) if (child != player && child != Camera && child != _sun) child.Visible = false; }
+    private bool _standing;
+    /// <summary>The player is long out of the map, which is still there to be seen until something takes its place.</summary>
+    internal bool StillStanding => _standing;
     private bool _gone, _quietGrid;
     internal bool Gone => _gone;
     internal void QuietGrid(bool quiet) { _quietGrid = quiet; }
 
     /// <summary>The map stays standing as scenery while its player is out in the country.</summary>
+    /// <summary>The town as it is seen from far away: without its painted surroundings, its small things and the light of its lamps.</summary>
+    internal void Distant()
+    {
+        Unpaint();
+        foreach (var child in GetChildren().OfType<Node3D>())
+        {
+            foreach (var light in child.FindChildren("*", "Light3D", true, false).OfType<Light3D>().Append(child as Light3D))
+                if (light is OmniLight3D or SpotLight3D) (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, 45, 15, 30);
+            if (!child.HasMeta("source_serial")) continue;
+            var drawn = child.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList(); if (child is GeometryInstance3D one) drawn.Add(one);
+            if (drawn.Count == 0) continue; var size = drawn.Max(part => part.GetAabb().Size.Length()); if (size > 9) continue;
+            foreach (var part in drawn) if (part.VisibilityRangeEnd == 0) part.VisibilityRangeEnd = 90 + size * 70;
+        }
+    }
+    private void Unpaint() { foreach (var name in new[] { "DistantRelief", "GroundBeyond" }) if (GetNodeOrNull<Node>(name) is { } painted) { RemoveChild(painted); painted.QueueFree(); } }
+
     internal void Rest(bool resting)
     {
         foreach (var layer in GetChildren().OfType<CanvasLayer>()) layer.Visible = !resting;
@@ -467,17 +505,28 @@ internal sealed partial class ClassicWorldPreview : Node3D
         ClassicOwnedWorldAssets? sharedAssets = null, ClassicAuthoredScenery? sharedAuthored = null)
     {
         var made = new ClassicWorldPreview?[1];
-        try { foreach (var _ in Stages(made, false, parent, source, mapPath, selectedElevation, appearanceRoot, sharedAssets, sharedAuthored)) { } return made[0]!; }
+        try { foreach (var _ in Stages(made, parent, Tracked(parent), source, mapPath, selectedElevation, appearanceRoot, sharedAssets, sharedAuthored)) { } return made[0]!; }
         catch { if (made[0] is { } half) { parent.RemoveChild(half); half.Free(); } throw; }
     }
 
-    /// <summary>Builds a map a little at a time, out of sight and beside the one that is on screen. It is whole when the last stage is over.</summary>
-    internal static IEnumerable<bool> BuildAside(ClassicWorldPreview?[] made, Node parent, IFalloutClassicOwnedSource source, string mapPath, int elevation,
-        ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored) => Stages(made, true, parent, source, mapPath, elevation, null, sharedAssets, sharedAuthored);
+    internal static bool Tracked(Node near) => near.GetViewport().UseXR || (XRServer.PrimaryInterface?.IsInitialized() ?? false);
 
-    private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, bool aside, Node parent, IFalloutClassicOwnedSource source,
+    /// <summary>Builds a map on whatever thread asks, outside the tree and from its own copy of the assets. Null when nobody wants it any more.</summary>
+    internal static ClassicWorldPreview? BuildAside(bool tracked, IFalloutClassicOwnedSource source, string mapPath, int elevation, ClassicOwnedWorldAssets? assets, CancellationToken over)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew(); var made = new ClassicWorldPreview?[1]; var own = assets?.Again(); var authored = new ClassicAuthoredScenery(); var whole = false;
+        try
+        {
+            foreach (var _ in Stages(made, null, tracked, source, mapPath, elevation, null, own, authored)) if (over.IsCancellationRequested) return null;
+            GD.Print($"OPENNV_CLASSIC_COUNTRY_BUILT map={mapPath} ms={clock.ElapsedMilliseconds}"); whole = true; made[0]!._ownsAssets = made[0]!._ownsAuthored = true; return made[0];
+        }
+        finally { if (!whole) { made[0]?.Discard(); own?.Dispose(); authored.Dispose(); } }
+    }
+
+    private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, Node? parent, bool tracked, IFalloutClassicOwnedSource source,
         string mapPath, int? selectedElevation, string? appearanceRoot, ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored)
     {
+        var aside = parent is null;
         var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(
             Godot.FileAccess.GetFileAsString("res://config/classic-blockout-v1.json"))
             ?? throw new InvalidDataException("Classic blockout presentation policy is absent.");
@@ -500,7 +549,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             Policy = policy,
             Navigation = new(map, graph, elevation)
         }; result.SecondGame = map.Version >= 20;
-        result.Visible = !aside; parent.AddChild(result); made[0] = result; yield return true;
+        result.Visible = !aside; parent?.AddChild(result); made[0] = result; yield return true;
         {
             var art = new ClassicArtCache(path => source.Read(path, out _));
             result._ownsAuthored = sharedAuthored is null;
@@ -624,6 +673,15 @@ internal sealed partial class ClassicWorldPreview : Node3D
             }).ToArray();
             var groundPalette = assets is not null && floorIds.Distinct().Any(id => id < tileNames.Count && assets.HasGround(tileNames[id]))
                 ? ClassicGroundLayers.Palette(art, tileNames, substrate, 48) : null;
+            if (openCountry && groundPalette is not null)
+            {
+                bool Roofed(int square) => square >= 0 && square < tiles.Length && ((tiles[square] >> 16) & 0xfff) != 1;
+                // The floor of a cave out under the sky is only soil.
+                var wild = substrate.Select((id, square) => floorProfiles.GetValueOrDefault(id) is { } kind && (kind.Wild || kind.Enclosed && !new[] { 0, 1, -1, 100, -100 }.Any(step => Roofed(square + step)))).ToArray(); var built = new bool[floorIds.Length];
+                foreach (var row in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 0 or 2 or 3 && (row.Flags & 1) == 0)) built[ClassicHexGrid.FloorIndex(row.Tile)] = true;
+                for (var square = 0; square < tiles.Length; square++) if (Roofed(square)) built[square] = true;
+                result._yard = ClassicCountryYard.Of(wild, built, result.Navigation.Walkable); result._dressed = dressedFloors;
+            }
             foreach (var group in Enumerable.Range(0, floorIds.Length).Where(index => floorIds[index] != 1)
                          .GroupBy(index => (Id: floorIds[index], Lowered: drops?.ContainsKey(index) == true)))
             {
@@ -947,7 +1005,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var hasRooms = covered.Contains(true);
             var masonry = corbels.Count > 0;
             var desktopLighting = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" &&
-                !parent.GetViewport().UseXR && !(XRServer.PrimaryInterface?.IsInitialized() ?? false);
+                !tracked;
             var environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
@@ -1110,8 +1168,13 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Release();
+    /// <summary>Does away with a map that never came into the scene.</summary>
+    internal void Discard() { Release(); Free(); }
+    private bool _released;
+    private void Release()
     {
+        if (_released) return; _released = true;
         if (_air is not null && _air.GetParent() is null) _air.Free();
         _interior?.Dispose();
         if (_ownsAssets) _assets?.Dispose();
