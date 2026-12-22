@@ -32,7 +32,9 @@ internal static class ClassicRoofSurface
         ClassicOutline.Square(loops, 3.2f); var tone = Vector3.Zero; var count = 0;
         foreach (var color in paint) if (color.A != 0) { tone += new Vector3(color.R, color.G, color.B); count++; }
         tone /= Math.Max(1, count); ClassicOutline.Spread(paint); using var sheet = Image.CreateEmpty(wide * Paint, deep * Paint, false, Image.Format.Rgba8);
-        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, paint[x, y]); sheet.GenerateMipmaps();
+        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, paint[x, y]);
+        // The picture gives the colours and the patches; its grain is only a pattern of dots.
+        sheet.GenerateMipmaps(); sheet.Resize(Math.Max(1, wide * Paint / 6), Math.Max(1, deep * Paint / 6), Image.Interpolation.Trilinear); sheet.GenerateMipmaps();
         var finish = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First())); var canvas = finish?.Canvas == true;
         var across = 2 * Fo1HexMath.ColumnSpacingMeters / Fine; const float along = 2f / Fine; var metres = loops.Select(loop => loop.Select(point => new Vector2((point.X - Fine) * across, (point.Y - Fine) * along)).ToArray()).ToList();
         var rims = metres.SelectMany(loop => loop.Select((from, at) => (From: from, To: loop[(at + 1) % loop.Length]))).ToArray();

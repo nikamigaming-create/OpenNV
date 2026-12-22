@@ -108,6 +108,7 @@
     {"Art": "tower3", "With": "cathin1"},
     {"Art": "tower4", "With": "cathin1"},
     {"Art": "cathgrd1", "With": "cathgrd2"},
+    {"Art": "gassign2", "Hidden": true},
     {"Art": "consign3", "With": "consign2"},
     {"Art": "constrc1", "Model": "own:sign_construction", "At": [-0.185, 0, 0.289], "Dye": [0.7, 0.71, 0.69]},
     {"Art": "dustysgn", "Model": "own:sign_dusty", "At": [-0.325, 0.963, 0], "Wall": true},

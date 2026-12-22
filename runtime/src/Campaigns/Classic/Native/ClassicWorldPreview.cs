@@ -549,6 +549,20 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result.VisibleWallObjects = visibleWalls.Length;
             var tileNames = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
             var floorIds = tiles.Select(value => (int)(value & 0xfff)).ToArray();
+            // Squares that say "unused art" take the floor beside them.
+            var unmade = floorIds.Where(id => id > 1 && id < tileNames.Count).Distinct().Where(id => art.Placeholder($"art/tiles/{tileNames[id]}")).ToHashSet();
+            for (var again = unmade.Count != 0; again;)
+            {
+                again = false; var before = floorIds.ToArray();
+                for (var square = 0; square < floorIds.Length; square++)
+                {
+                    if (!unmade.Contains(before[square])) continue;
+                    var beside = new[] { square % 100 > 0 ? square - 1 : -1, square % 100 < 99 ? square + 1 : -1, square - 100, square + 100 }
+                        .Where(next => next >= 0 && next < before.Length && before[next] != 1 && !unmade.Contains(before[next])).Select(next => before[next]).FirstOrDefault(1);
+                    if (beside != 1) { floorIds[square] = beside; again = true; }
+                }
+            }
+            if (assets is not null) for (var square = 0; square < floorIds.Length; square++) if (unmade.Contains(floorIds[square])) floorIds[square] = 1;
             var floorProfiles = floorIds.Where(id => id != 1 && id < tileNames.Count).Distinct()
                 .ToDictionary(id => id, id => assets?.GroundBinding(tileNames[id]));
             // Mixed interiors may contain many more built walls than cave faces.
