@@ -17,7 +17,7 @@ public sealed partial class ClassicWorldAudit
         using var assets = new ClassicOwnedWorldAssets(assetsRoot); Directory.CreateDirectory(output);
         var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(Godot.FileAccess.GetFileAsString("res://config/classic-blockout-v1.json"))!;
         var recipe = JsonSerializer.Deserialize<ClassicMatchedRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-prop-models-v1.json"))!;
-        var art = new ClassicArtCache(path => source.Read(path, out _)); var shapes = new ClassicDrawnProps(art, policy, assets, source.ProfileId.Contains("2", StringComparison.Ordinal));
+        var art = new ClassicArtCache(path => source.Read(path, out _)); var shapes = new ClassicDrawnProps(art, policy, assets, source.EffectiveLogicalPaths("maps/", ".map").Any(path => path.EndsWith("arcaves.map", StringComparison.OrdinalIgnoreCase)));
         var found = new List<(ClassicMatchedProp Row, string Path)>();
         foreach (var row in recipe.Props.Where(row => row.With is null && !row.Hidden && (only.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(row.Art + " " + row.Model, only))).OrderBy(row => row.Model, StringComparer.Ordinal).ThenBy(row => row.Art, StringComparer.Ordinal))
             foreach (var folder in new[] { "scenery", "items", "misc", "walls" })
@@ -39,7 +39,7 @@ public sealed partial class ClassicWorldAudit
         {
             for (var index = first; index < Math.Min(found.Count, first + columns * rows); index++)
             {
-                var (row, path) = found[index]; var (texture, frame) = art.Frame(path); var slot = index - first;
+                var (row, path) = found[index]; GD.Print($"OPENNV_CELL {index} {row.Art}"); var (texture, frame) = art.Frame(path); var slot = index - first;
                 var zoom = Math.Min(wide * .47f / (frame.Width / 32f), tall * .8f / (frame.Height / 32f)); var whole = recipe.Props.Any(other => other.With == row.Art);
                 if (whole && assets.Prop(path, frame, policy.PixelsPerMeter) is { } big)
                 {

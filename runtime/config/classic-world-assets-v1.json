@@ -51,7 +51,7 @@
   "Joinery": {
     "Albedo": "textures/architecture/urban/farmwood01.dds",
     "Normal": "textures/architecture/urban/farmwood01_n.dds",
-    "Tint": "ded5c4",
+    "Tint": "ad9378",
     "RepeatMeters": 1.43,
     "Roughness": 0.76,
     "NormalScale": 0.47
@@ -223,56 +223,65 @@
     },
     {
       "ArtPattern": "^corn1\\.frm$",
-      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -5
     },
     {
       "ArtPattern": "^corn2\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -55
     },
     {
       "ArtPattern": "^corn3\\.frm$",
-      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -113
     },
     {
       "ArtPattern": "^corn4\\.frm$",
-      "Model": "meshes/landscape/plants/maize_withered_group1.nif",
+      "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -4
     },
     {
       "ArtPattern": "^corn5\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -30
     },
     {
       "ArtPattern": "^corn6\\.frm$",
       "Model": "meshes/landscape/plants/maize_withered.nif",
       "Vegetation": true,
+      "Dye": [0.86, 0.42, 0.2],
       "YawDegrees": -37
     },
     {
       "ArtPattern": "^corn7\\.frm$",
-      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -113
     },
     {
       "ArtPattern": "^corn8\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthyp.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": -71
     },
     {
       "ArtPattern": "^corn9\\.frm$",
       "Model": "meshes/landscape/plants/maize_healthy01.nif",
       "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
       "YawDegrees": 9
     },
     {

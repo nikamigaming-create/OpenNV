@@ -28,9 +28,38 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
         _ => new(.95f, 1, .25f, .38f),
     };
 
+    /// <summary>
+    /// Hangs a flat thing on the wall it was painted against. It slides along the original line of sight, so the
+    /// picture stays where it was, until its back is in the wall and its face is clear of it.
+    /// </summary>
+    internal void Hang(ClassicDrawnWall walls, Vector3 anchor, int frame)
+    {
+        var shape = _shapes.Shape(_path, _rotation, frame);
+        if (shape.Panel is { } panel && !shape.Flat) Hang(this, panel, walls, anchor);
+    }
+
+    /// <summary>The same for a model that stands for a flat thing.</summary>
+    internal static void Hang(Node3D thing, ClassicPanel panel, ClassicDrawnWall walls, Vector3 anchor)
+    {
+        var along = (panel.AlongX ? anchor.X : anchor.Z) + panel.Middle; var across = (panel.AlongX ? anchor.Z : anchor.X) + panel.Face;
+        // A long board lies on whatever stands out furthest behind it, such as the frame of a door.
+        float? front = null;
+        for (var part = -1; part <= 1; part++)
+            if (walls.Face(panel.AlongX, along + part * panel.Half * .85f, across, 1.25f) is { } face && (front is not { } best || (panel.AlongX ? face > best : face < best))) front = face;
+        if (front is not { } wall) return;
+        // How far the front stands clear of the wall. Towards the viewer is +Z on one wall and -X on the other.
+        var proud = panel.AlongX ? across - wall : wall - across;
+        if (proud is > .02f and < .12f || proud >= .12f && !panel.Raised) return;
+        // Along the line of sight a metre up is 2.69 towards +Z and 1.56 towards -X.
+        var step = (Proud - proud) / (panel.AlongX ? 2.6944f : 1.5556f);
+        thing.Position += new Vector3(-1.5556f, 1, 2.6944f) * step;
+        thing.SetMeta("hung_on_wall", step);
+    }
+    private const float Proud = .055f;
+
     internal void Show(int frame)
     {
-        var (mesh, flat) = _shapes.Shape(_path, _rotation, frame);
+        var (mesh, flat, _) = _shapes.Shape(_path, _rotation, frame);
         Mesh = mesh;
         CastShadow = flat || _veil is not null ? ShadowCastingSetting.Off : ShadowCastingSetting.On;
         if (_veil is not { } veil || mesh.GetSurfaceCount() == 0 || mesh.SurfaceGetMaterial(0) is not StandardMaterial3D solid) return;
@@ -47,6 +76,9 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
     }
 }
 
+/// <summary>A picture that is one upright board: the way it runs, where its face is, its middle, and whether it is off the ground, and half its length.</summary>
+internal readonly record struct ClassicPanel(bool AlongX, float Face, float Middle, bool Raised, float Half = 0);
+
 /// <summary>
 /// Finds the simplest box on the ground whose outline in the original view is the picture's own, cuts everything
 /// away that the picture does not show, and lays the picture back over what is left. Pictures with no height to them
@@ -61,14 +93,26 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
     private const int Lying = 7, Hanging = 40;
     private const float Panel = .16f, Patch = .012f;
     private const int Finest = 48;
-    private readonly Dictionary<(string, int, int), (ArrayMesh Mesh, bool Flat)> _shapes = [];
+    private readonly Dictionary<(string, int, int), (ArrayMesh Mesh, bool Flat, ClassicPanel? Panel)> _shapes = [];
 
-    internal (ArrayMesh Mesh, bool Flat) Shape(string path, int rotation, int frame)
+    internal (ArrayMesh Mesh, bool Flat, ClassicPanel? Panel) Shape(string path, int rotation, int frame)
     {
         var key = (path.ToLowerInvariant(), rotation, frame);
-        if (!_shapes.TryGetValue(key, out var shape)) _shapes.Add(key, shape = Make(art.Frame(path, rotation, frame), assets is null ? null : ClassicOwnedWorldAssets.Pile(path, second)));
+        if (!_shapes.TryGetValue(key, out var shape)) _shapes.Add(key, shape = Make(path, art.Frame(path, rotation, frame), assets is null ? null : ClassicOwnedWorldAssets.Pile(path, second)));
         return shape;
     }
+
+    private static NoiseTexture2D? _ripples;
+    private static NoiseTexture2D Ripples => _ripples ??= new() { Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 5, Noise = new FastNoiseLite { Frequency = .014f, FractalOctaves = 2 } };
+    private static ClassicSpill Kind(string path)
+    {
+        var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
+        return name.StartsWith("blood", StringComparison.OrdinalIgnoreCase) ? ClassicSpill.Blood :
+            name.StartsWith("slim", StringComparison.OrdinalIgnoreCase) || name.StartsWith("goop", StringComparison.OrdinalIgnoreCase) ? ClassicSpill.Sludge : ClassicSpill.None;
+    }
+
+    // Blood, slime and standing liquid shine.
+    private static bool Wet(string path) { var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..]; return new[] { "blood", "slim", "goop", "water", "cavwater" }.Any(kind => name.StartsWith(kind, StringComparison.OrdinalIgnoreCase)); }
 
     private static Vector3 Ground(float x, float y)
     {
@@ -76,7 +120,7 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
         return new((float)point.X, 0, (float)point.Z);
     }
 
-    private (ArrayMesh, bool) Make((ImageTexture Texture, Fallout1NativeFrmFrame Frame) picture, string? pile = null)
+    private (ArrayMesh, bool, ClassicPanel?) Make(string path, (ImageTexture Texture, Fallout1NativeFrmFrame Frame) picture, string? pile = null)
     {
         var frame = picture.Frame; int width = frame.Width, height = frame.Height;
         var mask = Unshadowed(picture.Texture, frame);
@@ -86,12 +130,12 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
             for (var x = 0; x < width; x++)
                 if (Solid(x, y)) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); low = Math.Max(low, y); }
         var mesh = new ArrayMesh();
-        if (right < 0) return (mesh, true);
+        if (right < 0) return (mesh, true, null);
         if (pile is not null)
         {
             var (surface, grain) = assets!.PileSurface(pile); var foot = -height + frame.DirectionY + frame.FrameY + low + 1;
             ClassicPile.Build(mesh, pile, surface, grain, picture.Texture, frame, mask, foot < -Hanging ? -foot : 0, Ground, policy.PixelsPerMeter);
-            return (mesh, false);
+            return (mesh, false, null);
         }
         // Screen position of the picture's corner, measured from the object's own hex.
         var originX = -width / 2f + frame.DirectionX + frame.FrameX; var originY = -height + frame.DirectionY + frame.FrameY;
@@ -126,7 +170,7 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             TextureRepeat = false,
         };
-        if (corner < 0 || rise < Lying)
+        if (corner < 0 || rise < Lying || Kind(path) != ClassicSpill.None)
         {
             // Everything drawn lies on the ground, or on whatever holds it up.
             Vector3 Lay(float x, float y) => Ground(originX + x, originY + y + hung) + Vector3.Up * (hung / policy.PixelsPerMeter + Patch);
@@ -134,12 +178,19 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
             patch.Quad(Lay(left, top), Lay(right + 1, top), Lay(right + 1, low + 1), Lay(left, low + 1), Vector3.Up,
                 new(left / (float)width, top / (float)height), new((right + 1) / (float)width, top / (float)height),
                 new((right + 1) / (float)width, (low + 1) / (float)height), new(left / (float)width, (low + 1) / (float)height));
-            material.AlbedoTexture = picture.Texture; material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            material.AlphaScissorThreshold = .5f; material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            material.AlbedoTexture = new ClassicPictureCloth(picture.Texture, frame, mask, Wet(path) ? 1.25f : .7f, Kind(path)).Sheet(); material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            if (Wet(path)) { material.Roughness = path.Contains("blood", StringComparison.OrdinalIgnoreCase) ? .42f : .12f; material.MetallicSpecular = .45f; }
+            if (Kind(path) == ClassicSpill.Sludge)
+            {
+                // Sludge gives off a little light of its own and ripples slowly.
+                material.EmissionEnabled = true; material.EmissionTexture = material.AlbedoTexture; material.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply; material.Emission = new(.35f, .55f, .2f); material.EmissionEnergyMultiplier = .5f;
+                material.NormalEnabled = true; material.NormalTexture = Ripples; material.NormalScale = .5f; material.Uv1Scale = Vector3.One;
+            }
+            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             patch.Close(mesh, material);
-            return (mesh, true);
+            return (mesh, true, null);
         }
-        using (var sheet = Spread(picture.Texture, frame, mask)) { sheet.GenerateMipmaps(); material.AlbedoTexture = ImageTexture.CreateFromImage(sheet); }
+        using (var sheet = Spread(picture.Texture, frame, mask)) material.AlbedoTexture = ClassicPictureCloth.Smooth(sheet);
         var near = Ground(originX + left + corner, foot0 + hung) + Vector3.Up * (hung / policy.PixelsPerMeter);
         var span = new Vector3(Math.Max(Panel, (wide - corner) / AcrossX), rise / policy.PixelsPerMeter, Math.Max(Panel, corner / AcrossZ));
         var step = Math.Max(.035f, Math.Max(span.X, Math.Max(span.Y, span.Z)) / Finest);
@@ -166,7 +217,9 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
                 kept = closer; break;
             }
         }
-        return (mesh, !solid.Close(mesh, kept, views, material));
+        // A flat board or frame, with the plane its picture is on.
+        ClassicPanel? board = corner == wide || corner == 0 ? corner == 0 ? new(true, near.Z, near.X + span.X / 2, foot0 < -10, span.X / 2) : new(false, near.X, near.Z - span.Z / 2, foot0 < -10, span.Z / 2) : null;
+        return (mesh, !solid.Close(mesh, kept, views, material), board);
     }
 
     // The drawn shadow beside a thing is as good as black and reaches its outline. The light throws a real one.

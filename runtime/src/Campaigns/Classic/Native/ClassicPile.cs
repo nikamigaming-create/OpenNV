@@ -17,7 +17,7 @@ internal static class ClassicPile
         ["stone"] = new("rock", .72f, 1.15f, 8, false, 26),
         ["spoil"] = new("dirt", .6f, 1.2f, 9, false, 44, .055f),
         ["rubbish"] = new("rust", .7f, 1.3f, 6, true, 34),
-        ["dung"] = new("dung", .5f, 1.15f, 9, false, 26, .02f),
+        ["dung"] = new("dung", .5f, 1.15f, 9, false, 60, .016f),
         ["flesh"] = new("flesh", .75f, 1.3f, 26, false, 90, .028f),
         ["bone"] = new("bone", .6f, 1.7f, 12, false, 60),
         ["timber"] = new("wood_dark", .35f, 2.4f, 0, false, 40),
@@ -40,6 +40,8 @@ internal static class ClassicPile
                     if (mask[py * width + px]) { var at = (py * width + px) * 4; sum += new Vector3(data[at], data[at + 1], data[at + 2]) / 255; count++; }
             // The picture holds its own shade. Lit pieces need the colour before that shade.
             var mean = count == 0 ? new Vector3(.4f, .36f, .3f) : sum / count; var lit = new Color(mean.X, mean.Y, mean.Z).SrgbToLinear(); var shake = (name == "flesh" ? .8f : 1.05f) + random.NextSingle() * .4f;
+            // Dung keeps only a hint of the red the picture was painted with.
+            if (name == "dung") { var dark = .6f + .8f * lit.Luminance / .1f * .25f; lit = lit.Lerp(new Color(.070f * dark, .042f * dark, .021f * dark), .82f); }
             return new(Math.Clamp(lit.R * shake / grain.R, 0, 1), Math.Clamp(lit.G * shake / grain.G, 0, 1), Math.Clamp(lit.B * shake / grain.B, 0, 1));
         }
         var soft = new List<(Vector3 At, Vector3 Reach, Vector3 Colour)>();
@@ -48,7 +50,7 @@ internal static class ClassicPile
         {
             var middle = ground(originX + x, originY + hung + y + lift * pixelsPerMeter) + Vector3.Up * (lift + hung / pixelsPerMeter); var form = kind;
             if (kind.Mixed) form = random.Next(4) switch { 0 => kind with { Cuts = 0, Flat = .3f, Long = 1.8f }, 1 => kind with { Cuts = 0, Flat = .8f, Long = 1.2f }, 2 => kind with { Cuts = 18, Flat = .9f, Long = 1.1f }, _ => kind };
-            if (kind.Smooth > 0) { soft.Add((middle, (name == "flesh" ? new Vector3(wide * .62f, wide * 1.15f, wide * .62f) : new Vector3(wide * .95f, wide * .5f, wide * .95f)), new(colour.R, colour.G, colour.B))); return; }
+            if (kind.Smooth > 0) { soft.Add((middle, (name == "flesh" ? new Vector3(wide * .62f, wide * 1.15f, wide * .62f) : name == "dung" ? new Vector3(wide * 1.02f, wide * .58f, wide * 1.02f) : new Vector3(wide * .95f, wide * .5f, wide * .95f)), new(colour.R, colour.G, colour.B))); return; }
             var size = new Vector3(wide * form.Long, wide * form.Flat, wide / MathF.Sqrt(form.Long)) / 2; var lean = form.Cuts == 0 ? .5f : .35f;
             var pose = Basis.FromEuler(new((random.NextSingle() - .5f) * lean, random.NextSingle() * Mathf.Tau, (random.NextSingle() - .5f) * lean));
             Piece(form.Cuts, random, points, normals, corner => middle + pose * (corner * size)); while (colours.Count < points.Count) colours.Add(colour);

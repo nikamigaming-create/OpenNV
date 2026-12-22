@@ -52,7 +52,14 @@ internal sealed partial class ClassicWorldPreview
             ? _interior.Build(fitted, decoded.Frame, pose.Frame, anchor, placed.Tile)
             : _authored?.Prop(definition.Art, art, decoded.Frame, Policy.PixelsPerMeter,
                 _assets, placed.Rotation, frameIndex: pose.Frame);
-        if (model is null) model = ClassicArtExtrusion.Build(decoded.Frame, anchor, Policy, edge, face, reference.Frame);
+        if (model is null && _assets?.Matched(definition.Art, reference.Frame) is { } matched)
+        {
+            // The leaf swings, slides or rolls as far as the original's own frame says.
+            var turn = art.Turn(definition.Art, placed.Rotation); matched.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
+            matched.Position = Relief.Place(matched, anchor + ClassicSceneryPlacement.ArtOffset(matched, reference.Frame, Policy.PixelsPerMeter));
+            HangModel(matched, anchor); ClassicMovingProp.Find(matched)?.Pose(pose.Frame, decoded.Frame.FramesPerDirection); model = matched;
+        }
+        else if (model is null) model = ClassicArtExtrusion.Build(decoded.Frame, anchor, Policy, edge, face, reference.Frame);
         else model.Position = anchor;
         root.AddChild(model);
         var sprite = new Sprite3D

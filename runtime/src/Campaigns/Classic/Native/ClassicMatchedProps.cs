@@ -9,10 +9,14 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// The model that stands for one original picture, with the turn, size and place that make its outline the picture's own.
 /// <c>Match</c> is how much of the two outlines agree. <c>Hidden</c> marks pictures that were never meant to be shown.
 /// <c>With</c> names the picture whose model already includes this one, for things the original cut into several pictures.
+/// <c>Wall</c> marks things that hang on the wall behind them.
+/// <c>Hole</c> is the piece of floor it opens (from x and z to x and z, about its place), and <c>Below</c> how far under a high floor the land lies;
+/// <c>High</c> is the part of that floor which is up there.
 /// An art name may carry its picture's size, "name#64x80", where the two games use one name for different things.
 /// </summary>
 internal sealed record ClassicMatchedProp(string Art, string? Model = null, float Yaw = 0, float[]? Scale = null, float[]? At = null,
-    float[]? Dye = null, float Match = 0, bool Hidden = false, string? With = null, string? InSecond = null);
+    float[]? Dye = null, float Match = 0, bool Hidden = false, string? With = null, string? InSecond = null, bool Wall = false,
+    float[]? Hole = null, float Below = 0, float[]? High = null);
 internal sealed record ClassicMatchedRecipe(string Schema, ClassicMatchedProp[] Props, Dictionary<string, ClassicFinishBinding>? Finishes = null,
     Dictionary<string, ClassicBodyPose>? Poses = null);
 /// <summary>
@@ -42,6 +46,14 @@ internal sealed partial class ClassicOwnedWorldAssets
     /// <summary>The first picture of the whole that this one is a slice of, or nothing when it stands alone.</summary>
     internal static string? PartOf(string artPath) =>
         MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) ? row.With : null;
+
+    /// <summary>The piece of floor this thing opens and how far below the floor the land around it lies.</summary>
+    internal static (float[]? Hole, float Below, float[]? High) Depth(string artPath) =>
+        MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) ? (row.Hole, row.Below, row.High) : default;
+
+    /// <summary>Whether a piece of wall is really a sign or a window with a model of its own.</summary>
+    internal static bool Fixture(string artPath) =>
+        MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) && row is { Wall: true, Model: not null };
 
     /// <summary>What a loose heap in this picture is made of, or nothing when it is not a heap.</summary>
     internal static string? Pile(string artPath, bool second = false) =>
@@ -172,7 +184,7 @@ internal sealed partial class ClassicOwnedWorldAssets
             }
     }
 
-    private Node3D? Matched(string artPath, OpenNV.Runtime.Content.Fallout1NativeFrmFrame frame)
+    internal Node3D? Matched(string artPath, OpenNV.Runtime.Content.Fallout1NativeFrmFrame frame)
     {
         var name = Path.GetFileNameWithoutExtension(Filename(artPath));
         var sized = $"{name}#{frame.Width}x{frame.Height}"; if (MatchedArts.Value.ContainsKey(sized)) name = sized;
@@ -188,6 +200,7 @@ internal sealed partial class ClassicOwnedWorldAssets
         var result = new Node3D(); var held = new Node3D { Transform = new(Basis.FromScale(scale) * new Basis(Vector3.Up, Mathf.DegToRad(row.Yaw)), place) }; result.AddChild(held);
         held.AddChild(form.Live ? Form() : ClassicDonorPresentation.CloneStatic(form.Root));
         result.SetMeta("owned_model", row.Model); result.SetMeta("source_art", artPath); result.SetMeta("matched_prop", row.Match);
+        if (row.Wall) result.SetMeta("hangs", new Vector3(place.X, place.Z, row.Yaw is 90 or 270 ? 0 : 1));
         return result;
     }
 }

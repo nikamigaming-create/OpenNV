@@ -50,6 +50,7 @@ internal static class ClassicSurfaceLighting
             uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, {{tile}};
             uniform vec3 source_specular;
             uniform float source_glossiness;
+            {{(plant ? "uniform vec3 leaf_dye = vec3(1.);" : "")}}
             {{(face ? SkinInputs(tile) : SurfaceInputs(tile))}}
 
             vec3 linear_color(vec3 c) {
@@ -79,7 +80,7 @@ internal static class ClassicSurfaceLighting
                 ROUGHNESS = clamp(mix(.89, coat, sqrt(gloss_mask * spec)), .26, .96);
                 SPECULAR = mix(.21, .52, spec * gloss_mask);
                 {{(face ? SkinFinish : Finish)}}
-                {{(plant ? Leaf : "")}}
+                {{(plant ? "ALBEDO *= leaf_dye;" + Leaf : "")}}
             }
             """;
     }

@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>Classic MAP/PRO state owns collision and movement, including held inventory.</summary>
 internal static class ClassicDonorPresentation
 {
-    internal static void BindEnvironment(Node3D root, Vector3 ambient, bool plant = false)
+    internal static void BindEnvironment(Node3D root, Vector3 ambient, bool plant = false, Vector3? dye = null)
     {
         // BuildState owns these material objects and its controller channels
         // retain their identity. Replace only their shared compiled shader;
@@ -20,7 +20,7 @@ internal static class ClassicDonorPresentation
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material || !converted.Add(material)) continue;
-                if (ClassicSurfaceLighting.Bind(material, plant)) continue;
+                if (ClassicSurfaceLighting.Bind(material, plant)) { if (dye is { } colour) material.SetShaderParameter("leaf_dye", colour); continue; }
                 if (!material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
                 var code = Regex.Replace(material.Shader.Code,
                     @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",

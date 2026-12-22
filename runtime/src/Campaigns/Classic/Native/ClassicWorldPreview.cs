@@ -300,13 +300,40 @@ internal sealed partial class ClassicWorldPreview : Node3D
     /// <summary>Whether this map belongs to Fallout 2, where some pictures of the first game stand for something else.</summary>
     internal bool SecondGame { get; private set; }
     private ClassicDrawnProps? _drawnShapes;
-    private ClassicDrawnProp DrawnProp(ClassicArtCache art, string path, Fallout1NativeMapObject placed, Vector3 anchor)
+    private Node3D DrawnProp(ClassicArtCache art, string path, Fallout1NativeMapObject placed, Vector3 anchor)
     {
+        if (ClassicWallPaint.Is(path)) return WallPaint(art, path, placed, anchor);
         var solid = new ClassicDrawnProp { Name = $"SourceObject_{placed.Serial}", Position = Relief.Foot(anchor) };
         solid.Configure(_drawnShapes ??= new(art, Policy, _assets, SecondGame), path, placed.Rotation, placed.Frame, placed.Flags);
         _drawnProps[path] = _drawnProps.GetValueOrDefault(path) + 1;
+        // A door stands in its own opening. Anything else that is flat hangs on the wall behind it.
+        if (placed.Prototype is not { ObjectType: 2, Subtype: 0 }) if (_paintable is null) _hangings.Add((solid, anchor, placed.Frame)); else solid.Hang(_paintable, anchor, placed.Frame);
         AddChild(solid);
         return solid;
+    }
+
+    private readonly List<(ClassicDrawnProp Thing, Vector3 Anchor, int Frame)> _hangings = [];
+    private readonly List<(Node3D Model, Vector3 Anchor)> _boards = [];
+    // A sign, a window or a vent that has its own model goes flat against the wall it was painted on.
+    private void HangModel(Node3D model, Vector3 anchor)
+    {
+        if (!model.HasMeta("hangs")) return;
+        if (_paintable is null) { _boards.Add((model, anchor)); return; }
+        var place = model.GetMeta("hangs").AsVector3(); var wide = place.Z > 0;
+        ClassicDrawnProp.Hang(model, new(wide, wide ? place.Y : place.X, wide ? place.X : place.Y, true, (wide ? ClassicSceneryPlacement.Bounds(model).Size.X : ClassicSceneryPlacement.Bounds(model).Size.Z) / 2), _paintable, anchor);
+    }
+    private readonly List<ClassicWallPaint> _paints = [];
+    private readonly SortedDictionary<string, int> _wallPaint = new(StringComparer.OrdinalIgnoreCase);
+    private ClassicDrawnWall? _paintable;
+    private ClassicWallPaint WallPaint(ClassicArtCache art, string path, Fallout1NativeMapObject placed, Vector3 anchor)
+    {
+        var picture = art.Frame(path, placed.Rotation, placed.Frame);
+        var paint = new ClassicWallPaint { Name = $"SourceObject_{placed.Serial}" };
+        paint.Configure(path, picture.Texture, picture.Frame, anchor, Policy.PixelsPerMeter);
+        if (_paintable is null) _paints.Add(paint); else paint.Settle(_paintable);
+        _wallPaint[path] = _wallPaint.GetValueOrDefault(path) + 1;
+        AddChild(paint);
+        return paint;
     }
 
     private Node3D[] PresentScenery(ClassicPlayerSession player, ClassicArtCache art, Fallout1NativeMapObject placed)
@@ -331,6 +358,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             prop.Name = $"SourceObject_{placed.Serial}";
             prop.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
             prop.Position = Relief.Place(prop, anchor + ClassicSceneryPlacement.ArtOffset(prop, decoded.Frame, Policy.PixelsPerMeter));
+            HangModel(prop, anchor);
             AddChild(prop);
             return [prop, PairOriginal(prop, art, placed, path, placed.Frame, anchor)];
         }
@@ -471,7 +499,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             SourceSha256 = level?.Sha256 ?? ClassicPremadeReader.Hash(resource!),
             Policy = policy,
             Navigation = new(map, graph, elevation)
-        }; result.SecondGame = source.ProfileId.Contains("fallout-2", StringComparison.OrdinalIgnoreCase) || source.ProfileId.Contains("fallout2", StringComparison.OrdinalIgnoreCase);
+        }; result.SecondGame = map.Version >= 20;
         result.Visible = !aside; parent.AddChild(result); made[0] = result; yield return true;
         {
             var art = new ClassicArtCache(path => source.Read(path, out _));
@@ -535,6 +563,33 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var drawnFloor = floorIds.Select(id => id != 1).ToArray();
             var openCountry = assets is not null && !caveGround && ClassicGroundRelief.Extend(floorIds, floorProfiles, Plain);
             if (assets is not null && !openCountry) ClassicGroundRelief.Fill(floorIds, result.Navigation);
+            // A shaft goes down through the floor, and from a high tower the land lies far below.
+            var landDepth = 0f; var shafts = new List<Vector4>(); var high = new List<Vector4>();
+            if (assets is not null)
+                foreach (var placed in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType == 2 && (row.Flags & 1) == 0))
+                {
+                    string shaft; try { shaft = Fallout1NativePrototypeReader.ResolveArt(source, placed.Fid); }
+                    catch (Exception error) when (error is IOException or InvalidDataException) { continue; }
+                    var (hole, below, up) = ClassicOwnedWorldAssets.Depth(shaft); landDepth = Math.Min(landDepth, below);
+                    var from = Fo1HexMath.Center(placed.Tile);
+                    if (up is { Length: 4 }) high.Add(new(from.X + up[0], from.Z + up[1], from.X + up[2], from.Z + up[3]));
+                    if (hole is not { Length: 4 }) continue;
+                    shafts.Add(new(from.X + hole[0], from.Z + hole[1], from.X + hole[2], from.Z + hole[3]));
+                    for (var square = 0; square < floorIds.Length; square++)
+                    {
+                        var middle = Fo1HexMath.FloorPatchCenter(square) - from;
+                        if (middle.X > hole[0] && middle.X < hole[2] && middle.Z > hole[1] && middle.Z < hole[3]) floorIds[square] = 1;
+                    }
+                }
+            if (landDepth < 0)
+            {
+                // Only the tower's own floor is up here. Paving beyond its walls stands for the land below.
+                for (var square = 0; square < floorIds.Length; square++)
+                {
+                    var middle = Fo1HexMath.FloorPatchCenter(square);
+                    if (!high.Any(top => middle.X > top.X && middle.Z > top.Y && middle.X < top.Z && middle.Z < top.W)) drawnFloor[square] = false;
+                }
+            }
             var stone = assets is null ? null : assets.Material(caveGround || assets.Recipe.OutdoorStone is null
                 ? assets.Recipe.CaveWall : assets.Recipe.OutdoorStone);
             var surfaceDetail = new ClassicSurfaceDetail();
@@ -638,7 +693,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 for (var index = 0; index < indices.Length; index++)
                 {
                     instances.SetInstanceTransform(index, new Transform3D(Basis.Identity, Fo1HexMath.FloorPatchCenter(indices[index]) +
-                        Vector3.Up * (drops?.GetValueOrDefault(indices[index]) ?? 0)));
+                        Vector3.Up * ((drops?.GetValueOrDefault(indices[index]) ?? 0) + (drawnFloor[indices[index]] ? 0 : landDepth))));
                     if (groundPalette is not null)
                     {
                         var side = (int)Math.Sqrt(floorIds.Length);
@@ -647,7 +702,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 }
                 var floor = new MultiMeshInstance3D { Name = group.Key.Lowered ? $"Recess_{group.Key.Id}" : $"Floor_{group.Key.Id}", Multimesh = instances };
                 floor.SetMeta("source_art", floorPath); floor.SetMeta("source_squares", indices); result.AddChild(floor);
-                if (openCountry && groundPalette is not null) ClassicHorizon.Surround(result, instances.Mesh, indices);
+                if (openCountry && groundPalette is not null) ClassicHorizon.Surround(result, instances.Mesh, indices, landDepth);
             }
 
             // Things the original cut into slices are whole here: the first slice brings the model and the others stay away.
@@ -696,7 +751,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     if (result._interior?.Binding(placed.Prototype.ObjectType, path.Item1) is { } fitted)
                     {
                         var part = result._interior.Build(fitted, decoded.Frame, path.Item2, anchor, placed.Tile, decoded.Texture);
-                        part.Name = $"SourceFitting_{placed.Serial}";
+                        part.Name = $"SourceFitting_{placed.Serial}"; if (placed.Prototype.ObjectType == 3) part.SetMeta("wall_piece", true);
                         if (placed.Prototype.ObjectType is 2 or 3 && placed.ScriptId == uint.MaxValue && !ClassicDoorWorld.IsDoor(placed))
                             part.SetMeta("static_ground_contact", true);
                         result.AddChild(part);
@@ -751,7 +806,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         }
                         try
                         {
-                            if (placed.Prototype.ObjectType is 0 or 2)
+                            if (placed.Prototype.ObjectType is 0 or 2 || placed.Prototype.ObjectType == 3 && ClassicOwnedWorldAssets.Fixture(path.Item1))
                                 prop = result._authored.Prop(path.Item1, art, decoded.Frame, policy.PixelsPerMeter, assets, turn, stone, path.Item2)
                                     ?? assets?.Prop(path.Item1, decoded.Frame, policy.PixelsPerMeter, turn, placed.Pid, (source as ClassicMapCatalog)?.Campaign);
                         }
@@ -769,7 +824,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                                 anchor + ClassicSceneryPlacement.ArtOffset(prop, decoded.Frame, policy.PixelsPerMeter));
                             prop.SetMeta("source_serial", placed.Serial); prop.SetMeta("source_tile", placed.Tile);
                             prop.SetMeta("source_fid", placed.Fid.ToString("x8")); prop.SetMeta("source_script", placed.ScriptId.ToString("x8"));
-                            result.AddChild(prop); result.PairOriginal(prop, art, placed, path.Item1, path.Item2, anchor);
+                            result.HangModel(prop, anchor); result.AddChild(prop); result.PairOriginal(prop, art, placed, path.Item1, path.Item2, anchor);
                             result.PresentedObjects++; continue;
                         }
                         if (assets is not null && placed.Prototype.ObjectType == 3 &&
@@ -846,6 +901,13 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 if (joins is VisualInstance3D visual) visual.Layers = ModelLayer;
             }
             result._interior?.Join(result, levelWalls.Where(row => (row.Flags & 0x11) == 0).Select(row => row.Tile).ToHashSet());
+            foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase) && !node.HasMeta("hangs"))))
+                if (!wall.Name.ToString().StartsWith("SourceWall_", StringComparison.Ordinal)) drawn.Stand(ClassicSceneryPlacement.Bounds(wall));
+            result._paintable = drawn;
+            foreach (var paint in result._paints) paint.Settle(drawn);
+            foreach (var (thing, anchor, frame) in result._hangings) thing.Hang(drawn, anchor, frame);
+            foreach (var (model, anchor) in result._boards) result.HangModel(model, anchor);
+            result._paints.Clear(); result._hangings.Clear(); result._boards.Clear();
             IReadOnlyList<ClassicWallClosure.Leg> standing = [];
             if (assets is not null)
             {
@@ -950,7 +1012,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             if (result.Outdoors) result._soil = ClassicHorizon.Soil(groundPalette!);
             gorge?.Build(result, assets!, assets!.Recipe.Gorge!, result._soil == default ? new(.12f, .09f, .06f) : result._soil);
             if (groundPalette is not null && !caveGround && stone is not null && DisplayServer.GetName() != "headless")
-                ClassicHorizon.AddTo(result, environment, sun, stone, groundPalette);
+                ClassicHorizon.AddTo(result, environment, sun, stone, groundPalette, landDepth, shafts);
             // Broad, low grazing light represents diffuse bounce on the
             // sheltered side. No additional source object or gameplay light.
             if (caveGround)

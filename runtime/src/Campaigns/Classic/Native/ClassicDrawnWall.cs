@@ -44,6 +44,23 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     private readonly Dictionary<(string, int, int, int, int, int), ArrayMesh> _meshes = [];
     private readonly Dictionary<(string, int), (Material Face, Material Edge)> _surfaces = [];
     private readonly List<Wall> _walls = [];
+    private readonly List<(bool Shallow, float Across, float From, float To)> _faces = [];
+
+    /// <summary>Takes a wall that was built some other way into account, by the box it fills.</summary>
+    internal void Stand(Aabb box)
+    {
+        if (box.Size.Y < 1) return;
+        // The visible faces look towards +Z and towards -X.
+        if (box.Size.X >= box.Size.Z * .85f) _faces.Add((true, box.End.Z, box.Position.X, box.End.X));
+        if (box.Size.Z >= box.Size.X * .85f) _faces.Add((false, box.Position.X, box.Position.Z, box.End.Z));
+    }
+
+    /// <summary>The face of the finished wall that runs this way past this place, if one stands close by.</summary>
+    internal float? Face(bool shallow, float along, float across, float reach = 1.3f)
+    {
+        var near = _faces.Where(face => face.Shallow == shallow && along > face.From - .02f && along < face.To + .02f && Math.Abs(face.Across - across) < reach).Select(face => face.Across).ToArray();
+        return near.Length == 0 ? null : near.MinBy(face => Math.Abs(face - across));
+    }
 
     /// <summary>Takes on one wall. It is built once every wall of the floor is known.</summary>
     internal bool Add(string key, Fallout1NativeFrmFrame frame, Texture2D picture, Vector3 anchor, Action<Node3D> place)
@@ -129,6 +146,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var run = line.Wall.Drawing.Runs[line.Index]; var shift = settled[(line.Wall, line.Index)]; Vector3 a = Point(line.Wall.Drawing, run, run.From - .5f, run.Foot) + line.Wall.Anchor, b = Point(line.Wall.Drawing, run, run.To - .5f, run.Foot) + line.Wall.Anchor;
             return (line.Wall, line.Index, line.Shallow, Across: line.Across + shift, From: line.Shallow ? a.X : a.Z, To: line.Shallow ? b.X : b.Z, Run: run);
         }).ToArray();
+        _faces.AddRange(spans.Where(span => !span.Run.Open).Select(span => (span.Shallow, span.Across, Math.Min(span.From, span.To), Math.Max(span.From, span.To))));
         var same = spans.GroupBy(span => (span.Shallow, Cell: (int)Math.Floor(span.Across))).ToDictionary(group => group.Key, group => group.ToArray());
         var turned = spans.GroupBy(span => (span.Shallow, Cell: (int)Math.Floor(span.From / 4))).ToDictionary(group => group.Key, group => group.ToArray());
         var fitted = new Dictionary<(Wall, int), (int Before, int After, int Top)>();

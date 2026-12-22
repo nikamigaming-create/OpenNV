@@ -11,7 +11,7 @@ internal sealed record ClassicSurfaceProfile(string Albedo, string Normal, strin
 internal sealed record ClassicWallShape(int SmoothPasses, float SmoothStrength, int Layers, float BulgeMeters, float HeightNoiseMeters, float NoiseWavelength);
 internal sealed record ClassicPropBinding(string ArtPattern, string Model, int Count = 1, float YawDegrees = 0, string? SourceGame = null,
     float PitchDegrees = 0, float RollDegrees = 0, ClassicPropPalette[]? Palette = null, int[]? Pids = null, bool FitSourceArt = true,
-    string[]? Campaigns = null, bool AnimatedOverlay = false, bool Vegetation = false);
+    string[]? Campaigns = null, bool AnimatedOverlay = false, bool Vegetation = false, float[]? Dye = null);
 internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPattern, string VaultWallPattern, string RockPattern, string StalagmitePattern,
     string RockModel, string StalagmiteModel, float GroundSinkFraction, ClassicSurfaceProfile CaveWall, ClassicSurfaceProfile VaultWall,
     ClassicSurfaceProfile CaveFloor, ClassicWallShape WallShape, ClassicPropBinding[]? Props = null,
@@ -213,7 +213,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             Regex.IsMatch(name, Recipe.RockPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.RockModel : null);
         if (model is null) return null;
         var library = Source(model, binding?.SourceGame);
-        var key = library.Game + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.Vegetation });
+        var key = library.Game + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.Vegetation, binding?.Dye });
         (Node3D Root, Aabb Bounds, bool Live) BuildPrototype()
         {
             var root = new Node3D { RotationDegrees = new(binding?.PitchDegrees ?? 0, 0, binding?.RollDegrees ?? 0) };
@@ -241,7 +241,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 if (first || bounds.Size.Y <= 0 || Math.Max(bounds.Size.X, bounds.Size.Z) <= 0)
                     throw new InvalidDataException("Owned cave prop has no complete 3D bounds: " + model);
                 var live = !ClassicDonorPresentation.CanShareStatic(root);
-                ClassicDonorPresentation.BindEnvironment(root, new Vector3(0.22f, 0.23f, 0.20f), binding?.Vegetation == true);
+                ClassicDonorPresentation.BindEnvironment(root, new Vector3(0.22f, 0.23f, 0.20f), binding?.Vegetation == true, binding?.Dye is [var red, var green, var blue] ? new Vector3(red, green, blue) : null);
                 return (root, bounds, live);
             }
             catch { root.Free(); throw; }
