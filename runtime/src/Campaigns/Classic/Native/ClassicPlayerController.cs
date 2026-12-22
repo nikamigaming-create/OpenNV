@@ -96,6 +96,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         Hud.InventoryRequested += () => OpenInventory();
         player.Inventory.Changed += RefreshItems; player.Inventory.EquipmentChanged += RefreshEquipment; RefreshItems();
         player.Doors.FrameChanged += RefreshDoor;
+        player.Actors.VisibilityChanged += RefreshVisibility;
         foreach (var serial in player.Doors.Serials) RefreshDoor(serial);
         foreach (var failure in player.Doors.Failures) _world.ReportPresentationFailure("Source door event: " + failure);
         world.Caption.Text = $"FALLOUT / {world.MapName} / {player.Choice.Character.Name}\n" +
@@ -246,6 +247,20 @@ internal sealed partial class ClassicPlayerController : Node3D
         try { _world.RefreshItems(Player, _art); }
         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
         { _world.ReportPresentationFailure("World item presentation: " + error.Message); }
+    }
+
+    private void RefreshVisibility(int serial)
+    {
+        RefreshItems();
+        var source = Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
+        if (source.Elevation != Player.Elevation || (source.Flags & 1) != 0) return;
+        try
+        {
+            if (source.Prototype.ObjectType == 1) _world.PresentResidents(Player, _art);
+            else if (!_world.HasSource(serial)) throw new NotSupportedException("a revealed object needs its first model on a live map.");
+        }
+        catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
+        { _world.ReportPresentationFailure($"Object {serial}: {error.Message}"); }
     }
 
     private void RefreshDoor(int serial)
@@ -629,5 +644,5 @@ internal sealed partial class ClassicPlayerController : Node3D
     }
 
     public override void _ExitTree()
-    { if (Player is not null) { Player.Arrived -= Arrived; Player.Inventory.Changed -= RefreshItems; Player.Inventory.EquipmentChanged -= RefreshEquipment; Player.Doors.FrameChanged -= RefreshDoor; Player.Combat.ActionChanged -= CombatActionChanged; } }
+    { if (Player is not null) { Player.Arrived -= Arrived; Player.Inventory.Changed -= RefreshItems; Player.Inventory.EquipmentChanged -= RefreshEquipment; Player.Doors.FrameChanged -= RefreshDoor; Player.Actors.VisibilityChanged -= RefreshVisibility; Player.Combat.ActionChanged -= CombatActionChanged; } }
 }

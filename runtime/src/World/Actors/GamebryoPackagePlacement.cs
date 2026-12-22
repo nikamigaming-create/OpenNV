@@ -82,20 +82,6 @@ internal static class GamebryoPackagePlacement
                 marker.Origin)));
     }
 
-    internal static void Publish(
-        CellActorLoader.PlacedActor actor,
-        SourcePackagePlacement placement,
-        float supportHeightCellUnits = 0.0f)
-    {
-        var adjusted = AdjustSupportHeight(placement.SourceTransform, supportHeightCellUnits);
-        actor.Placement.Transform = adjusted;
-        if (!HorizontalPositionAndFacingPreserved(placement.SourceTransform, adjusted))
-            throw new InvalidOperationException(
-                "Package placement changed source horizontal position or facing.");
-        actor.Placement.SetMeta("opennv_package_target_form_id", placement.TargetFormId);
-        actor.Placement.SetMeta("opennv_package_target_kind", placement.Kind);
-    }
-
     internal static Transform3D AdjustSupportHeight(
         Transform3D source,
         float supportHeightCellUnits)
@@ -137,17 +123,6 @@ internal static class GamebryoPackagePlacement
             !HorizontalPositionAndFacingPreserved(source, adjusted))
             throw new InvalidOperationException(
                 "Actor grounding changed source horizontal position or facing.");
-    }
-
-    internal static PackageRootTransfer TransferRoot(
-        CellActorLoader.PlacedActor actor,
-        Vector3 sourceDisplacementGodotGameUnits)
-    {
-        var transfer = CalculateRootTransfer(
-            actor.Placement.Transform,
-            sourceDisplacementGodotGameUnits);
-        actor.Placement.Transform = transfer.After;
-        return transfer;
     }
 
     internal static PackageRootTransfer CalculateRootTransfer(

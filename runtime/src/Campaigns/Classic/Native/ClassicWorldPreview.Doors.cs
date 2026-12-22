@@ -7,6 +7,8 @@ internal sealed partial class ClassicWorldPreview
 {
     private readonly Dictionary<int, (Node3D Root, Sprite3D Sprite, Node3D Model)> _doors = [];
 
+    internal bool HasSource(int serial) => GetChildren().Any(node => node.HasMeta("source_serial") && node.GetMeta("source_serial").AsInt32() == serial);
+
     internal void RefreshDoor(ClassicPlayerSession player, ClassicArtCache art, int serial)
     {
         var definition = player.Doors.Definition(serial); var placed = definition.Object;

@@ -2,8 +2,8 @@
 
 OpenNV is a clean, first-party C# and Godot/OpenXR reimplementation that reads
 a user-owned Fallout installation directly. Every task starts by reading
-`docs/current-work.md`, `docs/architecture.md`, and `docs/status.md`.
-The current user-directed implementation plan is `docs/implementation-plan.md`.
+`docs/plan.md` and `docs/architecture.md`.
+`docs/plan.md` is the only plan and status page.
 
 ## Product objective
 
@@ -45,7 +45,7 @@ The current user-directed implementation plan is `docs/implementation-plan.md`.
 - Select the next telemetry-proven divergence, trace it to source records and
   runtime ownership, implement the general capability, and add synthetic plus
   owned-data proof.
-- Update `docs/current-work.md` whenever the verified state or next owner
+- Update `docs/plan.md` whenever the verified state or next owner
   changes. Do not leave task history or obsolete priorities in this file.
 - Never claim campaign, cell, actor, rendering, or parity completion from record
   counts, identity, transport, or a visually plausible frame.
@@ -80,3 +80,26 @@ git diff --check
 The gate covers Release and Debug C# builds, formatting and analyzers, contract
 probes, launcher tests, and native Godot project loading. Matched retail/OpenNV
 evidence is additionally required before any parity claim.
+
+## User storage direction - 15 November 2026
+
+This direction supersedes earlier requirements to archive historical local
+screenshots, recordings, logs, test runs, or KEEP-marked proof. The user wants
+greenfield development with source and a way to produce new builds/evidence.
+
+- Preserve canonical source, Git history and uncommitted work, build/dependency
+  and import recipes, unique authored assets, required owned inputs, personal
+  settings/saves, and the project's current runnable build slots.
+- Historical logs, screenshots, recordings, test-run snapshots, superseded
+  generated exports and compiler intermediates are disposable. Do not create
+  dated build copies or automatically pin/archive every test run.
+- Bound each capture before starting. Inspect the necessary result, then delete
+  generated scratch/media/logs in cleanup/finally paths, including failed runs.
+  Keep raw test scratch below 1 GB and return it near zero after the task.
+- Use fixed current output directories. Replace superseded output rather than
+  accumulating versions. Retain extra evidence only when the user requests it.
+- A retired capture/log is unavailable evidence. Reproduce it before making a
+  new acceptance claim; stale document links are not proof that it still exists.
+- Do not classify personal app/chat history, unique authored media, or saves as
+  disposable project logs. Preserve unique source before retiring old checkouts
+  and use the owning worktree tool when applicable.

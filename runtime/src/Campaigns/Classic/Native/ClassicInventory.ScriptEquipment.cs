@@ -13,16 +13,23 @@ internal sealed partial class ClassicInventory
     /// retain their MAP flags. Neither camera selection nor active hand
     /// changes which physical slots are visible to an INT procedure.
     /// </summary>
+    // Use a separate domain for stack references. A stack may have
+    // crossed maps or split since the source serial was assigned.
+    private static int StackHandle(string id) => 0x40000000 |
+        (BinaryPrimitives.ReadInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(id))) & 0x3fffffff);
+
+    // Weapons, armor and drugs change how a character fights. Anything else in
+    // its pockets does not.
+    internal bool CarriesCombatGear(int serial) => At(ClassicItemLocation.Container(player.MapPath, serial))
+        .Any(row => row.Definition.Subtype is 0 or 2 or 3);
+
     private sealed class EquipmentView(ClassicInventory inventory, ClassicPlayerSession session) : IClassicIntEquipment
     {
         private readonly Dictionary<int, ClassicInventoryEntry> _known = [];
 
         private int Handle(ClassicInventoryEntry item)
         {
-            // Use a separate domain for stack references. A stack may have
-            // crossed maps or split since the source serial was assigned.
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(item.Id));
-            int handle = 0x40000000 | (BinaryPrimitives.ReadInt32LittleEndian(hash) & 0x3fffffff);
+            var handle = StackHandle(item.Id);
             if (handle >= int.MaxValue - 1 || _known.TryGetValue(handle, out var other) && other.Id != item.Id)
                 throw new InvalidDataException("INT inventory stack identities collide.");
             _known[handle] = item;
@@ -49,7 +56,25 @@ internal sealed partial class ClassicInventory
             return item is null ? 0 : Handle(item);
         }
 
+        public IReadOnlyList<ClassicIntInventoryEntry> Carried(int owner, int pid)
+        {
+            var location = owner == int.MaxValue ? ClassicItemLocation.Player : ClassicItemLocation.Container(session.MapPath, owner - 1);
+            return inventory.At(location).Where(row => row.Object.Pid == pid)
+                .Select(row => new ClassicIntInventoryEntry(owner, Handle(row), row.Object.Quantity)).ToArray();
+        }
+
         public int ItemSubtype(int pid) => inventory.Definition(pid).Subtype;
+
+        internal ClassicInventoryEntry Entry(int handle) => Find(handle) is null
+            ? throw new InvalidDataException("An item left the ledger during its own event.") : _known[handle];
+
+        public ClassicIntHeldItem? Held(int handle)
+        {
+            if (Find(handle) is null) return null;
+            var item = _known[handle];
+            return item.Location.Kind == "player" ? new(int.MaxValue, item.Object.Quantity) :
+                item.Location.Kind == "container" && item.Location.Map == session.MapPath ? new(checked(item.Location.Host!.Value + 1), item.Object.Quantity) : null;
+        }
 
         public ClassicIntWorldObject? Find(int handle)
         {
@@ -58,7 +83,7 @@ internal sealed partial class ClassicInventory
             {
                 // Rebind a retained script reference after a turn/save.
                 foreach (var item in inventory.Carried) Handle(item);
-                foreach (var actor in session.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1))
+                foreach (var actor in session.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType is 0 or 1))
                     foreach (var item in inventory.At(ClassicItemLocation.Container(session.MapPath, actor.Serial))) Handle(item);
             }
             return !_known.TryGetValue(handle, out var stack) ? null :

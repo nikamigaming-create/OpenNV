@@ -65,13 +65,16 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
         private readonly ClassicItemDefinitions _definitions = new(catalog);
         public int Create(ClassicIntObjectCreationRequest request)
         {
-            if (request.ProgramIdentity != program.Identity || !program.Procedures.TryGetValue(request.Procedure, out var procedure) ||
-                !procedure.Instructions.Any(row => row.Offset == request.InstructionOffset && row.Opcode == 0x80b7))
+            // The request names the dispatched event. The instruction itself may
+            // belong to any procedure that event called.
+            if (request.ProgramIdentity != program.Identity || !program.Procedures.ContainsKey(request.Procedure) ||
+                !program.Instructions.TryGetValue(request.InstructionOffset, out var source) || source.Opcode != 0x80b7)
                 throw new InvalidDataException("An actor creation is missing its source instruction.");
             var handle = checked(_firstHandle + _requests.Count);
             if (handle >= int.MaxValue - 1) throw new InvalidDataException("No free resident handles.");
             var type = (uint)request.Source.Pid >> 24;
             if (type == 0) _itemHandles.Add(handle, _items.Create(request));
+            else if (type == 2) RequirePlainScenery(request.Source.Pid);
             else if (type != 1) throw new NotSupportedException($"Source creation for type {type} requires a world owner.");
             _requests.Add(handle, request);
             return handle;
@@ -80,9 +83,26 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
         public ClassicIntItemInstance? DescribeItem(int handle) =>
             _itemHandles.TryGetValue(handle, out var item) ? _items.DescribeItem(item) : null;
 
+        // Doors, stairs, elevators and ladders carry linked destinations or
+        // locks that a creation request does not supply.
+        private byte[] RequirePlainScenery(int pid)
+        {
+            var prototype = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, pid);
+            var pro = catalog.Read(prototype.LogicalPath ?? throw new InvalidDataException("Created scenery has no prototype."), out _);
+            if (prototype is not { ObjectType: 2, Subtype: 5, Fid: not null } || pro.Length < 36)
+                throw new NotSupportedException("Created scenery needs its linked door, stair or lift contract.");
+            return pro;
+        }
+
+        private void RequireBody(int handle)
+        {
+            if (!_requests.TryGetValue(handle, out var request) || (uint)request.Source.Pid >> 24 is not (1 or 2))
+                throw new NotSupportedException("Effect targets an existing object rather than one this event created.");
+        }
+
         private void RequireActor(int actor)
         {
-            if (!_requests.ContainsKey(actor) || _itemHandles.ContainsKey(actor))
+            if (!_requests.TryGetValue(actor, out var request) || (uint)request.Source.Pid >> 24 != 1)
                 throw new NotSupportedException("Effect targets an existing actor rather than this event's new resident.");
         }
 
@@ -97,14 +117,14 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
 
         public void Face(int actor, int rotation)
         {
-            RequireActor(actor);
+            RequireBody(actor);
             if (rotation is < 0 or > 5) throw new InvalidDataException("Invalid source facing.");
             _facing[actor] = rotation;
         }
 
         public int Place(int actor, int tile, int elevation, IReadOnlyDictionary<int, ClassicIntWorldObject> objects)
         {
-            RequireActor(actor);
+            RequireBody(actor);
             if (!level.Map.Elevations.ContainsKey(elevation) || tile is < 0 or >= ClassicHexGrid.Count)
                 throw new InvalidDataException("Source placement is outside the active map.");
             var navigation = new ClassicMapNavigation(level.Map, level.Objects, elevation,
@@ -113,6 +133,24 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
                 item.Elevation == elevation && item.Pid >> 24 == 1 && item.Visible))
                 throw new NotSupportedException("Occupied creation target requires the source's alternate-hex search.");
             return tile;
+        }
+
+        // Bodies and the items they are born with are published together. When
+        // an event creates items alone, their owners already exist and the item
+        // ledger takes them.
+        internal ClassicIntWorldObjectState? ReleaseItems(ClassicIntWorldObjectState world, ClassicInventory.ScriptItems ledger)
+        {
+            if (_requests.Count == 0 || _requests.Count != _itemHandles.Count) return null;
+            var handles = _requests.ToDictionary(row => row.Key, row => ledger.Create(row.Value));
+            int Handle(int handle) => handles.GetValueOrDefault(handle, handle);
+            _requests.Clear(); _itemHandles.Clear();
+            return world with
+            {
+                Objects = world.Objects.ToDictionary(row => Handle(row.Key), row => row.Value with { Handle = Handle(row.Key) }),
+                ItemInstances = world.ItemInstances.ToDictionary(row => Handle(row.Key), row => row.Value),
+                Inventory = world.Inventory.Select(row => row with { OwnerHandle = Handle(row.OwnerHandle), ObjectHandle = Handle(row.ObjectHandle) }).ToArray(),
+                CreatedObjects = world.CreatedObjects.ToDictionary(row => Handle(row.Key), row => row.Value with { ObjectHandle = Handle(row.Key) }),
+            };
         }
 
         internal Action Prepare(ClassicPlayerSession player, ClassicIntWorldObjectState world)
@@ -162,6 +200,22 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
             {
                 var request = birth.Request;
                 var creation = request.Source;
+                if ((uint)creation.Pid >> 24 == 2)
+                {
+                    var plain = RequirePlainScenery(creation.Pid);
+                    int Field(int offset) => BinaryPrimitives.ReadInt32BigEndian(plain.AsSpan(offset));
+                    var owner = creation.ScriptId == -1 ? Field(28) : checked(creation.ScriptId - 1);
+                    if (owner >= 0) throw new NotSupportedException("Created scenery requires its own script lifecycle.");
+                    if (birth.Rotation is < 0 or >= 6 || birth.Tile is < 0 or >= ClassicHexGrid.Count || !level.Map.Elevations.ContainsKey(birth.Elevation) ||
+                        birth.Instance is not null || inventory.Any(row => row.OwnerHandle == birth.Handle))
+                        throw new InvalidDataException("Invalid created scenery pose or contents.");
+                    fingerprints.Add(ClassicPremadeReader.Hash(plain));
+                    var shape = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, creation.Pid);
+                    additions.Add(new(new Fallout1NativeMapObject(birth.Handle - 1, request.InstructionOffset, "source-INT-created", checked(++objectId),
+                        birth.Tile, 0, 0, 0, birth.Rotation, shape.Fid!.Value, unchecked((uint)Field(20)), birth.Elevation, creation.Pid, uint.MaxValue, 0, 0,
+                        [], 0, shape, [], 1, Field(12), Field(16)), -1));
+                    continue;
+                }
                 var prototype = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, creation.Pid);
                 if (prototype is not { ObjectType: 1, LogicalPath: { } path, Fid: { } fid } || birth.Rotation is < 0 or >= 6 ||
                     birth.Tile is < 0 or >= ClassicHexGrid.Count || !level.Map.Elevations.ContainsKey(birth.Elevation) || birth.Instance is not null)
@@ -213,7 +267,7 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
                     [0, 0, 0, Stat(8), 0, Word(36), Word(40), -1, Stat(7), 0, 0], 0, prototype, items, 1, Word(12), Word(16));
                 additions.Add(new(actor, script));
             }
-            if (additions.Count == 0) throw new NotSupportedException("Map creation has no bound actor.");
+            if (additions.Count == 0) throw new NotSupportedException("Map creation has no bound object.");
             identity = ClassicPremadeReader.Hash(JsonSerializer.SerializeToUtf8Bytes(new { births, inventory, fingerprints, additions }));
             return level with
             {

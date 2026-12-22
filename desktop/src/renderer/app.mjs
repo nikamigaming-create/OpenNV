@@ -321,9 +321,9 @@ jamProfileButton.addEventListener("click", async () => {
 
 document.querySelector("#open-mod-docs").addEventListener("click", async () => {
   try {
-    await api.openExternal("https://github.com/nikamigaming-create/OpenNV/blob/main/docs/mods.md");
+    await api.openExternal("https://github.com/nikamigaming-create/OpenNV/blob/main/docs/plan.md");
   } catch {
-    showToast("The support policy is available in docs/mods.md in the OpenNV release.", "info");
+    showToast("The support policy is available in docs/plan.md in the OpenNV release.", "info");
   }
 });
 

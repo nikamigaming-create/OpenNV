@@ -21,11 +21,12 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
         bool Entered, int? FailedAction, string? Failure);
     private Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private static string Key(string map, int serial) => map + ":" + serial;
-    private static bool HasOwner(Fallout1NativeMapObject row) => row.Prototype.ObjectType is 0 or 2 &&
+    private static bool HasOwner(Fallout1NativeMapObject row) => row.Prototype.ObjectType is 0 or 2 or 3 &&
         !ClassicDoorWorld.IsDoor(row) && row.ScriptId != uint.MaxValue;
     private IEnumerable<Entry> Current => _entries.Values.Where(row => row.Level.Path == player.MapPath);
     internal IReadOnlyList<string> Failures => Current.Where(row => row.Failure is not null).Select(row => row.Failure!).ToArray();
     internal bool Contains(int serial) => _entries.ContainsKey(Key(player.MapPath, serial));
+    internal bool Running(int serial) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) && entry.Pose.Repeating;
     internal int Frame(int serial) => _entries[Key(player.MapPath, serial)].Pose.Frame;
 
     private Definition Read(ClassicMapLevel level, Fallout1NativeMapObject row)
@@ -121,6 +122,15 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
         if (!Dispatch(entry, 23)) throw new NotSupportedException(_entries[Key(player.MapPath, serial)].Failure);
     }
 
+    internal bool DispatchTimer(ClassicIntTimerDelivery timer)
+    {
+        var entry = _entries[Key(player.MapPath, timer.Event.TargetHandle - 1)];
+        if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
+        if (entry.Definition is null || !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, 22)) return false;
+        if (!Dispatch(entry, 22, timer: timer)) throw new NotSupportedException(_entries[Key(player.MapPath, entry.Source.Serial)].Failure);
+        return true;
+    }
+
     internal bool Interactive(int serial, bool examine = false)
         => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) &&
             entry.Source.Prototype.ObjectType == 2 && entry.Source.Elevation == player.Elevation && (entry.Source.Flags & 1) == 0 &&
@@ -145,9 +155,9 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
 
     internal void AcceptEventCommands(IReadOnlyList<ClassicIntAnimationCommand> commands) => AcceptCommands(commands);
 
-    private bool Dispatch(Entry entry, int action, bool initializeModule = false, Action<bool>? onOverride = null)
+    private bool Dispatch(Entry entry, int action, bool initializeModule = false, Action<bool>? onOverride = null, ClassicIntTimerDelivery? timer = null)
     {
-        if (entry.Failure is not null || entry.Definition is null) return false;
+        if (entry.Failure is not null || entry.Definition is null || player.Actors.Destroyed(entry.Level.Path, entry.Source.Serial)) return false;
         var key = Key(entry.Level.Path, entry.Source.Serial);
         // Explicit examine and use dispatch the native fallback procedure
         // when a named entry is absent, just like source door callbacks.
@@ -156,7 +166,7 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
         {
             var state = entry.State ?? player.Doors.InitialSceneryState(entry.Level, entry.Source);
             var result = player.Doors.SceneryEvent(entry.Level, entry.Source, entry.Definition.Program, state, action,
-                initializeModule, player.CombatActive?.Invoke(), AcceptCommands);
+                initializeModule, player.CombatActive?.Invoke(), AcceptCommands, timer);
             var current = _entries[key];
             _entries[key] = current with
             {
@@ -272,9 +282,9 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 saved.ScriptState?.ValueStack.Count > 0 || saved.ScriptState?.RandomState is not null ||
                 saved.ConsumedEvents.Length > 0 && (saved.ScriptState is null || saved.ConsumedEvents[0].Action != 1) ||
                 saved.FailedAction is not null && saved.Failure is null || saved.Entered && saved.ConsumedEvents.Length == 0 ||
-                saved.FailedAction is not (null or 1 or 15 or 16 or 23) ||
+                saved.FailedAction is not (null or 1 or 15 or 16 or 22 or 23) ||
                 entry.Definition is null && (entry.Failure != saved.Failure || saved.ScriptState is not null || saved.ConsumedEvents.Length != 0) ||
-                saved.ConsumedEvents.Any(row => row.Action is not (1 or 3 or 6 or 15 or 16 or 23) || row.Commands is null ||
+                saved.ConsumedEvents.Any(row => row.Action is not (1 or 3 or 6 or 15 or 16 or 22 or 23) || row.Commands is null ||
                     row.Action is 3 or 6 && (source.Prototype.ObjectType != 2 || entry.Definition is null ||
                         !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, 6) &&
                         !ClassicIntEvents.HasHandler(entry.Definition.Program, player.Choice.Campaign, row.Action)) ||
@@ -301,6 +311,14 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 { Failure = entry.Failure ?? "Saved item has no source script event history." });
             }
         }
+        // Saves from before scripted walls had an owner keep that gap visible.
+        foreach (var wall in player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 3 && HasOwner(row)))
+            if (!restored.ContainsKey(Key(player.MapPath, wall.Serial)))
+            {
+                var entry = Discover(player.Level, wall);
+                restored.Add(Key(player.MapPath, wall.Serial), entry with
+                { Failure = entry.Failure ?? "Saved wall has no source script event history." });
+            }
         var expected = player.Level.Objects.TopLevelObjects.Where(HasOwner).Select(row => Key(player.MapPath, row.Serial)).ToHashSet();
         if (!expected.SetEquals(restored.Where(row => row.Value.Level.Path == player.MapPath).Select(row => row.Key)))
             throw new InvalidDataException("Saved active-map scenery coverage is incomplete.");

@@ -289,7 +289,7 @@ internal static class ClassicInteractionProbe
             .Where(route => route.Length > 0).MinBy(route => route.Length);
         if (path is null || !loaded.RequestMove(path[^1])) throw new InvalidDataException("No route through the opened control.");
         while (loaded.Moving) loaded.Advance(.1);
-        var exit = loaded.ExitAtPlayer() ?? throw new InvalidDataException("Source exit never reached.");
+        var exit = loaded.ExitAtPlayer(out _) ?? throw new InvalidDataException("Source exit never reached.");
         var previousMap = loaded.MapPath;
         var previousExports = loaded.Doors.Save().Externals;
         loaded.ChangeLevel(exit.MapPath, exit.Elevation, exit.Tile, exit.Rotation);

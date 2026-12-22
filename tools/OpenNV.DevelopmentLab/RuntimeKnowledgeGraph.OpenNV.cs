@@ -69,7 +69,7 @@ internal static partial class RuntimeKnowledgeGraph
                 graph.Edge(file, "contains-unsupported-guard", gap, "syntax"); ++guards;
             }
         }
-        var plan = "docs/implementation-plan.md";
+        var plan = "docs/plan.md";
         if (files.Contains(plan, StringComparer.Ordinal))
         {
             var planFile = graph.Node("opennv-file:" + plan, "acceptance-plan", plan,
@@ -79,7 +79,7 @@ internal static partial class RuntimeKnowledgeGraph
             for (var index = 0; index < rows.Length; ++index)
             {
                 var line = rows[index].Trim();
-                if (line.StartsWith("### M", StringComparison.Ordinal) && line.Length > 5 && char.IsAsciiDigit(line[5]))
+                if (line.StartsWith("### ", StringComparison.Ordinal) && line.Length > 4 && char.IsAsciiDigit(line[4]))
                 {
                     var obligation = graph.Node("obligation:milestone:" + index, "acceptance-obligation", line[4..].Trim(),
                         new

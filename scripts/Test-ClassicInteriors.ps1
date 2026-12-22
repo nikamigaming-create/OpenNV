@@ -13,7 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime'
 $previous = $env:OPENNV_RUNTIME_ROOT, $env:OPENNV_TEST_FO3_ROOT
-$scratch = [IO.Directory]::CreateTempSubdirectory('opennv-interior-')
+$scratch = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ('opennv-interior-' + [guid]::NewGuid().ToString('N'))))
 try {
     $env:OPENNV_RUNTIME_ROOT = $runtime
     $env:OPENNV_TEST_FO3_ROOT = (Resolve-Path -LiteralPath $Fallout3Root).Path
@@ -23,14 +23,17 @@ try {
         @{ Id = 'fallout-1'; Root = $FalloutRoot; Path = 'maps/vault13.map'; Levels = 3; Family = 'Vault' }
         @{ Id = 'fallout-2'; Root = $Fallout2Root; Path = 'maps/arcaves.map'; Levels = 3; Family = 'Temple' }
     )
-    $display = if ($Graphics) { '--windowed', '--resolution', '960x540' } else { '--headless' }
+    $display = @(if ($Graphics) { '--windowed', '--resolution', '960x540' } else { '--headless' })
     foreach ($map in $maps) {
         $install = (Resolve-Path -LiteralPath $map.Root).Path
         $log = Join-Path $scratch.FullName 'godot.log'
-        $output = & $Godot @display --xr-mode off --path $runtime --log-file $log `
-            res://tools/ClassicSceneryFitAudit/ClassicSceneryFitAudit.tscn -- `
-            --rooms $map.Id $install $donor $map.Path 2>&1
+        $ErrorActionPreference = 'Continue' # Windows PowerShell turns native stderr into errors
+        $output = & $Godot @display --xr-mode off --path $runtime --log-file $log @(
+            'res://tools/ClassicSceneryFitAudit/ClassicSceneryFitAudit.tscn', '--', # a bare -- is dropped by Windows PowerShell
+            '--rooms', $map.Id, $install, $donor, $map.Path
+        ) 2>&1
         $status = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
         $output | Select-String 'OPENNV_ROCK_CONTACT|OPENNV_ROOM_|ERROR|Exception|OPENNV_\w*UNRESOLVED|unresolved=[1-9]|DIVERGENCE'
         $path = [regex]::Escape($map.Path)
         $levels = $map.Levels
@@ -63,7 +66,7 @@ try {
     }
 } finally {
     $env:OPENNV_RUNTIME_ROOT, $env:OPENNV_TEST_FO3_ROOT = $previous
-    if ($scratch.Parent.FullName -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
+    if ($scratch.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\', '/') -and
         $scratch.Name.StartsWith('opennv-interior-')) {
         Remove-Item -LiteralPath $scratch.FullName -Recurse -Force
     }

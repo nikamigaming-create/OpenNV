@@ -5,7 +5,7 @@
       "classification": "clean-room-observation",
       "status": "verified",
       "source": "Fallout: New Vegas world-unit contract",
-      "evidence": "docs/evidence/fnv-esm-cell-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "gameUnitsToMeters": 0.0142875
   },
@@ -14,7 +14,7 @@
       "classification": "open-nv-policy",
       "status": "hardware-gated",
       "source": "OpenNV shared flat/OpenXR simulation policy",
-      "evidence": "docs/evidence/openxr-runtime-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "physicsTicksPerSecond": 90,
     "gravityMetersPerSecondSquared": 9.8
@@ -24,7 +24,7 @@
       "classification": "provisional-adapter",
       "status": "parity-failing",
       "source": "Neutral Godot adapter pending the complete retail D3D9 lighting/HDR contract",
-      "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "backgroundColorRgba": [0.015, 0.018, 0.022, 1.0],
     "toneMapper": "linear",
@@ -50,7 +50,7 @@
       "classification": "open-nv-policy",
       "status": "playtest-required",
       "source": "OpenNV player adapter; never used as retail scene or actor data",
-      "evidence": "docs/architecture.md#first-class-flatvr-boundary"
+      "evidence": "docs/architecture.md"
     },
     "spawnCenterHeightMeters": 0.9,
     "capsuleRadiusMeters": 0.32,
@@ -72,7 +72,7 @@
         "classification": "open-nv-policy",
         "status": "blocking-flat-input-gate",
         "source": "OpenNV keyboard and mouse action-map contract",
-        "evidence": "docs/architecture.md#first-class-flatvr-boundary"
+        "evidence": "docs/architecture.md"
       },
       "moveLeft": { "action": "flat_move_left", "physicalKey": "A" },
       "moveRight": { "action": "flat_move_right", "physicalKey": "D" },
@@ -104,7 +104,7 @@
       "classification": "open-nv-policy",
       "status": "hardware-gated",
       "source": "OpenNV OpenXR comfort and controller adapter",
-      "evidence": "docs/evidence/openxr-runtime-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "worldScale": 1.0,
     "originYOffsetMeters": -0.9,
@@ -123,7 +123,7 @@
         "classification": "diagnostic-only",
         "status": "blocking-simulator-gate",
         "source": "OpenNV OpenXR simulator acceptance thresholds",
-        "evidence": "docs/evidence/openxr-runtime-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "timeoutFrames": 1800,
       "minimumTrackedFrames": 30,
@@ -159,7 +159,7 @@
         "classification": "open-nv-policy",
         "status": "hardware-gated",
         "source": "OpenNV OpenXR action and interaction-profile contract",
-        "evidence": "docs/evidence/openxr-runtime-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "actionMapResourcePath": "res://openxr_action_map.tres",
       "expectedActionSetCount": 1,
@@ -174,7 +174,7 @@
         "classification": "diagnostic-only",
         "status": "blocking-layout-test",
         "source": "Retail-derived 10mm loadout used only by the asset-free XR hierarchy proof",
-        "evidence": "docs/evidence/openxr-runtime-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "sessionId": "xr-rig-proof",
       "weaponFormId": "0000434f",
@@ -193,7 +193,7 @@
         "classification": "diagnostic-only",
         "status": "must-be-replaced-by-retail-effect",
         "source": "Temporary visibility diagnostic; not a retail effect",
-        "evidence": "docs/architecture.md#current-truth-and-deliberate-gaps"
+        "evidence": "docs/architecture.md"
       },
       "sphereRadiusGameUnits": 1.1,
       "sphereHeightGameUnits": 2.2,
@@ -210,7 +210,7 @@
       "classification": "open-nv-policy",
       "status": "source-dynamic-body-required",
       "source": "Shared flat/OpenXR hold adapter over owned pickup reference transforms and NIF dynamic collision",
-      "evidence": "docs/architecture.md#first-class-flatvr-boundary"
+      "evidence": "docs/architecture.md"
     },
     "holdDistanceMeters": 1.25,
     "collisionLayer": 1,
@@ -223,7 +223,7 @@
       "classification": "open-nv-policy",
       "status": "playtest-required",
       "source": "Shared desktop/OpenXR practice-table adapter over retail Saloon references and NIF physics",
-      "evidence": "docs/evidence/fnv-saloon-pool-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "flatStrikeSpeedsMetersPerSecond": [0.65, 1.25, 2.1],
     "desktopCueMountPositionMeters": [0.28, -0.24, -0.18],
@@ -251,7 +251,7 @@
       "classification": "open-nv-policy",
       "status": "explicit-non-parity-interaction-policy",
       "source": "Versioned OpenNV door-interaction policy; never represented as authored NIF controller data",
-      "evidence": "docs/evidence/fnv-goodsprings-linked-world-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "openAngleDegrees": 90.0
   },
@@ -260,7 +260,7 @@
       "classification": "OpenNV host policy",
       "status": "implemented",
       "source": ".NET atomic file replacement semantics",
-      "evidence": "runtime/src/Gameplay/State/GameplaySession.cs"
+      "evidence": "docs/architecture.md"
     },
     "atomicReplaceAttempts": 4,
     "atomicReplaceRetryMilliseconds": 10
@@ -270,7 +270,7 @@
       "classification": "open-nv-policy",
       "status": "experimental",
       "source": "OpenNV accessibility presentation",
-      "evidence": "docs/evidence/openxr-runtime-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "desktopPanelPositionPixels": [18.0, 18.0],
     "desktopPanelSizePixels": [520.0, 132.0],
@@ -317,7 +317,7 @@
       "classification": "diagnostic-only",
       "status": "parity-gate-policy",
       "source": "OpenNV native capture acceptance policy",
-      "evidence": "docs/evidence/fnv-esm-cell-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "renderedFramesBeforeCapture": 3,
     "actorRenderedFramesBeforeCapture": 5,
@@ -346,7 +346,7 @@
         "classification": "open-nv-policy",
         "status": "matched-retail-presentation-reference",
         "source": "Every gallery shot consumes the configured semantic retail camera observation instead of subject-specific framing values",
-        "evidence": "docs/whole-game-actor-creature-parity.md"
+        "evidence": "docs/architecture.md"
       },
       "retailPresentationSelection": {
         "schema": "opennv-gallery-presentation-selection/v1",
@@ -399,7 +399,7 @@
           "classification": "open-nv-policy",
           "status": "deterministic-gallery-delivery",
           "source": "Engine-owned fixed-step source movies joined without content-specific edits",
-          "evidence": "docs/whole-game-actor-creature-parity.md"
+          "evidence": "docs/architecture.md"
         },
         "sourceContainerExtension": ".avi",
         "deliveryContainerExtension": ".mp4",
@@ -436,7 +436,7 @@
       "classification": "diagnostic-only",
       "status": "blocking-test-policy",
       "source": "OpenNV deterministic geometry and portal gates",
-      "evidence": "docs/evidence/fnv-goodsprings-linked-world-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "portalAlignmentToleranceMeters": 0.0001,
     "portalNormalAgreementMinimum": 0.999,
@@ -455,7 +455,7 @@
         "classification": "diagnostic-only",
         "status": "blocking-test-policy",
         "source": "Authored Goodsprings sandbox route identities and expected persisted state",
-        "evidence": "docs/evidence/fnv-esm-cell-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "weaponPickupFormId": "0008f216",
       "aidPickupEditorId": "Beer",
@@ -473,7 +473,7 @@
       "classification": "diagnostic-only",
       "status": "observational-no-thresholds",
       "source": "OpenNV passive Godot runtime monitor cadence",
-      "evidence": "docs/architecture.md#performance-observation"
+      "evidence": "docs/architecture.md"
     },
     "sampleIntervalSeconds": 1.0
   },
@@ -482,7 +482,7 @@
       "classification": "diagnostic-only",
       "status": "not-a-parity-renderer",
       "source": "Standalone mesh transport preview",
-      "evidence": "docs/clean-room.md#first-direct-slice"
+      "evidence": "docs/architecture.md"
     },
     "backgroundColorRgba": [0.03, 0.035, 0.04, 1.0],
     "ambientColorRgba": [0.35, 0.38, 0.42, 1.0],
@@ -502,7 +502,7 @@
       "classification": "clean-room-retail-contract",
       "status": "camera-directional-vector-and-shadow-scope-resolved-material-hdr-parity-blocking",
       "source": "Validated FalloutNV 1.4.0.525 NiCamera projection, matched-frame identity-basis SLS constants, and the capture profile's disabled static/architecture and actor-self-shadow passes",
-      "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "projectionAspectTolerance": 0.001,
     "cameraBasisTolerance": 0.001,
@@ -517,7 +517,7 @@
       "classification": "provisional-adapter",
       "status": "parity-failing",
       "source": "Bounded NVDefaultClimate clear-day approximation pending authored climate/weather/time evaluation",
-      "evidence": "docs/evidence/fnv-goodsprings-linked-world-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "mode": "exterior-bounded-clear-day",
     "ambientColor": [0.46, 0.43, 0.39],
@@ -534,7 +534,7 @@
       "classification": "clean-room-retail-contract",
       "status": "weather-color-atmosphere-shader-and-cinematic-stage-resolved-cloud-uv-and-light-vector-parity-blocking",
       "source": "FalloutNV 1.4.0.525 SKY.vso/SKY.pso/SKYCLOUDS.vso/SKYTEX.pso observations plus owned WTHR/IMGS/IMAD/NIF records",
-      "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "cloudSpeedDivisor": 2550.0,
     "skyRgbMultiplierImageSpaceTraitIndex": 8,
@@ -545,7 +545,7 @@
         "classification": "clean-room-retail-contract",
         "status": "cinematic-stage-resolved-hdr-adaptation-bright-pass-and-bloom-parity-blocking",
         "source": "FalloutNV 1.4.0.525 ISHDRBLENDINSHADERCIN.pso constants and bytecode instruction observations joined to owned IMGS/IMAD records",
-        "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "schema": "opennv-retail-image-space-composition/v2",
       "modifierChannels": [
@@ -654,7 +654,7 @@
       "classification": "diagnostic-only",
       "status": "blocking-parity-policy",
       "source": "Matched-state retail-versus-OpenNV actor differential thresholds and report presentation",
-      "evidence": "docs/evidence/fnv-retail-actor-state-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "poseTranslationToleranceMeters": 0.00005,
     "poseRotationToleranceRadians": 0.001,
@@ -689,7 +689,7 @@
       "classification": "open-nv-policy",
       "status": "verified",
       "source": "Independent launcher boot-window and notification presentation policy",
-      "evidence": "docs/desktop-launcher.md"
+      "evidence": "docs/architecture.md"
     },
     "mainWindowWidthPixels": 680,
     "mainWindowHeightPixels": 480,
@@ -702,7 +702,7 @@
       "classification": "open-nv-policy",
       "status": "single-recipe-registry",
       "source": "One versioned registry for first-party compiler, corpus, and capture recipe entry points",
-      "evidence": "docs/data-and-configuration-accountability.md"
+      "evidence": "docs/architecture.md"
     },
     "recipeFiles": {
       "audioArchives": "fnv-base-audio-archives-v1.json",
@@ -724,7 +724,7 @@
       "classification": "provisional-adapter",
       "status": "parity-failing",
       "source": "Single deterministic OpenNV conversion policy for output identity, sampling, materials, and bounded LAND baking",
-      "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "assetIdHexCharacters": 20,
     "stableIdHexCharacters": 24,
@@ -742,7 +742,7 @@
         "classification": "owned-data-presentation-contract",
         "status": "explicit-billboard-adapter",
         "source": "Owned FNV SPT dimensions with the owned runtime billboard atlas selected by versioned policy",
-        "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "billboardTexture": "textures\\trees\\billboards\\wastelandshrub01.dds",
       "billboardAlphaCutoff": 0.38
@@ -752,7 +752,7 @@
         "classification": "clean-room-retail-contract",
         "status": "private-source-frame-reconstruction",
         "source": "FalloutNV 1.4.0.525 GRASS23x002/GRASS23x000 draw telemetry joined to owned NIF and DDS assets",
-        "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "schema": "opennv-retail-grass-compiler-contract/v1",
       "materialSchema": "opennv-retail-grass-material/v1",
@@ -932,7 +932,7 @@
       "classification": "clean-room-retail-contract",
       "status": "facegen-four-sampler-implemented-opaque-gate-passed-parity-pending",
       "source": "Owned RACE head texture substitution plus retail D3D9 FaceGenMap0/FaceGenMap1 shader and bound-texture observations",
-      "evidence": "docs/evidence/fnv-retail-material-shader-contract.md"
+      "evidence": "docs/architecture.md"
     },
     "faceGenMaterial": {
       "schema": "opennv-retail-facegen-material/v2",
@@ -959,7 +959,7 @@
         "classification": "clean-room-retail-contract",
         "status": "owned-lip-tri-contract-implemented-parity-pending",
         "source": "Owned Fallout: New Vegas LIP/TRI corpus plus behavior-only retail observation",
-        "evidence": "docs/evidence/fnv-retail-facegen-animation-contract.md"
+        "evidence": "docs/architecture.md"
       },
       "lip": {
         "byteOrder": "little",
@@ -1103,7 +1103,7 @@
         "classification": "clean-room-engine-contract",
         "status": "explicit-fail-closed-node-contract",
         "source": "Owned skeleton node identities and NIF Prn/root attachment behavior",
-        "evidence": "docs/whole-game-actor-creature-parity.md"
+        "evidence": "docs/architecture.md"
       },
       "bipedHeadNode": "Bip01 Head",
       "profiles": {

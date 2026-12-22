@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicActorScriptSave(string Map, string MapSha256, int Serial, string Program,
     string ProgramSha256, ClassicIntProcedureState State, int[] Events, string? Failure, bool Retired = false);
-internal sealed record ClassicActorPlacement(string Map, string MapSha256, int Serial, int Pid, bool Visible, int Tile, int Elevation);
+internal sealed record ClassicActorPlacement(string Map, string MapSha256, int Serial, int Pid, bool Visible, int Tile, int Elevation, bool Destroyed = false, bool? Locked = null);
 internal sealed record ClassicActorScriptsSave(ClassicActorScriptSave[] Entries,
     IReadOnlyDictionary<string, ClassicIntTraitAssignment[]> Traits, ClassicActorWalk[]? Walks = null,
     ClassicResidentBatch[]? Created = null, ClassicActorPlacement[]? Placement = null);
@@ -16,6 +16,7 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         string Path, string Hash, ClassicIntProcedureState State, int[] Events, string? Failure, bool Retired = false);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Map, int Serial), ClassicActorPlacement> _placements = [];
+    internal event Action<int>? VisibilityChanged;
     internal bool Visible(string map, Fallout1NativeMapObject actor) =>
         _placements.TryGetValue((map, actor.Serial), out var state) ? state.Visible : (actor.Flags & 1) == 0;
     internal int Tile(string map, Fallout1NativeMapObject actor) =>
@@ -29,20 +30,55 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
             {
                 TopLevelObjects = level.Objects.TopLevelObjects.Select(actor =>
                     _placements.TryGetValue((level.Path, actor.Serial), out var state)
-                        ? actor with { Tile = state.Tile, Elevation = state.Elevation, Flags = state.Visible ? actor.Flags & ~1u : actor.Flags | 1u } : actor).ToArray()
+                        ? actor with
+                        {
+                            Tile = state.Tile,
+                            Elevation = state.Elevation,
+                            Flags = state.Visible ? actor.Flags & ~1u : actor.Flags | 1u,
+                            InstanceFlags = state.Locked is { } locked ? actor.InstanceFlags & ~0x02000000u | (locked ? 0x02000000u : 0) : actor.InstanceFlags
+                        } : actor).ToArray()
             }
         };
     }
 
-    internal Action PreparePlacement(Fallout1NativeMapObject actor, ClassicIntWorldObject target)
+    internal Action PrepareLock(Fallout1NativeMapObject container, bool locked)
     {
+        if (container.Prototype is not { ObjectType: 0, Subtype: 1 }) throw new NotSupportedException("A script locks an object that has no lock.");
+        var key = (player.MapPath, container.Serial);
+        var sha256 = player.Level.Sha256;
+        return () =>
+        {
+            _placements[key] = (_placements.GetValueOrDefault(key) ?? new(key.MapPath, sha256, container.Serial, container.Pid,
+                (container.Flags & 1) == 0, container.Tile, container.Elevation)) with
+            { Locked = locked };
+            player.RefreshResidents();
+        };
+    }
+
+    // A destroyed object is gone for good: hidden, and deaf to every event.
+    internal bool Destroyed(string map, int serial) => _placements.TryGetValue((map, serial), out var state) && state.Destroyed;
+
+    internal Action PreparePlacement(Fallout1NativeMapObject actor, ClassicIntWorldObject target, bool destroyed = false)
+    {
+        if (actor.Prototype.ObjectType is 0 or 2 or 3 or 5)
+        {
+            if (target.Handle != actor.Serial + 1 || target.Pid != actor.Pid || target.Tile != actor.Tile || target.Elevation != actor.Elevation)
+                throw new NotSupportedException("Moving a placed object requires its own world owner.");
+            var hidden = new ClassicActorPlacement(player.MapPath, player.Level.Sha256, actor.Serial, actor.Pid, target.Visible, target.Tile, target.Elevation, destroyed);
+            return () =>
+            {
+                _placements[(hidden.Map, actor.Serial)] = hidden with { Locked = _placements.GetValueOrDefault((hidden.Map, actor.Serial))?.Locked };
+                player.RefreshResidents();
+                VisibilityChanged?.Invoke(actor.Serial);
+            };
+        }
         if (actor.Prototype.ObjectType != 1 || player.ActorMotion.Moving(actor.Serial))
             throw new NotSupportedException("A scripted placement during an active walk requires animation cancellation.");
         var map = player.MapPath;
         if (target.Tile is < 0 or >= ClassicHexGrid.Count || !player.Level.Map.Elevations.ContainsKey(target.Elevation) ||
             target.Elevation != actor.Elevation || target.Handle != actor.Serial + 1 || target.Pid != actor.Pid)
             throw new NotSupportedException("Actor placement must stay on the source elevation.");
-        var state = new ClassicActorPlacement(map, player.Level.Sha256, actor.Serial, actor.Pid, target.Visible, target.Tile, target.Elevation);
+        var state = new ClassicActorPlacement(map, player.Level.Sha256, actor.Serial, actor.Pid, target.Visible, target.Tile, target.Elevation, destroyed);
         if (target.Visible && target.Elevation == player.Elevation && target.Tile == player.Tile)
             throw new InvalidOperationException("Cannot reveal an actor on the player hex.");
         return () =>
@@ -50,12 +86,13 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
             player.ActorMotion.Relocate(actor, target.Tile);
             _placements[(map, actor.Serial)] = state;
             player.RefreshResidents();
+            VisibilityChanged?.Invoke(actor.Serial);
         };
     }
     private readonly Dictionary<(string Map, int Handle, int Type, int Trait), ClassicIntTraitAssignment> _traits = [];
     private static string Key(string map, int serial) => map + ":" + serial;
     internal IEnumerable<string> Failures => _entries.Values.Where(row => row.Level.Path == player.MapPath && row.Failure is not null).Select(row => row.Failure!);
-    internal bool Contains(int serial) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) && !entry.Retired;
+    internal bool Contains(int serial) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) && !entry.Retired && !Destroyed(player.MapPath, serial);
     internal void Retire(int serial)
     { var key = Key(player.MapPath, serial); if (_entries.TryGetValue(key, out var entry)) _entries[key] = entry with { Retired = true }; }
     internal int Trait(int serial, int trait, int fallback) => Trait(player.MapPath, serial, trait, fallback);
@@ -122,7 +159,7 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         ClassicIntTimerState? timers = null, bool initialize = false, int? hitPoints = null, int? choice = null)
     {
         var key = Key(player.MapPath, serial);
-        if (!_entries.TryGetValue(key, out var entry) || entry.Retired) return false;
+        if (!_entries.TryGetValue(key, out var entry) || entry.Retired || Destroyed(player.MapPath, serial)) return false;
         if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
         try
         {
@@ -144,13 +181,13 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException) { }
     }
 
-    internal Action PrepareTraits(IReadOnlyList<ClassicIntTraitAssignment> changes, string? map = null)
+    internal Action PrepareTraits(IReadOnlyList<ClassicIntTraitAssignment> changes, string? map = null, IReadOnlySet<int>? born = null)
     {
         map ??= player.MapPath;
         foreach (var row in changes)
-            if (!_entries.ContainsKey(Key(map, row.ObjectHandle - 1)) || row.TraitType != 1 || row.Trait is not (5 or 6 or 10) ||
-                row.Amount < 0 || row.Trait == 10 && (row.Amount >= 6 || map == player.MapPath && player.ActorMotion.Moving(row.ObjectHandle - 1)))
-                throw new NotSupportedException("Actor script changes an unowned trait or foreign target.");
+            if (born?.Contains(row.ObjectHandle) != true && !player.Residents.Load(map).Objects.TopLevelObjects.Any(actor => actor.Serial == row.ObjectHandle - 1 && actor.Prototype.ObjectType == 1) || row.TraitType != 1 || row.Trait is not (5 or 6 or 10 or ClassicIntInjury.Trait) ||
+                row.Amount < 0 || row.Trait == ClassicIntInjury.Trait && (row.Amount & ~ClassicIntInjury.Mask) != 0 || row.Trait == 10 && (row.Amount >= 6 || map == player.MapPath && player.ActorMotion.Moving(row.ObjectHandle - 1)))
+                throw new NotSupportedException($"Script changes trait {row.TraitType}/{row.Trait} to {row.Amount} on {row.ObjectHandle}, which has no owner.");
         return () =>
         {
             foreach (var row in changes) _traits[(map, row.ObjectHandle, row.TraitType, row.Trait)] = row;
@@ -179,7 +216,8 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
             var level = player.Residents.Load(row.Map);
             if (level.Path != row.Map || level.Sha256 != row.MapSha256 ||
                 !level.Objects.TopLevelObjects.Any(actor => actor.Serial == row.Serial && actor.Pid == row.Pid &&
-                    actor.Elevation == row.Elevation && actor.Prototype.ObjectType == 1) || row.Tile is < 0 or >= ClassicHexGrid.Count || !level.Map.Elevations.ContainsKey(row.Elevation) ||
+                    actor.Elevation == row.Elevation && (actor.Prototype.ObjectType == 1 || actor.Tile == row.Tile)) || row.Tile is < 0 or >= ClassicHexGrid.Count || !level.Map.Elevations.ContainsKey(row.Elevation) || row.Destroyed && row.Visible ||
+                row.Locked is not null && !level.Objects.TopLevelObjects.Any(item => item.Serial == row.Serial && item.Prototype is { ObjectType: 0, Subtype: 1 }) ||
                 !_placements.TryAdd((row.Map, row.Serial), row))
                 throw new InvalidDataException("A source visibility target changed or is repeated.");
         }

@@ -19,7 +19,7 @@ internal static class ClassicModuleInitializerProbe
             ClassicIntProcedureVm.Execute(code, code.StartupProcedure!, state, game, world, null, budget, initializeModule: true);
         var result = Run(program, context);
         var traits = ClassicNativeIntReader.Read(Source(traits: true), "trait-statements");
-        var actorWorld = world with { Objects = new Dictionary<int, ClassicIntWorldObject> { [9] = new(9, 1, 100, 0, true) } };
+        var actorWorld = world with { Objects = new Dictionary<int, ClassicIntWorldObject> { [9] = new(9, 0x01000001, 100, 0, true) } };
         var applied = ClassicIntEvents.Execute(traits, "fallout-1", 1, state, context, actorWorld, null, initializeModule: true);
         if (applied.WorldObjects.TraitAssignments.Count != 2 || applied.State.ValueStack.Count != 0)
             throw new InvalidOperationException("FO1 consecutive trait assignments lost state or left a value.");
@@ -34,10 +34,14 @@ internal static class ClassicModuleInitializerProbe
         const int companion = 0x01000017;
         var partyCode = ClassicNativeIntReader.Read(Source(partyPid: companion), "party-query");
         var present = context with { PartyMembersByPid = new Dictionary<int, int> { [companion] = 62 } };
-        var room = world with { Objects = new Dictionary<int, ClassicIntWorldObject>
+        var room = world with
         {
-            [62] = new(62, companion, 117, 0, true), [61] = new(61, companion, 119, 0, true)
-        } };
+            Objects = new Dictionary<int, ClassicIntWorldObject>
+            {
+                [62] = new(62, companion, 117, 0, true),
+                [61] = new(61, companion, 119, 0, true)
+            }
+        };
         ClassicIntProcedureResult Query(ClassicIntExpressionContext game, int budget = 90) =>
             ClassicIntProcedureVm.Execute(partyCode, partyCode.StartupProcedure!, state, game, room, null, budget);
         var member = Query(present);
@@ -93,7 +97,8 @@ internal static class ClassicModuleInitializerProbe
         if (JsonSerializer.Serialize(new { shared.ExternalVariables, shared.ExternalOwners }) != sharedBefore)
             throw new InvalidOperationException("Shared assignment mutated its caller's inputs.");
         var save = new ClassicDoorWorldSave([], result.ExternalVariables, new Dictionary<int, int>(),
-            new Dictionary<string, Dictionary<int, int>>()) { ExternalOwners = result.ExternalOwners };
+            new Dictionary<string, Dictionary<int, int>>())
+        { ExternalOwners = result.ExternalOwners };
         var cold = JsonSerializer.Deserialize<ClassicDoorWorldSave>(JsonSerializer.Serialize(save))!;
         _ = Run(program, context with { ExternalVariables = cold.Externals, ExternalOwners = cold.ExternalOwners });
         try

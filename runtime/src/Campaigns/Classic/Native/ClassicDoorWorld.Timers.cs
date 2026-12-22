@@ -6,7 +6,7 @@ internal sealed partial class ClassicDoorWorld
 {
     // FO2's qualified native clock starts at 302400 deciseconds. A legacy
     // session without retained clock authority stays unknown, never zero time.
-    private ClassicIntTimerContract? TimerContract => player.HasCampaignClock ? new(10) : null;
+    internal ClassicIntTimerContract? TimerContract => player.HasCampaignClock ? new(10) : null;
     private ClassicIntTimerState _timers = ClassicIntTimerState.Initial with
     { CurrentTick = player.Choice.Campaign == "fallout-1" ? 264600 : player.HasCampaignClock ? 302400 : 0 };
     internal long? CurrentGameTime => TimerContract is null || _timerFailure is not null ? null : _timers.CurrentTick;
@@ -46,8 +46,7 @@ internal sealed partial class ClassicDoorWorld
                 saved.Timers.NextSequence != 0 || saved.Elapsed != 0 || saved.Failure is not null))
             throw new InvalidDataException("Saved script clock no longer matches its active campaign/map.");
         foreach (var timer in saved.Timers.Pending)
-            if ((!_entries.TryGetValue(Key(saved.Map, timer.TargetHandle - 1), out var target) || target.Definition.Program is null) &&
-                !player.Level.Objects.TopLevelObjects.Any(row => row.Serial == timer.TargetHandle - 1 && row.Prototype.ObjectType == 1 && row.ScriptId != uint.MaxValue))
+            if (!OwnsTimer(saved.Map, timer.TargetHandle))
                 throw new InvalidDataException("Saved timer has no source-bound native event owner.");
         _timers = saved.Timers; _timerElapsed = saved.Elapsed; _timerFailure = saved.Failure;
         if (_timerFailure is not null) _pendingMessages.Enqueue(_timerFailure);
@@ -75,6 +74,15 @@ internal sealed partial class ClassicDoorWorld
                 if (player.Actors.Contains(delivery.Event.TargetHandle - 1))
                 {
                     player.Actors.Dispatch(delivery.Event.TargetHandle - 1, 22, delivery.Event.FixedParameter, timers: delivery.State);
+                    budget--;
+                    continue;
+                }
+                if (delivery.Event.TargetHandle == MapController || player.Animations.Contains(delivery.Event.TargetHandle - 1))
+                {
+                    var delivered = delivery.Event.TargetHandle == MapController
+                        ? player.CampaignEvents.DispatchTimer(delivery) : player.Animations.DispatchTimer(delivery);
+                    // An object without a timed procedure still consumes its event.
+                    if (!delivered) _timers = delivery.State;
                     budget--;
                     continue;
                 }

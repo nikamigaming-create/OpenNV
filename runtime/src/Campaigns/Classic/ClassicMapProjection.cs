@@ -9,6 +9,23 @@ internal static class ClassicMapProjection
         return (4816 - 32 * ((x + 1) / 2) - 16 * (x / 2) + 16 * y, 12 * (x / 2) + 12 * y + 11);
     }
 
+    /// <summary>Facing from one hex toward any other, by their angle in the authored projection.</summary>
+    internal static int RotationToward(int from, int to)
+    {
+        var origin = HexScreen(from); var target = HexScreen(to);
+        var (x, y) = (target.X - origin.X, target.Y - origin.Y);
+        if (x == 0) return y < 0 ? 0 : 2;
+        var angle = 90 - (int)(Math.Atan2(-y, x) * 180 / Math.PI);
+        return Math.Min((angle < 0 ? angle + 360 : angle) / 60, 5);
+    }
+
+    // The authored view is 640 by 380 pixels with the player at its center.
+    internal static bool InPlayfield(int center, int tile)
+    {
+        var origin = HexScreen(center); var target = HexScreen(tile);
+        return Math.Abs(target.X - origin.X) <= 320 && Math.Abs(target.Y - origin.Y) <= 190;
+    }
+
     internal static (double X, double Y) FloorScreen(int index)
     {
         // MAP square columns and object hex columns have the same order.

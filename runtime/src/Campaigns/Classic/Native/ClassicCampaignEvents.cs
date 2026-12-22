@@ -76,9 +76,7 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                     state = initial;
                 if (!entering && state is null)
                     throw new NotSupportedException("Map-update header requires this map's completed source entry state.");
-                var firstVisit = state is null &&
-                    (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(player.Catalog.Read(level.Path, out _).AsSpan(40)) & 1) == 0;
-                var result = player.Doors.MapHeaderEvent(program, state, entering, firstVisit, player.Animations.AcceptEventCommands);
+                var result = player.Doors.MapHeaderEvent(program, state, entering, player.Animations.AcceptEventCommands);
                 _mapStates[level.Path] = result.State;
                 if (result.WorldObjects.LightLevel is { } percent) _mapLights[level.Path] = percent;
             }
@@ -88,6 +86,12 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
             {
                 var program = ReadProgram(slot.ScriptProgramIndex);
                 if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 23)) continue;
+                if (slot.ScriptId >> 24 == 1)
+                {
+                    player.Spatial.DispatchMapUpdate(slot.ScriptId);
+                    receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
+                    continue;
+                }
                 var source = level.Objects.TopLevelObjects.SingleOrDefault(row => row.ScriptId == slot.ScriptId && row.ObjectId == slot.ObjectId)
                     ?? throw new NotSupportedException($"Map-update script {slot.ScriptId} has no bound source object owner.");
                 if (source.Prototype.ObjectType == 1 && player.Combat.Dead(source.Serial)) continue;
@@ -102,6 +106,19 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         {
             Publish(receipt with { Failure = $"{level.Path}: map-update {origin}: {error.Message}" });
         }
+    }
+
+    internal bool DispatchTimer(ClassicIntTimerDelivery timer)
+    {
+        var path = player.MapPath;
+        if (player.Level.Map.MapScriptIndex <= 0 || !_mapStates.TryGetValue(path, out var state))
+            throw new NotSupportedException("Map script timer requires this map's completed entry state.");
+        var program = ReadProgram(player.Level.Map.MapScriptIndex - 1);
+        if (!ClassicIntEvents.HasHandler(program, player.Choice.Campaign, 22)) return false;
+        var result = player.Doors.MapTimerEvent(program, state, timer);
+        _mapStates[path] = result.State;
+        if (result.WorldObjects.LightLevel is { } percent) _mapLights[path] = percent;
+        return true;
     }
 
     private void Publish(ClassicCampaignEventReceipt receipt) => _events[^1] = receipt;

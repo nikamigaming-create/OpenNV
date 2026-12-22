@@ -4,7 +4,7 @@ internal sealed partial class ClassicInventory
 {
     internal ClassicInventoryState State => new(_changes.Values.OrderBy(row => row.Origin.Map).ThenBy(row => row.Origin.Serial)
         .Select(row => row with { Stacks = row.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() }).ToArray(),
-        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray());
+        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray(), _grants.Count == 0 ? null : _grants.ToArray());
 
     private void Transfer(ClassicInventoryEntry entry, ClassicItemLocation destination, int amount)
     {
@@ -26,7 +26,7 @@ internal sealed partial class ClassicInventory
                 if (checked(occupied + count * entry.Definition.Size) > hostDefinition.ContainerSize) throw new InvalidOperationException("That container is full.");
             }
         }
-        var before = State;
+        var before = State; var beforeWeight = Weight;
         try
         {
             var stacks = Touch(entry.Origin); var current = stacks.Single(row => row.Id == entry.Id);
@@ -37,7 +37,9 @@ internal sealed partial class ClassicInventory
             if (existing is null) stacks.Add(moved);
             else stacks[stacks.IndexOf(existing)] = existing with { Amount = checked(existing.Amount + moved.Amount) };
             Set(entry.Origin, stacks); ValidateOwnership();
-            if (Weight > Capacity) throw new InvalidOperationException("You cannot carry that much.");
+            // A script can hand over more than the player can lift. Putting
+            // some of it down must still work.
+            if (Weight > Capacity && Weight > beforeWeight) throw new InvalidOperationException("You cannot carry that much.");
             ClearAbsentEquipment();
         }
         catch { RestoreUnchecked(before); throw; }
@@ -110,7 +112,7 @@ internal sealed partial class ClassicInventory
                     if (host.Prototype.ObjectType != 1 && (host.Prototype.ObjectType != 0 || Definition(host).Subtype != 1))
                         throw new InvalidDataException("Saved item owner cannot contain items.");
                 }
-                else throw new InvalidDataException("Unknown item location.");
+                else if (stack.Location != ClassicItemLocation.Removed) throw new InvalidDataException("Unknown item location.");
             }
         }
         long previousAction = -1;
@@ -143,6 +145,7 @@ internal sealed partial class ClassicInventory
     private void RestoreUnchecked(ClassicInventoryState state)
     {
         _changes.Clear();
+        RestoreGrants(state.Grants ?? []);
         foreach (var change in state.Changes)
             _changes.Add(Key(change.Origin), change with { Stacks = change.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() });
         LeftHand = state.LeftHand; RightHand = state.RightHand; Armor = state.Armor; ActiveHand = state.ActiveHand; _nextId = state.NextId;
@@ -152,7 +155,7 @@ internal sealed partial class ClassicInventory
     {
         if (_changes.Count != 0) throw new InvalidOperationException("Inventory restore requires an empty owner.");
         RestoreUnchecked(state); ValidateOwnership();
-        if (_nextId < 0 || ActiveHand is < 0 or > 1 || Weight > Capacity) throw new InvalidDataException("Saved inventory/equipment is invalid.");
+        if (_nextId < 0 || ActiveHand is < 0 or > 1) throw new InvalidDataException("Saved inventory/equipment is invalid.");
         var equipment = new[] { LeftHand, RightHand, Armor }.Where(id => id is not null).ToArray();
         foreach (var id in equipment)
             if (!Carried.Any(row => row.Id == id)) throw new InvalidDataException("Equipped item is not carried.");

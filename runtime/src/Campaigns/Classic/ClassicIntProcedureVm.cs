@@ -108,6 +108,14 @@ internal sealed record ClassicIntDialogueOption(
     public string? ComposedText { get; init; }
 }
 
+/// <summary>Lasting injuries a script inflicts or heals: crippled legs, crippled arms and blindness.</summary>
+internal static class ClassicIntInjury
+{
+    internal const int Trait = 1000;
+    internal const int Mask = 0x7c;
+    internal const int Heal = 0x800000;
+}
+
 internal interface IClassicIntActorQueries
 {
     bool CanSee(int observerHandle, int targetHandle);
@@ -199,6 +207,12 @@ internal interface IClassicIntWorldObjectState
     IReadOnlyDictionary<int, ClassicIntCreatedObject> CreatedObjects { get; }
     IReadOnlyList<ClassicIntInventoryEntry> Inventory { get; }
     IReadOnlyDictionary<int, ClassicIntItemInstance> ItemInstances { get; }
+
+    IReadOnlyDictionary<int, IReadOnlyDictionary<int, int>> HeldItems { get; }
+
+    IReadOnlyDictionary<int, int> CurrencyGrants { get; }
+
+    IReadOnlyList<int> Destroyed { get; }
     ClassicIntMapStartOverride? MapStartOverride { get; }
     IReadOnlyList<ClassicIntAttackRequest> AttackRequests { get; }
     IReadOnlyDictionary<int, ClassicIntWorldObject> Objects { get; }
@@ -229,6 +243,16 @@ internal sealed record ClassicIntWorldObjectState(
 
     public IReadOnlyDictionary<int, ClassicIntItemInstance> ItemInstances
     { get; init; } = new Dictionary<int, ClassicIntItemInstance>();
+
+    /// <summary>Live stacks this event touched, as whole items per owner. Owner zero holds items that left the world.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyDictionary<int, int>> HeldItems
+    { get; init; } = new Dictionary<int, IReadOnlyDictionary<int, int>>();
+
+    /// <summary>New currency by owner. It has no source object until the item ledger creates one.</summary>
+    public IReadOnlyDictionary<int, int> CurrencyGrants
+    { get; init; } = new Dictionary<int, int>();
+
+    public IReadOnlyList<int> Destroyed { get; init; } = [];
 
     public ClassicIntMapStartOverride? MapStartOverride { get; init; }
 
@@ -611,6 +635,7 @@ internal static class ClassicIntProcedureVm
     private const ushort GsayReply = 0x811E;
     private const ushort GsayMessage = 0x8120;
     private const ushort GiqOption = 0x8121;
+    private const int CurrencyPid = 41;
     private const ushort ItemCapsTotal = 0x8138;
     private const ushort ItemCapsAdjust = 0x8139;
     private const ushort DebugMessage = 0x8154;
@@ -716,6 +741,9 @@ internal static class ClassicIntProcedureVm
             sourceWorldObjects.CreatedObjects);
         var inventory = sourceWorldObjects.Inventory.ToList();
         var itemInstances = new Dictionary<int, ClassicIntItemInstance>(sourceWorldObjects.ItemInstances);
+        var heldItems = sourceWorldObjects.HeldItems.ToDictionary(row => row.Key, row => new Dictionary<int, int>(row.Value));
+        var currencyGrants = new Dictionary<int, int>(sourceWorldObjects.CurrencyGrants);
+        var destroyed = sourceWorldObjects.Destroyed.ToList();
         var mapStartOverride = sourceWorldObjects.MapStartOverride;
         var attackRequests = sourceWorldObjects.AttackRequests.ToList();
         var objects = new Dictionary<int, ClassicIntWorldObject>(
@@ -738,6 +766,7 @@ internal static class ClassicIntProcedureVm
         var current = initializing ? program.ModuleInitializer! : entry;
         var offset = current.BodyOffset;
         int? globalBase = null;
+        var pendingArguments = 0;
         if (resume is not null)
         {
             if (!yieldDialogue || initializeModule || !ReferenceEquals(program, resume.Program) ||
@@ -811,7 +840,11 @@ internal static class ClassicIntProcedureVm
                         program, procedure, offset, "missing-reference-operand"));
                     break;
                 case PushBase:
-                    bases.Push(stack.Count);
+                    // Arguments are the first locals of the called frame.
+                    if (stack.Count < pendingArguments)
+                        throw Failure(program, procedure, offset, "call-arguments");
+                    bases.Push(stack.Count - pendingArguments);
+                    pendingArguments = 0;
                     break;
                 case PopOpcode:
                     Pop(stack, program, procedure, offset);
@@ -903,7 +936,7 @@ internal static class ClassicIntProcedureVm
                         var reference = Pop(stack, program, procedure, offset);
                         var name = ExternalName(Read(program.IdentifierReferences, reference, program, procedure, offset, "identifier-reference"));
                         if (!externalVariables.ContainsKey(name))
-                            throw Failure(program, procedure, offset, "undeclared-external-variable");
+                            throw Failure(program, procedure, offset, "undeclared-external-variable:" + name);
                         externalVariables[name] = Pop(stack, program, procedure, offset);
                         break;
                     }
@@ -911,13 +944,29 @@ internal static class ClassicIntProcedureVm
                     stack.Add(game.ScriptAction ?? throw Failure(program, procedure, offset, "missing-script-action"));
                     break;
                 case FetchLocal:
-                    stack.Add(ReadOrInitialize(
-                        locals,
-                        Pop(stack, program, procedure, offset),
-                        program, procedure, offset, "procedure-local"));
-                    break;
+                    {
+                        var index = Pop(stack, program, procedure, offset);
+                        // Source procedures reserve and initialize their locals
+                        // on the value stack above the frame base. The keyed
+                        // table is only the storage of a frameless fragment.
+                        if (bases.Count == 0)
+                            stack.Add(ReadOrInitialize(locals, index, program, procedure, offset, "procedure-local"));
+                        else
+                        {
+                            stack.Add(stack[LocalIndex(index)]);
+                            locals.TryAdd(index, 0);
+                        }
+                        break;
+                    }
                 case StoreLocal:
-                    Store(locals, stack, program, procedure, offset, true);
+                    if (bases.Count == 0) Store(locals, stack, program, procedure, offset, true);
+                    else
+                    {
+                        var index = Pop(stack, program, procedure, offset);
+                        var value = Pop(stack, program, procedure, offset);
+                        stack[LocalIndex(index)] = value;
+                        locals[index] = value; // last written values, for the retained event record
+                    }
                     break;
                 case ScriptLocal:
                     {
@@ -1000,6 +1049,73 @@ internal static class ClassicIntProcedureVm
                         stack.Add(equipment.ItemSubtype(pid));
                         break;
                     }
+                case 0x80cf: // tile_in_tile_rect(upper left, upper right, lower left, lower right, tile)
+                    {
+                        var tile = Pop(stack, program, procedure, offset);
+                        var last = Pop(stack, program, procedure, offset);
+                        _ = Pop(stack, program, procedure, offset);
+                        _ = Pop(stack, program, procedure, offset);
+                        var first = Pop(stack, program, procedure, offset);
+                        // The corners follow the tile grid, whose columns count
+                        // from the right. Opposite corners bound the area.
+                        bool Between(int value, int one, int other) => value >= Math.Min(one, other) && value <= Math.Max(one, other);
+                        stack.Add(Bool(tile >= 0 && Between(tile % 200, first % 200, last % 200) && Between(tile / 200, first / 200, last / 200)));
+                        break;
+                    }
+                case 0x8127: // critter_injure(object, injuries)
+                    {
+                        var change = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (handle == game.DudeObject || WorldObject(handle).Pid >> 24 != 1)
+                            throw Failure(program, procedure, offset, "unbound-injury-owner");
+                        if ((change & ~(ClassicIntInjury.Mask | ClassicIntInjury.Heal)) != 0)
+                            throw Failure(program, procedure, offset, $"unsupported-injury-{change:x}");
+                        var injuries = change & ClassicIntInjury.Mask;
+                        var suffered = traitAssignments.TryGetValue((handle, 1, ClassicIntInjury.Trait), out var pending) ? pending.Amount
+                            : game.Traits?.GetValueOrDefault((1, handle, ClassicIntInjury.Trait)) ?? 0;
+                        traitAssignments[(handle, 1, ClassicIntInjury.Trait)] = new(handle, 1, ClassicIntInjury.Trait,
+                            (change & ClassicIntInjury.Heal) != 0 ? suffered & ~injuries : suffered | injuries);
+                        break;
+                    }
+                case 0x80c8: // obj_type(object): item, critter, scenery, wall, tile or misc
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        stack.Add(handle == 0 ? -1 : WorldObject(handle).Pid is >= 0 and { } pid ? pid >> 24
+                            : throw Failure(program, procedure, offset, "object-has-no-type"));
+                        break;
+                    }
+                case 0x80ba: // obj_is_carrying_obj_pid(owner, pid)
+                    {
+                        var pid = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        stack.Add(owner == 0 ? 0 : checked(CarriedBy(owner, pid).Sum(row => row.Quantity)));
+                        break;
+                    }
+                case 0x810d: // obj_carrying_pid_obj(owner, pid)
+                    {
+                        var pid = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        stack.Add(owner == 0 ? 0 : CarriedBy(owner, pid).Select(row => row.ObjectHandle).FirstOrDefault());
+                        break;
+                    }
+                case 0x80e7: // anim_busy(object)
+                    {
+                        var handle = Pop(stack, program, procedure, offset);
+                        _ = WorldObject(handle);
+                        stack.Add(Bool((game.AnimationBusy ?? throw Failure(
+                            program, procedure, offset, "missing-animation-owner"))(handle)));
+                        break;
+                    }
+                case 0x8150: // obj_on_screen(object)
+                    {
+                        // The authored playfield window follows the player. Zoom,
+                        // eye-level and headset cameras must not change a script.
+                        var target = WorldObject(Pop(stack, program, procedure, offset));
+                        var viewer = WorldObject(game.DudeObject);
+                        stack.Add(Bool(target.Tile >= 0 && target.Elevation == viewer.Elevation &&
+                            ClassicMapProjection.InPlayfield(viewer.Tile, target.Tile)));
+                        break;
+                    }
                 case CritterStat:
                     {
                         var stat = Pop(stack, program, procedure, offset);
@@ -1024,6 +1140,20 @@ internal static class ClassicIntProcedureVm
                             program, procedure, offset, "metarule"));
                         break;
                     }
+                case 0x80e1: // metarule3(rule, first, second, third)
+                    {
+                        var third = Pop(stack, program, procedure, offset);
+                        var second = Pop(stack, program, procedure, offset);
+                        var first = Pop(stack, program, procedure, offset);
+                        var rule = Pop(stack, program, procedure, offset);
+                        if (rule != 100)
+                            throw Failure(program, procedure, offset, $"unsupported-metarule3-{rule}:{first},{second},{third}");
+                        // Rule 100 cancels an object's pending events that carry one parameter.
+                        if (!objects.ContainsKey(first)) throw Failure(program, procedure, offset, "missing-timer-target");
+                        timers = ClassicIntTimerOwner.RemoveForObject(timers, first, second);
+                        stack.Add(0);
+                        break;
+                    }
                 case SfallArrayLength:
                     stack.Add(Read(game.SfallArrayLengths,
                         Pop(stack, program, procedure, offset),
@@ -1043,6 +1173,7 @@ internal static class ClassicIntProcedureVm
                 case And: Binary(stack, (left, right) => Bool(left != 0 && right != 0), program, procedure, offset); break;
                 case Or: Binary(stack, (left, right) => Bool(left != 0 || right != 0), program, procedure, offset); break;
                 case BitwiseAnd: Binary(stack, (left, right) => left & right, program, procedure, offset); break;
+                case 0x8041: Binary(stack, (left, right) => left | right, program, procedure, offset); break;
                 case Not: stack.Add(Bool(Pop(stack, program, procedure, offset) == 0)); break;
                 case Negate: stack.Add(unchecked(-Pop(stack, program, procedure, offset))); break;
                 case Random:
@@ -1102,9 +1233,13 @@ internal static class ClassicIntProcedureVm
                         var tile = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
                         var actor = WorldObject(handle);
-                        if (game.ObjectFactory is not IClassicIntActorCreation creation)
-                            throw Failure(program, procedure, offset, "unbound-critter-placement");
-                        var destination = creation.Place(handle, tile, elevation, objects);
+                        var destination = tile;
+                        if (game.ObjectFactory is IClassicIntActorCreation creation && createdObjects.ContainsKey(handle))
+                            destination = creation.Place(handle, tile, elevation, objects);
+                        else if (game.CanPlaceActor?.Invoke(handle, tile, elevation) == true &&
+                            !objects.Values.Any(row => row.Handle != handle && row.Visible && row.Pid >> 24 == 1 && row.Tile == tile && row.Elevation == elevation))
+                            movements.Add(new(handle, actor.Tile, tile, null, elevation));
+                        else throw Failure(program, procedure, offset, "unbound-critter-placement");
                         objects[handle] = actor with { Tile = destination, Elevation = elevation };
                         next = DiscardUnobservedResult(next);
                         break;
@@ -1114,9 +1249,12 @@ internal static class ClassicIntProcedureVm
                         var direction = Pop(stack, program, procedure, offset);
                         var animation = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
-                        if (game.ObjectFactory is not IClassicIntActorCreation creation || animation != 1000)
-                            throw Failure(program, procedure, offset, "unbound-animation-" + animation);
-                        creation.Face(handle, direction);
+                        if (animation != 1000) throw Failure(program, procedure, offset, "unbound-animation-" + animation);
+                        if (game.ObjectFactory is IClassicIntActorCreation creation && createdObjects.ContainsKey(handle))
+                        { creation.Face(handle, direction); break; }
+                        if (WorldObject(handle).Pid >> 24 != 1 || direction is < 0 or > 5)
+                            throw Failure(program, procedure, offset, "unbound-facing");
+                        traitAssignments[(handle, 1, 10)] = new(handle, 1, 10, direction);
                         break;
                     }
                 case TileContainsPidObject:
@@ -1208,6 +1346,9 @@ internal static class ClassicIntProcedureVm
                         createdObjects = new(changed.CreatedObjects);
                         inventory = changed.Inventory.ToList();
                         itemInstances = new(changed.ItemInstances);
+                        heldItems = changed.HeldItems.ToDictionary(row => row.Key, row => new Dictionary<int, int>(row.Value));
+                        currencyGrants = new(changed.CurrencyGrants);
+                        destroyed = changed.Destroyed.ToList();
                         mapStartOverride = changed.MapStartOverride;
                         attackRequests = changed.AttackRequests.ToList();
                         objects = new(changed.Objects);
@@ -1333,10 +1474,12 @@ internal static class ClassicIntProcedureVm
                         var trait = Pop(stack, program, procedure, offset);
                         var traitType = Pop(stack, program, procedure, offset);
                         var handle = Pop(stack, program, procedure, offset);
-                        _ = WorldObject(handle);
-                        traitAssignments[(handle, traitType, trait)] =
-                            new ClassicIntTraitAssignment(
-                                handle, traitType, trait, amount);
+                        // Teams and AI packets exist only on characters. Scripts
+                        // shared with containers assign them to nothing.
+                        if (WorldObject(handle).Pid is not { } pid || pid >> 24 is not (0 or 2 or 3 or 5))
+                            traitAssignments[(handle, traitType, trait)] =
+                                new ClassicIntTraitAssignment(
+                                    handle, traitType, trait, amount);
                         // FO1 emits consecutive trait statements without a result slot.
                         // FO2 callers must still discard an unimplemented return value.
                         if (!game.VoidCritterAddTrait) next = DiscardUnobservedResult(next);
@@ -1345,6 +1488,9 @@ internal static class ClassicIntProcedureVm
                 case GetMonth:
                     stack.Add(game.Month ?? throw Failure(
                         program, procedure, offset, "missing-month"));
+                    break;
+                case 0x8119: // get_day
+                    stack.Add(game.Day ?? throw Failure(program, procedure, offset, "missing-day"));
                     break;
                 case SetLightLevel:
                     lightLevel = Pop(stack, program, procedure, offset);
@@ -1390,6 +1536,26 @@ internal static class ClassicIntProcedureVm
                     stack.Add(WorldObject(
                         Pop(stack, program, procedure, offset)).Tile);
                     break;
+                case 0x814c: // rotation_to_tile(first, second)
+                    {
+                        var second = Pop(stack, program, procedure, offset);
+                        var first = Pop(stack, program, procedure, offset);
+                        if (first is < 0 or >= ClassicHexGrid.Count || second is < 0 or >= ClassicHexGrid.Count)
+                            throw Failure(program, procedure, offset, "rotation-outside-map");
+                        stack.Add(ClassicMapProjection.RotationToward(first, second));
+                        break;
+                    }
+                case 0x811b: // days_since_visited
+                    stack.Add(game.DaysSinceVisited ?? throw Failure(program, procedure, offset, "missing-map-visit-owner"));
+                    break;
+                case 0x80d2: // tile_distance(first, second)
+                    {
+                        var second = Pop(stack, program, procedure, offset);
+                        var first = Pop(stack, program, procedure, offset);
+                        stack.Add(first is < 0 or >= ClassicHexGrid.Count || second is < 0 or >= ClassicHexGrid.Count
+                            ? 9999 : ClassicHexGrid.Distance(first, second));
+                        break;
+                    }
                 case TileDistanceObjects:
                     {
                         var target = WorldObject(
@@ -1414,6 +1580,18 @@ internal static class ClassicIntProcedureVm
                         { PriorAnimationCommands = animationCommands.Count });
                         // Registering a walk is not a teleport. The live actor
                         // owner publishes each reached hex on its source clock.
+                        break;
+                    }
+                case 0x8113: // reg_anim_obj_move_to_tile(object, tile, delay)
+                    {
+                        var delay = Pop(stack, program, procedure, offset);
+                        var destination = Pop(stack, program, procedure, offset);
+                        var handle = Pop(stack, program, procedure, offset);
+                        if (delay != -1) throw Failure(program, procedure, offset, "delayed-animation-registration");
+                        // Registration is discarded while combat owns movement.
+                        if (RequireCombat()) break;
+                        movements.Add(new ClassicIntMovement(handle, WorldObject(handle).Tile, destination, 0)
+                        { PriorAnimationCommands = animationCommands.Count });
                         break;
                     }
                 case SetObjectVisibility:
@@ -1463,10 +1641,15 @@ internal static class ClassicIntProcedureVm
                         var traitType = Pop(stack, program, procedure, offset);
                         var traits = game.Traits ?? throw Failure(
                             program, procedure, offset, "missing-trait-provider");
+                        if (traitType == 1 && trait == 666) // visible, not a stored value
+                        { stack.Add(Bool(WorldObject(obj).Visible)); break; }
+                        // Perks and character traits may be absent. An object
+                        // value always exists, so a gap there is ours.
                         stack.Add(traits.TryGetValue(
                             (traitType, obj, trait), out var traitValue)
                                 ? traitValue
-                                : 0);
+                                : traitType != 1 || WorldObject(obj).Pid >> 24 != 1 ? 0
+                                : throw Failure(program, procedure, offset, $"missing-object-trait-{trait}"));
                         break;
                     }
                 case StartGameDialogue:
@@ -1577,7 +1760,8 @@ internal static class ClassicIntProcedureVm
                     {
                         var item = Pop(stack, program, procedure, offset);
                         var owner = Pop(stack, program, procedure, offset);
-                        TransferItem(owner, item, 1);
+                        if (IsHeld(item)) GiveHeld(owner, item, 1);
+                        else TransferItem(owner, item, 1);
                         break;
                     }
                 case AddMultipleToInventory:
@@ -1585,6 +1769,11 @@ internal static class ClassicIntProcedureVm
                         var quantity = Pop(stack, program, procedure, offset);
                         var objectHandle = Pop(stack, program, procedure, offset);
                         var ownerHandle = Pop(stack, program, procedure, offset);
+                        if (IsHeld(objectHandle))
+                        {
+                            GiveHeld(ownerHandle, objectHandle, quantity);
+                            break;
+                        }
                         if (itemInstances.Count != 0)
                         {
                             TransferItem(ownerHandle, objectHandle, quantity, single: false);
@@ -1603,6 +1792,27 @@ internal static class ClassicIntProcedureVm
                         };
                         break;
                     }
+                case 0x80d9: // rm_obj_from_inven(owner, item)
+                    {
+                        var item = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        if (owner != 0 && item != 0) TakeItem(owner, item, 1);
+                        break;
+                    }
+                case 0x8117: // rm_mult_objs_from_inven(owner, item, count) returns the number removed
+                    {
+                        var count = Pop(stack, program, procedure, offset);
+                        var item = Pop(stack, program, procedure, offset);
+                        var owner = Pop(stack, program, procedure, offset);
+                        stack.Add(owner == 0 || item == 0 || count <= 0 ? 0 : TakeItem(owner, item, count));
+                        break;
+                    }
+                case 0x80f4: // destroy_object(object)
+                    {
+                        var item = Pop(stack, program, procedure, offset);
+                        if (item != 0) DestroyObject(item);
+                        break;
+                    }
                 case ItemCapsTotal:
                     {
                         var ownerHandle = Pop(stack, program, procedure, offset);
@@ -1615,6 +1825,11 @@ internal static class ClassicIntProcedureVm
                         var amount = Pop(stack, program, procedure, offset);
                         var ownerHandle = Pop(stack, program, procedure, offset);
                         _ = WorldObject(ownerHandle);
+                        if (game.InventoryContract is null)
+                        {
+                            stack.Add(AdjustHeldCurrency(ownerHandle, amount) ? 0 : -1);
+                            break;
+                        }
                         AdjustCurrency(ownerHandle, amount);
                         next = DiscardUnobservedResult(next);
                         break;
@@ -1651,6 +1866,12 @@ internal static class ClassicIntProcedureVm
                             next = target;
                         break;
                     }
+                case 0x8030: // while(condition)
+                    // The exit address is pushed once, before the first test.
+                    // The loop returns to the test, so only its exit consumes it.
+                    if (Pop(stack, program, procedure, offset) == 0)
+                        next = Pop(stack, program, procedure, offset);
+                    break;
                 case Call:
                     {
                         var procedureIndex = Pop(stack, program, procedure, offset);
@@ -1659,12 +1880,14 @@ internal static class ClassicIntProcedureVm
                             procedureIndex >= program.ProcedureOrder.Count)
                             throw Failure(program, procedure, offset, "call-target");
                         var called = program.ProcedureOrder[procedureIndex];
-                        if (argumentCount != 0 || called.ArgumentCount != argumentCount || called.Instructions.Count == 0)
+                        if (called.ArgumentCount != argumentCount || called.Instructions.Count == 0 ||
+                            argumentCount < 0 || stack.Count < argumentCount)
                             throw Failure(program, procedure, offset, "call-arguments");
                         if (!addressStack.TryPop(out var returnOffset) ||
                             returnOffset != next)
                             throw Failure(program, procedure, offset,
                                 "call-return-address");
+                        pendingArguments = argumentCount;
                         calls.Push((returnOffset, current, bases.Count, addressStack.Count));
                         current = called;
                         next = called.BodyOffset;
@@ -1716,6 +1939,9 @@ internal static class ClassicIntProcedureVm
                 CreatedObjects = createdObjects,
                 Inventory = inventory,
                 ItemInstances = itemInstances,
+                HeldItems = heldItems.ToDictionary(row => row.Key, row => (IReadOnlyDictionary<int, int>)row.Value),
+                CurrencyGrants = currencyGrants,
+                Destroyed = destroyed,
                 MapStartOverride = mapStartOverride,
                 AttackRequests = attackRequests,
                 Objects = objects,
@@ -1743,6 +1969,14 @@ internal static class ClassicIntProcedureVm
             inventory = transferred.Inventory.ToList(); objects = new(transferred.Objects); itemInstances = new(transferred.Items);
         }
 
+        int LocalIndex(int index)
+        {
+            var start = bases.Peek();
+            if (index < 0 || index >= stack.Count - start)
+                throw Failure(program, procedure, offset, "procedure-local-index");
+            return start + index;
+        }
+
         int GlobalIndex(int index)
         {
             if (globalBase is not { } start || index < 0 || index >= stack.Count - start)
@@ -1763,8 +1997,121 @@ internal static class ClassicIntProcedureVm
                 : game.Equipment?.Find(objectHandle) ?? throw Failure(program, procedure, offset,
                     "missing-world-object");
 
+        // Items already held in the live world come first; this event's own
+        // grants follow in the order they were added.
+        IEnumerable<ClassicIntInventoryEntry> CarriedBy(int owner, int pid)
+        {
+            _ = WorldObject(owner);
+            var held = createdObjects.ContainsKey(owner) ? [] : (game.Equipment ?? throw Failure(
+                program, procedure, offset, "missing-equipment-view")).Carried(owner, pid)
+                .Where(row => !heldItems.ContainsKey(row.ObjectHandle)).ToArray();
+            var touched = heldItems.Where(row => row.Value.GetValueOrDefault(owner) > 0 && WorldObject(row.Key).Pid == pid)
+                .Select(row => new ClassicIntInventoryEntry(owner, row.Key, row.Value[owner]));
+            return held.Concat(touched).Concat(inventory.Where(row => row.OwnerHandle == owner && WorldObject(row.ObjectHandle).Pid == pid));
+        }
+
+        // Stacks already in the live world are referenced by their ledger
+        // identity. This event's own creations stay in its object table.
+        bool IsHeld(int handle) => !objects.ContainsKey(handle) && (heldItems.ContainsKey(handle) || game.Equipment?.Held(handle) is not null);
+
+        Dictionary<int, int> HeldBy(int handle)
+        {
+            if (heldItems.TryGetValue(handle, out var owners)) return owners;
+            var source = game.Equipment?.Held(handle) ?? throw Failure(program, procedure, offset, "missing-world-object");
+            heldItems.Add(handle, owners = new() { [source.OwnerHandle] = source.Quantity });
+            return owners;
+        }
+
+        int TakeItem(int owner, int item, int count)
+        {
+            _ = WorldObject(owner);
+            if (IsHeld(item))
+            {
+                var owners = HeldBy(item);
+                var removed = Math.Min(owners.GetValueOrDefault(owner), count);
+                owners[owner] = owners.GetValueOrDefault(owner) - removed;
+                owners[0] = owners.GetValueOrDefault(0) + removed;
+                return removed;
+            }
+            _ = WorldObject(item);
+            var entry = inventory.SingleOrDefault(row => row.OwnerHandle == owner && row.ObjectHandle == item);
+            if (entry is null) return 0;
+            if (entry.Quantity > count || itemInstances.ContainsKey(owner))
+                throw Failure(program, procedure, offset, "partial-created-item-removal");
+            inventory.Remove(entry);
+            return entry.Quantity;
+        }
+
+        void GiveHeld(int owner, int item, int quantity)
+        {
+            if (owner == 0) return;
+            if (WorldObject(owner).Pid is not { } pid || pid >> 24 is not (0 or 1))
+                throw Failure(program, procedure, offset, "inventory-owner-type");
+            var owners = HeldBy(item);
+            // An item that somebody still carries is not duplicated.
+            if (owners.GetValueOrDefault(0) == 0 || quantity <= 0) return;
+            if (quantity > owners[0]) throw Failure(program, procedure, offset, "inventory-quantity-exceeds-removed-stack");
+            owners[0] -= quantity;
+            owners[owner] = owners.GetValueOrDefault(owner) + quantity;
+        }
+
+        void DestroyObject(int handle)
+        {
+            if (IsHeld(handle))
+            {
+                var owners = HeldBy(handle);
+                // Items just removed are the referenced object; otherwise the
+                // carrier loses the whole stack.
+                if (owners.GetValueOrDefault(0) == 0)
+                    foreach (var owner in owners.Keys.ToArray())
+                    { owners[0] = owners.GetValueOrDefault(0) + owners[owner]; owners[owner] = 0; }
+                return;
+            }
+            var target = WorldObject(handle);
+            if (handle == game.DudeObject || movements.Any(row => row.ObjectHandle == handle))
+                throw Failure(program, procedure, offset, "destroyed-object-effects-owner");
+            timers = ClassicIntTimerOwner.RemoveForObject(timers, handle);
+            if (createdObjects.ContainsKey(handle))
+            {
+                if (target.Pid >> 24 != 0 || itemInstances.GetValueOrDefault(handle) is { } parent && parent.Data[0] != 0)
+                    throw Failure(program, procedure, offset, "destroyed-creation-owner");
+                inventory.RemoveAll(row => row.ObjectHandle == handle);
+                createdObjects.Remove(handle); itemInstances.Remove(handle); objects.Remove(handle);
+                return;
+            }
+            objects[handle] = target with { Visible = false };
+            if (!destroyed.Contains(handle)) destroyed.Add(handle);
+        }
+
+        bool AdjustHeldCurrency(int owner, int amount)
+        {
+            if (amount >= 0)
+            {
+                if (amount != 0) currencyGrants[owner] = checked(currencyGrants.GetValueOrDefault(owner) + amount);
+                return true;
+            }
+            var remaining = checked(-amount);
+            if (CurrencyTotal(owner) < remaining) return false;
+            var granted = Math.Min(remaining, currencyGrants.GetValueOrDefault(owner));
+            if (granted != 0) currencyGrants[owner] -= granted;
+            remaining -= granted;
+            foreach (var entry in CarriedBy(owner, CurrencyPid).ToArray())
+            {
+                if (remaining == 0) break;
+                var spent = Math.Min(remaining, entry.Quantity);
+                remaining -= spent;
+                if (IsHeld(entry.ObjectHandle)) { _ = TakeItem(owner, entry.ObjectHandle, spent); continue; }
+                var at = inventory.IndexOf(entry);
+                if (entry.Quantity == spent) DestroyObject(entry.ObjectHandle);
+                else inventory[at] = entry with { Quantity = entry.Quantity - spent };
+            }
+            return true;
+        }
+
         int CurrencyTotal(int ownerHandle)
         {
+            if (game.InventoryContract is null && game.Equipment is not null)
+                return checked(CarriedBy(ownerHandle, CurrencyPid).Sum(row => row.Quantity) + currencyGrants.GetValueOrDefault(ownerHandle));
             var contract = game.InventoryContract ?? throw Failure(
                 program, procedure, offset, "missing-inventory-contract");
             return inventory.Where(row =>
@@ -1965,7 +2312,7 @@ internal static class ClassicIntProcedureVm
         string kind) where TKey : notnull =>
         values.TryGetValue(key, out var value)
             ? value
-            : throw Failure(program, procedure, offset, $"missing-{kind}");
+            : throw Failure(program, procedure, offset, $"missing-{kind}:{key}");
 
     private static int ReadOrInitialize(
         IDictionary<int, int> values,

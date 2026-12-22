@@ -50,16 +50,28 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
         return (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
     }
 
+    internal void DispatchMapUpdate(uint script)
+    {
+        var site = Current.Single(site => site.Slot.ScriptId == script);
+        Deliver(site, 23);
+        if (_entries[(player.MapPath, script)].Failure is { } failure) throw new NotSupportedException(failure);
+    }
+
     internal bool Step()
     {
         foreach (var site in Current.Where(site => site.Elevation == player.Elevation &&
-            ClassicHexGrid.Distance(site.Tile, player.Tile) <= site.Radius))
+            ClassicHexGrid.Distance(site.Tile, player.Tile) <= site.Radius)) Deliver(site, 2);
+        return Elevator is not null;
+    }
+
+    private void Deliver(ClassicSpatialSite site, int action)
+    {
         {
             var key = (player.MapPath, site.Slot.ScriptId);
             var (program, hash) = Program(site);
             var entry = _entries.GetValueOrDefault(key) ?? new ClassicSpatialSave(player.MapPath, player.Level.Sha256,
                 site.Slot.ScriptId, hash, player.Doors.InitialSpatialState(site), 0, null);
-            if (entry.Failure is not null) continue;
+            if (entry.Failure is not null) return;
             try
             {
                 ClassicElevator? pending = null;
@@ -69,7 +81,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
                         throw new NotSupportedException("Concurrent elevator signals need a request queue.");
                     pending = ResolveElevator(site, type);
                 }
-                var result = player.Doors.SpatialEvent(site, program, entry.State, entry.Activations == 0, Request);
+                var result = player.Doors.SpatialEvent(site, program, entry.State, entry.Activations == 0, Request, action);
                 _entries[key] = entry with { Activations = checked(entry.Activations + 1), State = result.State };
                 if (pending is not null) Elevator = pending;
             }
@@ -78,7 +90,6 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
                 _entries[key] = entry with { Failure = $"Spatial {program.Identity} at {site.Tile}: {error.Message}" };
             }
         }
-        return Elevator is not null;
     }
 
     // Only accept an unambiguous three-stop vault. The three MAP spatial

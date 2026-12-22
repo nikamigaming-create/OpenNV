@@ -452,6 +452,7 @@ foreach (var (target, terminal) in new[] { (0, (ushort)0x801c), (999, (ushort)0x
 Console.WriteLine("OPENNV_CLASSIC_TIMER_REMOVAL_PASS allTargetEvents=true unrelatedPreserved=true clockUnchanged=true cold=true atomic=true");
 ClassicNestedUseProbe.Run(gameContext);
 ClassicModuleInitializerProbe.Run(gameContext);
+ClassicScriptLanguageProbe.Run(gameContext);
 ClassicEventDispatchProbe.Run(gameContext);
 ClassicMapLocalsProbe.Run(gameContext);
 ClassicAcmProbe.Run();
@@ -683,8 +684,11 @@ foreach (var path in args)
                             program, "look_at_p_proc", entered.State, talkContext,
                             entered.WorldObjects, randomContract, talkBudget);
                         if (!looked.WorldObjects.ScriptOverrides ||
-                            looked.MessageEffects is not [{ MessageList: var lookList,
-                                MessageId: var lookMessage }] ||
+                            looked.MessageEffects is not [
+                                {
+                                    MessageList: var lookList,
+                                    MessageId: var lookMessage
+                                }] ||
                             lookList != messageList ||
                             !dialogueMessages.GetProperty("messages")
                                 .TryGetProperty(lookMessage.ToString(), out _))

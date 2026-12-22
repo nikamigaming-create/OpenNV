@@ -42,12 +42,13 @@ internal sealed partial class ClassicWorldPreview
     {
         var ground = player.Inventory.GroundItems;
         var represented = new HashSet<string>();
+        var hidden = player.Level.Objects.TopLevelObjects.Where(row => (row.Flags & 1) != 0).Select(row => row.Serial).ToHashSet();
         // Existing MAP geometry remains usable while its stack is still at the
         // original location. Moved and split stacks use their live ledger owner.
         foreach (var node in GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial") && !node.HasMeta("dynamic_item")))
         {
             var serial = node.GetMeta("source_serial").AsInt32();
-            node.Visible = !player.Inventory.Taken(player.MapPath, serial);
+            node.Visible = !player.Inventory.Taken(player.MapPath, serial) && !hidden.Contains(serial);
             var item = ground.FirstOrDefault(row => row.Origin.Map == player.MapPath && row.Object.Pid == row.Origin.Pid && row.Object.Serial == serial &&
                 row.Location.Tile == row.Object.Tile && row.Location.Elevation == row.Object.Elevation);
             if (item is not null) { node.SetMeta("source_item_id", item.Id); represented.Add(item.Id); }

@@ -51,13 +51,22 @@ internal sealed record ClassicIntExpressionContext(
     Action<int>? RequestElevator = null,
     Func<int, int>? ObjectArt = null,
     Func<int, string>? ObjectName = null,
-    IClassicIntEquipment? Equipment = null);
+    IClassicIntEquipment? Equipment = null,
+    int? Day = null,
+    Func<int, bool>? AnimationBusy = null,
+    int? DaysSinceVisited = null,
+    Func<int, int, int, bool>? CanPlaceActor = null);
+
+/// <summary>Whole items of one live stack and the object that carries them.</summary>
+internal sealed record ClassicIntHeldItem(int OwnerHandle, int Quantity);
 
 internal interface IClassicIntEquipment
 {
     int ReadSlot(int owner, int slot);
     int ItemSubtype(int pid);
+    IReadOnlyList<ClassicIntInventoryEntry> Carried(int owner, int pid);
     ClassicIntWorldObject? Find(int handle);
+    ClassicIntHeldItem? Held(int handle);
 }
 
 /// <summary>Dispatches nested source use in the caller's unpublished transaction.</summary>

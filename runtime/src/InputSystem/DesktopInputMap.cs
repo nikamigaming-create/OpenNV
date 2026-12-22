@@ -1,5 +1,4 @@
 using Godot;
-using OpenNV.Runtime.Compatibility.Jam;
 
 namespace OpenNV.Runtime.InputSystem;
 
@@ -27,22 +26,6 @@ internal static class DesktopInputMap
                 throw new InvalidOperationException(
                     $"Desktop mouse action did not retain its configured binding: {binding.Action}");
         }
-    }
-
-    internal static void ConfigureJamSprint(JamJvsSprintContract sprint)
-    {
-        ConfigureJamAction(
-            JamJvsSprintContract.InputAction,
-            sprint.DesktopPhysicalKey,
-            "JVS sprint");
-    }
-
-    internal static void ConfigureJamBulletTime(JamJbtBulletTimeContract bulletTime)
-    {
-        ConfigureJamAction(
-            JamJbtBulletTimeContract.InputAction,
-            bulletTime.DesktopPhysicalKey,
-            "JBT Bullet Time");
     }
 
     private static void ConfigureJamAction(

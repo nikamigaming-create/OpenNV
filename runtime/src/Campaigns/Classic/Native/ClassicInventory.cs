@@ -6,6 +6,9 @@ internal sealed record ClassicItemOrigin(string Map, string Sha256, int Serial, 
 internal sealed record ClassicItemLocation(string Kind, string? Map = null, int? Host = null, int? Tile = null, int? Elevation = null)
 {
     internal static ClassicItemLocation Player { get; } = new("player");
+    // Spent or destroyed items stay in the ledger so that every source stack
+    // can still be accounted for.
+    internal static ClassicItemLocation Removed { get; } = new("removed");
     internal static ClassicItemLocation Container(string map, int serial) => new("container", map, serial);
     internal static ClassicItemLocation Ground(string map, int tile, int elevation) => new("ground", map, Tile: tile, Elevation: elevation);
 }
@@ -14,7 +17,7 @@ internal sealed record ClassicItemChange(ClassicItemOrigin Origin, ClassicItemSt
 internal sealed record ClassicAmmoExpenditure(long ActionSequence, string WeaponId, ClassicItemOrigin Origin, int AmmoPid, int Rounds);
 internal sealed record ClassicShotPlan(long ActionSequence, string WeaponId, ClassicItemOrigin Origin, int AmmoPid, int BeforeRounds, int Rounds);
 internal sealed record ClassicInventoryState(ClassicItemChange[] Changes, string? LeftHand, string? RightHand, string? Armor, int ActiveHand, long NextId,
-    ClassicAmmoExpenditure[]? Expenditures = null);
+    ClassicAmmoExpenditure[]? Expenditures = null, ClassicGrantedItem[]? Grants = null);
 internal sealed record ClassicInventoryEntry(ClassicItemOrigin Origin, Fallout1NativeMapObject Object, ClassicItemDefinition Definition,
     string Id, ClassicItemLocation Location, int Amount);
 

@@ -114,7 +114,7 @@ internal sealed record ClassicCombatAction(long Sequence, string Map, int Target
         var random = player.CampaignRandom ?? throw new NotSupportedException("Attack has no shared campaign RNG.");
         var randomContract = player.RandomContract ?? throw new NotSupportedException("Campaign RNG contract is absent.");
         var source = player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial);
-        if (source.Inventory.Count != 0) throw new NotSupportedException("Target inventory requires equipped-item combat execution.");
+        if (player.Inventory.CarriesCombatGear(source.Serial)) throw new NotSupportedException("Target weapons, armor or drugs require equipped-item combat execution.");
         if (target.Results != 0) throw new NotSupportedException($"Target status 0x{target.Results:x} requires its source status owner.");
         if (((source.Fid >> 16) & 0xff) != 0) throw new NotSupportedException("Target source pose is not standing.");
         if (ClassicHexGrid.Distance(player.Tile, target.Tile) != 1) throw new InvalidOperationException("Basic punch target is not adjacent.");

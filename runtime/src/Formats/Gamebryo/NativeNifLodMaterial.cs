@@ -99,7 +99,7 @@ internal static class NativeNifLodMaterial
                 vec4 atlas = texture(base_map, UV);
                 // Distant object alpha is a runtime pass state, absent from
                 // these NIF properties. Use the FNV LOD Fixes cutout contract
-                // (greater than byte 128); see docs/distant-world.md.
+                // (greater than byte 128).
                 if (!landscape && atlas.a <= (128.0 / 255.0)) discard;
                 vec3 base = atlas.rgb * COLOR.rgb;
                 if (use_normal_map) {

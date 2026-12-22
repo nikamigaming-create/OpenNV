@@ -37,6 +37,9 @@ internal sealed class ClassicCombatEncounter
     internal int? ActorRotation(int serial) => _participants.TryGetValue(Key(_player.MapPath, serial), out var row) ? row.Rotation : null;
     internal IReadOnlyList<ClassicCombatDeath> Deaths => _deaths;
     internal int? ActorHitPoints(int serial) => _participants.TryGetValue(Key(_player.MapPath, serial), out var row) ? row.HitPoints : null;
+    // A script can injure a character outside combat. The injury outlives the
+    // encounter, so it is kept with the character's other scripted values.
+    internal int Injuries(string map, int serial) => _player.Actors?.Trait(map, serial, ClassicIntInjury.Trait, 0) ?? 0;
     internal int? ActorResults(int serial) => _participants.TryGetValue(Key(_player.MapPath, serial), out var row) ? row.Results : null;
     internal bool Dead(int serial) => Dead(_player.MapPath, serial);
     internal bool Dead(string map, int serial) => _participants.TryGetValue(Key(map, serial), out var actor) && actor.HitPoints == 0;
@@ -235,7 +238,7 @@ internal sealed class ClassicCombatEncounter
             throw new InvalidDataException($"Source critter {source.Serial} AP {instance.ActionPoints}/{maximum}, HP {instance.HitPoints}, AI {ai} or team {team} is invalid.");
         return new(level.Path, level.Sha256, source.Serial, source.ObjectId, source.Pid,
             ClassicPremadeReader.Hash(pro), _player.ActorMotion.Tile(level.Path, source), source.Elevation, instance.HitPoints, instance.ActionPoints,
-            maximum, instance.Results, ai, team,
+            maximum, instance.Results | Injuries(level.Path, source.Serial), ai, team,
             _player.ActorMotion.Rotation(level.Path, source));
     }
 
@@ -339,6 +342,7 @@ internal sealed class ClassicCombatEncounter
                 5 => actor with { AiPacket = row.Amount },
                 6 => actor with { Team = row.Amount },
                 10 => actor with { Rotation = row.Amount },
+                ClassicIntInjury.Trait => actor with { Results = actor.Results & ~ClassicIntInjury.Mask | row.Amount },
                 _ => actor,
             };
         }

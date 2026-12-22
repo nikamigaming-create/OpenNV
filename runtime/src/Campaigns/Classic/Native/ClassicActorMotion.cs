@@ -112,6 +112,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     // A normal animate_move_obj_to_tile cannot interrupt a busy sequence.
     // Keep the incumbent walk and still commit the script's timer and roll.
     internal int BusyRequests { get; private set; }
+    internal int UnreachableRequests { get; private set; }
 
     internal static int? ValidateRegistration(IReadOnlyList<ClassicIntMovement> movements,
         IReadOnlyList<ClassicIntAnimationCommand> commands)
@@ -164,6 +165,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             return () => { _walks[key] = stopped; Changed?.Invoke(); };
         }
         var busy = 0;
+        var unreachable = 0;
         var prepared = new Dictionary<(string, int), ClassicActorWalk>();
         foreach (var command in movements)
         {
@@ -174,7 +176,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (source.Prototype.ObjectType != 1 || !player.Level.Map.Elevations.ContainsKey(source.Elevation) ||
                 (source.Flags & 1) != 0 || command.Speed != 0 || command.DestinationElevation is not null || command.DestinationTile is < 0 or >= ClassicHexGrid.Count)
                 throw new NotSupportedException("Script movement requires a visible critter walking on its source floor.");
-            if (ClassicCritterInstance.Read(source) is { Results: not 0 } or { Dead: true } || ((source.Fid >> 16) & 0xff) != 0)
+            if (player.Combat.Injuries(player.MapPath, source.Serial) != 0 || ClassicCritterInstance.Read(source) is { Results: not 0 } or { Dead: true } || ((source.Fid >> 16) & 0xff) != 0)
                 throw new NotSupportedException("Actor status or stored action requires its own locomotion admission.");
             var key = (player.MapPath, source.Serial);
             // CLEAR cancels the pending motion at its last authoritative tile.
@@ -197,14 +199,18 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             var refused = tile != command.DestinationTile && route.Length == 0;
             var obstacle = refused && At(source.Elevation).Passages.Blocked.Contains(command.DestinationTile)
                 ? ObstacleAt(player.Level, source.Elevation, command.DestinationTile) : null;
-            var failure = refused && obstacle is null ? "No legal source hex path to the requested tile." : null;
+            // Without a route the source animation ends before its first step.
+            // The script continues; only the count records the refused walk.
+            var stranded = refused && obstacle is null;
+            if (stranded) unreachable++;
             prepared.Add(key, new(player.MapPath, player.Level.Sha256, source.Serial, source.Pid, source.Fid,
                 tile, source.Elevation, route.Length == 0 ? Rotation(player.MapPath, source) : ClassicHexGrid.Rotation(tile, route[0]),
-                command.DestinationTile, path, hash, route, 0, 0, 0, failure, false, obstacle));
+                stranded ? tile : command.DestinationTile, path, hash, route, 0, 0, 0, null, false, obstacle));
         }
         return () =>
         {
             BusyRequests += busy;
+            UnreachableRequests += unreachable;
             foreach (var (key, value) in prepared) _walks[key] = value;
         };
     }

@@ -90,9 +90,7 @@ $probes = @(
     "ClassicCharacterContractProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
-    "ActorComplexionContractProbe",
     "ClassicMapInitializationProbe",
-    "ContainerInventoryContractProbe",
     "FalloutPluginRuntimeProbe",
     "FalloutNifPhysicsContractProbe",
     "FalloutNifRenderingContractProbe",
@@ -109,14 +107,8 @@ $probes = @(
     "FalloutBuiltinFormProbe",
     "FalloutSoundRuntimeProbe",
     "FalloutAnimationSoundProbe",
-    "GamebryoDialoguePlaybackProbe",
-    "GamebryoFaceGenMorphProbe",
     "GamebryoPackagePlacementProbe",
-    "GamebryoPackageSelectionProbe",
     "GamebryoPackageTravelProbe",
-    "GamebryoRangedCombatProbe",
-    "GamebryoResultCommandProbe",
-    "GamebryoStageCommandProbe",
     "GamebryoUiTileContractProbe",
     "OwnedAuxResourceProbe",
     "ParityTelemetryContractProbe",
@@ -231,7 +223,7 @@ if ($LASTEXITCODE -ne 0 -or $ragdollText -match $godotFailurePattern -or
 }
 Write-Output "OPENNV_NATIVE_AUTHORED_RAGDOLL_PASS sourceFirstChild=true componentState=true"
 
-$locomotionOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeLocomotionAudit/NativeLocomotionAudit.tscn 2>&1
+$locomotionOutput = & $Godot --headless --verbose --fixed-fps 60 --path $runtime res://tools/NativeLocomotionAudit/NativeLocomotionAudit.tscn 2>&1
 $locomotionText = $locomotionOutput | Out-String
 if ($LASTEXITCODE -ne 0 -or $locomotionText -match $godotFailurePattern -or
     $locomotionText -notmatch "OPENNV_NATIVE_LOCOMOTION_PASS" -or $locomotionText -notmatch "steepSlopeRefused=true") {

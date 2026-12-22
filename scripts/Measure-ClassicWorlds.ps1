@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime'
 $previous = $env:OPENNV_RUNTIME_ROOT, $env:OPENNV_TEST_FO3_ROOT
-$scratch = [IO.Directory]::CreateTempSubdirectory('opennv-survey-')
+$scratch = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ('opennv-survey-' + [guid]::NewGuid().ToString('N'))))
 try {
     $env:OPENNV_RUNTIME_ROOT = $runtime
     $env:OPENNV_TEST_FO3_ROOT = (Resolve-Path -LiteralPath $Fallout3Root).Path
@@ -27,11 +27,13 @@ try {
     $incomplete = 0
     while ($at -lt $end) {
         $size = [Math]::Min($BatchSize, $end - $at)
+        $ErrorActionPreference = 'Continue' # Windows PowerShell turns native stderr into errors
         $output = & $Godot --headless --xr-mode off --path $runtime --log-file $log @(
             'res://tools/ClassicSceneryFitAudit/ClassicSceneryFitAudit.tscn', '--',
             '--survey', $Campaign, $root, $donor, $at, $size
         ) 2>&1
         $result = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
         $range = $output -match '^OPENNV_SURVEY_RANGE '
         $complete = $output -match '^OPENNV_SURVEY_COMPLETE '
         if ($result -notin 0, 2 -or $range.Count -ne 1 -or $complete.Count -ne 1 -or
@@ -42,7 +44,7 @@ try {
         $next = [int]$Matches[1]
         $end = [Math]::Min($end, [int]$Matches[2])
         $rows = @($output | ForEach-Object {
-            if ($_ -match '^OPENNV_SURVEY_FLOOR (.+)$') { $Matches[1] | ConvertFrom-Json -Depth 16 }
+            if ($_ -match '^OPENNV_SURVEY_FLOOR (.+)$') { $Matches[1] | ConvertFrom-Json }
         })
         $indices = @($rows.index | Sort-Object -Unique)
         if ($next -le $at -or $next -gt $end -or $indices.Count -ne $next - $at -or
@@ -64,7 +66,7 @@ try {
     if ($incomplete -gt 0) { throw "$Campaign has $incomplete incomplete survey rows in the requested range." }
 } finally {
     $env:OPENNV_RUNTIME_ROOT, $env:OPENNV_TEST_FO3_ROOT = $previous
-    if ($scratch.Parent.FullName -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
+    if ($scratch.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\', '/') -and
         $scratch.Name.StartsWith('opennv-survey-')) {
         Remove-Item -LiteralPath $scratch.FullName -Recurse -Force
     }

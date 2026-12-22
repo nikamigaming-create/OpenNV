@@ -49,7 +49,7 @@ internal static partial class RuntimeKnowledgeGraph
         var revision = Git(repository, "rev-parse", "HEAD").Trim();
         var referenceFiles = Git(reference, "ls-files", "-z").Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var files = Git(repository, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-            "runtime", "tools", "contract-tests", "docs/implementation-plan.md")
+            "runtime", "tools", "contract-tests", "docs/plan.md")
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
         Build(reference, repository, output, audits, referenceFiles, files, referenceRevision, revision);
         Console.WriteLine(File.ReadAllText(Path.Combine(output, "summary.json")));

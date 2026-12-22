@@ -65,11 +65,15 @@ internal static class ClassicIntTimerOwner
         return (int)(minutes / 60 % 24 * 100 + minutes % 60);
     }
 
-    internal static ClassicIntTimerState RemoveForObject(ClassicIntTimerState source, int targetHandle)
+    internal static ClassicIntTimerState RemoveForObject(ClassicIntTimerState source, int targetHandle, int? fixedParameter = null)
     {
         source.Validate();
         if (targetHandle == 0) throw new InvalidOperationException("Classic INT timer target is null.");
-        var result = source with { Pending = source.Pending.Where(row => row.TargetHandle != targetHandle).ToArray() };
+        var result = source with
+        {
+            Pending = source.Pending.Where(row => row.TargetHandle != targetHandle ||
+            fixedParameter is { } parameter && row.FixedParameter != parameter).ToArray()
+        };
         result.Validate();
         return result;
     }

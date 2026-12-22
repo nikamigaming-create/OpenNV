@@ -23,7 +23,7 @@ fresh private output includes `winning-records.jsonl`, `winning-resources.jsonl`
 `archive-stored-extents.jsonl`, `summary.json`, `record-layouts.json`, grouped
 `failures.json` and every failed identity in `failure-instances.jsonl`.
 Unknown discovery remains unknown. Byte/layout accounting does not certify
-decoding, command effects or runtime readiness. See [corpus accounting](../../docs/corpus-audit.md).
+decoding, command effects or runtime readiness.
 
 Add `--selection-variants` to enumerate every on/off subset of the supplied
 configured catalog selections through the ordinary dependency/order/settings
@@ -45,7 +45,7 @@ or absent runtime caller context remains explicit; signature admission does not
 certify command effects or feasible game states. Compiled-only programs and SCDA
 execution ownership are reported independently. Numeric values and loop counts
 are unbounded, so this is authored alternative coverage, not an exhaustive
-simulation of every possible game state. See [the audit contract](../../docs/quest-graph-audit.md).
+simulation of every possible game state.
 
 `script-capability-map` reads a completed private quest-graph audit and joins
 its statement operations to literal dispatch guards in the current repository
@@ -186,7 +186,6 @@ directed exterior portals and finite authored actor/resource alternatives.
 full source scope. Use explicit `--scope component --seed plugin:hex-object`
 for the previous interior diagnostic selection. Required runtime/native/state
 coverage remains explicit, so source-only success cannot return readiness.
-See [cell graph coverage](../../docs/cell-graph-audit.md).
 
 Use `--compress-reports` to stream the complete CELL and component JSON into
 `.json.gz` files. Every field/failure remains in the report; the compact

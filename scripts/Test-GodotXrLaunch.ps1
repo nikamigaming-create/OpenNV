@@ -43,7 +43,7 @@ if ($Campaign -in 'fallout-1','fallout-2') {
 }
 $previous = $env:OPENNV_RUNTIME_ROOT, $env:XR_RUNTIME_JSON, $env:OPENXR_SIMULATOR_DATA_DIR,
     $env:OPENXR_SIMULATOR_HEADLESS, $env:OPENXR_SIMULATOR_LOG_PATH, $env:OPENNV_XR_TEST_TOUR, $env:OPENNV_XR_TEST_EXPORT
-$scratch = [IO.Directory]::CreateTempSubdirectory('opennv-profile-')
+$scratch = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ('opennv-profile-' + [guid]::NewGuid().ToString('N'))))
 try {
     $folder = $scratch.FullName
     $env:OPENNV_RUNTIME_ROOT = $runtime
@@ -130,7 +130,7 @@ try {
 } finally {
     $env:OPENNV_RUNTIME_ROOT, $env:XR_RUNTIME_JSON, $env:OPENXR_SIMULATOR_DATA_DIR,
         $env:OPENXR_SIMULATOR_HEADLESS, $env:OPENXR_SIMULATOR_LOG_PATH, $env:OPENNV_XR_TEST_TOUR, $env:OPENNV_XR_TEST_EXPORT = $previous
-    if ($scratch.Parent.FullName -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
+    if ($scratch.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\', '/') -and
         $scratch.Name.StartsWith('opennv-profile-')) {
         Remove-Item -LiteralPath $scratch.FullName -Recurse -Force
     }

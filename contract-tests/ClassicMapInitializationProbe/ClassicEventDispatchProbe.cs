@@ -76,6 +76,7 @@ internal static class ClassicEventDispatchProbe
         Add("description_p_proc", (0x801c, null));
         return new("synthetic-event-dispatch", declarations, declarations.ToDictionary(row => row.Name),
             declarations.SelectMany(row => row.Instructions).ToDictionary(row => row.Offset),
-            new Dictionary<int, string>(), new Dictionary<int, string>()) { StartupProcedure = "StaRt" };
+            new Dictionary<int, string>(), new Dictionary<int, string>())
+        { StartupProcedure = "StaRt" };
     }
 }

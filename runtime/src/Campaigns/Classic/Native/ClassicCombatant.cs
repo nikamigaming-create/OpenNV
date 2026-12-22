@@ -21,7 +21,7 @@ internal sealed class ClassicCombatant
         Source = player.Catalog.Load(actor.Map).Objects.TopLevelObjects.Single(row => row.Serial == actor.Serial);
         _bytes = player.Catalog.Read(Source.Prototype.LogicalPath!, out _);
         if (_bytes.Length != 416 || ClassicPremadeReader.Hash(_bytes) != actor.PrototypeSha256 ||
-            Source.Inventory.Count != 0 ||
+            player.Inventory.CarriesCombatGear(actor.Serial) ||
             (Word(44) & ~0x60) != 0 || actor.Results != 0 || ((Source.Fid >> 16) & 0xff) != 0)
             throw new NotSupportedException("Combatant needs its unowned script, equipment, status or prototype-flag behavior.");
         if (Experience < 0 || KillType is < 0 or >= 19 || DamageType != 0)

@@ -9,7 +9,7 @@ internal sealed record ClassicPlayerSave(string Schema, string Campaign, string 
     ClassicDoorWorldSave? Doors = null, ClassicObjectAnimationSave? Animations = null,
     ClassicCombatEncounterSave? Combat = null, ClassicCampaignEventSave? CampaignEvents = null,
     ClassicRetailRandomLifecycleState? CampaignRandom = null, int Experience = 0, ClassicActorScriptsSave? ActorScripts = null,
-    ClassicSpatialSave[]? Spatial = null);
+    ClassicSpatialSave[]? Spatial = null, IReadOnlyDictionary<string, long>? LeftMaps = null, int[]? WorldPosition = null);
 
 /// <summary>The classic player owns movement and persistence; cameras, meshes and HUDs consume it.</summary>
 internal sealed class ClassicPlayerSession
@@ -71,6 +71,27 @@ internal sealed class ClassicPlayerSession
         RefreshPassages();
     }
     internal ClassicMapLevel Level => _level;
+    // A map stays on its first run for the whole visit. Leaving ends it, not
+    // the first script event or a change of floor.
+    private readonly Dictionary<string, long> _leftMaps = new(StringComparer.Ordinal);
+    internal int? DaysSinceVisited => !_leftMaps.TryGetValue(MapPath, out var left) ? -1 :
+        Doors.TimerContract is { } clock && Doors.CurrentGameTime is { } now ? (int)((now - left) / (clock.TicksPerSecond * 86400L)) : null;
+    private (string Map, bool Unused) _authoredState;
+    internal bool FirstVisit
+    {
+        get
+        {
+            if (_authoredState.Map != MapPath) _authoredState = (MapPath,
+                (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(_catalog.Read(MapPath, out _).AsSpan(40)) & 1) == 0);
+            return _authoredState.Unused && !_leftMaps.ContainsKey(MapPath);
+        }
+    }
+    // Overland coordinates outlive the map that was entered from them.
+    private (int X, int Y)? _worldPosition;
+    private ClassicTravelStop? _chosenStop;
+    internal (int X, int Y)? WorldPosition => _worldPosition ??= _catalog.Destinations
+        .Where(stop => stop.X is not null).OrderByDescending(stop => stop.MapPath == _catalog.StartingMap)
+        .Select(stop => ((int, int)?)(stop.X!.Value, stop.Y!.Value)).FirstOrDefault();
     internal ClassicInventory Inventory { get; }
     internal ClassicDoorWorld Doors { get; }
     internal ClassicSpatialTriggers Spatial { get; }
@@ -167,10 +188,10 @@ internal sealed class ClassicPlayerSession
         Combat.WorldChanged += RefreshNavigation;
         ActorMotion.Changed += RefreshNavigation;
         Doors.PassageChanged += RefreshPassages; RefreshPassages();
-        if (!Walkable.Contains(Tile)) throw new InvalidDataException("Source MAP entry is blocked; map initialization must resolve it before player admission.");
+        if (Tile is < 0 or >= ClassicHexGrid.Count) throw new InvalidDataException("Source MAP entry is outside its map.");
     }
 
-    internal Action PrepareMapStart(ClassicIntMapStartOverride arrival, ClassicIntWorldObjectState proposed)
+    internal Action PrepareMapStart(ClassicIntMapStartOverride arrival)
     {
         if (arrival.TileX is < 0 or >= ClassicHexGrid.Width || arrival.TileY is < 0 or >= ClassicHexGrid.Width ||
             arrival.Rotation is < 0 or >= 6 || !_level.Map.Elevations.ContainsKey(arrival.Elevation))
@@ -178,9 +199,6 @@ internal sealed class ClassicPlayerSession
         var destination = checked(arrival.TileY * ClassicHexGrid.Width + arrival.TileX);
         var grid = new ClassicMapNavigation(_level.Map, _level.Objects, arrival.Elevation,
             row => Combat.Dead(row.Serial) ? false : Doors.Blocks(row), row => ActorMotion.Tile(MapPath, row));
-        if (!grid.Walkable.Contains(destination) || proposed.CreatedObjects.Keys.Select(handle => proposed.Objects[handle])
-            .Any(row => row.Pid >> 24 == 1 && row.Elevation == arrival.Elevation && row.Tile == destination))
-            throw new InvalidOperationException($"Map script requested an occupied starting hex {destination} on floor {arrival.Elevation}.");
         return () =>
         {
             Elevation = arrival.Elevation;
@@ -189,6 +207,24 @@ internal sealed class ClassicPlayerSession
             _navigation = grid;
         };
     }
+
+    internal Action PrepareRelocation(ClassicIntWorldObject target)
+    {
+        if (target.Elevation != Elevation)
+            throw new NotSupportedException("A script moves the player to another floor without its level transition owner.");
+        var place = PrepareMapStart(new(target.Tile % ClassicHexGrid.Width, target.Tile / ClassicHexGrid.Width, target.Elevation, Rotation));
+        return () =>
+        {
+            _path.Clear(); _redirect = null; StepFraction = 0;
+            place();
+            RefreshNavigation();
+        };
+    }
+
+    internal bool CanPlaceActor(int handle, int tile, int elevation) => _level.Map.Elevations.ContainsKey(elevation) &&
+        !(elevation == Elevation && tile == Tile) &&
+        new ClassicMapNavigation(_level.Map, _level.Objects, elevation, row => row.Serial == handle - 1 || Combat.Dead(row.Serial) ? false : Doors.Blocks(row),
+            row => ActorMotion.Tile(MapPath, row)).Walkable.Contains(tile);
 
     private void RefreshPassages()
     {
@@ -227,8 +263,13 @@ internal sealed class ClassicPlayerSession
             throw new InvalidDataException("Source exit destination elevation or rotation is invalid.");
         var navigation = new ClassicMapNavigation(next.Map, next.Objects, elevation, row => Combat.Dead(next.Path, row.Serial) ? false : Doors.BlocksAt(next.Path, row),
             row => ActorMotion.Tile(next.Path, row));
-        if (!navigation.Walkable.Contains(tile)) throw new InvalidDataException("Source exit arrival is blocked; its map initialization is still required.");
+        // Authored arrivals can share a hex with scenery or a resident. The map
+        // script or the player's next step leaves it, exactly as after a door.
+        if (tile is < 0 or >= ClassicHexGrid.Count) throw new InvalidDataException("Source exit arrival is outside its map.");
         Animations.Leave(next.Path);
+        if (next.Path != MapPath) _leftMaps[MapPath] = Doors.CurrentGameTime ?? 0;
+        if (_chosenStop is { X: { } worldX, Y: { } worldY } stop && stop.MapPath == next.Path) _worldPosition = (worldX, worldY);
+        _chosenStop = null;
         Doors.Leave(next.Path);
         _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
         MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
@@ -271,6 +312,7 @@ internal sealed class ClassicPlayerSession
     {
         if (!WorldDestinations().Contains(stop))
             throw new InvalidDataException("That world entrance is unavailable.");
+        _chosenStop = stop;
         return stop.Resolve(_catalog);
     }
 
@@ -353,7 +395,8 @@ internal sealed class ClassicPlayerSession
         if (Moving) throw new InvalidOperationException("Finish the current walk before saving.");
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
-            Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save());
+            Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save(),
+            LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null);
         var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (_sourceRecoveryBackup is { } recovered)
         {
@@ -394,11 +437,17 @@ internal sealed class ClassicPlayerSession
             save.Doors, initialization, save.Animations, combatActive, combatModes, savedCombat: save.Combat,
             savedCampaignEvents: save.CampaignEvents, randomContract: initializationContract, savedRandom: save.CampaignRandom, combatContracts: combatContracts, savedActors: save.ActorScripts);
         result.Spatial.Restore(save.Spatial ?? []);
+        // Earlier saves retained every map's event ledger instead of this list.
+        var left = save.LeftMaps ?? save.CampaignEvents?.Events.Select(row => row.Map).Distinct().Where(map => map != save.MapPath).ToDictionary(map => map, _ => 0L) ?? [];
+        if (left.Any(row => row.Value < 0 || !sourceCatalog.Maps.Contains(row.Key)) || save.WorldPosition is { } saved && (saved.Length != 2 || saved.Any(value => value < 0)))
+            throw new InvalidDataException("Saved travel history names an unknown map or position.");
+        foreach (var (map, tick) in left) result._leftMaps[map] = tick;
+        if (save.WorldPosition is { } world) result._worldPosition = (world[0], world[1]);
         if (sourceChanged) result._sourceRecoveryBackup = originalBytes;
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema or DoorSaveSchema && save.Doors is null) throw new InvalidDataException("The current save requires its complete door state.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema && save.Doors?.ExternalOwners is null) throw new InvalidDataException("The current save requires exported-variable ownership.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema && save.Doors?.Clock is null) throw new InvalidDataException("The current save requires its script clock and pending events.");
-        if (save.MapSha256 != result._mapSha256 || save.Elevation != result.Elevation || !result.Walkable.Contains(save.Tile) ||
+        if (save.MapSha256 != result._mapSha256 || save.Elevation != result.Elevation || save.Tile is < 0 or >= ClassicHexGrid.Count ||
             save.Rotation is < 0 or >= 6 || save.HitPoints is < 0 || save.HitPoints > result.Stats.HitPoints || save.CompletedSteps < 0 || save.Experience < 0 || save.Combat is not null && save.Combat.AwardedExperience != save.Experience || save.Combat?.PlayerHitPoints is >= 0 && save.Combat.PlayerHitPoints != save.HitPoints)
             throw new InvalidDataException("Saved player state no longer matches the owned map or character.");
         result.Tile = save.Tile; result.Rotation = save.Rotation; result.HitPoints = save.HitPoints; result.CompletedSteps = save.CompletedSteps; result.Experience = save.Experience;
