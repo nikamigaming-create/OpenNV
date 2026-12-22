@@ -11,6 +11,7 @@ internal sealed partial class ClassicCountry : Node3D
     internal ClassicCountryMap Map { get; private set; } = null!;
     internal ClassicCountryLand Land { get; private set; } = null!;
     internal ClassicCountryGrowth Growth { get; private set; } = null!;
+    internal ClassicCountrySites Sites { get; private set; } = null!;
     /// <summary>The middle of the square of ground every classic map covers.</summary>
     internal static readonly Vector3 Middle = (Fallout1.Fo1HexMath.FloorPatchCenter(0) + Fallout1.Fo1HexMath.FloorPatchCenter(9999)) / 2;
 
@@ -25,9 +26,9 @@ internal sealed partial class ClassicCountry : Node3D
             picture.BlitRect(tile, new(Vector2I.Zero, size), new(index % sheet.Columns * size.X, index / sheet.Columns * size.Y));
         }
         var clock = System.Diagnostics.Stopwatch.StartNew(); long Lap() { var at = clock.ElapsedMilliseconds; clock.Restart(); return at; }
-        Map = new(picture, catalog.Overland, Places(catalog, art, assets));
+        Map = new(picture, catalog.Overland, Places(catalog, art, assets), ClassicSiteRecipes.Of(catalog.Campaign));
         var raised = Lap(); Land = new(); AddChild(Land); Land.Configure(Map, assets); var drawn = Lap();
-        Growth = new(); AddChild(Growth); Growth.Configure(Map, assets); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms growth={Lap()}ms");
+        Growth = new(); AddChild(Growth); Growth.Configure(Map, assets); Sites = new(); AddChild(Sites); Sites.Configure(Map, assets); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms growth={Lap()}ms");
         foreach (var place in Map.Places.Where(place => place.Under))
         {
             var mouth = new Node3D { Name = "WayIn" + place.Area }; AddChild(mouth); var ground = ClassicCountryMap.Ground(place.At); mouth.Position = new(ground.X, place.Level - .1f, ground.Y);
@@ -40,7 +41,7 @@ internal sealed partial class ClassicCountry : Node3D
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>
     internal void Lay(ClassicCountryPlace? place, Vector2 at, Vector3? soil, ClassicGorge? gorge = null)
     {
-        var was = Map.Clearing; Map.Clear(place is null ? at : null); if (was is not null || Map.Clearing is not null) { Anchor(at, Middle); Look(Middle); Land.Renew(); Growth.Look(at); Growth.Renew(); }
+        var was = Map.Clearing; Map.Clear(place is null ? at : null); if (was is not null || Map.Clearing is not null) { Anchor(at, Middle); Look(Middle); Land.Renew(); Growth.Look(at); Growth.Renew(); Sites.Renew(); }
         Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level); Land.Under(soil, gorge); Look(Middle);
     }
     internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.At == new Vector2(spot.X, spot.Y)) : null;
@@ -59,6 +60,7 @@ internal sealed partial class ClassicCountry : Node3D
     internal Vector3 Foot(Vector3 scene) { scene.Y = Map.HeightAt(MapPoint(scene)) + Position.Y; return scene; }
     internal Vector3 Scene(Vector2 at) { var ground = ClassicCountryMap.Ground(at); return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y); }
 
-    internal void Look(Vector3 from) { var at = MapPoint(from); Land.Look(at); Growth.Look(at); }
-    internal void Finish() { Land.Finish(); Growth.Finish(); }
+    internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth);
+    internal void Look(Vector3 from) { var at = MapPoint(from); Land.Look(at); Growth.Look(at); Sites.Look(at); }
+    internal void Finish() { Land.Finish(); Growth.Finish(); Sites.Finish(); }
 }

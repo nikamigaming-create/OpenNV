@@ -30,7 +30,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
 
     private sealed class Stand
     {
-        internal required Kind Kind; internal required (Mesh Mesh, Transform3D At)[] Parts; internal required MultiMeshInstance3D[] Drawn; internal required int Seed;
+        internal required Kind Kind; internal required (Mesh Mesh, Transform3D At)[] Parts; internal required MultiMeshInstance3D[] Drawn; internal required int Seed; internal float Half;
         internal (int X, int Y) Centre = (int.MinValue, 0); internal Task<(float[][] Rows, List<(Vector2 At, float Reach)> Solid)>? Work; internal List<(Vector2 At, float Reach)> Solid = [];
     }
 
@@ -57,7 +57,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                 CastShadow = kind.Reach < 100 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
             }).ToArray();
             foreach (var node in drawn) AddChild(node);
-            _stands.Add(new() { Kind = kind, Parts = parts, Drawn = drawn, Seed = index * 17 + 3 });
+            _stands.Add(new() { Kind = kind, Parts = parts, Drawn = drawn, Seed = index * 17 + 3, Half = parts.Select(part => part.Item2 * part.Item1.GetAabb()).Max(box => Math.Max(Math.Max(-box.Position.X, box.End.X), Math.Max(-box.Position.Z, box.End.Z))) });
         }
     }
 
@@ -122,9 +122,13 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                     default: continue;
                 }
                 if (Dice(3) >= chance || _map.Places.Any(place => ClassicCountryMap.Outside(place, at) < 5 + kind.Block) || _map.Clearing is { } here && ClassicCountryMap.Outside(here, at) < 5 + kind.Block) continue;
+                // Grass grows between the things people left; nothing bigger does.
+                if (kind.Reach >= 100 && _map.Sites.Any(site => site.Far(at) < site.Recipe.Clear + 1 + kind.Block)) continue;
                 var size = Mathf.Lerp(kind.Least, kind.Most, Dice(4)); var ground = ClassicCountryMap.Ground(at); var height = _map.HeightAt(at);
+                // Something wide sits as low as the lowest ground under it.
+                if (kind.Block >= 2) for (var side = 0; side < 16; side++) height = Math.Min(height, _map.HeightAt(at + Vector2.FromAngle(side % 8 * Mathf.Tau / 8) * stand.Half * size * (side < 8 ? .45f : .85f) / ClassicCountryMap.Metres));
                 var stands = new Basis(Vector3.Up, turn);
-                if (!kind.Upright)
+                if (!kind.Upright && kind.Block < 5)
                 {
                     float east = (_map.HeightAt(at + Vector2.Right * .5f) - _map.HeightAt(at - Vector2.Right * .5f)) / ClassicCountryMap.Metres, south = (_map.HeightAt(at + Vector2.Down * .5f) - _map.HeightAt(at - Vector2.Down * .5f)) / ClassicCountryMap.Metres;
                     var up = new Vector3(-east * ClassicCountryMap.East.X - south * ClassicCountryMap.South.X, 1, -east * ClassicCountryMap.East.Y - south * ClassicCountryMap.South.Y).Normalized();

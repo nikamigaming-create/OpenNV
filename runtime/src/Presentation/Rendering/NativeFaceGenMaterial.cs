@@ -106,7 +106,9 @@ internal static class NativeFaceGenMaterial
             }
         }
         var code = BuildShader(string.Join(", ", modes), repeats, alphaTest);
-        if (!Shaders.TryGetValue(code, out var compiled))
+        // Faces are made on more than one thread.
+        Shader? compiled;
+        lock (Shaders) if (!Shaders.TryGetValue(code, out compiled))
         {
             var pass = new NativeSurfacePass(string.Join(", ", modes), repeats, alphaTest, FalloutNifBlendMode.Opaque, Face: true);
             Shaders.Add(code, compiled = pass.Describe(new Shader { Code = code }));

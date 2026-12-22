@@ -22,7 +22,9 @@ public sealed partial class ClassicLandAudit : Node3D
             var art = new ClassicArtCache(path => catalog.Read(path, out _)); var clock = System.Diagnostics.Stopwatch.StartNew();
             var country = new ClassicCountry(); AddChild(country); country.Configure(catalog, art, assets); var map = country.Map;
             GD.Print($"OPENNV_CLASSIC_LAND campaign={args[1]} size={map.Width}x{map.Height} metres={map.Width * ClassicCountryMap.Metres}x{map.Height * ClassicCountryMap.Metres} places={map.Places.Length} roads={map.Roads.Count} built={clock.ElapsedMilliseconds}ms missing={country.Growth.Missing.Count}");
-            foreach (var row in country.Growth.Missing) GD.Print("  missing " + row);
+            foreach (var row in country.Growth.Missing.Concat(country.Sites.Missing)) GD.Print("  missing " + row);
+            foreach (var road in map.Roads) GD.Print($"  road {map.Places.MinBy(place => place.At.DistanceTo(road[0]))!.Name} - {map.Places.MinBy(place => place.At.DistanceTo(road[^1]))!.Name}: {road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres:f0} m");
+            foreach (var site in map.Sites) GD.Print($"  site {site.Recipe.Name} at={site.At} level={site.Level:f1} things={site.Recipe.Things.Length}");
             foreach (var place in map.Places) GD.Print($"  place {place.Name} at={place.At} level={place.Level:f1} near={map.Places.Where(other => other != place).Min(other => other.At.DistanceTo(place.At)):f0} ways={string.Join(',', place.Ways.Select(way => Path.GetFileNameWithoutExtension(way.MapPath)))}");
             using (var chart = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgb8))
             {
@@ -34,6 +36,21 @@ public sealed partial class ClassicLandAudit : Node3D
             var camera = new Camera3D { Fov = 60, Far = 9000 }; AddChild(camera); camera.MakeCurrent(); var number = 0;
             foreach (var spot in args[4].Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
+                // "Name~angle~distance~height" looks at a site made by hand, from the road when the angle is nought.
+                if (spot.Contains('~'))
+                {
+                    var asked = spot.Split('~'); float Number(int index, float other) => index < asked.Length ? float.Parse(asked[index], System.Globalization.CultureInfo.InvariantCulture) : other;
+                    foreach (var site in map.Sites.Where(site => System.Text.RegularExpressions.Regex.IsMatch(site.Recipe.Name, asked[0], System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                    {
+                        var from = new Vector2(0, Number(2, site.Recipe.Clear * 1.7f)).Rotated(-site.Yaw - Mathf.DegToRad(Number(1, 0))); var stands = ClassicCountryMap.Ground(site.At) + from; var on = ClassicCountryMap.Map(stands);
+                        country.Anchor(site.At, Vector3.Zero, site.Level); country.Look(Vector3.Zero); clock.Restart(); country.Finish(); var made = clock.ElapsedMilliseconds;
+                        camera.Position = new(from.X, Math.Max(map.HeightAt(on) - site.Level, -1) + Number(3, 1.7f), from.Y); camera.LookAt(Vector3.Up * Number(4, 1.6f));
+                        if (DisplayServer.GetName() == "headless") continue;
+                        for (var frame = 0; frame < 8; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var shot = GetViewport().GetTexture().GetImage(); shot.SaveJpg(Path.Combine(args[3], $"{++number:00}.jpg"), .88f); GD.Print($"OPENNV_CLASSIC_LAND_SITE {number} {site.Recipe.Name} ready={made}ms");
+                    }
+                    foreach (var row in country.Sites.Missing) GD.Print("  missing " + row); country.Sites.Missing.Clear(); continue;
+                }
                 var part = spot.Split(':').Select(text => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); var at = new Vector2(part[0], part[1]);
                 country.Anchor(at, Vector3.Zero); country.Look(Vector3.Zero); clock.Restart(); country.Finish(); var ready = clock.ElapsedMilliseconds;
                 camera.Position = Vector3.Up * part[2]; camera.Rotation = new(Mathf.DegToRad(part[4]), Mathf.DegToRad(part[3]), 0);

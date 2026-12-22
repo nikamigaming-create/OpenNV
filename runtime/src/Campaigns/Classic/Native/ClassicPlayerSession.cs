@@ -293,8 +293,9 @@ internal sealed partial class ClassicPlayerSession
         Road(journey);
         _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
         MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
-        // A script can take the player to another town without a journey.
-        if (journey == 0 && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town) { _worldPosition = town; Cross(town, town); }
+        // A script can take the player to another town without a journey. A meeting on the road stays where it happened,
+        // though the map it is on may belong to some place as well.
+        if (journey == 0 && _meeting?.Map != MapPath && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town) { _worldPosition = town; Cross(town, town); }
         BringCompanions(previousMap);
         Encounter();
         Park();

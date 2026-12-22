@@ -40,7 +40,8 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 | Fallout quests, same method | 20, and 13 that cannot be finished as shipped |
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
 | Ray scan of every reachable hex on 338 floors | Fallout 12,418 faults in 1.51 million looks; Fallout 2 47,388 in 2.90 million |
-| Walk across the connected land, both games | Pass, at 3 to 18 frames a second beside towns, which is too slow |
+| Walk from one town to the next across the connected land, both games | Pass, mostly at 60 frames a second and 21 at the lowest. The town ahead still stops the game for up to 2.3 seconds as it is built |
+| Hand-made sites in the connected land | 56 (26 and 30) load with every model found. Looked at in pictures from one side each; not yet walked round in play or seen in a headset |
 | Fallout 3 and New Vegas title menu and New Game | Pass with 5 and 9 add-ons |
 | Live OpenXR rig, no headset | Bindings and poses resolve |
 

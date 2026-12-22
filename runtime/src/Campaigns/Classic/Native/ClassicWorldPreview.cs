@@ -405,8 +405,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
     internal static bool Enclosed(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets, string path)
     {
         var level = catalog.Load(path); var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
-        var floors = level.Map.Elevations[level.Map.EnteringElevation].Select(value => (int)(value & 0xfff)).Where(id => id != 1 && id < names.Count).ToArray();
-        if (floors.Count(id => assets.GroundBinding(names[id])?.Enclosed == true) > floors.Length / 2) return true;
+        var floors = level.Map.Elevations[level.Map.EnteringElevation].Select(value => (int)(value & 0xfff)).Where(id => id != 1 && id < names.Count).GroupBy(id => id).ToDictionary(kind => kind.Key, kind => kind.Count());
+        if (floors.Where(kind => assets.GroundBinding(names[kind.Key])?.Enclosed == true).Sum(kind => kind.Value) > floors.Values.Sum() / 2) return true;
         int walls = 0, cave = 0;
         foreach (var row in level.Objects.TopLevelObjects.Where(row => row.Elevation == level.Map.EnteringElevation && row.Prototype.ObjectType == 3 && row.Tile >= 0 && (row.Flags & 1) == 0))
             try

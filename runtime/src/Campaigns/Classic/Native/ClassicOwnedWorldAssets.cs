@@ -50,6 +50,11 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
+    /// <summary>A model put together to stand by itself, around its own middle and on the ground.</summary>
+    internal Node3D Placed(string model)
+    {
+        var (root, live) = Assembly(model); if (live) _assemblies.Remove(model); return live ? root : ClassicDonorPresentation.CloneStatic(root);
+    }
     private Node3D PosedBody(string text)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
@@ -57,8 +62,12 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
     }
 
+    private readonly string? _newVegasRoot, _fallout3Root;
+    /// <summary>The same installation opened once more, for work on another thread. Nothing is shared between the two.</summary>
+    internal ClassicOwnedWorldAssets Again() => new(_newVegasRoot, _fallout3Root);
     internal ClassicOwnedWorldAssets(string? newVegasRoot, string? fallout3Root = null)
     {
+        (_newVegasRoot, _fallout3Root) = (newVegasRoot, fallout3Root);
         Recipe = JsonSerializer.Deserialize<ClassicWorldAssetRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-world-assets-v1.json"))
             ?? throw new InvalidDataException("Classic world material recipe is absent.");
         if (Recipe.Schema != "opennv-classic-owned-world/v1") throw new InvalidDataException("Classic world material recipe is unsupported.");
@@ -80,17 +89,21 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         ?? throw new FileNotFoundException($"Owned scenery resource absent from selected donor libraries ({game ?? "FNV / FO3"}): {logicalPath}");
 
     private static string Filename(string path) => Path.GetFileName(path.Replace('\\', '/'));
-    internal ClassicGroundBinding? GroundBinding(string path) => Recipe.GroundLayers?.SingleOrDefault(row =>
-        Regex.IsMatch(Filename(path), row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
-    internal bool HasGround(string path) => Recipe.GroundLayers?.Any(row => Regex.IsMatch(Filename(path), row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) == true;
+    // A map asks this for each of its ten thousand squares, of a few dozen pictures.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassicGroundBinding?> _grounds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _matches = new(StringComparer.OrdinalIgnoreCase);
+    private bool Matches(string path, string pattern) => _matches.GetOrAdd(pattern + '\n' + Filename(path), _ => Regex.IsMatch(Filename(path), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+    internal ClassicGroundBinding? GroundBinding(string path) => _grounds.GetOrAdd(Filename(path), name => Recipe.GroundLayers?.SingleOrDefault(row =>
+        Regex.IsMatch(name, row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)));
+    internal bool HasGround(string path) => GroundBinding(path) is not null;
     internal Material? Ground(string path, Texture2D original)
     {
         var binding = GroundBinding(path);
         return binding is null ? null : ClassicGroundLayers.Build(original, Material(binding.Surface), binding);
     }
-    internal bool IsCaveWall(string path) => Regex.IsMatch(Filename(path), Recipe.CaveWallPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    internal bool IsVaultWall(string path) => Regex.IsMatch(Filename(path), Recipe.VaultWallPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    internal bool IsVaultFrame(string path) => Regex.IsMatch(Filename(path), Recipe.VaultFramePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    internal bool IsCaveWall(string path) => Matches(path, Recipe.CaveWallPattern);
+    internal bool IsVaultWall(string path) => Matches(path, Recipe.VaultWallPattern);
+    internal bool IsVaultFrame(string path) => Matches(path, Recipe.VaultFramePattern);
 
     internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy) =>
         _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel);

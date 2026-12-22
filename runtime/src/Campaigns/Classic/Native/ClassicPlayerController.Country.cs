@@ -98,7 +98,7 @@ internal sealed partial class ClassicPlayerController
     internal string Hindrance(Vector3 toward)
     {
         var to = _feet + toward.Normalized() * .4f; var scene = _world.ToGlobal(to); var at = _country!.MapPoint(scene);
-        return $"dry={_country.Map.Dry(at)} thing={_country.Growth.Blocks(at, .35f)} climb={(_country.Map.HeightAt(at) - _country.Map.HeightAt(_country.MapPoint(_world.ToGlobal(_feet)))) / .4f:f2} " +
+        return $"dry={_country.Map.Dry(at)} thing={_country.Blocks(at, .35f)} climb={(_country.Map.HeightAt(at) - _country.Map.HeightAt(_country.MapPoint(_world.ToGlobal(_feet)))) / .4f:f2} " +
             $"left={(Standing(to, out var tile) && !_world.Gone && _world.Outdoors ? _world.Navigation.Blocked.Contains(tile) : null)} ahead={(_ahead is { } town && Standing(scene, out var there) ? town.World.Navigation.Blocked.Contains(there) : null)} place={_ahead?.Place.Name} asking={_asking} left={_left} paused={GetTree().Paused}";
     }
 
@@ -106,7 +106,7 @@ internal sealed partial class ClassicPlayerController
     private bool Free(Vector3 from, Vector3 to, float girth)
     {
         var scene = _world.ToGlobal(to); var at = _country!.MapPoint(scene); var map = _country.Map;
-        if (at.X < 6 || at.Y < 6 || at.X > map.Width - 7 || at.Y > map.Height - 7 || !map.Dry(at) || _country.Growth.Blocks(at, girth)) return false;
+        if (at.X < 6 || at.Y < 6 || at.X > map.Width - 7 || at.Y > map.Height - 7 || !map.Dry(at) || _country.Blocks(at, girth)) return false;
         var way = new Vector2(to.X - from.X, to.Z - from.Z).Length(); if (way > .001f && (map.HeightAt(at) - map.HeightAt(_country.MapPoint(_world.ToGlobal(from)))) / way > Steepest) return false;
         // The walls and rocks of the map left behind, and of the one ahead.
         if (Standing(to, out var tile) && _world.Outdoors && !_world.Gone && Player.Walkable is var walkable && !walkable.Contains(tile) && _world.Navigation.Blocked.Contains(tile)) return false;
@@ -143,7 +143,7 @@ internal sealed partial class ClassicPlayerController
             if (_speed > 0) { _facing = input.Normalized(); if (!Slide(_facing * _speed * delta, .35f)) _goal = null; }
         }
         Stand(delta); var gone = _feet.DistanceTo(before); _stride += gone / 1.55f;
-        country.Look(_world.ToGlobal(_feet)); March();
+        country.Look(_world.ToGlobal(_feet)); if (country.Sites.Found(country.MapPoint(_world.ToGlobal(_feet))) is { } found) Hud.Message(found.Recipe.Story); March();
         if (_left || _asking) return;
         Arrive();
     }
