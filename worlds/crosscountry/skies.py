@@ -1,0 +1,54 @@
+"""Local regional climates. Only the new worldspaces point to these records.
+
+Use the local TTW winners for their normal sun, night image spaces, rain,
+cloud layers and acoustic events. Weather changes remain under the native
+game clock. No ForceWeather calls or global preferences in the plugin.
+"""
+from .records import rec,sub,u,U,P
+from .atlas import REGIONS
+
+# clear spell, second front, visibility, hazy visibility, chance of front
+FRONTS=(
+ (0x1237d7,0x100a4e,24600,11800,27), # sand and haze
+ (0x176575,0x2010c78,20600,12400,21), # Colorado runoff
+ (0x11e6e2,0x400cf3c,26600,11500,28), # high winds
+ (0x64609,0x17906,30300,18400,37), # long prairie horizon
+ (0x3d43b,0x200ede8,19500,9200,36), # rain in the timber
+ (0x17906,0x2010c78,16800,9980,43), # river fog and rain
+ (0x27df3,0x400cf3c,19400,9600,47), # deep valley
+ (0x5a728,0x154e5,17100,12100,39), # Capital smoke
+)
+def climate(r):return r.world+0x620
+def weather(r,i):return r.world+0x621+i
+
+def definitions(files):
+    skies={}
+    wanted={v for pair in FRONTS for v in pair[:2]}
+    for src in files:
+        for i,row in src.named(b'WTHR'):
+            if i in wanted:skies[i]=src,row
+    if set(skies)!=wanted:raise ValueError('Incomplete TTW weather set')
+    weathers=bytearray()
+    climates=bytearray()
+    for r,(clear,front,day,hazy,p) in zip(REGIONS,FRONTS,strict=True):
+        for j,base in enumerate((clear,front)):
+            far=hazy if j else day
+            fog=P('<6f',565,far,465,far*.76,.94 if j else 1.12,1.04)
+            src,row=skies[base]
+            bits=bytearray()
+            for attr,value in row:
+                if attr==b'EDID':value=r.key+('Front' if j else 'Sky')
+                elif attr==b'FNAM':value=fog
+                elif attr[1:]==b'IAD':value=src.form(value)
+                elif attr==b'SNAM':value=u(src.form(value[:4]))+value[4:]
+                elif attr not in (b'DNAM',b'CNAM',b'ANAM',b'BNAM',b'LNAM',b'ONAM',b'PNAM',b'NAM0',b'DATA',b'INAM'):
+                    raise ValueError((src.name,base,attr))
+                bits+=sub(attr.decode('ascii'),value)
+            weathers+=rec('WTHR',weather(r,j),bits)
+        choices=P('<6I',weather(r,0),100-p,0,weather(r,1),p,0)
+        time=bytes([31,41,105,116,71+r.number,131])
+        content=sub('EDID',r.key+'Climate')+sub('WLST',choices)
+        content+=sub('FNAM','Sky\\Sun.dds')+sub('GNAM',('Sky\\NV_sunglare.dds' if r.number<=3 else 'Sky\\SunGlare.dds'))
+        content+=sub('MODL','Sky\\Stars.nif')+sub('TNAM',time)
+        climates+=rec('CLMT',climate(r),content)
+    return weathers,climates

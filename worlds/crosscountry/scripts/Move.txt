@@ -1,0 +1,47 @@
+int fcFrom
+int fcNext
+ref fcDest
+ref fcCar
+ref fcRider
+begin function {fcFrom,fcNext,fcDest,fcCar}
+    if FCWLock
+        return
+    endif
+    if eval !fcDest || !(IsFormValid fcDest)
+        return
+    endif
+    if eval fcCar && (IsFormValid fcCar)
+        if eval fcCar.GetDead || fcCar.GetDisabled || (fcCar.GetVariable "Driving") != 3
+            return
+        endif
+        int fcPhase = fcCar.GetVariable "PassMode"
+        if eval fcPhase > 0 && fcPhase < 9
+            return
+        endif
+        if eval fcCar.GetVariable "PassA"
+            let fcRider := fcCar.GetRefVariable "Passenger"
+            if eval !fcRider || !(IsFormValid fcRider)
+                return
+            endif
+            fcRider.SetPersistent 1
+        endif
+        fcCar.SetPersistent 1
+        if FCWLamps
+            Call (CompileScript "FCTheWaste/Headlamps.txt") 0
+        endif
+        player.AuxVarSetRef "_FCWCar" fcCar
+        player.SyncPos
+        set FCWLock to 2
+    else
+        set FCWLock to 1
+    endif
+    if eval FCWRegion == 0 || FCWRegion == 9
+        Call (CompileScript "FCTheWaste/Begin.txt") FCWRegion fcFrom
+    endif
+    player.AuxVarSetRef "_FCWLanding" fcDest
+    set FCWLoad to fcNext
+    set FCWGuard to 0
+    set FCWAtGate to 0
+    player.MoveTo fcDest
+    SetFunctionValue 1
+end

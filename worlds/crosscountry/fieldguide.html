@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Waste · Driver’s Atlas</title>
+<style>
+:root{--ink:#182d2c;--paper:#f8f4e7;--ochre:#9c3c1a;--red:#952708;--sea:#166257;--line:#cfcbba;--black:#0b201f;--flare:#ffbc69}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;padding:.6em .9em;min-height:42px;border-radius:3px}
+button:focus-visible,select:focus-visible{outline:3px solid #197ec8;outline-offset:3px}
+button:hover{background:#89622b14}
+button[aria-pressed=true]{font-weight:700;box-shadow:inset 0 -3px currentColor;background:#e7e2d3}
+
+header{background:var(--ink);color:var(--paper);border-bottom:5px solid #b45226}
+.wrap{width:min(1280px,94%);margin:auto}
+header .wrap,.h,.row,figcaption,.legend,.opts{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header .wrap{min-height:86px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:.9em}
+.mark{width:54px;height:54px;flex-shrink:0}
+h1,h2,h3,h4,p,figure{margin:0}
+h1{font:normal clamp(25px,3.1vw,39px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.036em}
+.kicker,.small,.legend{font:700 12px/1.4 Consolas,monospace;letter-spacing:.09em;text-transform:uppercase}
+.kicker{color:var(--flare);margin-top:4px}
+.byline{font:15px/1.6 Georgia,serif;text-align:right}
+.byline strong{display:block;letter-spacing:.1em;font:700 13px/1.4 Consolas,monospace;color:var(--flare)}
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-bottom:1px solid var(--line)}
+nav button{position:relative;min-height:66px;font-size:14px;font-weight:600;line-height:1.25;text-align:left;padding:12px 6px;border:0;border-radius:0}
+nav button span{display:block;font:700 12px Consolas,monospace;color:var(--ochre);margin-bottom:5px}
+nav button[aria-pressed=true]{color:var(--paper);background:var(--ink);box-shadow:inset 0 -4px var(--flare);padding-left:11px}
+nav button[aria-pressed=true] span{color:var(--flare)}
+.h{justify-content:space-between;margin:20px 0 14px}
+h2{font:700 clamp(26px,3.25vw,44px)/1.1 Georgia,serif;letter-spacing:-.04em}
+h3{font:700 22px/1.15 Georgia,serif;margin:6px 0 10px}
+h4{font-size:17px;margin:6px 0}
+.small{color:#8e391a}
+.row{gap:8px}
+.opts{gap:9px}
+.opts label{font-size:14px;font-weight:600}
+select{font-weight:700;padding:.55em .65em}
+#next{background:var(--sea);color:white;border-color:var(--sea);font-weight:700}
+#next:hover{background:var(--ink)}
+figcaption{justify-content:space-between;background:var(--ink);color:var(--paper);padding:9px 16px;font:700 13px/1.3 Consolas,monospace;letter-spacing:.03em}
+.map{display:block;width:100%;background:#d4c4a2;position:relative}
+.map svg{display:block;width:100%;isolation:isolate}
+.legend{gap:.85rem 1.5rem;letter-spacing:.025em;padding:10px 0;color:#293e39}
+.legend span{display:flex;gap:6px;align-items:center}
+.legend i{width:21px;border-top:4px solid var(--ink)}
+.legend i.gravel{border-color:var(--ochre)}
+.legend i.closed{border:0;color:var(--red);font:bold 21px/.7 Arial;text-align:center}
+.legend i.trace{border-top:3px dashed var(--ink);opacity:.68}
+.legend i.hazard{border:none;width:0;border-bottom:13px solid #992509;border-left:8px solid transparent;border-right:8px solid transparent}
+.legend i.lot{width:13px;height:13px;border:3px solid var(--sea);background:var(--paper);border-radius:50%}
+#change{font-size:15px;line-height:1.45;border-block:1px solid var(--line);padding:10px 0}
+.notes{display:grid;grid-template-columns:1fr 1.14fr 1.2fr;gap:32px;margin:20px 0 28px}
+.notes article+article{border-left:1px solid var(--line);padding-left:27px}
+.notes p,footer p{line-height:1.5;font-size:15px;margin-top:6px}
+#quote{font:italic 18px/1.4 Georgia,serif}
+#stops p{display:flex;justify-content:space-between;gap:14px}
+#stops p span{color:#574d3c}
+footer{border-top:1px solid var(--line);padding:12px 0 30px}
+#time{font-size:14px}
+#proof[hidden]{display:none}
+@media(max-width:1030px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}nav button{min-height:50px;padding:8px;font-size:14px}.notes{gap:18px}.notes article+article{padding-left:17px}}
+@media(max-width:720px){.byline{display:none}nav button{font-size:13px}.notes{grid-template-columns:1fr}.notes article+article{padding:14px 0 0;border:0;border-top:1px solid var(--line)}figcaption{font-size:12px;padding:9px;gap:4px}.legend{gap:9px 14px;font-size:11px}#next{font-size:15px}.opts{gap:6px}header .wrap{min-height:74px}}
+@media(max-width:420px){nav button{font-size:12px;padding-left:4px}nav button[aria-pressed=true]{padding-left:6px}.h{gap:10px;margin-top:10px}figcaption{font-size:11px}.legend{font-size:10.5px}.opts label{display:none}}
+</style></head><body>
+<header><div class="wrap">
+<div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+<path d="M4 11L32 3L60 11V35Q60 48 32 61Q4 48 4 35Z" fill="#ffbc69"/>
+<path d="M8 15L32 8L56 15V34Q56 46 32 56Q8 46 8 34Z" fill="#182d2c"/>
+<path d="M13 32L22 20L28 26L39 14L52 32Z" fill="#edd9b0"/>
+<path d="M12 39Q24 45 34 34Q46 24 38 20Q54 28 42 38L26 50Z" fill="#ffbc69"/>
+</svg><div><h1>THE WASTE</h1><div class="kicker">Driver’s atlas &nbsp; / &nbsp; 01–08</div></div></div>
+<div class="byline"><strong>FILTHY CASUAL &nbsp; / &nbsp; TTW</strong>Four departures, eight regions</div>
+</div></header>
+<main class="wrap">
+<nav id="regions" aria-label="Choose a region"></nav>
+<div class="h">
+<div><div class="small" id="section"></div><h2 id="title"></h2></div>
+<div class="opts"><label for="pick">Road plan</label><select id="pick" aria-label="Road plan"></select>
+<button id="next">Roll next trip ↻</button><button id="back" disabled>Compare</button></div>
+</div>
+<figure><figcaption><span id="west"></span><span id="east"></span></figcaption>
+<div class="map" id="chart"></div>
+<div class="legend"><span><i></i>Highway</span><span><i class="gravel"></i>Open dirt road</span><span><i class="trace"></i>Other alignment</span><span><i class="closed">×</i>Washout</span><span><i class="hazard"></i>Toll</span><span><i class="lot"></i>Roadside stop</span></div>
+</figure>
+<p id="change" aria-live="polite"></p>
+<div class="notes">
+<article><div class="small">Highway stops</div><h3 id="high"></h3><div id="stops"></div></article>
+<article><div class="small">Town &amp; dead end</div><h3 id="town"></h3><p id="route"></p><p id="letter"></p></article>
+<article><div class="row"><div class="small" id="by"></div><button id="time" aria-label="Switch dialogue between day and night">Day</button></div><h3 id="job"></h3><p id="quote"></p><p id="offer"></p></article>
+</div>
+<section id="proof" hidden></section>
+<footer><div class="small">Reading the survey</div>
+<p>Goodsprings and Jean Freight connect to the west. Springvale and Fairfax connect to the east. Use either road at a border. Each region keeps its terrain, towns and junctions. A fresh crossing redraws at least one paved bend and swaps at least one washout. The open path stays put while you explore, even after dark.</p>
+<p>This offline diagram uses the expansion’s terrain and road coordinates. It compresses the long axis. Each roll previews one legal example independent of your save. The distances follow the centre lines. In the game, the west end of the road is at the top of your Pip-Boy map.</p></footer>
+</main>
+<script>
+'use strict';
+const data=/*data*/[];
+const id=k=>document.getElementById(k);
+const words=(k,s)=>id(k).textContent=s;
+const names=['west bend','east bend','west washout','east washout'];
+const state=data.map((d,i)=>({plan:(i*7)%16,before:null}));
+let region=0,night=false;
+const fmt=n=>String(n).padStart(2,'0');
+function button(txt,onPress,where){
+ const b=document.createElement('button');b.type='button';b.textContent=txt;b.onclick=onPress;
+ id(where).append(b);return b;
+}
+const nav=data.map((d,i)=>{
+ const b=button(d.name,()=>{region=i;render()},'regions');
+ const s=document.createElement('span');s.textContent=fmt(i+1);
+ b.prepend(s);return b;
+});
+for(let i=0;i<16;i++)id('pick').add(new Option('Plan '+fmt(i+1),i));
+function set(next){
+ const r=state[region];if(r.plan===next)return;
+ r.before=r.plan;r.plan=next;render();
+}
+id('pick').onchange=()=>set(+id('pick').value);
+id('next').onclick=()=>{
+ const n=state[region].plan;
+ const shift=x=>(x+1+Math.floor(Math.random()*3))%4;
+ set(shift(n%4)+4*shift(n>>2));
+};
+id('back').onclick=()=>{if(state[region].before!==null)set(state[region].before)};
+id('time').onclick=()=>{night=!night;render()};
+function draw(){
+ const d=data[region],plan=state[region].plan;
+ const w=id('chart').clientWidth;
+ const narrow=w<695;
+ const H=narrow?Math.max(332,w*.61):w*564/1600;
+ const W=1600,h=564;
+ // SVG geometry stays in survey units. Render annotations in CSS pixels.
+ const fit=([x,y])=>[x*w/W,y*H/h];
+ const stroke=(p,c,z,dash='')=>'<path fill="none" d="'+p+'" vector-effect="non-scaling-stroke" stroke="'+c+'" stroke-width="'+z+'" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="'+dash+'"/>';
+ const line=(q,c,z)=>stroke(q.d,'#fff1ce',z+2.5)+stroke(q.d,c,z);
+ const bit=q=>((plan>>q.bit)&1)===q.value;
+ let roads='',tags='';
+ const flag=(pt,label,color='#18312e',dy=0)=>{
+  let [x,y]=fit(pt);
+  const face=narrow?11:Math.min(15,w/66);
+  const wid=label.length*face*.54+18;
+  const c=Math.max(wid/2+2,Math.min(w-wid/2-2,x)),cy=Math.max(14,Math.min(H-14,y+dy));
+  tags+='<path d="M'+x+','+y+' L'+c+','+cy+'" stroke="'+color+'" stroke-width="1.5"/>';
+  tags+='<g transform="translate('+c+' '+cy+')"><rect x="'+(-wid/2)+'" y="-12" width="'+wid+'" height="24" rx="2" fill="'+color+'"/><text text-anchor="middle" y="'+(face*.33)+'" font-size="'+face+'" font-family="Segoe UI,Arial,sans-serif" font-weight="650" fill="#fff9e5">'+label+'</text></g>';
+ };
+ const flagspot=(pt,s)=>{const [x,y]=fit(pt);tags+='<g transform="translate('+x+' '+y+')">'+s+'</g>'};
+ for(const p of d.fixed)roads+=line(p,'#655e47',narrow?1.8:2.5);
+ for(const p of d.paths.filter(p=>!bit(p)))roads+=stroke(p.d,'#3f3b31',narrow?1.5:2.2,'3 5');
+ for(const p of d.paths.filter(bit))roads+=line(p,p.bit<2?'#162e2b':'#a13b15',narrow?3:4.8);
+ for(const p of d.paths.filter(p=>!bit(p)&&p.wash))
+  flagspot(p.wash,'<circle r="8" fill="#8d250a" stroke="#f9edd0" stroke-width="1.5"/><path stroke="#fff8e2" stroke-width="2" d="M-3.5 -3.5L3.5 3.5M-3.5 3.5L3.5 -3.5"/>');
+ for(const p of d.risk)flagspot(p.pt,'<path d="M-8 6L0 -8L8 6Z" fill="#952708" stroke="#fff1ce" stroke-width="1.5"/>');
+ const dir=d.dead[1]<d.street[1]?-1:1;
+ for(let n=0;n<3;n++){
+  const p=d.lots[n];
+  flagspot(p.pt,'<circle r="5.8" fill="#faf4dd" stroke="#145447" stroke-width="3"/>');
+  flag(p.pt,w<410?String(n+1):p.name,'#16564c',-dir*27);
+ }
+ flagspot(d.dead,'<path d="M-8 0H8" stroke="#8a2710" stroke-width="5"/>');
+ flag(d.dead,d.end,'#943915',dir*31);
+ flagspot(d.street,'<rect x="-6" y="-6" width="12" height="12" fill="#1c3431" stroke="#fff1ce" stroke-width="2"/>');
+ flag(d.street,d.town,'#1c3431',-dir*27);
+ id('chart').innerHTML='<svg role="img" aria-label="Survey of '+d.name+', '+d.town+' and '+d.end+', plan '+(plan+1)+'" width="'+w+'" height="'+H+'" viewBox="0 0 '+w+' '+H+'"><image width="'+w+'" height="'+H+'" href="'+d.relief+'" preserveAspectRatio="none"/><g transform="scale('+w/W+' '+H/h+')">'+roads+'</g>'+tags+'</svg>';
+}
+function render(){
+ const d=data[region],{plan,before}=state[region];
+ nav.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===region)));
+ words('title',d.name);
+ words('section','District '+fmt(region+1)+' / 08     ·     Vegas to D.C.');
+ words('west','◀  '+(region?data[region-1].name:'Goodsprings / Jean Freight'));
+ words('east',(region<7?data[region+1].name:'Springvale / Fairfax')+'  ▶');
+ id('pick').value=plan;
+ id('back').disabled=before===null;
+ words('back',before===null?'Compare':'See plan '+fmt(before+1));
+ const changes=names.filter((s,i)=>((plan^before)>>i)&1);
+ const miles=[0,1].map(j=>d.paths.filter(p=>Math.floor(p.bit/2)===j&&((plan>>p.bit)&1)===p.value)
+             .reduce((a,p)=>a+p.m,0)/1000);
+ words('change',d.high+'  '+miles[0].toFixed(2)+' km    ·    '+d.low+'  '+miles[1].toFixed(2)+' km.   '+
+     (before===null?'Roll the next trip to see which stretches change.':'Changed since plan '+fmt(before+1)+' — '+changes.join(', ')+'.'));
+ words('high',d.high);
+ id('stops').replaceChildren();
+ d.lots.forEach((p,i)=>{
+  const row=document.createElement('p'),v=document.createElement('span');
+  row.append((i+1)+'   '+p.name);
+  v.textContent=p.through?'Passage':'Dead end';row.append(v);id('stops').append(row);
+ });
+ words('town',d.town);
+ words('route','Take '+d.low+' into town. The spur to '+d.end+' stops there. Leave room to turn around.');
+ words('letter','Find “'+d.letter+'” inside '+d.room+'.');
+ words('by',d.lead);
+ words('job',d.job);
+ words('quote','“'+(night?d.night:d.day)+'”');
+ words('time',night?'Night ☾':'Day ☼');
+ words('offer',d.offer);
+ draw();
+}
+render();
+new ResizeObserver(draw).observe(id('chart'));
+</script>
+</body></html>

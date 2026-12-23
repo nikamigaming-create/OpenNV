@@ -6,9 +6,9 @@ from wastes.plugin_records import records, fields, body
 
 def splitfid(raw, names):
     return names[raw>>24].lower(),raw&0xffffff
-mo2=Path(r'D:\TTWVR\MO2')
+mo2=Path(r'D:\TTWVR\Filthy Flashlight')
 gamedata=Path(r'D:\SteamLibrary\steamapps\common\Fallout New Vegas\Data')
-profile=mo2/'profiles/FC Wastes Loop QA'
+profile=mo2/'profiles/FC Private Playtest'
 target='fallout3.esm',0x07ea1f
 entry={'Springvale':(-7217.642,-13202.84),'Fairfax Ruins':(-14996.86,-48794.94)}
 mods=[mo2/'overwrite']+[mo2/'mods'/l[1:] for l in (profile/'modlist.txt').read_text(encoding='utf-8-sig').splitlines() if l.startswith('+')]+[gamedata]

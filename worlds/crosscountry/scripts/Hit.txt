@@ -1,0 +1,87 @@
+int fcKind
+int fcHeavy
+int fcLoss
+int fcInjury
+int fcFuel
+int fcCount
+ref fcCar
+ref fcUnit
+begin function {fcKind,fcHeavy}
+    let FCWHeat := FCWHeat + 1
+    let fcInjury := 8 + 5 * FCWNight + fcHeavy * 4 + FCWPacked
+    let fcLoss := 7 + fcHeavy * 4 + FCWNight * 3
+    let fcFuel := 95 + fcHeavy * 50
+    if fcKind == 0
+        if eval (player.GetItemCount Caps001) >= 40
+            player.RemoveItem Caps001 40 1
+            let fcInjury := 0
+            let fcLoss := 4
+            MessageEx "Toll fire. Lost 40 caps and took a hit to the fender."
+        else
+            let fcInjury := fcInjury + 21
+            MessageEx "Toll gang. No money, no mercy."
+        endif
+    elseif fcKind == 1
+        let fcLoss := fcLoss + 7
+        let fcInjury := fcInjury + 7
+        MessageEx "Burning wreck. The fuel line caught a spark."
+    elseif fcKind == 2
+        let fcFuel := fcFuel + 80
+        if eval (player.GetItemCount RadX) > 0
+            player.RemoveItem RadX 1 1
+            MessageEx "Leaking drums. Burned one Rad-X to get through."
+        else
+            player.ModAV RadiationRads 48
+            let fcInjury := fcInjury + 6
+            MessageEx "Leaking drums. Find RadAway."
+        endif
+    elseif fcKind == 3
+        let fcLoss := fcLoss + 12
+        MessageEx "Wire across the road. Check the axle at the next garage."
+    elseif fcKind == 4
+        let fcInjury := fcInjury + 10
+        MessageEx "Decoy freight. The riflemen have a clear shot."
+    else
+        let fcFuel := fcFuel + 135
+        let fcLoss := fcLoss + 6
+        MessageEx "Pursuit. They want your tank. Keep moving."
+    endif
+    if eval (player.GetAV Repair) >= 55
+        let fcLoss := fcLoss - 3
+    endif
+    let fcCar := player.AuxVarGetRef "_FCWCar"
+    if eval fcCar && (IsFormValid fcCar) && !fcCar.GetDead && (fcCar.GetParentWorldspace) == (player.GetParentWorldspace) && (fcCar.GetVariable "Driving") == 3
+        let fcUnit := GetFormFromMod "UmDrivingVIIIb.esp" "000AE0"
+        let FCWWear := FCWWear + fcLoss
+        let fcInjury := floor (fcInjury * 0.58)
+        if eval fcUnit && (IsFormValid fcUnit)
+            let fcCount := fcCar.GetItemCount fcUnit
+            if fcFuel > fcCount
+                let fcFuel := fcCount
+            endif
+            if fcFuel > 0
+                fcCar.RemoveItem fcUnit fcFuel 1
+            endif
+        endif
+        if FCWWear >= 100
+            if eval (player.GetItemCount SpareParts) >= 3
+                player.RemoveItem SpareParts 3 1
+                let FCWWear := 74
+                MessageEx "Field repair. Spent three scrap metal. Find a garage."
+            else
+                player.AuxVarSetRef "_FCWLost" fcCar
+                set FCWRecovery to 1
+                set FCWWear to 100
+                fcCar.SetVariable "Dismount" 1
+                MessageEx "AXLE BROKEN. Board again with three scrap metal or buy a tow at a garage."
+            endif
+        elseif FCWWear >= 65
+            MessageEx "Vehicle wear %g of 100. Carry three scrap metal or visit a garage." FCWWear
+        endif
+        fcCar.AuxVarSetFlt "_FCWWear" FCWWear
+        player.AuxVarSetRef "_FCWWearOwner" fcCar
+    endif
+    if fcInjury > 0
+        player.DamageAV Health fcInjury
+    endif
+end

@@ -1,0 +1,93 @@
+int fcButton
+ref fcCar
+ref fcUnit
+ref fcPad
+int fcLeft
+int fcPrice
+begin function {fcButton}
+    let fcPad := player.AuxVarGetRef "_FCWGarage"
+    if eval !FCWActive || !fcPad || !(IsFormValid fcPad) || (player.GetParentWorldspace) != (fcPad.GetParentWorldspace) || (player.GetDistance fcPad) > 1200
+        return
+    endif
+    if eval fcButton < 0 || fcButton > 4
+        return
+    endif
+    let fcCar := player.AuxVarGetRef "_FCWCar"
+    if fcButton == 0
+        if eval !FCWWear || FCWWear >= 100
+            MessageEx "No routine repair due. Use recovery for a broken axle."
+            return
+        endif
+        if eval !fcCar || !(IsFormValid fcCar) || fcCar.GetDead || (fcCar.GetParentWorldspace) != (player.GetParentWorldspace) || (player.GetDistance fcCar) > 2050
+            MessageEx "Park the car at the garage first."
+            return
+        endif
+        if eval (player.GetItemCount SpareParts) >= 2
+            player.RemoveItem SpareParts 2 1
+        elseif eval (player.GetItemCount Caps001) >= 60
+            player.RemoveItem Caps001 60 1
+        else
+            MessageEx "Bring two scrap metal or 60 caps."
+            return
+        endif
+        set FCWWear to 0
+        fcCar.AuxVarSetFlt "_FCWWear" FCWWear
+        MessageEx "Axle rebuilt. Vehicle wear cleared."
+    elseif fcButton == 1
+        if eval !fcCar || !(IsFormValid fcCar) || fcCar.GetDead || (fcCar.GetParentWorldspace) != (player.GetParentWorldspace) || (player.GetDistance fcCar) > 2050
+            MessageEx "Park the car at the garage first."
+            return
+        endif
+        let fcUnit := GetFormFromMod "UmDrivingVIIIb.esp" "000AE0"
+        if eval !fcUnit || !(IsFormValid fcUnit)
+            return
+        endif
+        let fcLeft := 4500 - (fcCar.GetItemCount fcUnit)
+        if fcLeft <= 0
+            MessageEx "Tank is full."
+            return
+        endif
+        if fcLeft > 1500
+            set fcLeft to 1500
+        endif
+        let fcPrice := 1 + floor (fcLeft / 50)
+        if eval (player.GetItemCount Caps001) < fcPrice
+            MessageEx "Fuel costs %g caps." fcPrice
+            return
+        endif
+        player.RemoveItem Caps001 fcPrice 1
+        fcCar.AddItem fcUnit fcLeft 1
+        MessageEx "Added %g fuel for %g caps." fcLeft fcPrice
+    elseif fcButton == 2
+        if eval (player.GetItemCount Caps001) < 38
+            MessageEx "Supplies cost 38 caps."
+            return
+        endif
+        player.RemoveItem Caps001 38 1
+        player.AddItem Stimpak 1 1
+        player.AddItem WaterPurified 1 1
+        MessageEx "One stimpak and a bottle of water."
+    elseif fcButton == 3
+        let fcCar := player.AuxVarGetRef "_FCWLost"
+        if eval !FCWRecovery || !fcCar || !(IsFormValid fcCar) || fcCar.GetDead || (fcCar.GetVariable "Driving") != 0
+            MessageEx "No stranded car available for recovery."
+            return
+        endif
+        if eval (player.GetItemCount Caps001) < 160
+            MessageEx "Recovery costs 160 caps. Walk on or sell salvage."
+            return
+        endif
+        player.RemoveItem Caps001 160 1
+        fcCar.MoveTo fcPad
+        float fcAngle = fcPad.GetAngle Z
+        fcCar.SetAngle Z fcAngle
+        set FCWWear to 15
+        fcCar.AuxVarSetFlt "_FCWWear" FCWWear
+        player.AuxVarSetRef "_FCWWearOwner" fcCar
+        set FCWRecovery to 0
+        player.AuxVarSetRef "_FCWCar" fcCar
+        MessageEx "Recovered with cargo. Check the fuel."
+    elseif fcButton == 4
+        MessageEx "Vehicle wear %g of 100.  Freight %g.  Districts crossed %g of 8." FCWWear FCWPacked FCWPasses
+    endif
+end

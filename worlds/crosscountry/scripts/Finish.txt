@@ -1,0 +1,35 @@
+int fcPay
+ref fcCar
+ref fcLoan
+begin function {}
+    if eval !FCWActive
+        return
+    endif
+    set FCWActive to 0
+    set FCWAtGate to 0
+    set FCWFirst to 0
+    if eval FCWRegion == FCWOrigin || FCWPasses < 8
+        MessageEx "Turned back. You keep your salvage. No through fare."
+        return
+    endif
+    let fcPay := 240 + FCWPacked * 70 + FCWHeat * 8
+    let FCWWon := FCWWon + 1
+    if eval FCWLoan && (IsModLoaded "UmDrivingVIIIb.esp")
+        let fcCar := player.AuxVarGetRef "_FCWCar"
+        let fcLoan := player.AuxVarGetRef "_FCWLoan"
+        if eval fcCar && fcCar == fcLoan && (IsFormValid fcLoan) && !fcCar.GetDead
+            if eval (fcCar.GetParentWorldspace) == (player.GetParentWorldspace) && (fcCar.GetDistance player) < 900
+                let fcPay := fcPay + 75
+                set FCWLoan to 0
+            endif
+        endif
+    endif
+    player.AddItem Caps001 fcPay 1
+    RewardXP 250
+    let FCWPayout := FCWPayout + fcPay
+    if FCWRegion == 9
+        MessageEx "Reached D.C. Payout: %g caps (%g freight delivered, %g crossings)." fcPay FCWPacked FCWWon
+    else
+        MessageEx "Reached the Mojave. Payout: %g caps (%g freight delivered, %g crossings)." fcPay FCWPacked FCWWon
+    endif
+end

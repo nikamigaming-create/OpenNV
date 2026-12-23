@@ -1,0 +1,10 @@
+int fcButton
+int fcGate
+begin function {fcButton}
+    let fcGate := FCWMap
+    set FCWMap to 0
+    if eval fcButton != 0 || FCWLock || (player.GetDead) || fcGate < 1
+        return
+    endif
+    Call (CompileScript "FCTheWaste/Cross.txt") fcGate 0
+end

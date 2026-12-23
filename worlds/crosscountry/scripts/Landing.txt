@@ -1,0 +1,61 @@
+ref fcDest
+ref fcCar
+ref fcRider
+float fcHeading
+begin function {}
+    let FCWGuard := FCWGuard + 1
+    let fcDest := player.AuxVarGetRef "_FCWLanding"
+    let fcCar := player.AuxVarGetRef "_FCWCar"
+    if FCWGuard > 260
+        set FCWGuard to 0
+        set FCWLock to 0
+        set FCWLoad to 0
+        MessageEx "Dispatch lost the crossing. Stop and check your vehicle."
+        return
+    endif
+    if eval FCWLock < 3
+        if eval !fcDest || !(IsFormValid fcDest) || (player.GetParentWorldspace) != (fcDest.GetParentWorldspace)
+            return
+        endif
+        let fcHeading := fcDest.GetAngle Z
+        player.SetAngle Z fcHeading
+        if FCWLock == 2
+            if eval !fcCar || !(IsFormValid fcCar)
+                return
+            endif
+            fcCar.MoveTo player
+            fcCar.SetAngle Z fcHeading
+            if eval fcCar.GetVariable "PassA"
+                let fcRider := fcCar.GetRefVariable "Passenger"
+                if eval fcRider && (IsFormValid fcRider)
+                    fcRider.MoveTo player
+                endif
+            endif
+            set FCWLock to 3
+            return
+        endif
+    elseif FCWLock == 3
+        if eval !fcCar || !(IsFormValid fcCar) || !(fcCar.HasLoaded3D) || (fcCar.GetDistance player) > 850
+            return
+        endif
+        let fcHeading := fcCar.GetAngle Z
+        player.SetAngle Z fcHeading
+        if eval (fcCar.GetVariable "Driving") == 3 && !fcCar.GetDead
+            player.SyncPos fcCar 0 0 "Seat"
+        endif
+    endif
+    if FCWLoad
+        set FCWRegion to FCWLoad
+        if eval FCWLoad == 9 || FCWLoad < 0
+            if FCWLoad < 0
+                set FCWRegion to 0
+            endif
+            Call (CompileScript "FCTheWaste/Finish.txt")
+        else
+            Call (CompileScript "FCTheWaste/Arrive.txt") FCWRegion 1
+        endif
+    endif
+    set FCWLoad to 0
+    set FCWLock to 0
+    set FCWGuard to 0
+end

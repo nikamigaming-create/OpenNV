@@ -1,0 +1,29 @@
+ref fcTarget
+begin function {fcTarget}
+    if eval fcTarget && (IsFormValid fcTarget)
+        if eval fcTarget.HasLoaded3D
+            fcTarget.RemoveLight "FCWRoadLamps"
+            fcTarget.RemoveLight "FCWBeamL"
+            fcTarget.RemoveLight "FCWBeamR"
+            fcTarget.RemoveLight "FCWDashGlow"
+        endif
+        InsertNode fcTarget 2 "FCWRoadLamps"
+        InsertNode fcTarget 2 "FCWBeamL"
+        InsertNode fcTarget 2 "FCWBeamR"
+        InsertNode fcTarget 2 "FCWDashGlow"
+        if eval fcTarget.HasLoaded3D && (fcTarget.GetNifBlockScale "FCWRoadLamps") > 0
+            fcTarget.RemoveNifBlock "FCWRoadLamps"
+        endif
+        if eval fcTarget.HasLoaded3D && (fcTarget.GetNifBlockScale "FCWBeamL") > 0
+            fcTarget.RemoveNifBlock "FCWBeamL"
+        endif
+        if eval fcTarget.HasLoaded3D && (fcTarget.GetNifBlockScale "FCWBeamR") > 0
+            fcTarget.RemoveNifBlock "FCWBeamR"
+        endif
+        if eval fcTarget.HasLoaded3D && (fcTarget.GetNifBlockScale "FCWDashGlow") > 0
+            fcTarget.RemoveNifBlock "FCWDashGlow"
+        endif
+    endif
+    player.AuxVarErase "_FCWLit"
+    set FCWLamps to 0
+end
