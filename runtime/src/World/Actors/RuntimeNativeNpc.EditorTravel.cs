@@ -30,7 +30,6 @@ internal partial class RuntimeNativeNpc
             ? world.Get(actor).PackageMotion : null;
         if (retained?.Travel is not null)
         {
-            RequireEditorPortalFlags(source);
             BeginMarkerTravel(package, initializing);
             return;
         }
@@ -43,7 +42,6 @@ internal partial class RuntimeNativeNpc
             // or route cursor. Never turn one into a fresh package start.
             if (restored is not null)
                 throw new NotSupportedException("Saved editor travel lacks its other-region portal continuation.");
-            RequireEditorPortalFlags(source);
             BeginMarkerTravel(package, initializing);
             return;
         }
@@ -54,15 +52,6 @@ internal partial class RuntimeNativeNpc
             ? "Editor travel has started but its native motion snapshot is not initialized." : null;
         if (restored is null) _packageEvents!.Change(_packageIdleSource);
         else _packageEvents!.Restore(_packageIdleSource!, restored.Complete);
-    }
-
-    private static void RequireEditorPortalFlags(FalloutEditorTravelPackage source)
-    {
-        // The existing editor owner does not assign the marker owner's
-        // retention semantics to flag 2. Preserve that boundary until the
-        // editor procedure's reevaluation behavior is established.
-        if ((source.Flags & 2) != 0)
-            throw new NotSupportedException("Editor travel flag 2 needs its cross-region reevaluation owner.");
     }
 
     private void AdvanceEditorTravel(double delta)

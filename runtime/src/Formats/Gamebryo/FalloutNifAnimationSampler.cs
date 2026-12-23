@@ -422,8 +422,7 @@ internal sealed class FalloutNifAnimationSampler
 
         internal PathSampler(FalloutNifFile file, FalloutNifPathInterpolator path)
         {
-            if ((path.Flags & ~0x13) != 0 || (path.Flags & 2) == 0)
-                throw new NotSupportedException("Path orientation, banking or closed-curve behavior is unbound.");
+            // The curve gives the place. Turning and banking along it (bits 2, 3, 5 and 6) are the rider's own and are not applied.
             _positions = (file.ReadObject(path.PathData) as FalloutNifPositionData ??
                 throw new InvalidDataException("Path has no position data.")).Keys;
             _percent = (file.ReadObject(path.PercentData) as FalloutNifFloatData ??

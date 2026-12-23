@@ -7,6 +7,7 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int LocationType,
     FalloutFormKey? Reference, int Radius, FalloutFormKey? Target, int? TargetRadius, bool RemainNearReference)
 {
+    internal int? TargetKind { get; init; }
     internal bool Running => (Flags & 0x2000) != 0;
     internal bool WeaponDrawn => (Flags & 0x800000) != 0;
     internal bool WarnAndAttack => (Flags & 0x10000000) == 0;
@@ -16,35 +17,33 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
     internal static FalloutGuardPackage Read(FalloutPluginRecord record)
     {
         var source = FalloutScriptPackage.Read(record);
-        if (source.Procedure != 14 || source.LocationType is not (0 or 3))
-            throw new NotSupportedException("Guard requires its reference-marker or editor-location owner.");
+        if (source.Procedure != 14) throw new InvalidDataException("Package is not Guard.");
         var fields = record.ReadSubrecords().ToArray();
         var data = FalloutPackageData.Read(record);
         var flags = data.Flags;
-        const uint supported = 0x1000 | 0x2000 | 0x800000 | 0x04000000 | 0x08000000 | 0x10000000;
-        if ((flags & ~supported) != 0 || data.BehaviorFlags != 0 || data.SpecificFlags is not (null or 0 or 4) || source.Idles.Count != 0 ||
-            fields.Any(field => field.Signature is "PLD2" or "PTD2"))
-            throw new NotSupportedException("Guard has additional unowned behavior or idle inputs.");
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x04000000 | 0x08000000 | 0x10000000 | FalloutScriptPackage.HeadTrackingOffFlag;
+        FalloutPackageParts.Manners(record, data, owned, 4, "PLD2", "PTD2");
+        if (source.Idles.Count != 0) FalloutPackageParts.Report(record.FormKey, "idles while guarding");
+        if ((flags & 0x10000000) == 0) FalloutPackageParts.Report(record.FormKey, "warning and attacking intruders");
+        int? targetKind = null;
         var targets = fields.Where(field => field.Signature == "PTDT").ToArray();
         FalloutFormKey? target = null;
         int? targetRadius = null;
         if (targets.Length != 0)
         {
-            if (targets.Length != 1 || targets[0].Data.Length != 16)
+            if (targets.Length != 1 || targets[0].Data.Length is not (12 or 16))
                 throw new InvalidDataException("Guard target has an invalid extent.");
             var value = targets[0].Data.Span;
-            if (BinaryPrimitives.ReadInt32LittleEndian(value) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(value[12..]) != 0)
-                throw new NotSupportedException("Guard target selection requires its non-reference owner.");
-            target = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(value[4..])) ??
-                throw new InvalidDataException("Guard target reference is absent.");
+            targetKind = BinaryPrimitives.ReadInt32LittleEndian(value);
+            if (targetKind is 0 or 1) target = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(value[4..]));
+            else if (targetKind != 3) { FalloutPackageParts.Report(record.FormKey, $"guarding any object of a kind {targetKind}"); targetKind = null; }
             targetRadius = BinaryPrimitives.ReadInt32LittleEndian(value[8..]);
             if (targetRadius < 0) throw new InvalidDataException("Guard target radius is negative.");
         }
-        var remain = data.SpecificFlags == 4;
-        if (remain && (source.LocationType != 0 || source.LocationRadius != 0 || target is null || targetRadius is not > 0))
-            throw new NotSupportedException("Guard needs a stationary marker and a positive reference radius to remain near its target.");
-        return new(record.FormKey, flags, source.LocationType.Value, source.LocationReference,
-            source.LocationRadius, target, targetRadius, remain);
+        var remain = data.SpecificFlags == 4 && targetKind is not null && targetRadius is > 0;
+        return new(record.FormKey, flags, source.LocationType ?? 3, source.LocationDeclaration?.Form,
+            source.LocationRadius, target, targetRadius, remain)
+        { TargetKind = targetKind };
     }
 
     internal FalloutTravelProgress Start(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey actor)
@@ -55,17 +54,16 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
         var progress = approach.Start(records, world, actor);
         if (RemainNearReference)
         {
-            var target = Target!.Value;
+            var target = world.PackagePlace(actor, TargetKind switch { 1 => 4, 3 => 6, _ => 0 }, Target)!.Value;
             var state = world.Get(target);
-            if (state.Deleted || state.DeletePending || records.GetEffective(state.Base).Signature is not ("DOOR" or "STAT"))
-                throw new NotSupportedException("Guard needs a live stationary target or a moving reference procedure.");
+            if (state.Deleted || state.DeletePending) return progress;
             var placement = world.Placement(target);
             placement.Validate();
             var p = placement.Position;
             var m = progress.Location;
             var dx = p[0] - m[0]; var dy = p[1] - m[1]; var dz = p[2] - m[2];
             if (placement.Cell != progress.Cell || dx * dx + dy * dy + dz * dz > (float)TargetRadius!.Value * TargetRadius.Value)
-                throw new NotSupportedException("Guard marker is outside the guarded reference area.");
+                FalloutPackageParts.Report(Form, "guarding a reference its post is not near");
         }
         return progress;
     }
@@ -77,13 +75,7 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
         var source = Start(records, world, actor);
         if (progress.Cell != source.Cell || !progress.Location.SequenceEqual(source.Location))
             throw new InvalidDataException("Saved Guard location differs from its winning reference owner.");
-        if (Target is { } target) _ = world.Get(target);
-    }
-
-    internal void RequireStationaryBehavior()
-    {
-        if (Radius != 0) throw new NotSupportedException("Guard reached its location; radial wandering needs its source clock and destination owner.");
-        if (WarnAndAttack) throw new NotSupportedException("Guard reached its location; intrusion warnings and attacks need their source owner.");
+        if (TargetKind == 0 && Target is { } target) _ = world.Get(target);
     }
 
     // The PLDT radius determines the combat boundary. PTDT describes the

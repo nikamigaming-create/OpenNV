@@ -46,10 +46,14 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     private readonly List<Wall> _walls = [];
     private readonly List<(bool Shallow, float Across, float From, float To)> _faces = [];
 
+    /// <summary>The upper edges of the finished walls: their line on the ground, and how high they are.</summary>
+    internal List<(Vector2 From, Vector2 To, float Height)> Tops { get; } = [];
+
     /// <summary>Takes a wall that was built some other way into account, by the box it fills.</summary>
     internal void Stand(Aabb box)
     {
         if (box.Size.Y < 1) return;
+        var heart = box.GetCenter(); Tops.Add(box.Size.X >= box.Size.Z ? (new(box.Position.X, heart.Z), new(box.End.X, heart.Z), box.End.Y) : (new(heart.X, box.Position.Z), new(heart.X, box.End.Z), box.End.Y));
         // The visible faces look towards +Z and towards -X.
         if (box.Size.X >= box.Size.Z * .85f) _faces.Add((true, box.End.Z, box.Position.X, box.End.X));
         if (box.Size.Z >= box.Size.X * .85f) _faces.Add((false, box.Position.X, box.Position.Z, box.End.Z));
@@ -170,6 +174,8 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var level = row.Where(other => !other.Run.Open && Math.Abs(other.Run.Foot - other.Run.Rise - height) < 7 && Math.Min(Math.Abs(other.From - span.To), Math.Abs(other.To - span.From)) < 3).Select(other => other.Run.Foot - other.Run.Rise).Append(height).Order().ToArray();
             fitted[(span.Wall, span.Index)] = (Reach(span.From, -way), Reach(span.To, way), span.Run.Open ? 0 : (int)MathF.Round(level[level.Length / 2]));
         }
+        foreach (var span in spans.Where(span => !span.Run.Open))
+            Tops.Add(span.Shallow ? (new(span.From, span.Across), new(span.To, span.Across), fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter) : (new(span.Across, span.From), new(span.Across, span.To), fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter));
         foreach (var wall in _walls)
         {
             var root = new Node3D { Position = wall.Anchor };

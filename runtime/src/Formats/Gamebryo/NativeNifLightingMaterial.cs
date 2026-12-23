@@ -147,7 +147,12 @@ internal static class NativeNifLightingMaterial
                 {{RetailVertexFog.ShaderSource}}
                 {{NativeNifEmittanceMaterial.ShaderSource}}
                 {{NativeExteriorDetailBlend.NearDeclarations}}
+                {{NativeNifBillboard.ShaderSource}}
                 void vertex() {
+                    if (source_billboard_mode >= 0) {
+                        MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
+                        MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+                    }
                     {{NativeExteriorDetailBlend.NearVertex}}
                     if (use_parallax) {
                         vec3 local_eye = normalize(inverse(MODELVIEW_MATRIX)[3].xyz - VERTEX);

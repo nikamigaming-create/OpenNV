@@ -29,9 +29,12 @@ Near((float)FalloutNifControllerClock.Resolve(directClock, 0), .125f, "Direct ph
 Near((float)FalloutNifControllerClock.Resolve(directClock, 1.5), .125f, "Direct negative-start loop");
 Near((float)FalloutNifControllerClock.Resolve(directClock, FalloutNifControllerClock.ElapsedAt(directClock, 1.4)), 1.4f, "Direct seek retains phase and frequency");
 Near((float)FalloutNifControllerClock.Resolve(directClock with { Flags = 0x4c }, 10), 2.9f, "Direct clamp end");
-var managerRejected = false;
-try { FalloutNifControllerClock.Validate(directClock with { Flags = 0x68 }); } catch (NotSupportedException) { managerRejected = true; }
-Require(managerRejected, "A manager-owned clock was advanced autonomously.");
+var plainClock = directClock with { Frequency = 1, Phase = 0 };
+Near((float)FalloutNifControllerClock.Resolve(plainClock with { Flags = 0x4a }, 3.9), 1.9f, "Back-and-forth clock on its way back");
+Near((float)FalloutNifControllerClock.Resolve(plainClock with { Flags = 0x58 }, .4), 2.4f, "Backwards clock");
+var emptyRejected = false;
+try { FalloutNifControllerClock.Validate(directClock with { StopTime = directClock.StartTime }); } catch (NotSupportedException) { emptyRejected = true; }
+Require(emptyRejected, "A clock with no span to run through was admitted.");
 foreach (var compactPoint in new[] { false, true })
 {
     var pointSource = PointSpline(compactPoint, 0);
@@ -122,10 +125,8 @@ Near(distancePath.Sample(-1).Translation!.Value.X, 0, "Path first endpoint");
 Near(distancePath.Sample(11).Translation!.Value.X, 11, "Path final endpoint");
 Require(distancePath.Sample(5).Rotation is null && distancePath.Sample(5).Scale is null,
     "Translation-only path replaced the authored rotation or scale.");
-var rejectedPath = false;
-try { _ = new FalloutNifAnimationSampler(PathFixture(8), 0); }
-catch (NotSupportedException) { rejectedPath = true; }
-Require(rejectedPath, "Unimplemented path banking was silently accepted.");
+// Turning along the path is not applied; the place on it is, whatever the turning flags say.
+Near(new FalloutNifAnimationSampler(PathFixture(2 | 8), 0).Sample(5).Translation!.Value.X, 1, "A banked path changed its place");
 var middle = keyed.Sample(0.5f);
 Near(middle.Translation!.Value.X, 5, "Linear keyed translation");
 Require(middle.Scale is null, "Unset keyed scale was replaced.");

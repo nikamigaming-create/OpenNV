@@ -72,13 +72,17 @@ internal partial class RuntimeNativeNpc
             target = _patrolDestination.Value.Floor;
             // Source radius applies at every point. A zero radius still needs
             // an explicit native tolerance; never compare only X/Z on a bridge.
-            var radius = Math.Max(route.Radius * Skeleton.UnitsToMetres, .25f);
+            var radius = Math.Max(route.Radius * Skeleton.UnitsToMetres, point.Reach);
             Combat.AdvancePackageMotion(_aiPackage!, target, radius, route.Running, delta, route.WeaponDrawn, requireArrivalHeight: true);
             var reached = IsOnFloor() && GlobalPosition.DistanceTo(target) <= radius + .1f;
             var next = route.Advance(progress, reached, delta);
             if (!progress.Arrived && next.Arrived)
             {
-                point.Arrival?.RequireEmptyScript();
+                if (point.Arrival is { } program)
+                {
+                    if (ExecutePackageEvent is { } execute) execute(program, Appearance.Reference!.Value);
+                    else program.RequireEmptyScript();
+                }
                 if (point.ArrivalIdle is { } idle) PlayIdle(_aiStack!, idle, "patrol-arrival");
                 StartPatrolIdles(point);
                 GD.Print($"OPENNV_NATIVE_PATROL_ARRIVAL reference={Appearance.Reference} marker={point.Reference} wait={point.WaitSeconds:R}");

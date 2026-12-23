@@ -9,6 +9,21 @@ internal sealed record FalloutFindPackage(FalloutScriptPackage Source, FalloutPa
     internal bool AllowKilling => (Data.SpecificFlags.GetValueOrDefault() & 0x0200) != 0;
     internal bool AllowFalls => (Data.Flags & FalloutScriptPackage.AllowFallsFlag) != 0;
 
+    /// <summary>Whether what is looked for is a place to sit or lie, which is then used.</summary>
+    internal static bool SeeksFurniture(FalloutPluginStack records, FalloutPluginRecord package)
+    {
+        if (!package.ReadSubrecords().Any(field => field.Signature == "PTDT")) return false;
+        var target = FalloutPackageTarget.Read(package);
+        return target.Type switch
+        {
+            0 => target.Form is { } reference && records.TryGetEffective(reference, out var placed) && placed.Signature == "REFR" &&
+                records.GetEffective(FalloutDialogueTopic.RequiredForm(placed, "NAME")).Signature == "FURN",
+            1 => target.Form is { } kind && records.TryGetEffective(kind, out var form) && form.Signature == "FURN",
+            2 => target.RawTarget == 11,
+            _ => false
+        };
+    }
+
     internal static FalloutFindPackage Read(FalloutPluginRecord record)
     {
         var data = FalloutPackageData.Read(record);
@@ -25,14 +40,15 @@ internal sealed record FalloutFindPackage(FalloutScriptPackage Source, FalloutPa
         FalloutReferencePlacement placement;
         if (Source.LocationType == 2)
         {
-            var start = world.ActorPackageStartLocation(actor) ??
-                throw new NotSupportedException("Current-location Find has no retained actor package-start location.");
-            start.Validate();
-            placement = new(start.Cell, (float[])start.Position.Clone(), [0, 0, 0]);
+            if (world.ActorPackageStartLocation(actor) is { } start)
+            {
+                start.Validate();
+                placement = new(start.Cell, (float[])start.Position.Clone(), [0, 0, 0]);
+            }
+            else placement = world.Placement(actor);
         }
         else if (Source.LocationType == 3) placement = world.EditorPlacement(actor);
-        else if (Source.LocationType == 0 && Source.LocationReference is { } reference) placement = world.Placement(reference);
-        else throw new NotSupportedException("Find source location requires its search-location owner.");
+        else placement = world.PackagePlace(actor, Source.LocationType, Source.LocationDeclaration?.Form) is { } reference ? world.Placement(reference) : world.Placement(actor);
         placement.Validate();
         if (records.GetEffective(placement.Cell).Signature != "CELL")
             throw new InvalidDataException("Find location has no source CELL.");

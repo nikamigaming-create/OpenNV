@@ -65,7 +65,8 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             throw new NotSupportedException("Actor package portal has no ready native approach and retirement owner.");
         var source = package();
         var type = FalloutPackageData.Read(source).Procedure;
-        if (type is not (1 or 6 or 7)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
+        var travels = FalloutTravelPackage.Carries(type, creature: true);
+        if (!travels && type is not (1 or 7)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
         if (!world.CanUseTravelPortal(state.Reference, door) || world.TravelPortal(state.Reference, targetCell()) != door)
             throw new NotSupportedException("Actor package door no longer matches its current winning target route.");
         var placement = world.TravelPortalArrival(door, out var destinationDoor);
@@ -80,7 +81,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             throw new NotSupportedException("Actor package portal cannot retire an independent actor continuation.");
         FalloutTravelProgress? travel = null;
         FalloutAccompanyPortalArrival? receipt = null;
-        if (type == 6)
+        if (travels)
         {
             if (motion.Travel is not { Complete: false } progress || motion.AccompanyPortal is not null)
                 throw new InvalidDataException("Travel portal lacks its unfinished procedure continuation.");

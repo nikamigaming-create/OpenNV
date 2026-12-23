@@ -122,11 +122,12 @@ internal sealed partial class RuntimeNativeActorCombat
         EndEngagement();
     }
 
+    private bool Following => _actor is RuntimeNativeNpc { FollowsPackageTarget: true } or RuntimeNativeCreature { FollowsPackageTarget: true };
+
     private bool TryCompanionCombat()
     {
-        // Defensive package target protection comes from an actual hit's
-        // assistance notification, not another actor merely choosing a target.
-        if (!_state.PlayerTeammate || !HasUnboundFollowCombat && !PackageAllowsUnprovokedCombat()) return false;
+        // A companion stands by the player against whoever has already gone for them: that is defence, whatever its package says of starting fights.
+        if (!_state.PlayerTeammate || !Following && !PackageAllowsUnprovokedCombat()) return false;
         var playerKey = _records.RuntimeFormKey(0x14);
         var target = CombatActors.Where(actor => actor != this && !actor.Dead && actor.EffectiveEnabled && !actor._state.PlayerTeammate &&
                 (actor._state.Engagement?.Target == playerKey ||

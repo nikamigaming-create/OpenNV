@@ -70,7 +70,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 foreach (var block in source.Blocks)
                 {
                     if (block.TypeName is "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or
-                        "BSBlastNode" or "BSDamageStage" or "BSValueNode" or "BSOrderedNode")
+                        "BSBlastNode" or "BSDamageStage" or "BSDebrisNode" or "BSValueNode" or "BSOrderedNode")
                     {
                         var node = source.ReadNode(block.Index);
                         if (node.ParticleMaster is not null ||
@@ -130,7 +130,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 case 5: _state.BuildControllerPlayers(_root, particlesAlreadyConfigured: true); return false;
                 case 6: _state.RegisterActorMaterialChannels(_skeleton.MaterialChannels, _root); return false;
                 default:
-                    if (_state.SurfaceCount == 0) throw new InvalidDataException("Actor attachment contains no presented source surfaces.");
+                    // A part may hold nothing but sockets, like the hand a robot fires its laser from.
                     return _complete = true;
             }
         }

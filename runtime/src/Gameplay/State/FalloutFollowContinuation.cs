@@ -38,12 +38,8 @@ internal static class FalloutFollowContinuation
         // Follow has no type-specific bits. The word can retain flags from
         // another procedure. Movement permissions do not require their use on
         // dry ground. Never admit a water or fall edge without its own proof.
-        var supported = source.Accompany ? common : common | 0x00040000 | FalloutScriptPackage.AllowFallsFlag | 0x10000000;
-        if ((declaration.Flags & ~supported) != 0 || source.Accompany && declaration.SpecificFlags is not (null or 0) ||
-            (declaration.Flags & 0x1000) == 0 && declaration.BehaviorFlags != 0 ||
-            package.ReadSubrecords().Any(field => field.Signature == "PTD2") ||
-            FalloutScriptPackage.Read(package).Idles.Count != 0)
-            throw new NotSupportedException("Resident follower has an unowned behavior, target or waiting-idle declaration.");
+        FalloutPackageParts.Manners(package, declaration, source.Accompany ? common : common | 0x10000000, source.Accompany ? (ushort)0 : ushort.MaxValue, "PTD2");
+        if (FalloutScriptPackage.Read(package).Idles.Count != 0) FalloutPackageParts.Report(package.FormKey, "idles while following waits");
         return source;
     }
 

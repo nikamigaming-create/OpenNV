@@ -9,13 +9,13 @@ public partial class NativeNifInstanceAudit
     {
         var refused = new List<(byte[] Bytes, string Error)>
         {
-            (SceneLifetimeSharedSkin(), "shared by multiple skin instances"),
             (SceneLifetimeHinges(missingEndpoint: true), "no independent pair of model bodies"),
             (SceneLifetimeSkin(explicitWeights: false, invalidPartitionWeights: true), "non-normalized weights"),
         };
         foreach (var type in new[] { "BSRangeNode", "BSBlastNode", "BSDamageStage" })
             refused.Add((SceneLifetimeRange(type, inverted: true), "damage range is inverted"));
         foreach (var (bytes, error) in refused) RequireSceneLifetimeRefusal(bytes, error);
+        RequireSharedBoneSkins();
         foreach (var explicitWeights in new[] { true, false }) RequireIndependentSceneLifetimeSkins(explicitWeights);
         await ExerciseIndependentSceneLifetimeHinges();
         await SettleCollisionLifetimeResources();
@@ -30,7 +30,7 @@ public partial class NativeNifInstanceAudit
         if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != before ||
             Performance.GetMonitor(Performance.Monitor.ObjectResourceCount) != resources)
             throw new InvalidDataException("Released scene construction proofs retained native nodes or resources.");
-        GD.Print("OPENNV_NIF_SCENE_CONSTRUCTION_LIFETIME_PASS discoveryRefusal=true invertedRange=true " +
+        GD.Print("OPENNV_NIF_SCENE_CONSTRUCTION_LIFETIME_PASS sharedBone=true invertedRange=true " +
             "rangeKinds=3 lateMissingHingeEndpoint=true configuredHinge=true independentSkin=true hardwareWeights=true malformedWeightsRefused=true independentJoint=true " +
             "liveSibling=unchanged sourceBytes=unchanged orphanNodes=unchanged nativeResourceGrowth=0 " +
             "configureException=untriggered");
@@ -64,15 +64,27 @@ public partial class NativeNifInstanceAudit
         finally { sibling.Root.Free(); }
     }
 
+    /// <summary>Two skins may hang on one bone: both are drawn, and both follow it.</summary>
+    private static void RequireSharedBoneSkins()
+    {
+        var source = FalloutNifFile.Read(SceneLifetimeSharedSkin());
+        if (source.ReadGeometry(2).SkinInstance != 4 || source.ReadGeometry(7).SkinInstance != 8 ||
+            source.ReadObject(4) is not FalloutNifSkinInstance first || source.ReadObject(8) is not FalloutNifSkinInstance second ||
+            first.Bones.Length != 1 || !first.Bones.SequenceEqual(second.Bones))
+            throw new InvalidDataException("Scene discovery fixture does not declare distinct skins sharing one source bone.");
+        var scene = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+        try
+        {
+            if (scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Count(mesh => mesh.Mesh is not null) != 2)
+                throw new InvalidDataException("Skins sharing one bone were not both drawn.");
+        }
+        finally { scene.Root.Free(); }
+    }
+
     private static void RequireSceneLifetimeRefusal(byte[] bytes, string expected)
     {
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         var source = FalloutNifFile.Read(bytes);
-        if (expected == "shared by multiple skin instances" &&
-            (source.ReadGeometry(2).SkinInstance != 4 || source.ReadGeometry(7).SkinInstance != 8 ||
-                source.ReadObject(4) is not FalloutNifSkinInstance first || source.ReadObject(8) is not FalloutNifSkinInstance second ||
-                first.Bones.Length != 1 || !first.Bones.SequenceEqual(second.Bones)))
-            throw new InvalidDataException("Scene discovery fixture does not declare distinct skins sharing one source bone.");
         if (expected == "damage range is inverted" && source.ReadNode(6).Range is not { Minimum: 3, Maximum: 1, Current: 2 })
             throw new InvalidDataException("Range refusal fixture did not retain its source range bytes.");
         if (expected == "no independent pair of model bodies" &&

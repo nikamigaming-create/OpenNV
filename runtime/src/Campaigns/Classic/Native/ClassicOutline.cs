@@ -67,6 +67,29 @@ internal static class ClassicOutline
         return most <= tolerance ? [a, b] : [.. Reduce(line[..(worst + 1)], tolerance)[..^1], .. Reduce(line[worst..], tolerance)];
     }
 
+    /// <summary>A run of small stairs in one direction is a slanting edge that was drawn in squares.</summary>
+    internal static void Slant(List<Vector2[]> loops, float longest)
+    {
+        for (var index = 0; index < loops.Count; index++)
+        {
+            var loop = loops[index]; var count = loop.Length; if (count < 8) continue; var drop = new bool[count];
+            for (var start = 0; start < count; start++)
+            {
+                int across = 0, down = 0, run = 0; var flat = 0;
+                while (run < count - 3)
+                {
+                    var step = loop[(start + run + 1) % count] - loop[(start + run) % count]; if (step.Length() > longest) break;
+                    int x = Math.Abs(step.X) < 1.5f ? 0 : Math.Sign(step.X), y = Math.Abs(step.Y) < 1.5f ? 0 : Math.Sign(step.Y);
+                    if (x != 0 && across != 0 && x != across || y != 0 && down != 0 && y != down) break;
+                    if (x != 0) across = x; if (y != 0) down = y; if (x == 0 || y == 0) flat++; run++;
+                }
+                if (run < 4 || flat < 3 || across == 0 || down == 0) continue;
+                for (var inner = 1; inner < run; inner++) drop[(start + inner) % count] = true; start += run - 1;
+            }
+            var kept = loop.Where((_, at) => !drop[at]).ToArray(); if (kept.Length >= 4) loops[index] = kept;
+        }
+    }
+
     /// <summary>Upright and level edges that were a little off become exactly so.</summary>
     internal static void Square(List<Vector2[]> loops, float off)
     {

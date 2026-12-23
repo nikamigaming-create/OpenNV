@@ -39,7 +39,9 @@ internal static class DialoguePackageContracts
             var conversation = FalloutDialoguePackage.Read(Source(2));
             if (conversation.Type != 0 || conversation.Topic is not null || FalloutScriptPackage.Read(Source(2)).LocationType != 0)
                 throw new InvalidDataException("Conversation lost its optional topic or authored location.");
-            foreach (var id in Enumerable.Range(3, 7)) Reject(() => FalloutDialoguePackage.Read(Source((uint)id)));
+            if (FalloutDialoguePackage.Read(Source(3)).ActivationDistance != FalloutPackageParts.SpeakingDistance)
+                throw new InvalidDataException("Dialogue that names no distance is not held at the distance people talk.");
+            foreach (var id in Enumerable.Range(4, 6)) Reject(() => FalloutDialoguePackage.Read(Source((uint)id)));
             var trigger = FalloutDialoguePackage.Read(Source(10)).TriggerLocation;
             if (trigger is not { Type: 3, Radius: 140, Reference: null } || FalloutScriptPackage.Read(Source(10)).LocationType != 2)
                 throw new InvalidDataException("Dialogue lost the current wait location or repeated source editor trigger.");

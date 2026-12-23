@@ -13,7 +13,7 @@
   "RoofSoffit": 2.45,
   "WallCutawayRadius": 1.25,
   "SourceLightEnergy": 5.6,
-  "FixtureLightHeight": 2.4,
+  "FixtureLightHeight": 1.95,
   "FireLightHeight": 0.45,
   "FloorRelief": 0.12,
   "AmbientOcclusionRadius": 1.25,

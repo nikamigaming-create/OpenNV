@@ -23,7 +23,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             else
             {
-                FalloutNifControllerClock.Validate(morph.Controller.Time, requireActive: false);
+                FalloutNifControllerClock.Validate(morph.Controller.Time);
                 if ((morph.Controller.Time.Flags & 1) != 0)
                     throw new NotSupportedException("Direct geometry morph APP_INIT clock is not qualified.");
                 if (morph.Controller.Weights.Any(weight => weight.Interpolator < 0 ||

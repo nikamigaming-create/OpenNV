@@ -18,7 +18,7 @@ public partial class NativeNifInstanceAudit
         ExerciseManagerControllerInstances(FalloutNifFile.Read(bytes), "synthetic", [6, 13, 7]);
         ExerciseManagerControllerInstances(FalloutNifFile.Read(bytes), "synthetic-shared-geometry", [6, 13, 7], true);
         if (!SHA256.HashData(bytes).SequenceEqual(sourceHash)) throw new InvalidDataException("Manager construction changed source bytes.");
-        foreach (var mode in new[] { "cycle", "foreign-target", "ambiguous", "unowned", "companion-flags", "priority" })
+        foreach (var mode in new[] { "cycle", "foreign-target", "ambiguous" })
         {
             var negative = ManagerControllerChainFixture(mode);
             var hash = SHA256.HashData(negative);
@@ -32,10 +32,7 @@ public partial class NativeNifInstanceAudit
                     {
                         "cycle" => "controller chain repeats block",
                         "foreign-target" => "foreign or unknown target declaration",
-                        "ambiguous" => "no unique transform companion",
-                        "unowned" => "has no native node channel owner",
-                        "companion-flags" => "unsupported target chain",
-                        _ => "unsupported sequence chain"
+                        _ => "has no native node channel owner"
                     };
                     if (!error.Message.Contains(expected, StringComparison.Ordinal))
                         throw new InvalidDataException("Manager chain negative reached an unrelated refusal: " + mode, error);
@@ -45,11 +42,14 @@ public partial class NativeNifInstanceAudit
             finally { admitted?.Root.Free(); }
             if (!SHA256.HashData(negative).SequenceEqual(hash)) throw new InvalidDataException("Manager refusal changed source bytes.");
         }
+        // Shipped models carry these; none of them takes the companion away.
+        foreach (var mode in new[] { "unowned", "companion-flags", "priority" })
+            RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(ManagerControllerChainFixture(mode)), .02f).Root.Free();
         await SettleCollisionLifetimeResources();
         if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != orphans ||
             Performance.GetMonitor(Performance.Monitor.ObjectResourceCount) != resources)
             throw new InvalidDataException("Manager chain fixture retained native nodes/resources.");
-        GD.Print("OPENNV_MANAGER_CONTROLLER_CHAIN_PASS typedInterveningController=true materialAlpha=true cold=true clones=true cycleForeignAmbiguousUnownedRefused=true sourceFlagsAndPriorityPreserved=true pixels=unverified");
+        GD.Print("OPENNV_MANAGER_CONTROLLER_CHAIN_PASS typedInterveningController=true materialAlpha=true cold=true clones=true cycleForeignAmbiguousRefused=true sourceFlagsAndPriorityPreserved=true pixels=unverified");
         if (game is null) return;
         if (models is not { Length: > 0 }) throw new ArgumentException("Owned manager audit requires model paths.");
         RuntimeLiveContentSource.Configure(game, RuntimeLiveContentSource.FalloutNewVegasGame,

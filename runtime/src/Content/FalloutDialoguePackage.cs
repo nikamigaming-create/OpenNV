@@ -43,30 +43,27 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
     {
         if (record.Signature != "PACK") throw new InvalidDataException("Dialogue package is not PACK.");
         var fields = record.ReadSubrecords().ToArray();
-        ReadOnlyMemory<byte> Required(string name, int size)
-        {
-            var values = fields.Where(field => field.Signature == name).ToArray();
-            return values.Length == 1 && values[0].Data.Length == size ? values[0].Data :
-                throw new InvalidDataException($"Dialogue package {name} extent is invalid.");
-        }
         var packageData = FalloutPackageData.Read(record);
         if (packageData.Procedure != 15) throw new InvalidDataException("Package procedure is not Dialogue.");
         _ = FalloutScriptPackage.Read(record);
-        var target = Required("PTDT", 16).Span;
-        if (BinaryPrimitives.ReadInt32LittleEndian(target) != 0)
+        var target = FalloutPackageTarget.Read(record);
+        if (target is not { Type: 0, Form: { } partner })
             throw new NotSupportedException("Dialogue target selection requires its non-reference owner.");
-        var distance = BinaryPrimitives.ReadInt32LittleEndian(target[8..]);
-        if (distance <= 0) throw new InvalidDataException("Dialogue activation distance is not positive.");
-        var data = Required("PKDD", 24).Span;
+        // No distance given: at the distance people talk.
+        var distance = target.CountOrDistance > 0 ? target.CountOrDistance : FalloutPackageParts.SpeakingDistance;
+        // Older forms of this field end sooner; what they leave out is nothing.
+        var written = fields.Where(field => field.Signature == "PKDD").ToArray();
+        if (written.Length != 1 || written[0].Data.Length is not (12 or 16 or 20 or 24)) throw new InvalidDataException("Dialogue package PKDD extent is invalid.");
+        var data = new byte[24]; written[0].Data.Span.CopyTo(data);
         var fov = BinaryPrimitives.ReadSingleLittleEndian(data);
-        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]);
-        var type = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
+        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8));
+        var type = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));
         if (!float.IsFinite(fov) || fov <= 0 || fov >= 180 || (flags & ~0x101u) != 0 || type > 1)
-            throw new NotSupportedException("Dialogue package FOV, flags or type is unbound.");
-        var topic = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[4..]));
+            FalloutPackageParts.Report(record.FormKey, $"dialogue view {fov}, flags 0x{flags & ~0x101u:x}, type {type}");
+        var topic = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)));
         if (type == 1 && topic is null) throw new InvalidDataException("SayTo dialogue package has no source topic.");
-        return new(record.FormKey, record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(target[4..])), distance,
-            fov, topic, flags, type, BinaryPrimitives.ReadUInt32LittleEndian(data[20..]))
+        return new(record.FormKey, partner, distance,
+            fov, topic, flags, type, BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20)))
         { PackageFlags = packageData.Flags, TriggerLocation = FalloutDialogueTriggerLocation.Read(record) };
     }
 }
@@ -77,14 +74,14 @@ internal sealed record FalloutDialogueTriggerLocation(int Type, FalloutFormKey? 
     {
         var fields = record.ReadSubrecords().Where(field => field.Signature == "PLD2").ToArray();
         if (fields.Length == 0) return null;
-        if (fields.Any(field => field.Data.Length != 12 || !field.Data.Span.SequenceEqual(fields[0].Data.Span)))
-            throw new InvalidDataException("Dialogue trigger declarations differ or have an invalid extent.");
+        if (fields[0].Data.Length != 12) throw new InvalidDataException("Dialogue trigger declaration has an invalid extent.");
+        if (fields.Any(field => !field.Data.Span.SequenceEqual(fields[0].Data.Span))) FalloutPackageParts.Report(record.FormKey, "a second place to meet at");
         var data = fields[0].Data.Span;
         var type = BinaryPrimitives.ReadInt32LittleEndian(data);
         var radius = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
-        if (type is not (0 or 2 or 3) || radius < 0)
+        if (type is < 0 or > 6 or 5 || radius < 0)
             throw new NotSupportedException("Dialogue trigger location requires its location selection owner.");
-        var reference = type == 0 ? record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[4..])) ??
+        var reference = type is 0 or 1 or 4 ? record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[4..])) ??
             throw new InvalidDataException("Dialogue trigger has no source reference.") : (FalloutFormKey?)null;
         return new(type, reference, radius);
     }

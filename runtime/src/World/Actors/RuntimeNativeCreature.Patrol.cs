@@ -16,13 +16,12 @@ internal sealed partial class RuntimeNativeCreature
         var route = FalloutPatrolRoute.Read(_aiRecords!, package, Appearance.Reference!.Value);
         if (!route.Repeatable && package.ReadSubrecords().Any(field => field.Signature == "PSDT") &&
             FalloutPackageSchedule.Read(package).Duration != 0)
-            throw new NotSupportedException("Creature patrol duration requires its endpoint schedule hold owner.");
+            FalloutPackageParts.Report(package.FormKey, "holding a creature at the end of its patrol");
         foreach (var point in route.Points)
         {
             if (point.Idles?.Idles.Count > 0 || point.ArrivalIdle is not null)
-                throw new NotSupportedException("Creature patrol marker idles require their collection and animation continuation owner.");
+                FalloutPackageParts.Report(package.FormKey, "idles of a creature at a patrol point");
             point.Arrival?.ValidateScript();
-            point.Arrival?.RequireEmptyTopic();
         }
         return route;
     }
@@ -57,7 +56,7 @@ internal sealed partial class RuntimeNativeCreature
         // Match the native NPC patrol's finite arrival tolerance. Authored NAVM
         // and supported collision floors can differ by centimetres on slopes;
         // the actor must still stand on the actual floor at the destination.
-        var radius = Math.Max(route.Radius * Skeleton.UnitsToMetres, .25f);
+        var radius = Math.Max(route.Radius * Skeleton.UnitsToMetres, point.Reach);
         Combat!.AdvancePackageMotion(_aiPackage!, destination, radius, route.Running, delta,
             route.WeaponDrawn, requireArrivalHeight: true);
         var arrived = IsOnFloor() && GlobalPosition.DistanceTo(destination) <= radius;

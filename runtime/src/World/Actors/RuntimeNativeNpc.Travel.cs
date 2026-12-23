@@ -84,8 +84,6 @@ internal partial class RuntimeNativeNpc
     {
         var world = _aiWorld ?? throw new NotSupportedException("Marker Travel has no shared reference owner.");
         var source = goal ?? FalloutPackageTravelGoal.Read(_aiStack!, world, Appearance.Reference!.Value, package);
-        if (source.Sleep is null && source.Eat is null && source.LocationType is not (0 or 2 or 3))
-            throw new NotSupportedException("Native Travel requires its reference, current-location or editor-location owner.");
         var actor = Appearance.Reference!.Value;
         var state = world.Get(actor);
         var retainedMotion = state.PackageMotion is { } motion && motion.Package == package.FormKey ? motion : null;
@@ -94,7 +92,7 @@ internal partial class RuntimeNativeNpc
             ? assignment : null;
         if (initializing && retainedAssignment is { Done: false } && restored is null)
             throw new NotSupportedException("Saved active marker Travel lacks its native route cursor and source animation continuation.");
-        if (restored is not null && retainedAssignment is not null && restored.Complete != retainedAssignment.Done)
+        if (source.EndsOnArrival && restored is not null && retainedAssignment is not null && restored.Complete != retainedAssignment.Done)
             throw new InvalidDataException("Saved marker Travel arrival differs from its package event lifecycle.");
         var completedFromLifecycle = initializing && restored is null && retainedAssignment is { Done: true } &&
             _packageEvents is { Done: true, Active: { Form: var activeForm } } && activeForm == package.FormKey;
@@ -250,7 +248,7 @@ internal partial class RuntimeNativeNpc
                     Combat.CompleteTravelWithHeading(_aiPackage!, progress, destination, heading, source.Sneaking);
                 else Combat.SetTravelProgress(progress);
                 _nativeMarkerTravelProgress = Combat.PackageMotion!.Travel!;
-                _packageEvents!.Complete();
+                if (source.EndsOnArrival) _packageEvents!.Complete();
             }
             // Until this leg publishes a route, retained motion still owns
             // the preceding committed portal receipt. Reading it back here
@@ -286,6 +284,7 @@ internal partial class RuntimeNativeNpc
                 // shared snapshot after the source completion event is consumed.
                 Combat.AdvancePackageMotion(_aiPackage!, GlobalPosition, 0, source.Running, 0, source.WeaponDrawn, requireArrivalHeight: true, sneaking: source.Sneaking);
                 Combat.SetTravelProgress(progress);
+                if (!source.EndsOnArrival && _packageEvents!.Done != true && Combat.AdvanceDeed(_aiPackage!, source.Movement, delta)) _packageEvents.Complete();
             }
             if (completedNow) GD.Print($"OPENNV_NATIVE_MARKER_TRAVEL_ARRIVAL reference={Appearance.Reference} package={source.Form} " +
                 $"position={GlobalPosition} routeCursor={progress.RouteCursor} arrivalReplayed=false");

@@ -68,6 +68,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         }
         _clock = 0;
         _fps = source.StoredFps == 0 ? (ushort)10 : source.StoredFps;
+        SetProcess(true);
         _lidDestination = open ? source.FramesPerDirection - 1 : _lidRest;
         if (!open && _frame == _lidRest)
         {
@@ -75,6 +76,21 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
             ProcessMode = _previousMode;
         }
         return true;
+    }
+
+    // Most scenery never moves, and at eye level its old picture is not looked at either. It rests until somebody looks at pictures again.
+    private static readonly List<ClassicScenerySprite> Resting = [];
+    private static uint _restedMask;
+    internal static void Look(uint mask)
+    {
+        if (Resting.Count == 0 || mask == _restedMask) return;
+        foreach (var sprite in Resting) if (IsInstanceValid(sprite)) sprite.SetProcess(true);
+        Resting.Clear();
+    }
+    private bool Rests()
+    {
+        if (_owner is not null || _autonomous || _lidDestination is not null || (_eyeMask & (_own ??= Layers)) != 0 || _eyeMask == 0) return false;
+        _restedMask = _eyeMask; Resting.Add(this); SetProcess(false); return true;
     }
 
     private Vector3? _foot;
@@ -105,7 +121,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     internal void BindOwner(ClassicObjectAnimation owner)
     {
         if (!owner.Contains(_serial)) return;
-        _owner = owner; _autonomous = false;
+        _owner = owner; _autonomous = false; SetProcess(true);
         Publish(owner.Frame(_serial));
     }
 
@@ -129,6 +145,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     {
         if (_art is null) return;
         Surface();
+        if (Rests()) return;
         if (_owner is not null)
         {
             var frame = _owner.Frame(_serial);

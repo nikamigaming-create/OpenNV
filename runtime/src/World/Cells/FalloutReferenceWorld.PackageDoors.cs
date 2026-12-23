@@ -16,15 +16,11 @@ internal sealed partial class FalloutReferenceWorld
             _ => throw new InvalidDataException("Package door actions have no typed lifecycle phase.")
         };
         if (flags == 0) return;
-        _ = FalloutSleepPackage.Read(records.GetEffective(package.Form));
-        var actorState = Get(actor);
-        if (records.GetEffective(actorState.Base).Signature != "NPC_")
-            throw new NotSupportedException("Sleep door actions require their resident humanoid package owner.");
         var cell = Placement(actor).Cell;
         if (!_placementSourceCells.TryGetValue(cell, out var scene))
             _placementSourceCells.Add(cell, scene = FalloutCellSceneReader.Read(records, cell));
         if ((scene.Cell.Flags & 1) == 0)
-            throw new NotSupportedException("Exterior package door actions require their world-space traversal owner.");
+        { FalloutPackageParts.Report(package.Form, "locking or unlocking doors outside"); return; }
         // Include the complete interior source set and runtime moved-in doors.
         // This is a conservative absence proof. A nonempty set is not declared
         // eligible without the native distance/ownership/teleport policy.
@@ -36,7 +32,7 @@ internal sealed partial class FalloutReferenceWorld
         {
             if (Placement(door).Cell != cell) continue;
             if (EffectiveLock(door).State is not null)
-                throw new NotSupportedException($"Package {package.Form} {kind} has potential door-lock work at {door}; native eligibility and connected-CELL effects remain unowned.");
+                FalloutPackageParts.Report(package.Form, "locking or unlocking doors");
         }
     }
 }

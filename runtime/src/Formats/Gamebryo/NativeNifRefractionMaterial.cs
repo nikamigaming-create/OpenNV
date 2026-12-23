@@ -21,7 +21,7 @@ internal static class NativeNifRefractionMaterial
             throw new NotSupportedException("Direct refraction has no declared source shader controller.");
         var controller = (FalloutNifRefractionController)file.ReadObject(property.Controller);
         var clock = controller.Time;
-        FalloutNifControllerClock.Validate(clock, requireActive: false);
+        FalloutNifControllerClock.Validate(clock);
         var sampler = new FalloutNifFloatAnimation(file, controller.Interpolator);
         void Sample(float time)
         {
@@ -38,10 +38,8 @@ internal static class NativeNifRefractionMaterial
     internal static Material Build(StandardMaterial3D result, FalloutNifShaderProperty source,
         FalloutNifMaterialProperty? material, FalloutNifAlphaProperty? alpha)
     {
-        if (result.NormalTexture is null || source.RefractionFirePeriod < 0)
-            throw new NotSupportedException("Refraction requires its source normal map and nonnegative period.");
-        if (alpha is not null && (alpha.Flags & 1) != 0)
-            throw new NotSupportedException("Source refraction with additional alpha blending has no compositor owner.");
+        if (result.NormalTexture is null)
+            throw new NotSupportedException("Refraction requires its source normal map.");
         var output = new ShaderMaterial { ResourceName = ResourceIdentity, Shader = new Shader { Code = $$"""
             shader_type spatial;
             render_mode unshaded, blend_mix, {{(result.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? "cull_disabled" : "cull_back")}},
@@ -67,7 +65,7 @@ internal static class NativeNifRefractionMaterial
             """ } };
         output.SetShaderParameter("source_normal", result.NormalTexture);
         output.SetShaderParameter("source_alpha", material?.Alpha ?? 1);
-        output.SetShaderParameter("source_period", (source.ShaderFlags & (1u << 16)) != 0 ? source.RefractionFirePeriod : 0);
+        output.SetShaderParameter("source_period", (source.ShaderFlags & (1u << 16)) != 0 ? Math.Abs(source.RefractionFirePeriod) : 0);
         output.SetMeta("opennv_refraction_parity", "source-strength-and-period;screen-distortion-kernel-unmatched");
         Apply(output, source, source.RefractionStrength, 0);
         return output;

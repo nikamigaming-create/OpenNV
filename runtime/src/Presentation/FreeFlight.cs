@@ -14,7 +14,7 @@ internal sealed partial class FreeFlight : Node
     private Camera3D? _camera, _left;
     private readonly List<CanvasLayer> _hidden = [];
     private CanvasLayer? _notes;
-    private Vector3 _motion;
+    private Vector3 _motion, _speed, _was;
     private Vector2 _look, _turning;
     private float _pace = Pace, _yaw, _pitch;
     private double _noted;
@@ -23,6 +23,8 @@ internal sealed partial class FreeFlight : Node
     internal static bool Active => _flying is not null;
     /// <summary>Where the flying eye is, or null while nobody flies.</summary>
     internal static Transform3D? Eye => _flying?._camera is { } camera ? camera.GlobalTransform : null;
+    /// <summary>How fast the eye is really moving, however it is being moved.</summary>
+    internal static Vector3 Speed => _flying?._speed ?? Vector3.Zero;
     /// <summary>The player's own ground may still have to be loaded again after a landing.</summary>
     internal static bool Settling { get; set; }
 
@@ -36,7 +38,7 @@ internal sealed partial class FreeFlight : Node
         if (Active || !_ready() || GetViewport() is not { UseXR: false } view || view.GetCamera3D() is not { } from) return false;
         _left = from; _camera = new Camera3D { Name = "FreeFlightCamera", Fov = 70, Near = from.Near, Far = Math.Max(from.Far, 9000), CullMask = from.CullMask, Environment = from.Environment, Attributes = from.Attributes };
         AddChild(_camera); _camera.GlobalTransform = from.GlobalTransform.Orthonormalized(); _camera.MakeCurrent();
-        var turn = _camera.GlobalBasis.GetEuler(); (_pitch, _yaw) = (turn.X, turn.Y); _motion = Vector3.Zero; _look = _turning = Vector2.Zero; _pace = Pace; _flying = this;
+        var turn = _camera.GlobalBasis.GetEuler(); (_pitch, _yaw) = (turn.X, turn.Y); _motion = Vector3.Zero; _look = _turning = Vector2.Zero; _pace = Pace; _flying = this; _was = _camera.GlobalPosition; _speed = Vector3.Zero;
         foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Where(layer => layer.Visible)) { layer.Visible = false; _hidden.Add(layer); }
         _notes = new CanvasLayer { Layer = 90 }; var text = new Label { Text = "WASD flies, Space and Ctrl rise and sink, Shift hurries, the wheel sets the pace. F8 lands.", Position = new(24, 20) }; _notes.AddChild(text); AddChild(_notes); _noted = 6;
         _mouse = Input.MouseMode; Input.MouseMode = Input.MouseModeEnum.Captured; return true;
@@ -80,6 +82,7 @@ internal sealed partial class FreeFlight : Node
         var wish = _camera.GlobalBasis * new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W)) + Vector3.Up * Axis(Key.Space, Key.Ctrl);
         _motion = _motion.Lerp(wish.LimitLength(1) * _pace * (Input.IsPhysicalKeyPressed(Key.Shift) ? 4 : 1), 1 - MathF.Exp(-(float)delta * 4));
         _camera.GlobalPosition += _motion * (float)delta;
+        if (delta > 0) _speed = _speed.Lerp((_camera.GlobalPosition - _was) / (float)delta, 1 - MathF.Exp(-(float)delta * 3)); _was = _camera.GlobalPosition;
     }
 
     public override void _ExitTree() { if (_flying == this) _flying = null; }

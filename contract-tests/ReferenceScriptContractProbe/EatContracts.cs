@@ -34,7 +34,8 @@ internal static partial class FurnitureContracts
         var skipped = FalloutEatPackage.Read(records.GetEffective(new("Find.esp", 0x4a0)));
         Require(skipped.Flags == 0x1002 && skipped.BehaviorFlags == 0xcc31 && skipped.Location == source.Location,
             "Suppressed Eat behavior changed its location or lost its declaration.");
-        foreach (var id in new uint[] { 0x40e, 0x40f, 0x410, 0x4a1 })
+        Require(FalloutEatPackage.Read(records.GetEffective(new("Find.esp", 0x410))).Location.Type == 4, "Eat near any object of one base lost what it looks for.");
+        foreach (var id in new uint[] { 0x40e, 0x40f, 0x4a1 })
             Reject(() => FalloutEatPackage.Read(records.GetEffective(new("Find.esp", id))));
 
         var clock = progress with { RetrySeconds = .01f, NoFoodSeconds = .01f };

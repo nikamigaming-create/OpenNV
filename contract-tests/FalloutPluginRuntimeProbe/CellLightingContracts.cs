@@ -107,12 +107,10 @@ internal static class CellLightingContracts
             "Map-only WRLD parent replaced its own DNAM water with its parent's height.");
         Require(Read(BitConverter.GetBytes((ushort)0)) == -2300,
             "Non-inheriting WRLD parent lost its own DNAM water.");
-        Reject(() => Read(BitConverter.GetBytes((ushort)8)));
-        Reject(() => Read(BitConverter.GetBytes((ushort)12)));
-        Reject(() => Read([]));
-        Reject(() => Read([4]));
-        Reject(() => Read([4, 0, 0]));
-        Reject(() => Read(BitConverter.GetBytes((ushort)4), parentType: "STAT"));
+        Require(Read(BitConverter.GetBytes((ushort)8)) == 125 && Read(BitConverter.GetBytes((ushort)12)) == 125,
+            "A WRLD that takes its water from its parent kept its own level.");
+        Require(Read([]) == -2300, "A WRLD that says nothing of its parent took something from it.");
+        Reject(() => Read(BitConverter.GetBytes((ushort)8), parentType: "STAT"));
     }
 
     private static object[] OwnedLocalWorldWater(FalloutPluginStack records)

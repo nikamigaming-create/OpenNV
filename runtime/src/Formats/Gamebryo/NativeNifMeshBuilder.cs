@@ -176,10 +176,12 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (unboundPropertyFreeLod is not null && source.Blocks[rootIndex].TypeName is ("NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") &&
                     source.ReadGeometry(rootIndex) is { } unbound && unbound.Properties.All(index => index == -1))
                     unboundPropertyFreeLod(unbound);
-                else root.AddChild(state.Build(rootIndex));
+                else if (source.Roots.Count == 1) root.AddChild(state.Build(rootIndex));
+                else if (state.BuildBranch(rootIndex) is { } branch) root.AddChild(branch);
             if (!visualDonor) state.BuildModelConstraints(root);
             state.BuildControllerPlayers(root);
             state.BindEmbeddedSkins();
+            state.PublishRefusedParts(root);
             return new RuntimeNativeNifScene(root, state.NodeCount, state.SurfaceCount,
                 state.VertexCount, state.TriangleCount, state.CollisionBodyCount,
                 state.CollisionShapeCount, state.CollisionTriangleCount);
@@ -331,6 +333,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             state.BuildModelConstraints(result);
             state.BuildControllerPlayers(result);
+            state.PublishRefusedParts(result);
             state.RegisterActorMaterialChannels(materialChannels ?? skeleton.MaterialChannels, result);
             if (state.SurfaceCount == 0)
                 throw new InvalidDataException("Actor part contains no presented source surfaces.");
@@ -408,10 +411,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     source.ReadObject(geometry.SkinInstance) is not FalloutNifSkinInstance instance ||
                     instance.Bones.Length != 1)
                     continue;
-                if (!_oneBoneSkinInstances.TryAdd(instance.Bones[0], instance.Block.Index))
-                    throw new NotSupportedException(
-                        $"NIF bone {instance.Bones[0]} is shared by multiple skin instances outside the proven contract.");
+                if (!UsesCompactSkin(geometry, instance) || !_oneBoneSkinInstances.TryAdd(instance.Bones[0], instance.Block.Index))
+                    _sharedSkinBones.Add(instance.Bones[0]);
             }
+            foreach (var shared in _sharedSkinBones) _oneBoneSkinInstances.Remove(shared);
         }
 
         internal int NodeCount { get; private set; }
@@ -689,7 +692,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         private Godot.Collections.Array BuildHardwareSkinArrays(
             FalloutNifGeometry geometry, FalloutNifMeshData data, FalloutNifHardwareSkinPartition partition)
         {
-            if (data.AdditionalData != -1 || data.TextureCoordinates.Length > 1)
+            if (data.AdditionalData != -1)
                 throw new NotSupportedException("Actor source mesh has unsupported additional attributes.");
             RequireAttributeCount(data.Normals.Length, data.Vertices.Length, "normals", data.Block.Index);
             RequireAttributeCount(data.Tangents.Length, data.Vertices.Length, "tangents", data.Block.Index);
@@ -737,13 +740,14 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 var block = _source.Blocks[blockIndex];
                 return block.TypeName switch
                 {
-                    "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "NiBillboardNode" or "BSValueNode" or "BSMasterParticleSystem" or "BSOrderedNode" => BuildNode(_source.ReadNode(blockIndex)),
+                    "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSDebrisNode" or "NiBillboardNode" or "BSValueNode" or "BSMasterParticleSystem" or "BSOrderedNode" => BuildNode(_source.ReadNode(blockIndex)),
                     "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape" => BuildGeometry(_source.ReadGeometry(blockIndex)),
-                    "NiParticleSystem" => BuildParticleSystem((FalloutNifParticleSystem)_source.ReadObject(blockIndex)),
+                    "NiParticleSystem" or "BSStripParticleSystem" => BuildParticleSystem((FalloutNifParticleSystem)_source.ReadObject(blockIndex)),
                     "NiAmbientLight" => BuildAmbientLight(
                         (FalloutNifAmbientLight)_source.ReadObject(blockIndex)),
                     "NiPointLight" => BuildPointLight(
                         (FalloutNifPointLight)_source.ReadObject(blockIndex)),
+                    "NiCamera" => BuildCameraMount((FalloutNifCamera)_source.ReadObject(blockIndex)),
                     _ => throw new NotSupportedException(
                         $"Reachable NIF visual block {blockIndex} type {block.TypeName} is unsupported."),
                 };
@@ -757,8 +761,22 @@ internal static partial class RuntimeNativeNifMeshBuilder
         internal Node3D BuildStaticChild(int blockIndex, bool omitEditorMarkers)
         {
             var inherited = _omitInheritedEditorMarkers;
-            try { _omitInheritedEditorMarkers = omitEditorMarkers; return Build(blockIndex); }
+            try
+            {
+                _omitInheritedEditorMarkers = omitEditorMarkers;
+                return BuildBranch(blockIndex) ?? new Node3D { Name = $"NifBlock{blockIndex}Refused" };
+            }
             finally { _omitInheritedEditorMarkers = inherited; }
+        }
+
+        // A camera block is a place to look from. Whoever films with it reads its transform and lens; it draws nothing itself.
+        private Node3D BuildCameraMount(FalloutNifCamera source)
+        {
+            var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
+            result.SetMeta("opennv_nif_camera_frustum", new float[] { source.Left, source.Right, source.Top, source.Bottom, source.Near, source.Far });
+            result.SetMeta("opennv_nif_camera_orthographic", source.Orthographic);
+            _nodes.Add(source.Block.Index, result); NodeCount++;
+            return result;
         }
 
         private Node3D BuildNode(FalloutNifNode source)
@@ -767,9 +785,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 var bound = _source.ReadObject(source.MultiBound) as FalloutNifMultiBound ??
                     throw new InvalidDataException("Multi-bound node has an invalid bounds link.");
-                if (_source.ReadObject(bound.Data) is not FalloutNifMultiBoundBox box ||
-                    box.Size.X < 0 || box.Size.Y < 0 || box.Size.Z < 0)
-                    throw new NotSupportedException("Multi-bound shape has no supported culling contract.");
+                // Bounds only decide when the engine may skip a branch; the renderer measures its own.
+                _ = Part("bounds", bound.Data, () => _source.ReadObject(bound.Data));
             }
             if (_oneBoneSkinInstances.TryGetValue(source.Block.Index, out var skinInstance))
             {
@@ -778,10 +795,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 return BuildOneBoneSkeleton(source, skinInstance);
             }
             RequirePlainVisualState(source.Block, -1, [], [], -1);
-            var collision = VisualDonor ? null : ValidateVisualCollision(source.Block, source.CollisionObject);
+            var collision = VisualDonor ? null : Part("collision", source.Block.Index, () => ValidateVisualCollision(source.Block, source.CollisionObject));
             if (source.Effects.Any(reference => reference != -1))
-                throw new NotSupportedException(
-                    $"NIF node {source.Block.Index} has unsupported dynamic effects.");
+                Refuse("effects", source.Block.Index, new NotSupportedException(
+                    $"NIF node {source.Block.Index} has unsupported dynamic effects."));
             var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
             result.SetMeta("opennv_nif_source_node", true);
             var inheritedEditorMarkers = _omitInheritedEditorMarkers;
@@ -808,7 +825,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 _nodes.Add(source.Block.Index, result);
                 PreserveCollisionMetadata(result, collision);
                 AddCollision(children, collision);
-                ValidateNodeController(source, result);
+                _ = Part("controller", source.Block.Index, () => ValidateNodeController(source, result));
                 var reachableCollision = HasReachableCollision(source.Block.Index, []);
                 var omitEditorMarkers = ValidateExtraData(
                     source.Block,
@@ -821,7 +838,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     if (child != -1)
                     {
                         if (omitEditorMarkers && IsEditorMarkerRoot(child))
-                            ValidateEditorMarkerTree(child);
+                            // Whatever hangs under the editor's marker is the editor's. The game drops the whole branch.
+                            result.SetMeta("opennv_nif_editor_marker_dropped", child);
                         else if (UnboundPropertyFreeLod is not null &&
                             _source.Blocks[child].TypeName is ("NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") &&
                             _source.ReadGeometry(child) is { } unbound && unbound.Properties.All(index => index == -1))
@@ -835,8 +853,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         }
                         else if (DeferStaticChild is { } defer)
                             defer(children, child, omitEditorMarkers);
-                        else
-                            children.AddChild(Build(child));
+                        else if (BuildBranch(child) is { } branch)
+                            children.AddChild(branch);
                     }
                 if (source.ParticleMaster is { } master)
                 {
@@ -844,13 +862,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         throw new InvalidDataException("Particle master has no source emitter capacity or systems.");
                     foreach (var system in master.ParticleSystems)
                     {
-                        if (_source.ReadObject(system) is not FalloutNifParticleSystem)
+                        if (_source.Blocks[system].TypeName is not ("NiParticleSystem" or "BSStripParticleSystem"))
                             throw new InvalidDataException("Particle master refers to a non-particle system.");
-                        if (!_nodes.ContainsKey(system)) children.AddChild(Build(system));
+                        if (!_nodes.ContainsKey(system) && !_owned.Contains(system) && BuildBranch(system) is { } branch) children.AddChild(branch);
                     }
                     result.SetMeta("opennv_particle_master_capacity", master.MaximumEmitters);
                 }
-                if (source.Value is { } addon) BindAddon(result, addon, children);
+                if (source.Value is { } addon) _ = Part("addon", source.Block.Index, () => BindAddon(result, addon, children));
                 if (source.SortBound is { } sort)
                 {
                     var sorting = new NativeNifAlphaSortBound();
@@ -863,9 +881,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 {
                     var billboard = new NativeNifBillboard();
                     children.AddChild(billboard);
-                    var authoredEmpty = source.Controller == -1 && source.CollisionObject == -1 &&
-                        source.Children.All(child => child == -1) && source.Effects.All(effect => effect == -1);
-                    billboard.Configure(children, mode, authoredEmpty);
+                    _ = Part("billboard", source.Block.Index, () => billboard.Configure(children, mode));
                 }
                 return result;
             }
@@ -1022,11 +1038,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             Node3D node,
             FalloutNifTransformController controller)
         {
-            if (controller.Time.StopTime <= controller.Time.StartTime ||
-                controller.Time.Target != owner.Block.Index || controller.Time.UnknownInteger != 0 ||
-                controller.Interpolator == -1 ||
-                _source.ReadObject(controller.Interpolator) is not FalloutNifTransformInterpolator interpolator ||
-                interpolator.Data == -1)
+            if (controller.Time.StopTime <= controller.Time.StartTime || controller.Time.StartTime == float.MaxValue ||
+                controller.Time.Target != owner.Block.Index || controller.Interpolator == -1)
                 return false;
             if ((controller.Time.Flags & 0x38) == 0)
             {
@@ -1231,13 +1244,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             foreach (var manager in _controllerManagers)
             {
                 var palette = (FalloutNifDefaultAvObjectPalette)_source.ReadObject(manager.ObjectPalette);
-                var paletteByName = palette.Objects.ToDictionary(
-                    value => value.Name, value => value.Object, StringComparer.Ordinal);
-                var sequences = manager.Sequences.Select(reference => BuildControllerSequence(
+                var paletteByName = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var value in palette.Objects) paletteByName.TryAdd(value.Name, value.Object);
+                var sequences = manager.Sequences.Where(reference => reference != -1).Select(reference => Part("clip", reference, () => BuildControllerSequence(
                     manager,
-                    _managerTargets[manager.Block.Index],
                     paletteByName,
-                    _source.ReadControllerSequence(reference))).ToArray();
+                    _source.ReadControllerSequence(reference)))).OfType<RuntimeNifControllerSequence>().ToArray();
+                if (sequences.Length == 0) continue;
                 var player = new RuntimeNifControllerPlayer
                 {
                     Name = $"NifControllerManager{manager.Block.Index}",
@@ -1252,7 +1265,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             foreach (var socket in _nodes.Values.OfType<NativeNifLightSocket>())
                 if (!socket.HasChannel)
-                    throw new NotSupportedException($"NIF point light {socket.Name} has no bound diffuse channel.");
+                    Refuse("light", -1, new NotSupportedException($"NIF point light {socket.Name} has no bound diffuse channel."));
             foreach (var sequence in _directControllerSequences)
             {
                 var player = new RuntimeNifControllerPlayer
@@ -1268,26 +1281,30 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private RuntimeNifControllerSequence BuildControllerSequence(
             FalloutNifControllerManager manager,
-            FalloutNifMultiTargetTransformController multi,
             IReadOnlyDictionary<string, int> palette,
             FalloutNifControllerSequence sequence)
         {
-            if (sequence.Frequency != 1.0f || sequence.StartTime < 0.0f ||
-                sequence.StopTime <= sequence.StartTime || sequence.Weight != 1.0f)
+            if (!float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || !float.IsFinite(sequence.StartTime) ||
+                !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime)
                 throw new NotSupportedException(
                     $"NIF sequence {sequence.Block.Index} has an unsupported timing contract.");
-            _source.RequireNoActiveAnimationNotes(sequence);
+            _ = Part("notes", sequence.Block.Index, () => _source.RequireNoActiveAnimationNotes(sequence));
             var channels = new List<RuntimeNifControllerChannel>();
             foreach (var link in sequence.ControlledBlocks)
             {
+                // A clip may name a curve it never filled in, or an object this copy of the model no longer has. The engine plays the rest.
+                if (link.Interpolator == -1) continue;
                 if (!palette.TryGetValue(link.NodeName, out var targetBlock) ||
                     !_nodes.TryGetValue(targetBlock, out var targetNode))
-                    throw new NotSupportedException(
-                        $"NIF sequence {sequence.Block.Index} target {link.NodeName} is not uniquely reachable.");
-                channels.Add(link.ControllerType switch
+                {
+                    Refuse("clip-target", sequence.Block.Index, new NotSupportedException(
+                        $"NIF sequence {sequence.Block.Index} target {link.NodeName} is not uniquely reachable."));
+                    continue;
+                }
+                if (Part($"clip-link:{link.NodeName}:{link.ControllerType}", sequence.Block.Index, () => link.ControllerType switch
                 {
                     "NiTransformController" => BuildTransformChannel(
-                        sequence, link, multi, targetBlock, targetNode),
+                        sequence, link, targetBlock, targetNode),
                     "NiVisController" => BuildManagedVisibilityChannel(sequence, link, targetBlock, targetNode),
                     "NiLightColorController" => BuildLightChannel(sequence, link, targetBlock, targetNode),
                     "NiMaterialColorController" or "NiTextureTransformController" or
@@ -1299,27 +1316,25 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         "NiPSysEmitterInitialRadiusCtlr" or "NiPSysModifierActiveCtlr" or "NiPSysGravityStrengthCtlr" => BuildParticleChannel(sequence, link, targetBlock),
                     _ => throw new NotSupportedException(
                         $"NIF sequence {sequence.Block.Index} controller {link.ControllerType} is unsupported."),
-                });
+                }) is { } channel) channels.Add(channel);
             }
             return new RuntimeNifControllerSequence(
                 sequence.Name, sequence.CycleType, sequence.Frequency,
                 sequence.StartTime, sequence.StopTime, channels)
             {
                 SourceSequence = sequence.Block.Index,
-                TextKeys = ((FalloutNifTextKeyExtraData)_source.ReadObject(sequence.TextKeys)).Keys,
+                TextKeys = sequence.TextKeys == -1 ? [] : ((FalloutNifTextKeyExtraData)_source.ReadObject(sequence.TextKeys)).Keys,
             };
         }
 
         private RuntimeNifControllerChannel BuildTransformChannel(
             FalloutNifControllerSequence sequence,
             FalloutNifControllerLink link,
-            FalloutNifMultiTargetTransformController multi,
             int targetBlock,
             Node3D target)
         {
-            if (link.Controller != multi.Block.Index || !string.IsNullOrEmpty(link.PropertyType) ||
-                !string.IsNullOrEmpty(link.Variable1) || !string.IsNullOrEmpty(link.Variable2) ||
-                !multi.ExtraTargets.Contains(targetBlock))
+            // The palette names the target. The companion's own list is only the engine's allocation of blend slots.
+            if (!string.IsNullOrEmpty(link.PropertyType) || !string.IsNullOrEmpty(link.Variable1) || !string.IsNullOrEmpty(link.Variable2))
                 throw new NotSupportedException(
                     $"NIF sequence {sequence.Block.Index} transform target is outside its manager binding.");
             var sourceTransform = _source.ReadObject(targetBlock) switch
@@ -1591,18 +1606,26 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private Node3D BuildGeometry(FalloutNifGeometry source)
         {
-            var geometryMorph = ReadManagedMorph(source);
-            RequirePlainVisualState(source.Block, source.Controller, [], [], -1, geometryMorph?.ControllerBlocks);
-            var collision = VisualDonor ? null : ValidateVisualCollision(source.Block, source.CollisionObject);
+            var geometryMorph = Part("morph", source.Block.Index, () => ReadManagedMorph(source));
+            _ = Part("controller", source.Block.Index, () => RequirePlainVisualState(source.Block, source.Controller, [], [], -1, geometryMorph?.ControllerBlocks));
+            var collision = VisualDonor ? null : Part("collision", source.Block.Index, () => ValidateVisualCollision(source.Block, source.CollisionObject));
             _ = ValidateExtraData(
                 source.Block,
                 source.ExtraData,
                 collisionContract: collision is not null);
             if (source.MaterialNames.Length != 0 || source.MaterialExtraData.Length != 0)
-                throw new NotSupportedException(
-                    $"NIF geometry {source.Block.Index} uses an unsupported material table.");
-            if (source.Data == -1)
-                throw new InvalidDataException($"NIF geometry {source.Block.Index} has no mesh data.");
+                Refuse("material-table", source.Block.Index, new NotSupportedException(
+                    $"NIF geometry {source.Block.Index} uses an unsupported material table."));
+            // Far-land squares under the sea and emptied placeholders keep their name and place and draw nothing.
+            if (source.Data == -1 || !_source.ReadMeshData(source.Data).Triangles.Any(triangle =>
+                triangle.A != triangle.B && triangle.B != triangle.C && triangle.A != triangle.C))
+            {
+                var nothing = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
+                nothing.SetMeta("opennv_nif_geometry_disposition", "authored-without-triangles");
+                _nodes.Add(source.Block.Index, nothing); NodeCount++;
+                PreserveCollisionMetadata(nothing, collision); AddCollision(nothing, collision);
+                return nothing;
+            }
             var data = ReadOwnedMeshData(source);
             if (geometryMorph is not null) data = geometryMorph.BaseGeometry(data);
             FalloutNifLandscapeMorphData? morph = null;
@@ -1618,15 +1641,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             RequireAttributeCount(data.Tangents.Length, data.Vertices.Length, "tangents", data.Block.Index);
             RequireAttributeCount(data.Bitangents.Length, data.Vertices.Length, "bitangents", data.Block.Index);
             RequireAttributeCount(data.Colors.Length, data.Vertices.Length, "colors", data.Block.Index);
-            if (data.TextureCoordinates.Length > 1)
-                throw new NotSupportedException(
-                    $"NIF geometry data {data.Block.Index} has more than one UV set.");
-            if (data.TextureCoordinates.Length == 1)
+            // Every shader of the engine draws from the first set; one robot carries a spare.
+            if (data.TextureCoordinates.Length >= 1)
                 RequireAttributeCount(data.TextureCoordinates[0].Length, data.Vertices.Length,
                     "UVs", data.Block.Index);
 
             if (source.SkinInstance >= 0 && _source.ReadObject(source.SkinInstance) is FalloutNifSkinInstance embedded &&
-                embedded.Bones.Length > 1)
+                (embedded.Bones.Length > 1 || _sharedSkinBones.Contains(embedded.Bones[0])))
                 return BuildEmbeddedSkin(source, data, embedded, collision, geometryMorph);
 
             FalloutNifOneBoneBinding? skinBinding = null;
@@ -1816,7 +1837,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var omitEditorMarkers = false;
             foreach (var reference in references.Where(reference => reference != -1))
             {
-                switch (_source.ReadObject(reference))
+                if (Part("extra-data", reference, () => _source.ReadObject(reference)) is not { } declared) continue;
+                switch (declared)
                 {
                     case FalloutNifBsxFlags flags:
                         var hasEditorMarker = HasDirectEditorMarker(owner);
@@ -1831,9 +1853,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         }
                         catch (NotSupportedException error)
                         {
-                            throw new NotSupportedException(
+                            Refuse("bsx-flags", owner.Index, new NotSupportedException(
                                 $"NIF visual block {owner.Index} has unsupported BSX flags " +
-                                $"0x{flags.Flags:x8}: {error.Message}", error);
+                                $"0x{flags.Flags:x8}: {error.Message}", error));
                         }
                         omitEditorMarkers |=
                             (flags.Flags & FalloutNifBsxContract.EditorMarkers) != 0;
@@ -1845,11 +1867,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     case FalloutNifTextKeyExtraData:
                     case FalloutNifBound:
                     case FalloutNifFurnitureMarker:
+                    case FalloutNifBinaryExtraData:
                         break;
                     default:
-                        throw new NotSupportedException(
+                        Refuse("extra-data", owner.Index, new NotSupportedException(
                             $"NIF visual block {owner.Index} has unsupported extra-data block {reference} " +
-                            $"({_source.ReadObject(reference).Block.TypeName}).");
+                            $"({_source.ReadObject(reference).Block.TypeName})."));
+                        break;
                 }
             }
             return omitEditorMarkers;
@@ -1901,44 +1925,12 @@ internal static partial class RuntimeNativeNifMeshBuilder
             _source.Blocks[blockIndex].TypeName is "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" &&
             _source.ReadNode(blockIndex).Name.Equals("EditorMarker", StringComparison.Ordinal);
 
-        private void ValidateEditorMarkerTree(int blockIndex)
-        {
-            var marker = _source.ReadNode(blockIndex);
-            if (!marker.Name.Equals("EditorMarker", StringComparison.Ordinal) ||
-                marker.Controller != -1 || marker.CollisionObject != -1 ||
-                marker.ExtraData.Any(reference => reference != -1 && _source.ReadObject(reference) is not FalloutNifStringExtraData) ||
-                marker.Properties.Any(reference => reference != -1) ||
-                marker.Effects.Any(reference => reference != -1) || marker.Children.Length == 0)
-                throw new NotSupportedException(
-                    $"NIF editor-marker node {blockIndex} is outside the admitted non-runtime contract.");
-            foreach (var childReference in marker.Children)
-            {
-                if (childReference == -1)
-                    continue;
-                if (_source.ReadObject(childReference) is not FalloutNifGeometry geometry ||
-                    !geometry.Name.StartsWith("EditorMarker:", StringComparison.Ordinal) ||
-                    geometry.Controller != -1 || geometry.CollisionObject != -1 ||
-                    geometry.SkinInstance != -1 || geometry.Data == -1 ||
-                    geometry.MaterialNames.Length != 0 || geometry.MaterialExtraData.Length != 0 ||
-                    geometry.ExtraData.Any(reference => reference != -1) ||
-                    geometry.Properties.Any(reference => reference != -1 &&
-                        _source.ReadObject(reference) is not (FalloutNifNoLightingProperty or
-                            FalloutNifMaterialProperty or FalloutNifAlphaProperty or FalloutNifStencilProperty)))
-                    throw new NotSupportedException(
-                        $"NIF editor-marker child {childReference} is outside the admitted geometry contract.");
-                var mesh = _source.ReadMeshData(geometry.Data);
-                if (mesh.Vertices.Length == 0 || mesh.Triangles.Length == 0)
-                    throw new InvalidDataException(
-                        $"NIF editor-marker child {childReference} has empty geometry.");
-            }
-        }
-
         private void PreserveExtraDataMetadata(Node3D node, IReadOnlyList<int> references)
         {
             var integerIndex = 0;
             foreach (var reference in references.Where(reference => reference != -1))
             {
-                switch (_source.ReadObject(reference))
+                switch (Part("extra-data", reference, () => _source.ReadObject(reference)))
                 {
                     case FalloutNifBsxFlags flags:
                         node.SetMeta("opennv_nif_bsx_flags", flags.Flags);
@@ -1978,12 +1970,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 return null;
             if (_source.ReadObject(reference) is FalloutNifCollisionObject phantomAttachment &&
                 phantomAttachment.Body >= 0 &&
-                _source.ReadObject(phantomAttachment.Body) is FalloutNifSimpleShapePhantom phantom)
-                throw new NotSupportedException(
-                    $"NIF shaped phantom {phantom.Block.Index} requires a native overlap/contact owner: " +
-                    $"attachment={phantomAttachment.Block.Index} shape={phantom.Shape} " +
-                    $"filter={phantom.Filter.Layer}/{phantom.Filter.Flags}/{phantom.Filter.Group} " +
-                    $"broadPhase={phantom.BroadPhaseType}. Source phantom data is not solid floor collision.");
+                _source.ReadObject(phantomAttachment.Body) is FalloutNifSimpleShapePhantom or FalloutNifAabbPhantom)
+                return phantomAttachment;
             if (_source.ReadObject(reference) is not FalloutNifCollisionObject collision ||
                 collision.Target != owner.Index ||
                 (collision.Flags & ~SupportedCollisionFlags) != 0 ||
@@ -2008,11 +1996,12 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private void AddCollision(Node3D owner, FalloutNifCollisionObject? attachment)
         {
-            if (attachment is null)
+            if (attachment is null || Part("collision", attachment.Block.Index, () => _source.ReadObject(attachment.Body) is (FalloutNifSimpleShapePhantom or FalloutNifAabbPhantom) and var phantom
+                ? NativeNifCollisionBuilder.BuildPhantom(_source, attachment, phantom, _unitsToMetres)
+                : NativeNifCollisionBuilder.Build(_source, attachment, _unitsToMetres)) is not { } built)
                 return;
-            var built = NativeNifCollisionBuilder.Build(_source, attachment, _unitsToMetres);
             owner.AddChild(built.Body);
-            _collisionBodies.Add(attachment.Body, (PhysicsBody3D)built.Body);
+            if (built.Body is PhysicsBody3D body) _collisionBodies.Add(attachment.Body, body);
             CollisionBodyCount++;
             CollisionShapeCount += built.Shapes;
             CollisionTriangleCount += built.Triangles;
@@ -2024,17 +2013,22 @@ internal static partial class RuntimeNativeNifMeshBuilder
         {
             var constraints = _collisionBodies.Where(body => !body.Value.GetMeta("opennv_nif_collision_pinned").AsBool())
                 .SelectMany(body => ((FalloutNifRigidBody)_source.ReadObject(body.Key)).Constraints).Distinct();
-            foreach (var index in constraints)
+            foreach (var index in constraints.ToArray()) _ = Part("joint", index, () => BuildModelConstraint(root, index));
+        }
+
+        private void BuildModelConstraint(Node3D root, int index)
+        {
+            var header = _source.ReadConstraintHeader(index);
+            if (!_collisionBodies.TryGetValue(header.EntityA, out var first) ||
+                !_collisionBodies.TryGetValue(header.EntityB, out var second) ||
+                first.GetMeta("opennv_nif_collision_pinned").AsBool() || second.GetMeta("opennv_nif_collision_pinned").AsBool())
+                throw new NotSupportedException("Source hinge has no independent pair of model bodies.");
+            Node joint = header.WrappedType == 7 ? new RuntimeNifRagdollJoint() : new RuntimeNifHingeJoint();
             {
-                var source = _source.ReadHingeConstraint(index);
-                if (!_collisionBodies.TryGetValue(source.Header.EntityA, out var first) ||
-                    !_collisionBodies.TryGetValue(source.Header.EntityB, out var second) ||
-                    first.GetMeta("opennv_nif_collision_pinned").AsBool() || second.GetMeta("opennv_nif_collision_pinned").AsBool())
-                    throw new NotSupportedException("Source hinge has no independent pair of model bodies.");
-                var joint = new RuntimeNifHingeJoint();
                 try
                 {
-                    joint.Configure(source, first, second, _unitsToMetres);
+                    if (joint is RuntimeNifRagdollJoint cone) cone.Configure(_source.ReadRagdollConstraint(index), first, second, _unitsToMetres);
+                    else ((RuntimeNifHingeJoint)joint).Configure(_source.ReadHingeConstraint(index), first, second, _unitsToMetres);
                     root.AddChild(joint);
                 }
                 catch
@@ -2051,13 +2045,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var overridden = _materialOverride?.Invoke(_source, geometry);
             if (overridden is not null)
                 return overridden;
-            var result = BuildMaterialCore(geometry, hairColor, texturePaths);
+            var result = Part<Material>("material", geometry.Block.Index, () => BuildMaterialCore(geometry, hairColor, texturePaths)) ?? PlainMaterial(geometry);
             if (result is not StandardMaterial3D && result.ResourceName is not
                 (NativeNifLightingMaterial.ResourceIdentity or NativeNifEffectMaterial.ResourceIdentity or NativeNifRefractionMaterial.ResourceIdentity))
                 return result;
             foreach (var reference in geometry.Properties.Where(reference => reference != -1))
             {
-                if (_source.ReadObject(reference) is not (FalloutNifMaterialProperty or
+                if (Part("property", reference, () => _source.ReadObject(reference)) is not (FalloutNifMaterialProperty or
                     FalloutNifTexturingProperty or FalloutNifShaderProperty))
                     continue;
                 if (!_materials.TryGetValue(reference, out var values))
@@ -2068,18 +2062,19 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 values.Add(result);
                 if (values.Count == 1 && _source.ReadObject(reference) is FalloutNifMaterialProperty property &&
                     property.Controller >= 0)
-                    BindDirectMaterialControllers(property, values);
+                    _ = Part("material-controller", property.Block.Index, () => BindDirectMaterialControllers(property, values));
                 if (values.Count == 1 && _source.ReadObject(reference) is FalloutNifShaderProperty shader &&
                     shader.Controller >= 0 && NativeNifRefractionMaterial.HasDirectController(_source, shader))
-                    _directControllerSequences.Add(NativeNifRefractionMaterial.DirectChannel(_source, shader, values));
+                    if (Part("refraction-controller", shader.Block.Index, () => NativeNifRefractionMaterial.DirectChannel(_source, shader, values)) is { } channel)
+                        _directControllerSequences.Add(channel);
             }
             return result;
         }
 
         private Material BuildMaterialCore(FalloutNifGeometry geometry, Color? hairColor, IReadOnlyList<string>? texturePaths)
         {
-            if (NativeNifSkyMaterial.TryBuild(_source, geometry) is { } sky) return sky;
-            if (NativeNifLodMaterial.TryBuild(_source, geometry) is { } lod) return lod;
+            if (Part<Material>("sky", geometry.Block.Index, () => NativeNifSkyMaterial.TryBuild(_source, geometry)) is { } sky) return sky;
+            if (Part<Material>("far-land", geometry.Block.Index, () => NativeNifLodMaterial.TryBuild(_source, geometry)) is { } lod) return lod;
             FalloutNifShaderProperty? shader = null;
             FalloutNifNoLightingProperty? noLighting = null;
             FalloutNifMaterialProperty? material = null;
@@ -2090,6 +2085,20 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 switch (_source.ReadObject(reference))
                 {
+                    case FalloutNifTallGrassShaderProperty grass when shader is null && noLighting is null:
+                        shader = Lit(grass.Block, grass.Name, grass.ExtraData, grass.Controller, grass.Smooth, grass.ShaderFlags, grass.ShaderFlags2, 0);
+                        texturePaths ??= [grass.FileName, "", "", "", "", ""];
+                        break;
+                    case FalloutNifTileShaderProperty tile when noLighting is null:
+                        noLighting = Unlit(tile.Block, tile.Name, tile.ExtraData, tile.Controller, tile.Smooth, tile.ShaderFlags & ~64u, tile.ShaderFlags2,
+                            tile.EnvironmentMapScale, tile.TextureClampMode, tile.FileName);
+                        break;
+                    case FalloutNifSkyShaderProperty dome when noLighting is null:
+                        noLighting = Unlit(dome.Block, dome.Name, dome.ExtraData, dome.Controller, dome.Smooth, dome.ShaderFlags & ~64u, dome.ShaderFlags2,
+                            dome.EnvironmentMapScale, dome.TextureClampMode, dome.FileName);
+                        break;
+                    case FalloutNifWaterShaderProperty:
+                        return PlacedWater();
                     case FalloutNifShaderProperty value when shader is null:
                         shader = value;
                         break;
@@ -2132,7 +2141,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 }
             }
             if (shader is null && noLighting is null)
-                return BuildVertexMaterialOnly(geometry, material, alpha, texturing, stencil);
+                return BuildVertexMaterialOnly(geometry, material);
             if (shader is not null && noLighting is not null)
                 throw new NotSupportedException(
                     $"NIF geometry {geometry.Block.Index} must have exactly one supported shader.");
@@ -2145,27 +2154,27 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 }
                 return BuildNoLightingMaterial(noLighting, material, alpha, texturing, stencil, geometry.SkinInstance >= 0);
             }
-            if (texturing is not null)
-                throw new NotSupportedException(
-                    $"NIF geometry {geometry.Block.Index} combines legacy texturing with a lighting shader.");
+            // The lighting shader owns every picture it draws. A leftover texture block from the exporter is not a second look.
             if (shader is null)
                 throw new InvalidDataException(
                     $"NIF geometry {geometry.Block.Index} lost its validated lighting shader.");
             var supportedLightingFlags = SupportedShaderFlags | NativeNifRefractionMaterial.Flags |
                 (geometry.SkinInstance == -1 ? 0U : ShaderFlagSkinned) |
-                (hairColor.HasValue ? FalloutNpcAppearanceHairColor.ShaderFlag : 0U);
+                FalloutNpcAppearanceHairColor.ShaderFlag | FaceGenFlag | ParallaxOcclusionFlag;
             // Authored decal/single-pass surfaces already supply their mesh,
             // UVs and NiAlphaProperty. They use the same single lighting pass;
             // these flags do not request a projected Godot decal or new geometry.
             // Preserve their source depth and alpha states with the other draws.
             // Only the flags select refraction; ordinary glass can retain dormant values.
             var windowEnvironment = (shader.ShaderFlags & ShaderFlagWindowEnvironmentMapping) != 0;
-            var parallax = (shader.ShaderFlags & FalloutNifSurfaceInputs.ParallaxFlag) != 0;
+            var parallax = (shader.ShaderFlags & (FalloutNifSurfaceInputs.ParallaxFlag | ParallaxOcclusionFlag)) != 0;
             var eyeEnvironment = (shader.ShaderFlags & ShaderFlagEyeEnvironmentMapping) != 0;
             var environment = (shader.ShaderFlags & ShaderFlagEnvironmentMapping) != 0 ||
                 windowEnvironment || eyeEnvironment;
-            if (shader.TextureSet == -1 ||
-                _source.ReadObject(shader.TextureSet) is not FalloutNifShaderTextureSet textures)
+            FalloutNifShaderTextureSet textures;
+            if (shader.TextureSet >= 0 && _source.ReadObject(shader.TextureSet) is FalloutNifShaderTextureSet declaredTextures) textures = declaredTextures;
+            else if (texturePaths is not null) textures = new(shader.Block, texturePaths.ToArray());
+            else
                 throw new NotSupportedException(
                     $"NIF shader {shader.Block.Index} has no decoded texture set: " +
                     $"flags1=0x{shader.ShaderFlags:x8} textureSet={shader.TextureSet}.");
@@ -2175,7 +2184,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 textures = textures with { Textures = texturePaths.ToArray() };
             }
             if (textures.Textures.Length == FalloutTextureSlots &&
-                textures.Textures[EnvironmentTextureSlot].Length != 0)
+                textures.Textures[EnvironmentTextureSlot].Length != 0 && shader.ShaderType != SkinShaderType)
                 environment = true;
             // A retained mask in slot 5 cannot select environment mapping by
             // itself. Only the selected environment path consumes that input;
@@ -2196,25 +2205,26 @@ internal static partial class RuntimeNativeNifMeshBuilder
             // retain their ordinary material alpha; explicit reference and
             // BSFadeNode opacity still belongs to the shared geometry owner.
             // Ordinary decal distance fading remains a separate unbound lane.
-            var supportedLightingFlags2 = SupportedShaderFlags2 | ShaderFlagNoFade |
+            var supportedLightingFlags2 = SupportedShaderFlags2 | ShaderFlagNoFade | NoMultisamplingFlag |
                 (!environment || environmentLightFade ? ShaderFlagBillboardAndEnvironmentMapLightFade : 0U);
             if (shader.Controller != -1 && !IsManagedRefractionController(shader) &&
                 !NativeNifRefractionMaterial.HasDirectController(_source, shader) || shader.ExtraData.Any(reference => reference != -1) ||
-                shader.ShaderType != SupportedShaderType ||
+                shader.ShaderType is not (SupportedShaderType or SkinShaderType or 15 or 29) ||
                 (shader.ShaderFlags & ~supportedLightingFlags) != 0 ||
                 (shader.ShaderFlags2 & ~supportedLightingFlags2) != 0)
-                throw new NotSupportedException(
+                // The surface still has its pictures and its light; only the extra effect the flag asks for is missing.
+                Refuse("shader-effect", shader.Block.Index, new NotSupportedException(
                     $"NIF shader {shader.Block.Index} uses unsupported lighting semantics: " +
                     $"type={shader.ShaderType} flags1=0x{shader.ShaderFlags:x8} " +
                     $"flags2=0x{shader.ShaderFlags2:x8} clamp={shader.TextureClampMode} " +
-                    $"refraction={shader.RefractionStrength}/{shader.RefractionFirePeriod}.");
+                    $"refraction={shader.RefractionStrength}/{shader.RefractionFirePeriod}."));
 
             // The parallax flag selects slot 3. Owned hair/armor can retain an
             // inactive texture there; its presence alone does not select a
             // different shader or remove the whole actor.
             var result = new StandardMaterial3D
             {
-                TextureRepeat = FalloutNifTextureAddressing.RepeatForGodot(shader.TextureClampMode),
+                TextureRepeat = Repeats(shader.TextureClampMode, shader.Block.Index),
                 Metallic = 0.0f,
                 SpecularMode = (shader.ShaderFlags & ShaderFlagSpecular) == 0
                     ? BaseMaterial3D.SpecularModeEnum.Disabled
@@ -2228,8 +2238,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if ((material.Controller != -1 &&
                         !IsManagedMaterialController(material.Controller, material.Block.Index)) ||
                     material.ExtraData.Any(reference => reference != -1))
-                    throw new NotSupportedException(
-                        $"NIF material {material.Block.Index} uses unsupported controllers or extra data.");
+                    Refuse("material-controller", material.Block.Index, new NotSupportedException(
+                        $"NIF material {material.Block.Index} uses unsupported controllers or extra data."));
                 result.AlbedoColor = new Color(1.0f, 1.0f, 1.0f, material.Alpha);
                 if (material.Controller != -1 || (material.EmissiveMultiple > 0.0f &&
                     (material.Emissive.R != 0.0f || material.Emissive.G != 0.0f || material.Emissive.B != 0.0f))
@@ -2240,14 +2250,16 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     result.EmissionEnergyMultiplier = material.EmissiveMultiple;
                 }
             }
-            result.AlbedoTexture = LoadTexture(textures.Textures[DiffuseTextureSlot], normal: false);
-            var normal = LoadTexture(textures.Textures[NormalTextureSlot], normal: true);
+            result.AlbedoTexture = TextureOr(textures.Textures[DiffuseTextureSlot], normal: false, () => Absent(effect: false));
+            var normal = TextureOr(textures.Textures[NormalTextureSlot], normal: true, () => null);
             if (normal is not null)
             {
                 result.NormalEnabled = true;
                 result.NormalTexture = normal;
             }
-            var emissive = LoadOptionalTexture(result, textures.Textures[EmissiveTextureSlot]);
+            // On skin that slot holds the blood-under-the-skin map. It is not a glow.
+            var emissive = shader.ShaderType == SkinShaderType || (shader.ShaderFlags & FaceGenFlag) != 0
+                ? null : LoadOptionalTexture(result, textures.Textures[EmissiveTextureSlot]);
             if (emissive is not null)
             {
                 result.EmissionEnabled = true;
@@ -2257,12 +2269,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             if (environment)
             {
-                if (normal is null)
-                    throw new NotSupportedException(
-                        $"NIF environment shader {shader.Block.Index} has no tangent-space normal map.");
+                // Without a bump picture the reflection follows the plain surface.
+                normal ??= FlatNormal();
                 var environmentMask = LoadOptionalTexture(result, textures.Textures[EnvironmentMaskTextureSlot]);
                 var environmentScale = eyeEnvironment ? 1.0f : shader.EnvironmentMapScale;
-                if (textures.Textures[EnvironmentTextureSlot].Length == 0)
+                var environmentPicture = textures.Textures[EnvironmentTextureSlot].Length == 0 ? null
+                    : Part<Texture>("environment", shader.Block.Index, () => LoadEnvironmentTexture(textures.Textures[EnvironmentTextureSlot]));
+                if (environmentPicture is null)
                 {
                     result.Metallic = Math.Clamp(environmentScale, 0.0f, 1.0f);
                     result.MetallicTexture = environmentMask;
@@ -2270,7 +2283,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 else
                 {
                     result.NextPass = BuildEnvironmentPass(
-                        LoadEnvironmentTexture(textures.Textures[EnvironmentTextureSlot]),
+                        environmentPicture,
                         normal,
                         environmentMask,
                         environmentScale,
@@ -2279,7 +2292,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             if ((shader.ShaderFlags & FalloutNpcAppearanceHairColor.ShaderFlag) != 0)
             {
-                var tint = hairColor ?? throw new InvalidDataException("Hair shader has no actor colour owner.");
+                // Half grey leaves the picture's own colour. A wig on a shelf has no wearer to tint it.
+                var tint = hairColor ?? new Color(.5f, .5f, .5f);
                 result.AlbedoColor = new Color(tint.R, tint.G, tint.B, result.AlbedoColor.A);
                 result.SetMeta("opennv_hair_rgb", new Vector3(tint.R, tint.G, tint.B));
                 result.SetMeta("opennv_hair_lighting_parity", "unverified");
@@ -2289,43 +2303,35 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var meshData = _source.ReadMeshData(geometry.Data);
             Texture2D? height = null;
             if (parallax)
-            {
-                FalloutNifSurfaceInputs.RequireParallaxInputs(meshData, result.AlbedoTexture is not null,
-                    normal is not null, textures.Textures[3].Length != 0);
-                height = LoadTexture(textures.Textures[3], normal: false);
-            }
+                height = Part("parallax", shader.Block.Index, () =>
+                {
+                    FalloutNifSurfaceInputs.RequireParallaxInputs(meshData, result.AlbedoTexture is not null,
+                        normal is not null, textures.Textures[3].Length != 0);
+                    return LoadTexture(textures.Textures[3], normal: false);
+                });
             var vertexColors = FalloutNifVertexColorState.Resolve(shader.ShaderFlags2,
                 meshData.Vertices.Length, meshData.Colors.Length);
             if ((shader.ShaderFlags & NativeNifRefractionMaterial.Flags) != 0)
-                return NativeNifRefractionMaterial.Build(result, shader, material, alpha);
+            {
+                if (result.NormalTexture is null) { result.NormalEnabled = true; result.NormalTexture = FlatNormal(); }
+                if (Part("refraction", shader.Block.Index, () => NativeNifRefractionMaterial.Build(result, shader, material, alpha)) is { } bent) return bent;
+            }
             return NativeNifLightingMaterial.Build(result, shader, material, alpha, vertexColors, height);
         }
 
         private StandardMaterial3D BuildVertexMaterialOnly(
             FalloutNifGeometry geometry,
-            FalloutNifMaterialProperty? material,
-            FalloutNifAlphaProperty? alpha,
-            FalloutNifTexturingProperty? texturing,
-            FalloutNifStencilProperty? stencil)
+            FalloutNifMaterialProperty? material)
         {
-            if (material is null || alpha is not null || texturing is not null || stencil is not null ||
-                geometry.Properties.Count(reference => reference != -1) != 1 ||
-                material.Controller != -1 || material.ExtraData.Any(reference => reference != -1))
-                throw new NotSupportedException(
-                    $"NIF geometry {geometry.Block.Index} has an unsupported shaderless material contract.");
+            // The engine draws nothing without one of its own shader blocks: such a shape is a leftover of the modeller, whatever else it wears.
             var mesh = _source.ReadMeshData(geometry.Data);
-            if (mesh.Colors.Length != 0 && mesh.Colors.Length != mesh.Vertices.Length ||
-                mesh.Normals.Length != mesh.Vertices.Length ||
-                mesh.TextureCoordinates.Length != 0)
-                throw new NotSupportedException(
-                    $"NIF geometry {geometry.Block.Index} lacks complete source vertex material inputs.");
             var result = new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = mesh.Colors.Length != 0,
-                AlbedoColor = new Color(1.0f, 1.0f, 1.0f, material.Alpha),
+                AlbedoColor = new Color(1.0f, 1.0f, 1.0f, material?.Alpha ?? 1),
                 Metallic = 0.0f,
-                Roughness = GlossToRoughness(material.Glossiness),
-                ResourceName = $"NIF vertex material {material.Block.Index}",
+                Roughness = material is null ? 1 : GlossToRoughness(material.Glossiness),
+                ResourceName = $"NIF vertex material {material?.Block.Index ?? geometry.Block.Index}",
             };
             result.SetMeta("opennv_nif_no_render_shader", true);
             return result;
@@ -2350,24 +2356,24 @@ internal static partial class RuntimeNativeNifMeshBuilder
             if (shader.Controller != -1 || shader.ExtraData.Any(reference => reference != -1) ||
                 shader.ShaderType != SupportedNoLightingShaderType ||
                 (shader.ShaderFlags & ~supportedShaderFlags) != 0 ||
-                (shader.ShaderFlags2 & ~SupportedNoLightingShaderFlags2) != 0)
-                throw new NotSupportedException(
+                (shader.ShaderFlags2 & ~(SupportedNoLightingShaderFlags2 | NoMultisamplingFlag)) != 0)
+                Refuse("shader-effect", shader.Block.Index, new NotSupportedException(
                     $"NIF no-lighting shader {shader.Block.Index} uses unsupported semantics: " +
                     $"type={shader.ShaderType} flags1=0x{shader.ShaderFlags:x8} " +
                     $"flags2=0x{shader.ShaderFlags2:x8} clamp={shader.TextureClampMode} " +
                     $"environmentScale={shader.EnvironmentMapScale:R} " +
                     $"falloff={shader.FalloffStartAngle:R}/{shader.FalloffStopAngle:R}/" +
-                    $"{shader.FalloffStartOpacity:R}/{shader.FalloffStopOpacity:R}.");
+                    $"{shader.FalloffStartOpacity:R}/{shader.FalloffStopOpacity:R}."));
             if (material is not null &&
                 ((material.Controller != -1 &&
                     !IsManagedMaterialController(material.Controller, material.Block.Index)) ||
                  material.ExtraData.Any(reference => reference != -1)))
-                throw new NotSupportedException(
-                    $"NIF material {material.Block.Index} uses unsupported controllers or extra data.");
+                Refuse("material-controller", material.Block.Index, new NotSupportedException(
+                    $"NIF material {material.Block.Index} uses unsupported controllers or extra data."));
             var texturePath = shader.FileName;
             if (texturing is not null)
             {
-                _ = ValidateLegacyTexturing(texturing);
+                _ = Part("legacy-texturing", texturing.Block.Index, () => ValidateLegacyTexturing(texturing));
                 // The shader owns its texture and sampler. A dormant legacy
                 // declaration is not a fallback for an empty shader filename.
                 // Base-slot UV animation binds this property/UV set independently
@@ -2378,7 +2384,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 VertexColorUseAsAlbedo = true,
-                AlbedoTexture = LoadTexture(texturePath, normal: false),
+                AlbedoTexture = TextureOr(texturePath, normal: false, () => Absent(effect: true)),
                 AlbedoColor = new Color(1.0f, 1.0f, 1.0f, material?.Alpha ?? 1.0f),
             };
             ApplyAlpha(result, alpha);
@@ -2562,7 +2568,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     Apply(clock.StartTime);
                     continue;
                 }
-                FalloutNifControllerClock.Validate(clock, requireActive: false);
+                FalloutNifControllerClock.Validate(clock);
                 _directControllerSequences.Add(new RuntimeNifControllerSequence(
                     $"DirectMaterial{controller.Block.Index}", (uint)(clock.Flags >> 1) & 3,
                     clock.Frequency, clock.StartTime, clock.StopTime, [new RuntimeNifControllerChannel(Apply)])
@@ -2575,6 +2581,36 @@ internal static partial class RuntimeNativeNifMeshBuilder
             controller.Time.Target == target && !controller.ShaderMap &&
             controller.TextureSlot == TextureTransformBaseSlot &&
             controller.Operation <= 4;
+
+        private const uint SkinShaderType = 14;
+        private const uint FaceGenFlag = 1U << 10;
+        private const uint ParallaxOcclusionFlag = 1U << 28;
+        private const uint NoMultisamplingFlag = 1U << 22;
+        private static ImageTexture? _flatNormal;
+
+        private static ImageTexture FlatNormal()
+        {
+            lock (ReportedParts)
+            {
+                if (_flatNormal is not null && GodotObject.IsInstanceValid(_flatNormal)) return _flatNormal;
+                var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); image.Fill(new Color(.5f, .5f, 1, 1));
+                return _flatNormal = ImageTexture.CreateFromImage(image);
+            }
+        }
+
+        // One sampler repeats both ways or neither. A picture meant to repeat one way only keeps the way that would otherwise smear.
+        private bool Repeats(uint clampMode, int block)
+        {
+            var repeats = true;
+            return Part("clamp", block, () => { repeats = FalloutNifTextureAddressing.RepeatForGodot(clampMode); }) ? repeats : true;
+        }
+
+        /// <summary>Water modelled into an object (basins, falls) wears the game's default water.</summary>
+        private Material PlacedWater()
+        {
+            var content = _contentSource ?? RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Water needs the owned installation.");
+            return NativeWaterMaterial.Default(content, _unitsToMetres);
+        }
 
         private static void ApplyStencil(
             StandardMaterial3D material,

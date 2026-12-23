@@ -4,7 +4,7 @@ using Godot;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What a family of drawn walls or roofs is made of. The weight says how much of the original picture gives way to the material.</summary>
-internal sealed record ClassicFinish(string Pattern, string Albedo, string Normal, float RepeatMeters, float Weight, float Relief = 1, float Roughness = .9f, bool Canvas = false, float Coping = 0);
+internal sealed record ClassicFinish(string Pattern, string Albedo, string Normal, float RepeatMeters, float Weight, float Relief = 1, float Roughness = .9f, bool Canvas = false, float Coping = 0, float Parapet = 0);
 
 internal sealed class ClassicFinishes(ClassicOwnedWorldAssets assets, ClassicFinish[]? families)
 {

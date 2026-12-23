@@ -9,6 +9,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
 {
     private readonly Dictionary<int, Node3D> _byTile = [];
     private readonly List<Node3D> _buildings = [];
+    private readonly List<Action<IReadOnlyList<(Vector2 From, Vector2 To, float Height)>>> _raise = [];
     private Node3D? _cutaway;
     private bool _enabled = true;
 
@@ -48,8 +49,11 @@ internal sealed partial class ClassicRoofPresentation : Node3D
             if (assets is not null)
             {
                 var ceiling = assets.Recipe.RoofLining ?? throw new InvalidDataException("Missing town roof lining.");
-                if (ClassicRoofSurface.Build(group, index => PathFor(Art(index)), art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius) is var (shell, place))
-                    building.AddChild(new MeshInstance3D { Name = "RoofShell", Mesh = shell, Position = place + Vector3.Up * policy.RoofSoffit, Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer });
+                _raise.Add(walls =>
+                {
+                    if (ClassicRoofSurface.Build(group, walls, policy.RoofSoffit, index => PathFor(Art(index)), art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius) is not var (shell, place, carried)) return;
+                    var roof = new MeshInstance3D { Name = "RoofShell", Mesh = shell, Position = place, Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer }; roof.SetMeta("roof_level", place.Y); roof.SetMeta("roof_walls", carried); building.AddChild(roof);
+                });
             }
             foreach (var pieces in group.GroupBy(Art))
             {
@@ -91,6 +95,9 @@ internal sealed partial class ClassicRoofPresentation : Node3D
         }
     }
 
+    /// <summary>A roof lies on the walls that carry it, however high they were built.</summary>
+    internal void Settle(IReadOnlyList<(Vector2 From, Vector2 To, float Height)> walls) { foreach (var raise in _raise) raise(walls); _raise.Clear(); }
+
     internal static void SetOverhead(Node3D building, bool draw)
     {
         foreach (var panel in building.GetChildren().OfType<GeometryInstance3D>())
@@ -101,9 +108,9 @@ internal sealed partial class ClassicRoofPresentation : Node3D
         }
     }
 
-    internal void Reveal(Vector3 position)
+    internal void Reveal(Vector3? position)
     {
-        var hex = Fo1HexMath.NearestTile(position);
+        var hex = position is { } place ? Fo1HexMath.NearestTile(place) : -1;
         var next = hex < 0 ? null : _byTile.GetValueOrDefault(ClassicHexGrid.FloorIndex(hex));
         if (_cutaway == next) return;
         if (_cutaway is not null) SetOverhead(_cutaway, _enabled);

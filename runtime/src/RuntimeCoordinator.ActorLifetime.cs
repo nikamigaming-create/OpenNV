@@ -35,7 +35,16 @@ public partial class RuntimeCoordinator
         foreach (var creature in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeCreature>(root))
             Retire(creature.RetireSourceBindings);
         if (failure is not null)
-            throw new InvalidOperationException("Actor retirement could not retain every outgoing continuation.", failure);
+            throw new InvalidOperationException("Actor retirement could not retain every outgoing continuation: " + failure.Message, failure);
+    }
+
+    /// <summary>
+    /// Lets go of what walks out of the loaded land. Whatever of it could not be put away is lost and named; the land itself goes on streaming.
+    /// </summary>
+    internal static void ReleaseNativeActorBindings(Node root)
+    {
+        try { RetireNativeActorBindings(root); }
+        catch (Exception error) { GD.PushError($"OPENNV_NATIVE_ACTOR_RELEASE_DIVERGENCE {error.InnerException ?? error}"); }
     }
 
     // Whole detached CELL staging never receives ExitTree. Retain every actor

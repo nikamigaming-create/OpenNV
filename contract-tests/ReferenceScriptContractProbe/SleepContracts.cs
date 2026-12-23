@@ -56,7 +56,8 @@ internal static partial class FurnitureContracts
         world.SetActorPackageStartLocation(actor, new(cell.Cell.FormKey, [0, 0, 0]));
         foreach (var id in new uint[] { 0x407, 0x408, 0x409 })
             FalloutSleepPackage.Read(records.GetEffective(new("Find.esp", id))).Validate(records, world, actor, progress);
-        foreach (var id in new uint[] { 0x40a, 0x40b }) Reject(() => FalloutSleepPackage.Read(records.GetEffective(new("Find.esp", id))));
+        Require(FalloutSleepPackage.Read(records.GetEffective(new("Find.esp", 0x40a))).Location.Type == 4, "Sleep near any object of one base lost what it looks for.");
+        Reject(() => FalloutSleepPackage.Read(records.GetEffective(new("Find.esp", 0x40b))));
         Reject(() => source.Validate(records, world, actor, progress with { Bed = Key(0x901) }));
         Reject(() => source.Validate(records, world, actor, progress with { Cell = Key(0x801) }));
         var goal = FalloutPackageTravelGoal.Read(records, world, actor, package, progress);

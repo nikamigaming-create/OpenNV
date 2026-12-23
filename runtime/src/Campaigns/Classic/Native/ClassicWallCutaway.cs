@@ -61,6 +61,9 @@ internal static class ClassicWallCutaway
                     look = drawn.rgb; wide = textureLod(albedo_map, UV, 3.2).rgb; vec2 texel = 1. / vec2(textureSize(albedo_map, 0));
                     run_ = dot(texture(albedo_map, UV - vec2(texel.x, 0.)).rgb - texture(albedo_map, UV + vec2(texel.x, 0.)).rgb, vec3(1.)); rise = dot(texture(albedo_map, UV - vec2(0., texel.y)).rgb - texture(albedo_map, UV + vec2(0., texel.y)).rgb, vec3(1.));
                 }
+                // A palette of few colours paints brick and rust far brighter than either is under a real sun.
+                float loud = max(look.r, max(look.g, look.b)); loud = smoothstep(.72, .97, (loud - min(look.r, min(look.g, look.b))) / max(loud, .004)) * .42;
+                look = mix(look, vec3(dot(look, vec3(.3, .55, .15))), loud); wide = mix(wide, vec3(dot(wide, vec3(.3, .55, .15))), loud);
                 ALBEDO = mix(look * mix(vec3(1.), stuff, .75), wide * mix(vec3(dot(stuff, vec3(.333))), stuff, .6), finish_weight);
                 vec3 fx = texture(finish_normal, q.zy).xyz * 2. - 1., fy = texture(finish_normal, q.xz).xyz * 2. - 1., fz = texture(finish_normal, q.xy).xyz * 2. - 1.;
                 vec3 slope = vec3(0., fx.y, fx.x) * weights.x + vec3(fy.x, 0., fy.y) * weights.y + vec3(fz.x, fz.y, 0.) * weights.z; slope *= finish_relief;

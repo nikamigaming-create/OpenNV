@@ -137,6 +137,8 @@ if ($LASTEXITCODE -ne 0) { throw "Desktop launcher syntax checks failed." }
 if ($LASTEXITCODE -ne 0) { throw "Desktop launcher tests failed." }
 
 $godotFailurePattern = '(?im)^(?:ERROR:|SCRIPT ERROR:|WARNING:.*(?:leaked at exit|ObjectDB.*leak|RIDs? .*not freed|resources still in use))'
+# The engine writes its notices to the error stream. The pattern above and the exit code say which of them are failures.
+$ErrorActionPreference = 'Continue'
 $output = & $Godot --headless --verbose --editor --quit --path $runtime 2>&1
 $text = $output | Out-String
 if ($LASTEXITCODE -ne 0 -or $text -match $godotFailurePattern) {

@@ -49,6 +49,7 @@ public partial class RuntimeCoordinator
             throw new InvalidDataException("Exterior residency has invalid source CELL identities.");
         _nativeExteriorCells.Remove(root);
         _nativeExteriorCells.Add(root, cells);
+        RuntimeNativeWater.Lay(root, _nativePluginStack!, RuntimeLiveContentSource.Current!, cells, _configuration.World.GameUnitsToMeters);
     }
     private readonly Dictionary<FalloutFormKey, ulong> _nativeLandLastUse = [];
     private readonly Queue<HashSet<string>> _nativeRecentModelSets = [];
@@ -101,7 +102,18 @@ public partial class RuntimeCoordinator
         error = _nativeGridError
     };
 
-    private Presentation.FreeFlight _flight = null!;
+    // What the land coming in costs the frame it comes in on, by kind of thing; said once with each grid.
+    private readonly Dictionary<string, (int Steps, double Milliseconds, double Longest)> _nativeUploadCosts = [];
+    private void NoteUploadCost(string source, double milliseconds)
+    {
+        var kind = "land";
+        if (_nativeGridPending is { } grid && _nativeGridBases.TryGetValue(source, out var form)) kind = form;
+        var past = _nativeUploadCosts.GetValueOrDefault(kind);
+        _nativeUploadCosts[kind] = (past.Steps + 1, past.Milliseconds + milliseconds, Math.Max(past.Longest, milliseconds));
+    }
+    private readonly Dictionary<string, string> _nativeGridBases = [];
+    private ulong _nativeGridStagedAt, _nativeGridAskedAt;
+
     private void AdvanceNativeExteriorStreaming(double delta)
     {
         NativePublicationBudget.SetPending(false, false);
@@ -116,14 +128,18 @@ public partial class RuntimeCoordinator
         var units = _configuration.World.GameUnitsToMeters;
         // The world is loaded around whoever looks at it: the player, or the camera that flew off.
         var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
+        var flying = Presentation.FreeFlight.Active; var speed = flying ? Presentation.FreeFlight.Speed : player.Velocity;
         var coordinates = ((int)MathF.Floor(position.X / (4096 * units)), (int)MathF.Floor(-position.Z / (4096 * units)));
         try
         {
             // Preparation may lead the player, but CELL/gameplay ownership may
             // change only after ordinary movement reaches the requested cell.
-            if (_nativeGridTarget is { } requested && coordinates != requested && coordinates != _nativeActiveCell.Cell.Coordinates)
+            if (_nativeGridTarget is { } requested && coordinates != requested && coordinates != _nativeActiveCell.Cell.Coordinates &&
+                // Land the eye has only just passed is still worth finishing; starting over at every border would never finish.
+                !((flying || _nativeGridUploads is { Count: < 400 }) && Math.Abs(requested.X - coordinates.Item1) <= 2 && Math.Abs(requested.Y - coordinates.Item2) <= 2))
             {
-                RetireNativeGridPreparation();
+                GD.Print($"OPENNV_EXTERIOR_STREAM_ABANDONED target={requested} at={coordinates} uploads={_nativeGridUploads?.Count} ready={_nativeGridModels.Count} seconds={(Time.GetTicksMsec() - _nativeGridStagedAt) / 1000.0:F1}");
+                Retarget();
             }
             if (_nativeGridRead is { IsCompleted: true } read)
             {
@@ -145,7 +161,7 @@ public partial class RuntimeCoordinator
                     {
                         var faulted = true;
                         try { if (!upload.Upload()) uploads.Enqueue(upload); faulted = false; }
-                        finally { _nativeGridUploadTiming.RecordStep(upload.Source, NativePublicationBudget.Complete(operationStarted), faulted); }
+                        finally { var cost = NativePublicationBudget.Complete(operationStarted); _nativeGridUploadTiming.RecordStep(upload.Source, cost, faulted); NoteUploadCost(upload.Source, cost); }
                     }
                     // Retrying an incomplete upload alone is not forward progress.
                     if (uploads.Count < initialCount) _nativeGridProgressMilliseconds = Time.GetTicksMsec();
@@ -154,14 +170,14 @@ public partial class RuntimeCoordinator
                 // Give ready uploads first use of the allowance. A pending
                 // worker can leave spare time for detached prototype cleanup.
                 AdvanceNativePrototypeRetirement();
-                if (uploads.Count == 0 && coordinates == _nativeGridPending!.Scene.Cell.Coordinates) CommitNativeExteriorGrid();
+                if (uploads.Count == 0 && (flying || coordinates == _nativeGridPending!.Scene.Cell.Coordinates)) CommitNativeExteriorGrid();
                 return;
             }
             if (_nativeGridRead is not null) return;
             var target = coordinates;
-            if (coordinates == _nativeActiveCell.Cell.Coordinates)
+            if (flying || coordinates == _nativeActiveCell.Cell.Coordinates)
             {
-                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, player.Velocity.X, -player.Velocity.Z, units);
+                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units);
                 target = (ahead.X, ahead.Y);
             }
             if (target == _nativeActiveCell.Cell.Coordinates || target == _nativeGridFailed) return;
@@ -174,7 +190,7 @@ public partial class RuntimeCoordinator
                 .Select(land => land.Source.ActiveCell).ToHashSet();
             var residentModels = _nativeNifPrototypes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var content = RuntimeLiveContentSource.Current!;
-            _nativeGridReadCancellation = new();
+            _nativeGridReadCancellation = new(); _nativeGridAskedAt = Time.GetTicksMsec();
             var cancellation = _nativeGridReadCancellation.Token;
             _nativeGridRead = Task.Run(async () =>
             {
@@ -245,6 +261,30 @@ public partial class RuntimeCoordinator
         _nativeGridRead = null;
     }
 
+    // Goes for other land, and keeps whatever stands ready: most of it is wanted there as well.
+    private void Retarget()
+    {
+        var ready = _nativeGridCreatureModels.ToArray(); _nativeGridCreatureModels.Clear();
+        CancelNativeGridRead();
+        foreach (var (key, geometry) in ready) _nativeGridCreatureModels.Add(key, geometry);
+        _nativeGridUploads = null; _nativeGridPending = null; _nativeGridTarget = null;
+    }
+
+    private bool Carried(FalloutFormKey key) =>
+        _nativeGridModels.ContainsKey(key) || _nativeGridNpcModels.ContainsKey(key) || _nativeGridCreatureModels.ContainsKey(key);
+
+    // What stood ready for land no longer wanted, or for things that came in or were put away meanwhile, goes.
+    private void DropUnwanted(IReadOnlySet<FalloutFormKey> wanted)
+    {
+        foreach (var (key, node) in _nativeGridModels.Where(row => !wanted.Contains(row.Key)).ToArray())
+        {
+            _nativeGridModels.Remove(key); _nativeGridStaged.Remove(node); ReleaseNativeActorBindings(node);
+            NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node); node.Free();
+        }
+        foreach (var (key, actor) in _nativeGridNpcModels.Where(row => !wanted.Contains(row.Key)).ToArray()) { _nativeGridNpcModels.Remove(key); actor.Free(); }
+        foreach (var (key, geometry) in _nativeGridCreatureModels.Where(row => !wanted.Contains(row.Key)).ToArray()) { _nativeGridCreatureModels.Remove(key); geometry.Dispose(); }
+    }
+
     private void RetireNativeGridPreparation()
     {
         CancelNativeGridRead();
@@ -255,7 +295,7 @@ public partial class RuntimeCoordinator
         {
             // A detached actor has never entered the tree, so Free cannot
             // deliver its normal _ExitTree binding retirement callback.
-            RetireNativeActorBindings(node);
+            ReleaseNativeActorBindings(node);
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
             node.Free();
         }
@@ -297,7 +337,7 @@ public partial class RuntimeCoordinator
     {
         var grid = prepared.Grid with { Scene = _nativeReferences!.ComposeResidency(prepared.Grid.Scene, _configuration.World.GameUnitsToMeters, prepared.Grid.Cells) };
         var root = _nativeCurrentCellRoot!;
-        _nativeGridPending = grid; _nativeGridUploads = new();
+        _nativeGridPending = grid; _nativeGridUploads = new(); _nativeGridStagedAt = Time.GetTicksMsec();
         _nativeGridProgressMilliseconds = Time.GetTicksMsec();
         var oldLand = root.GetChildren().OfType<RuntimeNativeLandscapeTransport>().Select(land => land.Source.ActiveCell).ToHashSet();
         foreach (var cell in grid.Cells.Where(cell => !oldLand.Contains(cell.FormKey)))
@@ -308,7 +348,7 @@ public partial class RuntimeCoordinator
             _nativeLandPreparations.Add(preparation);
             _nativeGridUploads.Enqueue((cell.FormKey.ToString(), () =>
             {
-                if (!preparation.Advance()) return false;
+                while (!preparation.Advance()) if (!NativePublicationBudget.Room) return false;
                 var land = preparation.Take();
                 preparation.Dispose(); _nativeLandPreparations.Remove(preparation);
                 root.AddChild(land); GamebryoReferenceEnableRuntime.Apply(land, false); _nativeGridStaged.Add(land);
@@ -317,20 +357,19 @@ public partial class RuntimeCoordinator
             ));
         }
         var previous = _nativeActiveCell!.References.Select(reference => reference.FormKey).ToHashSet();
-        foreach (var reference in grid.Scene.References.Where(reference => !previous.Contains(reference.FormKey) &&
-            _nativeReferencePresentation?.HasPrepared(reference.FormKey) != true))
+        var missing = grid.Scene.References.Where(reference => !previous.Contains(reference.FormKey) &&
+            _nativeReferencePresentation?.HasPrepared(reference.FormKey) != true).ToArray();
+        DropUnwanted(missing.Where(reference => _nativeReferences!.IsEnabled(reference.FormKey)).Select(reference => reference.FormKey).ToHashSet());
+        // What is nearest the eye comes first, and the big things before the small.
+        var eye = (Presentation.FreeFlight.Eye?.Origin ?? _nativePlayer!.GlobalPosition) / _configuration.World.GameUnitsToMeters;
+        foreach (var reference in missing.Where(reference => !Carried(reference.FormKey))
+            .OrderBy(reference => new Vector2(reference.Position[0] - eye.X, reference.Position[1] + eye.Z).LengthSquared()))
         {
-            var baseObject = grid.Scene.BaseObjects.GetValueOrDefault(reference.Base);
-            if (baseObject?.ModelPath is { } modelPath && modelPath.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
-            {
-                _nativeReferenceDivergences[reference.FormKey.ToString()] =
-                    $"Owned SpeedTree model {modelPath} procedural geometry decoder is unbound.";
-                continue;
-            }
             ExteriorNpcPreparation? npc = null;
             ExteriorCreaturePreparation? creature = null;
             RuntimeNativeNifMeshBuilder.StaticAssembly? staticAssembly = null;
             var staticChecked = false;
+            _nativeGridBases[reference.FormKey.ToString()] = grid.Scene.BaseObjects[reference.Base].Signature;
             _nativeGridUploads.Enqueue((reference.FormKey.ToString(), () =>
             {
                 // Decode/upload native resources without entering the live tree.
@@ -349,7 +388,7 @@ public partial class RuntimeCoordinator
                     var enabled = _nativeReferences!.IsEnabled(reference.FormKey);
                     if (!enabled && staticAssembly is not null)
                     { _nativeStaticPreparations.Remove(staticAssembly); staticAssembly.Dispose(); staticAssembly = null; }
-                    if (definition.Signature is not ("NPC_" or "CREA") && model is not null && nif is not null &&
+                    if (definition.Signature is not ("NPC_" or "CREA" or "PWAT") && model is not null && nif is not null &&
                         enabled)
                     {
                         if (cachedPrototype is { RequiresFreshOwners: false } && staticAssembly is not null)
@@ -364,7 +403,7 @@ public partial class RuntimeCoordinator
                         }
                         if (staticAssembly is not null)
                         {
-                            if (!staticAssembly.Advance()) return false;
+                            while (!staticAssembly.Advance()) if (!NativePublicationBudget.Room) return false;
                             preparedStatic = staticAssembly.Take();
                             _nativeStaticPreparations.Remove(staticAssembly); staticAssembly.Dispose(); staticAssembly = null;
                             var prototype = new RuntimeNativeNifPrototype(nif, _configuration.World.GameUnitsToMeters, preparedStatic);
@@ -381,7 +420,7 @@ public partial class RuntimeCoordinator
                         {
                             // Bound both jobs and completed bodies awaiting GPU
                             // publication; worker slots alone do not bound memory.
-                            if (_nativeGridNpcPreparations.Count + _nativeGridCreaturePreparations.Count >= FalloutContentWorkers.Concurrency) return false;
+                            if (_nativeGridNpcPreparations.Count + _nativeGridCreaturePreparations.Count >= FalloutContentWorkers.Concurrency * 2) return false;
                             npc = PrepareExteriorNpc(reference, _nativeGridReadCancellation!.Token);
                         }
                         if (npc is not null)
@@ -390,21 +429,22 @@ public partial class RuntimeCoordinator
                                 _nativeOpeningStageDriver?.PlayerLevel ?? _nativeOpeningRestore?.State.Vitals?.Level ?? 1, _nativeGlobals);
                             if (!armor.SequenceEqual(npc.Appearance.EquippedArmor))
                             { ReleaseExteriorNpc(npc); npc = null; return false; }
-                            if (!npc.Advance(this, grid.Scene, out preparedNpc)) return false;
+                            while (!npc.Advance(this, grid.Scene, out preparedNpc)) if (!npc.ReadTask.IsCompleted || !NativePublicationBudget.Room) return false;
                         }
                     }
                     if (definition.Signature == "CREA" && enabled)
                     {
                         if (creature is null)
                         {
-                            if (_nativeGridCreaturePreparations.Count + _nativeGridNpcPreparations.Count >= FalloutContentWorkers.Concurrency) return false;
+                            if (_nativeGridCreaturePreparations.Count + _nativeGridNpcPreparations.Count >= FalloutContentWorkers.Concurrency * 2) return false;
                             creature = PrepareExteriorCreature(reference, _nativeGridReadCancellation!.Token);
                         }
                         if (creature is not null)
                         {
                             var stage = creature.NextStage;
                             var started = Stopwatch.GetTimestamp();
-                            var complete = creature.Advance(_configuration.World.GameUnitsToMeters, out preparedCreature);
+                            bool complete;
+                            while (!(complete = creature.Advance(_configuration.World.GameUnitsToMeters, out preparedCreature)) && creature.ReadTask.IsCompleted && NativePublicationBudget.Room) { }
                             var milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                             if (_options.ContainsKey("live-harness") && milliseconds > 16.667)
                                 GD.Print($"OPENNV_NATIVE_CREATURE_ASSEMBLY_SLOW reference={reference.FormKey} stage={stage} milliseconds={milliseconds:F3}");
@@ -623,7 +663,9 @@ public partial class RuntimeCoordinator
         foreach (var path in _nativeLandscapeTextures.Keys.Where(path => !textures.Contains(path)).ToArray()) _nativeLandscapeTextures.Remove(path);
         Mark("texture-prune");
         _nativeGridCommitMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        GD.Print($"OPENNV_EXTERIOR_STREAM_READY previous={previous} active={grid.Scene.Cell.FormKey} cells={grid.Cells.Count} overlap=retained commitMs={_nativeGridCommitMilliseconds:F3}");
+        GD.Print($"OPENNV_EXTERIOR_STREAM_READY previous={previous} active={grid.Scene.Cell.FormKey} cells={grid.Cells.Count} overlap=retained commitMs={_nativeGridCommitMilliseconds:F3} " +
+            $"seconds={(Time.GetTicksMsec() - _nativeGridStagedAt) / 1000.0:F1} read={(_nativeGridStagedAt - _nativeGridAskedAt) / 1000.0:F1} cost={string.Join(',', _nativeUploadCosts.OrderByDescending(row => row.Value.Milliseconds).Take(6).Select(row => $"{row.Key}:{row.Value.Steps}x{row.Value.Milliseconds:F0}ms/{row.Value.Longest:F0}"))}");
+        _nativeUploadCosts.Clear(); _nativeGridBases.Clear();
     }
 
     private void AdvanceNativePrototypeRetirement()
@@ -647,13 +689,6 @@ public partial class RuntimeCoordinator
             (node is RuntimeNativeNpc actor ? actor.Appearance.Reference == reference.FormKey :
                 node.GetMeta("opennv_reference_form_key", "").AsString() == reference.FormKey.ToString()));
         if (Find() is { } existing) return existing;
-        var baseObject = cell.BaseObjects.GetValueOrDefault(reference.Base);
-        if (baseObject?.ModelPath is { } modelPath && modelPath.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
-        {
-            _nativeReferenceDivergences[reference.FormKey.ToString()] =
-                $"Owned SpeedTree model {modelPath} procedural geometry decoder is unbound.";
-            return null;
-        }
         var before = root.GetChildCount();
         try
         {

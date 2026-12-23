@@ -7,11 +7,11 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicHumanBinding(string[] ArtBases, bool Female, string Outfit, uint FaceDonor, string Remaining, string? HairColor = null,
     float ShoulderWidth = 1, float WaistWidth = 1, ClassicPropPalette[]? Palette = null,
     string? Idle = null, string? Station = null, string? Helmet = null, bool VaryResidents = false,
-    uint[]? Faces = null, float Scale = 1, int? Rest = null);
+    string? Cast = null, string[]? Races = null, string[]? Outfits = null, float Scale = 1, int? Rest = null);
 internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceDonor);
 internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string Pose, string Socket, string? Grip = null);
 internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null,
-    uint[]? MaleFaces = null, uint[]? FemaleFaces = null, Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null);
+    Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
 internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : IDisposable
@@ -21,20 +21,10 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         Godot.FileAccess.GetFileAsString("res://config/classic-humanoids-v1.json"))
         ?? throw new InvalidDataException("Classic humanoid recipes are absent.");
 
-    // Many different people can use the same base FRM. Select only the
-    // presentation from stable MAP identity. Changing weapons, moving, or
-    // visiting the level in a different order must not change that choice.
-    internal static uint ResidentFace(ClassicHumanRecipe recipe, ClassicHumanBinding binding,
-        int prototype, int objectId, int serial)
-    {
-        if (!binding.VaryResidents) return binding.FaceDonor;
-        var faces = binding.Faces ?? (binding.Female ? recipe.FemaleFaces : recipe.MaleFaces);
-        if (faces is not { Length: > 0 } || faces.Contains(0u) || faces.Distinct().Count() != faces.Length)
-            throw new InvalidDataException("Resident appearance requires a nonempty list of distinct face sources.");
-        var id = objectId < 0 ? serial : objectId;
-        var key = unchecked((uint)prototype * 31u + (uint)id);
-        return faces[key % (uint)faces.Length];
-    }
+    private ClassicCast? _cast;
+    private readonly Dictionary<string, FalloutFormKey> _garments = new(StringComparer.OrdinalIgnoreCase);
+    internal ClassicCast Cast => _cast ??= new(_records, source.StackId);
+    private FalloutFormKey Garment(string name) { lock (_garments) return _garments.TryGetValue(name, out var known) ? known : _garments[name] = FalloutDialogueTopic.Find(_records, "ARMO", name).FormKey; }
 
     /// <summary>The owned weapon for what someone carries. Scripts and pictures can arm a person without a marked item; then the usual one of that hold is shown.</summary>
     internal ClassicHeldItem? Weapon(Fallout1NativeMapObject placed, int hold)
@@ -45,7 +35,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
     private ClassicHeldItem? HeldRow(int pid, int hold, bool exact) =>
         _recipe.HeldItems?.FirstOrDefault(row => row.Pid == pid && row.WeaponAnimation == hold) ?? (exact ? null : _recipe.HeldItems?.FirstOrDefault(row => row.WeaponAnimation == hold));
 
-    internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null)
+    internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null)
     {
         if (_recipe.Schema != "opennv-classic-humanoids/v1") throw new InvalidDataException("Unsupported humanoid recipe.");
         var name = Path.GetFileNameWithoutExtension(artPath.Replace('\\', '/'));
@@ -60,11 +50,12 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             else if (placed is null) return null;
             else if ((int)((placed.Fid >> 12) & 0xf) is > 0 and var hold) held = Weapon(placed, hold);
         }
-        var face = placed is not null && choice is null
-            ? ResidentFace(_recipe, binding, placed.Pid, placed.ObjectId, placed.Serial)
-            : _recipe.Premades.SingleOrDefault(row => row.Campaign == choice?.Campaign && row.Id == choice?.PremadeId)?.FaceDonor ?? binding.FaceDonor;
+        // Many different people are drawn with one picture. Who somebody is hangs on their own number in the map alone: another weapon,
+        // a walk, or coming to the place in a different order must not change it.
+        var look = placed is not null && choice is null && binding.VaryResidents ? Cast.Look(binding, placed.ObjectId < 0 ? placed.Serial : placed.ObjectId, taken) : null;
+        var female = look?.Female ?? binding.Female; var face = look?.Face.ObjectId ?? _recipe.Premades.SingleOrDefault(row => row.Campaign == choice?.Campaign && row.Id == choice?.PremadeId)?.FaceDonor ?? binding.FaceDonor;
         var faceKey = new FalloutFormKey("FalloutNV.esm", face);
-        var outfit = FalloutDialogueTopic.Find(_records, "ARMO", binding.Outfit);
+        var outfit = Garment(look?.Outfit ?? binding.Outfit);
         FalloutActorAppearanceState? state = null;
         if (choice?.Appearance is { } approved)
         {
@@ -74,17 +65,17 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             faceKey = contract.Player;
             state = FalloutNativeCharacterCreation.ActorState(_records, faceKey, approved.Character);
         }
-        List<FalloutFormKey> armor = [outfit.FormKey];
+        List<FalloutFormKey> armor = [outfit];
         if (binding.Helmet is { } helmet)
-            armor.Add(FalloutDialogueTopic.Find(_records, "ARMO", helmet).FormKey);
+            armor.Add(Garment(helmet));
         var appearance = FalloutNpcAppearanceResolver.Resolve(_records, faceKey, equippedArmor: armor, appearanceState: state);
-        if (choice?.Appearance is null && binding.HairColor is { } sourceHair)
+        if (choice?.Appearance is null && look is null && binding.HairColor is { } sourceHair)
         {
             var rgb = Convert.FromHexString(sourceHair);
             if (rgb.Length != 3) throw new InvalidDataException("Classic hair colour must contain three RGB bytes.");
             appearance = appearance with { HairColorBytes = [rgb[0], rgb[1], rgb[2], 0] };
         }
-        if (appearance.Female != binding.Female || choice is not null && appearance.Female != choice.Character.Female)
+        if (appearance.Female != female || choice is not null && appearance.Female != choice.Character.Female)
             throw new InvalidDataException("Classic source sex differs from its appearance donor.");
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
@@ -95,11 +86,11 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
                 if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
                 body.SetMeta("station_model", binding.Station);
             }
-            if (choice?.Appearance is null) body.ConfigureShape(binding.ShoulderWidth, binding.WaistWidth);
+            if (choice?.Appearance is null) body.ConfigureShape(look?.Shoulders ?? binding.ShoulderWidth, look?.Waist ?? binding.WaistWidth);
             if (held is not null) body.BindHeldItem(source, held);
             body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest);
-            body.Scale = Vector3.One * binding.Scale; body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
-            body.SetMeta("donor_face", faceKey.ToString()); body.SetMeta("donor_outfit", outfit.FormKey.ToString());
+            body.Scale = Vector3.One * binding.Scale * (look?.Height ?? 1); body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
+            body.SetMeta("donor_face", faceKey.ToString()); body.SetMeta("donor_outfit", outfit.ToString());
             if (armor.Count > 1) body.SetMeta("donor_helmet", armor[1].ToString());
             body.SetMeta("remaining_likeness", binding.Remaining);
             if (choice is not null) body.SetMeta("classic_identity", JsonSerializer.Serialize(choice));

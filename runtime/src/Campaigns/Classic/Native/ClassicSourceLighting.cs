@@ -46,24 +46,28 @@ internal static class ClassicSourceLighting
                             LightColor = new Color(lamp ? "ffbf79" : alarm ? "ff562c" : "82f4ce"),
                             LightEnergy = readingLight ? .52f : lamp ? .98f : alarm ? .66f : .81f,
                             LightVolumetricFogEnergy = .16f,
-                            LightSpecular = .63f,
+                            LightSpecular = .12f,
                             OmniRange = lamp ? 3.27f : alarm ? 2.32f : 2.64f,
                             OmniAttenuation = .93f,
                             DistanceFadeEnabled = true,
                             DistanceFadeBegin = 18,
                             DistanceFadeLength = 7,
-                            DistanceFadeShadow = 11,
-                            ShadowEnabled = lamp,
+                            DistanceFadeShadow = 9,
+                            ShadowCasterMask = ShadowCasters,
                             ShadowBlur = 1.33f,
                             ShadowNormalBias = .23f,
                             Position = root.Transform.AffineInverse() * (origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
                         };
-                        root.AddChild(light);
+                        root.AddChild(light); if (lamp) ClassicLampShadows.Join(light);
                     }
                 }
             }
         }
     }
+
+    // A lamp throws the shadows of its room. Brush and rocks of the open land stand in one piece round the whole horizon: a lamp that asked
+    // for theirs would draw all of them again for each side it shines to.
+    private const uint ShadowCasters = 0xfffff & ~ClassicWorldPreview.PresentationLayer;
 
     internal static void BindFixtures(Node3D parent)
     {
@@ -112,15 +116,15 @@ internal static class ClassicSourceLighting
             ShadowBlur = 1.32f,
             LightEnergy = placed.LightIntensity / 65536f * policy.SourceLightEnergy,
             LightColor = new Color(fire ? "ffad5e" : "ffe1b0"),
-            ShadowEnabled = true,
             ShadowBias = 0.04f,
             ShadowNormalBias = 0.3f,
             DistanceFadeEnabled = true,
             DistanceFadeBegin = 32,
             DistanceFadeLength = 16,
-            DistanceFadeShadow = 24,
+            DistanceFadeShadow = 13,
+            ShadowCasterMask = ShadowCasters,
         };
-        light.SetMeta("source_serial", placed.Serial); light.SetMeta("source_tile", placed.Tile);
+        ClassicLampShadows.Join(light); light.SetMeta("source_serial", placed.Serial); light.SetMeta("source_tile", placed.Tile);
         light.SetMeta("source_light_radius", placed.LightRadius); light.SetMeta("source_light_intensity", placed.LightIntensity);
         if (name.Equals("block.frm", StringComparison.OrdinalIgnoreCase)) light.SetMeta("light_marker", true);
         light.SetMeta("presentation", "classic-source-light-3d-adaptation");

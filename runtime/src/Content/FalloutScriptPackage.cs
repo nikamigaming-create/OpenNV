@@ -16,6 +16,7 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
     internal bool RunInSequence => (IdleFlags & 1) != 0;
     internal bool DoOnce => (IdleFlags & 4) != 0;
     internal byte Procedure { get; init; }
+    internal bool Sandboxes => Procedure is 5 or 12;
     internal int? LocationType { get; init; }
     internal FalloutPackageLocation? LocationDeclaration { get; init; }
     internal FalloutFormKey? LocationReference { get; init; }
@@ -53,7 +54,7 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
         // use the target procedure immediately, not a missing source field.
         var location = FalloutPackageLocation.Read(record);
         var idleFlags = fields.Any(field => field.Signature == "IDLF") ? Required("IDLF", 1).Span[0] : (byte)0;
-        if ((idleFlags & ~5) != 0) throw new NotSupportedException($"PACK {record.FormKey} has unbound idle flags {idleFlags:x2}.");
+        if ((idleFlags & ~5) != 0) { FalloutPackageParts.Report(record.FormKey, $"idle flags 0x{idleFlags & ~5:x2}"); idleFlags &= 5; }
         var counts = fields.Where(field => field.Signature == "IDLC").ToArray();
         if (counts.Length > 1) throw new InvalidDataException("Package repeats its idle count.");
         var count = counts.Length == 0 ? 0u : counts[0].Data.Length switch

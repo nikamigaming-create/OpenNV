@@ -45,7 +45,7 @@ internal sealed record FalloutSandboxRescanSnapshot(FalloutFormKey Package, stri
         }
         if (records is null) return;
         var source = records.GetEffective(Package);
-        if (FalloutPackageData.Read(source).Procedure != 12 ||
+        if (FalloutPackageData.Read(source).Procedure is not (5 or 12) ||
             !source.ReadDataHash().Equals(PackageSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Sandbox rescan differs from its winning package source.");
     }

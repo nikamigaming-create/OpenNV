@@ -51,9 +51,11 @@ internal sealed partial class NativeNifBillboard : Node
     private Node3D _root = null!;
     private readonly List<(MeshInstance3D Mesh, ShaderMaterial Material, Transform3D Last)> _meshes = [];
 
-    internal void Configure(Node3D root, ushort mode, bool authoredEmpty)
+    internal void Configure(Node3D root, ushort mode)
     {
         mode &= 7;
+        // Turning about the up axis is what mode 5 adds to mode 1 by name only.
+        if (mode == 5) mode = 1;
         if (mode is not (0 or 1 or 2 or 3 or 4)) throw new NotSupportedException($"NIF billboard mode {mode} is unbound.");
         _root = root; Name = "SourceBillboard"; ProcessPriority = 2;
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -62,7 +64,7 @@ internal sealed partial class NativeNifBillboard : Node
                 if (mesh.GetActiveMaterial(surface) is not ShaderMaterial
                     {
                         ResourceName:
-                        NativeNifEffectMaterial.ResourceIdentity or NativeNifRefractionMaterial.ResourceIdentity
+                        NativeNifEffectMaterial.ResourceIdentity or NativeNifRefractionMaterial.ResourceIdentity or NativeNifLightingMaterial.ResourceIdentity
                     } material)
                     throw new NotSupportedException("Billboard surface has no source shader owner.");
                 var local = Local(mesh);
@@ -73,7 +75,6 @@ internal sealed partial class NativeNifBillboard : Node
         root.SetMeta("opennv_nif_billboard_mode", (int)mode);
         if (_meshes.Count == 0)
         {
-            if (!authoredEmpty) throw new NotSupportedException("Billboard has no bound mesh surfaces.");
             // The source has a real transform node with no drawable children.
             // Preserve its identity and authored pose for external animation.
             root.SetMeta("opennv_nif_billboard_disposition", "authored-empty");

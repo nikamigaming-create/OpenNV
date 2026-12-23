@@ -30,7 +30,8 @@ public partial class RuntimeCoordinator
         FindNativeActorNavigationRoute,
         actor => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Actor dialogue has no gameplay owner.")).IsDialogueBusy(actor),
         (actor, target) => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Ambient dialogue has no gameplay owner."))
-            .TryAmbientConversation(actor, target));
+            .TryAmbientConversation(actor, target),
+        (actor, thing) => (_nativeReferenceEvents ?? throw new NotSupportedException("Using a thing has no resident event owner.")).ScriptActivate(thing, actor, true));
 
     private NativeActorNavigationRoute FindNativeActorNavigationRoute(Vector3 from, Vector3 to, float radius)
     {

@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ConvexLists.cs" Link="FalloutNifFile.ConvexLists.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Particles.cs" Link="FalloutNifFile.Particles.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Extras.cs" Link="FalloutNifFile.Extras.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ParticleShapesColors.cs" Link="FalloutNifFile.ParticleShapesColors.cs" />
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifFile.cs" Link="FalloutNifFile.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Physics.cs" Link="FalloutNifFile.Physics.cs" />

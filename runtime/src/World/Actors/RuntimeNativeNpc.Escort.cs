@@ -29,19 +29,16 @@ internal partial class RuntimeNativeNpc
 
     private void BeginEscort(FalloutPluginRecord package, bool initializing)
     {
-        var source = FalloutEscortPackage.Read(package);
+        var source = FalloutEscortPackage.Read(package).Settle(_aiWorld!, Appearance.Reference!.Value);
         if (source.Target != _aiStack!.RuntimeFormKey(0x14))
         {
-            var target = _aiStack.GetEffective(source.Target);
-            throw new NotSupportedException(target.Signature is "ACHR" or "ACRE"
-                ? "Escort of a non-player actor requires its temporary target Follow assignment owner."
-                : "Escort of an inventory object requires its search, pickup and drop owner.");
+            // Whoever is taken along has a routine of their own; this one leads the way and waits up for them.
+            if (_aiStack.GetEffective(source.Target).Signature is not ("ACHR" or "ACRE"))
+                throw new NotSupportedException("Escort of an inventory object requires its search, pickup and drop owner.");
+            FalloutPackageParts.Report(package.FormKey, "making the one escorted follow");
         }
         var destination = _aiCell!.References.SingleOrDefault(value => value.FormKey == source.Destination) ??
             throw new NotSupportedException("Escort destination requires its other-cell route owner.");
-        if (!FalloutNewVegasBuiltinForms.IsInternalStatic(_aiCell.BaseObjects[destination.Base].Signature,
-            _aiStack.RuntimeFormId(destination.Base)))
-            throw new NotSupportedException("Escort destination requires its non-marker interaction owner.");
         var retained = initializing ? _aiWorld?.Get(Appearance.Reference!.Value).PackageMotion : null;
         var restored = retained?.Package == package.FormKey ? retained.Escort : null;
         restored?.Validate();
@@ -63,8 +60,8 @@ internal partial class RuntimeNativeNpc
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
         try
         {
-            var player = Combat.PackagePlayer;
-            if (player is null || !player.IsInsideTree() || !player.CollisionResident ||
+            var player = NativeActorFollowTarget.Node(_aiStack!, _aiWorld!, Combat, source.Target, ResolvePackageTarget);
+            if (player is null || !player.IsInsideTree() || source.Target == _aiStack!.RuntimeFormKey(0x14) &&
                 Combat.PackagePlayerCell is { } playerCell && playerCell != _aiCell!.Cell.FormKey)
             { _escortStatus = "waiting-for-target-residency"; return; }
             var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == source.Destination);

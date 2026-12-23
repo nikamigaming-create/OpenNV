@@ -36,7 +36,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             foreach (var block in source.Blocks)
             {
                 if (block.TypeName is "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or
-                    "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSValueNode" or "BSOrderedNode")
+                    "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSDebrisNode" or "BSValueNode" or "BSOrderedNode")
                 {
                     var node = source.ReadNode(block.Index);
                     if (node.Controller != -1 || node.ParticleMaster is not null || node.SortBound is not null ||

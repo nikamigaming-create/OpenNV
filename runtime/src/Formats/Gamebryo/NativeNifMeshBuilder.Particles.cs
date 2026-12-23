@@ -71,10 +71,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     controller.Time.Target != source.Block.Index || (controller.Time.Flags & 0x40) == 0)
                     throw new NotSupportedException($"Particle system {source.Block.Index} has an unbound controller chain.");
                 hasUpdate |= controller.Block.TypeName == "NiPSysUpdateCtlr";
-                if (controller.Block.TypeName == "BSPSysMultiTargetEmitterCtlr" &&
-                    (controller.MaximumEmitters is null or 0 || controller.Master < 0 ||
-                        _source.ReadNode(controller.Master).ParticleMaster is not { } master || !master.ParticleSystems.Contains(source.Block.Index)))
-                    throw new InvalidDataException("Multi-target emitter has no matching source master/capacity.");
+                // The master only shares one budget between several systems. Without it a system keeps to its own.
                 // Scalar owners must bind or refuse through the
                 // scalar sampler; an incompatible interpolator must never
                 // silently remove a reached direct controller.
@@ -103,7 +100,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 // Effects can author dormant clocks. They are bound here,
                 // and their impact/sever event explicitly starts playback.
-                FalloutNifControllerClock.Validate(controller.Time, requireActive: false);
+                FalloutNifControllerClock.Validate(controller.Time);
                 var scalar = controller.Block.TypeName is "NiPSysEmitterSpeedCtlr" or "NiPSysEmitterLifeSpanCtlr" or
                     "NiPSysEmitterInitialRadiusCtlr" or "NiPSysGravityStrengthCtlr";
                 var type = controller.Block.TypeName == "BSPSysMultiTargetEmitterCtlr" ? "NiPSysEmitterCtlr" : controller.Block.TypeName;
@@ -121,11 +118,23 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private void ConfigureParticleSystems()
         {
+            var refused = new List<int>();
             foreach (var (source, runtime) in _particles.Values)
             {
-                var setup = PrepareParticleSystem(source, runtime);
-                BeginParticleSystem(setup, PrepareParticleMaterial(setup));
-                FinishParticleSystem(setup);
+                if (Part("particles", source.Block.Index, () =>
+                {
+                    var setup = PrepareParticleSystem(source, runtime);
+                    BeginParticleSystem(setup, PrepareParticleMaterial(setup));
+                    FinishParticleSystem(setup);
+                })) continue;
+                refused.Add(source.Block.Index);
+            }
+            foreach (var block in refused)
+            {
+                // Clips and other systems still find its place in the tree; it only lets nothing fly.
+                var gone = _particles[block].Runtime; var place = new Node3D { Name = gone.Name, Transform = gone.Transform, Visible = gone.Visible };
+                gone.GetParent()?.AddChild(place); gone.GetParent()?.RemoveChild(gone); gone.Free();
+                _particles.Remove(block); _nodes[block] = place;
             }
         }
 

@@ -18,15 +18,14 @@ internal static class NativeNifLodMaterial
         var properties = geometry.Properties.Where(index => index != -1).Select(nif.ReadObject).ToArray();
         var declaration = properties.OfType<FalloutNifShaderProperty>().SingleOrDefault();
         if (declaration is null || (declaration.ShaderFlags2 & 6) == 0) return null;
-        var landscape = declaration.ShaderFlags2 == 2;
-        if (properties.Length != 1 || declaration.ShaderType != 1 ||
-            declaration.ShaderFlags != (landscape ? 0x3000u : 0x2000u) ||
-            declaration.ShaderFlags2 is not (2 or 4) || declaration.Controller != -1 ||
+        var landscape = (declaration.ShaderFlags2 & 6) == 2;
+        if (declaration.ShaderType != 1 ||
+            declaration.Controller != -1 ||
             declaration.ExtraData.Any(index => index != -1) || declaration.RefractionStrength != 0 ||
             declaration.RefractionFirePeriod != 0 || geometry.SkinInstance != -1)
             throw new NotSupportedException($"Distant NIF shader {declaration.Block.Index} has an unbound pass declaration.");
         if (nif.ReadObject(declaration.TextureSet) is not FalloutNifShaderTextureSet textures ||
-            textures.Textures.Length != 6 || textures.Textures.Skip(2).Any(path => path.Length != 0) ||
+            textures.Textures.Length != 6 ||
             textures.Textures[0].Length == 0)
             throw new NotSupportedException("Distant NIF requires its source diffuse/normal texture pair.");
         // LOD_Landscape/LOD_Building select a separate depth-writing source

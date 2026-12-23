@@ -119,7 +119,7 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
         else if (!SandboxActivity && source.Idles.Count != 0) throw new NotSupportedException("Furniture package idles require their retained collection continuation.");
         if (SandboxActivity)
         {
-            if (source.Procedure != 12 || IdleState is not null ||
+            if (!source.Sandboxes || IdleState is not null ||
                 actor.PackageMotion is not { Sandbox: { } selectedActivity } motion ||
                 selectedActivity.Activity != (Seat?.Sleeping == true ? FalloutSandboxActivity.Sleep : FalloutSandboxActivity.Furniture) ||
                 motion.Package != Assignment.Package || selectedActivity.Target != Furniture)

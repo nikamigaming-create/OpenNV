@@ -21,7 +21,7 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     private Node? _sceneRoot;
     private SceneTree? _tree;
     private float _lastHour = -1;
-    private Vector3 _ambient, _fog, _range;
+    private Vector3 _ambient, _fog, _range, _above;
     private bool _lightingBound;
     private float? _sunlightDimmer;
     private float? _skyScale;
@@ -160,11 +160,11 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         _environment.FogDepthCurve = power;
         var nextAmbient = new Vector3(ambient.R, ambient.G, ambient.B);
         var nextFog = new Vector3(fog.R, fog.G, fog.B);
-        var nextRange = new Vector3(near, far, power);
+        var nextRange = new Vector3(near, far, power); var high = ColorAt(0); _above = new(high.R, high.G, high.B);
         if (force || !_lightingBound || _ambient != nextAmbient || _fog != nextFog || _range != nextRange)
         {
             _ambient = nextAmbient; _fog = nextFog; _range = nextRange; _lightingBound = true;
-            NativeNifMaterialEnvironment.PublishExterior(_ambient, _fog, _range, _units);
+            NativeNifMaterialEnvironment.PublishExterior(_ambient, _fog, _range, _units, _above);
         }
         SetMeta("opennv_source_weather", weather.Form.ToString());
     }

@@ -9,13 +9,13 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
     internal bool AllowFalls => (Flags & FalloutScriptPackage.AllowFallsFlag) != 0;
     internal bool NoWarnAttack => (Flags & 0x10000000) != 0;
     internal bool DefensiveCombat => (Flags & 0x400000) != 0;
-    internal bool RequiresDefensiveCombatOwner => !Accompany && DefensiveCombat;
     internal bool ContinueIfPlayerNear => (Flags & 0x200) != 0;
     internal bool RetainsSelection(bool playerInSameCell, bool forced) =>
         !forced && ContinueIfPlayerNear && playerInSameCell;
-    internal FalloutFollowPackage ResolveTarget(Func<FalloutFormKey?> linked)
+    internal FalloutFollowPackage ResolveTarget(Func<FalloutFormKey?> linked, Func<FalloutFormKey, FalloutFormKey?>? nearest = null)
     {
         if (TargetKind == 0) return this;
+        if (TargetKind == 1) return this with { Target = nearest?.Invoke(Target) ?? throw new NotSupportedException($"Nobody of kind {Target} is near to follow.") };
         if (TargetKind != 3) throw new NotSupportedException("Follow target has no admitted selection owner.");
         var actual = linked() ?? throw new NotSupportedException("Linked-reference Follow has no current source XLKR/runtime link owner.");
         if (actual.ObjectId == 0 || string.IsNullOrWhiteSpace(actual.OwnerPlugin))
@@ -25,10 +25,9 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
     internal bool Running => (Flags & 0x2000) != 0;
     internal bool AllowsUnprovokedCombat(FalloutFormKey? attackedTarget)
     {
-        if (RequiresDefensiveCombatOwner)
-            throw new NotSupportedException($"Follow package {Form} DefensiveCombat requires its native combat-policy owner.");
         if (NoWarnAttack && attackedTarget is null) return false;
-        return !Accompany || !DefensiveCombat || attackedTarget == Target;
+        // Defensive: joins in only for the one being followed.
+        return !DefensiveCombat || attackedTarget == Target;
     }
     internal static FalloutFollowPackage Read(FalloutPluginRecord record) => Read(record, false);
     internal static FalloutFollowPackage ReadAccompany(FalloutPluginRecord record) => Read(record, true);
@@ -49,17 +48,12 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
         {
             // Continue During Combat is retained but has no effect for
             // Accompany. Defensive combat is handled by the engagement owner.
-            const uint supported = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag |
+            const uint owned = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag |
                 0x400000 | 0x04000000;
-            if ((data.Flags & ~supported) != 0 || data.SpecificFlags is not (null or 0) ||
-                (data.Flags & 0x1000) == 0 && data.BehaviorFlags != 0 ||
-                fields.Any(field => field.Signature is "PTD2" or "PKFD"))
-                throw new NotSupportedException("Accompany has additional unowned behavior or target inputs.");
-            if (FalloutScriptPackage.Read(record).Idles.Count != 0)
-                throw new NotSupportedException("Accompany has an unowned waiting-idle collection.");
+            FalloutPackageParts.Manners(record, data, owned, 0, "PTD2", "PKFD");
         }
         if (fields.Any(field => field.Signature is "PLDT" or "PLD2"))
-            throw new NotSupportedException("Follow start/end locations require their travel/completion owner.");
+            FalloutPackageParts.Report(record.FormKey, "where following begins or ends");
         // PKFD is the optional trigger radius for a start location. A
         // location-free Follow can retain an explicitly zero radius.
         if (fields.Any(field => field.Signature == "PKFD"))
@@ -67,16 +61,15 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
             var radius = BinaryPrimitives.ReadSingleLittleEndian(Required("PKFD", 4).Span);
             if (!float.IsFinite(radius) || radius < 0)
                 throw new InvalidDataException("Follow trigger radius is invalid.");
-            if (radius != 0) throw new NotSupportedException("Follow trigger has no start-location owner.");
+            if (radius != 0) FalloutPackageParts.Report(record.FormKey, "following only once near the start");
         }
-        var target = Required("PTDT", 16).Span;
-        var kind = BinaryPrimitives.ReadInt32LittleEndian(target);
-        if (kind is not (0 or 3)) throw new NotSupportedException("Follow target requires its object selection owner.");
+        var target = FalloutPackageTarget.Read(record);
+        if (target.Type is not (0 or 1 or 3)) throw new NotSupportedException("Follow target requires its object selection owner.");
         // Linked declarations have an unused target word, not an authored form.
         // Every resident owner must resolve this declaration before validation/use.
-        var key = kind == 0 ? record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(target[4..])) : default;
-        var distance = BinaryPrimitives.ReadInt32LittleEndian(target[8..]);
-        if (distance <= 0) throw new InvalidDataException("Follow distance must be positive.");
+        var key = target.Type == 3 ? default : target.Form ?? throw new InvalidDataException("Follow target is absent.");
+        var kind = target.Type;
+        var distance = target.CountOrDistance > 0 ? target.CountOrDistance : FalloutPackageParts.SpeakingDistance;
         return new(record.FormKey, key, distance, data.Flags, accompany, kind);
     }
 }

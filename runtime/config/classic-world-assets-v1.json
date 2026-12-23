@@ -27,7 +27,8 @@
     {"Pattern": "^(stlflr|grt|chur|roofcnr)", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.6, "Relief": 0.8, "Canvas": false},
     {"Pattern": "^(arrf|yrf)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.6, "Relief": 0.9, "Canvas": true},
     {"Pattern": "^mbrf", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.6, "Relief": 0.8, "Canvas": true},
-    {"Pattern": "^adb", "Albedo": "textures/architecture/suburban/crackedplaster01.dds", "Normal": "textures/architecture/suburban/crackedplaster01_n.dds", "RepeatMeters": 2.2, "Weight": 0.6, "Relief": 1, "Canvas": false},
+    {"Pattern": "^adb", "Albedo": "textures/landscape/dirtwasteland01.dds", "Normal": "textures/landscape/dirtwasteland01_n.dds", "RepeatMeters": 2.2, "Weight": 0.82, "Relief": 1, "Canvas": false,
+      "Parapet": 0.34},
     {"Pattern": "^(plk|ruf|grof|jrt|crtp|casa|casb|salbr|levl)", "Albedo": "textures/dungeons/industrial/corrugatedmetal01.dds", "Normal": "textures/dungeons/industrial/corrugatedmetal01_n.dds", "RepeatMeters": 3.6, "Weight": 0.62, "Relief": 1, "Canvas": false},
     {"Pattern": "^(vrof|plt|stop|enfl)", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.2, "Weight": 0.62, "Relief": 0.8, "Canvas": false},
     {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.62, "Relief": 0.9, "Canvas": false}
@@ -60,12 +61,12 @@
     "NormalScale": 0.47
   },
   "RoofLining": {
-    "Albedo": "textures/architecture/wasteland/concreteslab01.dds",
-    "Normal": "textures/architecture/wasteland/concreteslab01_n.dds",
-    "Tint": "bfb7ab",
-    "RepeatMeters": 2.45,
-    "Roughness": 0.8,
-    "NormalScale": 0.63
+    "Albedo": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor.dds",
+    "Normal": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor_n.dds",
+    "Tint": "b09a80",
+    "RepeatMeters": 2.6,
+    "Roughness": 1,
+    "NormalScale": 0.35
   },
   "CaveWall": {
     "Albedo": "textures/dungeons/caves/caverockwall03.dds",

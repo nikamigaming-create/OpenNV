@@ -23,9 +23,8 @@ public sealed partial class ClassicHeldItemAudit : Node
             {
                 var binding = recipe.Bindings.First(row => row.Female == female && row.VaryResidents);
                 var art = "art/critters/" + binding.ArtBases[0] + "aa.frm";
-                var faces = (female ? recipe.FemaleFaces : recipe.MaleFaces)!;
                 var seen = new HashSet<string>();
-                var ids = Enumerable.Range(1, faces.Length);
+                var ids = Enumerable.Range(1, 40);
                 foreach (var id in pass == 0 ? ids : ids.Reverse())
                 {
                     var row = placed with { ObjectId = id, Tile = placed.Tile + pass, Serial = placed.Serial + pass };
@@ -48,7 +47,7 @@ public sealed partial class ClassicHeldItemAudit : Node
     private static void InspectDonors(ClassicHumanRecipe recipe, RuntimeLiveContentSource source)
     {
         using var records = FalloutPluginStack.Load(source.PluginSources);
-        var used = recipe.MaleFaces!.Concat(recipe.FemaleFaces!).ToHashSet();
+        var used = recipe.Bindings.Select(row => row.FaceDonor).ToHashSet();
         var outfit = FalloutDialogueTopic.Find(records, "ARMO", "VaultSuit101");
         foreach (var entry in records.EffectiveRecordsInRegistrationOrder("NPC_"))
         {

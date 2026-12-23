@@ -63,7 +63,7 @@ internal sealed partial class RuntimeNativeCreature
         _aiPackage?.FormKey == failure.Package && _sandboxPackage?.Form == failure.Package &&
         state.ProcedureCaptureBlocker == FalloutSandboxPackage.CaptureBlockerPrefix + failure.Message &&
         _initialPackageSelected && _packageSelectionAttempted && _packageSelectionAttempts is > 0 and < long.MaxValue &&
-        _packageEvents is { Active: { Procedure: 12, Idles.Count: 0 } active, Done: false, Error: null, LastEvent: "POBA" } events &&
+        _packageEvents is { Active: { Sandboxes: true } active, Done: false, Error: null, LastEvent: "POBA" } events &&
         active.Form == failure.Package && events.LastPackage == failure.Package && events.Revision is > 0 and < long.MaxValue &&
         Error is null && state.ScriptError is null && state.ScriptStoppedFrame is null &&
         !ScriptIdleActive && !_scriptIdleSourceCancelled && _eventIdleAnimation is null && _eventIdleClock is null &&

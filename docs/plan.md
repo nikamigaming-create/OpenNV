@@ -29,6 +29,11 @@ has moved.
 | Contract probes in the gate | 32 of 32 pass |
 | Every Fallout and Fallout 2 floor built and counted | Every person and creature has a posed 3D body. Every prop has a 3D model except two animated casino pieces in San Francisco. 94 painted floor markers in one map and 51 tables with goods over the edge remain |
 | Every floor and roof tile given a surface | All floor and roof art families but the plain black void now have a real material over their own colours; about 60,000 floor and 29,000 roof squares had only the raw picture before. Viewed in some 20 maps, not in all |
+| Every model named by the Fallout 3 and New Vegas records | 37,705 of 37,705 build. A few leave out a small part they name badly; the part is reported, not hidden |
+| Exterior land and water of both later games | 88,366 cells read; 5,739 of them have no land of their own and borrow or stay bare as recorded. The look of water is not matched to the original |
+| Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. They have not all been watched running, and a flag nothing acts on is named once in the log |
+| Fly over Fallout 3 and New Vegas from the running game | Pass on one route each. Near land arrives in 0.1 to 3.5 seconds. Fallout 3's sky is too bright and some far models are wrong |
+| Street tour of Shady Sands and Klamath | Pass: every roof shown, no roof seen through, 19 and 33 people with 19 and 33 different faces. Other towns are not looked at this closely yet |
 | Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |
 | Prop outlines against their pictures | 680 measured alone; 83 that were too big or misplaced are corrected. Whole assemblies are not covered by this measure |
 
@@ -41,7 +46,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
 | Ray scan of every reachable hex on 338 floors | Fallout 12,418 faults in 1.51 million looks; Fallout 2 47,388 in 2.90 million |
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
-| Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. In Fallout 3 and New Vegas the camera is built in but not yet tried |
+| Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
 | Hand-made sites in the connected land | 56 (26 and 30) load with every model found. Looked at in pictures from one side each; not yet walked round in play or seen in a headset |
 | Fallout 3 and New Vegas title menu and New Game | Pass with 5 and 9 add-ons |
 | Live OpenXR rig, no headset | Bindings and poses resolve |
@@ -75,9 +80,11 @@ lands. That overrides the usual rule against placing props by hand, for these
 lands only. People and creatures still come from records and encounters.
 
 - Travel must stay smooth beside towns, and saving afield must be proven.
+- Every town needs the street tour that Shady Sands and Klamath had: roofs from
+  above and from inside, flicker, brush on real ground, signs, road ends, people.
 - Random encounters become an option in the later games: on in the hex view, off
   at eye level and in a headset unless turned on.
-- A free-fly camera, then flyovers of all four games from the running game.
+- Flyovers of all four games from the running game, once they pass that tour.
 
 ## Work order
 
@@ -108,7 +115,7 @@ add a check that fails without the fix, then update this file.
   skill use on scenery, scripted items that carry their own script, and the
   search for a free hex when a created character's spot is taken.
 - A second overland trip, clock progression and encounters.
-- Combat. The first game has no fight rules bound at all.
+- Combat. No fight has been played through on the current source.
 
 ### 4. Fallout 2: Temple to Arroyo and Klamath
 

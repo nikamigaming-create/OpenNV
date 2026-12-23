@@ -93,7 +93,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
             _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
             // Free synchronously: QueueFree leaves source callbacks alive
             // until the next frame, after the replacement factory has run.
-            RuntimeCoordinator.RetireNativeActorBindings(node);
+            RuntimeCoordinator.ReleaseNativeActorBindings(node);
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
             node.Free();
         }
@@ -172,7 +172,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
                 if (retainWarm?.Invoke(previous[key]) == true) _warmNodes.Add(key, (previous[key], node));
                 else
                 {
-                    RuntimeCoordinator.RetireNativeActorBindings(node);
+                    RuntimeCoordinator.ReleaseNativeActorBindings(node);
                     node.QueueFree();
                 }
                 FinishPart(ref retainMilliseconds, partStarted);
@@ -201,7 +201,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
             {
                 var partStarted = StartPart();
                 _warmNodes.Remove(key);
-                RuntimeCoordinator.RetireNativeActorBindings(warm.Node);
+                RuntimeCoordinator.ReleaseNativeActorBindings(warm.Node);
                 NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm.Node);
                 warm.Node.QueueFree();
                 FinishPart(ref warmEvictionMilliseconds, partStarted);

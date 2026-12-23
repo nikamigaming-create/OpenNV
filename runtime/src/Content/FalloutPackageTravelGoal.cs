@@ -13,6 +13,7 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
     internal int LocationType => Sleep is null && Eat is null ? Movement.LocationType : 1;
     internal FalloutFormKey? Reference => Sleep?.Bed ?? Movement.Reference;
     internal int Radius => Movement.Radius;
+    internal bool EndsOnArrival => Movement.EndsOnArrival;
     internal bool Running => Movement.Running;
     internal bool Sneaking => Movement.Sneaking;
     internal bool AllowFalls => Movement.AllowFalls;
@@ -39,18 +40,17 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
         if (sleep is null)
         {
             var movement = FalloutTravelPackage.Read(package, ownsIdleCollection: true);
-            if (movement.LocationType == 0 && movement.Reference is { } reference)
+            if (movement.Place(world, actor) is { } reference)
             {
+                movement = movement with { LocationType = 0, Reference = reference };
                 var kind = records.GetEffective(world.Get(reference).Base).Signature;
-                if (kind == "FURN")
-                {
-                    if (movement.Radius != 0) throw new NotSupportedException("Furniture Travel requires its location-radius owner.");
-                    return new(movement, Furniture: reference);
-                }
+                // A seat with room around it, or one to do something else from, is only a place to go to.
+                if (kind == "FURN" && movement is { Radius: 0, Procedure: 6 }) return new(movement, Furniture: reference);
                 if (kind is "NPC_" or "CREA")
                 {
                     if (actor == reference) throw new InvalidDataException("Actor Travel cannot target itself.");
-                    if (movement.Radius <= 0) throw new NotSupportedException("Exact Travel to another body needs a contact endpoint.");
+                    // Nobody can stand in someone else: an exact goal ends at speaking distance.
+                    if (movement.Radius <= 0) movement = movement with { Radius = 128 };
                     return new(movement, ActorDestination: reference);
                 }
             }

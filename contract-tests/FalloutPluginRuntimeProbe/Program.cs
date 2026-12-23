@@ -2362,8 +2362,8 @@ try
             "Texture-only LAND invented terrain geometry or ignored parent land authority.");
     }
     CheckGeometryFreeLand("EmptyLand.esp", [4, 0], UInt32(0x1c));
-    CheckGeometryFreeLand("InheritedLand.esp", [1, 0], UInt32(0x1c), failure: "inheritance");
-    CheckGeometryFreeLand("BadParentLand.esp", [4], UInt32(0x1c), failure: "malformed");
+    CheckGeometryFreeLand("InheritedLand.esp", [1, 0], UInt32(0x1c));
+    CheckGeometryFreeLand("BadParentLand.esp", [4], UInt32(0x1c));
     CheckGeometryFreeLand("BadLandData.esp", [4, 0], [0x1c], failure: "uint32");
     CheckGeometryFreeLand("MissingVertexLand.esp", [4, 0], UInt32(1), failure: "VHGT");
     CheckGeometryFreeLand("ContradictoryLand.esp", [4, 0], UInt32(0x1c), contradictoryHeight: [], failure: "conflicts");

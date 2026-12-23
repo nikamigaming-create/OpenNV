@@ -37,6 +37,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private bool _ownsAuthored;
     private ClassicRoofPresentation? _roofs;
     private readonly List<ShaderMaterial> _wallMaterials = [];
+    // The faces of everybody who lives here, so that no two are alike.
+    private readonly HashSet<uint> _faces = [];
+    private (bool Shown, Vector3 Player, Vector3 Eye, int Walls)? _opened;
     private Vector3? _playerPosition;
     private MeshInstance3D? _grid;
     private int _gridLimit = -1, _gridPlayer = -1;
@@ -213,7 +216,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         {
             model = _assets.Creature(path, art, placed, Policy);
             if (model is null)
-                model = _assets.Humanoid(path, placed: placed);
+                model = _assets.Humanoid(path, placed: placed, taken: _faces);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
         {
@@ -482,8 +485,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
         foreach (var child in GetChildren().OfType<Node3D>())
         {
             foreach (var light in child.FindChildren("*", "Light3D", true, false).OfType<Light3D>().Append(child as Light3D))
-                if (light is OmniLight3D or SpotLight3D) (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, 45, 15, 30);
-            if (!child.HasMeta("source_serial")) continue;
+                if (light is OmniLight3D or SpotLight3D) (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, 45, 15, 13);
+            // People are what makes it a town: they are seen as far off as the houses are.
+            if (!child.HasMeta("source_serial") || (child.GetMeta("source_fid", "").AsString() is { Length: 8 } art && art[1] == '1')) continue;
             var drawn = child.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList(); if (child is GeometryInstance3D one) drawn.Add(one);
             if (drawn.Count == 0) continue; var size = drawn.Max(part => part.GetAabb().Size.Length()); if (size > 9) continue;
             foreach (var part in drawn) if (part.VisibilityRangeEnd == 0) part.VisibilityRangeEnd = 90 + size * 70;
@@ -680,7 +684,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var wild = substrate.Select((id, square) => floorProfiles.GetValueOrDefault(id) is { } kind && (kind.Wild || kind.Enclosed && !new[] { 0, 1, -1, 100, -100 }.Any(step => Roofed(square + step)))).ToArray(); var built = new bool[floorIds.Length];
                 foreach (var row in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 0 or 2 or 3 && (row.Flags & 1) == 0)) built[ClassicHexGrid.FloorIndex(row.Tile)] = true;
                 for (var square = 0; square < tiles.Length; square++) if (Roofed(square)) built[square] = true;
-                result._yard = ClassicCountryYard.Of(wild, built, result.Navigation.Walkable); result._dressed = dressedFloors;
+                result._yard = ClassicCountryYard.Of(wild, built, result.Navigation.Walkable, result.Gorge); result._dressed = dressedFloors;
             }
             foreach (var group in Enumerable.Range(0, floorIds.Length).Where(index => floorIds[index] != 1)
                          .GroupBy(index => (Id: floorIds[index], Lowered: drops?.ContainsKey(index) == true)))
@@ -976,6 +980,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase) && !node.HasMeta("hangs"))))
                 if (!wall.Name.ToString().StartsWith("SourceWall_", StringComparison.Ordinal)) drawn.Stand(ClassicSceneryPlacement.Bounds(wall));
             result._paintable = drawn;
+            result._roofs!.Settle(drawn.Tops);
             foreach (var paint in result._paints) paint.Settle(drawn);
             foreach (var (thing, anchor, frame) in result._hangings) thing.Hang(drawn, anchor, frame);
             foreach (var (model, anchor) in result._boards) result.HangModel(model, anchor);
@@ -997,6 +1002,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var loose = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType is 0 or 2 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 ClassicPropClearance.Clear(result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_serial") && loose.Contains(node.GetMeta("source_serial").AsInt32())), standing);
             }
+            var shadows = new ClassicTownShadows(); result.AddChild(shadows);
+            shadows.Join([.. result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase)))], ModelLayer);
+            result.SetMeta("joined_shadows", shadows.Joined);
             ClassicSourceLighting.BindEmission(result);
             ClassicGroundContact.Bake(result, dressedFloors, caveWalls.Keys);
             result.SetMeta("interior_wall_models", result._interior?.Walls ?? 0);
@@ -1201,6 +1209,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     public override void _Process(double delta)
     {
         if (Camera is null) return;
+        if (GetViewport().GetCamera3D() is { } looking) ClassicScenerySprite.Look(looking.CullMask);
         var observer = BoardObserver ?? Camera;
         var board = observer.Current && (BoardObserver is not null || !Camera.FirstPerson);
         var limit = Camera.GridDisplay.Limit;
@@ -1218,15 +1227,23 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
         if (_grid is not null) _grid.Visible = !_quietGrid && board && limit >= 0 && _playerPosition.HasValue;
         var focus = _playerPosition ?? Camera.Focus;
-        _roofs?.Reveal(focus);
+        // Only over somebody who is watched from above; a town looked at from outside keeps all its roofs.
+        _roofs?.Reveal(board && _playerPosition is { } under && !Presentation.FreeFlight.Active ? under : null); ClassicLampShadows.Near(this);
+        // In the street the shadows of the next houses are what is seen; from high up it is those of the whole country.
+        if (_sun is { DirectionalShadowMaxDistance: > 100 } sun && GetViewport().GetCamera3D() is { } looks) { var reach = Mathf.Remap(Math.Clamp(looks.GlobalPosition.Y - GlobalPosition.Y, 6, 40), 6, 40, 130, 340); if (Math.Abs(reach - sun.DirectionalShadowMaxDistance) > 6) sun.DirectionalShadowMaxDistance = reach; }
         _roomLighting?.Update(focus);
         if (_roomReflection is { } probe && new Vector2(probe.Position.X - focus.X, probe.Position.Z - focus.Z).LengthSquared() > 36)
             probe.Position = new Vector3(focus.X, 1.35f, focus.Z);
-        foreach (var material in _wallMaterials)
+        // Telling a material anything has it sent to the card again, so that is done only when there is something new to tell.
+        var opened = (_playerPosition.HasValue && board, board ? focus + Vector3.Up : Vector3.Zero, board ? observer.GlobalPosition : Vector3.Zero, _wallMaterials.Count);
+        if (_opened != opened)
         {
-            material.SetShaderParameter("reveal_player", _playerPosition.HasValue && board);
-            material.SetShaderParameter("player_world", (_playerPosition ?? Camera.Focus) + Vector3.Up);
-            material.SetShaderParameter("camera_world", observer.GlobalPosition);
+            _opened = opened; foreach (var material in _wallMaterials)
+            {
+                material.SetShaderParameter("reveal_player", _playerPosition.HasValue && board);
+                material.SetShaderParameter("player_world", (_playerPosition ?? Camera.Focus) + Vector3.Up);
+                material.SetShaderParameter("camera_world", observer.GlobalPosition);
+            }
         }
     }
 }

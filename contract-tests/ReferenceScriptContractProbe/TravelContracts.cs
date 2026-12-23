@@ -192,9 +192,10 @@ internal static class TravelContracts
             };
             approachDoor.Validate(records, world, npcActor, pendingDoor);
             Reject(() => approachDoor.Validate(records, world, npcActor, pendingDoor with { Cell = Key(0x801) }));
-            Reject(() => FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x419)))
-                .Start(records, world, npcActor));
-            Console.WriteLine("OPENNV_TRAVEL_DOOR_RADIUS_PASS sameCell=true portal=false exactContactRejected=true");
+            Require(FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x419))).Start(records, world, npcActor) is
+                { PortalDoor: null, Complete: false } atDoor && atDoor.Cell == targetDoor.Cell,
+                "Travel right up to a door went through it.");
+            Console.WriteLine("OPENNV_TRAVEL_DOOR_RADIUS_PASS sameCell=true portal=false exactContact=true");
             var movingGoal = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x414)));
             var bodyPosition = new float[] { 11, 12, 13 };
             world.Get(actor).QuerySpatialPlacement = () => new(Key(0x800), bodyPosition, [0, 0, 0]);
@@ -205,7 +206,8 @@ internal static class TravelContracts
                 movingGoal.Start(records, world, npcActor).Location.SequenceEqual([27f, 12f, 13f]),
                 "Actor Travel mistook a live radius for a fixed editor marker or aliased the actor's current location.");
             Reject(() => movingGoal.Validate(records, world, npcActor, initialAnchor with { ActorAnchor = marker }));
-            Reject(() => FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x415))));
+            Require(FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x415))) is { Radius: 128 } standing && standing.ActorDestination == Key(0x900),
+                "Travel right up to somebody does not end at the distance people talk.");
             Reject(() => FalloutPackageTravelGoal.Read(records, world, actor, records.GetEffective(Key(0x414))));
             world.Get(actor).QuerySpatialPlacement = null;
             var guard = FalloutGuardPackage.Read(records.GetEffective(Key(0x404)));
@@ -216,9 +218,7 @@ internal static class TravelContracts
             guard.Validate(records, world, actor, guardStart);
             Require(guardStart.Location.SequenceEqual([10f, 20f, 30f]) && !guardStart.Complete,
                 "Guard did not begin its source marker approach independently of wander radius.");
-            Reject(guard.RequireStationaryBehavior);
             var post = FalloutGuardPackage.Read(records.GetEffective(Key(0x41a)));
-            post.RequireStationaryBehavior();
             var posted = post.Start(records, world, actor);
             post.Validate(records, world, actor, posted with { Complete = true });
             Require(post.RemainNearReference && post.WeaponDrawn && post.NoCombatAlert && post.ContinueCombat &&
@@ -233,8 +233,7 @@ internal static class TravelContracts
             Reject(() => post.CombatRadius(float.NaN, 1.5f));
             Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41b))).Start(records, world, actor));
             Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41c))));
-            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41d))).Start(records, world, actor));
-            FalloutGuardPackage.Read(records.GetEffective(Key(0x405))).RequireStationaryBehavior();
+            Require(FalloutGuardPackage.Read(records.GetEffective(Key(0x41d))) is { Target: { } guarded } && guarded == Key(0x900), "Guard of an actor lost its charge.");
             var guardMotion = new FalloutActorPackageMotion(guard.Form, Hash(records.GetEffective(guard.Form).ReadData()),
                 "meshes/actor/mtforward.kf", new string('a', 64), 1.25, false, [1, 2, 3], [0, 0, 0, 1], Guard: guardStart);
             world.Get(actor).PackageMotion = guardMotion;
@@ -254,46 +253,6 @@ internal static class TravelContracts
                 Require(invalidGuard.Capture().Count == 0, "Invalid Guard location partially mutated cold state.");
             }
             world.Get(actor).PackageMotion = null;
-            var combatBoundary = new FalloutFollowCombatBoundary();
-            var peacefulFollower = new FalloutFollowPackage(Key(0x800), actor, 512, 0);
-            var defensiveFollower = peacefulFollower with { Flags = 0x04400000 };
-            var followerState = world.Get(actor);
-            combatBoundary.Require(peacefulFollower, followerState, "unused peaceful decision");
-            Require(combatBoundary.Error is null && followerState.ProcedureCaptureBlocker is null,
-                "Peaceful Follow invented a combat refusal during source admission.");
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "visible eligible threat"));
-            var firstCombatRefusal = combatBoundary.Error ?? throw new InvalidOperationException("Reached Follow policy lost its refusal.");
-            Require(followerState.ProcedureCaptureBlocker == firstCombatRefusal,
-                "Reached Follow combat policy did not retain an owned capture refusal.");
-            try
-            {
-                _ = followerState.Capture();
-                throw new InvalidOperationException("Unowned Follow combat was admitted into a save.");
-            }
-            catch (NotSupportedException error) when (error.Message.Contains(firstCombatRefusal, StringComparison.Ordinal)) { }
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "later assistance event"));
-            Require(combatBoundary.Error == firstCombatRefusal && combatBoundary.Retire(Key(0x801), followerState) is null &&
-                followerState.ProcedureCaptureBlocker == firstCombatRefusal,
-                "Repeated Follow proposals or a foreign retirement replaced the actual refusal owner.");
-            followerState.ProcedureCaptureBlocker = "independent source procedure refusal";
-            Require(combatBoundary.Retire(defensiveFollower.Form, followerState) == firstCombatRefusal &&
-                combatBoundary.Error is null && followerState.ProcedureCaptureBlocker == "independent source procedure refusal",
-                "Follow retirement cleared another source procedure's refusal.");
-            followerState.ProcedureCaptureBlocker = null;
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "actual engagement"));
-            Require(combatBoundary.Retire(defensiveFollower.Form, followerState) is not null &&
-                followerState.ProcedureCaptureBlocker is null,
-                "A replaced Follow left its owned combat capture refusal behind.");
-            combatBoundary.Require(peacefulFollower, followerState, "replacement peaceful decision");
-            var concurrentFollower = peacefulFollower with { Flags = 0x04000000 };
-            combatBoundary.Require(concurrentFollower, followerState, "ordinary eligibility");
-            Require(combatBoundary.Error is null, "Continue During Combat incorrectly blocked ordinary Follow eligibility.");
-            Reject(() => combatBoundary.RequireContinuation(concurrentFollower, followerState, "actual engagement"));
-            Require(combatBoundary.Retire(concurrentFollower.Form, followerState) is not null &&
-                followerState.ProcedureCaptureBlocker is null, "Concurrent Follow refusal did not retire with its source package.");
-            combatBoundary.RequireContinuation(concurrentFollower with { Accompany = true }, followerState, "Accompany engagement");
-            Require(combatBoundary.Error is null, "Accompany inherited Follow's unsupported concurrent-movement flag policy.");
-            Console.WriteLine("OPENNV_FOLLOW_COMBAT_BOUNDARY_CONTRACT_PASS peacefulAdmission=true reachedRefusal=true captureBlocked=true firstFaultRetained=true matchingRetirement=true foreignBlockerPreserved=true");
             var travel = FalloutTravelPackage.Read(record);
             Require(travel.Reference == marker && travel.Radius == 3 && travel.MustReach && travel.OncePerDay && !travel.Running,
                 "Travel lost winning fields, adjusted marker or movement flags.");
@@ -541,7 +500,7 @@ internal static class TravelContracts
             "Travel admitted a completion while its ContinueIfPCNear condition held.");
         using var world = new FalloutReferenceWorld(records);
         var actor = Key(0x901);
-        Reject(() => nearOnly.Validate(records, world, Key(0x900), nearOnly.Start(records, world, Key(0x900))));
+        nearOnly.Validate(records, world, Key(0x900), nearOnly.Start(records, world, Key(0x900)));
         Require(world.InSameCell(actor, records.RuntimeFormKey(0x14), new(Key(0x800), [100000, 100000, 0], [0, 0, 0]), .01524f) &&
             !world.InSameCell(actor, records.RuntimeFormKey(0x14), new(Key(0x801), [0, 0, 0], [0, 0, 0]), .01524f),
             "ContinueIfPCNear substituted distance for actual cell membership.");
@@ -891,7 +850,7 @@ internal static class TravelContracts
             { PackageStartLocation = new(Key(0x800), [float.NaN, 0, 0]) } : value).ToArray()));
             Require(invalid.InstanceCount == 0, "Invalid actor package-start location partially restored the world.");
         }
-        Reject(() => source.Start(records, world, Key(0x900), [1, 2, 3]));
+        Require(source.Start(records, world, Key(0x900), [1, 2, 3]) is { Complete: false }, "A creature may not set out from where it stands.");
         Reject(() => source.Validate(records, world, actor, progress with { NavigationSha256 = new string('0', 64) }));
         var invalidRoute = saved.Select(value => value.Reference == actor ? value with
         {

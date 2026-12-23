@@ -112,7 +112,10 @@ internal static class ClassicGroundLayers
             float shade = .74 + .26*smoothstep(0.,.11,lightness);
             if (in_country) {
                 vec2 off = ground_position.xz - land_from.xz; vec2 spot_at = vec2(dot(off, vec2(.8660254, .5)), dot(off, vec2(-.5, .8660254))) / 3.;
-                float made = texture(made_ground, palette_uv).r; made = smoothstep(.3, .72, made + (field(ground_position.xz * .45) - .5) * .7 * (1. - made));
+                vec2 told = texture(made_ground, palette_uv).rg; float made = told.r;
+                // The outermost squares of a street are half street and half sand, and that sand is already the land.
+                float drawn_sand = smoothstep(.36, .56, (original.r - original.b) / max(original.r, .004)); made *= 1. - drawn_sand * told.g * .75;
+                made = smoothstep(.62, .95, made + (field(ground_position.xz * .45) - .5) * .8 * (1. - made));
                 if (made < .999) {
                     float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 land, relief; land_look(spot_at, ground_position.y - land_from.y, vec3(0, 1, 0), away, land, relief);
                     vec2 tilt = (relief.xy * 2. - 1.) * mix(.65, .3, away);

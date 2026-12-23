@@ -54,6 +54,10 @@ internal sealed class FalloutExteriorGrid(FalloutPluginStack records)
                 ? cell : throw new InvalidDataException("Position has no authored exterior grid cell.");
     }
 
+    /// <summary>The cell of a land at these grid coordinates, or null.</summary>
+    internal static FalloutFormKey? CellAt(FalloutPluginStack stack, FalloutFormKey world, (int X, int Y) at) =>
+        new FalloutExteriorGrid(stack).WorldCells(world).TryGetValue(at, out var cell) ? cell : null;
+
     private Dictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutFormKey world) =>
         WorldIndexes.GetOrCreateValue(records).GetOrAdd(world,
             key => new(() => BuildWorldCells(key), LazyThreadSafetyMode.ExecutionAndPublication)).Value;

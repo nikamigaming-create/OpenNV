@@ -20,12 +20,7 @@ for (ushort body = 1; body <= 14; body++)
     Require(!FalloutNifHardwareSkin.VisibleAfterSevering((ushort)(1000 * body), severed), "Severed connecting torso section remains.");
     Require(!FalloutNifHardwareSkin.VisibleAfterSevering((ushort)(100 + body), []), "An unrelated wound cap was exposed.");
 }
-try
-{
-    FalloutNifHardwareSkin.VisibleOnIntactBody(new(0, 99));
-    throw new InvalidOperationException("Unknown body-part layout was accepted.");
-}
-catch (NotSupportedException) { }
+Require(FalloutNifHardwareSkin.VisibleOnIntactBody(new(0, 99)), "A piece no limb owns was hidden on an intact actor.");
 var partition = decoded.Partitions.Single();
 Require(partition.Strips is { Length: 2 } && partition.Strips[0].SequenceEqual(new ushort[] { 0, 1, 2, 3 }), "Original strips lost.");
 Require(partition.Triangles.SequenceEqual(new FalloutNifTriangle[] { new(0, 1, 2), new(2, 1, 3), new(1, 3, 0) }),

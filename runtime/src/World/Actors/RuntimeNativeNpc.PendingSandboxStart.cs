@@ -72,7 +72,7 @@ internal partial class RuntimeNativeNpc
         state.CreatureScriptIdle is null && _aiError is null && _failedPackage is null &&
         _sourceSelectionKnown && _aiPackage is { } package && _selectedSourcePackage == package.FormKey &&
         _sandboxPackage?.Form == package.FormKey && _sandboxWander is null &&
-        _packageIdleSource is { Procedure: 12, Idles.Count: 0 } idleSource && idleSource.Form == package.FormKey &&
+        _packageIdleSource is { Sandboxes: true } idleSource && idleSource.Form == package.FormKey &&
         _packageIdles is null && _packageIdleError is null &&
         _packageEvents is { Active: { } active, Done: false, Error: null, LastEvent: "POBA" } events &&
         active.Form == package.FormKey && events.LastPackage == package.FormKey && events.Revision is > 0 and < long.MaxValue &&

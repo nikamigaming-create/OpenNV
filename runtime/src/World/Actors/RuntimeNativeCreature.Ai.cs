@@ -48,7 +48,7 @@ internal sealed partial class RuntimeNativeCreature
     internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
     internal bool FollowingPlayer => _aiState?.PlayerTeammate == true && _aiError is null &&
         _followPackage?.Target == _aiRecords?.RuntimeFormKey(0x14) && Combat?.Dead == false &&
-        Combat.FollowCombatError is null && !_aiState.Restrained;
+        !_aiState.Restrained;
     internal object AiState => new
     {
         package = _aiPackage?.FormKey.ToString(),
@@ -57,7 +57,6 @@ internal sealed partial class RuntimeNativeCreature
         follow = _followPackage,
         followTraversal = _followPackage is { AllowSwimming: true } or { AllowFalls: true }
             ? "grounded-only;swim-and-fall-routes-unbound" : null,
-        followCombatError = Combat?.FollowCombatError,
         accompanyPortal = new
         {
             door = _accompanyDoor?.ToString(),
@@ -351,18 +350,18 @@ internal sealed partial class RuntimeNativeCreature
         FalloutPatrolRoute? patrol = null;
         if (source is not null)
         {
-            if (source.Procedure == 0) findFood = FalloutFindFoodPackage.Read(selected!);
-            else if (source.Procedure == 1) follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value));
+            if (source.Procedure == 0 && FalloutFindFoodPackage.Qualifies(selected!)) findFood = FalloutFindFoodPackage.Read(selected!);
+            else if (source.Procedure == 1) follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value),
+                kind => _aiWorld!.PackagePlace(Appearance.Reference!.Value, 4, kind));
             else if (source.Procedure == 7)
             {
-                follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value));
-                if (follow.DefensiveCombat && _aiRecords!.RuntimeFormId(follow.Target) == 0x14)
-                    throw new NotSupportedException("Defensive Accompany of the player requires its player-hit assistance owner.");
+                follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value),
+                kind => _aiWorld!.PackagePlace(Appearance.Reference!.Value, 4, kind));
             }
-            else if (source.Procedure == 3) eat = FalloutEatPackage.Read(selected!, creature: true);
-            else if (source.Procedure == 6) travel = FalloutTravelPackage.Read(selected!);
+            else if (source.Procedure == 3 && FalloutEatPackage.CreatureEats(selected!)) eat = FalloutEatPackage.Read(selected!, creature: true);
+            else if (FalloutTravelPackage.Carries(source.Procedure, creature: true)) travel = FalloutTravelPackage.Read(selected!);
             else if (source.Procedure == 14) guard = FalloutGuardPackage.Read(selected!);
-            else if (source.Procedure == 12)
+            else if (source.Sandboxes)
             {
                 sandbox = FalloutSandboxPackage.Read(selected!);
             }
@@ -371,7 +370,7 @@ internal sealed partial class RuntimeNativeCreature
             {
                 dialogue = FalloutDialoguePackage.Read(selected!);
                 if (source.LocationType is not null || selected!.ReadSubrecords().Any(field => field.Signature == "PLD2"))
-                    throw new NotSupportedException("Creature dialogue start/end location is unbound.");
+                    FalloutPackageParts.Report(source.Form, "where a creature waits or is met to talk");
             }
             else throw new NotSupportedException($"Creature package {source.Form} procedure {source.Procedure} is unbound.");
         }
@@ -421,9 +420,8 @@ internal sealed partial class RuntimeNativeCreature
             _packageEvents!.Restore(source!, restoreFollow ? _aiState!.PackageAssignment!.Done :
                 restorePatrol ? _aiState!.PackageAssignment?.Done == true :
                 restoreFindFood ? _findFoodProgress!.Phase == FalloutFindFoodPhase.Done :
-                restoreGuard || restoreAccompany || restoreSandbox || restoreEat ? false : restoreTravel ? _travelProgress!.Complete : true);
+                restoreGuard || restoreAccompany || restoreSandbox || restoreEat ? false : restoreTravel ? _travelProgress!.Complete && (_travelPackage!.EndsOnArrival || _aiState!.PackageAssignment!.Done) : true);
         else _packageEvents!.Change(source);
-        if (_followPackage is { } retiringFollow) Combat!.RetireFollowCombatPolicy(retiringFollow.Form);
         ClearFollowCaptureBlocker();
         _actorPackagePortal?.Retire();
         _aiPackage = selected; _followPackage = follow; _dialoguePackage = dialogue; _dialogueRequested = restoredDialogue;
@@ -487,7 +485,7 @@ internal sealed partial class RuntimeNativeCreature
         if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive) { ObserveScriptIdleInterruption(); return; }
         if (SandboxMotionError is not null) return;
         if (SandboxAdmissionError is not null || HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart) return;
-        if (_aiRecords is null || Combat is null || Combat.OwnsPose && (Combat.FollowCombatError is null || !_evaluateRequested) ||
+        if (_aiRecords is null || Combat is null || Combat.OwnsPose ||
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
         if (_aiState?.ScriptError is { } scriptError) { _aiError = scriptError; return; }
         var selecting = false;
@@ -519,7 +517,7 @@ internal sealed partial class RuntimeNativeCreature
                     SelectPackage(forced);
                 selecting = false;
             }
-            if (_aiError is not null || _evaluateRequested || Combat.OwnsPose || Combat.FollowCombatError is not null) return;
+            if (_aiError is not null || _evaluateRequested || Combat.OwnsPose) return;
             if (_findFoodPackage is not null) AdvanceFindFood(delta);
             else if (_creatureEatPackage is not null) AdvanceCreatureEat(delta);
             else if (_travelPackage is not null)

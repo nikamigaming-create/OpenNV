@@ -5,6 +5,7 @@
     <Compile Include="../../runtime/src/Content/FalloutContentWorkers.cs" Link="FalloutContentWorkers.cs" />
     <Compile Include="../../runtime/src/Content/FalloutSoundLoop.cs" Link="FalloutSoundLoop.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Particles.cs" Link="FalloutNifFile.Particles.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Extras.cs" Link="FalloutNifFile.Extras.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ParticleShapesColors.cs" Link="FalloutNifFile.ParticleShapesColors.cs" />
     <Compile Include="../../runtime/src/Content/FalloutAnimationSound.cs" Link="FalloutAnimationSound.cs" />
     <Compile Include="../../runtime/src/Content/FalloutCreatureAnimationSounds.cs" Link="FalloutCreatureAnimationSounds.cs" />

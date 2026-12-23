@@ -65,20 +65,81 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
     }
 
     private Vector3 _faced;
+    private bool? _shades;
+    // In a town that is only looked at from outside nobody's day is decided yet; its people walk a few steps about the place they
+    // belong to, and are back on it before anybody comes near enough to meet them.
+    private ClassicActorWalk? _stroll;
+    private double _rest = -1;
+    private uint _steps;
+    private bool? _strolls;
+    private void Stroll(double delta, float eye)
+    {
+        if (_strolls == false || !_idle) return;
+        var path = _path.EndsWith("aa.frm", StringComparison.OrdinalIgnoreCase) ? _path[..^5] + "b.frm" : null;
+        if (_strolls is null)
+        {
+            _strolls = path is not null && ClassicCountryMap.Hash(_placed.Serial, _placed.Tile, 7) < .55f;
+            if (_strolls == true) try { _ = _art.Frame(path!, 0, 0); } catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException) { _strolls = false; }
+            if (_strolls == false) return; _rest = 1 + 9 * ClassicCountryMap.Hash(_placed.Serial, 3, 8);
+        }
+        var near = eye < 40 && !Presentation.FreeFlight.Active; var at = _stroll?.Tile ?? _placed.Tile;
+        if (_stroll is { Remaining.Length: > 0 } walk)
+        {
+            var next = walk.Remaining[0]; var rotation = Enumerable.Range(0, 6).First(way => Fo1HexMath.TileInDirection(walk.Tile, way) == next);
+            var frames = Math.Max(1, (int)_art.Frame(path!, rotation, 0).Frame.FramesPerDirection); var fps = Math.Max(10, (int)_art.Frame(path!, rotation, 0).Frame.StoredFps);
+            var time = walk.Frame + walk.FrameSeconds * fps + delta * fps; var fraction = walk.Fraction + delta * 1.35;
+            var frame = (int)time % frames; walk = walk with { Frame = frame, FrameSeconds = (time - (int)time) / fps, Fraction = fraction, Rotation = rotation };
+            if (fraction >= 1) walk = walk with { Tile = next, Remaining = walk.Remaining[1..], Fraction = 0 };
+            if (walk.Remaining.Length == 0) _rest = near ? 0 : 3 + 14 * ClassicCountryMap.Hash(_placed.Serial, (int)++_steps, 9);
+            _stroll = walk; return;
+        }
+        if ((_rest -= delta) > 0 && !(near && at != _placed.Tile)) return;
+        var open = _world.Navigation.Walkable; int[] way2 = [];
+        if (near) { if (at == _placed.Tile) return; way2 = ClassicHexGrid.Path(at, _placed.Tile, tile => tile == _placed.Tile || open.Contains(tile)); }
+        else
+        {
+            var goal = _placed.Tile; for (var step = 0; step < 4; step++) { var next = Fo1HexMath.TileInDirection(goal, (int)(ClassicCountryMap.Hash(_placed.Serial, (int)_steps * 5 + step, 10) * 5.99f)); if (next >= 0 && open.Contains(next)) goal = next; }
+            _steps++; _rest = 4; if (goal != at) way2 = ClassicHexGrid.Path(at, goal, tile => tile == _placed.Tile || open.Contains(tile));
+        }
+        if (way2.Length is 0 or > 12) { if (near) _stroll = null; return; }
+        _stroll = new(_world.MapName, "", _placed.Serial, _placed.Pid, _placed.Fid, at, _placed.Elevation, _stroll?.Rotation ?? _placed.Rotation, way2[^1], path!, "", way2, 0, 0, 0, null, true);
+    }
+    internal int Home => _placed.Tile;
+    internal int Looks => _stroll?.Rotation ?? _placed.Rotation;
+    /// <summary>Beyond this a person is less than three dots tall.</summary>
+    private const float Sight = 420;
+    private double _owed;
+    private bool _unseen;
+
     public override void _Process(double delta)
     {
         if (_art is null || _world.Camera is null) return;
+        var eye = GetViewport().GetCamera3D() ?? _world.Camera; var away = eye.GlobalPosition.DistanceTo(GlobalPosition); var distant = false;
+        if (away > 60 && _combat?.PresentedPose(_placed.Serial) is null)
+        {
+            // Across the land a step of a few frames cannot be told from a smooth one. The time in between is not lost.
+            _owed += delta; distant = true;
+            if ((Engine.GetProcessFrames() + (ulong)_placed.Serial) % (ulong)Math.Clamp((int)(away / (_wasWalking ? 25 : 9)), 2, 30) != 0) return;
+            _body?.Wait(_owed - delta); delta = _owed;
+            if (_motion is null)
+            {
+                if (away > Sight != _unseen) { _unseen = away > Sight; Visible = !_unseen; if (_analog is not null) _analog.Visible = !_unseen; }
+                if (_unseen) { if (_drawn is not null) _drawn.Visible = false; _owed = 0; return; }
+            }
+        }
+        _owed = 0;
         if (_motion is not null)
         {
             Visible = _motion.Visible(_placed);
             if (!Visible) { if (_analog is not null) _analog.Visible = false; if (_drawn is not null) _drawn.Visible = false; return; }
         }
         var action = _combat?.PresentedPose(_placed.Serial);
-        var walk = _motion?.Pose(_placed.Serial);
+        if (_motion is null) Stroll(delta, away); else _stroll = null;
+        var walk = _motion?.Pose(_placed.Serial) ?? _stroll;
         var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
         if (!walking && _wasWalking) { _frame = 0; _clock = 0; }
         _wasWalking = walking;
-        var currentTile = _motion?.CurrentTile(_placed) ?? _placed.Tile;
+        var currentTile = _motion?.CurrentTile(_placed) ?? _stroll?.Tile ?? _placed.Tile;
         var center = Fo1HexMath.Center(currentTile);
         if (walking) center = center.Lerp(Fo1HexMath.Center(walk!.Remaining[0]), (float)walk.Fraction);
         var displacement = center - Fo1HexMath.Center(_placed.Tile);
@@ -99,8 +160,8 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerDirection :
             _idle ? (_frame + _clock * _fps) / _frames : (_frames <= 1 ? 0 : (double)_frame / (_frames - 1));
         // A pose costs far more to work out than to draw. Whoever is far off, or behind the eye, takes theirs every few frames.
-        var eye = GetViewport().GetCamera3D() ?? _world.Camera; var far = eye.GlobalPosition.DistanceTo(GlobalPosition) * (eye.IsPositionBehind(GlobalPosition) ? 4 : 1);
-        var due = action is not null || facing != _faced || (Engine.GetProcessFrames() + (ulong)_placed.Serial) % (ulong)Math.Clamp((int)(far / (walking ? 30 : 12)), 1, 12) == 0;
+        var far = away * (eye.IsPositionBehind(GlobalPosition) ? 4 : 1);
+        var due = distant || action is not null || facing != _faced || (Engine.GetProcessFrames() + (ulong)_placed.Serial) % (ulong)Math.Clamp((int)(far / (walking ? 25 : 9)), 1, 30) == 0;
         if (due) { _body?.Publish(walking, phase, facing); _creature?.Face(facing); _faced = facing; } else _body?.Wait(delta);
         if (_creature is not null && due)
             _creature.Visible = _creature.PublishPhase(action?.Animation ?? (walking ? 1 : null), action?.Phase ?? phase);
@@ -120,7 +181,15 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             _drawn.Show(path, frame, _idle && action is null && !walking, facing);
         }
         else if (_drawn is not null) _drawn.Visible = false;
+        if (_body is not null && due)
+        {
+            // From across the street a shadow of somebody is a few dots, and costs as much to draw as they do.
+            var shades = far < (_shades == true ? 45 : 38);
+            if (shades != _shades) { _shades = shades; foreach (var part in _body.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) if (part.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) part.CastShadow = shades ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off; }
+        }
         var camera = _world.Camera;
+        // The old picture keeps up only as well as it has to while the body is what is looked at.
+        if (!due && (eye.CullMask & Layers) == 0) return;
         var projected = camera.UnprojectPosition(GlobalPosition + facing) - camera.UnprojectPosition(GlobalPosition);
         Vector2[] directions = [new(16, -12), new(32, 0), new(16, 12), new(-16, 12), new(-32, 0), new(-16, -12)];
         var rotation = Enumerable.Range(0, 6).MaxBy(index => directions[index].Normalized().Dot(projected.Normalized()));

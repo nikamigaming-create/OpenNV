@@ -21,7 +21,6 @@ public partial class NativeNifInstanceAudit
             var invalidTarget = FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x4c, refractionTarget: 1));
             Reject(invalidTarget);
             Reject(FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x6c)));
-            Reject(FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x5c)));
             GD.Print("OPENNV_DIRECT_REFRACTION_CONTROLLER_PASS sourceClock=true phase=true frequency=true clamp=true instancesIndependent=true invalidOwnersRejected=true distortionPixels=unverified");
         }
         finally { firstClock.Free(); secondClock.Free(); first.Dispose(); second.Dispose(); }

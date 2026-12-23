@@ -21,29 +21,21 @@ internal sealed record FalloutSandboxPackage(FalloutFormKey Form, uint Flags, in
     {
         var source = FalloutScriptPackage.Read(record);
         var activities = FalloutSandboxActivities.Read(record);
-        if (source.LocationType is not (0 or 2 or 3 or 6))
-            throw new NotSupportedException("Sandbox needs its reference, current, editor or linked-reference location owner.");
         var data = FalloutPackageData.Read(record);
-        const uint supported = 0x200 | 0x1000 | 0x2000 | 0x400000 | 0x800000 | 0x08000000 | FalloutScriptPackage.HeadTrackingOffFlag |
+        const uint owned = 2 | 4 | 0x200 | 0x400 | 0x1000 | 0x2000 | 0x400000 | 0x800000 | 0x08000000 | FalloutScriptPackage.HeadTrackingOffFlag |
             FalloutScriptPackage.WeaponsUnequippedFlag;
-        if ((data.Flags & ~supported) != 0)
-            throw new NotSupportedException($"Sandbox package flags 0x{data.Flags & ~supported:x8} have no execution owner.");
-        if ((data.Flags & 0x1000) == 0 && data.BehaviorFlags != 0)
-            throw new NotSupportedException($"Sandbox behavior flags 0x{data.BehaviorFlags:x4} have no execution owner.");
-        if (source.Idles.Count != 0)
-            throw new NotSupportedException("Sandbox package idle collection has no execution owner.");
-        if (record.ReadSubrecords().Any(field => field.Signature is "PLD2" or "PTDT" or "PTD2"))
-            throw new NotSupportedException("Sandbox has additional location or target inputs without an execution owner.");
-        return new(record.FormKey, data.Flags, source.LocationType.Value, source.LocationReference, source.LocationRadius, activities);
+        FalloutPackageParts.Manners(record, data, owned, source.Procedure == 12 ? (ushort)0x3f : ushort.MaxValue, "PLD2", "PTDT", "PTD2");
+        if (source.Idles.Count != 0) FalloutPackageParts.Report(record.FormKey, "own idles while about the place");
+        // A whole cell is taken as everything within reach of the spot in it where one stands.
+        return new(record.FormKey, data.Flags, source.LocationType ?? 3, source.LocationDeclaration?.Form,
+            source.LocationType == 1 ? Math.Max(source.LocationRadius, 8192) : source.LocationRadius, activities);
     }
 
     internal FalloutTravelProgress Location(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey actor)
     {
-        if (LocationType == 6)
+        if (LocationType is 1 or 4 or 6)
         {
-            var linked = world.GetLinkedRef(actor) ??
-                throw new NotSupportedException("Linked-reference Sandbox has no current source link owner.");
-            return new FalloutTravelPackage(Form, Flags, 0, linked, Radius).Start(records, world, actor);
+            return new FalloutTravelPackage(Form, Flags, 0, world.PackagePlace(actor, LocationType, Reference), Radius).Start(records, world, actor);
         }
         if (LocationType != 2) return new FalloutTravelPackage(Form, Flags, LocationType, Reference, Radius).Start(records, world, actor);
         var start = world.ActorPackageStartLocation(actor) ??

@@ -17,11 +17,10 @@ internal readonly record struct FalloutSandboxActivities(ushort Exclusions)
     internal static FalloutSandboxActivities Read(FalloutPluginRecord package)
     {
         var data = FalloutPackageData.Read(package);
+        // Wandering is the sandbox with nothing to do but walk about.
+        if (data.Procedure == 5) return new(0x1f);
         if (data.Procedure != 12) throw new InvalidDataException("Package is not Sandbox.");
-        var mask = data.SpecificFlags ?? 0;
-        if ((mask & ~0x3f) != 0)
-            throw new NotSupportedException("Sandbox has unknown activity exclusion flags.");
-        return new(mask);
+        return new((ushort)(data.SpecificFlags.GetValueOrDefault() & 0x3f));
     }
 
     internal bool Allows(FalloutSandboxActivity activity) => (Exclusions & Bit(activity)) == 0;

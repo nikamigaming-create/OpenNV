@@ -5,7 +5,7 @@ internal static class ContentWorkerProbe
     internal static void Run()
     {
         if (FalloutContentWorkers.Budget(1, 2L << 30) != 1 || FalloutContentWorkers.Budget(4, 16L << 30) != 1 ||
-            FalloutContentWorkers.Budget(8, 16L << 30) != 2 || FalloutContentWorkers.Budget(28, 32L << 30) != 4 ||
+            FalloutContentWorkers.Budget(8, 16L << 30) != 2 || FalloutContentWorkers.Budget(28, 32L << 30) != 7 ||
             FalloutContentWorkers.Budget(64, 4L << 30) != 2)
             throw new InvalidDataException("Content budget ignored CPU availability or memory pressure.");
         var active = 0; var maximum = 0;

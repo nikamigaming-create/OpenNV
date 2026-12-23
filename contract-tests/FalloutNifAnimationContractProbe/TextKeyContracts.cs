@@ -25,7 +25,13 @@ internal static class TextKeyContracts
             "Chronological ordering lost original ordinals or same-time source order.");
         Reject(() => looping.Crossed(2, 1, false).ToArray());
         Reject(() => looping.Crossed(0, double.NaN, true).ToArray());
-        Reject(() => new FalloutNifTextKeyTimeline(source, 2, 4, 1, 1));
+        var returning = new FalloutNifTextKeyTimeline(source, 2, 4, 1, 1);
+        Require(returning.Crossed(0, 5, true).Select(key => key.Text).SequenceEqual(new[] { "start", "Sound: first", "Sound: second", "end",
+            "Sound: second", "Sound: first", "start", "Sound: first", "Sound: second" }),
+            "A sequence that runs back and forth lost its order on the way back or passed a turn twice.");
+        Require(returning.Crossed(0, 5, true).SequenceEqual(returning.Crossed(0, 2, true).Concat(returning.Crossed(2, 3.5, false)).Concat(returning.Crossed(3.5, 5, false))),
+            "Splitting a back-and-forth advance duplicated or dropped source events.");
+        Reject(() => new FalloutNifTextKeyTimeline(source, 2, 4, 3, 1));
         Console.WriteLine("OPENNV_NIF_TEXT_KEY_TIMELINE_PASS loopBoundary=true multiLoop=true ordered=true noDuplicates=true clamp=true seek=true");
     }
 

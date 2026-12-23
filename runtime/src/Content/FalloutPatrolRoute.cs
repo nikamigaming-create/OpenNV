@@ -6,7 +6,12 @@ using OpenNV.Runtime.Gameplay.State;
 namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutPatrolPoint(FalloutFormKey Reference, float[] Position, float WaitSeconds,
-    bool FaceHeading, FalloutIdleCollection? Idles, FalloutPackageEvent? Arrival, FalloutFormKey? ArrivalIdle);
+    bool FaceHeading, FalloutIdleCollection? Idles, FalloutPackageEvent? Arrival, FalloutFormKey? ArrivalIdle)
+{
+    /// <summary>A thing with a body, not a marker: it is walked up to, not onto.</summary>
+    internal bool Solid { get; init; }
+    internal float Reach => Solid ? 1.1f : .25f;
+}
 
 internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceSha256,
     IReadOnlyList<FalloutPatrolPoint> Points, bool Circular, bool Repeatable, int Radius, bool Running, bool WeaponDrawn)
@@ -14,7 +19,7 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
     internal static bool RequiresLinkedStart(FalloutPluginRecord package)
     {
         if (FalloutPackageData.Read(package).Procedure != 13) return false;
-        return BinaryPrimitives.ReadInt32LittleEndian(Required(package.ReadSubrecords().ToArray(), "PLDT", 12).Span) == 6;
+        return FalloutPackageLocation.Read(package)?.Type != 0;
     }
 
     internal static FalloutPatrolRoute Read(FalloutPluginStack records, FalloutPluginRecord package, FalloutFormKey actor)
@@ -24,22 +29,16 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
         var data = FalloutPackageData.Read(package);
         if (data.Procedure != 13) throw new InvalidDataException("Package procedure is not Patrol.");
         var flags = data.Flags;
-        const uint supported = 0x00800000 | 0x00001000 | 0x00002000 | 0x01000000 |
+        const uint owned = 2 | 4 | 0x400 | 0x00800000 | 0x00001000 | 0x00002000 | 0x01000000 |
             FalloutScriptPackage.WeaponsUnequippedFlag;
-        if ((flags & ~supported) != 0 || (flags & 0x1000) == 0 && data.BehaviorFlags != 0 ||
-            data.SpecificFlags is not (null or 0) || fields.Any(field => field.Signature is "PLD2" or "PTDT" or "PTD2"))
-            throw new NotSupportedException("Patrol package flags or alternate targets need their procedure owner.");
-        var location = Required(fields, "PLDT", 12).Span;
-        var repeat = Required(fields, "PKPT", 2).Span[0];
+        FalloutPackageParts.Manners(package, data, owned, 0, "PLD2", "PTDT", "PTD2");
+        var location = FalloutPackageLocation.Read(package);
+        var repeat = fields.FirstOrDefault(field => field.Signature == "PKPT" && field.Data.Length is 1 or 2) is { Signature: not null } shown ? shown.Data.Span[0] : (byte)0;
         if (repeat > 1) throw new InvalidDataException("Patrol repeat flag is invalid.");
-        var radius = BinaryPrimitives.ReadInt32LittleEndian(location[8..]);
-        if (radius < 0) throw new InvalidDataException("Patrol radius is negative.");
-        var first = BinaryPrimitives.ReadInt32LittleEndian(location) switch
-        {
-            0 => package.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(location[4..])),
-            6 => Linked(records.GetEffective(actor)) ?? throw new NotSupportedException("Patrol actor has no linked start reference."),
-            _ => throw new NotSupportedException("Patrol starting location is not a reference or linked reference.")
-        };
+        var radius = location?.Radius ?? 0;
+        // A patrol walks from link to link. Unless it names its first point, that chain starts at what its actor is linked to.
+        var first = location is { Type: 0, Form: { } named } ? named : Linked(records.GetEffective(actor)) ??
+            throw new NotSupportedException("Patrol actor has no linked start reference.");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(package.ReadData()); hash.AppendData(Encoding.UTF8.GetBytes(first.ToString()));
         var points = new List<FalloutPatrolPoint>(); var visited = new HashSet<FalloutFormKey>();
@@ -47,7 +46,7 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
         while (next is { } key && visited.Add(key))
         {
             var point = records.GetEffective(key);
-            if (point.Signature != "REFR" || point.IsDeleted) throw new InvalidDataException("Patrol point is not a live placed reference.");
+            if (point.Signature is not ("REFR" or "ACHR" or "ACRE") || point.IsDeleted) throw new InvalidDataException("Patrol point is not a live placed reference.");
             var rows = point.ReadSubrecords().ToArray();
             var position = Required(rows, "DATA", 24);
             var xyz = Enumerable.Range(0, 3).Select(index => BinaryPrimitives.ReadSingleLittleEndian(position.Span[(index * 4)..])).ToArray();
@@ -55,8 +54,8 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
             var wait = rows.Any(row => row.Signature == "XPRD") ? BinaryPrimitives.ReadSingleLittleEndian(Required(rows, "XPRD", 4).Span) : 0;
             if (!float.IsFinite(wait) || wait < 0) throw new InvalidDataException("Patrol wait duration is invalid.");
             var baseRecord = records.GetEffective(FalloutDialogueTopic.RequiredForm(point, "NAME"));
-            if (baseRecord.Signature != "IDLM" && !FalloutNewVegasBuiltinForms.IsInternalStatic(baseRecord.Signature, records.RuntimeFormId(baseRecord.FormKey)))
-                throw new NotSupportedException("Patrol point requires its furniture or object interaction owner.");
+            var solid = baseRecord.Signature != "IDLM" && !FalloutNewVegasBuiltinForms.IsInternalStatic(baseRecord.Signature, records.RuntimeFormId(baseRecord.FormKey));
+            if (solid) FalloutPackageParts.Report(package.FormKey, $"using the {baseRecord.Signature} at a patrol point");
             var marker = Array.FindIndex(rows, row => row.Signature == "XPPA");
             FalloutPackageEvent? arrival = null; FalloutFormKey? idle = null;
             if (marker >= 0)
@@ -69,10 +68,12 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
             }
             hash.AppendData(Encoding.UTF8.GetBytes(key.ToString())); hash.AppendData(point.ReadData()); hash.AppendData(baseRecord.ReadData());
             points.Add(new(key, xyz, wait, baseRecord.Signature == "IDLM" || records.RuntimeFormId(baseRecord.FormKey) is 0x32 or 0x34,
-                baseRecord.Signature == "IDLM" && (flags & 0x01000000) == 0 ? FalloutIdleCollection.Read(baseRecord) : null, arrival, idle));
+                baseRecord.Signature == "IDLM" && (flags & 0x01000000) == 0 ? FalloutIdleCollection.Read(baseRecord) : null, arrival, idle)
+            { Solid = solid });
             next = Linked(point);
         }
-        if (next is not null && next != first) throw new NotSupportedException("Patrol chain enters a cycle after its starting point.");
+        // A lead-in to a loop: the whole chain is walked and, where the package repeats, walked again.
+        if (next is not null && next != first) FalloutPackageParts.Report(package.FormKey, "looping back to a later point");
         return new(package.FormKey, Convert.ToHexString(hash.GetHashAndReset()), points, next == first,
             repeat == 1, radius, (flags & 0x2000) != 0, (flags & 0x800000) != 0);
     }

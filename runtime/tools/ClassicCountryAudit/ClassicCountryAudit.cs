@@ -2,6 +2,7 @@ using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Campaigns.Fallout2.Native;
 using OpenNV.Runtime.Content;
 
@@ -133,13 +134,14 @@ public sealed partial class ClassicCountryAudit : Node
             if (args[5] == "fly")
             {
                 var stood = browser.PlayerController!.PlayerPlace; var stoodAt = country.MapPoint(stood); if (!browser.Flight.TakeOff()) throw new InvalidOperationException("The camera did not take off.");
+                GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}");
                 // Points over the road, high enough to clear the hills on it, then once round the town.
                 Vector3 Over(Vector2 at, float high) => country.Scene(at) + Vector3.Up * high; var line = Way(country.MapPoint(stood)); var road = new List<Vector2> { country.MapPoint(stood) };
                 foreach (var spot in line) if (spot.DistanceTo(road[^1]) * ClassicCountryMap.Metres > 8) road.Add(spot);
                 float along = 0, total = road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres, high = 6, round = 0; var seconds = 0.0; var shot = 0.0; Vector3? toward = null; Vector3 middle = Vector3.Zero;
                 Vector2 On(float metres) { for (var leg = 0; leg + 1 < road.Count; leg++) { var span = road[leg].DistanceTo(road[leg + 1]) * ClassicCountryMap.Metres; if (metres <= span) return road[leg].Lerp(road[leg + 1], metres / span); metres -= span; } return road[^1]; }
                 Vector2 Smooth(float metres) => Enumerable.Range(-6, 13).Select(step => On(Math.Clamp(metres + step * 7, 0, total))).Aggregate(Vector2.Zero, (sum, at) => sum + at) / 13; const float ring = 125; var near = total - ring;
-                while (round < Mathf.Tau)
+                while (round < (OS.HasEnvironment("OPENNV_STREET") ? .55f : 1) * Mathf.Tau)
                 {
                     await Frames(1); var delta = (float)Math.Min(.1, GetProcessDeltaTime()); seconds += delta; Vector3 at, look;
                     if (along < near)
@@ -154,9 +156,141 @@ public sealed partial class ClassicCountryAudit : Node
                     toward = toward is { } old ? old.Lerp(look, 1 - MathF.Exp(-delta * 2.2f)) : look; browser.Flight.Place(at, toward.Value);
                     if (seconds >= shot) { shot += 7; await Shot("fly"); GD.Print($"OPENNV_CLASSIC_COUNTRY_FLIGHT {seconds:f0}s fps={Engine.GetFramesPerSecond():f0} along={along:f0}/{total:f0} round={round:f1}"); }
                 }
-                browser.Flight.Land(); await Frames(20); await Shot("landed"); var off = country.MapPoint(browser.PlayerController!.PlayerPlace).DistanceTo(stoodAt) * ClassicCountryMap.Metres;
+                if (OS.HasEnvironment("OPENNV_STREET")) { await Street(); await Roofs(); await Wild(); }
+                GD.Print($"OPENNV_FILM_TO {Engine.GetProcessFrames()}"); browser.Flight.Land(); await Frames(20); await Shot("landed"); var off = country.MapPoint(browser.PlayerController!.PlayerPlace).DistanceTo(stoodAt) * ClassicCountryMap.Metres;
                 if (off > .5f || browser.PlayerController.Afield != true) throw new InvalidOperationException($"The player was {off:f1} m from where the camera left them.");
                 GD.Print("OPENNV_CLASSIC_COUNTRY_PASS"); browser.QueueFree(); await Frames(2); Directory.Delete(temporary, true); GetTree().Quit(0); return;
+            }
+            // Every kind of place from above and from inside. A picture taken again from a hair's breadth away must be the same picture:
+            // where whole patches of it change, two surfaces lie in one another and flicker.
+            async Task Roofs()
+            {
+                var here = country.Scene(goal.At); var town = FindChildren("*", "", true, false).OfType<ClassicWorldPreview>().Where(row => row.IsVisibleInTree()).MinBy(row => new Vector2(row.ToGlobal(ClassicCountry.Middle).X - here.X, row.ToGlobal(ClassicCountry.Middle).Z - here.Z).Length())!;
+                var shells = town.FindChildren("RoofShell", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Select(shell => shell.GlobalTransform * shell.GetAabb()).OrderByDescending(box => box.Size.X * box.Size.Z).ToArray(); var levels = town.FindChildren("RoofShell", "MeshInstance3D", true, false).Where(shell => shell.HasMeta("roof_level")).Select(shell => shell.GetMeta("roof_level").AsSingle().ToString("f2") + "/" + shell.GetMeta("roof_walls"));
+                var people = town.FindChildren("*", "", true, false).Where(node => node.HasMeta("donor_face")).Select(node => (Who: $"{node.GetParent().GetMeta("source_serial", -1)}/{node.GetMeta("source_art")}", Face: node.GetMeta("donor_face").AsString(), Clothes: node.GetMeta("donor_outfit").AsString())).ToArray();
+                GD.Print($"OPENNV_CLASSIC_PEOPLE town={town.GetMeta("source_map")} people={people.Length} faces={people.Select(row => row.Face).Distinct().Count()} clothes={people.Select(row => row.Clothes).Distinct().Count()}"); foreach (var twins in people.GroupBy(row => row.Face).Where(group => group.Count() > 1)) GD.Print($"OPENNV_CLASSIC_TWINS {twins.Key} {string.Join(" ", twins.Select(row => row.Who))}"); if (people.Length > 0 && people.Select(row => row.Face).Distinct().Count() < people.Length * .85f) throw new InvalidOperationException("People of one town look like one another.");
+                GD.Print($"OPENNV_CLASSIC_ROOFS town={town.GetMeta("source_map")} roofs={shells.Length} hidden={town.FindChildren("RoofShell", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Count(shell => !shell.IsVisibleInTree() || (shell.Layers & ClassicWorldPreview.ModelLayer) == 0)} levels={string.Join(",", levels)}");
+                var worst = 0f; var count = Math.Min(shells.Length, 7);
+                for (var index = 0; index < count; index++)
+                {
+                    var box = shells[index]; var middle = box.GetCenter(); var reach = Math.Max(9, Math.Max(box.Size.X, box.Size.Z) * .8f); var turn = index * 1.1f;
+                    worst = Math.Max(worst, await Flicker("roof", middle + new Vector3(MathF.Sin(turn) * reach, reach * .55f, MathF.Cos(turn) * reach), middle));
+                    if (index < 4) { var floor = new Vector3(middle.X, town.GlobalPosition.Y + 1.65f, middle.Z); worst = Math.Max(worst, await Flicker("inside", floor, floor + new Vector3(MathF.Sin(turn), .18f, MathF.Cos(turn)) * 5)); }
+                }
+                var high = here + Vector3.Up * 60; worst = Math.Max(worst, await Flicker("above", high + new Vector3(70, 0, 40), here)); worst = Math.Max(worst, await Flicker("above", high + new Vector3(-50, 40, -60), here)); GD.Print($"OPENNV_CLASSIC_FLICKER worst={worst:p2}");
+            }
+            async Task<float> Flicker(string name, Vector3 at, Vector3 toward)
+            {
+                browser.Flight.Place(at, toward); await Frames(14); await Shot(name); var speed = Engine.TimeScale; Engine.TimeScale = 0; browser.Flight.Place(at, toward); await Frames(4); using var one = await Take(); var off = (toward - at).Cross(Vector3.Up).Normalized() * Math.Max(.003f, at.DistanceTo(toward) * .0004f); browser.Flight.Place(at + off, toward + off); await Frames(4); using var two = await Take(); Engine.TimeScale = speed;
+                int width = one.GetWidth(), height = one.GetHeight(); var changed = new bool[width, height]; var bad = 0; byte[] first = one.GetData(), second = two.GetData();
+                for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) { var index = (y * width + x) * 3; changed[x, y] = Math.Abs(first[index] - second[index]) + Math.Abs(first[index + 1] - second[index + 1]) + Math.Abs(first[index + 2] - second[index + 2]) > 42; }
+                using var mask = Image.CreateEmpty(width, height, false, Image.Format.L8);
+                for (var y = 2; y < height - 2; y++) for (var x = 2; x < width - 2; x++) { if (!changed[x, y]) continue; var near = 0; for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) if (changed[x + i, y + j]) near++; if (near >= 9) { bad++; mask.SetPixel(x, y, Colors.White); } }
+                var share = bad / (float)(width * height); GD.Print($"OPENNV_CLASSIC_FLICKER view={shots:00}-{name} share={share:p2} at={at}"); if (share > .0008f) mask.SavePng(Path.Combine(args[3], $"{shots:00}-{name}-flicker.png")); return share;
+                async Task<Image> Take() { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); var picture = GetViewport().GetTexture().GetImage(); picture.Convert(Image.Format.Rgb8); return picture; }
+            }
+            // The land between: down in the deepest cuts near the town, before its signs, and where its roads come in.
+            async Task Wild()
+            {
+                var signs = FindChildren("*", "", true, false).OfType<ClassicCountrySigns>().FirstOrDefault(); var near = ClassicCountryMap.Ground(goal.At);
+                foreach (var board in (signs?.GetChildren().OfType<Node3D>() ?? []).OrderBy(row => new Vector2(row.Position.X, row.Position.Z).DistanceTo(near)).Take(3))
+                { var front = board.GlobalBasis.Z.Normalized(); await Stand("sign", board.GlobalPosition + front * 6.5f + Vector3.Up * 1.9f, board.GlobalPosition + Vector3.Up * 1.7f); }
+                foreach (var road in map.Roads.Where(row => row[0].DistanceTo(goal.At) < 6 || row[^1].DistanceTo(goal.At) < 6).Take(2))
+                {
+                    var way = road[0].DistanceTo(goal.At) < 6 ? road : [.. road.Reverse()]; var at = Array.FindIndex(way, spot => ClassicCountryMap.Outside(goal, spot) >= 9); if (at < 3) continue;
+                    await Stand("road", country.Scene(way[at]) + Vector3.Up * 2.1f, country.Scene(way[at - 3]) + Vector3.Up * .6f);
+                }
+                var cuts = new List<(Vector2 At, Vector2 Side, float Depth)>();
+                for (var y = -130; y <= 130; y += 2)
+                    for (var x = -130; x <= 130; x += 2)
+                    {
+                        var at = goal.At + new Vector2(x, y); if (at.X < 8 || at.Y < 8 || at.X > map.Width - 9 || at.Y > map.Height - 9 || !map.Dry(at) || map.Places.Any(place => ClassicCountryMap.Outside(place, at) < 12) || map.Slope(at) > 3) continue;
+                        var low = map.HeightAt(at); var sides = Enumerable.Range(0, 8).Select(turn => Vector2.FromAngle(turn * MathF.PI / 4)).Select(side => (Side: side, Up: map.HeightAt(at + side * 4.5f) - low)).ToArray(); var most = sides.MaxBy(side => side.Up);
+                        var across = map.HeightAt(at - most.Side * 6) - low; cuts.Add((at, most.Side, most.Up + Math.Clamp(across, 0, 6)));
+                    }
+                var seen = new List<Vector2>();
+                foreach (var cut in cuts.OrderByDescending(row => row.Depth))
+                {
+                    if (seen.Any(at => at.DistanceTo(cut.At) < 24)) continue; seen.Add(cut.At); GD.Print($"OPENNV_CLASSIC_RAVINE at={cut.At} deep={cut.Depth:f1} m");
+                    var along = cut.Side.Orthogonal(); var foot = country.Scene(cut.At); await Stand("ravine", foot + Vector3.Up * 2, country.Scene(cut.At + cut.Side * 3 + along * 4.5f)); if (seen.Count == 4) break;
+                }
+                async Task Stand(string name, Vector3 at, Vector3 toward)
+                {
+                    browser.Flight.Place(at, toward); await Frames(30); var waited = 0; while (!country.Land.Settled && waited++ < 400) await Frames(1); await Frames(20); await Shot(name);
+                }
+            }
+            // Down into the streets, at the height of somebody's eyes and only where somebody could walk, from one crowd to the next.
+            async Task Street()
+            {
+                var here = country.Scene(goal.At); var town = FindChildren("*", "", true, false).OfType<ClassicWorldPreview>().Where(row => row.IsVisibleInTree()).MinBy(row => new Vector2(row.ToGlobal(ClassicCountry.Middle).X - here.X, row.ToGlobal(ClassicCountry.Middle).Z - here.Z).Length())!;
+                var folk = town.FindChildren("*", "", true, false).OfType<ClassicSourceActorSprite>().Select(row => (Actor: row, Tile: row.GetMeta("source_tile").AsInt32())).Where(row => row.Tile >= 0).ToArray(); var open = town.Navigation.Walkable;
+                GD.Print($"OPENNV_CLASSIC_STREET town={town.GetMeta("source_map")} people={folk.Length} shown={folk.Count(row => row.Actor.IsVisibleInTree())} active={town.ProcessMode}"); if (folk.Length == 0) return;
+                var stops = new List<int>();
+                // Where most of them can walk to one another is the street.
+                var heart = folk.OrderByDescending(one => folk.Count(other => ClassicHexGrid.Distance(one.Tile, other.Tile) < 14)).Take(12).Select(one => ClassicHexGrid.Neighbors(one.Tile).FirstOrDefault(open.Contains, -1)).Where(tile => tile >= 0)
+                    .MaxBy(tile => folk.Count(row => ClassicHexGrid.Neighbors(row.Tile).Any(next => next == tile || open.Contains(next) && ClassicHexGrid.Path(tile, next, open).Length != 0)));
+                foreach (var row in folk.OrderByDescending(one => folk.Count(other => ClassicHexGrid.Distance(one.Tile, other.Tile) < 14)))
+                {
+                    if (stops.Count == 7) break; if (stops.Any(stop => ClassicHexGrid.Distance(stop, row.Tile) < 15)) continue;
+                    // Some steps off, where the person can be seen from.
+                    var from = Enumerable.Range(0, 6).Select(way => { var at = row.Tile; var steps = 0; while (steps < 4 && Fo1HexMath.TileInDirection(at, way) is >= 0 and var next && open.Contains(next)) { at = next; steps++; } return (at, steps: steps < 3 ? steps : steps + (way == row.Actor.Looks ? 4 : (way + 6 - row.Actor.Looks) % 6 is 1 or 5 ? 2 : 0)); }).MaxBy(way => way.steps);
+                    if (from.steps < 3 || from.at != heart && ClassicHexGrid.Path(heart, from.at, open).Length == 0) continue; stops.Add(from.at);
+                }
+                if (stops.Count == 0) throw new InvalidOperationException("Nobody in the town can be walked up to.");
+                Vector3 Eye(Vector3 local) => town.ToGlobal(town.Relief.Foot(local with { Y = 0 })) + Vector3.Up * 1.75f; var eye = GetViewport().GetCamera3D().GlobalPosition; var view = eye - GetViewport().GetCamera3D().GlobalBasis.Z * 30;
+                async Task Go(Func<float, Vector3> way, float metres, float pace, Func<float, Vector3> toward)
+                { for (var gone = 0f; gone < metres;) { await Frames(1); var delta = (float)Math.Min(.1, GetProcessDeltaTime()); gone += delta * pace; eye = way(Math.Min(1, gone / metres)); view = view.Lerp(toward(Math.Min(1, gone / metres)), 1 - MathF.Exp(-delta * 2.4f)); browser.Flight.Place(eye, view); } }
+                (ClassicSourceActorSprite Actor, int Tile) Near(int tile) => folk.Where(row => row.Actor.IsVisibleInTree()).DefaultIfEmpty(folk[0]).MinBy(row => ClassicHexGrid.Distance(row.Tile, tile)); Vector3 Face(int tile) => Near(tile).Actor.GlobalPosition + Vector3.Up * 1.35f;
+                var began = eye; var down = Eye(Fo1HexMath.Center(stops[0])); await Go(share => began.Lerp(down, Mathf.SmoothStep(0, 1, share)), began.DistanceTo(down), 16, _ => Face(stops[0]));
+                for (var stop = 0; stop < stops.Count; stop++)
+                {
+                    if (stop != 0)
+                    {
+                        var tiles = ClassicHexGrid.Path(stops[stop - 1], stops[stop], open).Prepend(stops[stop - 1]).Select(Fo1HexMath.Center).ToArray(); Vector3 On(float at) { at = Math.Clamp(at, 0, tiles.Length - 1); var index = Math.Min(tiles.Length - 2, (int)at); return tiles.Length == 1 ? tiles[0] : tiles[index].Lerp(tiles[index + 1], at - index); }
+                        Vector3 Soft(float at) => Enumerable.Range(-3, 7).Select(step => On(at + step * .7f)).Aggregate(Vector3.Zero, (sum, one) => sum + one) / 7; var end = stops[stop];
+                        await Go(share => Eye(Soft(share * (tiles.Length - 1))), tiles.Length, 5.5f, share => share > .75f ? Face(end) : Eye(Soft(share * (tiles.Length - 1) + 7)) + Vector3.Down * .25f); if (stop % 2 == 0) await Shot("street");
+                    }
+                    var stands = eye; await Go(_ => stands, 4.5f, 1.5f, _ => Face(stops[stop])); await Shot("face"); GD.Print($"OPENNV_CLASSIC_STREET_FACE tile={stops[stop]} art={Near(stops[stop]).Actor.GetMeta("source_art")} fps={Engine.GetFramesPerSecond():f0}");
+                    if (stop == 0 && System.Environment.GetEnvironmentVariable("OPENNV_STREET_COST") == "1") await Cost();
+                }
+            }
+            // What one picture costs here, and how much of it each kind of thing is.
+            async Task Cost()
+            {
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                var root = GetTree().Root; var sheet = root.GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(sheet, true);
+                async Task Take(string name)
+                {
+                    await Frames(5); double all = 0, cpu = 0, gpu = 0, own = 0; const int count = 14;
+                    for (var at = 0; at < count; at++)
+                    {
+                        var began = System.Diagnostics.Stopwatch.GetTimestamp(); await Frames(1); all += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+                        cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(sheet) + RenderingServer.GetFrameSetupTimeCpu(); gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(sheet); own += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000;
+                    }
+                    GD.Print($"OPENNV_CLASSIC_STREET_COST {name} frame={all / count:f1}ms cpu={cpu / count:f1} gpu={gpu / count:f1} process={own / count:f1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} triangles={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:f0}k objects={Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):f0} memory={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:f0}MB nodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):f0}");
+                }
+                IEnumerable<Node> Every(Node from) { yield return from; foreach (var child in from.GetChildren()) foreach (var one in Every(child)) yield return one; }
+                var nodes = Every(root).ToArray(); await Take("everything"); GD.Print("OPENNV_CLASSIC_STREET_GROWTH " + country.Growth.Counts);
+                string Kind(GeometryInstance3D part) { for (Node? up = part; up is not null; up = up.GetParent()) { var name = up.Name.ToString(); if (up is ClassicWorldPreview) return part.Name; if (up is ClassicSourceActorSprite) return "person"; if (up is ClassicCountryGrowth or ClassicCountrySites or ClassicCountryLand or ClassicCountrySigns) return up.GetType().Name; if (up.HasMeta("source_serial") || name.StartsWith("SourceWall_")) return (name.StartsWith("SourceWall_") ? "wall " : "thing ") + up.GetMeta("source_art", "").AsString(); } return "?" + part.Name; }
+                foreach (var group in nodes.OfType<GeometryInstance3D>().Where(part => part.IsVisibleInTree() && (part.Layers & root.GetCamera3D().CullMask) != 0).GroupBy(part => new string([.. Kind(part).TakeWhile(letter => !char.IsDigit(letter))])).OrderByDescending(group => group.Count()).Take(24))
+                    GD.Print($"OPENNV_CLASSIC_STREET_PIECES {group.Key} pieces={group.Count()} surfaces={group.Sum(part => part is MeshInstance3D { Mesh: { } mesh } ? mesh.GetSurfaceCount() : 1)} shadows={group.Count(part => part.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)}");
+                async Task Without(string name, Func<Node, bool> which)
+                {
+                    var hidden = nodes.OfType<Node3D>().Where(node => node.Visible && which(node)).ToArray(); foreach (var node in hidden) node.Visible = false; await Take($"without-{name}({hidden.Length})"); foreach (var node in hidden) node.Visible = true;
+                }
+                await Without("growth", node => node is ClassicCountryGrowth); await Without("land", node => node is ClassicCountryLand); await Without("sites", node => node is ClassicCountrySites); await Without("towns", node => node is ClassicWorldPreview);
+                await Without("people", node => node is ClassicSourceActorSprite); await Without("lamps", node => node is OmniLight3D or SpotLight3D); await Without("probes", node => node is ReflectionProbe or VoxelGI or FogVolume or Decal);
+                var suns = nodes.OfType<Light3D>().Where(light => light.ShadowEnabled).ToArray(); foreach (var light in suns) light.ShadowEnabled = false; await Take($"without-shadows({suns.Length})"); foreach (var light in suns) light.ShadowEnabled = true;
+                var airs = nodes.OfType<WorldEnvironment>().Select(node => node.Environment).Append(root.GetCamera3D()?.Environment).Where(air => air is not null).Distinct().ToArray();
+                var were = airs.Select(air => (air!.SsaoEnabled, air.SsrEnabled, air.GlowEnabled, air.VolumetricFogEnabled, air.SdfgiEnabled, air.SsilEnabled)).ToArray(); GD.Print($"OPENNV_CLASSIC_STREET_AIR {string.Join(" ", were)}");
+                foreach (var air in airs) { air!.SsaoEnabled = air.SsrEnabled = air.GlowEnabled = air.VolumetricFogEnabled = air.SdfgiEnabled = air.SsilEnabled = false; }
+                await Take("without-effects");
+                for (var at = 0; at < airs.Length; at++) (airs[at]!.SsaoEnabled, airs[at]!.SsrEnabled, airs[at]!.GlowEnabled, airs[at]!.VolumetricFogEnabled, airs[at]!.SdfgiEnabled, airs[at]!.SsilEnabled) = were[at];
+                foreach (var kind in nodes.OfType<Node3D>().Where(node => node.IsProcessing()).GroupBy(node => node.GetType().Name).Where(kind => kind.Key.StartsWith("Classic")).OrderByDescending(kind => kind.Count()).ToArray())
+                {
+                    foreach (var node in kind) node.SetProcess(false); await Take($"thinking-without-{kind.Key}({kind.Count()})"); foreach (var node in kind) node.SetProcess(true);
+                }
+                foreach (var node in nodes.OfType<Node3D>()) node.SetProcess(false); await Take("without-thinking"); foreach (var node in nodes.OfType<Node3D>()) node.SetProcess(true);
             }
             var first = Player().MapPath; Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = true }); Engine.TimeScale = 4;
             GD.Print($"OPENNV_CLASSIC_COUNTRY_WAY to={goal.Name} road={length:f0}m");

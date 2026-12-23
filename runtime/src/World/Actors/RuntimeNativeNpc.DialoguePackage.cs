@@ -215,7 +215,8 @@ internal partial class RuntimeNativeNpc
     {
         if (trigger.Type == 2) return target.DistanceTo(_dialogueWaitPosition) <= trigger.Radius * Skeleton.UnitsToMetres;
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue trigger has no shared placement owner.");
-        var placement = trigger.Type == 3 ? world.EditorPlacement(Appearance.Reference!.Value) : world.Placement(trigger.Reference!.Value);
+        var placement = trigger.Type == 3 ? world.EditorPlacement(Appearance.Reference!.Value) :
+            world.Placement(world.PackagePlace(Appearance.Reference!.Value, trigger.Type, trigger.Reference)!.Value);
         if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
         var point = GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) * Skeleton.UnitsToMetres);
         return target.DistanceTo(point) <= trigger.Radius * Skeleton.UnitsToMetres;

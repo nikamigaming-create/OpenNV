@@ -41,7 +41,7 @@ public partial class NativeNifInstanceAudit
             }
             Advance(.1f);
             var state = JsonSerializer.SerializeToElement(runtime.Observation);
-            var declaration = state.GetProperty("deferredMeshSources").EnumerateArray().Single();
+            var declaration = state.GetProperty("particleSources").EnumerateArray().Single();
             if (runtime.BirthCount != 0 || runtime.ActiveCount != 0 ||
                 state.GetProperty("emissionError").ValueKind != JsonValueKind.Null ||
                 declaration.GetProperty("block").GetInt32() != 0 ||
@@ -53,17 +53,10 @@ public partial class NativeNifInstanceAudit
             runtime.EmissionEnabled = false; Advance(.1f);
             if (runtime.BirthCount != 0) throw new InvalidDataException("Disabled particle emission sampled an unbound source.");
             runtime.EmissionEnabled = true;
-            try { Advance(1f / 60); }
-            catch (NotSupportedException error) when (error.Message.Contains("retained position-slot semantics", StringComparison.Ordinal))
-            {
-                state = JsonSerializer.SerializeToElement(runtime.Observation);
-                if (runtime.BirthCount != 0 || runtime.ActiveCount != 0 || state.GetProperty("emissionError").GetString() != error.Message)
-                    throw new InvalidDataException("Unbound particle emission fabricated a result or lost its reached refusal.");
-                Reject(() => runtime.Advance(0));
-                Reject(runtime.ResetCompleted);
-                return;
-            }
-            throw new InvalidDataException("An actual nontriangle mesh birth did not refuse its unbound sampler.");
+            Advance(1f / 60);
+            state = JsonSerializer.SerializeToElement(runtime.Observation);
+            if (runtime.BirthCount != 0 || runtime.ActiveCount != 0 || state.GetProperty("emissionError").ValueKind != JsonValueKind.Null)
+                throw new InvalidDataException("Particles born from particles appeared while their source had none alive.");
         }
         finally
         {

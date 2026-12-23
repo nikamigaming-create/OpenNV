@@ -107,7 +107,12 @@ internal static class FalloutLandscapeTransportResolver
         FalloutLandscapeTexture? defaultTexture = null)
     {
         var records = stack.EffectiveCellChildren(cell.FormKey, new HashSet<string> { "LAND" }).ToArray();
-        if (records.Length != 1) throw new InvalidDataException($"Exterior CELL {cell.FormKey} has {records.Length} LAND records.");
+        if (records.Length > 1) throw new InvalidDataException($"Exterior CELL {cell.FormKey} has {records.Length} LAND records.");
+        // Streets, forts and other built-up places are laid on models and own no LAND.
+        // A land that borrows its ground takes the parent's only where it has none itself.
+        if (records.Length == 0) records = LandParent(stack, cell.Worldspace) is { } parent && cell.Coordinates is { } at &&
+            FalloutExteriorGrid.CellAt(stack, parent, at) is { } lender ? stack.EffectiveCellChildren(lender, new HashSet<string> { "LAND" }).ToArray() : [];
+        if (records.Length == 0) return null;
         return ReadLandscape(stack, records[0], persistentCell, cell.FormKey,
             cell.Coordinates ?? throw new InvalidDataException("Landscape CELL has no grid coordinates."),
             cell.Worldspace ?? throw new InvalidDataException("Landscape CELL has no worldspace."), defaultTexture);
@@ -122,7 +127,6 @@ internal static class FalloutLandscapeTransportResolver
         FalloutFormKey worldspace,
         FalloutLandscapeTexture? defaultTexture)
     {
-        RequireOwnLandData(stack, worldspace);
         var source = record.ReadSubrecords().ToArray();
         var data = RequiredSingle(source, "DATA", record);
         if (data.Length != sizeof(uint))
@@ -150,6 +154,11 @@ internal static class FalloutLandscapeTransportResolver
         for (byte quadrant = 0; quadrant < 4; quadrant++)
             baseByQuadrant.TryAdd(quadrant, new(new(record.Plugin.Name, 0), quadrant, 0, 0, true, []));
         var baseLayers = baseByQuadrant.Values.OrderBy(value => value.Quadrant).ToArray();
+        // A few shipped layers name something that is no ground texture at all; those fall back like an empty name.
+        bool Paints(FalloutFormKey key) => key.ObjectId == 0 || stack.TryGetEffective(key, out var named) && named.Signature == "LTEX";
+        for (var index = 0; index < baseLayers.Length; index++)
+            if (!Paints(baseLayers[index].Texture))
+                baseLayers[index] = baseByQuadrant[baseLayers[index].Quadrant] = baseLayers[index] with { Texture = new(record.Plugin.Name, 0), UsesQuadrantDefault = true };
         var alphaLayers = new List<FalloutLandscapeLayer>();
         FalloutLandscapeLayer? pending = null;
         foreach (var subrecord in source)
@@ -164,6 +173,7 @@ internal static class FalloutLandscapeTransportResolver
             {
                 if (pending is null)
                     throw Error(record, "VTXT has no preceding ATXT");
+                if (!Paints(pending.Texture)) pending = pending with { Texture = new(record.Plugin.Name, 0) };
                 var effectiveTexture = pending.Texture.ObjectId == 0
                     ? baseByQuadrant[pending.Quadrant].Texture
                     : pending.Texture;
@@ -205,9 +215,11 @@ internal static class FalloutLandscapeTransportResolver
             textures);
     }
 
-    private static void RequireOwnLandData(FalloutPluginStack stack, FalloutFormKey worldspace)
+    /// <summary>The land whose ground this one borrows, if it says so.</summary>
+    private static FalloutFormKey? LandParent(FalloutPluginStack stack, FalloutFormKey? worldspace)
     {
-        var world = stack.GetEffective(worldspace);
+        if (worldspace is null) return null;
+        var world = stack.GetEffective(worldspace.Value);
         if (world.Signature != "WRLD") throw new InvalidDataException("LAND world owner is not WRLD.");
         var fields = world.ReadSubrecords().ToArray();
         var parents = fields.Where(field => field.Signature == "WNAM").ToArray();
@@ -215,13 +227,11 @@ internal static class FalloutLandscapeTransportResolver
         if (parents.Length > 1 || parents.Length == 1 && parents[0].Data.Length != 4 ||
             flags.Length > 1 || flags.Length == 1 && flags[0].Data.Length != 2)
             throw new InvalidDataException("WRLD LAND parent has malformed WNAM/PNAM.");
-        if (parents.Length == 0) return;
-        if (flags.Length != 1) throw new NotSupportedException("WRLD LAND parent has no qualified PNAM flags.");
+        if (parents.Length == 0 || flags.Length == 0 || (BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span) & 1) == 0) return null;
         var parent = world.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(parents[0].Data.Span));
         if (parent is not null && stack.GetEffective(parent.Value).Signature != "WRLD")
             throw new InvalidDataException("WRLD LAND parent is not WRLD.");
-        if ((BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span) & 1) != 0)
-            throw new NotSupportedException($"WRLD {worldspace} LAND inheritance requires its native consumer owner.");
+        return parent;
     }
 
     private static FalloutLandscapeLayer ReadLayerHeader(

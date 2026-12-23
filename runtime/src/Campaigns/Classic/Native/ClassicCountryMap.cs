@@ -107,6 +107,14 @@ internal sealed class ClassicCountryMap
         return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
     }
 
+    /// <summary>The ground as it is drawn far off, where only every so many cells are.</summary>
+    internal float HeightAt(Vector2 at, int step)
+    {
+        int x = Mathf.FloorToInt(at.X / step) * step, y = Mathf.FloorToInt(at.Y / step) * step; float u = (at.X - x) / step, v = (at.Y - y) / step;
+        float a = Cell(x, y), b = Cell(x + step, y), c = Cell(x, y + step), d = Cell(x + step, y + step);
+        return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+    }
+
     /// <summary>Beyond its edges the land climbs into a rim nobody crosses; out at sea it stays under water.</summary>
     internal float Cell(int x, int y)
     {
@@ -279,7 +287,7 @@ internal sealed class ClassicCountryMap
             // Long swells everywhere, broken ridges where the map shows mountains.
             var ridge = 1 - Math.Abs(2 * Fractal(x * .018f, y * .018f, 5, 21) - 1); ridge *= ridge;
             var height = Math.Clamp((near[index] - far[index]) * 3.2f, -.3f, 1) * (16 + 44 * wild) + (Fractal(x * .012f, y * .012f, 4, 3) - .5f) * 16
-                + ridge * 62 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 5 * wild) + 7;
+                - Gully(x, y) * (3 + 17 * Mathf.SmoothStep(.2f, .8f, wild)) + ridge * 62 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 5 * wild) + 7;
             // Hard layers in the hills stand out as steps, with steep faces between them.
             var layers = Mathf.SmoothStep(.4f, .8f, wild) * Mathf.SmoothStep(.35f, .6f, Fractal(x * .02f, y * .02f, 2, 61)); var layer = (height + (Fractal(x * .03f, y * .03f, 3, 44) - .5f) * 9) / 12.5f; var whole = MathF.Floor(layer);
             height = Mathf.Lerp(height, (whole + Mathf.SmoothStep(.34f, .66f, layer - whole)) * 12.5f + (layer - whole) * 1.2f, layers * .85f);
@@ -287,6 +295,13 @@ internal sealed class ClassicCountryMap
             bold[index] = Water[index] ? Mathf.Lerp(Sea - .6f, Sea - 9, Mathf.SmoothStep(.5f, 1, wet)) : Mathf.Lerp(Math.Max(Sea + 2.4f, height), Sea + .5f, Mathf.SmoothStep(.02f, .5f, wet));
         });
         return Soft(bold, 1);
+    }
+
+    // Water has cut its winding ways into every slope.
+    private static float Gully(int x, int y)
+    {
+        float u = x + 14 * (Fractal(x * .02f, y * .02f, 2, 91) - .5f), v = y + 14 * (Fractal(x * .02f, y * .02f, 2, 92) - .5f);
+        var cut = 1 - Math.Abs(2 * Fractal(u * .036f, v * .036f, 3, 33) - 1); return cut * cut * cut;
     }
 
     private void Level()

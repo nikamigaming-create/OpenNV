@@ -277,7 +277,8 @@ internal static class PackageDataContracts
             Reject(() => FalloutFindPackage.Read(records.GetEffective(Key(0x481))));
             using (var findWorld = new FalloutReferenceWorld(records))
             {
-                Reject(() => find.Location(records, findWorld, Key(0x900)));
+                Require(find.Location(records, findWorld, Key(0x900)).Position.SequenceEqual(findWorld.Placement(Key(0x900)).Position),
+                    "Find with no observed start did not search from where the actor stands.");
                 findWorld.SetActorPackageStartLocation(Key(0x900), new(Key(0x800), [10, 20, 30]));
                 var point = find.Location(records, findWorld, Key(0x900));
                 point.Position[0] = 999;
@@ -371,8 +372,9 @@ internal static class PackageDataContracts
                 Reject(() => FalloutPackageData.Read(records.GetEffective(Key(id))));
             Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x482))));
             Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x482))));
-            Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x483))));
-            Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x483))));
+            Require(FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x483))).Form == Key(0x483) &&
+                FalloutTravelPackage.Read(records.GetEffective(Key(0x483))).LocationType == 3,
+                "Travel, which has no flags of its own, was refused for a word another procedure left behind.");
             Require(FalloutPackageData.Read(records.GetEffective(Key(0x484))).SourceExtent == 8,
                 "Package data admission substituted schedule validation for its source extent.");
             Reject(() => FalloutPackageSchedule.Read(records.GetEffective(Key(0x484))));

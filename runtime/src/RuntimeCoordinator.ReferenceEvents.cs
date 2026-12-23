@@ -61,7 +61,7 @@ public partial class RuntimeCoordinator
         {
             presentation.Advance(delta);
         }
-        catch (Exception error) { GD.PushError($"OPENNV_NATIVE_REFERENCE_PRESENTATION_DIVERGENCE {error.Message}"); }
+        catch (Exception error) { GD.PushError($"OPENNV_NATIVE_REFERENCE_PRESENTATION_DIVERGENCE {error}"); }
     }
 
     private void BindNativeReferenceEvents(Node3D root, FalloutCellScene cell)

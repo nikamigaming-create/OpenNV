@@ -33,7 +33,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private RuntimeLiveContentSource? _appearanceSource;
     private ClassicOwnedHumanoids? _customHumanoids;
     internal bool Prefer3D { get; set; } = true;
-    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null)
+    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame);
         if (source is null) return null;
@@ -44,9 +44,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             _appearanceSource ??= RuntimeLiveContentSource.Open(source.ContentRoot, source.Game);
             if (_appearanceSource.StackId != approved.AppearanceStackId)
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
-            return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource)).Create(path, Remains, choice, placed, equipped);
+            return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source)).Create(path, Remains, choice, placed, equipped);
+        return (_humanoids ??= new ClassicOwnedHumanoids(source)).Create(path, Remains, choice, placed, equipped, taken);
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -182,9 +182,34 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         """;
 
     /// <summary>The meshes of a model that stands still, each with its own materials, to be drawn many times over.</summary>
-    internal (Mesh Mesh, Transform3D At)[] Parts(string model, bool plant)
+    /// <summary>The same thing with far fewer corners, for where it is small in the picture.</summary>
+    internal static Mesh Coarse(Mesh mesh, int corners = 900)
     {
-        var library = Source(model);
+        var coarse = new ArrayMesh(); var fewer = false;
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            using var arrays = mesh.SurfaceGetArrays(surface); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if (order.Length > Math.Min(180, corners))
+            {
+                using var importer = new ImporterMesh(); importer.AddSurface(Mesh.PrimitiveType.Triangles, arrays); importer.GenerateLods(60, 25, []);
+                for (var level = 0; level < importer.GetSurfaceLodCount(0); level++) if (importer.GetSurfaceLodIndices(0, level) is { Length: >= 36 } less && less.Length < order.Length) { order = less; fewer = true; if (less.Length < corners) break; }
+                arrays[(int)Mesh.ArrayType.Index] = order;
+            }
+            coarse.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); coarse.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
+        }
+        return fewer ? coarse : mesh;
+    }
+
+    internal (Mesh Mesh, Transform3D At)[] Parts(string model, bool plant, bool far = false)
+    {
+        if (OwnStation(model) is { } made) try { return Pieces(made, model); } finally { made.Free(); }
+        var library = Source(model.Contains('#') ? model.Split('#')[0] + ".spt" : model);
+        if (model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
+        {
+            // Name of the tree file and of its leaves: "trees/wastelandshrub01#WastelandShrub01Foliage.dds#3.spt", the last its seed.
+            var words = model[..^4].Split('#'); var shape = Presentation.Rendering.RuntimeNativeSpeedTree.Shape(library, words[0].Replace('/', '\\') + ".spt", words[1], int.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture), RuntimeConfiguration.Load().World.GameUnitsToMeters);
+            return [(far ? shape.Far : shape.Near, Transform3D.Identity)];
+        }
         if (!library.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
         if (model.StartsWith("meshes/landscape/grass/", StringComparison.OrdinalIgnoreCase))
         {
@@ -196,28 +221,33 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         try
         {
             ClassicDonorPresentation.Prepare(built.Root); ClassicDonorPresentation.BindEnvironment(built.Root, new Vector3(0.22f, 0.23f, 0.20f), plant);
-            var parts = new List<(Mesh, Transform3D)>();
-            void Visit(Node3D node, Transform3D at)
-            {
-                if (!node.Visible) return;
-                at *= node.Transform;
-                if (node is MeshInstance3D { Layers: not 0, Mesh: { } mesh } drawn && drawn.Skin is null)
-                {
-                    var own = (Mesh)mesh.Duplicate();
-                    for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++) if (drawn.GetActiveMaterial(surface) is { } material)
-                    {
-                        // Loose rock is of the same stone as the cliffs it came down from.
-                        if (material is ShaderMaterial stone && model.Contains("/nv_rocks/", StringComparison.OrdinalIgnoreCase)) stone.SetShaderParameter("base_map", Texture("textures/landscape/rockcanyon01nv.dds"));
-                        own.SurfaceSetMaterial(surface, material);
-                    }
-                    parts.Add((own, at));
-                }
-                foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, at);
-            }
-            Visit(built.Root, Transform3D.Identity);
-            return parts.Count != 0 ? [.. parts] : throw new InvalidDataException("Nothing in it can be drawn: " + model);
+            return Pieces(built.Root, model);
         }
         finally { built.Root.Free(); }
+    }
+
+    private (Mesh Mesh, Transform3D At)[] Pieces(Node3D root, string model)
+    {
+        var parts = new List<(Mesh, Transform3D)>();
+        void Visit(Node3D node, Transform3D at)
+        {
+            if (!node.Visible) return;
+            at *= node.Transform;
+            if (node is MeshInstance3D { Layers: not 0, Mesh: { } mesh } drawn && drawn.Skin is null)
+            {
+                var own = (Mesh)mesh.Duplicate();
+                for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++) if (drawn.GetActiveMaterial(surface) is { } material)
+                {
+                    // Loose rock is of the same stone as the cliffs it came down from.
+                    if (material is ShaderMaterial stone && model.Contains("/nv_rocks/", StringComparison.OrdinalIgnoreCase)) stone.SetShaderParameter("base_map", Texture("textures/landscape/rockcanyon01nv.dds"));
+                    own.SurfaceSetMaterial(surface, material);
+                }
+                parts.Add((own, at));
+            }
+            foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, at);
+        }
+        Visit(root, Transform3D.Identity);
+        return parts.Count != 0 ? [.. parts] : throw new InvalidDataException("Nothing in it can be drawn: " + model);
     }
 
     internal Node3D? Prop(string artPath, Fallout1NativeFrmFrame frame, float pixelsPerMeter, int sourceRotation = 0, int? sourcePid = null, string? campaign = null)

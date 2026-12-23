@@ -137,13 +137,17 @@ internal static class FalloutNpcAppearanceResolver
         parts.RemoveAll(part => Same(part.Source, race.FormKey) &&
             part.Role is "body" or "hand-left" or "hand-right" && (part.BipedSlots & occupied) != 0);
         return new FalloutNpcAppearance(npc.FormKey, reference, traits.FormKey, model.FormKey, inventoryOwner.FormKey,
-            female, race.FormKey, PathField(model, "MODL", "meshes", required: true)!,
+            female, race.FormKey, Bones(PathField(model, "MODL", "meshes", required: false)),
             Float(raceData, female ? 20 : 16, race), Float(raceData, female ? 28 : 24, race),
             OptionalBytes(traits, "NAM6", 4), OptionalBytes(traits, "NAM7", 4),
             appearanceState?.HairColor ?? Bytes(model, "HCLR", 4), appearanceState?.HairLength ?? OptionalBytes(model, "LNAM", 4),
             appearanceState?.FaceGen ?? ReadFaceGen(model, model.ReadSubrecords().ToArray()),
             raceFace, raceParts, parts, inventory, armors, selected, blockers, hair, eye, appearanceState is not null, appearanceState?.Height);
     }
+
+    // Some people who fill themselves from a template name only the editor's marker as their model. Every person stands on the same bones.
+    private static string Bones(string? path) => path is null || path.EndsWith("marker_creature.nif", StringComparison.OrdinalIgnoreCase)
+        ? "meshes/Characters/_Male/skeleton.nif" : path;
 
     // BMDT bit 0 replaces the race head. The face meshes, recursive HDPT
     // attachments and hair need that head, even when the helmet omits bit 1.

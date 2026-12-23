@@ -136,40 +136,7 @@ internal sealed class FalloutGrassLandscape(Func<int, int, FalloutLandscapeTrans
 
 internal static class FalloutGrassWater
 {
-    internal static float Read(FalloutPluginStack stack, FalloutCellDefinition cell)
-    {
-        if ((cell.Flags & 2) == 0 || (cell.Flags & 1) != 0) return -float.MaxValue;
-        var record = stack.GetEffective(cell.FormKey);
-        var water = record.ReadSubrecords().Where(row => row.Signature == "XCLW").ToArray();
-        if (water.Length != 1 || water[0].Data.Length != 4)
-            throw new NotSupportedException($"Water-bearing CELL {cell.FormKey} has no qualified explicit XCLW initialization.");
-        var height = BinaryPrimitives.ReadSingleLittleEndian(water[0].Data.Span);
-        if (!float.IsFinite(height)) throw new InvalidDataException("CELL grass-water height is non-finite.");
-        if (height != float.MaxValue) return height;
-        if (cell.Worldspace is not { } worldspace) return 0f;
-        var world = stack.GetEffective(worldspace);
-        var fields = world.ReadSubrecords().ToArray();
-        var parents = fields.Where(row => row.Signature == "WNAM").ToArray();
-        if (parents.Length != 0)
-        {
-            if (parents.Length != 1 || parents[0].Data.Length != 4)
-                throw new InvalidDataException("WRLD water parent requires one FormID.");
-            var parent = world.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(parents[0].Data.Span));
-            if (stack.GetEffective(parent).Signature != "WRLD")
-                throw new InvalidDataException("WRLD water parent is not WRLD.");
-            var flags = fields.Where(row => row.Signature == "PNAM").ToArray();
-            if (flags.Length != 1 || flags[0].Data.Length != 2)
-                throw new NotSupportedException($"WRLD {worldspace} has no qualified parent flags.");
-            // A parent used for map/LOD/etc. does not replace this world's water.
-            // Actual UseWaterData inheritance still requires its native consumer.
-            if ((BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span) & 8) != 0)
-                throw new NotSupportedException($"WRLD {worldspace} grass-water inheritance is not yet qualified.");
-        }
-        var defaults = fields.Where(row => row.Signature == "DNAM").ToArray();
-        if (defaults.Length != 1 || defaults[0].Data.Length != 8)
-            throw new NotSupportedException($"WRLD {worldspace} has no qualified explicit default water height.");
-        height = BinaryPrimitives.ReadSingleLittleEndian(defaults[0].Data.Span[4..]);
-        if (!float.IsFinite(height)) throw new InvalidDataException("WRLD grass-water height is non-finite.");
-        return height;
-    }
+    // Grass does not grow under water. The level is the one the water itself is laid at.
+    internal static float Read(FalloutPluginStack stack, FalloutCellDefinition cell) =>
+        (cell.Flags & 1) == 0 && FalloutWaterLook.InCell(stack, cell) is { } water ? water.Height : -float.MaxValue;
 }

@@ -972,13 +972,6 @@ public partial class RuntimeCoordinator
             {
                 if (_nativeSessionTransitioning || _retiringNativeSession)
                     throw new OperationCanceledException("CELL construction session retired.");
-                var baseObject = cell.BaseObjects.GetValueOrDefault(reference.Base);
-                if (baseObject?.ModelPath is { } modelPath && modelPath.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
-                {
-                    _nativeReferenceDivergences[reference.FormKey.ToString()] =
-                        $"Owned SpeedTree model {modelPath} procedural geometry decoder is unbound.";
-                    continue;
-                }
                 referenceWatch.Restart();
                 var stepMilliseconds = await PlaceNativeCellReferenceResponsive(root, cell, reference, budget,
                     cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path) : null, arrival);
@@ -1285,6 +1278,27 @@ public partial class RuntimeCoordinator
             finally { if (actor is not null) DiscardNativeActor(actor, previousActor); }
             return;
         }
+        if (baseObject.Signature == "PWAT" && baseObject.ModelPath is { } poolPath)
+        {
+            var poolModel = preparedModel ?? (source.TryRead(poolPath, null, out var poolBytes, out _) ? FalloutNifFile.Read(poolBytes) :
+                throw new FileNotFoundException($"Winning model {poolPath} for {baseObject.FormKey} is missing."));
+            var pool = RuntimeNativeWater.Pool(_nativePluginStack!, source, baseObject.FormKey, poolModel, _configuration.World.GameUnitsToMeters);
+            pool.Name = $"Reference_{reference.FormKey}"; pool.Transform = ReferenceTransform(reference);
+            pool.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+            root.AddChild(pool);
+            Observe("placed-water");
+            return;
+        }
+        if (baseObject.Signature == "TREE" && baseObject.ModelPath is { } treePath && treePath.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
+        {
+            var tree = RuntimeNativeSpeedTree.Place(_nativePluginStack!, source, baseObject.FormKey, reference.FormKey, treePath,
+                _configuration.World.GameUnitsToMeters, _configuration.Player.CollisionMask);
+            tree.Transform = ReferenceTransform(reference);
+            tree.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+            root.AddChild(tree);
+            Observe("grown-tree");
+            return;
+        }
         if (baseObject.Signature == "SOUN")
         {
             var sound = new NativeOwnedPlacedSound(_nativePluginStack!, source, _nativeReferences!, reference,
@@ -1306,12 +1320,6 @@ public partial class RuntimeCoordinator
                     .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour));
         if (preparedStaticRoot is null && !_nativeNifPrototypes.TryGetValue(baseObject.ModelPath, out _))
         {
-            if (baseObject.ModelPath.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
-            {
-                _nativeReferenceDivergences[reference.FormKey.ToString()] =
-                    $"Owned SpeedTree model {baseObject.ModelPath} procedural geometry decoder is unbound.";
-                return;
-            }
             if (!source.TryRead(baseObject.ModelPath, null, out var nif, out var nifSource))
                 throw new FileNotFoundException(
                     $"Winning model {baseObject.ModelPath} for {baseObject.FormKey} is missing.");
@@ -1383,7 +1391,7 @@ public partial class RuntimeCoordinator
         Observe(baseObject.Light is null ? "model" : "light/model");
         if (baseObject.Signature == "DOOR" && reference.Teleport is not null)
             AddNativeDoorPortal(instance, reference);
-        else if (baseObject.Signature == "DOOR" || RuntimeNativeDoorMotion.HasOpenClose(controllers))
+        else if (RuntimeNativeDoorMotion.HasOpenClose(controllers))
             RuntimeNativeDoorMotion.Attach(instance, _nativeReferences!.Get(reference.FormKey), controllers, SaveNativeInteraction);
     }
 
@@ -1566,6 +1574,13 @@ public partial class RuntimeCoordinator
         }
         _nativeCurrentCellRoot = root;
         _nativeActiveCell = cell;
+        if (cell.Cell.Worldspace is null && cell.References.Count != 0)
+        {
+            // A room's water reaches as far as anything stands in it; the walls hide the rest.
+            var places = cell.References.Select(reference => ReferenceTransform(reference).Origin).ToArray();
+            var room = new Aabb(places[0], Vector3.Zero); foreach (var place in places) room = room.Expand(place);
+            RuntimeNativeWater.Lay(root, _nativePluginStack!, RuntimeLiveContentSource.Current!, [cell.Cell], _configuration.World.GameUnitsToMeters, room.Grow(12));
+        }
         _nativeWalkableGrid.Clear();
         foreach (var resident in residentCells) _nativeWalkableGrid.Add(resident.Coordinates!.Value);
         BindNativeReferenceEvents(root, cell);

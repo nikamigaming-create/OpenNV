@@ -5,7 +5,7 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal sealed partial class RuntimeNativeCreature
 {
-    internal FalloutFollowPackage? FollowCombatSource => _followPackage;
+    internal bool FollowsPackageTarget => _followPackage is not null;
 
     internal bool PackageAllowsUnprovokedCombat(FalloutFormKey? attackedTarget) =>
         _sandboxPackage?.DefensiveCombat != true && _followPackage?.AllowsUnprovokedCombat(attackedTarget) != false;

@@ -584,7 +584,11 @@ internal partial class RuntimeNativeNpc
                 return;
             }
             if (!forced && _editorTravel is { MustComplete: true } && _editorTravelProgress?.Complete != true)
-                throw new NotSupportedException("Incomplete editor travel needs its must-complete package reevaluation owner.");
+            {
+                // Told to finish the way home first: nothing else is taken up before that.
+                _selectedSourcePackage = _editorTravel.Form;
+                return;
+            }
             if (_sitting is 2 or 4)
             {
                 _pendingPackage = selected;
@@ -645,21 +649,20 @@ internal partial class RuntimeNativeNpc
             if (selected is null) return;
             _packageIdleSource = selection.Declaration!;
             _packageIdles = CreatePackageIdles(_packageIdleSource);
-            if (_packageIdleSource.Procedure == 0) { BeginFindFurniture(selected); return; }
-            if (_packageIdleSource.Procedure == 12) { BeginSandbox(selected, initializing); return; }
+            if (_packageIdleSource.Procedure == 0 && FalloutFindPackage.SeeksFurniture(_aiStack!, selected)) { BeginFindFurniture(selected); return; }
+            if (_packageIdleSource.Sandboxes) { BeginSandbox(selected, initializing); return; }
             if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 2) { BeginEscort(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 4) { BeginSleep(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 3) { BeginEat(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 13) { BeginPatrol(selected); return; }
             if (_packageIdleSource.Procedure == 14) { BeginGuard(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 3 }) { BeginEditorTravel(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 2 }) { BeginMarkerTravel(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 0, LocationReference: { } marker })
+            if (_packageIdleSource is { Procedure: 6, LocationType: 3 or null }) { BeginEditorTravel(selected, initializing); return; }
+            if (FalloutTravelPackage.Carries(_packageIdleSource.Procedure, creature: false))
             {
-                if (_aiStack.GetEffective(_aiWorld!.Get(marker).Base).Signature == "FURN")
-                    BeginFurnitureTravel(selected, marker, initializing);
-                else BeginMarkerTravel(selected, initializing);
+                var goal = FalloutPackageTravelGoal.Read(_aiStack!, _aiWorld!, Appearance.Reference!.Value, selected);
+                if (goal.Furniture is { } seat) BeginFurnitureTravel(selected, seat, initializing);
+                else BeginMarkerTravel(selected, initializing, goal);
                 return;
             }
             if (_packageIdleSource.Procedure == 15)
@@ -676,27 +679,7 @@ internal partial class RuntimeNativeNpc
                 BeginDialoguePackage(selected, wait, initializing);
                 return;
             }
-            var fields = selected.ReadSubrecords().ToArray();
-            var data = FalloutPackageData.Read(selected);
-            var location = fields.Single(field => field.Signature == "PLDT").Data;
-            if (location.Length != 12) throw new InvalidDataException("AI package has an invalid location extent.");
-            if (data.Procedure != 6 || BinaryPrimitives.ReadInt32LittleEndian(location.Span) != 0)
-                throw new NotSupportedException($"PACK {selected.FormKey} requires its travel/procedure owner.");
-            var target = selected.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(location.Span[4..]));
-            var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == target) ??
-                throw new NotSupportedException($"PACK {selected.FormKey} target {target} is outside the active cell.");
-            var furniture = _aiStack.GetEffective(reference.Base);
-            if (furniture.Signature != "FURN")
-            {
-                StartTravel(selected, reference, destinationRadiusGameUnits: _packageIdleSource.LocationRadius);
-                _aiPackage = selected;
-                _packageEvents!.Change(_packageIdleSource);
-                CompletePendingTravel();
-                return;
-            }
-            if (_packageIdleSource.LocationRadius != 0)
-                throw new NotSupportedException($"PACK {selected.FormKey} requires its furniture location-radius owner.");
-            BeginFurniturePackage(selected, reference, furniture, initializing);
+            throw new NotSupportedException($"PACK {selected.FormKey} procedure {_packageIdleSource.Procedure} has no owner for a person.");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {

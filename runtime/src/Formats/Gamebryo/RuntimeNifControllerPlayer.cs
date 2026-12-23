@@ -31,7 +31,7 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
     internal int SourceController { get; init; } = -1;
     internal string SourceSha256 { get; init; } = "";
     internal bool HasSequence(string name) => _sequences.ContainsKey(name);
-    internal bool Playing => _active is not null && (_active.CycleType == 0 || SourceTimeSeconds < _active.StopTime);
+    internal bool Playing => _active is not null && (_active.CycleType < 2 || SourceTimeSeconds < _active.StopTime);
     internal double FiniteEffectDuration
     {
         get
@@ -52,7 +52,7 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
             if (_active.DirectClock is null)
             {
                 var duration = ((double)_active.StopTime - _active.StartTime) / _active.Frequency;
-                var cycleStart = _active.CycleType == 0 ? Math.Floor(_elapsedSeconds / duration) * duration : 0;
+                var cycleStart = _active.CycleType < 2 ? Math.Floor(_elapsedSeconds / duration) * duration : 0;
                 foreach (var boundary in _boundaries)
                 {
                     // Split in the same elapsed-time domain used by text keys.
@@ -61,12 +61,12 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
                     var elapsedAtBoundary = cycleStart + ((double)boundary - _active.StartTime) / _active.Frequency;
                     if (elapsedAtBoundary > _elapsedSeconds) return elapsedAtBoundary - _elapsedSeconds;
                 }
-                return _active.CycleType == 0 ? cycleStart + duration - _elapsedSeconds : double.PositiveInfinity;
+                return _active.CycleType < 2 ? cycleStart + duration - _elapsedSeconds : double.PositiveInfinity;
             }
             foreach (var boundary in _boundaries)
                 if (boundary > SourceTimeSeconds + 1e-10)
                     return (boundary - SourceTimeSeconds) / _active.Frequency;
-            return _active.CycleType == 0 ? (_active.StopTime - SourceTimeSeconds) / _active.Frequency : double.PositiveInfinity;
+            return _active.CycleType < 2 ? (_active.StopTime - SourceTimeSeconds) / _active.Frequency : double.PositiveInfinity;
         }
     }
     internal object Observation => new
@@ -112,7 +112,7 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
         {
             if (string.IsNullOrWhiteSpace(sequence.Name) || !float.IsFinite(sequence.StartTime) ||
                 !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime ||
-                !float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || sequence.CycleType is not (0 or 2))
+                !float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || sequence.CycleType > 2)
                 throw new InvalidDataException("NIF source sequence clock is invalid.");
             if (sequence.ApplicationTime is not null && (sequence.DirectClock is not { } direct ||
                 (direct.Flags & 1) != 0 || sequence.TextKeys.Count != 0))
@@ -126,7 +126,7 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
             _sourceSequences.Add(sequence);
             _sequences[sequence.Name] = sequence;
         }
-        var looping = _sequences.Values.Where(sequence => sequence.CycleType == 0 &&
+        var looping = _sequences.Values.Where(sequence => sequence.CycleType < 2 &&
             (sequence.DirectClock is null ? autoStartManagedLoops : (sequence.DirectClock.Flags & 8) != 0)).ToArray();
         // A manager can expose several alternative loops. Their cycle types
         // do not choose a group; a script/door/other source owner must do that.
@@ -199,7 +199,7 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
         do
         {
             var duration = ((double)_active.StopTime - _active.StartTime) / _active.Frequency;
-            var boundary = _active.CycleType == 0 ? (Math.Floor(_elapsedSeconds / duration) + 1) * duration : duration;
+            var boundary = _active.CycleType < 2 ? (Math.Floor(_elapsedSeconds / duration) + 1) * duration : duration;
             var cycleRemaining = Math.Max(0, boundary - _elapsedSeconds);
             var step = Math.Min(delta, Math.Min(SecondsToBoundary, cycleRemaining));
             var atCycleEnd = step >= cycleRemaining;
@@ -266,6 +266,11 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
         var scaled = elapsed * sequence.Frequency;
         if (sequence.CycleType == 0)
             return sequence.StartTime + scaled % duration;
+        if (sequence.CycleType == 1)
+        {
+            var phase = scaled % (duration * 2);
+            return sequence.StartTime + (phase > duration ? duration * 2 - phase : phase);
+        }
         if (sequence.CycleType == 2)
             return Math.Min(sequence.StopTime, sequence.StartTime + scaled);
         throw new NotSupportedException(

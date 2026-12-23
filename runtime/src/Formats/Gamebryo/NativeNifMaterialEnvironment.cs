@@ -14,10 +14,12 @@ internal static class NativeNifMaterialEnvironment
         global uniform vec3 opennv_exterior_ambient;
         global uniform vec3 opennv_exterior_fog_color;
         global uniform vec4 opennv_exterior_fog_range;
+        global uniform vec4 opennv_submerged_color;
+        global uniform vec4 opennv_submerged_range;
         vec3 owned_environment_ambient() { return source_exterior_environment ? opennv_exterior_ambient : source_ambient; }
-        vec3 owned_environment_fog_color() { return source_exterior_environment ? opennv_exterior_fog_color : source_fog_color; }
-        vec3 owned_environment_fog_range() { return source_exterior_environment ? opennv_exterior_fog_range.xyz : source_fog_range; }
-        float owned_environment_fog_units() { return source_exterior_environment ? opennv_exterior_fog_range.w : source_fog_game_units_per_meter; }
+        vec3 owned_environment_fog_color() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_color.rgb : source_exterior_environment ? opennv_exterior_fog_color : source_fog_color; }
+        vec3 owned_environment_fog_range() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_range.xyz : source_exterior_environment ? opennv_exterior_fog_range.xyz : source_fog_range; }
+        float owned_environment_fog_units() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_range.w : source_exterior_environment ? opennv_exterior_fog_range.w : source_fog_game_units_per_meter; }
         """;
     // Keep the ordinary camera, shadow maps and actors intact. At the height of
     // this fragment, project the subject's feet and head toward the tactical eye.
@@ -91,11 +93,24 @@ internal static class NativeNifMaterialEnvironment
             mesh.SetInstanceShaderParameter(ExteriorParameter, true);
     }
 
-    internal static void PublishExterior(Vector3 ambient, Vector3 fog, Vector3 range, float unitsToMeters)
+    private static Vector3 _ambient = Vector3.One * .5f;
+    internal static void PublishExterior(Vector3 ambient, Vector3 fog, Vector3 range, float unitsToMeters, Vector3? above = null)
     {
+        _ambient = ambient;
+        RenderingServer.GlobalShaderParameterSet("opennv_sky_above", above ?? fog);
         RenderingServer.GlobalShaderParameterSet(ExteriorAmbient, ambient);
         RenderingServer.GlobalShaderParameterSet(ExteriorFog, fog);
         RenderingServer.GlobalShaderParameterSet(ExteriorRange, new Vector4(range.X, range.Y, range.Z, 1f / unitsToMeters));
+    }
+
+    /// <summary>Below the surface everything is seen through the water; null brings the air back.</summary>
+    internal static void Submerge(FalloutWaterLook? water, float unitsToMeters)
+    {
+        if (water is null) { RenderingServer.GlobalShaderParameterSet("opennv_submerged_color", Vector4.Zero); return; }
+        Vector3 Three(float[] value) => new(value[0], value[1], value[2]);
+        var color = Three(water.Shallow).Lerp(Three(water.Deep), .6f) * (_ambient + Vector3.One * .25f);
+        RenderingServer.GlobalShaderParameterSet("opennv_submerged_range", new Vector4(water.UnderNear, water.UnderFar, 1, 1f / unitsToMeters));
+        RenderingServer.GlobalShaderParameterSet("opennv_submerged_color", new Vector4(color.X, color.Y, color.Z, 1));
     }
 
     private static (bool Lit, bool Effect) Roles(GeometryInstance3D mesh)

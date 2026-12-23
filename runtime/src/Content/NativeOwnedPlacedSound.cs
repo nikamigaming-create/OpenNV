@@ -41,8 +41,6 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         _volume = FalloutReferencePrimitive.ReadSound(records.GetEffective(reference.FormKey));
         _unitsToMetres = unitsToMetres;
         _source = FalloutSoundRecordReader.Read(records, reference.Base);
-        if (_source.RandomChancePercent != 0)
-            throw new NotSupportedException("Placed SOUN autonomous chance scheduling needs its native producer.");
         var state = world.Get(_reference); _events = state.AnimationSoundEvents;
         Name = $"Reference_{_reference}";
         SetMeta("opennv_reference_form_key", _reference.ToString());
@@ -86,6 +84,7 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
                     _started = false; _generation = null;
                 }
             }
+            if (_source.RandomChancePercent != 0) { AdvanceChance(delta); return; }
             if (_started) return;
             // Cold PCM voices restore in the shared child owner. A source loop
             // must join that actual generation, not dispatch a second startup.
@@ -125,6 +124,20 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
             _error = error.Message; _events.Fail(null, error.Message, "placed-SOUN:" + _source.FormKey);
             _failure(error.Message);
         }
+    }
+
+    // A sound with a chance is heard now and then: once every second in which it is silent, the chance decides whether it plays.
+    private const double ChanceInterval = 1;
+    private double _chanceClock;
+    private void AdvanceChance(double delta)
+    {
+        if (_events.ActiveEvents.Any()) { _chanceClock = 0; return; }
+        _chanceClock += delta;
+        if (_chanceClock < ChanceInterval) return;
+        _chanceClock = 0;
+        if (_world.Get(_reference).SoundRandom.NextBounded(100) >= _source.RandomChancePercent) return;
+        if (_sounds.DispatchSound(_source.FormKey, this) == "unbound-source-sound")
+            throw new NotSupportedException($"Placed SOUN {_source.FormKey} failed: {string.Join(" | ", _sounds.Unbound)}");
     }
 
     public void BeforeReferenceDisabled()

@@ -390,6 +390,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     private void ProcessBinding(Binding binding, SceneTree tree, double delta)
     {
+        // While the land moves on around the player a place can have left before its bindings do: nothing there happens any more, and what is pending waits.
+        if (!_world.IsResident(binding.Reference.FormKey)) return;
         if (binding.Instance.Inventory is not null && _world.IsEnabled(binding.Reference.FormKey))
             AdvanceInventoryScripts(binding.Reference.FormKey, delta, true);
         if (!IsProcessing() || tree.Paused) return;

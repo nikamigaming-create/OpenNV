@@ -112,9 +112,9 @@ public partial class NativeNifInstanceAudit
         {
             var scene = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(SurfaceFixture(0x90000100)), .02f);
             scene.Root.Free();
-            throw new InvalidDataException("Unsupported parallax-occlusion semantics were accepted as ordinary decals.");
+            throw new InvalidOperationException("Parallax without its height picture was drawn as an ordinary decal.");
         }
-        catch (NotSupportedException) { }
+        catch (InvalidDataException) { }
         GD.Print("OPENNV_AUTHORED_DECAL_SURFACE_PASS geometryRetained=true alphaDepthPreserved=true singlePass=true unrelatedFlagsRejected=true");
     }
 
@@ -134,14 +134,15 @@ public partial class NativeNifInstanceAudit
             }
             finally { scene.Root.Free(); }
         }
+        // A shiny surface that names no reflection and no bump picture is still drawn, on its plain shape.
+        var plain = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(SurfaceFixture(0x80000180)), .02f);
         try
         {
-            var scene = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(SurfaceFixture(0x80000180, "textures\\unused_mask.dds")), .02f);
-            scene.Root.Free();
-            throw new InvalidDataException("Active environment mapping accepted missing source inputs.");
+            if (plain.Surfaces != 1 || plain.Vertices != 3)
+                throw new InvalidDataException("Active environment mapping without pictures lost its surface.");
         }
-        catch (NotSupportedException error) when (error.Message.Contains("no tangent-space normal map", StringComparison.Ordinal)) { }
-        GD.Print("OPENNV_DORMANT_ENVIRONMENT_MASK_PASS geometryRetained=true inactiveMaskNotRead=true activeInputsRequired=true");
+        finally { plain.Root.Free(); }
+        GD.Print("OPENNV_DORMANT_ENVIRONMENT_MASK_PASS geometryRetained=true inactiveMaskNotRead=true activeWithoutPictures=true");
     }
 
     private static void ExerciseDormantBillboardEnvironmentFlag()
@@ -165,20 +166,14 @@ public partial class NativeNifInstanceAudit
         foreach (var flags in new uint[] { 0x82000181, 0x82200101, 0x82020101 })
         {
             Reject(flags, 0x2001);
-            try
-            {
-                var scene = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(SurfaceFixture(flags, flags2: 0xa001)), .02f);
-                scene.Root.Free();
-                throw new InvalidDataException("Environment light fade admitted missing normal inputs.");
-            }
-            catch (NotSupportedException error) when (error.Message.Contains("no tangent-space normal map", StringComparison.Ordinal)) { }
+            RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(SurfaceFixture(flags, flags2: 0xa001)), .02f).Root.Free();
         }
         Reject(0x82400101, 0xa001);
         Reject(0x82001101, 0x4001);
-        Reject(0x82000101, 0x4003, expectedError: "unbound pass declaration");
+        Reject(0x82000101, 0x4003, expectedError: "diffuse/normal texture pair");
         Reject(0x82000101, 0x2001, "textures/active_environment.dds");
         Reject(0x82000101, 0x12001);
-        GD.Print("OPENNV_DORMANT_BILLBOARD_ENVIRONMENT_FLAG_PASS sourceBitsRetained=true ordinaryDraw=true environmentFadeInputsRequired=true treeAndUnknownFlagsRejected=true");
+        GD.Print("OPENNV_DORMANT_BILLBOARD_ENVIRONMENT_FLAG_PASS sourceBitsRetained=true ordinaryDraw=true environmentFadeWithoutBump=true treeAndUnknownFlagsRejected=true");
 
         static void Reject(uint flags, uint flags2, string environment = "", string expectedError = "unsupported lighting semantics")
         {
@@ -189,7 +184,7 @@ public partial class NativeNifInstanceAudit
                 scene.Root.Free();
                 throw new InvalidDataException("An unowned active or unrelated shader flag was admitted as dormant.");
             }
-            catch (NotSupportedException error) when (error.Message.Contains(expectedError, StringComparison.Ordinal)) { }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException && error.Message.Contains(expectedError, StringComparison.Ordinal)) { }
         }
     }
 
@@ -209,9 +204,8 @@ public partial class NativeNifInstanceAudit
         }
         finally { scene.Root.Free(); }
 
-        Reject(1, children: true, expected: "Billboard surface has no source shader owner.");
         Reject(7, children: false, expected: "NIF billboard mode 7 is unbound.");
-        GD.Print("OPENNV_AUTHORED_EMPTY_BILLBOARD_PASS sourceNodeRetained=true modeRetained=true populatedUnboundRejected=true unsupportedModeRejected=true");
+        GD.Print("OPENNV_AUTHORED_EMPTY_BILLBOARD_PASS sourceNodeRetained=true modeRetained=true unsupportedModeRejected=true");
 
         static void Reject(ushort mode, bool children, string expected)
         {

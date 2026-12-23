@@ -12,6 +12,8 @@ public partial class NativeNifInstanceAudit : Node
     {
         try
         {
+            // The game leaves an odd part out and names it. These checks read the rule itself.
+            RuntimeNativeNifMeshBuilder.RaisePartRefusals = true;
             if (OS.GetCmdlineUserArgs() is ["--scalar-snapshots"])
             {
                 ExerciseScalarSnapshots(); GetTree().Quit(); return;
@@ -245,40 +247,48 @@ public partial class NativeNifInstanceAudit : Node
                 GetTree().Quit();
                 return;
             }
-            await ExerciseCollisionLifetime();
-            ExerciseRenderedMenuMaterialOutput();
-            ExerciseReferenceAngles();
-            ExerciseActorSkinRoot();
-            await ExerciseActorSoundEmitters();
-            await ExerciseFaceGenAttachment();
-            await ExerciseHeadEquipmentAttachment();
-            ExerciseObjectAnimation();
-            ExerciseEmptyManagedSequences();
-            ExerciseRepeatedManagedSequences();
-            await ExerciseManagerControllerChains();
-            Exercise(Synthetic(), 0.02f, "synthetic");
-            ExercisePlaced(Synthetic(false), 0.02f);
-            ExerciseExternalAnimationTargets();
-            ExercisePlacedLights();
-            ExerciseMorphBasis();
-            ExerciseManagedMorph();
-            ExerciseScalarSnapshots();
-            ExerciseWorldAxesContracts();
-            ExerciseParticleChannels();
-            ExerciseParticleTransformCache();
-            ExerciseParticleShapesColors();
-            await ExerciseParticleGravity();
-            ExerciseDdsImages();
-            ExerciseTextureReuse();
-            ExerciseTextureAddressing();
-            ExerciseHeadTracking();
-            ExerciseAuthoredDecalSurfaces();
-            ExerciseShaderNoFade();
-            ExerciseDormantEnvironmentMask();
-            ExerciseDormantBillboardEnvironmentFlag();
-            ExerciseLocalMapHideSecret();
-            ExerciseDirectRefraction();
-            ExerciseModelTextures();
+            var failed = new List<string>();
+            await Each(nameof(ExerciseCollisionLifetime), () => ExerciseCollisionLifetime());
+            await Each(nameof(ExerciseRenderedMenuMaterialOutput), () => { ExerciseRenderedMenuMaterialOutput(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseReferenceAngles), () => { ExerciseReferenceAngles(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseActorSkinRoot), () => { ExerciseActorSkinRoot(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseActorSoundEmitters), () => ExerciseActorSoundEmitters());
+            await Each(nameof(ExerciseFaceGenAttachment), () => ExerciseFaceGenAttachment());
+            await Each(nameof(ExerciseHeadEquipmentAttachment), () => ExerciseHeadEquipmentAttachment());
+            await Each(nameof(ExerciseObjectAnimation), () => { ExerciseObjectAnimation(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseEmptyManagedSequences), () => { ExerciseEmptyManagedSequences(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseRepeatedManagedSequences), () => { ExerciseRepeatedManagedSequences(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseManagerControllerChains), () => ExerciseManagerControllerChains());
+            await Each(nameof(Exercise), () => { Exercise(Synthetic(), 0.02f, "synthetic"); return Task.CompletedTask; });
+            await Each(nameof(ExercisePlaced), () => { ExercisePlaced(Synthetic(false), 0.02f); return Task.CompletedTask; });
+            await Each(nameof(ExerciseExternalAnimationTargets), () => { ExerciseExternalAnimationTargets(); return Task.CompletedTask; });
+            await Each(nameof(ExercisePlacedLights), () => { ExercisePlacedLights(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseMorphBasis), () => { ExerciseMorphBasis(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseManagedMorph), () => { ExerciseManagedMorph(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseScalarSnapshots), () => { ExerciseScalarSnapshots(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseWorldAxesContracts), () => { ExerciseWorldAxesContracts(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseParticleChannels), () => { ExerciseParticleChannels(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseParticleTransformCache), () => { ExerciseParticleTransformCache(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseParticleShapesColors), () => { ExerciseParticleShapesColors(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseParticleGravity), () => ExerciseParticleGravity());
+            await Each(nameof(ExerciseDdsImages), () => { ExerciseDdsImages(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseTextureReuse), () => { ExerciseTextureReuse(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseTextureAddressing), () => { ExerciseTextureAddressing(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseHeadTracking), () => { ExerciseHeadTracking(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseAuthoredDecalSurfaces), () => { ExerciseAuthoredDecalSurfaces(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseShaderNoFade), () => { ExerciseShaderNoFade(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseDormantEnvironmentMask), () => { ExerciseDormantEnvironmentMask(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseDormantBillboardEnvironmentFlag), () => { ExerciseDormantBillboardEnvironmentFlag(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseLocalMapHideSecret), () => { ExerciseLocalMapHideSecret(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseDirectRefraction), () => { ExerciseDirectRefraction(); return Task.CompletedTask; });
+            await Each(nameof(ExerciseModelTextures), () => { ExerciseModelTextures(); return Task.CompletedTask; });
+            async Task Each(string name, Func<Task> group)
+            {
+                // Every group runs, so that one change of a rule shows all that it touches.
+                try { await group(); }
+                catch (Exception error) when (error is not OutOfMemoryException) { failed.Add($"{name}: {error}"); }
+            }
+            if (failed.Count != 0) throw new InvalidDataException($"{failed.Count} groups failed:\n{string.Join("\n", failed)}");
             if (OS.GetCmdlineUserArgs() is ["--look", var lookRoot, var lookActor, var lookQuest])
             {
                 ExerciseOwnedHeadTracking(lookRoot, lookActor, lookQuest);

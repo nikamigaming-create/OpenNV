@@ -8,29 +8,33 @@ internal sealed class ClassicCountryYard
 {
     private enum Growing : byte { Nothing, Brush, Anything }
     private readonly Growing[] _squares;
-    /// <summary>White where the ground was made, fading out over the squares beside it.</summary>
+    private readonly ClassicGorge? _gorge;
+    /// <summary>White where the ground was made, fading out over the squares beside it, and in green how near the open land is.</summary>
     internal ImageTexture Made { get; }
 
-    private ClassicCountryYard(Growing[] squares, ImageTexture made) => (_squares, Made) = (squares, made);
+    private ClassicCountryYard(Growing[] squares, ImageTexture made, ClassicGorge? gorge) => (_squares, Made, _gorge) = (squares, made, gorge);
 
-    internal static ClassicCountryYard Of(bool[] wild, bool[] standing, IReadOnlySet<int> walkable)
+    /// <summary>Whether the ground has fallen away at a spot, or within so many metres of it; metres from the middle of the map.</summary>
+    internal bool Open(Vector2 off, float round) => _gorge is not null && _gorge.Inside(new Vector3(off.X, 0, off.Y) + ClassicCountry.Middle) > -round;
+
+    internal static ClassicCountryYard Of(bool[] wild, bool[] standing, IReadOnlySet<int> walkable, ClassicGorge? gorge)
     {
         const int width = Fo1HexMath.FloorWidth; const float fade = 3.4f; const int far = 3;
         var walked = new bool[wild.Length]; foreach (var tile in walkable) walked[ClassicHexGrid.FloorIndex(tile)] = true;
-        var squares = new Growing[wild.Length]; var shares = new byte[wild.Length];
+        var squares = new Growing[wild.Length]; var shares = new byte[wild.Length * 2];
         for (var index = 0; index < wild.Length; index++)
         {
-            float made = far + 1, thing = far + 1;
+            float made = far + 1, thing = far + 1, open = far + 1;
             for (var down = -far; down <= far; down++)
                 for (var across = -far; across <= far; across++)
                 {
                     int x = index % width + across, y = index / width + down; if (x < 0 || y < 0 || x >= width || y >= width) continue;
-                    var other = y * width + x; var off = MathF.Sqrt(across * across + down * down); if (!wild[other]) made = Math.Min(made, off); if (standing[other]) thing = Math.Min(thing, off);
+                    var other = y * width + x; var off = MathF.Sqrt(across * across + down * down); if (!wild[other]) made = Math.Min(made, off); else open = Math.Min(open, off); if (standing[other]) thing = Math.Min(thing, off);
                 }
-            shares[index] = (byte)(255 * Math.Clamp(1 - made / fade, 0, 1));
+            shares[index * 2] = (byte)(255 * Math.Clamp(1 - made / fade, 0, 1)); shares[index * 2 + 1] = (byte)(255 * Math.Clamp(1.6f - open / 2.2f, 0, 1));
             var near = Math.Min(made - .5f, thing); squares[index] = near < 1.3f ? Growing.Nothing : near < 2.9f || walked[index] ? Growing.Brush : Growing.Anything;
         }
-        using var picture = Image.CreateFromData(width, width, false, Image.Format.L8, shares); return new(squares, ImageTexture.CreateFromImage(picture));
+        using var picture = Image.CreateFromData(width, width, false, Image.Format.Rg8, shares); return new(squares, ImageTexture.CreateFromImage(picture), gorge);
     }
 
     /// <summary>Whether something may grow at a spot given in metres from the middle of the map.</summary>

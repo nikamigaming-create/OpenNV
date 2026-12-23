@@ -218,18 +218,31 @@ internal sealed partial class FalloutNifFile
     private FalloutNifObject DecodeObjectFields(FalloutNifBlock block, ref NifCursor cursor) =>
         block.TypeName switch
         {
-            "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "NiBillboardNode" or "BSValueNode" or "BSMasterParticleSystem" or "BSOrderedNode" => ReadNode(block, ref cursor),
+            "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSDebrisNode" or "NiBillboardNode" or "BSValueNode" or "BSMasterParticleSystem" or "BSOrderedNode" => ReadNode(block, ref cursor),
             "NiAmbientLight" => ReadAmbientLight(block, ref cursor),
             "NiPointLight" => ReadPointLight(block, ref cursor),
             "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape" => ReadGeometry(block, ref cursor),
-            "NiParticleSystem" => ReadParticleSystem(block, ref cursor),
+            "NiParticleSystem" or "BSStripParticleSystem" => ReadParticleSystem(block, ref cursor),
             "NiPSysData" => ReadParticleData(block, ref cursor),
+            "BSStripPSysData" => ReadParticleData(block, ref cursor) with
+            {
+                Strip = new(cursor.ReadUInt16("strip points"), cursor.ReadFiniteSingle("strip start cap"),
+                    cursor.ReadFiniteSingle("strip end cap"), cursor.ReadBoolean("strip depth pass"))
+            },
+            "NiCamera" => ReadCamera(block, ref cursor),
+            "NiBinaryExtraData" => ReadBinaryExtraData(block, ref cursor),
+            "WaterShaderProperty" => ReadWaterShaderProperty(block, ref cursor),
+            "Lighting30ShaderProperty" => ReadShaderProperty(block, ref cursor),
+            "bhkAabbPhantom" => ReadAabbPhantom(block, ref cursor),
+            "bhkNiTriStripsShape" => ReadStripsShape(block, ref cursor),
             "NiPSysAgeDeathModifier" or "NiPSysColliderManager" or "NiPSysMeshEmitter" or "NiPSysBoxEmitter" or "NiPSysCylinderEmitter" or "NiPSysSphereEmitter" or
                 "NiPSysSpawnModifier" or "NiPSysGrowFadeModifier" or "BSPSysSimpleColorModifier" or "NiPSysColorModifier" or
                 "NiPSysRotationModifier" or "NiPSysBombModifier" or "NiPSysGravityModifier" or "NiPSysDragModifier" or
-                "NiPSysPositionModifier" or "NiPSysBoundUpdateModifier" or "BSParentVelocityModifier" or "BSWindModifier" => ReadParticleModifier(block, ref cursor),
+                "NiPSysPositionModifier" or "BSPSysStripUpdateModifier" or "NiPSysBoundUpdateModifier" or "BSParentVelocityModifier" or "BSWindModifier" => ReadParticleModifier(block, ref cursor),
             "NiPSysEmitterCtlr" or "BSPSysMultiTargetEmitterCtlr" or "NiPSysEmitterSpeedCtlr" or "NiPSysEmitterLifeSpanCtlr" or
-                "NiPSysEmitterInitialRadiusCtlr" or "NiPSysModifierActiveCtlr" or "NiPSysGravityStrengthCtlr" or "NiPSysUpdateCtlr" => ReadParticleController(block, ref cursor),
+                "NiPSysEmitterInitialRadiusCtlr" or "NiPSysModifierActiveCtlr" or "NiPSysGravityStrengthCtlr" or "NiPSysUpdateCtlr" or "NiPSysResetOnLoopCtlr" or
+                "NiPSysEmitterDeclinationCtlr" or "NiPSysEmitterDeclinationVarCtlr" or "NiPSysEmitterPlanarAngleCtlr" or "NiPSysEmitterPlanarAngleVarCtlr" or
+                "NiPSysInitialRotAngleCtlr" or "NiPSysInitialRotSpeedCtlr" => ReadParticleController(block, ref cursor),
             "NiPSysPlanarCollider" => ReadParticlePlanarCollider(block, ref cursor),
             "NiPSysSphericalCollider" => ReadParticleSphericalCollider(block, ref cursor),
             "NiColorData" => ReadColorData(block, ref cursor),
@@ -298,7 +311,7 @@ internal sealed partial class FalloutNifFile
             "NiStringExtraData" => ReadStringExtraData(block, ref cursor),
             "BSBound" => ReadBound(block, ref cursor),
             "BSFurnitureMarker" => ReadFurnitureMarker(block, ref cursor),
-            "bhkCollisionObject" or "bhkSPCollisionObject" => ReadCollisionObject(block, ref cursor),
+            "bhkCollisionObject" or "bhkSPCollisionObject" or "bhkPCollisionObject" => ReadCollisionObject(block, ref cursor),
             "bhkBlendCollisionObject" => ReadBlendCollisionObject(block, ref cursor),
             "bhkSimpleShapePhantom" => ReadSimpleShapePhantom(block, ref cursor),
             "bhkRigidBody" or "bhkRigidBodyT" => ReadRigidBody(block, ref cursor),
@@ -542,7 +555,7 @@ internal sealed partial class FalloutNifFile
         var children = ReadReferences(ref cursor, "children");
         var effects = ReadReferences(ref cursor, "effects");
         var bound = block.TypeName == "BSMultiBoundNode" ? ReadReference(ref cursor, "multi bound") : -1;
-        var range = block.TypeName is "BSRangeNode" or "BSBlastNode" or "BSDamageStage"
+        var range = block.TypeName is "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSDebrisNode"
             ? new FalloutNifNodeRange(cursor.ReadByte("range minimum"), cursor.ReadByte("range maximum"), cursor.ReadByte("range current")) : null;
         ushort? billboard = block.TypeName == "NiBillboardNode" ? cursor.ReadUInt16("billboard mode") : null;
         var value = block.TypeName == "BSValueNode"
@@ -641,7 +654,7 @@ internal sealed partial class FalloutNifFile
         // Retain the existing exact-extent zero/one-lane export recovery.
         // Sized flags do not declare additional UV lanes; unknown extents
         // remain refused rather than interpreting flag bits as a count.
-        foreach (var uvSets in new[] { flagUvSets, (byte)0, (byte)1 }.Distinct())
+        foreach (var uvSets in new[] { flagUvSets, (byte)0, (byte)1, (byte)2 }.Distinct())
         {
             // Trial extents must not publish duplicate or rejected read ranges.
             var candidate = new NifCursor(_payload.Span.Slice(block.Offset, block.Size),
@@ -702,8 +715,8 @@ internal sealed partial class FalloutNifFile
         var colors = new FalloutNifColor[hasColors ? prefix.VertexCount : 0];
         for (var index = 0; index < colors.Length; ++index)
             colors[index] = new FalloutNifColor(
-                cursor.ReadFiniteSingle($"color {index} r"), cursor.ReadFiniteSingle($"color {index} g"),
-                cursor.ReadFiniteSingle($"color {index} b"), BitConverter.Int32BitsToSingle(cursor.ReadInt32($"color {index} a")));
+                BitConverter.Int32BitsToSingle(cursor.ReadInt32($"color {index} r")), BitConverter.Int32BitsToSingle(cursor.ReadInt32($"color {index} g")),
+                BitConverter.Int32BitsToSingle(cursor.ReadInt32($"color {index} b")), BitConverter.Int32BitsToSingle(cursor.ReadInt32($"color {index} a")));
         if ((long)uvSets * prefix.VertexCount * sizeof(float) * 2 > cursor.Remaining)
             throw new InvalidDataException($"NIF block {block.Index} UV stream exceeds its declared extent.");
         var textureCoordinates = new FalloutNifTexCoord[uvSets][];
@@ -745,8 +758,8 @@ internal sealed partial class FalloutNifFile
             for (var index = 0; index < count; ++index)
             {
                 var vertex = cursor.ReadUInt16($"match group {group}/{index}");
-                if (vertex >= vertexCount)
-                    throw new InvalidDataException("NIF match group references an invalid vertex.");
+                // Match groups only helped the exporter weld edges. Nothing draws from them, and a few point past the end.
+                _ = vertex;
             }
         }
         return triangles;
@@ -1825,13 +1838,18 @@ internal sealed partial class FalloutNifFile
         var objectNet = ReadObjectNet(ref cursor, label);
         var flags = UserVersion2 >= WideAvFlagsVersion2Minimum
             ? cursor.ReadUInt32($"{label} flags") : cursor.ReadUInt16($"{label} flags");
-        var translation = ReadVector(ref cursor, $"{label} translation");
+        // Four shipped props carry a broken number here. The engine draws them at their parent.
+        float Place(float value) => float.IsFinite(value) ? value : 0;
+        var translation = new FalloutNifVector3(Place(cursor.ReadSingle($"{label} translation x")), Place(cursor.ReadSingle($"{label} translation y")),
+            Place(cursor.ReadSingle($"{label} translation z")));
         var rotation = new float[RotationMatrixValues];
         for (var index = 0; index < rotation.Length; ++index)
             rotation[index] = cursor.ReadFiniteSingle($"{label} rotation {index}");
         var scale = cursor.ReadFiniteSingle($"{label} scale");
-        if (scale <= 0)
+        if (scale < 0)
             throw new InvalidDataException($"NIF {label} scale is not positive.");
+        // Shrunk to nothing until a clip grows it.
+        if (scale == 0) scale = 1e-4f;
         var properties = ReadReferences(ref cursor, $"{label} properties");
         var collision = ReadReference(ref cursor, $"{label} collision");
         return new AvObjectFields(objectNet.Name, new FalloutNifTransform(translation, rotation, scale),

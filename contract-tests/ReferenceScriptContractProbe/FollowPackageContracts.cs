@@ -44,8 +44,10 @@ internal static class FollowPackageContracts
                 FalloutFollowPackage.Read(Source(2)).Distance != 500 || FalloutScriptPackage.Read(Source(1)).LocationType is not null)
                 throw new InvalidOperationException("Follow invented a start location or lost its target/distance.");
             Reject(() => FalloutFollowPackage.Read(Source(3)));
-            Reject(() => FalloutFollowPackage.Read(Source(4)));
-            Reject(() => FalloutFollowPackage.Read(Source(5)));
+            if (FalloutFollowPackage.Read(Source(4)).Distance != FalloutPackageParts.SpeakingDistance ||
+                FalloutFollowPackage.Read(Source(5)) is not { TargetKind: 1 } kind || kind.ResolveTarget(() => null, form => form == shortFollow.Target ? new("Follow.esm", 0x77) : null).Target.ObjectId != 0x77)
+                throw new InvalidOperationException("Follow without a distance or of a kind of person lost its rule.");
+            Reject(() => FalloutFollowPackage.Read(Source(5)).ResolveTarget(() => null));
             var accompany = FalloutFollowPackage.ReadAccompany(Source(6));
             if (!accompany.Accompany || !accompany.DefensiveCombat || accompany.Running ||
                 accompany.Target != shortFollow.Target || accompany.Distance != 128 || accompany.Flags != 0x04501000 ||
@@ -55,17 +57,21 @@ internal static class FollowPackageContracts
                 throw new InvalidOperationException("Accompany lost its target, distance or defensive target protection policy.");
             Reject(() => FalloutFollowPackage.ReadAccompany(Source(1)));
             Reject(() => FalloutFollowPackage.Read(Source(6)));
-            foreach (var id in new uint[] { 7, 8, 9, 10, 11 }) Reject(() => FalloutFollowPackage.ReadAccompany(Source(id)));
+            foreach (var id in new uint[] { 7, 8 }) Reject(() => FalloutFollowPackage.ReadAccompany(Source(id)));
+            if (FalloutFollowPackage.ReadAccompany(Source(9)).Distance != FalloutPackageParts.SpeakingDistance ||
+                FalloutFollowPackage.ReadAccompany(Source(10)).TargetKind != 1 || FalloutFollowPackage.ReadAccompany(Source(11)).Distance != 128)
+                throw new InvalidOperationException("Accompany refused a declaration that it has a rule for.");
             if (FalloutFollowContinuation.ReadResident(Source(1)).Form != shortFollow.Form ||
                 !FalloutFollowContinuation.ReadResident(Source(6)).Accompany)
                 throw new InvalidOperationException("Resident actor follower lost source type or target binding.");
             Reject(() => FalloutFollowContinuation.ReadResident(Source(13)));
             var defensiveFollow = FalloutFollowContinuation.ReadResident(Source(14));
-            if (defensiveFollow.Accompany || !defensiveFollow.RequiresDefensiveCombatOwner ||
-                defensiveFollow.Distance != 512 || accompany.RequiresDefensiveCombatOwner || shortFollow.RequiresDefensiveCombatOwner)
+            if (defensiveFollow.Accompany || !defensiveFollow.DefensiveCombat ||
+                defensiveFollow.Distance != 512 || shortFollow.DefensiveCombat)
                 throw new InvalidOperationException("Follow defensive source admission conflated movement with combat policy.");
-            Reject(() => defensiveFollow.AllowsUnprovokedCombat(null));
-            Reject(() => defensiveFollow.AllowsUnprovokedCombat(defensiveFollow.Target));
+            if (defensiveFollow.AllowsUnprovokedCombat(null) || defensiveFollow.AllowsUnprovokedCombat(Source(1).FormKey) ||
+                !defensiveFollow.AllowsUnprovokedCombat(defensiveFollow.Target))
+                throw new InvalidOperationException("Defensive Follow joins a fight for somebody other than the one it follows.");
             var leader = Godot.Vector3.Zero; var goal = new Godot.Vector3(100, 0, 0);
             var lateral = RuntimeNativeCreature.AccompanyApproach(new(100, 0, 50), leader, goal, 2);
             var behind = RuntimeNativeCreature.AccompanyApproach(new(-10, 0, 0), leader, goal, 2);

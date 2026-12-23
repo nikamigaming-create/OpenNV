@@ -11,8 +11,9 @@ internal static class ClassicCountrySky
         BackgroundMode = Godot.Environment.BGMode.Sky,
         Sky = ClassicHorizon.Sky(),
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
-        AmbientLightColor = new Color("bfcee0"),
-        AmbientLightEnergy = .55f,
+        // The sunlit ground throws warm light back into every shade.
+        AmbientLightColor = new Color("d2c8bb"),
+        AmbientLightEnergy = .86f,
         TonemapMode = Godot.Environment.ToneMapper.Filmic,
         TonemapExposure = 1.14f,
         TonemapWhite = 3.25f,

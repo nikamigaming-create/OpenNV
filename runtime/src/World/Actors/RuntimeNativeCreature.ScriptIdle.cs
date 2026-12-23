@@ -360,7 +360,13 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         {
             if ((AmbientIdleActive || MarkerIdleActive) && state.Injury?.Dead == true) ClearScriptIdleOwner();
             CancelDisabledScriptIdle();
-            state.CreatureScriptIdle = CaptureScriptIdle(retiring: true);
+            if (ScriptIdleCaptureBlocker(retiring: true) is { } blocker)
+            {
+                // A gesture that cannot be put away as it stands ends with the creature's leaving; it takes up its routine anew on return.
+                GD.PushWarning($"OPENNV_CREATURE_IDLE_ENDED_BY_UNLOAD reference={state.Reference} {blocker}");
+                state.CreatureScriptIdle = null;
+            }
+            else state.CreatureScriptIdle = CaptureScriptIdle(retiring: true);
             retained = true;
         }
         finally

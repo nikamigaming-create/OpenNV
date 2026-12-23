@@ -39,6 +39,8 @@ internal partial class RuntimeNativeExteriorLod : Node3D
     private long _residentBytes;
     private int _detailRadius;
     private bool _completeTerrainCover, _completeObjectCover;
+    private FalloutPluginStack _records = null!;
+    private FalloutFormKey _world;
     private bool _completeOrdinaryWaterCover, _completeReflectiveWaterCover;
     private double _detailImageMilliseconds, _detailTextureMilliseconds, _detailBindingMilliseconds;
     private int _detailBoundMaterials;
@@ -96,7 +98,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units)
     {
-        _source = source; _units = units;
+        _source = source; _units = units; _records = records; _world = grid.Scene.Cell.Worldspace ?? default;
         var worldName = FalloutExteriorLod.WorldName(records, grid.Scene.Cell.Worldspace ??
             throw new InvalidDataException("Exterior LOD has no worldspace."));
         var settings = FalloutInstallationSettings.Read(source);
@@ -318,13 +320,14 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             {
                 if (tile.Error is { } failure) { Report(tile.Path!, failure); continue; }
                 if (tile.Source is null) continue;
-                var complete = true;
+                var complete = true; var waters = new List<MeshInstance3D>();
                 RuntimeNativeNifMeshBuilder.LodAssembly? assembly = null;
                 try
                 {
                     if (isTerrain) terrainCoverage = new(tile.Source);
                     Action<FalloutNifGeometry>? omitted = isTerrain ? geometry =>
                     {
+                        if (FarWater(tile.Source, geometry) is { } sheet) { waters.Add(sheet); return; }
                         var coverage = terrainCoverage ?? throw new InvalidOperationException("Terrain source coverage is absent.");
                         var role = coverage.Omit(geometry.Block.Index);
                         complete = coverage.TerrainComplete;
@@ -346,9 +349,10 @@ internal partial class RuntimeNativeExteriorLod : Node3D
                         catch (Exception error) { Report(tile.Path!, error); failed = true; break; }
                         yield return false;
                     }
-                    if (failed) continue;
+                    if (failed) { foreach (var sheet in waters) sheet.Free(); continue; }
                     var model = assembly.Take();
-                    if (model.Surfaces == 0) { model.Root.Free(); continue; }
+                    if (model.Surfaces == 0 && waters.Count == 0) { model.Root.Free(); continue; }
+                    foreach (var sheet in waters) model.Root.AddChild(sheet);
                     root.AddChild(model.Root); bytes += model.Vertices * 80L;
                     if (isTerrain) terrain = (model.Root, complete); else objects = (model.Root, complete);
                 }
@@ -356,7 +360,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             if (terrain.Root is null && objects.Root is null) { _failed.Add(payload.Block); yield break; }
             var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
             var materials = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial))
-                .OfType<ShaderMaterial>().Where(material => material.ResourceName == NativeNifLodMaterial.ResourceIdentity).Distinct().ToArray();
+                .OfType<ShaderMaterial>().Where(material => material.ResourceName is NativeNifLodMaterial.ResourceIdentity or NativeWaterMaterial.ResourceIdentity).Distinct().ToArray();
             foreach (var mesh in meshes) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             var morphEnd = payload.Block.Level * 2 * 4096 * _catalog.SplitMultiplier * _units;
             foreach (var material in materials)
@@ -375,6 +379,24 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             published = true;
         }
         finally { if (!published) root.Free(); }
+    }
+
+    // The second and third shapes of a far tile carry no look of their own: they are the land's far water.
+    private MeshInstance3D? FarWater(FalloutNifFile source, FalloutNifGeometry geometry)
+    {
+        if (RuntimeNativeNifMeshBuilder.TerrainStreamRoles(source).GetValueOrDefault(geometry.Block.Index) is not
+            (RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater or RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater) ||
+            RuntimeNativeWater.Shape(source, geometry, _units) is not { } shape) return null;
+        // A reflecting river was already lifted out of its tile when it was written, so it carries the tile's place itself.
+        var root = source.ReadNode(source.Roots[0]); var place = RuntimeNativeWater.Local(geometry.Transform, _units);
+        if (geometry.Transform.Translation != root.Transform.Translation) place = RuntimeNativeWater.Local(root.Transform, _units) * place;
+        return new MeshInstance3D
+        {
+            Name = $"Water_{geometry.Block.Index}",
+            Mesh = shape,
+            Transform = place,
+            MaterialOverride = NativeWaterMaterial.For(_records, _source, FalloutWaterLook.FarAway(_records, _world), _units, true)
+        };
     }
 
     private static string UploadSource(Payload payload) =>

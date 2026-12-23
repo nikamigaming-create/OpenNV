@@ -96,7 +96,7 @@ internal partial class RuntimeNativeNpc
         _packageEvents is { Active: { } active, Done: false, Error: null, LastEvent: "POBA" } lifecycle &&
         active.Form == failure.Package && lifecycle.LastPackage == failure.Package &&
         lifecycle.Revision is > 0 and < long.MaxValue &&
-        _packageIdleSource is { Procedure: 12, Idles.Count: 0 } && _packageIdles is null &&
+        _packageIdleSource is { Sandboxes: true } && _packageIdles is null &&
         _packageIdleError is null && _idleReplays.Remaining.Count == 0 &&
         _sandboxWander is null && state.PackageMotion is null &&
         state.PackageBindingFailure is null && state.DeferredPackageContinuation is null &&

@@ -14,7 +14,6 @@ internal static class FalloutPlacedLightResolver
 {
     internal const uint DynamicFlag = 1;
     private const int StaticDuration = -1;
-    private const float StaticFalloff = 1.0f;
     private const float StaticFieldOfViewDegrees = 90.0f;
     private const uint StaticNearClip = 0;
     private const float StaticPeriod = 0.0f;
@@ -66,7 +65,7 @@ internal static class FalloutPlacedLightResolver
     internal static void RequirePoint(FalloutLightDefinition source, FalloutFormKey form)
     {
         if (source.Duration != StaticDuration || (source.Flags & ~(DynamicFlag | FalloutLightFlicker.Flags | FalloutLightPulse.Flags)) != 0 ||
-            source.Falloff != StaticFalloff ||
+            !float.IsFinite(source.Falloff) || // the exponent shapes a spot's cone; a point light fades by its radius alone
             source.FieldOfViewDegrees != StaticFieldOfViewDegrees ||
             source.NearClip != StaticNearClip || source.Period != StaticPeriod ||
             source.ColorAlpha != StaticColorAlpha)

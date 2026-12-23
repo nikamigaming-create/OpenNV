@@ -8,6 +8,8 @@ internal sealed partial class ClassicCountryLand : Node3D
 {
     private readonly record struct Patch(int X, int Y, int Step);
     private const int Cells = 32, Whole = 2048, Rim = 320;
+    // A patch is halved when it is nearer than so many times its own size: every cell is drawn for four hundred metres round.
+    private const float Fine = 2.2f;
     private ClassicCountryMap _map = null!;
     private ShaderMaterial _ground = null!;
     private readonly Dictionary<Patch, MeshInstance3D> _shown = [];
@@ -67,18 +69,20 @@ internal sealed partial class ClassicCountryLand : Node3D
         void Split(int x, int y, int size)
         {
             var near = (at - new Vector2(x, y)).Clamp(Vector2.Zero, Vector2.One * size) + new Vector2(x, y);
-            if (size > Cells && near.DistanceTo(at) < size * 1.15f) { var half = size / 2; Split(x, y, half); Split(x + half, y, half); Split(x, y + half, half); Split(x + half, y + half, half); }
+            if (size > Cells && near.DistanceTo(at) < size * Fine) { var half = size / 2; Split(x, y, half); Split(x + half, y, half); Split(x, y + half, half); Split(x + half, y + half, half); }
             else wanted.Add(new(x, y, size / Cells));
         }
         Split(-Rim, -Rim, Whole); _wanted = wanted;
         foreach (var patch in wanted.Where(patch => !_shown.ContainsKey(patch) && !_waiting.ContainsKey(patch)).OrderBy(patch => patch.Step))
             if (_asked.Add(patch)) Task.Run(() => _ready.Enqueue(Build(patch)));
+        // The land is never first seen with holes in it.
+        if (_shown.Count == 0) Finish();
     }
 
     /// <summary>Finishes everything asked for at once, before the land is first seen.</summary>
     internal void Finish() { while (_asked.Count != 0) { Take(int.MaxValue); if (_asked.Count != 0) Thread.Sleep(1); } Change(); }
 
-    public override void _Process(double delta) { Take(6); Change(); }
+    public override void _Process(double delta) { if (Settled) return; Take(8); Change(); }
 
     private void Take(int most)
     {
@@ -93,13 +97,19 @@ internal sealed partial class ClassicCountryLand : Node3D
         }
     }
 
-    // Old and new patches never overlap: the picture changes over when all of the new ones are there.
+    // Old and new patches never overlap: a piece of the picture changes over when all of its new patches are there.
     private void Change()
     {
-        if (_waiting.Count == 0 && _shown.Count == _wanted.Count || _wanted.Any(patch => !_shown.ContainsKey(patch) && !_waiting.ContainsKey(patch))) return;
-        foreach (var patch in _shown.Keys.Where(patch => !_wanted.Contains(patch)).ToArray()) { _shown[patch].QueueFree(); _shown.Remove(patch); }
-        foreach (var (patch, node) in _waiting) if (_wanted.Contains(patch)) { AddChild(node); _shown[patch] = node; } else node.QueueFree();
-        _waiting.Clear();
+        foreach (var patch in _waiting.Keys.Where(patch => !_wanted.Contains(patch)).ToArray()) { _waiting[patch].QueueFree(); _waiting.Remove(patch); }
+        foreach (var old in _shown.Keys.Where(patch => !_wanted.Contains(patch)).ToArray())
+        {
+            if (!_shown.TryGetValue(old, out var node)) continue; var over = _wanted.Where(patch => Meet(old, patch)).ToArray(); if (over.Any(patch => !_waiting.ContainsKey(patch) && !_shown.ContainsKey(patch))) continue;
+            // One new patch may stand for several old ones.
+            var gone = over.Length == 0 ? [old] : _shown.Keys.Where(patch => !_wanted.Contains(patch) && over.Any(next => Meet(next, patch))).ToArray(); if (gone.Any(patch => _wanted.Any(next => Meet(next, patch) && !_waiting.ContainsKey(next) && !_shown.ContainsKey(next)))) continue;
+            foreach (var patch in gone) { _shown[patch].QueueFree(); _shown.Remove(patch); }
+        }
+        foreach (var (patch, node) in _waiting.ToArray()) if (!_shown.Keys.Any(old => Meet(old, patch))) { AddChild(node); _shown[patch] = node; _waiting.Remove(patch); }
+        static bool Meet(Patch a, Patch b) => a.X < b.X + b.Step * Cells && b.X < a.X + a.Step * Cells && a.Y < b.Y + b.Step * Cells && b.Y < a.Y + a.Step * Cells;
     }
 
     public override void _ExitTree() { foreach (var node in _waiting.Values) node.QueueFree(); _waiting.Clear(); }
@@ -170,16 +180,19 @@ internal sealed partial class ClassicCountryLand : Node3D
             // The rings drawn round the old towns and its violet shadows are ink, not ground.
             tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
             // Bare rock where it is steep, seen from the side it faces.
-            float steep = smoothstep(.12, .27, slope + (fine - .5) * .12);
+            float steep = smoothstep(.13, .3, slope + (fine - .5) * .3 + (patches - .5) * .12);
             if (steep > .003) {
                 vec3 side = pow(abs(up), vec3(4.)); side /= side.x + side.y + side.z; vec3 place = vec3(metres.x, high, metres.y) / 6.5;
                 vec3 stone = texture(rock, place.zy).rgb * side.x + texture(rock, place.xz).rgb * side.y + texture(rock, place.xy).rgb * side.z;
-                ground = mix(ground, stone * vec3(1.09, 1., .84) * mix(vec3(1), tint, .35) * 1.1, steep); relief = mix(relief, texture(rock_n, place.xz + place.y * .7).rgb, steep);
+                // Beds of darker and paler stone, streaked where water runs down.
+                float bed = field(vec2(high * .42 + patches * 3., metres.x * .006)), streak = field(vec2(dot(metres, vec2(.7, .7)) * .55, high * .05));
+                stone = mix(stone, vec3(dot(stone, vec3(.3, .59, .11))), .3) * mix(.55, 1.08, bed) * mix(.72, 1.08, streak);
+                ground = mix(ground, stone * vec3(1.03, 1., .9) * mix(vec3(1), tint, .25) * .82, steep); relief = mix(relief, texture(rock_n, place.xz + place.y * .7).rgb, steep);
             }
             float beach = smoothstep(sea + 2.6, sea + 1.1, high + fine * .8); ground = mix(ground, lay(sand, p, two) * vec3(1.05, 1., .88), beach); relief = mix(relief, texture(sand_n, p).rgb, beach);
             // What is left of the road: broken asphalt with dirt washed over it.
             float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float tarred = smoothstep(edge + .35, edge - .35, road) * smoothstep(.66, .52, patches * .55 + broken * .45);
-            float track = smoothstep(7.2, 4.4, road + (fine - .5) * 3.); ground = mix(ground, lay(dirt, p * 1.3, two) * 1.12, track * .7);
+            float track = smoothstep(9.5, 3.6, road + (fine - .5) * 7. + (broken - .5) * 3.); ground = mix(ground, lay(dirt, p * 1.3, two) * .9 * mix(vec3(1), tint, .5), track * .6);
             vec2 q = metres / 3.6; vec3 tar = lay(asphalt, q, two * .7); ground = mix(ground, tar, tarred * .93); relief = mix(relief, texture(asphalt_n, q).rgb, tarred);
             float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * tarred * .55);
             ground *= mix(1., .45, smoothstep(sea + .5, sea - .2, high));

@@ -77,12 +77,15 @@ public partial class NativeNifInstanceAudit
             player.SeekSourceTime(range.StopTime);
             RequireEmptySequence(player.SourceTimeSeconds == range.StartTime,
                 "Explicit pose sampling changed ordinary looping Seek semantics.");
-            foreach (var invalid in new[] { "manager", "palette", "keys", "cycle", "range", "frequency", "name", "channel" })
+            foreach (var invalid in new[] { "palette", "range", "frequency", "name" })
                 RejectEmptySequence(() =>
                 {
                     var admitted = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(EmptyManagedSequenceFixture(invalid)), .02f);
                     admitted.Root.Free();
                 });
+            // What the shipped files do write: another owner named, no keys, a sequence that repeats, a channel for a part that is not there.
+            foreach (var odd in new[] { "manager", "keys", "cycle", "channel" })
+                RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(EmptyManagedSequenceFixture(odd)), .02f).Root.Free();
             GD.Print("OPENNV_EMPTY_MANAGED_SEQUENCE_PASS fullNif=true sourceSurface=true loopKeys=true finiteCompletion=true instanceIsolation=true coldConsumedKeys=true sourceDriftRejected=true malformedBindingsRejected=true pixels=unverified");
         }
         finally { first?.Free(); second?.Free(); prototype.Scene.Root.Free(); }
