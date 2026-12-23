@@ -52,6 +52,19 @@ internal partial class RuntimeNativePlayer
                 ammo is { } form ? Math.Max(0, (_presentationInventory!.Item(form)?.Count ?? 0) - _presentationInventory.LoadedInventoryRounds(form)) : 0);
         }
     }
+    /// <summary>The short name of the ammunition in use, where it is a special kind.</summary>
+    internal string? AmmunitionKind
+    {
+        get
+        {
+            if (AmmunitionHud is null || _weaponHandling!.Ammunition(_firstPerson!.Weapon!) is not { } ammo) return null;
+            if (_ammunitionKind.Ammunition == ammo) return _ammunitionKind.Name;
+            var name = _presentationRecords!.GetEffective(ammo).ReadSubrecords().FirstOrDefault(part => part.Signature == "QNAM").Data;
+            _ammunitionKind = (ammo, name.Length > 1 ? FalloutDialogueTopic.Text(name.Span) : null);
+            return _ammunitionKind.Name;
+        }
+    }
+    private (FalloutFormKey? Ammunition, string? Name) _ammunitionKind;
     internal string? WeaponActionNotice => _weaponActionError is null ? null :
         _weaponActionError.StartsWith("Firing", StringComparison.Ordinal) ? "Firing is not implemented yet." : "Weapon action unavailable.";
     internal object WeaponHandlingState => new

@@ -38,8 +38,7 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "ispcsleeping" => NativeSleeping ? 1 : 0,
             "getpcsleephours" => NativeSleepHours,
             "getlastplayeraction" => _nativePlayer?.ScriptAnimationAction == 2 ? 3 : 0,
-            // Nobody here gambles yet, so nobody has won anything.
-            "getcasinowinningslevel" or "getcasinowinningstage" => 0,
+            "getcasinowinningslevel" or "getcasinowinningstage" => form is { } casino ? _nativeOpeningStageDriver!.CasinoWinningsLevel(casino) : 0,
             "getradiationlevel" => player ? _nativePlayer?.RadiationLevel ?? 0 : 0,
             "istimepassing" => NativeSleeping ? 1 : 0,
             "whichservicemenu" => _nativeOpeningStageDriver?.LastService ?? 0,

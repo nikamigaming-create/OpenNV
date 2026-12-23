@@ -1447,6 +1447,18 @@ if (args.Length >= 5 && args[0] == "--audit-challenges")
     OwnedChallengeProbe.Run(args[1], args[2], args[3], args[4], args[5..]);
     return;
 }
+if (args is ["--casino-contracts"])
+{
+    CasinoContracts.Run();
+    return;
+}
+if (args.Length >= 3 && args[0] == "--audit-casinos")
+{
+    RuntimeLiveContentSource.Configure(args[1], RuntimeLiveContentSource.FalloutNewVegasGame, [], args[2..]);
+    using var records = FalloutPluginStack.Load(RuntimeLiveContentSource.Current!.PluginSources);
+    CasinoContracts.Owned(records, RuntimeLiveContentSource.Current!);
+    return;
+}
 if (args is ["--age-race-contracts"])
 {
     AgeRaceContracts.Run();
@@ -2028,6 +2040,7 @@ Each(() => ReferenceAccessContracts.LockpickContracts());
 Each(() => NumericGameSettingContracts.Run());
 Each(() => ActorAppearanceContracts.Run());
 Each(() => ChallengeContracts.Run());
+Each(() => CasinoContracts.Run());
 Each(() => AgeRaceContracts.Run());
 Each(() => FaceGeometryContracts.Run());
 Each(() => ScriptSoundContracts.Run());

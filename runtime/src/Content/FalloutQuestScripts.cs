@@ -68,7 +68,8 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
     IReadOnlyList<FalloutFormKey>? SaidInfos = null, int ParserVersion = 0,
     FalloutScriptValueStoreSnapshot? Values = null, FalloutAuxiliaryStoreSnapshot? Auxiliary = null,
     FalloutChallengesSnapshot? Challenges = null, FalloutRadioStationsSnapshot? Radio = null,
-    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null)
+    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null,
+    FalloutCasinoWinningsSnapshot? CasinoWinnings = null)
 {
     internal void Validate()
     {
@@ -271,6 +272,7 @@ internal sealed partial class FalloutQuestScripts
         (_scriptManualSaves ??= new(_records));
     internal FalloutChallenges Challenges { get; }
     internal FalloutMiscStatistics MiscStatistics { get; }
+    internal FalloutCasinoWinnings CasinoWinnings { get; } = new();
     internal FalloutRadioStations? Radio { get; }
     internal FalloutScriptEvents Events { get; }
     internal HashSet<FalloutFormKey> SaidInfos { get; } = [];
@@ -394,7 +396,7 @@ internal sealed partial class FalloutQuestScripts
             .Concat(_messages.Select(message => message.Request!)).ToArray(),
         _inventory.Notifications.Capture(), MessageResults.Capture(), Session.Capture(), SaidInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
         FalloutGameModeProgram.ParserVersion, ScriptValues.Capture(), Auxiliary.CapturePermanent(), Challenges.Capture(), Radio?.Capture(),
-        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay);
+        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay, CasinoWinnings.Capture());
     }
 
     internal void Restore(FalloutQuestScriptsSnapshot snapshot)
@@ -404,6 +406,7 @@ internal sealed partial class FalloutQuestScripts
         snapshot.Validate();
         Challenges.Restore(snapshot.Challenges);
         MiscStatistics.Restore(snapshot.MiscStatistics);
+        CasinoWinnings.Restore(snapshot.CasinoWinnings);
         Radio?.Restore(snapshot.Radio);
         ScriptValues.Restore(snapshot.Values);
         Auxiliary.RestorePermanent(snapshot.Auxiliary);

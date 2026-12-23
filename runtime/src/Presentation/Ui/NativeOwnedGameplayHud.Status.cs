@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -12,11 +13,12 @@ internal enum NativeHudStealth { Hidden, Detected, Caution, Danger }
 
 /// <summary>What the rest of the display shows. Angles are seen from above, 0 straight ahead and growing to the right.</summary>
 internal sealed record NativeHudStatus(NativeHudFoe? Foe, NativeHudStealth? Stealth, float Rads, float RadsPerSecond, IReadOnlySet<int> CrippledLimbs,
-    float? HitAngle, long Hits, IReadOnlyList<float> Explosives);
+    float? HitAngle, long Hits, IReadOnlyList<float> Explosives, FalloutArmorShown OwnArmor, FalloutArmorShown FoeArmor, long FoeBlows,
+    string? AmmoKind, IReadOnlySet<string> Needs);
 
 internal partial class NativeOwnedGameplayHud
 {
-    private const float FoeLingers = 1.5f, HitFades = .9f, RadsLinger = 2;
+    private const float FoeLingers = 1.5f, HitFades = .9f, RadsLinger = 2, ArmorLingers = 3;
     private static readonly (string Tile, int Limb, Vector2 At, Vector2 Size)[] Figure =
     [
         // Where the games' own status page has each part of the body, without its enlargement.
@@ -26,7 +28,10 @@ internal partial class NativeOwnedGameplayHud
     ];
     private Func<NativeHudStatus?>? _status;
     private NativeHudStatus? _lastStatus;
-    private XElement? _foe, _foeName, _foeMeter, _stealth, _stealthText, _rads, _limbs, _hitLeft, _hitRight, _explosive;
+    private XElement? _foe, _foeName, _foeMeter, _stealth, _stealthText, _rads, _limbs, _hitLeft, _hitRight, _explosive, _ammoKind, _needs;
+    private readonly XElement?[] _shields = new XElement?[4];
+    private float _ownArmorShown, _foeArmorShown;
+    private long _foeBlowsSeen;
     private float _foeShown, _hitShown, _radsShown, _figureClock;
     private long _hitsSeen;
     private string? _statusError;
@@ -75,6 +80,46 @@ internal partial class NativeOwnedGameplayHud
         _explosive = template("template_explosive_indicator", menu); _tiles.Bind(_explosive, "visible", 0); _tiles.Bind(_explosive, "alpha", 255);
     }
 
+    // New Vegas alone has these: shields for armor that holds or is got through, the kind of ammunition, and what the body needs.
+    private void InitializeNewVegasStatus(XElement source, Func<string, XElement> branch)
+    {
+        if (_foe is null || !source.Elements().Any(tile => (string?)tile.Attribute("name") == "HardcoreMode")) return;
+        var names = new[] { "DDTIcon", "DDTIconAP", "DDTIconEnemy", "DDTIconEnemyAP" };
+        for (var index = 0; index < names.Length; index++) { _shields[index] = branch(names[index]); _tiles.Bind(_shields[index]!, "visible", 0); }
+        _ammoKind = branch("AmmoTypeLabel"); _tiles.Bind(_ammoKind, "visible", 0); _tiles.Text[_ammoKind] = "";
+        _needs = branch("HardcoreMode"); _tiles.Bind(_needs, "locus", 1);
+        foreach (var tile in _needs.Elements().Where(tile => tile.Attribute("name") is not null)) _tiles.Bind(tile, "visible", 0);
+    }
+
+    private void LayoutNewVegasStatus()
+    {
+        if (_needs is null) return;
+        foreach (var index in Enumerable.Range(0, 4))
+        {
+            var beside = index < 2 ? _hp! : _foe!;
+            _tiles.Bind(_shields[index]!, "x", _tiles.Number(beside, "x") + (index < 2 ? 330 : _tiles.Number(_foe!, "width"))); _tiles.Bind(_shields[index]!, "y", _tiles.Number(beside, "y") + (index < 2 ? 35 : 4));
+        }
+        _tiles.Bind(_ammoKind!, "x", _tiles.Number(_ap!, "x") + 315); _tiles.Bind(_ammoKind!, "y", _tiles.Number(_ap!, "y") + 104);
+        _tiles.Bind(_needs, "x", _tiles.Number(_ap!, "x")); _tiles.Bind(_needs, "y", _tiles.Number(_ap!, "y") - 28);
+    }
+
+    private void UpdateNewVegasStatus(NativeHudStatus now, bool first, bool struck, float seconds, Action<XElement, string, float> show, Action<XElement, string> say)
+    {
+        if (_needs is null) return;
+        _ownArmorShown = struck ? ArmorLingers : _ownArmorShown - seconds;
+        var blow = now.FoeBlows != _foeBlowsSeen; _foeBlowsSeen = now.FoeBlows; _foeArmorShown = blow && !first ? ArmorLingers : _foeArmorShown - seconds;
+        show(_shields[0]!, "visible", _ownArmorShown > 0 && now.OwnArmor == FalloutArmorShown.Holds ? 1 : 0); show(_shields[1]!, "visible", _ownArmorShown > 0 && now.OwnArmor == FalloutArmorShown.Pierced ? 1 : 0);
+        var foe = _foeArmorShown > 0 && _foeShown > 0;
+        show(_shields[2]!, "visible", foe && now.FoeArmor == FalloutArmorShown.Holds ? 1 : 0); show(_shields[3]!, "visible", foe && now.FoeArmor == FalloutArmorShown.Pierced ? 1 : 0);
+        show(_ammoKind!, "visible", now.AmmoKind is null ? 0 : 1); if (now.AmmoKind is { } kind) say(_ammoKind!, kind);
+        var x = 350f;
+        foreach (var tile in _needs.Elements().Where(tile => tile.Attribute("name") is not null).Reverse())
+        {
+            var wanted = now.Needs.Contains((string)tile.Attribute("name")!); show(tile, "visible", wanted ? 1 : 0);
+            if (wanted) { show(tile, "x", x); x -= 62; }
+        }
+    }
+
     private static XElement Named(XElement parent, string name) => parent.Elements().Single(tile => (string?)tile.Attribute("name") == name);
 
     // Where the original programs put these is not written in their layout; the places are our own.
@@ -86,6 +131,7 @@ internal partial class NativeOwnedGameplayHud
         _tiles.Bind(_stealth!, "x", (int)((Size.X - _tiles.Number(_stealth!, "width")) / 2)); _tiles.Bind(_stealth!, "y", edge);
         _tiles.Bind(_rads!, "x", Size.X - edge - _tiles.Number(_rads!, "width")); _tiles.Bind(_rads!, "y", edge);
         _tiles.Bind(_limbs!, "x", Size.X - edge - 130); _tiles.Bind(_limbs!, "y", edge + 110);
+        LayoutNewVegasStatus();
         foreach (var (tile, x) in new[] { (_hitLeft!, 0f), (_hitRight!, Size.X - 30) }) { _tiles.Bind(tile, "x", x); _tiles.Bind(tile, "y", Size.Y / 2 - 90); }
     }
 
@@ -123,6 +169,8 @@ internal partial class NativeOwnedGameplayHud
                 foreach (var (name, limb, _, _) in Figure) Show(Named(_limbs!, name), "alpha", !now.CrippledLimbs.Contains(limb) ? 70 : lit ? 255 : 110);
             }
 
+            var struck = now.Hits != _hitsSeen && before is not null;
+            UpdateNewVegasStatus(now, before is null, struck, seconds, Show, Say);
             if (now.Hits != _hitsSeen) { _hitsSeen = now.Hits; if (before is not null) _hitShown = HitFades; }
             else _hitShown = Math.Max(0, _hitShown - seconds);
             var strength = _hitShown / HitFades * 255; var from = now.HitAngle ?? 0;

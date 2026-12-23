@@ -110,6 +110,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     /// <summary>Who struck the player last, and how often the player has been struck.</summary>
     internal FalloutFormKey? LastHitBy { get; private set; }
     internal long HitsTaken { get; private set; }
+    internal FalloutArmorShown LastArmor { get; private set; }
+    internal FalloutPlayerNeedLevels Needs => _ingestibles.Needs;
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
         LastHitBy = damage.By; ++HitsTaken;
@@ -122,6 +124,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
         }
         if (amount > 0) Look(HitLook);
+        LastArmor = defense.Shown(_pluginStack, amount, damage.AmmoEffects);
         _vitals.Damage(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), part, limb);
         foreach (var (spell, onlyWhenKilled) in strike?.Effects ?? []) if (!onlyWhenKilled) _scripts.References!.ReceiveSpell?.Invoke(PlayerKey, damage.By!.Value, spell);
     }

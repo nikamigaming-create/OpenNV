@@ -48,6 +48,9 @@ internal abstract partial class NativeOwnedServiceMenu : Control
         AddArea(tile, button);
     }
 
+    /// <summary>Does what a button would do, for a key or a pad that stands for it.</summary>
+    protected bool Press(string name) { var tile = Named(name); if (Enabled(tile)) Try(_actions[tile]); return true; }
+
     protected void AddArea(XElement tile, Control control) { AddChild(control); _targets.Add((tile, control)); }
 
     protected bool Enabled(XElement tile) => Tiles.Number(tile, "target") != 0 && tile.AncestorsAndSelf()

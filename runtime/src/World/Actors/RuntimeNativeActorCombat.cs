@@ -180,6 +180,8 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             var strike = _world.Strike(damage, attacker, _state.Reference, hitWeapon, explosionDamage, Unaware(attacker));
             var defense = _world.Against(_world.Defense(_state.Reference, level, globals), strike, _state.Reference, attacker, hitWeapon);
             var amount = defense.Absorb(_records, strike.Amount, damage.AmmoEffects);
+            if (attacker == _records.RuntimeFormKey(0x14))
+                _world.LastArmorStruck = (_state.Reference, defense.Shown(_records, strike.Amount, damage.AmmoEffects), _world.LastArmorStruck.Blow + 1);
             var health = _world.Health(_state.Reference);
             var body = _world.BodyParts(_state.Reference); var bodyPart = body.Parts.Single(value => value.Type == part);
             var unprovoked = !Dead && !EngagedWith(attacker) && _world.ActorRelation(_state.Reference, attacker) != 1;

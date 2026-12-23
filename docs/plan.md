@@ -37,7 +37,7 @@ has moved.
 | Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
 | Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
 | Arrive at every place the Fallout 3 and New Vegas maps name | Pass: 188 of 188 and 158 of 158. Five more Fallout 3 markers are switched off by the game itself and are no longer shown |
-| Script lines run one by one against the real records, New Vegas | 71,016 lines, 83 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
+| Script lines run one by one against the real records, New Vegas | 71,016 lines, 69 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
 | Same, Fallout 3 | 69,046 lines, 74 refused |
 | Every chem, food, drink, poison, spell, illness, worn effect, perk and challenge of both later games | 1,428 and 862 taken, worn, learned or finished, none refused. Conditions are stand-ins, and the lines of effect scripts are covered by the check above. All 105 New Vegas challenges can be finished and pay once. Chems, whiskey, addiction and stealth also tried in both running games, a poisoned blade in New Vegas. Withdrawal, hardcore needs over days and poison striking somebody are not yet tried in play. Not carried out yet: power attacks and the perks that act on them, three detection perks, five kinds of weapon mod |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
@@ -179,9 +179,16 @@ add a check that fails without the fix, then update this file.
   other uses, about 1,100 in both games, have only been read.
 - **Interface:** Pip-Boy item actions, local map, fast travel, hotkeys, repair.
   The display now has an enemy's health, the stealth state, radiation taken in,
-  crippled limbs, the side a blow came from and a warning of live grenades. No
-  picture of them has been checked yet, and their places are our own. Armor
-  icons, breath, ammunition kind and the hardcore needs are still missing.
+  crippled limbs, the side a blow came from, a warning of live grenades and, in
+  New Vegas, armor shields, the ammunition kind and the hardcore needs. No
+  picture of them has been checked yet, and their places are our own. The
+  breath meter is still missing.
+- **Casinos (New Vegas):** blackjack, roulette and slot machines are played at
+  the game's own tables with its cards, chips, sounds and house rules; winnings
+  are kept per casino, saved, and lead to the casino's own quest and to a ban.
+  The rules are checked for every bet, every reel stop and thousands of rounds.
+  Nobody has looked at the tables in a running game yet. The return of the slot
+  machines and the weight of Luck are our own; the wait after loading is missing.
 - **Mods:** unmodified plugins, then script extender behavior. JAM modules have
   no runtime support today.
 - **Speed:** 3840x2160 at a sustained 60 frames per second.

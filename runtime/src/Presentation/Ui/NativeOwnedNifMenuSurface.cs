@@ -4,7 +4,11 @@ using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
-internal sealed record NativeOwnedNifMenuModel(string Path, FalloutNifFile Source, Transform3D Transform);
+internal sealed record NativeOwnedNifMenuModel(string Path, FalloutNifFile Source, Transform3D Transform)
+{
+    /// <summary>Whether the parts of this model are asked for by name. Models that share names with others are not.</summary>
+    internal bool Named { get; init; } = true;
+}
 internal sealed record NativeOwnedNifMenuView(Transform3D Camera, Func<float, float> HorizontalSlope,
     float Near, float Far, float LightRadiusMultiple, Vector3 FallbackLightColor,
     bool ModelRelativeFallbackLight = false);
@@ -56,7 +60,7 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
                 foreach (var mesh in model.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.HasMeta("opennv_nif_source_name")))
                 {
                     var sourceName = mesh.GetMeta("opennv_nif_source_name").AsString();
-                    if (!_geometry.TryAdd(sourceName, mesh)) throw new NotSupportedException($"Rendered menu geometry is ambiguous: {sourceName}.");
+                    if (declaration.Named && !_geometry.TryAdd(sourceName, mesh)) throw new NotSupportedException($"Rendered menu geometry is ambiguous: {sourceName}.");
                     // Dynamic menu textures are geometry-local, including NIF
                     // geometries that originally shared one material property.
                     for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)

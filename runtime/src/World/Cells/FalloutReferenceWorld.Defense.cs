@@ -4,6 +4,8 @@ using OpenNV.Runtime.Gameplay.State;
 
 namespace OpenNV.Runtime.World.Cells;
 
+internal enum FalloutArmorShown { None, Holds, Pierced }
+
 internal readonly record struct FalloutActorDefense(float Threshold, float Resistance)
 {
     internal float Absorb(FalloutPluginStack records, float damage, IReadOnlyList<FalloutAmmoEffect>? ammoEffects = null)
@@ -24,11 +26,23 @@ internal readonly record struct FalloutActorDefense(float Threshold, float Resis
         var minimum = FalloutGameSettingFloats.Read(records, "fMinDamMultiplier");
         return Math.Max(damage * minimum, resisted - Math.Max(0, threshold));
     }
+
+    /// <summary>What armor makes of a blow, as New Vegas shows it: stopped as far as armor ever can, got through by ammunition made for it, or neither.</summary>
+    internal FalloutArmorShown Shown(FalloutPluginStack records, float damage, IReadOnlyList<FalloutAmmoEffect>? ammoEffects = null)
+    {
+        if (records.IsStandaloneFallout3 || Threshold <= 0 || damage <= 0) return FalloutArmorShown.None;
+        var threshold = Threshold;
+        foreach (var effect in ammoEffects ?? []) if (effect.Type == FalloutAmmoEffect.DamageThreshold) threshold = effect.Apply(threshold);
+        if (threshold >= damage * (1 - FalloutGameSettingFloats.Read(records, "fMinDamMultiplier"))) return FalloutArmorShown.Holds;
+        return threshold < Threshold ? FalloutArmorShown.Pierced : FalloutArmorShown.None;
+    }
 }
 
 internal sealed partial class FalloutReferenceWorld
 {
     private readonly FalloutActorDefenseResolver _actorDefense = new(records);
+    /// <summary>What the armor of whoever the player struck last made of it.</summary>
+    internal (FalloutFormKey Struck, FalloutArmorShown Armor, long Blow) LastArmorStruck { get; set; }
     internal FalloutActorDefense Defense(FalloutFormKey reference, int level, FalloutGlobalState globals)
     {
         var actor = Actor(reference);

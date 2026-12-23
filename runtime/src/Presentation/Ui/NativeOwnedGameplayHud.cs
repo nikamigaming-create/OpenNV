@@ -50,7 +50,7 @@ internal partial class NativeOwnedGameplayHud : Control
         conditionError = _conditionError,
         status = _lastStatus,
         statusError = _statusError,
-        statusBoundary = "places-of-foe,stealth,radiation,limbs-and-hit-marks-are-our-own;armor-icons,breath,ammo-type-and-needs-not-drawn",
+        statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-not-drawn",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
         {
@@ -129,6 +129,7 @@ internal partial class NativeOwnedGameplayHud : Control
         }
         if (compass is not null && _hp is not null) InitializeCompass(source, _hp);
         InitializeStatus(records, menu, Branch, Template, status);
+        InitializeNewVegasStatus(source, Branch);
         (XElement Branch, XElement Meter) Meter(string branchName, string labelSetting, bool right)
         {
             var branch = Branch(branchName);

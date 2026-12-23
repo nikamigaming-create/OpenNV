@@ -54,6 +54,10 @@ internal partial class RuntimeNativeOpeningStageDriver
             case "showbarbermenu" or "showplasticsurgeonmenu":
                 SynchronizeRaceSexEntry(sourceRequested: true, sourceCommand: "showracemenu"); return true;
             case "showrepairmenu": OpenRepairServices(target); return true;
+            case "showblackjackmenuparams" or "sbjmp": OpenCasinoGame("blackjack", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
+            case "showroulettemenuparams" or "srmp": OpenCasinoGame("roulette", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
+            case "showslotmachinemenuparams" or "sslmp": OpenCasinoGame("slots", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
+            case "setcasinowinningslevel": _scripts.CasinoWinnings.SetLevel(Casino(forms[0]), (int)numbers[0]); return true;
             // Only the player sees it.
             case "triggerhitshader": if (player) Look(HitLook); return true;
             case "modweaponhealthperc" or "setweaponhealthperc" when player:

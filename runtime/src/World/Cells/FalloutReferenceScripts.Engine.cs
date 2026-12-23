@@ -117,6 +117,10 @@ internal sealed partial class FalloutReferenceScripts
             case "showwarning" or "showwarn": Console.WriteLine($"OPENNV_SCRIPT_WARNING source={call.Source} text={string.Join(' ', arguments)}"); return true;
             case "forceterminalback" or "dropme" or "dispelallspells" or "showbarbermenu" or "showplasticsurgeonmenu" or "systemsave" or "showrepairmenu" or "wakeuppc" when arguments.Count == 0:
                 return Do([], operation == "dropme" ? [world.Get(target).Base] : []);
+            // The casino, the least and the most that may be bet, and what must have been won there before.
+            case "showblackjackmenuparams" or "sbjmp" or "showroulettemenuparams" or "srmp" or "showslotmachinemenuparams" or "sslmp" when arguments.Count == 4:
+                return Do(arguments.Skip(1), [Form(0)]);
+            case "setcasinowinningslevel" when arguments.Count == 2: return Do(arguments.Skip(1), [Form(0)]);
             case "openteammatecontainer" or "attachashpile" when arguments.Count <= 1: return Do(arguments);
             case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
             case "setrumble" when arguments.Count == 3: return Do(arguments);

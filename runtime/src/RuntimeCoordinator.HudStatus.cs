@@ -15,7 +15,18 @@ public partial class RuntimeCoordinator
     private NativeHudStealth _hudStealth;
     private float _hudRadsBefore, _hudRadsRate;
 
+    private ulong _hudAsked;
+    private NativeHudStatus? _hudLast;
+
+    // Twenty times a second is as often as anybody can read it, and asking takes a look into the world.
     private NativeHudStatus? NativeHudStatus()
+    {
+        var now = Time.GetTicksMsec();
+        if (_hudLast is null || now - _hudAsked >= 50) { _hudAsked = now; _hudLast = ReadHudStatus(); }
+        return _hudLast;
+    }
+
+    private NativeHudStatus? ReadHudStatus()
     {
         if (_nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeReferences is not { } world || _nativePluginStack is not { } records) return null;
         var vitals = driver.Vitals; var self = records.RuntimeFormKey(0x14); var now = Time.GetTicksMsec();
@@ -41,10 +52,23 @@ public partial class RuntimeCoordinator
         }
         return new(FoeInSights(player, world, self), stealth, vitals.RadiationRads, _hudRadsRate, crippled,
             driver.LastHitBy is { } attacker && _nativeReferencePresentation?.Nodes.GetValueOrDefault(attacker) is { } by && IsInstanceValid(by) ? Around(by.GlobalPosition) : null,
-            driver.HitsTaken, [.. RuntimeNativeProjectileFlight.AboutToExplode(GetTree()).Where(point => point.DistanceSquaredTo(player.GlobalPosition) < BlastWorry * BlastWorry).Select(Around)]);
+            driver.HitsTaken, [.. RuntimeNativeProjectileFlight.AboutToExplode(GetTree()).Where(point => point.DistanceSquaredTo(player.GlobalPosition) < BlastWorry * BlastWorry).Select(Around)],
+            driver.LastArmor, world.LastArmorStruck.Armor, world.LastArmorStruck.Blow, player.AmmunitionKind, BodilyNeeds(driver, records, vitals, crippled.Count != 0));
     }
 
     private FalloutBodyPartData? _hudBody;
+    private static readonly HashSet<string> NoNeeds = [];
+
+    // What the body goes without by now, each once it has reached its first stage.
+    private static HashSet<string> BodilyNeeds(Campaigns.NewVegas.Opening.RuntimeNativeOpeningStageDriver driver, FalloutPluginStack records, GameplayVitals vitals, bool crippled)
+    {
+        if (!driver.Hardcore) return NoNeeds;
+        var result = new HashSet<string>();
+        foreach (var (kind, level, tile) in new[] { ("DEHY", driver.Needs.Dehydration, "Dehydration"), ("HUNG", driver.Needs.Hunger, "Hunger"), ("SLPD", driver.Needs.SleepDeprivation, "Sleep"), ("RADS", vitals.RadiationRads, "Rads") })
+            if (FalloutBodilyStage.At(records, kind, level)?.Spell is not null) result.Add(tile);
+        if (crippled) result.Add("LMBs");
+        return result;
+    }
 
     // Hidden while nobody notices, detected once somebody does, caution once somebody on edge does, danger once somebody is after the player.
     private NativeHudStealth HowHidden(FalloutFormKey self)
