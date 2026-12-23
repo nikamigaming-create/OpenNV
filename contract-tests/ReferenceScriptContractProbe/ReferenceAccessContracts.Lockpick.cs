@@ -71,29 +71,27 @@ internal static partial class ReferenceAccessContracts
             var tail = Lock(25, 20, 0, 20); UInt(tail, 12, 7); UInt(tail, 16, 9);
             var questPin = Item("MISC", 0xc1, "QuestMarkedPin"); UInt(questPin, 8, 0x400);
             File.WriteAllBytes(Path.Combine(directory, "Access.esm"), Join(Fixture(),
-                questPin,
+                questPin, Record("GMST", 0xc2, Field("EDID", System.Text.Encoding.ASCII.GetBytes("fLeveledLockMult\0")), Field("DATA", BitConverter.GetBytes(1.5f))),
                 Group(0x80, Reference("REFR", 0xc0, 1, "HistoryDoor", Field("XLOC", tail)))));
             using var records = OpenNV.Runtime.Content.FalloutPluginStack.Load(directory, ["Access.esm"]);
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(OpenNV.Runtime.Content.FalloutCellSceneReader.Read(records, Key(0x80)));
             var inventory = new FalloutPlayerInventory(); inventory.Add(records, Key(3), 2, 1, true);
             inventory.Add(records, Key(0xc1), 1, 1, true);
-            Require(FalloutLockpickSession.RequirePlainPins(records, inventory, Key(3)) == 2,
+            Require(FalloutLockpickSession.RequirePins(records, inventory, Key(3)) == 2,
                 "Ordinary plain pins were refused.");
-            MustReject(() => FalloutLockpickSession.RequirePlainPins(records, inventory, Key(0xc1)));
-            records.QuestObjects.Set(Key(0xc1), false);
-            Require(FalloutLockpickSession.RequirePlainPins(records, inventory, Key(0xc1)) == 1,
-                "Pin admission used an immutable source quest flag instead of its live owner.");
-            records.QuestObjects.Set(Key(3), true);
-            MustReject(() => FalloutLockpickSession.RequirePlainPins(records, inventory, Key(3)));
-            records.QuestObjects.Set(Key(3), false);
+            Require(FalloutLockpickSession.RequirePins(records, inventory, Key(0xc1)) == 1, "A quest's pin refused to pick.");
+            var thief = new FalloutPlayerInventory(); MustReject(() => FalloutLockpickSession.RequirePins(records, thief, Key(3)));
+            thief.Add(records, Key(3), 2, 1, true, extra: new(2, null, Key(0xc1), null, null));
+            Require(FalloutLockpickSession.RequirePins(records, thief, Key(3)) == 2, "Stolen pins refused to pick."); thief.Remove(Key(3), 1, true);
+            Require(thief.Item(Key(3)) is { Count: 1 } left && left.Variants!.Sum(value => value.Count) == 1, "Breaking a stolen pin lost count of whose it was.");
             var guardedSounds = 0;
             var guarded = new FalloutLockpickSession(100, bound => bound == uint.MaxValue ? 0x80000000u : 1,
                 () => ++rewards, () => ++failures);
             guarded.ConfigureManual(1000, 800, 100, 100, 1, 1,
                 () =>
                 {
-                    _ = FalloutLockpickSession.RequirePlainPins(records, inventory, Key(3));
+                    if (records.QuestObjects.IsQuestObject(Key(3))) throw new NotSupportedException("The pin may not break now.");
                     ++guardedSounds;
                     inventory.Remove(Key(3), 1, true);
                     return inventory.Item(Key(3))?.Count ?? 0;
@@ -153,8 +151,10 @@ internal static partial class ReferenceAccessContracts
             unknown.Restore([legacy with { LockState = legacy.LockState! with
                 { Locked = true, FailedPickAttempts = null, PickRewardCount = null }, Unlocked = false }]);
             MustReject(() => unknown.RequirePickLock(Key(0x91)));
-            MustReject(() => world.RequirePickLock(Key(0xb0)));
-            MustReject(() => world.RequirePickLock(Key(0x97)));
+            // Somebody else's lock can be picked. A levelled one grows with whoever comes to it, up to a hundred.
+            Require(world.RequirePickLock(Key(0xb0)).Level == 255 && world.Ownership(Key(0xb0)).Owner is not null, "Somebody else's lock refused to be tried.");
+            world.Selecting = (() => 10, null); Require(world.RequirePickLock(Key(0x97)).Level == 30, "A levelled lock ignored who came to it.");
+            world.Selecting = (() => 90, null); Require(world.RequirePickLock(Key(0x97)).Level == 100, "A levelled lock grew past picking."); world.Selecting = null;
             MustReject(() => world.RequirePickLock(Key(0xa1)));
             var uncertain = world.RequirePickLock(Key(0x90));
             MustReject(() => world.CompletePickLock(Key(0x90), uncertain,

@@ -31,9 +31,8 @@ internal static class FalloutInventoryItemStatistics
 
     internal static string Value(FalloutPluginStack records, FalloutCampaignItem item, FalloutItemVariant extra)
     {
-        if (item.RecordType is "ALCH" or "INGR")
-            throw new NotSupportedException("Magic-item value requires its effective source effect-cost owner.");
-        var sourceValue = item.Value ?? throw new NotSupportedException("Item has no source value owner.");
+        // A casino's chips carry no price of their own; the card shows none.
+        var sourceValue = item.Value ?? (item.RecordType == "CHIP" ? 0 : throw new NotSupportedException("Item has no source value owner."));
         var condition = item.RecordType is "WEAP" or "ARMO" ? extra.Condition ?? 1 : 1;
         var value = ConditionValue(sourceValue, condition,
             records.NumericSettings.Float("fItemConditionValueBase"),
@@ -82,7 +81,7 @@ internal static class FalloutInventoryItemStatistics
                 throw new NotSupportedException("Default ammunition list has no actual first AMMO.");
             form = member;
         }
-        if (records.GetEffective(form.Value).Signature != "AMMO")
+        if (!FalloutWeaponPresentation.CanLoad(records.GetEffective(form.Value).Signature))
             throw new NotSupportedException("Default ammunition does not resolve to AMMO.");
         return form;
     }
@@ -90,7 +89,7 @@ internal static class FalloutInventoryItemStatistics
     internal static string AmmoName(FalloutPluginStack records, FalloutFormKey ammunition)
     {
         var source = records.GetEffective(ammunition);
-        if (source.Signature != "AMMO") throw new InvalidDataException("Inventory ammo label requires AMMO.");
+        if (!FalloutWeaponPresentation.CanLoad(source.Signature)) throw new InvalidDataException("Inventory ammo label requires AMMO.");
         var names = source.ReadSubrecords().Where(field => field.Signature == "ONAM").ToArray();
         if (names.Length > 1) throw new InvalidDataException("AMMO short name repeats.");
         var name = names.Length == 0 || names[0].Data.IsEmpty ? "" : FalloutDialogueTopic.Text(names[0].Data.Span);

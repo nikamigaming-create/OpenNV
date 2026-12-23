@@ -74,7 +74,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!AccessField(source, "XLOC").IsEmpty || AccessField(source, "XTEL").IsEmpty) return source.Sha256;
         // A local override on a source-less teleport door depends on both
         // declarations and their master contexts.
-        var linked = ReciprocalDoorSource(source);
+        if (ReciprocalDoorSource(source) is not { } linked) return source.Sha256;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes("opennv-linked-door-access/v1"));
         hash.AppendData(Convert.FromHexString(source.Sha256));
@@ -87,7 +87,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!AccessField(reference, "XLOC").IsEmpty)
             throw new NotSupportedException("Placed terminal XLOC overrides need their effective declaration owner.");
         var data = AccessField(terminal, "DNAM");
-        if (data.Length != 4 || data.Span[0] > 5 || (data.Span[1] & ~15) != 0)
+        if (data.Length is not (3 or 4) || data.Span[0] > 5 || (data.Span[1] & ~15) != 0)
             throw new InvalidDataException("Terminal lock declaration has an invalid difficulty, flags or extent.");
         var password = OptionalAccessForm(terminal, "PNAM");
         if (password is { } key && records.GetEffective(key).Signature != "NOTE")
@@ -121,7 +121,7 @@ internal sealed partial class FalloutReferenceWorld
             AccessField(source, "XTEL").IsEmpty) return reference;
         // One hop only. A local lock wins even when the opposite side also
         // has one. Reading the opposite declaration must not instantiate it.
-        var linked = ReciprocalDoorSource(source);
+        if (ReciprocalDoorSource(source) is not { } linked) return reference;
         return !AccessField(linked, "XLOC").IsEmpty ||
             _instances.TryGetValue(linked.Record.FormKey, out var opposite) && opposite.LockState is not null
             ? linked.Record.FormKey : reference;
@@ -146,16 +146,16 @@ internal sealed partial class FalloutReferenceWorld
         return declaration;
     }
 
-    private AccessSource ReciprocalDoorSource(AccessSource source)
+    // The other side of a door. One whose other side leads somewhere else has a lock to itself.
+    private AccessSource? ReciprocalDoorSource(AccessSource source)
     {
         var destination = AccessDoorLink(source);
         if (destination == source.Record.FormKey) throw new InvalidDataException("XTEL door links to itself.");
         // Source inspection must not create a second placed instance. In
         // particular, cold restoration may not have reached that snapshot yet.
         var linked = AccessRecord(destination);
-        if (AccessDoorLink(linked) != source.Record.FormKey)
-            throw new NotSupportedException("Nonreciprocal linked-door access requires its effective lock owner.");
-        return linked;
+        if (linked.Record.Signature != "REFR") throw new InvalidDataException("XTEL leads to something that is not placed anywhere.");
+        return AccessField(linked, "XTEL").IsEmpty || AccessDoorLink(linked) != source.Record.FormKey ? null : linked;
     }
 
     private AccessSource LinkedDoorOwnershipSource(AccessSource source)
@@ -197,7 +197,7 @@ internal sealed partial class FalloutReferenceWorld
         var source = AccessRecord(owner);
         var declaration = LockSource(owner, source);
         var state = instance?.LockState ?? (declaration is null ? null :
-            new FalloutReferenceLockState(LockSourceHash(owner, source), declaration.Level,
+            new FalloutReferenceLockState(LockSourceHash(owner, source), Difficulty(owner, declaration),
                 declaration.InitiallyLocked && instance?.Unlocked != true,
                 declaration.FailedPickAttempts, declaration.PickRewardCount));
         return (state, declaration);
@@ -207,10 +207,16 @@ internal sealed partial class FalloutReferenceWorld
 
     internal int GetLockLevel(FalloutFormKey reference)
     {
-        var (state, declaration) = EffectiveLock(reference);
-        if (((declaration?.Flags ?? 0) & 4) != 0)
-            throw new NotSupportedException("Leveled lock difficulty requires its encounter-level owner.");
-        return state?.Level ?? 0;
+        return EffectiveLock(reference).State?.Level ?? 0;
+    }
+
+    // A levelled lock grows harder with whoever comes to it, or with the place it is in, but never so hard that only a key opens it.
+    private int Difficulty(FalloutFormKey owner, LockDeclaration declaration)
+    {
+        if ((declaration.Flags & 4) == 0 || declaration.Level >= 100) return declaration.Level;
+        var level = Selecting?.Level() ?? 1;
+        if (ReferenceEncounterZone(Get(owner)) is { } zone) level = EncounterLevel(zone, level);
+        return Math.Clamp((int)(declaration.Level + records.NumericSettings.Float("fLeveledLockMult") * level), 0, 100);
     }
 
     internal void LockReference(FalloutFormKey reference, double level = 0, double cellAccess = 0)

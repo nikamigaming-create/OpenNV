@@ -28,16 +28,16 @@ internal partial class RuntimeNativeOpeningStageDriver
         RequireTerminalReference(reference);
         var world = _scripts.References!;
         var instance = world.Get(reference);
-        var terminal = FalloutTerminal.Read(_pluginStack, instance.Base);
         _ = world.TerminalHackResult(reference);
-        if (terminal.Difficulty > 4 || (terminal.Flags & 1) != 0 || instance.LockState is not null)
-            throw new NotSupportedException("This terminal needs its key-only, leveled or overridden difficulty owner.");
+        // A script may have locked it harder or easier than it was made.
+        var difficulty = world.GetLockLevel(reference) switch { <= 0 => (byte)0, <= 25 => (byte)1, <= 50 => (byte)2, <= 75 => (byte)3, <= 100 => (byte)4, _ => (byte)5 };
+        if (difficulty > 4) throw new InvalidOperationException("Only its password opens this terminal.");
         if (TerminalHacked(reference)) throw new InvalidOperationException("Terminal is already hacked.");
         if (world.TerminalHackLockedOut(reference, () => FalloutPlayerPerkNumericEffects.Apply(
                 20, 0, _playerSkills.PerkEntries, PlayerExperienceCondition)))
             throw new InvalidOperationException("This terminal is locked out.");
         RequireHackingConsequences(reference);
-        var request = FalloutHackingRequest.Read(_pluginStack, instance.Base, terminal.Difficulty, PlayerSkillValue("Science"));
+        var request = FalloutHackingRequest.Read(_pluginStack, instance.Base, difficulty, PlayerSkillValue("Science"));
         if (!float.IsFinite(request.CurrentScience) || request.CurrentScience < request.MinimumScience)
             throw new InvalidOperationException("Current Science is below this terminal's requirement.");
         var generationScience = FalloutHackingPerkEffects.ApplyScienceBonus(request.CurrentScience,
@@ -49,7 +49,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (result >= 0) break;
             var threshold = unchecked((int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPLevelHackComputer" + name));
             var reward = unchecked((int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPRewardHackComputer" + name));
-            if (terminal.Difficulty <= threshold) result = reward; else fallback = reward;
+            if (difficulty <= threshold) result = reward; else fallback = reward;
         }
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned dictionary source is absent.");
         if (!content.TryRead("menus/falloutdict.txt", null, out var bytes, out _))

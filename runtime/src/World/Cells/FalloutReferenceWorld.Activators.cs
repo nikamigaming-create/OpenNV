@@ -5,6 +5,21 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed partial class FalloutReferenceWorld
 {
+    /// <summary>
+    /// Opens or shuts something nobody is there to see move: a gate in another place, or one that is switched off.
+    /// It stands that way when somebody comes. False when it is being drawn, whose moving parts then do it.
+    /// </summary>
+    internal bool SwingUnseen(FalloutFormKey reference, bool open)
+    {
+        var instance = Get(reference); if (instance.CaptureObjectAnimations is not null) return false;
+        if (instance.DoorMotion is { } motion)
+        {
+            var others = instance.ObjectAnimations?.Where(clock => clock.Controller != motion.Controller || !clock.Sha256.Equals(motion.Sha256, StringComparison.OrdinalIgnoreCase)).ToArray();
+            instance.ObjectAnimations = others is { Length: > 0 } ? others : null; instance.DoorMotion = null;
+        }
+        instance.DoorOpen = open; return true;
+    }
+
     // Called only after the presentation owner establishes that no Open/Close
     // sequence is declared. Other object clips keep their actual source clock.
     internal void DefaultActivateUnanimatedActivator(FalloutFormKey reference)

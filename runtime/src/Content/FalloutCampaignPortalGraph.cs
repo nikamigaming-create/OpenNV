@@ -97,7 +97,7 @@ internal sealed class FalloutCampaignPortalGraph
                 var teleport = FalloutCellSceneReader.ReadTeleport(record);
                 if (teleport is null) continue;
                 destinationKey = teleport.Door;
-                if (teleport.Flags != 0)
+                if ((teleport.Flags & ~1u) != 0)
                     throw new NotSupportedException(
                         $"{Context(record)} has unowned XTEL flags 0x{teleport.Flags:x8}.");
                 var source = RequireDoor(record.FormKey, record);

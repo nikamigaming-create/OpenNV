@@ -115,7 +115,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         selection.Entry.RequireSelectionEffects();
         // Missing note presentation is detected before an authored source prefix
         // runs. The shared NOTE reader never substitutes text for other variants.
-        if (selection.Entry.Note is { } note) _ = FalloutNote.Read(_pluginStack, note).RequireText();
+        if (selection.Entry.Note is { } note) _ = FalloutNote.Read(_pluginStack, note).RequireContent();
         var scripts = _resultScripts ?? throw new InvalidOperationException("Terminal results have no shared script owner.");
         try { scripts.ExecuteTerminalResult(selection); }
         catch (Exception error)
@@ -141,5 +141,6 @@ internal partial class RuntimeNativeOpeningStageDriver
         }
         if (selection.Entry.AddNote && selection.Entry.Note is { } added)
             ApplyReferenceEffect(new(FalloutReferenceEffectKind.AddNote, selection.Reference, added));
+        if (selection.Entry.Note is { } heard && FalloutNote.Read(_pluginStack, heard) is { Kind: FalloutNoteKind.Sound or FalloutNoteKind.Voice } recording) PlayNote(recording, true);
     }
 }

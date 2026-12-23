@@ -162,7 +162,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (firstPerson) NativePlayerSelfVisibility.Apply(Actor);
             SetAmbient(ambient);
             _idle = Clip(firstPerson ? "mtidle" : "locomotion/mtidle");
-            if (Weapon?.HandGripGroup is { } grip) _grip = Clip(grip);
+            if (Weapon?.HandGripGroup is { } grip && ClipExists(grip)) _grip = Clip(grip);
             Advance(0, Vector3.Zero, true, false);
         }
         catch { Free(); throw; }

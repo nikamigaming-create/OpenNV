@@ -91,6 +91,7 @@ internal sealed partial class RuntimeNativeDestructible : Node
         {
             foreach (var stage in entered)
             {
+                _state.Happen("OnDestructionStageChange", stage: stage.Index + 1);
                 SelectModelStage(stage.ModelStage);
                 var point = BlastPoint(stage.ModelStage);
                 if (stage.Model is { } model) ReplaceModel(model);

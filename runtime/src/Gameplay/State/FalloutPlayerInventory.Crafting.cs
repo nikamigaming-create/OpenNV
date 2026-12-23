@@ -35,9 +35,7 @@ internal sealed partial class FalloutPlayerInventory
             foreach (var (form, count) in ingredients)
                 staged.RemoveCore(form, count, silent: true);
             foreach (var output in outputs)
-                staged.Add(records, output.Form, output.Count, level, silent: true, globals,
-                    validateAddition: selected => FalloutReferenceWorld.RequirePlayerItemAcquisition(
-                        records, records.GetEffective(selected), records.RuntimeFormKey(0x14)));
+                staged.Add(records, output.Form, output.Count, level, silent: true, globals, told: records.RuntimeFormKey(0x14));
         });
 
         Notifications.Publish(events);

@@ -428,6 +428,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             _scripts.References!.GetDeadCount, DialogueActorDead);
         _speech.ListenerPosition = () => _player.GlobalPosition;
         _scripts.References!.LivePlayer = () => PlayerStands;
+        _scripts.References!.Reticle = reach => _player.AimedSpot(reach * _player.UnitsToMeters) is { } spot
+            ? new(_activeCell, [spot.X / _player.UnitsToMeters, -spot.Z / _player.UnitsToMeters, spot.Y / _player.UnitsToMeters], PlayerStands!.RotationRadians) : null;
         _scripts.References!.LiveUnitsToMetres = () => _player.UnitsToMeters;
         _speech.StationInRange = station => _scripts.Radio?.Hears(station) == true;
         AddChild(_speech);

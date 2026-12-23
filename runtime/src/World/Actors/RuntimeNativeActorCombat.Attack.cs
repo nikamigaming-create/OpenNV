@@ -27,7 +27,10 @@ internal sealed partial class RuntimeNativeActorCombat
     private readonly Dictionary<string, NativeActorCombatAnimation> _combatClips = new(StringComparer.OrdinalIgnoreCase);
     private NativeActorCombatAnimation? _combatIdle, _combatAim, _combatGrip;
     private string _movementPath = "", _attackPath = "";
-    private IReadOnlyList<string> _attackPaths = [];
+    private IReadOnlyList<string> _attackPaths = [], _heavyPaths = [];
+    private float _heavyChance, _blockChance;
+    private NativeActorCombatAnimation? _blockClip;
+    private double _blocking = -1, _dazed;
     private int _attackHitCount;
     private bool Ranged => _enemyWeapon is not null && !_enemyWeapon.IsMeleeWeapon;
     private readonly (RuntimeNativeNifAnimation Animation, float SourceSeconds)[] _combatLayers = new (RuntimeNativeNifAnimation, float)[4];
@@ -60,6 +63,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _movementPath = SelectPath(directory, "locomotion/h2hfastforward", "locomotion/h2hforward",
                 $"locomotion/{gender}/mtfastforward", "locomotion/mtfastforward", "locomotion/mtforward");
             _attackPaths = SelectAttackPaths(directory, "h2hattackleft", "h2hattackright");
+            PrepareHeavy(directory, "h2h", "mt");
             _combatIdle = Clip(SelectPath(directory, "locomotion/mtidle", "mtidle"), true);
             _combatAim = Clip(SelectPath(directory, "h2haim"), true);
         }
@@ -73,6 +77,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _creatureReachGameUnits = reach[0];
             _movementPath = SelectPath(directory, "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle");
             _attackPaths = SelectAttackPaths(directory, "h2hattackleft", "h2hattackright");
+            PrepareHeavy(directory, "h2h", null);
             _combatIdle = Clip(SelectPath(directory, "mtidle", "locomotion/mtidle"), true);
         }
         if (!float.IsFinite(CurrentAttackRange) || !float.IsFinite(_naturalDamage) || CurrentAttackRange <= 0 || _naturalDamage < 0)
@@ -92,7 +97,10 @@ internal sealed partial class RuntimeNativeActorCombat
         throw new FileNotFoundException("Source actor group is absent: " + string.Join(',', groups));
     }
 
-    private IReadOnlyList<string> SelectAttackPaths(string directory, params string[] groups)
+    private IReadOnlyList<string> SelectAttackPaths(string directory, params string[] groups) => FindAttackPaths(directory, groups) ??
+        throw new FileNotFoundException("Source actor attack group is absent: " + string.Join(',', groups));
+
+    private IReadOnlyList<string>? FindAttackPaths(string directory, params string[] groups)
     {
         foreach (var group in groups)
         {
@@ -101,14 +109,55 @@ internal sealed partial class RuntimeNativeActorCombat
                 : _content.ActorAnimations.Variants(directory, group);
             if (paths.Count != 0) return paths;
         }
-        throw new FileNotFoundException("Source actor attack group is absent: " + string.Join(',', groups));
+        return null;
     }
+
+    private string Directory => _skeletonPath[.._skeletonPath.LastIndexOf('/')];
+    // Many creatures carry weapons only for whoever kills them: a behemoth has a pistol on it and no way to hold one.
+    private bool KnowsHow(FalloutWeaponPresentation weapon) => _actor is RuntimeNativeNpc || FindAttackPaths(Directory, weapon.AttackGroups) is not null;
+    /// <summary>Somebody with nothing to strike with: a computer, a raven. They do not fight; those that can move get away.</summary>
+    private bool? _harmless;
+    private bool Harmless => _context is not null && (_harmless ??= _actor is RuntimeNativeCreature && FindAttackPaths(Directory, "h2hattackleft", "h2hattackright") is null &&
+        !_world.Inventory(_state.Reference, _context!.Level(), _context.Globals).Contents.Items.Any(item => item.RecordType == "WEAP" && KnowsHow(_world.WeaponPresentation(item.FormKey, false))));
+
+    // A thing in a tank or an eye on a wall has no way to stand, run or strike, and takes no part in a fight.
+    private bool Lifeless => Harmless && _content.ActorAnimations.Find(Directory, "locomotion/mtidle") is null && _content.ActorAnimations.Find(Directory, "mtidle") is null;
+
+    private void PrepareHeavy(string directory, string group, string? guard)
+    {
+        var style = _world.CombatStyle(_state.Reference);
+        _heavyPaths = _enemyWeapon?.Automatic == true ? [] : [.. new[] { "attackpower", "attackforwardpower" }.SelectMany(kind => FindAttackPaths(directory, group + kind) ?? [])
+            .Where(path => { try { return Clip(path, false).Events.Discharges > 0; } catch (NotSupportedException) { return false; } })];
+        _heavyChance = style?.HeavyBlowChance ?? _records.NumericSettings.Float(_actor is RuntimeNativeNpc ? "fAIPowerAttackNPCChance" : "fAIPowerAttackCreatureChance");
+        _blockClip = guard is not null && _content.ActorAnimations.Find(directory, guard + "blockhit") is { } hold ? Clip(hold, false) : null;
+        _blockChance = _blockClip is null ? 0 : style?.BlockChance ?? 30;
+    }
+
+    /// <summary>How much of a blow gets through. Somebody with a blade or bare hands who is not striking may ward it off, if it comes from the front.</summary>
+    internal float Ward(Vector3 from)
+    {
+        if (_blockClip is null || Dead || _state.Unconscious || _state.KnockedDown || HeldStill || _dazed > 0 || Ranged || _state.Engagement is not { Action: "pursue" or "idle" } state) return 1;
+        var toward = from - _actor.GlobalPosition; toward.Y = 0;
+        if (!toward.IsZeroApprox() && (-_actor.GlobalBasis.Z).Normalized().Dot(toward.Normalized()) < .5f) return 1;
+        var random = new FalloutSoundRandomState(_state.AttackRandom.State); var roll = random.NextUInt32() % 100;
+        _state.AttackRandom.Restore(random.State); _state.Engagement = state with { AttackRandomState = random.State };
+        if (roll >= _blockChance) return 1;
+        _blocking = 0;
+        var warded = FalloutMeleeRules.Warded(_records, _actor is RuntimeNativeNpc ? _world.ActorValue(_state.Reference, _enemyWeapon is null ? "Unarmed" : "MeleeWeapons") : 0, _enemyWeapon is null);
+        GD.Print($"OPENNV_ACTOR_BLOCK reference={_state.Reference} warded={warded:0.00}");
+        return 1 - warded;
+    }
+
+    /// <summary>Dust in the eyes, or a kick to the ground.</summary>
+    internal void Overpower(bool fall, double dazed) { if (fall) FallDown(); if (!Dead) _dazed = Math.Max(_dazed, dazed); }
+
+    private bool Dazed(double delta) { if (_dazed <= 0) return false; _dazed -= delta; return true; }
 
     private NativeActorCombatAnimation Clip(string path, bool loop)
     {
         if (!_combatClips.TryGetValue(path, out var clip))
             _combatClips.Add(path, clip = new(path, _content, _skeleton, _enemyObject, loop,
-                _attackPaths.Contains(path, StringComparer.OrdinalIgnoreCase) && _enemyWeapon is { Automatic: true, AttackAnimation: 74 }));
+                _attackPaths.Contains(path, StringComparer.OrdinalIgnoreCase) && (_enemyWeapon is { Automatic: true, AttackAnimation: 74 } || path.Contains("attackloop", StringComparison.OrdinalIgnoreCase))));
         return clip;
     }
 
@@ -212,7 +261,15 @@ internal sealed partial class RuntimeNativeActorCombat
             requestedAction, state.Action, pursuitIdleReason);
         if (state.Action == "attack")
         {
-            state = FalloutAttackAnimationSelection.Bind(state, _attackPaths,
+            var ways = _attackPaths;
+            if (state.Animation is { } begun) { if (_heavyPaths.Contains(begun, StringComparer.OrdinalIgnoreCase)) ways = _heavyPaths; }
+            else if (_heavyPaths.Count != 0)
+            {
+                var random = new FalloutSoundRandomState(state.AttackRandomState!.Value); if (random.NextUInt32() % 100 < _heavyChance) ways = _heavyPaths;
+                state = state with { AttackRandomState = random.State };
+                if (ReferenceEquals(ways, _heavyPaths)) Cry("PowerAttack", state.Target, 1);
+            }
+            state = FalloutAttackAnimationSelection.Bind(state, ways,
                 path => Clip(path, _enemyWeapon?.Automatic == true).Hash);
             _attackPath = state.Animation!;
             _state.AttackRandom.Restore(state.AttackRandomState!.Value);
@@ -232,7 +289,7 @@ internal sealed partial class RuntimeNativeActorCombat
             "pursue" => _movementPath,
             "attack" => _attackPath,
             "idle" => _combatIdle!.Path,
-            "reload" => SelectPath(_skeletonPath[.._skeletonPath.LastIndexOf('/')], _enemyWeapon!.AnimationGroup + _enemyWeapon.ReloadGroup),
+            "reload" => _enemyWeapon!.FindReload(_content.ActorAnimations, _skeletonPath[.._skeletonPath.LastIndexOf('/')], _enemyWeapon.ReloadGroup) ?? throw new FileNotFoundException("Source actor reload group is absent."),
             _ => throw new InvalidDataException("Actor engagement action is invalid.")
         };
         var clip = Clip(path, state.Action is "pursue" or "idle");
@@ -278,7 +335,8 @@ internal sealed partial class RuntimeNativeActorCombat
                 else _enemySounds!.Dispatch(key with { Text = text });
             }
         }
-        PublishCombatPose(clip, clip.Time(next), next);
+        if (_blocking >= 0 && _blockClip is { } guarding && state.Action is "pursue" or "idle" && (_blocking += delta) < guarding.Duration) PublishCombatPose(guarding, guarding.Time(_blocking), _blocking);
+        else { _blocking = -1; PublishCombatPose(clip, clip.Time(next), next); }
         state = state with { Seconds = next, StartPending = false };
         var finiteAction = state.Action == "reload" || state.Action == "attack" && _enemyWeapon?.Automatic != true;
         if (finiteAction && next >= clip.Duration)
@@ -299,11 +357,11 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var weapon = _enemyWeapon!;
         var path = _skeletonPath[.._skeletonPath.LastIndexOf('/')] + "/" + weapon.AnimationGroup + weapon.ReloadGroup + ".kf";
-        if (_content.TryResolve(path, null, out _)) return state.Transition("reload");
-        if (_actor is not RuntimeNativeCreature || weapon.Model is not null || weapon.NpcsUseAmmo)
+        if (_content.TryResolve(path, null, out _) || _actor is not RuntimeNativeCreature && weapon.FindReload(_content.ActorAnimations, _skeletonPath[.._skeletonPath.LastIndexOf('/')], weapon.ReloadGroup) is not null) return state.Transition("reload");
+        if (_actor is not RuntimeNativeCreature)
             throw new FileNotFoundException("Source actor reload group is absent: " + path);
-        // Embedded, ammo-free creature weapons have no magazine manipulation
-        // clip. Refill their virtual magazine at the attack boundary; never
+        // Creatures without a movement for loading, a behemoth or an alien,
+        // have it loaded all the same. Refill their virtual magazine at the attack boundary; never
         // borrow a humanoid animation or manufacture carried ammunition.
         // This recovery policy is explicit; retail recharge cadence is unmeasured.
         _enemyWeaponHandling!.CompleteReload(weapon);
@@ -333,6 +391,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var before = TargetHealth(player);
         var resolvedDamage = _enemyWeapon is null ? new FalloutWeaponDamage(NaturalAttackDamage(), 1, 0, 1) :
             _enemyDamage!.Resolve(_enemyWeapon.Form, _baseWeaponDamage);
+        if (_heavyPaths.Contains(_attackPath, StringComparer.OrdinalIgnoreCase))
+            resolvedDamage = resolvedDamage with { Amount = resolvedDamage.Amount * FalloutMeleeRules.Heavy(_records, _attackPath.Contains("forward", StringComparison.OrdinalIgnoreCase) ? "forward" : "") };
         var strikeBone = _actor is RuntimeNativeNpc
             ? _enemyWeapon is null && _attackPath.Contains("attackleft", StringComparison.OrdinalIgnoreCase) ? "Bip01 L Hand" : "Bip01 R Hand"
             : (_world.BodyParts(_state.Reference).Parts.SingleOrDefault(part => part.Type == 1) ??
@@ -344,7 +404,7 @@ internal sealed partial class RuntimeNativeActorCombat
         byte? part = null;
         if (distance <= allowed && CanSeeTarget(player) && _opponent is null && player!.CombatHitPartFrom(origin, _actor) is { } selectedPart)
         {
-            part = selectedPart;
+            part = selectedPart; resolvedDamage = resolvedDamage with { Amount = resolvedDamage.Amount * player.Ward(_actor.GlobalPosition) };
             _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, _enemyWeapon?.Form, resolvedDamage.WeaponScriptInstance);
             _context!.DamagePlayer(resolvedDamage with { By = _state.Reference, With = _enemyWeapon?.Form }, selectedPart);
             if (_enemyWeapon is { } weapon) player!.ReceiveWeaponTouchEffects(_state.Reference, weapon.Form);
@@ -353,6 +413,7 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         else if (distance <= allowed && _opponent is not null && TargetContact(origin) is { } collider)
         {
+            resolvedDamage = resolvedDamage with { Amount = resolvedDamage.Amount * _opponent.Ward(_actor.GlobalPosition) };
             part = _opponent.Hit(collider, resolvedDamage, _state.Reference, _context!.Level(), _context.Globals,
                 hitWeapon: _enemyWeapon?.Form).Part;
             _opponent.ReceiveMeleeKnockback(_actor.GlobalPosition, resolvedDamage.Amount);

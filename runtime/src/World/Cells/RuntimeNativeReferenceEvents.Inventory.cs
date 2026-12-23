@@ -9,9 +9,12 @@ internal partial class RuntimeNativeReferenceEvents
     private long _inventoryScriptBlocks;
     private Func<bool>? _continueInventoryGameMode, _continueInventoryMenuEvents;
 
-    private void AdvancePlayerInventoryScripts(double seconds, bool gameMode)
+    internal void AdvancePlayerInventoryScripts(double seconds, bool gameMode)
     {
-        if (Player is not null) AdvanceInventoryScripts(_records.RuntimeFormKey(0x14), seconds, gameMode);
+        if (Player is null) return;
+        AdvanceInventoryScripts(_records.RuntimeFormKey(0x14), seconds, gameMode);
+        foreach (var result in _scripts.AdvanceDropped(seconds, gameMode))
+            if (result.Error is { } error) ReportInventoryScriptError(result.Item, error);
     }
 
     private void AdvanceInventoryScripts(FalloutFormKey container, double seconds, bool gameMode)

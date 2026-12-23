@@ -50,7 +50,8 @@ internal sealed record FalloutReferenceScriptEvent(string Name, FalloutFormKey? 
     IReadOnlySet<FalloutFormKey>? TriggerReferences = null, FalloutFormKey? Topic = null,
     IReadOnlySet<FalloutFormKey>? Topics = null, FalloutFormKey? Package = null,
     IReadOnlySet<FalloutFormKey>? Packages = null, IReadOnlySet<FalloutFormKey>? HitWeapons = null,
-    IReadOnlySet<FalloutFormKey>? HitAttackers = null);
+    IReadOnlySet<FalloutFormKey>? HitAttackers = null, IReadOnlySet<FalloutFormKey>? MagicEffects = null,
+    FalloutFormKey? Item = null, int? Stage = null);
 
 // Dispatches authored object-script blocks against world-owned locals. Functions
 // and effects use the same authoritative owners in a lab or a presentation host.
@@ -208,6 +209,18 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     {
                         if (world.Menus.Query(double.Parse(block.Filter, System.Globalization.CultureInfo.InvariantCulture)) == 0) continue;
                     }
+                    else if (name.Equals("OnDestructionStageChange", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (int.Parse(block.Filter, System.Globalization.CultureInfo.InvariantCulture) != item.Stage) continue;
+                    }
+                    else if (name.Equals("OnMagicEffectHit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (item.MagicEffects?.Contains(program!.Bindings.Form(block.Filter).FormKey) != true) continue;
+                    }
+                    else if (name.Equals("OnActorEquip", StringComparison.OrdinalIgnoreCase) || name.Equals("OnActorUnequip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (item.Item is not { } worn || !IsOrHolds(program!.Bindings.Form(block.Filter), worn)) continue;
+                    }
                     else
                     {
                         var filter = program!.Bindings.Reference(block.Filter);
@@ -267,6 +280,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         // winning records. Mutable locals remain exclusively in the world.
         _definitions.Clear();
     }
+
+    private bool IsOrHolds(FalloutPluginRecord filter, FalloutFormKey form) =>
+        filter.FormKey == form || filter.Signature == "FLST" && world.FormLists.Entries(filter.FormKey).Any(entry => entry == form);
 
     private InstanceProgram Program(FalloutReferenceInstance instance)
     {
@@ -694,6 +710,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         ? records.RuntimeFormId(container) : 0), readOnly: true);
             if (parts.Length <= 2 && operation == "placeatme")
                 return world.PlaceAtMe(Target, () => Conditions.PlayerPlacement?.Invoke(), () => Conditions.UnitsToMetres());
+            if (parts.Length <= 2 && operation == "placeatreticle") return world.PlaceAtReticle();
+            if (parts.Length <= 2 && operation == "additem") return FalloutInventoryCommands.Adding(() => host.Inventory, records, Target);
             if (parts.Length <= 2 && operation == "playsound3d")
                 return new([FalloutScriptArgumentKind.Value], arguments =>
                 {
@@ -944,7 +962,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     Function, UserFunction);
                 return;
             }
-            if (parts.Length <= 2 && operation == "placeatme")
+            if (parts.Length <= 2 && operation is "placeatme" or "placeatreticle")
             {
                 _ = FalloutNvseNumericExpression.EvaluateValue([command, .. arguments], values, Function, UserFunction);
                 return;
@@ -1358,7 +1376,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     else host.Apply(new(FalloutReferenceEffectKind.RemoveItem, source, target, removedItem,
                         Value: (int)removed, Enable: hideRemoval));
                     break;
-                case "additem" when arguments.Count is 2 or 3:
+                // The compiler kept the first number of "200 * something" and dropped the rest, so that many is what is handed over.
+                case "additem" when arguments.Count >= 2:
                     var quantity = Math.Truncate(Number(arguments[1]));
                     var addition = bindings.Form(arguments[0]);
                     if (quantity == 0 && addition.Signature == "NOTE" && target == records.RuntimeFormKey(0x14)) break;
@@ -1526,7 +1545,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     // The command's caller is a real reference whose effective
                     // base record supplies the card identity. Inventory event
                     // delivery and RemoveMe are separate owners.
-                    world.PlayerCaravanCards.Add(world.Get(target).Base);
+                    // A card already in the bag is its own identity.
+                    world.PlayerCaravanCards.Add(inventoryContext?.Caller.Item ?? world.Get(target).Base);
                     break;
                 case "removeme" when parts.Length == 1 && inventoryContext is not null && arguments.Count == 0:
                     inventoryContext.Remove();

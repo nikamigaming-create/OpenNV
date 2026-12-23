@@ -105,10 +105,16 @@ internal partial class RuntimeNativePlayer
                     !timeline.TryRefire(_weaponActionSeconds, out var nextGroup)) return;
                 attackGroup = nextGroup ?? attackGroup;
             }
+            if (!weapon.IsMine && !IsMeleeWeapon(weapon) && !_firstPerson!.CanAct(attackGroup)) return; // binoculars are looked through, nothing else
             if (weapon.IsNonDischargeAction)
             {
                 if (VatsExecuting) throw new NotSupportedException("Non-discharge weapon action has no source VATS action owner.");
                 if (!_weaponHandling!.Drawn || !_weaponHandling.CanUse(weapon)) return;
+                if (!_weaponHandling.CanFire(weapon))
+                {
+                    _emptyTriggers++; EnsureWeaponSounds(); if (weapon.Sounds.TryGetValue("empty", out var dry)) _weaponSounds!.DispatchSound(dry);
+                    return;
+                }
                 _ = PrepareAttackVariants(weapon, attackGroup);
                 _shot = null;
                 _firePreparationError = null;
@@ -197,6 +203,12 @@ internal partial class RuntimeNativePlayer
             {
                 for (var action = 0; action < pending; action++)
                 {
+                    if (weapon.HasAmmunitionSource)
+                    {
+                        var used = FalloutWeaponShot.Read(_presentationRecords!, weapon.Form, _weaponHandling!.Ammunition(weapon), true, nothingLeaves: true);
+                        if (!_weaponHandling.ConsumeShot(weapon, used, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form), PerkValue(FalloutPerkPoint.AmmunitionReturned, 1, weapon.Form))) return;
+                        EnsureWeaponSounds(); if (weapon.Sounds.TryGetValue("shoot", out var click)) _weaponSounds!.DispatchSound(click);
+                    }
                     _presentationInventory!.AdmitInventoryWeaponFire(_presentationRecords!, weapon.Form, _presentationRecords!.RuntimeFormKey(0x14));
                     _shotsFired++;
                     _lastShot = new { ordinal = _shotsFired, weapon = weapon.Form.ToString(), owner = "source-OnFire;non-discharge-action" };
@@ -398,6 +410,22 @@ internal partial class RuntimeNativePlayer
                 return;
             }
         }
+    }
+
+    /// <summary>Something a blast leaves standing where it struck.</summary>
+    internal void LeaveBehind(FalloutFormKey what, Vector3 point)
+    {
+        if (_hitReferences is not { } world || _exposureCell?.Invoke() is not { } cell) { GD.Print($"OPENNV_BLAST_LEFT_NOTHING form={what}"); return; }
+        var at = point / UnitsToMeters; var id = world.Place(what, new(cell, [at.X, -at.Z, at.Y], [0, 0, 0]));
+        GD.Print($"OPENNV_BLAST_LEAVES form={what} reference={id:x8}");
+    }
+
+    /// <summary>Where the crosshair touches something solid within so many metres.</summary>
+    internal Vector3? AimedSpot(float metres)
+    {
+        Node3D eye = _xr is { BoardActive: false } xr ? xr.RightAim : Camera; var from = eye.GlobalPosition;
+        using var query = PhysicsRayQueryParameters3D.Create(from, from - eye.GlobalBasis.Orthonormalized().Z * metres, CollisionMask, SelfQueryBodies);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query); return hit.Count == 0 ? null : (Vector3)hit["position"];
     }
 
     private Godot.Collections.Dictionary CastShotRay(Vector3 from, Vector3 to, Godot.Collections.Array<Rid>? exclusions = null)

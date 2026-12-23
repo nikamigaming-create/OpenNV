@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -46,9 +47,26 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
             var weapons = marks.Keys.Where(mark => mark.Weapon is not null &&
                 (!activator || mark.Kind == FalloutReferenceHitKind.Projectile))
                 .Select(mark => mark.Weapon!.Value).ToFrozenSet();
-            if (weapons.Count != 0) events.Add(new("OnHitWith", HitWeapons: weapons));
+            if (weapons.Count != 0)
+            {
+                events.Add(new("OnHitWith", HitWeapons: weapons));
+                // Fire from a flamer sets off what waits for that very effect, such as gas.
+                var effects = weapons.SelectMany(Effects).ToFrozenSet();
+                if (effects.Count != 0) events.Add(new("OnMagicEffectHit", MagicEffects: effects));
+            }
         }
         return new(this, _epoch, reference, marks, events.AsReadOnly());
+    }
+
+    private readonly Dictionary<FalloutFormKey, FalloutFormKey[]> _weaponEffects = [];
+    private FalloutFormKey[] Effects(FalloutFormKey weapon)
+    {
+        if (_weaponEffects.TryGetValue(weapon, out var known)) return known;
+        FalloutFormKey[] effects = [];
+        try { effects = [.. FalloutWeaponTouchEffects.Read(records, weapon)?.Effects.Select(effect => effect.Form) ?? []]; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Console.WriteLine($"OPENNV_WEAPON_EFFECT_UNREAD weapon={weapon} reason={error.Message}"); }
+        _weaponEffects.Add(weapon, effects);
+        return effects;
     }
 
     internal void Consume(FalloutReferenceHitEventBatch batch)

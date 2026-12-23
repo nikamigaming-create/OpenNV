@@ -22,6 +22,9 @@ internal static partial class RuntimeNativeExplosionCombat
             throw new InvalidDataException("Explosion query inputs are invalid.");
         var exposureDone = System.Diagnostics.Stopwatch.GetTimestamp();
 
+        // A crater, a fire, a cloud: what the blast leaves standing is part of the world and of the save.
+        if (explosion.PlacedImpactObject is { } leaves) player?.LeaveBehind(leaves, point);
+        if (explosion is { Radius: 0, ObjectEffect: { } effect }) GD.Print($"OPENNV_EXPLOSION_TOUCH_UNBOUND explosion={explosion.Form} effect={effect}");
         var radius = explosion.Radius * unitsToMeters;
         if (!float.IsFinite(radius)) throw new InvalidDataException("Explosion radius is not finite.");
         if (radius == 0)

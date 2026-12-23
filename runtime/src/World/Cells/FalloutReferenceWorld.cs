@@ -478,7 +478,6 @@ internal sealed partial class FalloutReferenceInstance
     internal int DeathCount { get; set; }
     internal FalloutActorRagdollState? Ragdoll { get; set; }
     internal Func<FalloutActorRagdollState>? CaptureRagdoll { get; set; }
-    internal FalloutActorEngagement? Engagement { get; set; }
     internal FalloutAggroRadiusWarning? AggroWarning { get; set; }
     internal Action? StopCombat { get; set; }
     internal Func<FalloutActorEngagement?>? CaptureEngagement { get; set; }
@@ -812,7 +811,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         return CreateInstance(key);
     }
 
-    private FalloutReferenceInstance CreateInstance(FalloutFormKey key)
+    private FalloutReferenceInstance CreateInstance(FalloutFormKey key, long? order = null)
     {
         var record = records.GetEffective(key);
         var baseKey = FalloutDialogueTopic.RequiredForm(record, "NAME");
@@ -839,7 +838,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         instance.TerminalHackState = InitialTerminalHackState(instance);
         _instances.Add(key, instance);
         if (record.Signature is "ACHR" or "ACRE") _actorInstances.Add(instance);
-        instance.BindStateChanges(_instances.Count, TrackReferenceWork);
+        instance.BindStateChanges(order ?? _instances.Count, TrackReferenceWork);
         return instance;
     }
 
@@ -1324,7 +1323,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                     throw new InvalidDataException("A dead or non-pushable actor has saved hit knockback.");
             }
             instance.HitKnockback = snapshot.HitKnockback;
-            instance.Engagement = snapshot.Engagement;
+            instance.RestoreEngagement(snapshot.Engagement);
             instance.GrabEvents = snapshot.GrabEvents;
             if (snapshot.AggroWarning is { } warning)
             {

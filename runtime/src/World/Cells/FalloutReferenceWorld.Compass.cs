@@ -28,6 +28,7 @@ internal sealed class FalloutCompassActors
 
 internal sealed partial class FalloutReferenceWorld
 {
+    private const float KeenReach = 2;
     private readonly Dictionary<FalloutFormKey, FalloutReferencePlacement> _compassSourcePlacements = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutQuestTarget>> _compassQuestTargets = [];
     private readonly Dictionary<FalloutFormKey, float> _compassNorthRotations = [];
@@ -180,6 +181,8 @@ internal sealed partial class FalloutReferenceWorld
                     new FalloutCondition(owner, 0, 0, (ushort)FalloutConditionFunction.GetActorValue, (uint)FalloutActorValueId.Perception, 0, 0, 0));
                 int Integer(string name) => unchecked((int)records.NumericSettings.IntegerBits(name));
                 var maximum = Setting("fSneakMaxDistance") * (world is null ? 1 : Setting("fSneakExteriorDistanceMult"));
+                // A companion's sensors reach farther and are not fooled by a cloak. How much farther is our own.
+                var keen = Perks.Has(Gameplay.State.FalloutPerkPoint.KeenSenses, playerReference); if (keen) maximum *= KeenReach;
                 var exponent = Setting("fSneakDistanceAttenuationExponent");
                 var improvedDistance = Math.Max(1, Setting("fImprovedDetectModifier"));
                 var skillMultiplier = Setting("fSneakSkillMult");
@@ -223,17 +226,17 @@ internal sealed partial class FalloutReferenceWorld
                             if (field.Data.Length != 4) throw new InvalidDataException("Actor ability identity extent is invalid.");
                             var spell = effects.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
                             if (!_perkAbilities.TryGetConstantModifiers(spell, out var modifiers) || _perkAbilities.Scripts(spell).Count != 0 ||
-                                modifiers.Any(modifier => modifier.ActorValue is 42 or 48 or 49))
+                                modifiers.Any(modifier => modifier.ActorValue is 42 or 48 or 49) && !keen)
                                 throw new NotSupportedException("Actor visibility ability requires its active effect owner.");
                         }
-                        if (AcquiredPerks(actor.Reference).Count != 0 ||
+                        if (!keen && (AcquiredPerks(actor.Reference).Count != 0 ||
                             actor.Ingestibles is { Effects.Count: > 0 } or { Failure: not null } ||
-                            actor.ActorValues.Keys.Any(name => name.Equals("invisibility", StringComparison.OrdinalIgnoreCase) || name.Equals("chameleon", StringComparison.OrdinalIgnoreCase)))
+                            actor.ActorValues.Keys.Any(name => name.Equals("invisibility", StringComparison.OrdinalIgnoreCase) || name.Equals("chameleon", StringComparison.OrdinalIgnoreCase))))
                             throw new NotSupportedException("Visibility effects require their active spell/equipment/perk owner.");
                         var equipment = RequireCompassEquipmentVisibility(actor);
                         var sneaking = QueryNativeCondition(actor.Reference,
                             new FalloutCondition(basis, 0, 0, (ushort)FalloutConditionFunction.IsSneaking, 0, 0, 0, 0));
-                        if (sneaking != 0) throw new NotSupportedException("Stealth target requires complete detection inputs.");
+                        if (sneaking != 0 && !keen) throw new NotSupportedException("Stealth target requires complete detection inputs.");
                         var moving = QueryNativeCondition(actor.Reference,
                             new FalloutCondition(basis, 0, 0, (ushort)FalloutConditionFunction.IsMoving, 0, 0, 0, 0));
                         // Only actual sneaking enables the native effective-Sneak

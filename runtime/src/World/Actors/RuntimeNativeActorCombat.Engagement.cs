@@ -43,8 +43,11 @@ internal sealed partial class RuntimeNativeActorCombat
     private NativeActorCombatContext? _context;
     private FalloutActorThreat? _threat;
     private FalloutActorThreat? _sourceThreat;
-    private FalloutActorThreat CurrentThreat() => _threat = _world.ActorThreat(_state.Reference,
-        _sourceThreat ??= FalloutActorThreat.Read(_records, _state.Base, _state.Templates));
+    private FalloutActorThreat CurrentThreat()
+    {
+        _threat = _world.ActorThreat(_state.Reference, _sourceThreat ??= FalloutActorThreat.Read(_records, _state.Base, _state.Templates));
+        return Harmless ? _threat = _threat with { Aggression = 0, Confidence = 0 } : _threat;
+    }
     private uint? _relation;
     private float _detectRange;
     private double _detectionClock;
@@ -134,7 +137,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private void Provoke(FalloutFormKey attacker)
     {
-        if (Dead || _state.Unconscious || attacker == _state.Reference) return;
+        if (Dead || _state.Unconscious || attacker == _state.Reference || Lifeless) return;
         // A trap/projectile or non-actor magic caster retains its physical
         // damage attribution, but cannot become an Actor combat target. Do
         // not substitute the player, an ownership faction or an inferred NPC.
@@ -205,7 +208,7 @@ internal sealed partial class RuntimeNativeActorCombat
     public override void _PhysicsProcess(double delta)
     {
         try { AdvanceCombatPhysics(delta); AdvanceRetiringPackageAnimationLayers(delta); }
-        finally { FinishHitKnockbackPhysics(delta); }
+        finally { FinishHitKnockbackPhysics(delta); AdvanceLootedBody(delta); }
     }
 
     private void AdvanceCombatPhysics(double delta)
@@ -262,7 +265,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _launchRefusalOwnsError = false;
             }
         }
-        if (AdvanceEssentialKnockdown(delta) || AdvanceKnockdown() || AdvanceHitReaction(delta) || HeldStill || _engagementError is not null) return;
+        if (AdvanceEssentialKnockdown(delta) || AdvanceKnockdown() || AdvanceHitReaction(delta) || Dazed(delta) || HeldStill || _engagementError is not null) return;
         try
         {
             if (_state.Engagement is null && !TryCompanionCombat())
@@ -417,6 +420,7 @@ internal sealed partial class RuntimeNativeActorCombat
             // Complete its actual native body while it still owns the binding.
             if (!leaving && Dead && !_deathPresentationAttempted && _state.CaptureCorpseEquipment == CaptureCorpseEquipment)
                 RestoreDeath();
+            SettleLootedBody();
             RetainCorpseEquipment();
             RetainStoppedPoseReadiness();
             // A destination can already own the same reference. Only the

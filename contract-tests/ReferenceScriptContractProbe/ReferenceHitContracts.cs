@@ -148,45 +148,45 @@ internal static class ReferenceHitContracts
         finally { directory.Delete(true); }
     }
 
-    private static FalloutFormKey Key(uint id) => new("Hits.esm", id);
-    private static FalloutFormKey GunB() => new("HitPatch.esp", 0x101);
-    private static byte[] Actor(uint id, uint script)
+    internal static FalloutFormKey Key(uint id) => new("Hits.esm", id);
+    internal static FalloutFormKey GunB() => new("HitPatch.esp", 0x101);
+    internal static byte[] Actor(uint id, uint script)
     {
         var acbs = new byte[24]; acbs[8] = 1;
         return Record("CREA", id, Field("ACBS", acbs), Field("DATA", new byte[17]), Field("SCRI", U32(script)));
     }
-    private static byte[] Script(uint id, string source, params uint[] forms) => Record("SCPT", id,
+    internal static byte[] Script(uint id, string source, params uint[] forms) => Record("SCPT", id,
         Local(1, "trace"), Local(2, "caller", true), Local(3, "action", true), Field("SCTX", Text(source)),
         Join(forms.Select(form => Field("SCRO", U32(form))).ToArray()));
-    private static byte[] Named(string kind, uint id, string name) => Record(kind, id, Field("EDID", Text(name)));
-    private static byte[] Reference(string kind, uint id, uint baseId) => Record(kind, id, Field("NAME", U32(baseId)), Field("DATA", new byte[24]));
-    private static byte[] Group(uint cell, params byte[][] references)
+    internal static byte[] Named(string kind, uint id, string name) => Record(kind, id, Field("EDID", Text(name)));
+    internal static byte[] Reference(string kind, uint id, uint baseId) => Record(kind, id, Field("NAME", U32(baseId)), Field("DATA", new byte[24]));
+    internal static byte[] Group(uint cell, params byte[][] references)
     {
         var data = Join(references); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
     }
-    private static byte[] Local(uint id, string name, bool reference = false)
+    internal static byte[] Local(uint id, string name, bool reference = false)
     {
         var data = new byte[24]; U32(id).CopyTo(data, 0); data[16] = reference ? (byte)1 : (byte)0;
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
-    private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
+    internal static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
-    private static byte[] Record(string name, uint id, params byte[][] fields)
+    internal static byte[] Record(string name, uint id, params byte[][] fields)
     {
         var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
     }
-    private static byte[] Field(string name, byte[] data)
+    internal static byte[] Field(string name, byte[] data)
     {
         var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
     }
-    private static byte[] U32(uint value) => BitConverter.GetBytes(value);
-    private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
-    private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Check(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
-    private static void Reject(Action action)
+    internal static byte[] U32(uint value) => BitConverter.GetBytes(value);
+    internal static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
+    internal static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
+    internal static void Check(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    internal static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
         throw new InvalidDataException("Unbound hit payload, source owner or pending continuation was admitted.");

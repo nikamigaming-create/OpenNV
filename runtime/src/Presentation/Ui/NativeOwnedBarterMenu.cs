@@ -98,7 +98,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
         _acceptButton = new Button { Name = "AcceptBarter", Text = "Accept", CustomMinimumSize = new(160, 44), FocusMode = FocusModeEnum.All };
         _acceptButton.Pressed += Accept; actions.AddChild(_acceptButton);
         SetMeta("opennv_ui_source", "ACHR.XMRC; MISC.Caps001; source barter/item-condition settings; bilateral shared-inventory transaction");
-        SetMeta("opennv_ui_unverified", "price-perks-reputation,merchant-restock,matched-pixels,physical-headset-acceptance");
+        SetMeta("opennv_ui_unverified", "price-perks-reputation,matched-pixels,physical-headset-acceptance");
         Refresh();
     }
 
@@ -170,17 +170,13 @@ internal sealed partial class NativeOwnedBarterMenu : Control
     {
         _selectedSide = side; _selected = item;
         var fromPlayer = side == 0;
-        var inventory = fromPlayer ? _playerInventory : _merchantInventory;
-        _quantity = inventory.Equipped.Contains(item.RuntimeFormId) ? item.Count :
-            _offers.GetValueOrDefault((fromPlayer, item.FormKey), 1);
+        _quantity = _offers.GetValueOrDefault((fromPlayer, item.FormKey), 1);
         UpdateSelection();
     }
 
     private void ChangeQuantity(int delta)
     {
         if (_selected is not { } item) return;
-        var inventory = _selectedSide == 0 ? _playerInventory : _merchantInventory;
-        if (inventory.Equipped.Contains(item.RuntimeFormId)) return;
         _quantity = Math.Clamp(_quantity + delta, 0, item.Count);
         UpdateSelection();
     }
@@ -189,12 +185,6 @@ internal sealed partial class NativeOwnedBarterMenu : Control
     {
         if (_selected is not { } item) return;
         var side = _selectedSide == 0;
-        var inventory = side ? _playerInventory : _merchantInventory;
-        if (_quantity != 0 && inventory.Equipped.Contains(item.RuntimeFormId) && _quantity != item.Count)
-        {
-            _message.Text = "Equipped items must be traded as a complete stack.";
-            return;
-        }
         var key = (side, item.FormKey);
         if (_quantity == 0) _offers.Remove(key); else _offers[key] = _quantity;
         _message.Text = ""; Refresh();
@@ -216,9 +206,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
         }
         _selectedLabel.Text = $"{(_selectedSide == 0 ? "You offer" : "You buy")}: {NameOf(item.FormKey)}";
         _quantityLabel.Text = $"{_quantity}/{item.Count}";
-        var inventory = _selectedSide == 0 ? _playerInventory : _merchantInventory;
-        var equipped = inventory.Equipped.Contains(item.RuntimeFormId);
-        _decrease.Disabled = _quantity <= 0 || equipped; _increase.Disabled = _quantity >= item.Count || equipped;
+        _decrease.Disabled = _quantity <= 0; _increase.Disabled = _quantity >= item.Count;
         _offerButton.Disabled = false; _offerAllButton.Disabled = false;
     }
 
@@ -235,7 +223,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
                 var count = pair.Value;
                 var inventory = fromPlayer ? _playerInventory : _merchantInventory;
                 var item = inventory.Item(form) ?? throw new InvalidOperationException($"Offered item {form} left its inventory.");
-                var price = _pricing.Total(item, count, vendorSells: !fromPlayer, _barterSkill(), _discount);
+                var price = _pricing.Total(item, count, vendorSells: !fromPlayer, _barterSkill(), _discount, inventory.Equipped.Contains(item.RuntimeFormId));
                 if (fromPlayer) sell = checked(sell + price); else buy = checked(buy + price);
                 lines.Add($"{(fromPlayer ? "You give" : "You take")}: {NameOf(form)} ×{count}  —  {price} caps");
             }
@@ -268,7 +256,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
             {
                 var inventory = key.FromPlayer ? _playerInventory : _merchantInventory;
                 var item = inventory.Item(key.Form) ?? throw new InvalidOperationException($"Offered item {key.Form} is no longer available.");
-                var value = _pricing.Total(item, count, vendorSells: !key.FromPlayer, _barterSkill(), _discount);
+                var value = _pricing.Total(item, count, vendorSells: !key.FromPlayer, _barterSkill(), _discount, inventory.Equipped.Contains(item.RuntimeFormId));
                 if (key.FromPlayer) sell = checked(sell + value); else buy = checked(buy + value);
             }
             var difference = checked(buy - sell);

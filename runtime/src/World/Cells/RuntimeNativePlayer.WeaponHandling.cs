@@ -132,8 +132,10 @@ internal partial class RuntimeNativePlayer
             return;
         _weaponTriggerHeld = pressed;
         _automaticFireStopped = false;
+        if (!pressed && _heavyHeld >= 0) { _heavyHeld = -1; if (_weaponHandling?.Drawn == true) RequestWeaponFire(); return; }
         if (!pressed || InterruptIncrementalReloadForFire(_firstPerson!.Weapon!)) return;
         if (!_weaponHandling!.Drawn) RequestWeaponAction("equip");
+        else if (HoldsBlow(_firstPerson!.Weapon!)) { if (_weaponAction is null) _heavyHeld = 0; }
         else RequestWeaponFire();
     }
 
@@ -219,6 +221,9 @@ internal partial class RuntimeNativePlayer
             _holdHandled = true;
             RequestWeaponAction(_weaponHandling!.Drawn ? "unequip" : "equip");
         }
+        try { AdvanceMelee(delta); }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+        { _heavyHeld = -1; _guard = _guardHit = -1; _aiming = false; GD.PushError("OPENNV_MELEE_UNBOUND " + error.Message); }
         if (_weaponAction is null || _weaponActionClip is null) return;
         try
         {

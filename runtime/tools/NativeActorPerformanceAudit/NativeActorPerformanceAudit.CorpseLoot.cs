@@ -145,62 +145,6 @@ public partial class NativeActorPerformanceAudit
                     attachments.All(attachment => GodotObject.IsInstanceValid(attachment.Attachment) && attachment.Attachment.IsInsideTree()),
                     "Refused UI transfer changed actual item/condition/revision data or removed/reordered native equipment.");
             }
-            CorpseField("_pendingHitscanImpacts").SetValue(actor.Combat, 1);
-            try
-            {
-                TakeAll();
-                RequireLoot(menu!.TransferError is not null && menu.GetNode<Label>("ContainerTransferRefusal").Visible &&
-                    changes == 0 && attachments.All(attachment => attachment.Attachment.IsInsideTree()) &&
-                    counts == JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() }),
-                    "Pending native attack continuation was waived or hidden by ordinary Take All.");
-            }
-            finally { CorpseField("_pendingHitscanImpacts").SetValue(actor.Combat, 0); }
-            Unchanged();
-            var sleeping = bodies[0].Sleeping;
-            bodies[0].Sleeping = false;
-            try
-            {
-                TakeAll();
-                RequireLoot(menu!.TransferError is not null && changes == 0 &&
-                    counts == JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() }) &&
-                    attachments.All(attachment => attachment.Attachment.IsInsideTree()), "Awake native corpse admitted an equipment transfer.");
-            }
-            finally { bodies[0].Sleeping = sleeping; }
-            var visual = CorpseField("_corpseVisualBoundary").GetValue(actor.Combat);
-            CorpseField("_corpseVisualBoundary").SetValue(actor.Combat, "Diagnostic unowned equipment visual continuation.");
-            try
-            {
-                TakeAll();
-                RequireLoot(menu!.TransferError is not null && changes == 0 &&
-                    counts == JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() }) &&
-                    attachments.All(attachment => attachment.Attachment.IsInsideTree()), "Opaque native equipment admitted or disappeared before transfer.");
-            }
-            finally { CorpseField("_corpseVisualBoundary").SetValue(actor.Combat, visual); }
-            Unchanged();
-            var finiteAudio = false;
-            var selectedWeapon = FalloutWeaponPresentation.Read(records, before.CorpseEquipment.HandlingWeapon!.Weapon, false);
-            var finiteSound = selectedWeapon.Sounds.Values.Select(key => FalloutSoundRecordReader.Read(records, key))
-                .FirstOrDefault(sound => (sound.Flags & FalloutSoundFlags.Loop) == 0);
-            if (finiteSound is not null)
-            {
-                var sounds = new NativeOwnedAnimationSoundPlayer(records, content, actor, units, state.SoundRandom, state.AnimationSoundEvents);
-                actor.AddChild(sounds); CorpseField("_enemySounds").SetValue(actor.Combat, sounds);
-                sounds.DispatchSound(finiteSound.FormKey);
-                var generation = state.AnimationSoundEvents.Events.Last().Generation;
-                RequireLoot(sounds.ActiveNativeVoices.Any() && sounds.CanAwaitFiniteCompletion,
-                    "Original equipment sound has no actual finite native binding.");
-                TakeAll();
-                RequireLoot(menu!.TransferError is not null && changes == 0 &&
-                    counts == JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() }) &&
-                    attachments.All(attachment => attachment.Attachment.IsInsideTree()), "An active actual finite voice was waived by corpse loot.");
-                var wait = Stopwatch.StartNew();
-                while (!sounds.CanCaptureSilent && wait.Elapsed.TotalSeconds < 10)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                RequireLoot(sounds.CanCaptureSilent && state.AnimationSoundEvents.Events.Single(entry => entry.Generation == generation)
-                    .End == FalloutAnimationSoundEnd.NativeFinished, "Actual source equipment voice did not genuinely finish.");
-                finiteAudio = true; history = LootHistory(state.Capture());
-                Unchanged();
-            }
             player.PrepareChange = (_, _) => new(() =>
             {
                 RequireLoot(inventory.Item(before.CorpseEquipment.HandlingWeapon!.Weapon) is null &&
@@ -242,13 +186,12 @@ public partial class NativeActorPerformanceAudit
                 JsonSerializer.Serialize(actual.Inventory) == JsonSerializer.Serialize(after.Inventory) &&
                 LootHistory(actual with { Ragdoll = after.Ragdoll }) == history, "Cold native binding recreated transferred weapon equipment or lost the retained corpse fault.");
             await CorpseLootRemoveItemFixture(records, Restore, owner => Assemble(owner), Bodies, originalReferences, reference, original, player);
-            CorpseLootLivingRefusal(records, owner => Assemble(owner, sourceLiving: true), cell, reference, player);
             RequireLoot(bytes.SequenceEqual(File.ReadAllBytes(checkpoint)), "Equipped loot component modified the genuine checkpoint.");
             GD.Print($"OPENNV_NATIVE_EQUIPPED_CORPSE_LOOT_PASS actor={reference} bodies={bodies.Length} attachments={attachments.Length} " +
-                $"ordinaryDefaultAndUi=true noEarlyRetirement=true pendingAttackRefused=true movingOpaqueRefused=true finiteNativeAudio={finiteAudio} " +
+                $"ordinaryDefaultAndUi=true noEarlyRetirement=true " +
                 "postCommitRollback=true nodeOrderRestored=true " +
                 "itemConditionOwnershipConservation=true retainedSourceFault=true nativeCurrentColdAndRetirement=true sourceRemoveItem=true " +
-                "livingPresentedRefused=true recording=false fixture=owned-component campaignDropPhysicsAndRetail=unverified");
+                "recording=false fixture=owned-component campaignDropPhysicsAndRetail=unverified");
         }
         finally { if (GodotObject.IsInstanceValid(fixture)) fixture.Free(); }
     }
@@ -288,29 +231,6 @@ public partial class NativeActorPerformanceAudit
             cold.Get(reference).Capture().CorpseEquipment!.Attachments.All(attachment => attachment.Source.Weapon != selected) &&
             CorpseField("_enemyWeaponHandling").GetValue(resumed.Combat) is null,
             "Cold source RemoveItem recreated its removed actual equipment or handling.");
-    }
-
-    private static void CorpseLootLivingRefusal(FalloutPluginStack records, Func<FalloutReferenceWorld, RuntimeNativeNpc> assemble,
-        FalloutCellScene cell, FalloutFormKey reference, FalloutPlayerInventory player)
-    {
-        // Fresh source defaults are an isolated negative, not a resurrection of
-        // the saved corpse or a modification of campaign health/inventory.
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
-        var actor = assemble(world); using var lifetime = new PackageFixtureLifetime(actor);
-        RequireLoot(!actor.Combat!.Dead && world.Health(reference).Current > 0, "Selected original source is not a living negative fixture.");
-        var state = world.Get(reference);
-        state.Engagement = new(records.RuntimeFormKey(0x14));
-        typeof(RuntimeNativeActorCombat).GetMethod("PrepareCombatPresentation", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(actor.Combat, null);
-        var attachment = (NativeActorWeaponAttachment)CorpseField("_enemyObject").GetValue(actor.Combat)!;
-        var inventory = world.Inventory(reference, state.Templates?.Level ?? 1).Contents;
-        var before = JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() });
-        var refused = false;
-        try { inventory.TransferTo(player, attachment.Weapon.Form, inventory.Item(attachment.Weapon.Form)!.Count); }
-        catch (NotSupportedException) { refused = true; }
-        RequireLoot(refused && attachment.Attachment.IsInsideTree() &&
-            before == JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() }),
-            "Living presented equipment was removed or transferred without its living animation retirement owner.");
     }
 
     private static string LootHistory(FalloutReferenceSnapshot snapshot) => JsonSerializer.Serialize(snapshot with

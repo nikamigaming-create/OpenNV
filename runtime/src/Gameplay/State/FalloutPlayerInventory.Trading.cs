@@ -78,19 +78,15 @@ internal sealed partial class FalloutPlayerInventory
         if (!sourceItems.TryGetValue(transfer.Form, out var source) || transfer.Count > source.Count)
             throw new InvalidOperationException($"Trade item quantity is no longer available: {transfer.Form}.");
         if (source.UnequipLocked) throw new InvalidOperationException("Locked equipped items cannot be traded.");
-        if (sourceEquipped.Contains(source.RuntimeFormId))
-        {
-            if (transfer.Count != source.Count && source.RecordType != "WEAP")
-                throw new NotSupportedException("Partial transfer of an equipped stack needs item-instance selection.");
-        }
         var wornInstance = source.RecordType == "WEAP" && sourceEquipped.Contains(source.RuntimeFormId)
             ? (source.Variants ?? [new(source.Count)])[0].Instance : null;
 
         var remaining = (source.Variants ?? [new(source.Count)]).ToList();
         var selected = new List<FalloutItemVariant>();
         var pending = transfer.Count;
-        for (var index = 0; index < remaining.Count && pending > 0; index++)
+        foreach (var index in Handed(source, sourceEquipped.Contains(source.RuntimeFormId)))
         {
+            if (pending == 0) break;
             var count = Math.Min(pending, remaining[index].Count);
             selected.Add(remaining[index] with { Count = count, Hotkey = null });
             remaining[index] = remaining[index] with { Count = remaining[index].Count - count };

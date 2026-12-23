@@ -762,6 +762,10 @@ internal sealed partial class FalloutQuestScripts
                 return (References ?? throw new NotSupportedException("PlaceAtMe has no reference world."))
                     .PlaceAtMe(() => caller?.FormKey(_records) ??
                         (parts.Length == 1 ? instance.Quest.FormKey : instance.Bindings.Reference(parts[0])), () => Conditions(host).PlayerPlacement?.Invoke(), () => Conditions(host).UnitsToMetres());
+            if (parts.Length <= 2 && operation == "placeatreticle")
+                return (References ?? throw new NotSupportedException("PlaceAtReticle has no reference world.")).PlaceAtReticle();
+            if (parts.Length <= 2 && operation == "additem" && (caller is not null || parts.Length == 2))
+                return FalloutInventoryCommands.Adding(() => host?.Inventory, _records, () => caller?.FormKey(_records) ?? instance.Bindings.Reference(parts[0]));
             if (parts.Length == 1 && FalloutSoundCommands.Function(_records, operation) is { } soundFunction)
                 return soundFunction;
             if (parts.Length == 1 && operation == "menumode")
@@ -971,7 +975,7 @@ internal sealed partial class FalloutQuestScripts
                 return;
             }
 
-            if (parts.Length <= 2 && operation == "placeatme")
+            if (parts.Length <= 2 && operation is "placeatme" or "placeatreticle")
             {
                 _ = FalloutNvseNumericExpression.EvaluateValue([command, .. rawArguments], values, Function);
                 return;
@@ -1330,7 +1334,7 @@ internal sealed partial class FalloutQuestScripts
                 case "killquestupdates" or "kqu" when arguments.Count == 0:
                     _quests.KillQuestUpdates();
                     break;
-                case "player.additem" when arguments.Count is 2 or 3:
+                case "player.additem" when arguments.Count >= 2:
                     if (!instance.Bindings.HasPlayerReference)
                         throw new InvalidDataException("Player command has no bound engine reference in SCRO.");
                     var item = Form(arguments[0]);
@@ -1346,7 +1350,6 @@ internal sealed partial class FalloutQuestScripts
                         (References ?? throw new NotSupportedException("Note acquisition has no shared world owner."))
                             .AcquirePlayerNote(item.FormKey, _inventory.Notifications); break;
                     }
-                    FalloutReferenceWorld.RequirePlayerItemAcquisition(_records, item, _records.RuntimeFormKey(0x14));
                     if (item.Signature == "LVLI")
                     {
                         (host?.Inventory ?? throw new NotSupportedException("Fallback leveled item additions require the current player-level owner."))
@@ -1358,7 +1361,7 @@ internal sealed partial class FalloutQuestScripts
                     _inventory.Notifications.RequirePublish(notices);
                     // Direct forms do not use level selection; the shared item
                     // owner retains existing variants and equipment locks.
-                    _inventory.Add(_records, item.FormKey, count, 1, silent: true);
+                    _inventory.Add(_records, item.FormKey, count, 1, silent: true, told: _records.RuntimeFormKey(0x14));
                     _inventory.Notifications.Publish(notices);
                     break;
                 case "setstage" when arguments.Count == 2:

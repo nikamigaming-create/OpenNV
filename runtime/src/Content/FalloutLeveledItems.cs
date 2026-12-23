@@ -4,7 +4,7 @@ using OpenNV.Runtime.Gameplay.State;
 namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutItemMagazine(FalloutFormKey Ammunition, int Loaded,
-    bool Generated = false, double RechargeSeconds = 0);
+    bool Generated = false, double RechargeSeconds = 0, int ShotsSinceFree = 0);
 internal sealed record FalloutItemVariant(int Count, float? Condition = null, FalloutFormKey? Owner = null,
     FalloutFormKey? Global = null, int? FactionRank = null, byte WeaponMods = 0, byte? Hotkey = null,
     Guid? Instance = null, FalloutItemMagazine? Magazine = null, FalloutInventoryScriptState? ScriptState = null)

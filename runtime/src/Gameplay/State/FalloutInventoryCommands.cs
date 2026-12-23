@@ -31,6 +31,16 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
         player.Notifications.RequirePublish([notice]);
         return notice;
     }
+    /// <summary>AddItem where a script wants an answer from it: the thing is handed over and there is nothing to answer.</summary>
+    internal static FalloutScriptFunction Adding(Func<FalloutInventoryCommands?> commands, FalloutPluginStack records, Func<FalloutFormKey> target) =>
+        FalloutScriptFunction.Typed([FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.Number, FalloutScriptArgumentKind.OptionalNumber], arguments =>
+        {
+            var count = Math.Truncate(arguments[1].Number); if (!(count <= int.MaxValue)) throw new InvalidDataException("AddItem count is no number of things.");
+            if (count > 0) (commands() ?? throw new NotSupportedException("AddItem has no shared inventory owner.")).Execute(new(FalloutInventoryCommandKind.Add, target(),
+                Item: arguments[0].Value.FormKey(records), Count: (int)count, Silent: arguments.Count == 3 && arguments[2].Number != 0));
+            return FalloutScriptValue.Form(0);
+        });
+
     private bool IsPlayer(FalloutFormKey target) => target == records.RuntimeFormKey(0x14);
     private FalloutPlayerInventory Inventory(FalloutFormKey target) => IsPlayer(target) ? player : world.Inventory(target, level(), globals).Contents;
 
@@ -147,11 +157,14 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
             case FalloutInventoryCommandKind.RemoveAll:
                 var destination = command.Destination is { } target ? Inventory(target) : null;
                 if (command.Destination is { } noteReceiver && IsPlayer(noteReceiver))
-                    foreach (var transferred in inventory.Items.Where(item => command.Only?.Invoke(records.GetEffective(item.FormKey)) != false))
-                        FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(transferred.FormKey), noteReceiver);
+                    foreach (var note in inventory.Items.Where(item => item.RecordType == "NOTE" && command.Only?.Invoke(records.GetEffective(item.FormKey)) != false))
+                    {
+                        world.AcquirePlayerNote(note.FormKey, player.Notifications); inventory.Remove(note.FormKey, note.Count, silent: true);
+                    }
                 if (!isPlayer && world.Get(command.Target).Injury?.Dead != true) prepareActorChange?.Invoke(command.Target);
                 inventory.RemoveAll(records, isPlayer, destination, command.RetainOwnership,
-                    command.Destination is { } receiver && IsPlayer(receiver) && !command.Silent, command.Only);
+                    command.Destination is { } receiver && IsPlayer(receiver) && !command.Silent, command.Only,
+                    command.Destination is { } told && IsPlayer(told) ? told : null);
                 if (!isPlayer) world.InventoryChanged(command.Target);
                 if (command.Destination is { } recipient && !IsPlayer(recipient)) world.InventoryChanged(recipient);
                 break;

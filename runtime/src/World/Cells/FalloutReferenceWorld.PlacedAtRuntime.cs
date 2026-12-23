@@ -29,6 +29,21 @@ internal sealed partial class FalloutReferenceWorld
         });
     }
 
+    /// <summary>The spot the player's crosshair rests on, no further than so many game units; nothing when that is open sky.</summary>
+    internal Func<float, FalloutReferencePlacement?>? Reticle { get; set; }
+
+    /// <summary>PlaceAtReticle: the form, how many, their condition and how far one may point. Answers whether there was anything to point at.</summary>
+    internal FalloutScriptFunction PlaceAtReticle() => FalloutScriptFunction.Typed(
+        [FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber], arguments =>
+        {
+            var basis = arguments[0].Value.FormKey(records); var count = arguments.Count > 1 ? arguments[1].Number : 1; var reach = arguments.Count > 3 ? arguments[3].Number : 20000;
+            if (records.GetEffective(basis).Signature == "EXPL") throw new NotSupportedException("An explosion at the crosshair has no owner.");
+            if (!double.IsFinite(count) || !(reach > 0 && reach <= 1_000_000)) throw new InvalidDataException("PlaceAtReticle has an invalid count or reach.");
+            if ((Reticle ?? throw new NotSupportedException("PlaceAtReticle has nobody aiming."))((float)reach) is not { } spot) return 0d;
+            for (var index = 0; index < Math.Clamp((int)count, 1, MostPlacedAtOnce); index++) _ = Place(basis, Beside(spot, index, 0, 0));
+            return 1d;
+        });
+
     // Several at once do not stand in one another.
     internal static FalloutReferencePlacement Beside(FalloutReferencePlacement from, int index, float distance, int side)
     {

@@ -133,8 +133,7 @@ public partial class RuntimeCoordinator
         Node3D root, FalloutCellScene scene, Transform3D transform)
     {
         var player = _nativePlayer!;
-        if (player.FurnitureActive)
-            throw new NotSupportedException("Moving an active furniture interaction requires its interruption owner.");
+        player.LeaveFurnitureAtOnce(standBeside: false);
         var previous = player.GlobalTransform;
         var rotation = previous.Basis.GetRotationQuaternion().Normalized();
         var pitch = player.ViewPitchRadians;

@@ -145,14 +145,12 @@ internal static partial class InventoryCommandContracts
             Reject(() => commands.Execute(new(FalloutInventoryCommandKind.Add, Key(0x14), Item: Key(12))));
             Require(beforeLeveled == JsonSerializer.Serialize(inventory.Capture()),
                 "Refused selected item from a leveled list changed inventory or random state.");
-            inventory.Add(records, Key(2), 1, 1, true);
+            var maker = new FalloutPlayerInventory(3); maker.Add(records, Key(2), 1, 1, true);
             var craft = new FalloutRecipe(records.GetEffective(Key(0x600)), "Synthetic", "Synthetic", -1, 0, null, null, [],
                 [new(Key(2), 1)], [new(Key(12), 1)]);
-            var beforeCraft = JsonSerializer.Serialize(inventory.Capture());
-            Reject(() => inventory.Craft(records, craft, 1, null));
-            Require(beforeCraft == JsonSerializer.Serialize(inventory.Capture()) && inventory.Notifications.Capture().LastOrdinal == 0,
-                "Refused scripted recipe output consumed ingredients, advanced random state or published a notice.");
-            inventory.Remove(Key(2), 1, true);
+            maker.Craft(records, craft, 1, null);
+            Require(maker.Item(Key(9)) is { Count: 1 } made && made.Variants!.Single().ScriptState!.Events!.Single() is { Mask: 1 } told && told.Actor == Key(0x14),
+                "A made thing that has a script was not told whose bag it is in.");
             var executor = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
                 _ => throw new InvalidDataException("Inventory command escaped its shared owner."), Inventory: commands));
             var quest = records.GetEffective(Key(0x600));

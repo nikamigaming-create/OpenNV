@@ -85,59 +85,37 @@ internal partial class RuntimeNativePlayer
             _furnitureBody = body;
             foreach (var state in new[] { 2, 1, 4 })
             {
-                var firstPerson = false;
-                float Evaluate(FalloutCondition condition) => condition.Function switch
+                float? Person(FalloutCondition condition) => condition.Function switch
                 {
-                    159 => state,
-                    143 => state == 4 ? 21 : 48, // Get Up or Sitting in this physical furniture procedure.
-                    160 => seat.MarkerId,
-                    163 => condition.FormArgument1 == furniture.FormKey ? 1 : 0,
                     70 => condition.Argument1 == (body.Appearance.Female ? 1u : 0u) ? 1 : 0,
-                    71 => (world ?? throw new NotSupportedException("Player furniture faction predicate has no reference-world owner."))
-                        .ActorFactions(records.RuntimeFormKey(0x14)).GetValueOrDefault(condition.FormArgument1, (sbyte)-1) >= 0 ? 1 : 0,
-                    73 => (world ?? throw new NotSupportedException("Player furniture faction predicate has no reference-world owner."))
-                        .ActorFactions(records.RuntimeFormKey(0x14)).GetValueOrDefault(condition.FormArgument1, (sbyte)-1),
+                    71 => world?.ActorFactions(player).GetValueOrDefault(condition.FormArgument1, (sbyte)-1) >= 0 ? 1 : 0,
+                    73 => world?.ActorFactions(player).GetValueOrDefault(condition.FormArgument1, (sbyte)-1),
                     69 => condition.FormArgument1 == body.Appearance.Race ? 1 : 0,
                     365 => FalloutRaceProperties.IsChild(records.GetEffective(body.Appearance.Race)) ? 1 : 0,
                     77 => _furnitureRandom.NextBounded(100),
+                    14 => _combatActorValue?.Invoke(checked((int)condition.Argument1)),
                     72 => condition.FormArgument1 == body.Appearance.Npc ? 1 : 0,
                     58 or 59 or 79 or 420 or 421 or 546 => quests.Evaluate(condition),
                     63 => Activity.Attacked ? 1 : 0,
                     91 => Activity.Alerted ? 1 : 0,
                     101 => Activity.WeaponDrawn ? 1 : 0,
-                    289 => (world ?? throw new NotSupportedException("Player furniture combat predicate has no reference-world owner."))
-                        .PlayerInCombat() ? 1 : 0,
+                    289 => world?.PlayerInCombat() == true ? 1 : 0,
                     182 => body.Appearance.EquippedArmor.Contains(condition.FormArgument1) ? 1 : 0,
-                    247 => 0, // This furniture activation has no acquired/used item.
-                    392 => firstPerson ? 1 : 0,
-                    _ => throw new NotSupportedException($"Player furniture IDLE {condition.Owner.FormKey} condition {condition.Function} is unbound."),
+                    _ => null,
                 };
-                var idle = FalloutActorIdleSource.Resolve(records, tree.Select(Evaluate));
-                if (idle.Objects.Count != 0) throw new NotSupportedException("Player furniture ANIO has no animation object owner.");
-                var nif = Read(idle.AnimationPath);
-                var sequence = nif.Roots.Select(nif.ReadObject).OfType<FalloutNifControllerSequence>().Single();
-                if (!float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime ||
-                    sequence.CycleType != (state == 1 ? 0 : 2)) throw new NotSupportedException("Player furniture source clock is unsupported.");
-                var root = sequence.ControlledBlocks.SingleOrDefault(link => link.NodeName == sequence.TargetName && link.ControllerType == "NiTransformController");
+                var movement = FalloutPlayerSeatSource.Read(records, tree, furniture.FormKey, seat.MarkerId, state, Person, Read,
+                    words => GD.Print($"OPENNV_PLAYER_SEAT_DIVERGENCE reference={reference.FormKey} {words}"));
+                var (idle, nif, sequence, root) = (movement.Idle, movement.File, movement.Sequence, movement.Root);
                 Vector3 start = default, end = default;
                 Action<FalloutNifAnimationSample>? accumulation = null;
-                if (state != 1)
+                if (state != 1 && root is not null)
                 {
-                    if (root is null) throw new NotSupportedException("Player furniture transition has no accumulation channel.");
                     var sampler = new FalloutNifAnimationSampler(nif, root.Interpolator);
                     start = Translation(sampler.Sample(sequence.StartTime)); end = Translation(sampler.Sample(sequence.StopTime));
                     accumulation = sample => GlobalTransform = _furnitureMotion!.Sample(Translation(sample));
                 }
-                else if (root is not null) throw new NotSupportedException("Player furniture loop accumulation is unbound.");
                 var animation = new RuntimeNativeNifAnimation(nif, sequence, body.Skeleton, accumulationRoot: accumulation);
-                FalloutNifAnimatedNodePath? camera = null;
-                if (state == 1)
-                {
-                    firstPerson = true;
-                    var cameraIdle = FalloutActorIdleSource.Resolve(records, tree.Select(Evaluate));
-                    if (cameraIdle.Form != idle.Form)
-                        camera = new(Read("meshes/characters/_1stperson/skeleton.nif"), Read(cameraIdle.AnimationPath), "Camera1st");
-                }
+                var camera = movement.Camera is { } seen ? new FalloutNifAnimatedNodePath(Read("meshes/characters/_1stperson/skeleton.nif"), Read(seen), "Camera1st") : null;
                 _furnitureClips.Add(state, new(sequence, animation, idle.AnimationPath, start, end, camera));
             }
             _ = body.Skeleton.BoneIndex("Bip01 Head");
@@ -259,9 +237,25 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
-            _furnitureError = error.Message;
             GD.PushError($"OPENNV_NATIVE_PLAYER_FURNITURE_DIVERGENCE reference={_furnitureReference}: {error.Message}");
+            // Something in the way of the last few steps does not keep anybody from sitting down. Whatever else goes wrong, they are back on their feet.
+            if (_furniturePhase == 1 && GlobalPosition.DistanceTo(_approach.Origin) < StepAroundMetres)
+            {
+                try { GlobalTransform = _approach; StartFurniturePhase(2); return; }
+                catch (Exception again) when (again is InvalidDataException or NotSupportedException or InvalidOperationException) { GD.PushError($"OPENNV_NATIVE_PLAYER_SEAT_REFUSED reference={_furnitureReference}: {again.Message}"); }
+            }
+            LeaveFurnitureAtOnce(standBeside: true);
         }
+    }
+
+    private const float StepAroundMetres = 4;
+
+    /// <summary>Up and out of a seat without the time it takes: moved elsewhere by a script, or because sitting went wrong.</summary>
+    internal void LeaveFurnitureAtOnce(bool standBeside)
+    {
+        if (_furniturePhase == 0) return;
+        if (standBeside && _furniturePhase >= 2) GlobalTransform = _approach;
+        _occupied = GlobalTransform; _furnitureError = null; Velocity = Vector3.Zero; ReleaseFurniture();
     }
 
     private void PublishFurnitureCamera()
@@ -282,7 +276,7 @@ internal partial class RuntimeNativePlayer
     {
         GlobalBasis = _occupied.Basis;
         ReleaseFurnitureReservation();
-        _furnitureBody!.QueueFree(); _furnitureBody = null; _furnitureClip = null;
+        _furnitureBody?.QueueFree(); _furnitureBody = null; _furnitureClip = null;
         _furnitureClips.Clear(); _furnitureSeat = null; _furnitureReference = null; _furniturePhase = 0;
         ReleaseSourceCamera();
     }

@@ -80,6 +80,17 @@ internal static class DoorMotionContracts
                 scriptedCold.Get(Key(0x90)).ObjectAnimations!.Single() == scripted.ObjectAnimations.Single(),
                 "A source PlayGroup lost its separate gameplay target or queued cold animation clock.");
             Require(scripted.DoorMotion!.Request(true).ScriptSequence is null, "New Open/Close kept an obsolete script selection.");
+            using (var elsewhere = new FalloutReferenceWorld(records))
+            {
+                // A gate a switch opened while nobody was there to see it stands open, kept in the save, without half a movement.
+                elsewhere.Restore(snapshots); elsewhere.LoadCell(cell); var gate = elsewhere.Get(Key(0x90));
+                Require(elsewhere.SwingUnseen(Key(0x90), true) && gate is { DoorOpen: true, DoorMotion: null, ObjectAnimations: null }, "An unseen gate stayed half shut.");
+                var kept = elsewhere.Capture().Single(); using var later = new FalloutReferenceWorld(records); later.Restore([kept]);
+                Require(later.Get(Key(0x90)).DoorOpen && later.SwingUnseen(Key(0x90), false) && !later.Get(Key(0x90)).DoorOpen, "An unseen gate forgot how it was left.");
+                IReadOnlyList<FalloutObjectAnimationSnapshot> Drawn() => [new(3, hash, "Close", .2, false)];
+                later.Get(Key(0x90)).BindObjectAnimationCapture(Drawn);
+                Require(!later.SwingUnseen(Key(0x90), true) && !later.Get(Key(0x90)).DoorOpen, "A gate being drawn jumped open.");
+            }
             using var wrongScript = new FalloutReferenceWorld(records);
             Reject(() => wrongScript.Restore([scripted with { ObjectAnimations = [new(3, hash, "Other", .73, false)] }]));
             Console.WriteLine("OPENNV_DOOR_MOTION_STATE_PASS typedTarget=true states=1,2,3,4 duplicateNoRestart=true noActivation=true prefix=true coldPhase=true corruptAtomic=true reversal=unbound sourcePose=unverified");

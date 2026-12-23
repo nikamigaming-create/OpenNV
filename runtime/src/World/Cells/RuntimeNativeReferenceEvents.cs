@@ -13,6 +13,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         Node3D? Presentation, Area3D? Trigger, FalloutTriggerContacts Contacts)
     {
         internal bool Loaded;
+        internal bool Attached;
         internal bool ReportedError;
         internal FalloutFormKey? PendingActivation;
         internal bool PendingPlayerInput;
@@ -286,19 +287,20 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     internal void DefaultActivate(FalloutFormKey reference, FalloutFormKey? actionReference = null)
     {
-        var binding = _bindings[reference];
         var actor = actionReference ?? _records.RuntimeFormKey(0x14);
+        if (!_bindings.TryGetValue(reference, out var binding)) { DefaultActivateElsewhere(reference, actor); return; }
         if (binding.Instance.Destroyed || binding.Instance.DeletePending) return;
         if (!_world.AllowsActivation(reference, actor)) return;
         if (actor != _records.RuntimeFormKey(0x14) && binding.Signature != "ACTI")
         {
-            if (binding.Signature != "DOOR") throw new NotSupportedException($"Default activation of {binding.Signature} by {actor} has no actor interaction owner.");
-            if (_world.IsActivationParent(reference, actor))
+            // Only a door does anything for somebody else than the player. The rest opens windows on the screen.
+            if (binding.Signature != "DOOR") { GD.Print($"OPENNV_ACTIVATED_BY_OTHER reference={reference} kind={binding.Signature} actor={actor} effect=none"); return; }
+            if (binding.Reference.Teleport is null)
             {
-                RequireRouteDoor(binding, actor);
-                if (_world.GetLocked(reference) != 0) throw new NotSupportedException("Activation-parent door retains its source lock.");
+                SwingByScript(reference, actor, binding.Node); _world.ArmActivationChildren(reference, actor); QueueActivationRelays(0);
+                return;
             }
-            else RequireNpcDoor(binding, actor, portal: binding.Reference.Teleport is not null);
+            RequireNpcDoor(binding, actor, portal: true);
         }
         _world.ArmActivationChildren(reference, actor);
         QueueActivationRelays(0);
@@ -319,7 +321,10 @@ internal partial class RuntimeNativeReferenceEvents : Node
         {
             if (Player is null || binding.Node is null) throw new NotSupportedException("Furniture activation has no resident player/presentation.");
             // A bench can have other enabled markers even while an NPC is seated.
-            Player.ActivateFurniture(_records, _quests, binding.Reference, binding.Node.GlobalTransform, binding.Instance.Cell, _world);
+            try { Player.ActivateFurniture(_records, _quests, binding.Reference, binding.Node.GlobalTransform, binding.Instance.Cell, _world); }
+            // Some spots are for others only, such as a counter to lean on or a cross. The player has no movement for them.
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException)
+            { GD.Print($"OPENNV_PLAYER_SEAT_NOT_FOR_PLAYER reference={reference} {error.Message}"); }
             return;
         }
         if (type == "ACTI")
@@ -333,10 +338,10 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     internal void ScriptActivate(FalloutFormKey reference, FalloutFormKey actor, bool runOnActivate)
     {
-        if (!_bindings.TryGetValue(reference, out var binding)) throw new NotSupportedException("Script activation target has no resident event owner.");
+        if (!_bindings.TryGetValue(reference, out var binding)) { ActivateElsewhere(reference, actor, runOnActivate); return; }
         if (binding.Instance.DeletePending || !_world.AllowsActivation(reference, actor)) return;
         if (!runOnActivate) { DefaultActivate(reference, actor); return; }
-        if (binding.PendingActivation is not null) throw new InvalidOperationException("Reference already has an admitted activation.");
+        if (binding.PendingActivation is not null) return; // told twice before it could answer once
         binding.PendingActivation = actor;
     }
 
@@ -483,6 +488,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
             playerInput = binding.PendingPlayerInput;
             binding.PendingPlayerInput = false;
         }
+        // A thing that is switched off learns that its place is there just the same: the ballast of the sunken bomber waits for this to switch itself on.
+        if (!binding.Attached && !enabled && !binding.Loaded && binding.Signature is not ("NPC_" or "CREA")) { binding.Attached = true; events.Add(new("OnLoad")); }
         if (!binding.Loaded && enabled && (binding.Node is not null || binding.Trigger is not null)) { events.Add(new("OnLoad")); binding.Loaded = true; }
         if (binding.Instance.Injury is { DeathEventPending: true } injury &&
             _world.AdvanceDeathEvent(binding.Reference.FormKey, delta,
@@ -503,6 +510,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         if (hasHitEvents) events.AddRange(hitBatch!.Events);
         if (grabBatch?.Grab > 0) events.Add(new("OnGrab", _records.RuntimeFormKey(0x14)));
         if (grabBatch?.Release > 0) events.Add(new("OnRelease", _records.RuntimeFormKey(0x14)));
+        events.AddRange(binding.Instance.TakeHappenings());
         events.Add(new("GameMode"));
         IReadOnlyList<FalloutReferenceScriptEventResult> results;
         if (relay is not null) _dispatchingActivationRelays.Add(binding.Reference.FormKey);

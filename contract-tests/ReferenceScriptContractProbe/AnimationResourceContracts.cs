@@ -188,7 +188,10 @@ internal static class AnimationResourceContracts
             "Ordinary pistol default did not resolve the qualified right attack group.");
         Require((pistol with { AttackAnimation = 26 }).AttackGroup == "attackleft", "Explicit weapon attack group was overwritten.");
         foreach (var type in new uint[] { 10, 11, 12, 13 })
-            Reject(() => _ = (pistol with { WeaponAnimationType = type }).AttackGroup);
+            Require((pistol with { WeaponAnimationType = type }).AttackGroup == (type is 10 or 13 ? "attackthrow" : "placemine"), "A grenade or mine that names no movement cannot be used.");
+        foreach (var (three, vegas) in new (byte, byte)[] { (97, 102), (103, 108), (109, 114), (115, 120), (121, 126), (127, 132), (133, 138) })
+            Require((pistol with { AttackAnimation = three }).AttackGroup == (pistol with { AttackAnimation = vegas }).AttackGroup, "The two games' numbers for one movement differ.");
+        Reject(() => _ = (pistol with { AttackAnimation = 98 }).AttackGroup);
         Console.WriteLine("OPENNV_ACTOR_ANIMATION_RESOURCE_PASS authoredVariants=true exportedGroups=true exactPriority=true folderIsolation=true caseInsensitive=true cached=true ambiguousRefused=true malformedRefused=true missingPath=true baseGroupVariants=true exactVariantPriority=true explicitGroupBinding=true partialCatalogRefused=true sourceDeclarations=true directionalIsolation=true defaultPistolGroup=true");
     }
 

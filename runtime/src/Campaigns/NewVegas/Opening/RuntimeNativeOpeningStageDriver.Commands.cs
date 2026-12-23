@@ -294,6 +294,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             FactionRelations = _scripts.References.CaptureFactionRelations(),
             Reputations = _scripts.References.CaptureReputations(),
             ScriptFacts = _scripts.References.CaptureScriptFacts(),
+            PlacesLeft = _scripts.References.CapturePlacesLeft(),
             FormLists = _scripts.References.FormLists.Capture(),
             LeveledItems = _scripts.References.LeveledItems.Capture(),
             PipBoyLight = _player.CapturePipBoyLight(),
@@ -434,14 +435,20 @@ internal partial class RuntimeNativeOpeningStageDriver
         var merchantName = _scripts.References!.ActorDisplayName(actorReference) is { Length: > 0 } called ? called : fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
             FalloutDialogueTopic.Text(editorId[0].Data.Span);
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey;
+        if (_scripts.References!.Restock(merchantContainer)) GD.Print($"OPENNV_MERCHANT_RESTOCKED merchant={merchantContainer}");
         var merchantInventory = (_scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."))
             .Inventory(merchantContainer, SourcePlayerLevel, _globals).Contents;
         var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue,
             price => _scripts.References!.Perks.Apply(FalloutPerkPoint.BuyPrice, price, PlayerKey, null, actorReference));
         var layer = new CanvasLayer { Layer = 96 };
         var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, merchantInventory, caps, merchantName, discount,
-            pricing, () => _playerSkills.Value("Barter"), transfers => { _inventory.Exchange(merchantInventory, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count)); },
-            CloseBarterMenu);
+            pricing, () => _playerSkills.Value("Barter"), transfers =>
+            {
+                // What is sold hears of it while it is still the player's: some things take back what they gave.
+                if (_inventory.AdmitInventorySale(_pluginStack, transfers.Where(row => row.FromThisInventory).Select(row => row.Form), PlayerKey))
+                    GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>().Single(owner => owner.IsProcessing()).AdvancePlayerInventoryScripts(0, false);
+                _inventory.Exchange(merchantInventory, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
+            }, CloseBarterMenu);
         _barterLayer = layer; _barterMenu = menu;
         try
         {
@@ -460,7 +467,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         }
         GD.Print($"OPENNV_NATIVE_BARTER_MENU_OPEN actor={actorReference} merchant={merchantContainer} discount={discount} " +
             $"items={_inventory.Items.Count}/{merchantInventory.Items.Count} source=ACHR-XMRC-GMST owner=shared-inventory " +
-            "price-modifiers-restock-matched-ui-physical-xr-acceptance=unverified");
+            "price-modifiers-matched-ui-physical-xr-acceptance=unverified");
     }
 
     private void CloseBarterMenu()

@@ -10,14 +10,10 @@ internal sealed partial class FalloutReferenceWorld
         if (records.GetEffective(instance.Base).Signature is not ("DOOR" or "CONT"))
             throw new NotSupportedException("Picking requires an actual DOOR or CONT; terminal hacking is separate.");
         if (!CanActivate(reference)) throw new InvalidOperationException("The locked reference is unavailable.");
-        var (state, declaration) = EffectiveLock(reference);
+        var state = EffectiveLock(reference).State;
         if (state is not { Locked: true }) throw new InvalidOperationException("The reference is no longer locked.");
-        if (((declaration?.Flags ?? 0) & 4) != 0)
-            throw new NotSupportedException("Leveled picking needs its encounter-level owner.");
         if (state.FailedPickAttempts is null || state.PickRewardCount is null)
             throw new NotSupportedException("Picking history is unknown for this saved or overriding lock.");
-        if (Ownership(reference).Owner is not null)
-            throw new NotSupportedException("This pick reaches an ownership/crime effect that is not yet bound.");
         return state;
     }
 

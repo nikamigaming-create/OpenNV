@@ -5,14 +5,14 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpcAppearancePart? Model,
     string AnimationGroup, float AnimationMultiplier, byte Grip)
 {
-    // The two games index the same hand-grip groups at different offsets.
-    // Preserve the source byte for telemetry. TTW uses the New Vegas table.
+    // The two games number the same grips and movements differently, and the
+    // numbers never clash. New Vegas still carries a few things numbered the older way.
     internal bool StandaloneFallout3 { get; init; }
     internal string? HandGripGroup => Grip switch
     {
         255 => null,
-        >= 171 and <= 173 when StandaloneFallout3 => AnimationGroup + "handgrip" + (Grip - 170),
-        >= 230 and <= 235 when !StandaloneFallout3 => AnimationGroup + "handgrip" + (Grip - 229),
+        >= 171 and <= 173 => AnimationGroup + "handgrip" + (Grip - 170),
+        >= 230 and <= 235 => AnimationGroup + "handgrip" + (Grip - 229),
         _ => throw new NotSupportedException($"WEAP grip {Grip} is unbound.")
     };
     internal int ClipSize { get; init; }
@@ -29,6 +29,8 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
     // positive values disable manual reload. Zero disables regeneration.
     // https://geckwiki.com/index.php/Weapons
     internal float AmmoRegenerationSeconds { get; init; }
+    /// <summary>After how many shots one of them costs nothing; 0 for never.</summary>
+    internal int FreeShotEvery { get; init; }
     internal float SightFieldOfViewDegrees { get; init; }
     internal bool FirstPersonIronSightsAnimation { get; init; } = true;
     internal bool ThirdPersonIronSightsAnimation { get; init; } = true;
@@ -37,10 +39,10 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
     internal int EquipmentType { get; init; }
     internal uint WeaponAnimationType { get; init; }
     internal uint OnHitBehavior { get; init; }
-    internal bool IsMeleeWeapon => EquipmentType is 3 or 4 && WeaponAnimationType is not (11 or 12);
+    internal bool IsMeleeWeapon => (EquipmentType is 3 or 4 || WeaponAnimationType is 0 or 1 or 2) && WeaponAnimationType is not (11 or 12);
     internal bool IsMine => EquipmentType == 6 || WeaponAnimationType is 11 or 12;
-    internal bool IsNonDischargeAction => !IsMeleeWeapon && !IsMine && !HasAmmunitionSource && AmmoUse == 0 &&
-        !HasProjectile;
+    /// <summary>Used without anything leaving it: binoculars, a camera, a pointer whose script does the rest. It may still use up film or a charge.</summary>
+    internal bool IsNonDischargeAction => !IsMeleeWeapon && !IsMine && !HasProjectile;
     internal bool HasProjectile { get; init; }
     internal bool IsThrownWeapon => WeaponAnimationType is 10 or 13;
     internal bool Playable { get; init; }
@@ -80,25 +82,40 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
         74 => "attackloop",
         80 => "attackspin",
         86 => "attackspin2",
-        102 => "placemine",
-        108 => "placemine2",
-        114 => "attackthrow",
-        120 => "attackthrow2",
-        126 => "attackthrow3",
-        132 => "attackthrow4",
-        138 => "attackthrow5",
+        97 or 102 => "placemine",
+        103 or 108 => "placemine2",
+        109 or 114 => "attackthrow",
+        115 or 120 => "attackthrow2",
+        121 or 126 => "attackthrow3",
+        127 or 132 => "attackthrow4",
+        133 or 138 => "attackthrow5",
         144 => "attack9",
         150 => "attackthrow6",
         156 => "attackthrow7",
         162 => "attackthrow8",
         255 when WeaponAnimationType is 0 or 1 or 2 => "attackleft",
         255 when WeaponAnimationType is 3 or 4 => "attackright",
+        255 when WeaponAnimationType is 10 or 13 => "attackthrow",
+        255 when WeaponAnimationType is 11 or 12 => "placemine",
+        255 => "attackright",
         _ => throw new NotSupportedException($"WEAP attack group {AttackAnimation} has no selection owner.")
     };
+    /// <summary>The names under which somebody may know how to use this, the best first.</summary>
+    internal string[] AttackGroups => [.. new[] { AttackGroup, "attack", "attackloop", "attackleft", "attackright", "attackspin", "attack3", "attack4", "attack5", "attack6", "attack7", "attack8" }.Distinct().Select(group => AnimationGroup + group)];
+    /// <summary>What serves where the files leave out the movement asked for: the other hand's, or the plain way of laying a mine.</summary>
+    internal static string? Instead(string group) => group.Contains("attackleft", StringComparison.Ordinal) ? group.Replace("attackleft", "attackright", StringComparison.Ordinal) :
+        group.Contains("attackright", StringComparison.Ordinal) ? group.Replace("attackright", "attackleft", StringComparison.Ordinal) : group == "placemine2" ? "placemine" : null;
     internal IReadOnlyList<FalloutFormKey> Ammunition { get; init; } = [];
     internal IReadOnlyDictionary<string, FalloutFormKey> Sounds { get; init; } = new Dictionary<string, FalloutFormKey>();
     internal string ReloadGroup => ReloadAnimation < 23 ? "reload" + "abcdefghijklmnopqrswxyz"[ReloadAnimation] :
         throw new NotSupportedException($"WEAP reload group {ReloadAnimation} is unbound.");
+
+    /// <summary>The movement for loading it, or when the files leave that one out, the first other one for a weapon held this way.</summary>
+    internal string? FindReload(FalloutActorAnimationResources files, string directory, string group) => files.Find(directory, AnimationGroup + group) ??
+        "abcdefghijklmnopqr".Select(letter => files.Find(directory, AnimationGroup + "reload" + letter)).FirstOrDefault(path => path is not null);
+
+    /// <summary>What can be loaded into a weapon at all: rounds, and whatever lies about for the launcher that throws it.</summary>
+    internal static bool CanLoad(string kind) => kind is "AMMO" or "MISC" or "BOOK" or "ALCH" or "INGR" or "ARMO" or "KEYM" or "IMOD" or "CMNY";
 
     internal static bool IsSupportedDnamExtent(int length) => length is
         120 or 124 or 136 or 164 or 172 or 180 or 196 or 200 or 204;
@@ -158,7 +175,8 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
             _ => throw new NotSupportedException($"WEAP animation type {type} is unbound.")
         };
         var multiplier = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
-        if (!float.IsFinite(multiplier) || multiplier <= 0) throw new InvalidDataException("WEAP animation multiplier is invalid.");
+        if (multiplier == 0) multiplier = 1; // the gas that burns when lit is a weapon nobody holds
+        if (!float.IsFinite(multiplier) || multiplier < 0) throw new InvalidDataException("WEAP animation multiplier is invalid.");
         var sightFov = BinaryPrimitives.ReadSingleLittleEndian(data[28..]);
         if (!float.IsFinite(sightFov) || sightFov < 0 || sightFov >= 180)
             throw new InvalidDataException("WEAP sight field of view is invalid.");
@@ -199,14 +217,14 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
             {
                 if (formLists is not null)
                 {
-                    currentAmmunition = new FalloutTypedFormList(records, ammo, "AMMO", formLists);
+                    currentAmmunition = new FalloutTypedFormList(records, ammo, CanLoad, formLists);
                     _ = currentAmmunition.Count;
                 }
                 if (formLists is null)
                     foreach (var member in FalloutFormList.Read(records, ammo).Members)
                     {
                         if (member is not { } entry) throw new InvalidDataException("Weapon ammunition list has a null member.");
-                        if (records.GetEffective(entry).Signature != "AMMO") throw new NotSupportedException("Weapon ammunition list contains a non-AMMO entry.");
+                        if (!CanLoad(records.GetEffective(entry).Signature)) throw new NotSupportedException("Weapon ammunition list contains a non-AMMO entry.");
                         ammunition.Add(entry);
                     }
                 if (currentAmmunition is null && ammunition.Count == 0) throw new NotSupportedException("Weapon ammunition list has no source AMMO entries.");
@@ -260,7 +278,8 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
             Reach = FalloutProjectile.Number(data, 8),
             MaximumRange = FalloutProjectile.Number(data, 48),
             HasAmmunitionSource = ammunitionSource is not null,
-            HasProjectile = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]) != 0,
+            HasProjectile = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]) != 0 || (currentAmmunition ?? ammunition).Any(round => records.GetEffective(round) is { Signature: "AMMO" } kind &&
+                kind.ReadSubrecords().FirstOrDefault(field => field.Signature == "DAT2").Data is { Length: >= 8 } more && BinaryPrimitives.ReadUInt32LittleEndian(more.Span[4..]) != 0),
             Ammunition = currentAmmunition ?? ammunition,
             Sounds = sounds,
             ShellModel = FalloutNpcAppearanceResolver.PathField(weapon, "MOD2", "meshes", false, fields)

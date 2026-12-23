@@ -113,8 +113,7 @@ internal sealed class FalloutActorAnimationResources
             return stem.Equals(group, StringComparison.OrdinalIgnoreCase) ||
                 stem.StartsWith(group + "_", StringComparison.OrdinalIgnoreCase);
         }).ToArray();
-        foreach (var path in candidates)
-            if (!_exists(path)) throw new FileNotFoundException($"Declared source animation is missing: {path}", path);
+        candidates = [.. candidates.Where(_exists)]; // a few creatures list movements that were never shipped
         BindGroups(candidates, group, "KFFZ:" + group);
         return _declaredVariants[key] = Array.AsReadOnly(candidates);
     }
@@ -158,6 +157,8 @@ internal sealed class FalloutActorAnimationResources
             // compatible base group. The catalog never selects an action/RNG.
             if (matching.Length == 0 && variant.StartsWith(stem + "_", StringComparison.OrdinalIgnoreCase))
                 matching = compatible.Where(name => !name.Contains('_')).ToArray();
+            // A file named for just this, holding one movement under another name.
+            if (matching.Length == 0 && names.Count == 1 && variant.Equals(stem, StringComparison.OrdinalIgnoreCase)) matching = [names[0]];
             if (matching.Length != 1) throw new InvalidDataException($"Source animation variant {path} has no unique compatible exported group for {requested}.");
             selectedGroups.Add(path, matching[0]);
         }

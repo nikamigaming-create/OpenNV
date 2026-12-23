@@ -116,6 +116,50 @@ internal static class EncounterZoneContracts
         finally { Directory.Delete(directory, true); }
     }
 
+    // Three days away: the marked return, the marked box is full again, and everything else stays as it was left.
+    internal static void RunResets()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "opennv-resets-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+        try
+        {
+            byte[] Placed(uint id, uint what, string kind = "REFR") => Record(kind, id, Field("NAME", BitConverter.GetBytes(what)), Field("DATA", new byte[24]));
+            byte[] Setting(uint id, string name, int value) => Record("GMST", id, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
+            byte[] Somebody(uint id, uint flags) { var acbs = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(acbs, flags); return Record("CREA", id, Field("ACBS", acbs)); }
+            File.WriteAllBytes(Path.Combine(directory, "Resets.esm"), Join(Record("TES4", 0, Field("HEDR", Join(BitConverter.GetBytes(1.34f), new byte[8]))),
+                Setting(0x800, "iHoursToRespawnCell", 72), Setting(0x801, "iMerchantRespawnDay1", 0), Setting(0x802, "iMerchantRespawnDay2", 3),
+                Zone(0x810, 1, 0), Zone(0x811, 1, 1), Somebody(0x820, 8), Somebody(0x821, 0), Record("MISC", 0x825),
+                Record("CONT", 0x822, Field("DATA", [2, 0, 0, 0, 0])), Record("CONT", 0x823, Field("DATA", new byte[5])),
+                Cell(0x840, 0x810, Placed(0x850, 0x820, "ACRE"), Placed(0x851, 0x821, "ACRE"), Placed(0x852, 0x822), Placed(0x853, 0x823), Placed(0x854, 0x825)),
+                Cell(0x841, 0x811, Placed(0x860, 0x820, "ACRE")), Cell(0x842, 0x810)));
+            using var records = FalloutPluginStack.Load(directory, ["Resets.esm"]); FalloutFormKey Key(uint id) => new("Resets.esm", id);
+            using var world = new FalloutReferenceWorld(records); double hour = 10; world.HoursPassed = () => hour;
+            void Kill(uint id) => world.Get(Key(id)).Injury = new(true, null, new Dictionary<byte, float>());
+            foreach (var id in new uint[] { 0x850, 0x851, 0x860 }) Kill(id);
+            foreach (var id in new uint[] { 0x852, 0x853 }) { world.Get(Key(id)).Inventory = new(); world.Get(Key(id)).Unlocked = true; }
+            world.Get(Key(0x854)).Taken = true; world.Get(Key(0x850)).DeathCount = 1;
+            bool Dead(uint id) => world.Get(Key(id)).Injury?.Dead == true;
+            world.StandIn([Key(0x840), Key(0x841)]); hour = 500; Check(world.ResetDue([Key(0x840)]) == default, "A place was reset around the player.");
+            world.StandIn([Key(0x842)]); hour += 71.9; Check(world.ResetDue([Key(0x840), Key(0x841)]) == default && Dead(0x850), "A place was reset too soon.");
+            using (var cold = new FalloutReferenceWorld(records) { HoursPassed = () => hour + 1 })
+            {
+                cold.RestorePlacesLeft(JsonSerializer.Deserialize<FalloutPlaceLeft[]>(JsonSerializer.Serialize(world.CapturePlacesLeft())));
+                Check(cold.ResetDue([Key(0x840)]).Places == 1, "A saved game forgot when a place was left.");
+                Reject(() => cold.RestorePlacesLeft([new(Key(0x840), double.NaN)])); Reject(() => cold.RestorePlacesLeft([new(Key(0x840), 1), new(Key(0x840), 1)]));
+            }
+            hour += .1; var done = world.ResetDue([Key(0x840), Key(0x841)]);
+            Check(done == (1, 1, 1), $"The reset did {done}.");
+            Check(!Dead(0x850) && Dead(0x851) && Dead(0x860) && world.Get(Key(0x850)).DeathCount == 1, "The wrong ones came back, or the dead are no longer counted.");
+            Check(world.Get(Key(0x852)) is { Inventory: null, Unlocked: false } && world.Get(Key(0x853)) is { Inventory: not null, Unlocked: true } && world.Get(Key(0x854)).Taken,
+                "A box or a thing was treated against its mark.");
+            Check(world.ResetDue([Key(0x840)]) == default, "A place was reset twice.");
+            // The first day of the week and the fourth bring new goods, once each, to a box that refills.
+            hour = 24 * 8; Check(!world.Restock(Key(0x852)), "A merchant never visited had old goods."); hour = 24 * 9.9; Check(!world.Restock(Key(0x852)), "Goods came on the wrong day.");
+            hour = 24 * 10; Check(world.Restock(Key(0x852)) && !world.Restock(Key(0x852)), "Goods came not once on their day."); hour = 24 * 30; Check(world.Restock(Key(0x852)) && !world.Restock(Key(0x853)), "Goods are missing after weeks, or came to a box without the mark.");
+            Console.WriteLine("OPENNV_RESET_CONTRACT_PASS three-days never-resets marked-returns marked-refills loose-items-stay death-count saved merchants-days");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     private static byte[] Zone(uint id, byte minimum, byte flags) => Record("ECZN", id, Field("DATA", [0, 0, 0, 0, 0, minimum, flags, 0]));
     private static byte[] Reference(uint id, params byte[][] extra) => Record("ACRE", id,
         Field("NAME", BitConverter.GetBytes(0x820u)), Field("DATA", new byte[24]), Join(extra));

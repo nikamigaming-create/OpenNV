@@ -106,7 +106,13 @@ internal static class LinkedDoorAccessContracts
             Require(world.UnlockWithKey(Key(0x93), keyring), "Inherited source key did not admit its actual key.");
             Require(world.GetLocked(Key(0x92)) == 0 && world.GetLocked(Key(0x93)) == 0 &&
                 world.Get(Key(0x93)).LockState is null, "Opposite source unlock created a competing override.");
-            foreach (var reference in Enumerable.Range(0x100, 16).Select(id => Key((uint)id)))
+            // A door whose other side leads nowhere, or somewhere else, has a lock to itself.
+            foreach (var alone in new uint[] { 0x107, 0x108 })
+            {
+                Require(world.GetLocked(Key(alone)) == 0, "A one-way door took a lock from somewhere."); world.LockReference(Key(alone), 50);
+                Require(world.GetLockLevel(Key(alone)) == 50 && world.GetLocked(Key(alone + 0x2a)) == 0, "A one-way door shared its lock."); world.UnlockReference(Key(alone));
+            }
+            foreach (var reference in Enumerable.Range(0x100, 16).Where(id => id is not (0x107 or 0x108)).Select(id => Key((uint)id)))
             {
                 Reject(() => world.GetLocked(reference));
                 Reject(() => world.LockReference(reference, 100));
@@ -201,7 +207,7 @@ internal static class LinkedDoorAccessContracts
                 Door(0x108, 0x132), Door(0x132, 0x90), Door(0x109, 0x109),
                 Reference(0x10a, "DuplicateTeleport", 1, Field("XTEL", Teleport(0x90)), Field("XTEL", Teleport(0x90))),
                 Reference(0x10b, "NonfiniteTeleport", 1, Field("XTEL", nan)),
-                Reference(0x10c, "UnknownTeleportFlags", 1, Field("XTEL", Teleport(0x90, 1))),
+                Reference(0x10c, "UnknownTeleportFlags", 1, Field("XTEL", Teleport(0x90, 2))),
                 Door(0x10d, 0x133), Door(0x133, 0x10d, Field("XLOC", new byte[11])),
                 Door(0x10e, 0x134), Door(0x134, 0x10e, Field("XLOC", SourceLock(100, 2))),
                 Door(0x10f, 0x135), Door(0x135, 0x10f, Field("XLOC", []))));

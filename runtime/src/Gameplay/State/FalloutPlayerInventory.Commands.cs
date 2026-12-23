@@ -20,19 +20,26 @@ internal sealed partial class FalloutPlayerInventory
             if (data.Length != 8) throw new InvalidDataException("Equipped armor has invalid biped slots.");
             return (BinaryPrimitives.ReadUInt32LittleEndian(data.Span) & mask) != 0;
         }).ToArray();
-        if (matches.Length > 1) throw new NotSupportedException("Multiple worn matches require source inventory-entry ordering.");
         return matches.Length == 0 ? null : matches[0];
     }
 
     internal void RemoveAll(FalloutPluginStack records, bool player, FalloutPlayerInventory? destination,
-        bool retainOwnership, bool notifyDestination, Func<FalloutPluginRecord, bool>? only = null)
+        bool retainOwnership, bool notifyDestination, Func<FalloutPluginRecord, bool>? only = null, FalloutFormKey? told = null)
     {
         if (ReferenceEquals(this, destination)) return;
         var events = notifyDestination ? Items.Where(item => Removable(records, records.GetEffective(item.FormKey), player) && only?.Invoke(records.GetEffective(item.FormKey)) != false)
             .Select(item => new FalloutHudEvent(FalloutHudEventKind.ItemAdded, item.FormKey, item.Count)).ToArray() : [];
         destination?.Notifications.RequirePublish(events);
         ApplyRemovalTransaction(destination, (source, target) =>
-            source.RemoveAllCore(records, player, target, retainOwnership, only));
+        {
+            var before = told is null ? [] : target!.RetainedScriptInstances().ToHashSet();
+            if (told is not null) source.PrepareInventoryScripts(records, Items.Select(item => item.FormKey).ToHashSet());
+            source.RemoveAllCore(records, player, target, retainOwnership, only);
+            if (told is { } receiver)
+                foreach (var (form, identity) in target!.RetainedScriptInstances().Where(value => !before.Contains(value)))
+                    target._items[form] = target.Item(form)! with
+                    { Variants = [.. target.Item(form)!.Variants!.Select(variant => variant.ScriptState?.Identity == identity ? variant with { ScriptState = variant.ScriptState.Admit(receiver, 1) } : variant)] };
+        });
         destination?.Notifications.Publish(events);
     }
 
@@ -101,6 +108,7 @@ internal sealed partial class FalloutPlayerInventory
         _random = validated._random;
         _scriptOrder = CopyScriptOrder(validated._scriptOrder);
         _scriptInitializations = validated._scriptInitializations.ToArray();
+        _partedScripts = validated._partedScripts;
         MarkScriptTraversalMutation();
         _traversal = null;
         ++Revision;

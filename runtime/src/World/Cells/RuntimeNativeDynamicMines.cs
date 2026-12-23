@@ -35,7 +35,6 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             throw new NotSupportedException("Mine deployment requires one consuming source proximity projectile.");
         RuntimeNativePlacedMine.RequireSource(shot.Projectile);
         if (records.NumericSettings.Float("fMineAgeMax") < 0) throw new InvalidDataException("Mine maximum age is invalid.");
-        FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(shot.Weapon), records.RuntimeFormKey(0x14));
         if (FalloutScriptLocals.AttachedScript(records, records.GetEffective(shot.Weapon)) is not null)
             throw new NotSupportedException("Mine source item script requires its release and retained-instance event owner.");
         return source with { Projectile = shot.Projectile };

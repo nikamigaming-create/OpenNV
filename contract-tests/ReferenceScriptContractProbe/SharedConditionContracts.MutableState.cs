@@ -40,7 +40,7 @@ internal static partial class SharedConditionContracts
         Require(FalloutReferenceIdentity.IsInList(records, Key(0x200), Key(0x77), lists) &&
             FalloutEquippedItems.Any(records, Key(0x77), form => form == Key(0x71), lists),
             "Membership/equipment consumers retained a source-only view.");
-        var ammo = new FalloutTypedFormList(records, Key(0x76), "AMMO", lists);
+        var ammo = new FalloutTypedFormList(records, Key(0x76), kind => kind == "AMMO", lists);
         Require(ammo.Count == 1 && ammo[0] == Key(0x74), "Typed list did not resolve its source baseline.");
         lists.Add(Key(0x76), Key(0x75));
         Require(ammo.SequenceEqual(new[] { Key(0x75), Key(0x74) }), "Retained resource view missed a later runtime list mutation.");

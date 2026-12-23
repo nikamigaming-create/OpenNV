@@ -93,14 +93,14 @@ internal sealed partial class FalloutPlayerInventory
     internal void AddWithPreparedOwner(FalloutPluginStack records, FalloutFormKey form, int count, int level,
         bool silent, FalloutInventoryChangeLease effects, FalloutGlobalState? globals = null,
         FalloutItemVariant? extra = null, Action<FalloutFormKey>? validateAddition = null,
-        Action<FalloutPlayerInventory>? stageAddition = null)
+        Action<FalloutPlayerInventory>? stageAddition = null, FalloutFormKey? told = null)
     {
         ArgumentNullException.ThrowIfNull(effects);
         IReadOnlyList<FalloutHudEvent> notices = [];
         ApplyRemovalTransaction(null, (staged, _) =>
         {
             var previous = staged.Items.ToDictionary(item => item.FormKey, item => item.Count);
-            staged.Add(records, form, count, level, true, globals, extra, validateAddition);
+            staged.Add(records, form, count, level, true, globals, extra, validateAddition, told: told);
             notices = silent ? [] : staged.Items.Select(item => new
             { item.FormKey, Count = item.Count - previous.GetValueOrDefault(item.FormKey) })
                 .Where(item => item.Count > 0).Select(item => new FalloutHudEvent(FalloutHudEventKind.ItemAdded,
@@ -211,6 +211,7 @@ internal sealed partial class FalloutPlayerInventory
         _traversal = prepared._traversal;
         _scriptOrder = CopyScriptOrder(prepared._scriptOrder);
         _scriptInitializations = prepared._scriptInitializations.ToArray();
+        _partedScripts = prepared._partedScripts;
         _scriptMutationRevision = prepared._scriptMutationRevision;
         Revision = revision;
     }

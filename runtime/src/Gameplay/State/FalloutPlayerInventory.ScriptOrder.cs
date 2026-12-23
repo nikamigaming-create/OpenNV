@@ -9,6 +9,22 @@ internal sealed partial class FalloutPlayerInventory
     private IReadOnlyList<FalloutInventoryScriptOrderEntry>? _scriptOrder = [];
     private IReadOnlyList<FalloutInventoryScriptInitialization> _scriptInitializations = [];
 
+    private IReadOnlyList<FalloutPartedScript> _partedScripts = [];
+    /// <summary>What was taken away while worn and has yet to be told so.</summary>
+    internal IReadOnlyList<FalloutPartedScript> PartedScripts => _partedScripts;
+    internal FalloutPartedScript TakePartedScript()
+    {
+        var first = _partedScripts[0]; _partedScripts = [.. _partedScripts.Skip(1)]; ++Revision; return first;
+    }
+
+    private void PartWithWorn(FalloutCampaignItem item, IEnumerable<FalloutItemVariant> removed)
+    {
+        // The first of its kind is the one worn; the others go without a word.
+        if (!_equipped.Contains(item.RuntimeFormId) || item.Variants?[0].ScriptState is not { } worn || removed.All(value => value.ScriptState?.Identity != worn.Identity)) return;
+        if (_scriptContainer is { } wearer) _partedScripts = [.. _partedScripts, new(item.FormKey, worn.Admit(wearer, 8))];
+        _equipped.Remove(item.RuntimeFormId);
+    }
+
     private static IReadOnlyList<FalloutInventoryScriptOrderEntry>? CopyScriptOrder(
         IReadOnlyList<FalloutInventoryScriptOrderEntry>? order) => order?.Select(entry =>
             entry with { Instances = entry.Instances.ToArray() }).ToArray();
@@ -18,6 +34,8 @@ internal sealed partial class FalloutPlayerInventory
         var actual = snapshot.Items.SelectMany(item => (item.Variants ?? [])
             .Where(value => value.ScriptState is not null).Select(value => (item.FormKey, value.ScriptState!.Identity))).ToArray();
         _scriptInitializations = snapshot.ScriptInitializations?.ToArray() ?? [];
+        _partedScripts = snapshot.PartedScripts?.ToArray() ?? [];
+        foreach (var parted in _partedScripts) parted.State.ValidateShape();
         if (_scriptInitializations.Any(call => call is null || !actual.Any(value => value.Identity == call.Identity)))
             throw new InvalidDataException("Initial inventory script call lost its actual event-list identity.");
         var order = snapshot.ScriptOrder;
@@ -110,8 +128,7 @@ internal sealed partial class FalloutPlayerInventory
         var removed = before.Where(value => !after.Contains(value.ScriptState!.Identity)).ToArray();
         var countRemoved = (next?.Count ?? 0) < previous.Count;
         if (!countRemoved && removed.Length == 0) return;
-        if (removed.Length != 0 && _equipped.Contains(previous.RuntimeFormId))
-            throw new NotSupportedException("Retiring worn scripted equipment needs its native event-list handoff owner.");
+        PartWithWorn(previous, removed);
         // What is taken away before its script ever ran has nothing left to begin.
         if (removed.Length != 0 && _scriptInitializations.Count != 0)
             _scriptInitializations = [.. _scriptInitializations.Where(call => call.Identity == _runningInventoryScript || !removed.Any(value => value.ScriptState!.Identity == call.Identity))];

@@ -8,6 +8,7 @@ internal sealed partial class NativeOwnedComputersMenu : Control
 {
     private readonly FalloutTerminalMenu _session;
     private readonly FalloutPluginStack _records;
+    private bool _colourTold;
     private readonly Action _close;
     private readonly Action<Exception> _failed;
     private readonly NativeOwnedMenuTree _tiles;
@@ -83,8 +84,8 @@ internal sealed partial class NativeOwnedComputersMenu : Control
             { _tiles.Forget(tile); tile.Remove(); RemoveChild(button); button.QueueFree(); }
             _rows.Clear();
             var page = _session.RootPage;
-            if ((page.Flags & 4) != 0)
-                throw new NotSupportedException("Terminal alternate-color presentation has no source owner.");
+            // A few ask for a second set of colours, and are shown in the ordinary ones.
+            if ((page.Flags & 4) != 0 && !_colourTold) { _colourTold = true; GD.Print($"OPENNV_TERMINAL_DIVERGES page={page.Record.FormKey} alternate colours are not drawn"); }
             var server = _tiles.Root.Descendants().Single(tile => (string?)tile.Attribute("name") == "computers_server");
             _tiles.Text[server] = FalloutGameSettingStrings.Read(_records, "sTerminalServerText" + (page.ServerType + 1));
             _tiles.Text[_welcome] = page.Welcome;
@@ -94,7 +95,7 @@ internal sealed partial class NativeOwnedComputersMenu : Control
             _tiles.Bind(_display, "visible", _session.HasResult ? 1 : 0);
             _tiles.Bind(_displayText, "visible", _session.HasResult ? 1 : 0);
             _tiles.Text[_displayText] = _session.DisplayNote is { } note
-                ? FalloutNote.Read(_records, note).RequireText() : _session.DisplayText;
+                ? FalloutNote.Read(_records, note).RequireContent() : _session.DisplayText;
             _tiles.Bind(_back, "visible", 1);
             _backButton.Visible = true;
             _backButton.SetMeta("opennv_source_choice_kind", "terminal-back");

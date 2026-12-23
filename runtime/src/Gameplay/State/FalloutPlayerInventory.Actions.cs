@@ -203,7 +203,7 @@ internal sealed partial class FalloutPlayerInventory
                     throw new InvalidOperationException("Dropped magazine exceeds carried ammunition.");
                 staged.RemoveCore(magazine.Ammunition, magazine.Loaded, true);
             }
-            if (variant == 0) staged._equipped.Remove(item.RuntimeFormId);
+            if (variant == 0 && count == dropped.Count) staged._equipped.Remove(item.RuntimeFormId);
         }, worldPublication);
     }
 
@@ -235,9 +235,7 @@ internal sealed partial class FalloutPlayerInventory
             nextItems.Add(assigned.Contains(extras[index].Hotkey) ? extras[index] with { Hotkey = null } : extras[index]);
         }
         var next = nextItems.ToArray();
-        if (_equipped.Contains(item.RuntimeFormId) && extras.Any(value => value.ScriptState is { } state &&
-            next.All(after => after.ScriptState?.Identity != state.Identity)))
-            throw new NotSupportedException("Retiring worn scripted equipment needs its native event-list handoff owner.");
+        PartWithWorn(item, extras.Where(value => value.ScriptState is { } state && next.All(after => after.ScriptState?.Identity != state.Identity)));
         if (worn is not null && next.All(extra => extra.Instance != worn)) _equipped.Remove(item.RuntimeFormId);
         var count = next.Sum(extra => extra.Count);
         if (count != item.Count) MarkScriptTraversalMutation();

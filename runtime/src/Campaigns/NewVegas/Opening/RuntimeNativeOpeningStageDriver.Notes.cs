@@ -10,13 +10,22 @@ internal partial class RuntimeNativeOpeningStageDriver
     private Node? _pipBoyNoteOwner;
     private FalloutDialogueVoiceIndex? _pipBoyNoteVoices;
 
-    internal void PlayPipBoyNote(FalloutNote note)
+    internal void PlayPipBoyNote(FalloutNote note) => PlayNote(note, false);
+
+    private void PlayNote(FalloutNote note, bool onComputer)
     {
-        if (!_scripts.References!.PlayerNotes.Contains(note.Record.FormKey))
+        if (!onComputer && !_scripts.References!.PlayerNotes.Contains(note.Record.FormKey))
             throw new InvalidOperationException("This note has not been collected.");
         var source = RuntimeLiveContentSource.Current!;
         var prepared = new Queue<AudioStreamPlayer>();
-        Node? owner = null;
+        Node? owner = null; FalloutDialogueInfo? told = null;
+        // Whoever speaks on a recording is not here, so what the recording sets going is the listener's doing.
+        void Result(bool begin)
+        {
+            if (told is not { } info || !info.HasResultScript(begin)) return;
+            (_speech?.ExecuteResults ?? throw new NotSupportedException("A recording has nobody to carry out its script."))(info, _pluginStack.RuntimeFormKey(0x14), begin);
+            GD.Print($"OPENNV_RECORDING_RESULT note={note.Record.FormKey} info={info.Record.FormKey} begin={begin}");
+        }
         try
         {
             if (note.Kind == FalloutNoteKind.Sound && note.Sound is { } sound)
@@ -30,9 +39,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 var info = FalloutDialogueTopic.Read(_pluginStack, topic).Select(actor, new HashSet<FalloutFormKey>(),
                     quest => _quests.Stage(quest), conditions.Evaluate, random: _ingestibleSoundRandom.NextBounded)
                     ?? throw new InvalidDataException("The note has no available voice response.");
-                if (!string.IsNullOrWhiteSpace(info.BeginScript) || !string.IsNullOrWhiteSpace(info.EndScript) ||
-                    info.HasResultScript(true) || info.HasResultScript(false))
-                    throw new NotSupportedException("The note's response script is not connected to note playback.");
+                told = info;
                 _pipBoyNoteVoices ??= new(source.ResourcePathsUnder("sound/voice"));
                 for (var index = 0; index < info.Responses.Count; index++)
                 {
@@ -65,12 +72,15 @@ internal partial class RuntimeNativeOpeningStageDriver
                 {
                     owner.QueueFree();
                     if (_pipBoyNoteOwner == owner) _pipBoyNoteOwner = null;
+                    try { Result(false); }
+                    catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { GD.PushError($"OPENNV_RECORDING_RESULT_FAIL note={note.Record.FormKey} reason={error.Message}"); }
                     return;
                 }
                 next.ProcessMode = ProcessModeEnum.Always;
                 next.Finished += () => { next.QueueFree(); PlayNext(); };
                 next.Play();
             }
+            Result(true);
             PlayNext();
         }
         catch

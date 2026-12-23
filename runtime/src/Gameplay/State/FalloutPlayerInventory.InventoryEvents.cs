@@ -19,8 +19,9 @@ internal sealed partial class FalloutPlayerInventory
             var remaining = transfer.Count;
             var variants = (item.Variants ?? [new FalloutItemVariant(item.Count)]).ToArray();
             var incoming = new List<FalloutItemAddition>();
-            for (var index = 0; index < variants.Length && remaining != 0; index++)
+            foreach (var index in Handed(item, _equipped.Contains(item.RuntimeFormId)))
             {
+                if (remaining == 0) break;
                 var count = Math.Min(remaining, variants[index].Count);
                 var original = new FalloutItemAddition(item.FormKey, variants[index] with { Count = count, Hotkey = null });
                 var prepared = prepare(original);
@@ -87,8 +88,6 @@ internal sealed partial class FalloutPlayerInventory
         if (!variants.Any(value => value.ScriptState is not null)) return;
         if (_scriptContainer is null)
             throw new NotSupportedException("Equipment script has no actual actor container.");
-        if (variants.Count != 1 && item.RecordType != "WEAP")
-            throw new NotSupportedException("Equipment event has no unique worn scripted armor instance.");
         if (variants[0].ScriptState is null)
             throw new NotSupportedException("Selected worn variant has no actual script event-list.");
     }
@@ -99,14 +98,22 @@ internal sealed partial class FalloutPlayerInventory
         var variants = (item.Variants ?? [new FalloutItemVariant(item.Count)]).ToArray();
         if (!variants.Any(value => value.ScriptState is not null)) return;
         var actor = _scriptContainer ?? throw new NotSupportedException("Equipment event has no actual actor container.");
-        // Existing equipment selection publishes the worn weapon instance at
-        // index zero. Multiple scripted armor instances remain explicit.
-        if (variants.Length != 1 && item.RecordType != "WEAP")
-            throw new NotSupportedException("Equipment event has no unique worn scripted armor instance.");
+        // The worn or wielded piece is the first of its kind, however many are carried.
         if (variants[0].ScriptState is not { } state)
             throw new InvalidDataException("Worn equipment has no retained script event-list.");
         variants[0] = variants[0] with { ScriptState = state.Admit(actor, mask) };
         _items[form] = item with { Variants = variants };
+    }
+
+    /// <summary>Tells every piece that is about to be sold so. False when none of them listens.</summary>
+    internal bool AdmitInventorySale(FalloutPluginStack records, IEnumerable<FalloutFormKey> forms, FalloutFormKey seller)
+    {
+        var sold = forms.Where(form => Item(form) is not null && FalloutScriptLocals.AttachedScript(records, records.GetEffective(form)) is not null).ToHashSet();
+        if (sold.Count == 0) return false;
+        PrepareInventoryScripts(records, sold);
+        foreach (var form in sold)
+            _items[form] = Item(form)! with { Variants = [.. Item(form)!.Variants!.Select(variant => variant.ScriptState is { } state ? variant with { ScriptState = state.Admit(seller, FalloutInventoryScriptState.Sold) } : variant)] };
+        return true;
     }
 
     internal void AdmitInventoryWeaponFire(FalloutPluginStack records, FalloutFormKey weapon, FalloutFormKey actor)

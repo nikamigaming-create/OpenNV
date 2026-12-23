@@ -329,7 +329,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         _hexClick = _hexFire = _hexFace = null;
         HexBoard?.Cancel();
         ReleaseGrab();
-        if (_furniturePhase != 0) throw new NotSupportedException("Teleporting an active furniture interaction needs interruption/phase restoration.");
+        LeaveFurnitureAtOnce(standBeside: false);
         if (_configuration is null)
             throw new InvalidOperationException("Native player is not configured.");
         var basis = authoredFloorTransform.Basis.Orthonormalized().Scaled(Vector3.One * _sourceScale);

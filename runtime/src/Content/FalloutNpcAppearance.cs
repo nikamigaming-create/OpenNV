@@ -266,7 +266,7 @@ internal static class FalloutNpcAppearanceResolver
         {
             var source = Require(stack, armor.Source, "ARMO");
             if (OptionalForm(source, "BIPL") is not { } list) continue;
-            if (!FalloutFormList.Entries(stack, list, formLists).SequenceEqual(
+            if (!FalloutFormList.Entries(stack, list, formLists).Where(entry => entry is { } member && stack.GetEffective(member).Signature == "ARMA").SequenceEqual(
                 armor.Addons.Select(part => (FalloutFormKey?)part.Source))) return false;
         }
         return true;
@@ -288,6 +288,7 @@ internal static class FalloutNpcAppearanceResolver
             foreach (var entry in FalloutFormList.Entries(stack, listKey, formLists))
             {
                 if (entry is not { } member) throw new InvalidDataException("Armor addon list has a null member.");
+                if (stack.GetEffective(member).Signature != "ARMA") continue; // Tesla armour lists a whole suit among its parts
                 var addon = Require(stack, member, "ARMA");
                 var addonMask = BinaryPrimitives.ReadUInt32LittleEndian(Bytes(addon, "BMDT", 8));
                 addons.Add(ReadModel(stack, addon, "armor-addon", female ? "MOD3" : "MODL", female ? "MO3S" : "MODS",

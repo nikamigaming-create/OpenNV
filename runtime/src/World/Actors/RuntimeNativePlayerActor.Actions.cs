@@ -31,16 +31,13 @@ internal sealed partial class RuntimeNativePlayerActor
     internal IReadOnlyList<string> ActionVariants(string group)
     {
         if (Weapon is null) throw new InvalidOperationException("Weapon action has no equipped weapon.");
-        var baseName = Weapon.AnimationGroup + group;
+        // Bare hands ward off a blow the way anybody does.
+        var baseName = (Weapon.AnimationGroup == "h2h" && group.StartsWith("block", StringComparison.Ordinal) ? "mt" : Weapon.AnimationGroup) + group;
         if (FalloutWeaponPresentation.IsAttackGroup(group))
         {
             var candidates = _content.ActorAnimations.Variants(_directory, baseName);
             if (candidates.Count != 0) return candidates;
-            var opposite = group.Contains("attackleft", StringComparison.Ordinal)
-                ? group.Replace("attackleft", "attackright", StringComparison.Ordinal)
-                : group.Contains("attackright", StringComparison.Ordinal)
-                    ? group.Replace("attackright", "attackleft", StringComparison.Ordinal)
-                    : null;
+            var opposite = FalloutWeaponPresentation.Instead(group);
             if (opposite is not null)
             {
                 var oppositeBase = Weapon.AnimationGroup + opposite;
@@ -48,8 +45,13 @@ internal sealed partial class RuntimeNativePlayerActor
                 if (candidates.Count != 0) return candidates;
             }
         }
+        if (group.StartsWith("reload", StringComparison.Ordinal) && Weapon.FindReload(_content.ActorAnimations, _directory, group) is { } reload) return [reload];
         return [_content.ActorAnimations.Require(_directory, baseName)];
     }
+
+    /// <summary>Whether there is a way to use what is held at all. Binoculars are only looked through.</summary>
+    internal bool CanAct(string group) => Weapon is { } held && (_content.ActorAnimations.Variants(_directory, held.AnimationGroup + group).Count != 0 ||
+        FalloutWeaponPresentation.Instead(group) is { } other && _content.ActorAnimations.Variants(_directory, held.AnimationGroup + other).Count != 0);
 
     internal RuntimeNativeNifAnimation PrepareAction(string group, int? variant = null)
     {

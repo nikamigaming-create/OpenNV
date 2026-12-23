@@ -29,7 +29,7 @@ internal partial class RuntimeNativePlayer
                 PrepareAutoAimShapes(_shot);
                 PrepareWeaponMuzzle(_shot.Projectile);
             }
-            _ = PrepareAttackVariants(weapon, weapon.AttackGroup);
+            if (weapon.IsMine || IsMeleeWeapon(weapon) || _firstPerson!.CanAct(weapon.AttackGroup)) _ = PrepareAttackVariants(weapon, weapon.AttackGroup);
             // Visual-only fixtures may omit the campaign audio owner. Firing
             // still requires it; preparation never invents another one.
             if (_weaponSoundOwner is not null)

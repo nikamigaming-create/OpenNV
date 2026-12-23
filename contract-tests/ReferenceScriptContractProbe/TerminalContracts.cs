@@ -59,17 +59,18 @@ internal static partial class TerminalContracts
         terminal.Entries[1].Program.RequireSourceExecution();
         Require(terminal.Entries.Select(entry => entry.Program.Identity).Distinct().Count() == 8,
             "Different source ordinals shared a fragment identity.");
-        foreach (var id in Enumerable.Range(0x70, 10)) Reject(() => FalloutTerminal.Read(records, A((uint)id)));
+        foreach (var id in Enumerable.Range(0x70, 10).Where(id => id != 0x78)) Reject(() => FalloutTerminal.Read(records, A((uint)id)));
+        Require(FalloutTerminal.Read(records, A(0x78)).Entries.Single().ResultText.Length == 0, "An entry without an answer was not read as silent.");
         Reject(() => FalloutTerminal.Read(records, A(0x10)));
         var compiledOnly = FalloutTerminal.Read(records, A(0x7a)).Entries.Single().Program;
         Reject(compiledOnly.RequireSourceExecution);
         var locals = FalloutTerminal.Read(records, A(0x7b)).Entries.Single().Program;
         Require(locals.Locals.Single() == new FalloutTerminalLocal(1, 0, "transient") &&
             locals.References.Single().LocalIndex == 1, "Embedded local metadata was discarded.");
-        Reject(locals.RequireSourceExecution);
+        locals.RequireSourceExecution();
         Require(FalloutNote.Read(records, B(0x30)).RequireText() == "A first-party synthetic report.",
             "Source text NOTE was not decoded through its declared DATA/TNAM variant.");
-        foreach (var id in new uint[] { 0x32, 0x33, 0x34 }) Reject(() => FalloutNote.Read(records, B(id)).RequireText());
+        foreach (var id in new uint[] { 0x32, 0x33, 0x34 }) { Reject(() => FalloutNote.Read(records, B(id)).RequireText()); Require(FalloutNote.Read(records, B(id)).RequireContent().Length != 0, "A recording or a picture had no name for a computer to show."); }
         Reject(() => FalloutNote.Read(records, B(0x35)));
         Reject(() => FalloutNote.Read(records, B(0x36)));
     }
@@ -216,11 +217,6 @@ internal static partial class TerminalContracts
             menu.VisibleEntries.Single(value => value.Entry.Index == 2) is { Selectable: false, Error: not null },
             "Terminal predicates assumed the player or silently hid an unsupported owner.");
         Reject(() => menu.Select(2, menu.Generation)); Require(menu.LastReceipt is null, "Blocked predicate applied a source result.");
-        Require(menu.VisibleEntries.Single(value => value.Entry.Index == 7) is { Selectable: false, Error: not null },
-            "Unknown AddNote/result ordering was advertised as owned execution.");
-        Reject(() => menu.Select(7, menu.Generation));
-        Require(quests.Variable(A(0x60), 1) == 0 && menu.LastReceipt is null,
-            "Blocked mixed note/result entry consumed an invented prefix.");
         var term = FalloutTerminal.Read(records, A(0x20));
         var root = new FalloutCondition(term.Record, 0, 1, 157, 0, 0, 0, 0);
         Require(conditions.Evaluate(A(0x90), root) == 1 && observed[^1] == A(0x90), "Default terminal subject was rebound.");
@@ -233,6 +229,9 @@ internal static partial class TerminalContracts
         Require(!world.UnlockWithKey(A(0x90), password), "Terminal unlocked without its typed PNAM note.");
         password.Add(records, B(0x30), 1, 1, true);
         Require(world.UnlockWithKey(A(0x90), password), "Terminal password did not use existing shared access.");
+        menu.Select(7, menu.Generation);
+        Require(quests.Variable(A(0x60), 1) == 1 && world.PlayerNotes.Contains(B(0x30)) && menu.DisplayNote == B(0x30) && menu.Back(),
+            "Something that runs a script and hands over a note did not do both.");
         world.UnloadCell(A(0x80)); Reject(menu.Refresh); Require(effects.Count == 0, "Unloaded terminal executed a result.");
     }
 
@@ -263,7 +262,7 @@ internal static partial class TerminalContracts
         }, conditions.Evaluate, selection =>
         {
             selection.Entry.RequireSelectionEffects();
-            if (selection.Entry.Note is { } note) _ = FalloutNote.Read(records, note).RequireText();
+            if (selection.Entry.Note is { } note) _ = FalloutNote.Read(records, note).RequireContent();
             scripts.ExecuteTerminalResult(selection);
             // Controlled result metadata host, not native acquisition/feedback admission.
             if (selection.Entry.AddNote && selection.Entry.Note is { } added)

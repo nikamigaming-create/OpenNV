@@ -11,8 +11,6 @@ public partial class RuntimeCoordinator
     private void OpenNativeHacking(FalloutPlacedReference reference)
     {
         if (_nativeHackingLayer is not null) return;
-        if (_nativeXr is not null)
-            throw new NotSupportedException("Terminal hacking needs its XR input surface.");
         if (_nativePlayer is not { ModalInput: false } player || _nativeDoorLoading || GetTree().Paused)
             throw new InvalidOperationException("Hacking cannot acquire gameplay input now.");
         var driver = _nativeOpeningStageDriver!;
@@ -74,9 +72,10 @@ public partial class RuntimeCoordinator
             // no persistent outcome, so neither path saves during retirement.
             menu.TreeExiting += () => Close(false, save: false);
             _nativeHackingLayer = layer;
-            AddChild(layer); layer.AddChild(timer); layer.AddChild(menu);
+            if (_nativeXr is null) AddChild(layer); else _nativeXr.AddModal(layer);
+            layer.AddChild(timer); layer.AddChild(menu);
             if (menu.Error is { } error) throw new InvalidOperationException(error);
-            tree.Paused = true; Input.MouseMode = Input.MouseModeEnum.Visible;
+            tree.Paused = _nativeXr is null; Input.MouseMode = Input.MouseModeEnum.Visible;
             GD.Print($"OPENNV_NATIVE_HACKING_OPEN reference={reference.FormKey} input=mouse-keyboard source=owned-dictionary");
         }
         catch (Exception error)

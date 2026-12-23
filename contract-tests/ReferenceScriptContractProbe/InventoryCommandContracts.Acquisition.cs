@@ -8,7 +8,7 @@ internal static partial class InventoryCommandContracts
 {
     private static void RunAcquisitionEvents()
     {
-        RunEquipmentScriptEvents();
+        RunEquipmentScriptEvents(); RunHandledItems();
         var directory = Directory.CreateTempSubdirectory("opennv-inventory-event-");
         try
         {

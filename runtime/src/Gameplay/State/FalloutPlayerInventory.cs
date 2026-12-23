@@ -27,19 +27,20 @@ internal sealed partial class FalloutPlayerInventory
     {
         if (ReferenceEquals(this, target)) throw new InvalidOperationException("Inventory transfer needs distinct owners.");
         var source = Item(form) ?? throw new InvalidOperationException("Transferred item is absent.");
-        if (source.UnequipLocked && !force) throw new InvalidOperationException("Locked equipped items cannot be transferred.");
+        // Such a lock keeps its wearer from taking a thing off, not somebody else from taking it off their body.
+        if (source.UnequipLocked && !force && _scriptContainer is not { ObjectId: not 0x14 }) throw new InvalidOperationException("Locked equipped items cannot be transferred.");
         if (count <= 0 || count > source.Count) throw new ArgumentOutOfRangeException(nameof(count));
-        if (_equipped.Contains(source.RuntimeFormId) && count != source.Count && source.RecordType != "WEAP")
-            throw new NotSupportedException("Partial transfer of an equipped stack needs item-instance selection.");
-        var wornInstance = source.RecordType == "WEAP" && _equipped.Contains(source.RuntimeFormId)
+        var worn = _equipped.Contains(source.RuntimeFormId);
+        var wornInstance = source.RecordType == "WEAP" && worn
             ? (source.Variants ?? [new(source.Count)])[0].Instance : null;
         // The same removal owner applies before a transaction moves event-list
         // identity to another real inventory; unknown pending handoffs refuse.
         var remaining = (source.Variants ?? [new(source.Count)]).ToList();
         var selected = new List<FalloutItemVariant>();
         var toMove = count;
-        for (var index = 0; index < remaining.Count && toMove > 0; index++)
+        foreach (var index in Handed(source, worn))
         {
+            if (toMove == 0) break;
             if (variantIndex is { } only && index != only) continue;
             var take = Math.Min(toMove, remaining[index].Count);
             selected.Add(remaining[index] with
@@ -83,7 +84,7 @@ internal sealed partial class FalloutPlayerInventory
         MarkScriptTraversalMutation(); target.MarkScriptTraversalMutation();
         if (count == source.Count) { _items.Remove(form); _equipped.Remove(source.RuntimeFormId); }
         else _items[form] = source with { Count = source.Count - count, Variants = remaining.Where(value => value.Count != 0).ToArray() };
-        if (wornInstance is not null && selected.Any(extra => extra.Instance == wornInstance)) _equipped.Remove(source.RuntimeFormId);
+        if (wornInstance is not null && selected.Any(extra => extra.Instance == wornInstance) || worn && wornInstance is null && remaining[0].Count == 0) _equipped.Remove(source.RuntimeFormId);
         foreach (var rounds in LoadedRoundTransfers(selected))
             TransferToCore(target, rounds.Ammunition, rounds.Loaded, null, force: true, retainOwnership);
         ++Revision;
@@ -109,13 +110,24 @@ internal sealed partial class FalloutPlayerInventory
         var variants = item.Variants ?? [new(item.Count)];
         if (variantIndex < 0 || variantIndex >= variants.Count || count > variants[variantIndex].Count)
             throw new InvalidOperationException("Selected item variant is absent or has too few items.");
-        if (_equipped.Contains(item.RuntimeFormId) && count != item.Count)
-            throw new NotSupportedException("Partial removal of equipped items needs the worn instance owner.");
+        if (TakesWorn(item, variantIndex, count) && item.UnequipLocked)
+            throw new InvalidOperationException("What is locked onto its wearer cannot be taken away.");
         var events = silent ? Array.Empty<FalloutHudEvent>() : [new FalloutHudEvent(FalloutHudEventKind.ItemRemoved, form, count)];
         Notifications.RequirePublish(events);
         ApplyRemovalTransaction(null, (source, _) => source.RemoveVariantCore(form, variantIndex, count));
         Notifications.Publish(events);
     }
+
+    /// <summary>In which order several alike are handed over: whoever wears one parts with the others first. A gun goes from the hand.</summary>
+    private static IEnumerable<int> Handed(FalloutCampaignItem item, bool worn)
+    {
+        var kinds = item.Variants?.Count ?? 1;
+        return worn && item.RecordType != "WEAP" ? Enumerable.Range(1, kinds - 1).Append(0) : Enumerable.Range(0, kinds);
+    }
+
+    // Of several alike the first is the one worn, so any of the others can go while it stays on.
+    private bool TakesWorn(FalloutCampaignItem item, int variantIndex, int count) => count != item.Count && _equipped.Contains(item.RuntimeFormId) &&
+        variantIndex == 0 && count == (item.Variants ?? [new(item.Count)])[0].Count;
 
     private void RemoveVariantCore(FalloutFormKey form, int variantIndex, int count)
     {
@@ -123,8 +135,7 @@ internal sealed partial class FalloutPlayerInventory
         var variants = (item.Variants ?? [new(item.Count)]).ToList();
         if (variantIndex < 0 || variantIndex >= variants.Count || count <= 0 || count > variants[variantIndex].Count)
             throw new InvalidOperationException("Selected item variant changed before removal.");
-        if (_equipped.Contains(item.RuntimeFormId) && count != item.Count)
-            throw new NotSupportedException("Partial removal of equipped items needs the worn instance owner.");
+        if (TakesWorn(item, variantIndex, count)) _equipped.Remove(item.RuntimeFormId);
         MarkScriptTraversalMutation();
         if (count == item.Count)
         {
@@ -169,7 +180,7 @@ internal sealed partial class FalloutPlayerInventory
     internal IReadOnlyList<FalloutItemAddition> Add(FalloutPluginStack records, FalloutFormKey form, int count, int level, bool silent,
         FalloutGlobalState? globals = null, FalloutItemVariant? extra = null, Action<FalloutFormKey>? validateAddition = null,
         bool nativeContainerOrder = false, IFalloutLeveledItemChanges? leveledItems = null,
-        Func<FalloutItemAddition, FalloutItemAddition>? prepareAddition = null)
+        Func<FalloutItemAddition, FalloutItemAddition>? prepareAddition = null, FalloutFormKey? told = null)
     {
         RequireNoChangeInProgress();
         var random = new FalloutSoundRandomState(_random.State);
@@ -194,6 +205,7 @@ internal sealed partial class FalloutPlayerInventory
                 var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(addition.Form), addition.Variant);
                 if (state is not null && state.LeveledItem is null && !leveledOrigin)
                     state = state with { LeveledItem = false };
+                if (told is { } receiver) state = state?.Admit(receiver, 1);
                 return addition with { Variant = addition.Variant with { ScriptState = state } };
             }).ToArray();
         }
@@ -370,5 +382,5 @@ internal sealed partial class FalloutPlayerInventory
         _equipped.UnionWith(equipped);
         if (randomState is { } state) _random = new(state);
     }
-    internal FalloutOpeningInventoryGrant Capture() => new(new(Items, null, CopyScriptOrder(_scriptOrder), _scriptInitializations.ToArray()), Equipped, _random.State);
+    internal FalloutOpeningInventoryGrant Capture() => new(new(Items, null, CopyScriptOrder(_scriptOrder), _scriptInitializations.ToArray(), _partedScripts.Count == 0 ? null : _partedScripts.ToArray()), Equipped, _random.State);
 }

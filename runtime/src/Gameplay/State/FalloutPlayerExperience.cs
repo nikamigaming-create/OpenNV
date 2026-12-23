@@ -46,9 +46,8 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
         if (total is < int.MinValue or > int.MaxValue)
             throw new NotSupportedException("RewardXP requires an unadmitted signed XP overflow policy.");
         var maximum = vitals.ExperienceThreshold(cap);
-        var after = Math.Min(total, maximum);
-        if (after < 0)
-            throw new NotSupportedException("RewardXP below zero requires the signed player XP pool owner.");
+        // Nobody can owe experience.
+        var after = Math.Clamp(total, 0, maximum);
         var published = checked((int)after);
         vitals.Publish(before with { ExperiencePoints = published });
         if (published != before.ExperiencePoints) ExperienceChanged?.Invoke(before.ExperiencePoints, published);

@@ -14,6 +14,7 @@ internal static class WeaponInstanceMagazineContracts
         var weapon = source with { ClipSize = 3, AmmoUse = 1 };
         var shot = sourceShot with { RecoveredItem = null, RecoveryPercent = 0 };
         SeparateMagazines(records, weapon, shot);
+        FreeShots(records, weapon with { FreeShotEvery = 4 }, shot);
         DropPickupAndTrade(records, weapon);
         BatchTransfer(records, weapon, reverse: false);
         BatchTransfer(records, weapon, reverse: true);
@@ -74,6 +75,17 @@ internal static class WeaponInstanceMagazineContracts
         coldInventory.Remove(Key(2), 12, true);
         Require(coldInventory.LoadedInventoryRounds(Key(2)) <= 4 && coldInventory.Item(Key(2))!.Count == 4,
             "Explicit ammunition removal retained more loaded rounds than exist.");
+    }
+
+    private static void FreeShots(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)
+    {
+        var inventory = Inventory(records); var handling = new FalloutWeaponHandling(inventory); weapon = weapon with { ClipSize = 12 };
+        handling.CompleteReload(weapon); var carried = inventory.Item(Key(2))!.Count;
+        for (var fired = 1; fired <= 8; fired++)
+        {
+            Require(handling.ConsumeShot(weapon, shot, records), "A weapon with a recycler refused its shot.");
+            Require(inventory.Item(Key(2))!.Count == carried - fired + fired / 4 && handling.Loaded(Key(1)) == 12 - fired + fired / 4, "One shot in four was not free.");
+        }
     }
 
     private static void DropPickupAndTrade(FalloutPluginStack records, FalloutWeaponPresentation weapon)

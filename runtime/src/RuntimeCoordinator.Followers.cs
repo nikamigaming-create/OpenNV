@@ -36,7 +36,7 @@ public partial class RuntimeCoordinator
             _nativeReferences!.SetPlacement(follower.Reference, follower.Placement);
             var state = _nativeReferences.Get(follower.Reference);
             state.PackageMotion = follower.Motion;
-            state.Engagement = follower.Engagement;
+            state.RestoreEngagement(follower.Engagement);
             state.HitReaction = follower.HitReaction;
         }
     }

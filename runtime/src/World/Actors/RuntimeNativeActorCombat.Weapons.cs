@@ -57,7 +57,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var style = _world.CombatStyle(_state.Reference);
         var choices = owned.Contents.Items.Where(item => item.RecordType == "WEAP" && !owned.Unequipped.Contains(item.FormKey))
             .Select(item => (Item: item, Weapon: _world.WeaponPresentation(item.FormKey, false, owned.Contents.WeaponModMask(item.FormKey))))
-            .Where(row => FalloutWeaponCondition.CanUse(row.Weapon, row.Item) &&
+            .Where(row => FalloutWeaponCondition.CanUse(row.Weapon, row.Item) && !row.Weapon.IsMine && !row.Weapon.IsNonDischargeAction && KnowsHow(row.Weapon) && // nobody fights with a mine in the hand or a camera
                 (style?.WeaponRestriction != 1 || row.Weapon.IsMeleeWeapon) &&
                 (style?.WeaponRestriction != 2 || !row.Weapon.IsMeleeWeapon) &&
                 HasUsableAmmunition(row.Weapon))
@@ -152,11 +152,11 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_actor is RuntimeNativeNpc)
         {
             _combatAim = Clip(SelectPath(directory, group + "aim"), true);
-            if (_enemyWeapon.HandGripGroup is { } grip) _combatGrip = Clip(SelectPath(directory, grip), true);
+            if (_enemyWeapon.HandGripGroup is { } grip && _content.ActorAnimations.Find(directory, grip) is not null) _combatGrip = Clip(SelectPath(directory, grip), true);
         }
-        var attack = group + _enemyWeapon.AttackGroup;
         // A turret built for one kind of gun may be given another: any attack it knows with that grip serves.
-        _attackPaths = SelectAttackPaths(directory, attack, group + "attack", group + "attackloop", group + "attackleft", group + "attackright", "2haattack", "2hrattackloop");
+        _attackPaths = SelectAttackPaths(directory, [.. _enemyWeapon.AttackGroups, "2haattack", "2hrattackloop"]);
+        _heavyPaths = []; _blockClip = null; if (!Ranged) PrepareHeavy(directory, group, _actor is RuntimeNativeNpc ? group == "h2h" ? "mt" : group : null);
     }
 
     private Transform3D MuzzlePose() => _enemyObject is not null ?

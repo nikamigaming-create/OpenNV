@@ -112,7 +112,7 @@ internal sealed partial class FalloutReferenceWorld
         if (source.Signature != "REFR" || records.GetEffective(Get(door).Base).Signature != "DOOR")
             throw new InvalidDataException("Travel portal is not a winning placed door.");
         var teleport = FalloutCellSceneReader.ReadTeleport(source) ?? throw new InvalidDataException("Travel portal has no XTEL.");
-        if (teleport.Flags != 0) throw new NotSupportedException("Travel portal has unowned XTEL flags.");
+        if ((teleport.Flags & ~1u) != 0) throw new NotSupportedException("Travel portal has unowned XTEL flags.");
         destination = teleport.Door;
         if (records.GetEffective(Get(destination).Base).Signature != "DOOR")
             throw new InvalidDataException("Travel portal destination is not a placed door.");

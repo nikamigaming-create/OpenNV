@@ -761,6 +761,7 @@ public partial class RuntimeCoordinator
             _nativeReferences.RestoreFactionRelations(restore.State.FactionRelations);
             _nativeReferences.RestoreReputations(restore.State.Reputations);
             _nativeReferences.RestoreScriptFacts(restore.State.ScriptFacts);
+            _nativeReferences.RestorePlacesLeft(restore.State.PlacesLeft);
             _nativeReferences.PlayerNotes.Restore(restore.State.PlayerNotes);
             _nativeReferences.PlayerCaravanCards.Restore(restore.State.PlayerCaravanCards);
             _nativeReferences.RestoreDroppedItems(restore.State.DroppedItems);
@@ -1601,6 +1602,7 @@ public partial class RuntimeCoordinator
         }
         _nativeCurrentCellRoot = root;
         _nativeActiveCell = cell;
+        StandInNativeCells(cell, residentCells);
         if (cell.Cell.Worldspace is null && cell.References.Count != 0)
         {
             // A room's water reaches as far as anything stands in it; the walls hide the rest.

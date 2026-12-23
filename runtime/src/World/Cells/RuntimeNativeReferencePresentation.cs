@@ -313,10 +313,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
         }
         if (effect.Kind == FalloutReferenceEffectKind.DoorOpenState)
         {
-            var node = Resolve(key) ?? throw new NotSupportedException($"Door state target {key} has no loaded source model.");
-            var motion = node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() ??
-                throw new NotSupportedException($"Reference {key} has no source Open/Close motion owner.");
-            motion.SetOpen(effect.Enable);
+            if (Resolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
+            else if (!_world.SwingUnseen(key, effect.Enable)) throw new NotSupportedException($"Reference {key} has no source Open/Close motion owner.");
             return;
         }
         if (effect.Kind != FalloutReferenceEffectKind.ReferenceEnable) throw new NotSupportedException("Reference presentation effect is unbound.");

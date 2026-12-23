@@ -31,7 +31,7 @@ internal sealed record FalloutCorpseLaunchRefusal(FalloutFormKey Actor, FalloutC
             throw new InvalidDataException("Corpse launch refusal differs from its winning weapon.");
         foreach (var magazine in Handling.Magazines)
             if (magazine.Loaded > FalloutWeaponPresentation.Read(records, magazine.Weapon, false, formLists: formLists).ClipSize ||
-                records.GetEffective(magazine.Ammunition).Signature != "AMMO")
+                !FalloutWeaponPresentation.CanLoad(records.GetEffective(magazine.Ammunition).Signature))
                 throw new InvalidDataException("Corpse launch refusal has an invalid historical magazine.");
     }
 
@@ -216,7 +216,7 @@ internal sealed record FalloutActorCorpseEquipment(IReadOnlyList<float> RootPose
             foreach (var magazine in handling.Magazines)
                 if (!inventory.Inventory.Items.Any(item => item.FormKey == magazine.Weapon && item.RecordType == "WEAP" && item.Count > 0) ||
                     magazine.UsesInventoryAmmo && magazine.Loaded > inventory.Inventory.Items
-                        .Where(item => item.FormKey == magazine.Ammunition && item.RecordType == "AMMO").Sum(item => item.Count))
+                        .Where(item => item.FormKey == magazine.Ammunition).Sum(item => item.Count))
                     throw new InvalidDataException("Corpse magazine exceeds its captured actual weapon or carried ammunition.");
         }
     }

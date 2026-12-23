@@ -17,8 +17,18 @@ public partial class RuntimeCoordinator
     /// <summary>Before a place is put together: whoever is due there at this hour is there, and whoever is due elsewhere has gone.</summary>
     private void SettleNativeRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells)
     {
+        _nativeReferences!.HoursPassed ??= () => (_nativeGameTime?.DaysPassed ?? 0) * 24d;
+        var (places, returned, refilled) = _nativeReferences.ResetDue(cells?.Select(cell => cell.FormKey) ?? [scene.Cell.FormKey]);
+        if (places > 0) GD.Print($"OPENNV_PLACES_RESET places={places} returned={returned} refilled={refilled}");
         var (came, left) = _nativeReferences!.SettleRoutines(scene, cells);
         if (came + left > 0) GD.Print($"OPENNV_ROUTINES_SETTLED cell={scene.Cell.EditorId ?? scene.Cell.FormKey.ToString()} came={came} left={left}");
+    }
+
+    private void StandInNativeCells(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition> cells)
+    {
+        if (_nativeReferences is not { } world) return;
+        world.HoursPassed ??= () => (_nativeGameTime?.DaysPassed ?? 0) * 24d;
+        world.StandIn(cells.Count == 0 ? [scene.Cell.FormKey] : cells.Select(cell => cell.FormKey));
     }
 
     private void AdvanceNativeRoutines(double delta)
@@ -35,7 +45,7 @@ public partial class RuntimeCoordinator
     {
         if (GetTree().Paused) return;
         AdvanceNativePipBoyWorld(delta);
-        AdvanceNativePlayerMoves();
+        AdvanceNativePlayerMoves(); AdvanceHighlights();
         AdvanceNativeDeath();
         if (_nativeDeathPresented) return;
         AdvanceNativeExteriorStreaming(delta);

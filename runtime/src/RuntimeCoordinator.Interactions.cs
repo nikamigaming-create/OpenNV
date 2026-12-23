@@ -324,6 +324,7 @@ public partial class RuntimeCoordinator
             shut = () =>
                 {
                     if (_nativeContainerLayer is null) return;
+                    if (!pocket) world.Get(holder).Happen("OnClose", _nativePluginStack.RuntimeFormKey(0x14));
                     _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;
                     _nativeContainerReference = null;
                     GetTree().Paused = wasPaused; _nativePlayer!.SetModalInput(false);
@@ -347,6 +348,7 @@ public partial class RuntimeCoordinator
             AddChild(_nativeContainerLayer);
             _nativeContainerLayer.AddChild(menu);
             _nativeContainerReference = holder;
+            if (!pocket) world.Get(holder).Happen("OnOpen", _nativePluginStack.RuntimeFormKey(0x14));
             if (menu.Error is { } failure)
             {
                 _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;

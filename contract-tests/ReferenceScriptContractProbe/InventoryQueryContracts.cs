@@ -48,7 +48,8 @@ internal static partial class InventoryQueryContracts
             (rifle with { Grip = 173 }).HandGripGroup == "2hrhandgrip3" && (rifle with { Grip = 255 }).HandGripGroup is null &&
             (rifle with { StandaloneFallout3 = false, Grip = 231 }).HandGripGroup == rifle.HandGripGroup,
             "WEAP grip groups must use the current game's animation indices.");
-        try { _ = (rifle with { StandaloneFallout3 = false }).HandGripGroup; throw new InvalidDataException("Cross-game grip was accepted."); }
+        Check((rifle with { StandaloneFallout3 = false }).HandGripGroup == rifle.HandGripGroup, "New Vegas lost the grip of the toy gun it kept from Fallout 3.");
+        try { _ = (rifle with { Grip = 200 }).HandGripGroup; throw new InvalidDataException("An unknown grip was accepted."); }
         catch (NotSupportedException) { }
         CheckSpread();
         var directory = Directory.CreateTempSubdirectory("opennv-inventory-query-");

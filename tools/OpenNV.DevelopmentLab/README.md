@@ -209,6 +209,28 @@ furniture, ordinary input, a cold game process, or retail equivalence.
 `script` prints the selected SCPT's owned source for local inspection. Keep
 owned script text and generated reports private; they are not release assets.
 
+Seven commands go through a whole game and list everything the engine refuses.
+Each takes the install folder; the lines they print are grouped by reason, with a
+total at the end. None of them draws anything or shows that a campaign plays.
+
+- `script-run <install> <repo> [part/parts]` runs every script line one by one
+  against the real records. Values that depend on play are stand-ins.
+- `effect-run <install>` takes, wears, learns or finishes every chem, food,
+  poison, spell, illness, worn effect, perk and challenge, and asks whether every
+  dialogue line may be said.
+- `item-run <install>` has a player pick up, drop, wear, use, sell, store and
+  take back every item.
+- `place-run <install>` opens, locks, reads, activates, sits on or goes through
+  every placed door, box, terminal, note, seat, person and creature.
+- `hand-run <install>` puts every weapon in the player's hands and looks for each
+  movement, sound and shot, from both views, heavy blows and blocking included.
+- `fight-run <install>` settles every placed person and creature at level 20 and
+  asks whether it can stand, approach, strike, load and shoot with what it has.
+- `quest-proof <install> [strange] [quest names]` works out which quest stages can
+  ever be reached and prints a chain of causes for the quests named. Anything
+  possible once stays possible, and any fight, lock or check counts as won, so
+  it proves what cannot be reached and only suggests what can.
+
 Reference locals belong to the world, not to their shared SCPT definition or
 rendered node. Cell unload suspends residency while retaining world/save state.
 Event bytecode/source admission remains incomplete: unknown reached operations

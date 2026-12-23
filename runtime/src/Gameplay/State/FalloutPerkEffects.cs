@@ -12,7 +12,8 @@ internal enum FalloutPerkPoint : byte
     ConcentratedFire = 33, Spread = 34, KillActionPoints = 35, EnemyCriticalChance = 36, ReloadSpeed = 37, EquipSpeed = 38, ActionPointRecovery = 39,
     ActionPointCost = 40, MissFortune = 41, RunSpeed = 42, AttackSpeed = 43, RadiationConsumed = 44, Meltdown = 46, SeesHealth = 47, JuryRigging = 48,
     AlwaysFastTravel = 51, KnockdownChance = 52, StrengthNeeded = 53, AimingMoveSpeed = 54, LightItems = 55, ThresholdOfOwner = 56, AmmunitionReturned = 57,
-    ThresholdOfTarget = 58, ThrowSpeed = 59, HelperChance = 67, ItemWear = 68, BlastRadius = 72,
+    ThresholdOfTarget = 58, ThrowSpeed = 59, ForwardMove = 61, BackMove = 62, CrouchedMove = 63, CounterMove = 64,
+    LeftMove = 65, RightMove = 66, HelperChance = 67, ItemWear = 68, KeenSenses = 69, SpotsFoes = 70, SpotsThings = 71, BlastRadius = 72,
 }
 
 /// <summary>

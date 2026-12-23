@@ -71,7 +71,7 @@ internal sealed partial class RuntimeNativeActorCombat
                     _packageWeapon = new(weapon, _skeleton, _content);
                 else if (bipedModel || weapon.Model is not null) _packageBipedWeapon = weapon;
                 var directory = _skeletonPath[.._skeletonPath.LastIndexOf('/')];
-                if (weapon.HandGripGroup is { } grip)
+                if (weapon.HandGripGroup is { } grip && _content.ActorAnimations.Find(directory, grip) is not null)
                     _packageGrip = new(SelectPath(directory, grip), _content, _skeleton, _packageWeapon, true);
             }
         }

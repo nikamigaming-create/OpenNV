@@ -28,6 +28,8 @@ internal partial class RuntimeNativePlayer
     private string? _presentationError;
     private bool _thirdPersonMode, _aiming;
     private FalloutWeaponSight? _weaponSight;
+    /// <summary>Whether the player looks down the sights, or points a tracked weapon.</summary>
+    internal bool AimsDown => _xr is { BoardActive: false } ? _weaponHandling is { Drawn: true } : WeaponAiming;
     private bool WeaponAiming => _aiming && _weaponHandling is { Drawn: true } && FalloutWeaponSight.CanAim(_firstPerson?.Weapon);
     private readonly Godot.Collections.Array<Rid> _selfQueryBodies = [];
     private float _thirdPersonDistance = 2;

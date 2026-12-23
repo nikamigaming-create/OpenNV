@@ -72,9 +72,6 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
     internal void TakePlaced(FalloutFormKey reference, FalloutReferenceInstance instance, FalloutItemVariant variant)
     {
         RequireHealthy();
-        var script = FalloutScriptLocals.AttachedScript(records, records.GetEffective(instance.Base));
-        if (script is not null && FalloutScriptLocals.ReadDeclarations(script).Count != 0)
-            throw new NotSupportedException("Placed inventory-event pickup needs its retained reference-local handoff.");
         var taken = instance.Taken; var changed = false;
         void RequireSource()
         {
@@ -97,7 +94,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             Execute(plan, () => player.ModifyWithPreparedOwner(staged =>
             {
                 plan.Bind(Player, player, staged);
-                plan.Add(Player, instance.Base, 1, false, variant);
+                plan.Add(Player, instance.Base, variant.Count, false, variant);
                 plan.PrepareEffects();
             }, lease));
             return true;

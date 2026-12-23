@@ -14,6 +14,7 @@ internal partial class RuntimeNativeDoorMotion : Node
     private readonly Func<IReadOnlyList<FalloutObjectAnimationSnapshot>> _capture;
     private bool _captureBound;
     private Exception? _readyFailure;
+    private bool? _next;
 
     internal static bool HasOpenClose(IReadOnlyList<RuntimeNifControllerPlayer> controllers) => controllers.Any(controller =>
         controller.HasSequence("Open") || controller.HasSequence("Close"));
@@ -159,9 +160,12 @@ internal partial class RuntimeNativeDoorMotion : Node
     {
         Synchronize();
         var previous = _state.DoorMotion ?? throw new InvalidOperationException("Door source state is absent.");
+        // A door on its way finishes that first and then does what it was last told.
+        if (previous.Moving) { _next = open == previous.Open ? null : open; return; }
         var requested = previous.Request(open);
         if (requested == previous) return;
-        _controller.RequestSourceSequence(open ? _open : _close, 1);
+        _next = null; _controller.RequestSourceSequence(open ? _open : _close, 1);
+        if (_state.DoorOpen != open) _state.Happen(open ? "OnOpen" : "OnClose");
         _state.DoorOpen = open;
         _state.DoorMotion = requested;
     }
@@ -169,8 +173,8 @@ internal partial class RuntimeNativeDoorMotion : Node
     internal void RequireScriptSelection(RuntimeNifControllerPlayer controller)
     {
         if (controller != _controller) return;
-        if (_state.DoorMotion?.Moving == true)
-            throw new NotSupportedException("Replacing an unfinished door movement requires its interrupted motion owner.");
+        // Whatever a script plays instead takes over from here; the door already counts as open or shut.
+        if (_state.DoorMotion is { Moving: true } moving) { _state.DoorMotion = moving with { Moving = false }; _next = null; _changed(); }
     }
 
     internal void ScriptSelected(RuntimeNifControllerPlayer controller)
@@ -202,5 +206,6 @@ internal partial class RuntimeNativeDoorMotion : Node
         _state.DoorMotion = state with { Moving = false };
         _changed();
         GD.Print($"OPENNV_NATIVE_DOOR_MOTION reference={_state.Reference} open={_state.DoorOpen} sourceClock=complete");
+        if (_next is { } next) { _next = null; SetOpen(next); }
     }
 }

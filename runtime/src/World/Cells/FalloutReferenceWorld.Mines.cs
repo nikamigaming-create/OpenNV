@@ -54,7 +54,6 @@ internal sealed partial class FalloutReferenceWorld
             mine.Phase == FalloutMinePhase.Detonated || mine.Error is not null)
             throw new InvalidOperationException("Mine is not available for pickup.");
         var weapon = source.PickupWeapon(records);
-        RequirePlayerItemAcquisition(records, records.GetEffective(weapon), records.RuntimeFormKey(0x14));
         var ownership = Ownership(reference);
         var variant = new FalloutItemVariant(1, Owner: ownership.Owner,
             Global: ownership.Global, FactionRank: ownership.FactionRank);
@@ -66,6 +65,6 @@ internal sealed partial class FalloutReferenceWorld
             instance.Taken = true;
             changed = true;
         }, () => { if (changed) instance.Taken = false; });
-        player.AddWithPreparedOwner(records, weapon, 1, level, false, lease, globals, variant);
+        player.AddWithPreparedOwner(records, weapon, 1, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
     }
 }

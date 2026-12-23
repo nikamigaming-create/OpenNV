@@ -100,12 +100,8 @@ internal sealed record FalloutExplosion(FalloutFormKey Form, float Force, float 
     {
         if ((Flags & ~KnownFlags) != 0)
             throw new NotSupportedException($"Explosion {Form} flags 0x{Flags:x8} need their source effect owner.");
-        if (PlacedImpactObject is not null)
-            throw new NotSupportedException($"Explosion {Form} needs its persistent placed-object owner.");
         if (ObjectEffect is { } effect)
         {
-            if (Radius == 0)
-                throw new NotSupportedException($"Explosion {Form} requires its zero-radius direct enchantment contact owner.");
             if (TouchEnchantment is not { } enchantment || enchantment.Form != effect)
                 throw new NotSupportedException($"Explosion {Form} needs its declared object-effect delivery owner.");
         }

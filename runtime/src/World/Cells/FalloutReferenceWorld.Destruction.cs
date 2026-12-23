@@ -9,9 +9,10 @@ internal sealed partial class FalloutReferenceWorld
     internal void DamageObject(FalloutFormKey reference, float amount)
     {
         var instance = Get(reference); if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
-        var (next, _) = (instance.Destruction ?? FalloutDestructionState.Initial(source)).Damage(source, amount, null, false);
+        var (next, entered) = (instance.Destruction ?? FalloutDestructionState.Initial(source)).Damage(source, amount, null, false);
         instance.Destruction = next; instance.ObjectHealthPresent = true; instance.Destroyed |= next.Destroyed;
         if (next.Disabled) instance.Enabled = false;
+        foreach (var stage in entered) instance.Happen("OnDestructionStageChange", stage: stage.Index + 1);
     }
 
     /// <summary>Makes something whole again.</summary>

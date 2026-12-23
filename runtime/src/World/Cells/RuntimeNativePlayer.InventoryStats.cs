@@ -19,7 +19,7 @@ internal partial class RuntimeNativePlayer
         var item = inventory.Item(weapon) ?? throw new InvalidOperationException("Inventory weapon is no longer carried.");
         if (inventory.Equipped.Contains(item.RuntimeFormId) && inventory.SelectedWeapon(weapon).Extra.Magazine is { } magazine)
         {
-            if (records.GetEffective(magazine.Ammunition).Signature != "AMMO")
+            if (!FalloutWeaponPresentation.CanLoad(records.GetEffective(magazine.Ammunition).Signature))
                 throw new InvalidDataException("Current weapon magazine is not AMMO.");
             return magazine.Ammunition;
         }
@@ -71,12 +71,10 @@ internal partial class RuntimeNativePlayer
         var data = records.GetEffective(weapon).ReadSubrecords().Single(field => field.Signature == "DNAM").Data.Span;
         if (!FalloutWeaponPresentation.IsSupportedDnamExtent(data.Length) || data.Length < 172)
             throw new NotSupportedException("Inventory strength requirement layout is unbound.");
-        if ((_combatPerks ?? throw new NotSupportedException("Inventory requirement has no actual perk owner."))()
-            .Any(perk => perk.Entry == 53))
-            throw new NotSupportedException("Inventory strength reduction requires its weapon-context perk53 owner.");
         var requirement = BinaryPrimitives.ReadUInt32LittleEndian(data[168..]);
         if (requirement > int.MaxValue) throw new NotSupportedException("Inventory requirement exceeds source signed display storage.");
-        return requirement.ToString(CultureInfo.InvariantCulture);
+        // Weapon Handling takes two off what a weapon asks of its owner.
+        return Math.Max(0, (int)requirement - (int)PerkValue(FalloutPerkPoint.StrengthNeeded, 0, weapon)).ToString(CultureInfo.InvariantCulture);
     }
 
     internal string InventoryDamageText(FalloutFormKey weapon, FalloutItemVariant extra)
@@ -89,9 +87,6 @@ internal partial class RuntimeNativePlayer
         var shot = FalloutWeaponShot.Read(records, weapon, ammo, ammo is not null);
         shot.RequireRuntimeAttackOwner();
         // What it does if all of it hits: every pellet, and the blast as well.
-        if (FalloutWeaponModifications.Read(records, weapon)
-            .Any(mod => (extra.WeaponMods & (1 << mod.Slot)) != 0 && mod.Effect == 12))
-            throw new NotSupportedException("Inventory multi-projectile damage needs its effective split owner.");
         if ((extra.Condition ?? 1) == 0) return "0";
         var result = (_damage ?? throw new NotSupportedException("Inventory damage has no actual player damage owner."))
             .ResolveInventory(weapon, shot.BaseDamage + (shot.Projectile.ExplosionSource is { } blast ? checked((int)MathF.Round(blast.Damage)) : 0), extra, shot.AmmoEffects);

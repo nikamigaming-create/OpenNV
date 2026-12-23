@@ -69,10 +69,11 @@ internal sealed record FalloutNativeCampaignState(
     FalloutPipBoyLightSnapshot? PipBoyLight = null, FalloutPlayerRegionMembership? PlayerRegions = null,
     IReadOnlyList<FalloutInventoryScriptOrderEntry>? PlayerInventoryChangeEntries = null,
     IReadOnlyList<FalloutInventoryScriptInitialization>? PlayerInventoryScriptInitializations = null,
+    IReadOnlyList<FalloutPartedScript>? PlayerInventoryPartedScripts = null,
     FalloutPlayerFatigueKnockout? PlayerFatigueKnockout = null,
     FalloutRuntimeReferencesSnapshot? RuntimeReferences = null, IReadOnlyList<FalloutDynamicMineSnapshot>? DynamicMines = null,
     FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null,
-    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null);
+    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null, IReadOnlyList<FalloutPlaceLeft>? PlacesLeft = null);
 
 internal sealed record FalloutNativeCampaignRestore(
     FalloutNativeCampaignState State,
@@ -208,7 +209,7 @@ internal static class FalloutNativeCampaignSave
             throw new InvalidDataException("Captured player tag slot differs from its winning AVIF identity.");
         ValidateTraits(traitFarewellContract, traits);
         var hasInventoryScripts = grant.Inventory.Items.Any(item => item.Variants?.Any(value => value.ScriptState is not null) == true) ||
-            grant.Inventory.ScriptOrder is { Count: > 0 } || grant.Inventory.ScriptInitializations is { Count: > 0 };
+            grant.Inventory.ScriptOrder is { Count: > 0 } || grant.Inventory.ScriptInitializations is { Count: > 0 } || grant.Inventory.PartedScripts is { Count: > 0 };
         if (hasInventoryScripts && (references is null || playerPackageAudio is null))
             throw new NotSupportedException("Retained player inventory scripts require the complete current campaign capture owner.");
         var state = new FalloutNativeCampaignState(
@@ -250,7 +251,8 @@ internal static class FalloutNativeCampaignSave
             FastTravel: references is not null && playerPackageAudio is not null ? fastTravel ?? FalloutFastTravelSnapshot.Initial : null,
             PlayerSneaking: playerSneaking,
             PlayerInventoryChangeEntries: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptOrder : null,
-            PlayerInventoryScriptInitializations: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptInitializations : null);
+            PlayerInventoryScriptInitializations: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptInitializations : null,
+            PlayerInventoryPartedScripts: grant.Inventory.PartedScripts);
         if (validate) Validate(state, saveCompatibilityId);
         return state;
     }
@@ -348,7 +350,8 @@ internal static class FalloutNativeCampaignSave
             Items = inventory.Items.Select(item => item with
             { Variants = savedItems[item.RuntimeFormId].Variants, UnequipLocked = savedItems[item.RuntimeFormId].UnequipLocked }).ToArray(),
             ScriptOrder = state.PlayerInventoryChangeEntries,
-            ScriptInitializations = state.PlayerInventoryScriptInitializations
+            ScriptInitializations = state.PlayerInventoryScriptInitializations,
+            PartedScripts = state.PlayerInventoryPartedScripts
         };
         var validatedInventory = new FalloutPlayerInventory();
         validatedInventory.Restore(inventory, state.EquippedRuntimeFormIds.ToArray(), state.InventoryRandomState);
@@ -442,6 +445,7 @@ internal static class FalloutNativeCampaignSave
             references.RestoreFactionRelations(state.FactionRelations);
             references.RestoreReputations(state.Reputations);
             references.RestoreScriptFacts(state.ScriptFacts);
+            references.RestorePlacesLeft(state.PlacesLeft);
             references.PlayerNotes.Restore(state.PlayerNotes);
             references.PlayerCaravanCards.Restore(state.PlayerCaravanCards);
             references.RestoreDroppedItems(state.DroppedItems);

@@ -196,13 +196,26 @@ internal static partial class InventoryCommandContracts
                     "Refused notification preflight changed actual equipment, event masks or queue publication.");
             }
             var sourceArmor = records.GetEffective(Key(6));
-            var ambiguous = new FalloutPlayerInventory();
-            ambiguous.Restore(new([cold.Item(Key(6))! with { Count = 2, Variants = [new(1), new(1)] }], null, []), []);
-            world.BindPlayerInventory(ambiguous);
-            var refusedBefore = JsonSerializer.Serialize(ambiguous.Capture());
-            Reject(() => ambiguous.Equip(records, sourceArmor.FormKey));
-            Require(refusedBefore == JsonSerializer.Serialize(ambiguous.Capture()),
-                "Refused ambiguous scripted equipment published event-list allocation or order before admission.");
+            var two = new FalloutPlayerInventory();
+            two.Restore(new([cold.Item(Key(6))! with { Count = 2, Variants = [new(1), new(1)] }], null, []), []);
+            world.BindPlayerInventory(two);
+            two.Equip(records, sourceArmor.FormKey);
+            Require(two.IsEquipped(records, sourceArmor.FormKey) && two.Item(Key(6)) is { Count: 2, Variants: { Count: 2 } pieces } &&
+                pieces[0].ScriptState!.Events!.Single().Mask == 2 && pieces[1].ScriptState!.Events is null && pieces[0].ScriptState!.Identity != pieces[1].ScriptState!.Identity,
+                "Of two alike uniforms the one put on was not the only one told so.");
+            two.RemoveVariant(Key(6), 1, 1, true, two.Revision);
+            Require(two.IsEquipped(records, sourceArmor.FormKey) && two.Item(Key(6))!.Count == 1, "Parting with the spare uniform took off the one worn.");
+            two.RemoveVariant(Key(6), 0, 1, true, two.Revision);
+            Require(two.Item(Key(6)) is null && !two.IsEquipped(records, sourceArmor.FormKey) && two.PartedScripts.Single() is { State.Events: { Count: 1 } off } && (off[0].Mask & 8) != 0,
+                "A worn uniform that was taken away left nothing behind to say that it came off.");
+            var kept = new FalloutPlayerInventory(); var partedItems = two.Capture();
+            kept.Restore(partedItems.Inventory, partedItems.EquippedRuntimeFormIds.ToArray(), partedItems.InventoryRandomState);
+            Require(kept.PartedScripts.Single().Item == Key(6), "A save forgot the uniform that had yet to hear that it came off.");
+            world.BindPlayerInventory(kept);
+            var told = Executor(kept).AdvanceInventory(Key(0x14), 0, false);
+            Require(told.Single() is { Error: null, Blocks: > 0 } heard && heard.Item == Key(6) && kept.PartedScripts.Count == 0,
+                "The uniform that came off was never told, or was told twice.");
+            string refusedBefore;
             var noContainer = new FalloutPlayerInventory();
             noContainer.Restore(new([cold.Item(Key(6))! with { Variants = null }], null, []), []);
             refusedBefore = JsonSerializer.Serialize(noContainer.Capture()); Reject(() => noContainer.Equip(records, Key(6)));

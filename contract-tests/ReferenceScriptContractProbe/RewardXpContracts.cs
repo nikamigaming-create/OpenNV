@@ -45,7 +45,9 @@ internal static class RewardXpContracts
         Require(fixture.Experience.Reward(10) == 9, "XP-reducing perk did not modify a discovery award.");
         fixture.Perks.Clear();
         fixture.Vitals.Publish(before);
-        Reject(() => fixture.Experience.Reward(-1));
+        var owed = fixture.Vitals.State.ExperiencePoints;
+        Require(fixture.Experience.Reward(-owed - 5) == -owed && fixture.Vitals.State.ExperiencePoints == 0, "Somebody could owe experience.");
+        fixture.Vitals.Publish(before);
         foreach (var amount in new[] { double.NaN, double.PositiveInfinity, .5, 2147483648d, -2147483649d })
             Reject(() => fixture.Experience.Reward(amount));
         Require(fixture.Vitals.State == before, "Invalid XP operand partially mutated player vitals.");

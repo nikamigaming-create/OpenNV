@@ -81,8 +81,9 @@ internal sealed partial class FalloutReferenceWorld
         float? condition = conditionField.IsEmpty ? null : BinaryPrimitives.ReadSingleLittleEndian(conditionField.Span) / 100;
         var ownership = Ownership(reference);
         var variant = new FalloutItemVariant(count, condition, ownership.Owner, ownership.Global, ownership.FactionRank);
+        if (count == 1) variant = variant with { ScriptState = Remembered(instance) };
         if (TakeWithInventoryEvent(reference, instance, player, level, globals, variant)) return;
-        RequirePlayerItemAcquisition(records, records.GetEffective(instance.Base), records.RuntimeFormKey(0x14));
+        if (records.GetEffective(instance.Base).Signature == "NOTE") RequirePlayerItemAcquisition(records, records.GetEffective(instance.Base), records.RuntimeFormKey(0x14));
         var changed = false;
         using var lease = new FalloutInventoryChangeLease(() =>
         {
@@ -91,6 +92,20 @@ internal sealed partial class FalloutReferenceWorld
             instance.Taken = true;
             changed = true;
         }, () => { if (changed) instance.Taken = false; });
-        player.AddWithPreparedOwner(records, instance.Base, count, level, false, lease, globals, variant);
+        player.AddWithPreparedOwner(records, instance.Base, count, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
+    }
+
+    // What its script had worked out while it stood in the world goes into the bag with it.
+    private FalloutInventoryScriptState? Remembered(FalloutReferenceInstance instance)
+    {
+        if (instance.Script is not { } own || FalloutScriptLocals.AttachedScript(records, records.GetEffective(instance.Base))?.FormKey != own.Record.FormKey) return null;
+        var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(instance.Base), new(1))!;
+        var locals = state.Resolve(own.Record);
+        foreach (var (name, declaration) in own.Declarations)
+        {
+            var value = instance.Read(declaration.Index);
+            locals.Write(name, declaration.Kind == FalloutScriptLocalKind.Form ? FalloutScriptValue.Form(value) : value);
+        }
+        return state with { Locals = locals.Capture() };
     }
 }

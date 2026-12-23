@@ -64,7 +64,7 @@ internal sealed record FalloutFormList(FalloutFormKey Form, string Winner, strin
 // The state owner publishes immutable entry arrays; validation is reused until
 // that exact array changes, without allocations on ordinary Count/index reads.
 internal sealed class FalloutTypedFormList(FalloutPluginStack records, FalloutFormKey list,
-    string signature, IFalloutFormLists current) : IReadOnlyList<FalloutFormKey>
+    Func<string, bool> admitted, IFalloutFormLists current) : IReadOnlyList<FalloutFormKey>
 {
     private IReadOnlyList<FalloutFormKey?>? _input;
     private FalloutFormKey[] _values = [];
@@ -74,9 +74,9 @@ internal sealed class FalloutTypedFormList(FalloutPluginStack records, FalloutFo
         {
             var entries = current.Entries(list);
             if (ReferenceEquals(entries, _input)) return _values;
-            var values = entries.Select(entry => entry is { } form && records.GetEffective(form).Signature == signature
-                ? form : throw new NotSupportedException($"Form list {list} contains a null or non-{signature} member.")).ToArray();
-            if (values.Length == 0) throw new NotSupportedException($"Form list {list} has no {signature} members.");
+            var values = entries.Select(entry => entry is { } form && admitted(records.GetEffective(form).Signature)
+                ? form : throw new NotSupportedException($"Form list {list} contains a null member or one of the wrong kind.")).ToArray();
+            if (values.Length == 0) throw new NotSupportedException($"Form list {list} has no members.");
             _values = values;
             _input = entries;
             return values;

@@ -2376,7 +2376,7 @@ try
                     reference.FormKey == syntheticDoor.SourceDoor.FormKey
                         ? reference with
                         {
-                            Teleport = reference.Teleport! with { Flags = 1 },
+                            Teleport = reference.Teleport! with { Flags = 2 },
                         }
                         : reference).ToArray(),
             },

@@ -23,7 +23,7 @@ internal sealed class FalloutBarterPricing
     private readonly Func<FalloutFormKey, int?>? _scripted;
     private readonly Func<float, float>? _asked;
 
-    internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount)
+    internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount, bool worn = false)
     {
         if (count <= 0 || count > item.Count) throw new ArgumentOutOfRangeException(nameof(count));
         if (discount is < -100 or > 100) throw new ArgumentOutOfRangeException(nameof(discount));
@@ -47,7 +47,8 @@ internal sealed class FalloutBarterPricing
         var variants = item.Variants ?? [new(item.Count)];
         var remaining = count;
         var total = 0;
-        foreach (var variant in variants)
+        // What is worn goes last, as it does when the goods change hands.
+        foreach (var variant in worn && item.RecordType != "WEAP" ? variants.Skip(1).Append(variants[0]) : variants)
         {
             if (remaining == 0) break;
             var units = Math.Min(remaining, variant.Count);

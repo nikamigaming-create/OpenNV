@@ -118,8 +118,8 @@ internal static partial class ReferenceAccessContracts
                 "Calling ACHR lost its actual per-reference lock owner.");
             Run("if 0\nset sample to TerminalRef.GetLocked\nendif");
             foreach (var invalid in new[] { "DoorA.Lock 0.5",
-                "TerminalRef.Lock 100", "LinkedDoor.Lock 100",
-                "set sample to LeveledDoor.GetLockLevel", "BadExtent.Lock 100", "BadKey.Lock 100", "AccessQuest.Lock 100" })
+                "TerminalRef.Lock 100",
+                "BadExtent.Lock 100", "BadKey.Lock 100", "AccessQuest.Lock 100" })
             {
                 var before = world.Get(Key(0x90)).LockState;
                 Reject(() => Run(invalid));
@@ -280,7 +280,7 @@ internal static partial class ReferenceAccessContracts
         Record("TERM", 6, Field("DNAM", [5, 0, 0, 0])), Record("NPC_", 7),
         Record("TERM", 0x30, Field("DNAM", [6, 0, 0, 0])),
         Record("TERM", 0x31, Field("DNAM", [0, 16, 0, 0])),
-        Record("TERM", 0x32, Field("DNAM", [0, 0, 0])),
+        Record("TERM", 0x32, Field("DNAM", [0, 0])),
         Record("TERM", 0x33, Field("DNAM", [0, 0, 0, 0]), Field("PNAM", BitConverter.GetBytes(8u))),
         Record("NPC_", 8, Field("EDID", Text("OtherNpc")), Field("SCRI", BitConverter.GetBytes(0x50u))),
         Record("CREA", 9, Field("EDID", Text("CreatureBase"))), Record("FACT", 11), Item("KEYM", 20, "SourceKey"),

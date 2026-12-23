@@ -14,7 +14,6 @@ public partial class RuntimeCoordinator
     private void OpenNativeLockpick(FalloutPlacedReference reference)
     {
         if (_nativeLockpickLayer is not null) return;
-        if (_nativeXr is not null) throw new NotSupportedException("The initial force-lock panel has no XR input surface.");
         if (_nativePlayer is not { ModalInput: false } player || _nativeDoorLoading || GetTree().Paused)
             throw new InvalidOperationException("Lockpicking cannot acquire ordinary gameplay input now.");
         if (Enumerable.Range(0, 4).Any(control => !InputMap.HasAction(RuntimeNativeInputControls.Action(control))))
@@ -22,24 +21,22 @@ public partial class RuntimeCoordinator
         var records = _nativePluginStack!;
         var world = _nativeReferences!;
         var driver = _nativeOpeningStageDriver!;
-        if (world.Get(reference.FormKey).Script is not null)
-            throw new NotSupportedException("Picking an attached script needs the source-selected post-unlock activation policy.");
         var events = _nativeReferenceEvents ?? throw new NotSupportedException("The reference event owner is absent.");
-        if (!events.CanAdmitIndependentDefaultInteraction(reference.FormKey))
+        if (!events.WithinReach(reference.FormKey))
             throw new InvalidOperationException("The reference has no current independent interaction binding.");
         var state = world.RequirePickLock(reference.FormKey);
         if (state.FailedPickAttempts >= (driver.IgnoreBrokenLock() ? 2u : 1u))
             throw new InvalidOperationException("This lock is broken.");
         var admission = FalloutLockpickSession.Admission(records, state.Level, driver.PlayerSkillValue("Lockpick"));
         var pin = records.RuntimeFormKey(0x0a);
-        _ = FalloutLockpickSession.RequirePlainPins(records, _nativeInventory, pin);
-        var geometry = NativeLockpickMenu.ReadGeometry(GetViewport().GetVisibleRect().Size);
+        _ = FalloutLockpickSession.RequirePins(records, _nativeInventory, pin);
+        var geometry = NativeLockpickMenu.ReadGeometry(_nativeXr is null ? GetViewport().GetVisibleRect().Size : new(1400, 900));
         var settings = FalloutLockpickSession.ManualSettings(records, admission.Class, driver.PlayerSkillValue("Lockpick"));
         void Sound(string name) => _nativeQuestScripts!.Scripts.Sounds.Play(records.RuntimeFormKey(0x14),
             FalloutDialogueTopic.Find(records, "SOUN", name).FormKey, systemSound: true);
         int BreakPin()
         {
-            _ = FalloutLockpickSession.RequirePlainPins(records, _nativeInventory, pin);
+            _ = FalloutLockpickSession.RequirePins(records, _nativeInventory, pin);
             Sound("UILockpickingPickBreak");
             _nativeInventory.Remove(pin, 1, silent: true);
             return _nativeInventory.Item(pin)?.Count ?? 0;
@@ -82,11 +79,11 @@ public partial class RuntimeCoordinator
             {
                 var menu = new NativeLockpickMenu(session, Close,
                     error => GD.PushError($"OPENNV_LOCKPICK_FORCE_FAIL {error.Message}"), models)
-                { MouseScale = geometry.MouseScale };
+                { MouseScale = geometry.MouseScale, Pointed = _nativeXr is not null };
                 _nativeLockpickLayer = layer;
-                AddChild(layer); layer.AddChild(menu);
-                GetTree().Paused = true; Input.MouseMode = Input.MouseModeEnum.Captured;
-                GD.Print($"OPENNV_LOCKPICK_OPEN reference={reference.FormKey} chance={admission.Chance} manual=mouse-rebound-controls presentation=first-party");
+                layer.AddChild(menu); if (_nativeXr is null) AddChild(layer); else _nativeXr.AddModal(layer);
+                GetTree().Paused = _nativeXr is null; Input.MouseMode = Input.MouseModeEnum.Captured;
+                GD.Print($"OPENNV_LOCKPICK_OPEN reference={reference.FormKey} chance={admission.Chance} manual={(_nativeXr is null ? "mouse-rebound-controls" : "pointer-trigger")} presentation=first-party");
             }
             catch { Close(false); throw; }
         }

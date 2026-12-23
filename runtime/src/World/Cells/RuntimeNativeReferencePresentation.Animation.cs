@@ -123,6 +123,8 @@ internal partial class RuntimeNativeReferencePresentation
 
     internal int GetOpenState(FalloutFormKey key)
     {
+        // Where nobody sees it, a door is simply open or shut.
+        if (!_nodes.ContainsKey(key)) return _world.Get(key).DoorOpen ? 1 : 3;
         var controllers = ObjectControllers(key);
         var node = _nodes[key];
         if (node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) return motion.OpenState();

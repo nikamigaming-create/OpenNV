@@ -66,9 +66,7 @@ internal partial class RuntimeNativeDroppedItems(FalloutPluginStack records, Fal
     internal Action<bool>? BindGrab(Node collider)
     {
         if (Aimed(collider) is not { } picked) return null;
-        world.RequireDroppedItemEventOwner(picked.Item.Base, "OnGrab");
-        world.RequireDroppedItemEventOwner(picked.Item.Base, "OnRelease");
-        return _ => { };
+        return held => world.TellDropped(picked.Item.Identity, held ? FalloutInventoryScriptState.Grabbed : FalloutInventoryScriptState.Released);
     }
 
     public override void _Process(double delta)
