@@ -20,7 +20,7 @@ public partial class RuntimeCoordinator
 
     /// <summary>Every place the owned world map names, in metres.</summary>
     internal (string Name, FalloutFormKey Marker, FalloutFormKey? World, Vector3 Place)[] NamedPlaces() =>
-        [.. FalloutWorldMap.SourceMarkers(_nativePluginStack ?? throw new InvalidOperationException("Nothing is loaded.")).Select(row =>
+        [.. FalloutWorldMap.SourceMarkers(_nativePluginStack ?? throw new InvalidOperationException("Nothing is loaded.")).Where(row => _nativeReferences!.IsEnabled(row.Marker.Reference)).Select(row =>
         {
             var at = _nativeReferences!.Placement(row.Marker.Reference).Position;
             return (row.Marker.Name, row.Marker.Reference, (FalloutFormKey?)row.World, GamebryoCoordinate.ConvertVector(new(at[0], at[1], at[2])) * _configuration.World.GameUnitsToMeters);

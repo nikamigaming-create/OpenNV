@@ -10,8 +10,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// </summary>
 internal static class ClassicWallClosure
 {
-    private const float Touching = .06f, Beside = .16f, Reach = 1.75f, Slender = .5f;
-    private static readonly float[] Heights = [.7f, 1.1f];
+    private const float Touching = .06f, Beside = .16f, Reach = 1.75f, Slender = .5f, Inset = .45f;
+    private static readonly float[] Heights = [.7f, 1.1f, .3f, 1.22f, 2.3f];
 
     /// <summary>One straight stretch of wall from above: its axis, where it begins and ends, and the line it stands on.</summary>
     internal sealed record Leg(Node3D Root, bool AlongX, float From, float To, float Across, float Half, bool Blob, float Top = 0)
@@ -25,21 +25,79 @@ internal static class ClassicWallClosure
         }
     }
 
-    // Which hair's breadth each stretch near another one was given.
-    [ThreadStatic] private static List<(Node Parent, int Tile, int Set)>? _set;
-    private static List<(Node Parent, int Tile, int Set)> Set => _set ??= [];
-
-    internal static IReadOnlyList<Leg> Close(Node3D parent, IReadOnlyList<(Node3D Root, int Tile)> walls, uint layers)
+    /// <summary>An upright face of a wall from above: which way it runs, the line it stands on, and from where to where.</summary>
+    private readonly record struct Side(bool AlongX, float At, float From, float To)
     {
-        Set.Clear(); var shapes = new Dictionary<string, (float X0, float X1, float Z0, float Z1)?>(); var home = new Dictionary<int, List<Leg>>();
+        internal Side Moved(float x, float z) => AlongX ? new(true, At + z, From + x, To + x) : new(false, At + x, From + z, To + z);
+    }
+    private sealed record Shape((float X0, float X1, float Z0, float Z1) Box, Side[] Sides, bool Low = false);
+
+    // No two walls that lie over one another may show a face in the same plane: the later one gives way by a hair.
+    private sealed class Planes
+    {
+        private const float Hair = .0043f, Same = .0029f, Over = .003f;
+        private readonly Dictionary<(int, int), List<Side>> _cells = [];
+
+        internal Vector3 Settle(Shape shape)
+        {
+            var box = shape.Box; int x0 = (int)MathF.Floor(box.X0 - .1f), x1 = (int)MathF.Floor(box.X1 + .1f), z0 = (int)MathF.Floor(box.Z0 - .1f), z1 = (int)MathF.Floor(box.Z1 + .1f);
+            var near = new HashSet<Side>(); for (var x = x0; x <= x1; x++) for (var z = z0; z <= z1; z++) if (_cells.TryGetValue((x, z), out var here)) near.UnionWith(here);
+            // Across its own line a wall may move freely. Along it there is only a hair: further, and daylight shows at the joint.
+            var length = box.X1 - box.X0; var depth = box.Z1 - box.Z0; var best = new Vector2(Free(false, depth > length * 2 ? 19 : 5), Free(true, length > depth * 2 ? 19 : 5));
+            float Free(bool alongX, int turns)
+            {
+                var (best, fewest) = (0f, float.MaxValue);
+                for (var turn = 0; turn < turns && fewest > 0; turn++)
+                {
+                    var away = (turn + 1) / 2 * ((turn & 1) == 1 ? Hair : -Hair); var shared = 0f;
+                    foreach (var side in shape.Sides)
+                    {
+                        if (side.AlongX != alongX) continue;
+                        foreach (var other in near)
+                            if (other.AlongX == alongX && Math.Abs(other.At - side.At - away) < Same && Math.Min(other.To, side.To) - Math.Max(other.From, side.From) is > Over and var common) shared += common;
+                    }
+                    // Where no place is free of them all, the one that shares least.
+                    if (shared < fewest) (best, fewest) = (away, shared);
+                }
+                return best;
+            }
+            foreach (var side in shape.Sides)
+            {
+                var moved = side.Moved(best.X, best.Y);
+                for (var x = x0; x <= x1; x++)
+                    for (var z = z0; z <= z1; z++)
+                    {
+                        if (moved.AlongX ? moved.At < z - .1f || moved.At > z + 1.1f || moved.To < x || moved.From > x + 1 : moved.At < x - .1f || moved.At > x + 1.1f || moved.To < z || moved.From > z + 1) continue;
+                        if (!_cells.TryGetValue((x, z), out var here)) _cells.Add((x, z), here = []);
+                        here.Add(moved);
+                    }
+            }
+            return new(best.X, -Math.Max(Math.Abs(best.X), Math.Abs(best.Y)) * .4f, best.Y);
+        }
+    }
+    [ThreadStatic] private static Planes? _planes; [ThreadStatic] private static Dictionary<string, Shape?>? _shapes;
+
+    internal static IReadOnlyList<Leg> Close(Node3D parent, IReadOnlyList<(Node3D Root, int Tile)> walls, uint layers, IReadOnlyList<(Node3D Root, int Tile)>? sleeves = null)
+    {
+        _planes = new(); var links = new Dictionary<int, List<Leg>>(); var shapes = _shapes = []; var home = new Dictionary<int, List<Leg>>();
         foreach (var (root, tile) in walls)
         {
-            if (Footprint(root, shapes) is not { } box) continue;
+            if (Footprint(root, shapes) is not { } shape) continue; var box = shape.Box;
+            var give = _planes.Settle(shape); if (give != Vector3.Zero) { root.Position += give; box = (box.X0 + give.X, box.X1 + give.X, box.Z0 + give.Z, box.Z1 + give.Z); }
+            if (shape.Low) continue; // Nobody looks past a kerb.
             float width = box.X1 - box.X0, depth = box.Z1 - box.Z0; var alongX = width >= depth;
             var leg = new Leg(root, alongX, alongX ? box.X0 : box.Z0, alongX ? box.X1 : box.Z1, (alongX ? box.Z0 + box.Z1 : box.X0 + box.X1) / 2, (alongX ? depth : width) / 2,
                 Math.Min(width, depth) > Slender, ClassicSceneryPlacement.Bounds(root).End.Y);
             if (!home.TryGetValue(tile, out var here)) home.Add(tile, here = []);
             here.Add(leg);
+        }
+        // A sleeve between two blocks of masonry already closes what is between them.
+        foreach (var (root, tile) in sleeves ?? [])
+        {
+            if (Footprint(root, shapes) is not { } shape) continue; var box = shape.Box; var alongX = box.X1 - box.X0 >= box.Z1 - box.Z0;
+            var give = _planes.Settle(shape); if (give != Vector3.Zero) { root.Position += give; box = (box.X0 + give.X, box.X1 + give.X, box.Z0 + give.Z, box.Z1 + give.Z); }
+            if (!links.TryGetValue(tile, out var here)) links.Add(tile, here = []);
+            here.Add(new(root, alongX, alongX ? box.X0 : box.Z0, alongX ? box.X1 : box.Z1, (alongX ? box.Z0 + box.Z1 : box.X0 + box.X1) / 2, (alongX ? box.Z1 - box.Z0 : box.X1 - box.X0) / 2, false));
         }
         foreach (var tile in home.Keys.Order().ToArray())
             foreach (var next in Fo1HexMath.Neighbors(tile).Where(other => other > tile && home.ContainsKey(other)))
@@ -47,10 +105,11 @@ internal static class ClassicWallClosure
                 foreach (var a in home[tile].ToArray())
                     foreach (var b in home[next].ToArray())
                     {
-                        if (a.Root == b.Root || Joined(home, tile, a, b)) continue;
+                        if (a.Root == b.Root || Joined(home, links, tile, a, b)) continue;
                         foreach (var (leg, from, to, turned) in Join(a, b))
                         {
-                            home[leg == a ? tile : next].Add(Carry(parent, leg, from, to, turned, leg == a ? tile : next, layers));
+                            var at = leg == a ? tile : next;
+                            foreach (var (start, end) in Open(Near(home, links, at), leg, from, to, turned)) home[at].Add(Carry(parent, leg, start, end, turned, at, layers));
                         }
                     }
             }
@@ -58,10 +117,9 @@ internal static class ClassicWallClosure
     }
 
     // Whether one can go from one wall to the other along walls within arm's reach.
-    private static bool Joined(Dictionary<int, List<Leg>> home, int tile, Leg a, Leg b)
+    private static bool Joined(Dictionary<int, List<Leg>> home, Dictionary<int, List<Leg>> links, int tile, Leg a, Leg b)
     {
-        var near = new HashSet<int> { tile }; for (var ring = 0; ring < 3; ring++) near.UnionWith(near.SelectMany(Fo1HexMath.Neighbors).ToArray());
-        var pool = near.SelectMany(at => home.GetValueOrDefault(at) ?? []).Where(leg => leg != a).ToList(); var walk = new Queue<Leg>([a]);
+        var pool = Near(home, links, tile).Where(leg => leg != a).ToList(); var walk = new Queue<Leg>([a]);
         while (walk.TryDequeue(out var at))
             foreach (var next in pool.Where(next => at.Apart(next) < Touching).ToArray())
             {
@@ -69,6 +127,21 @@ internal static class ClassicWallClosure
                 pool.Remove(next); walk.Enqueue(next);
             }
         return false;
+    }
+
+    private static IEnumerable<Leg> Near(Dictionary<int, List<Leg>> home, Dictionary<int, List<Leg>> links, int tile)
+    {
+        var near = new HashSet<int> { tile }; for (var ring = 0; ring < 3; ring++) near.UnionWith(near.SelectMany(Fo1HexMath.Neighbors).ToArray());
+        return near.SelectMany(at => (home.GetValueOrDefault(at) ?? []).Concat(links.GetValueOrDefault(at) ?? []));
+    }
+
+    // What of a stretch no wall on the same line fills already.
+    private static List<(float From, float To)> Open(IEnumerable<Leg> near, Leg leg, float from, float to, float? turned)
+    {
+        var alongX = turned is null ? leg.AlongX : !leg.AlongX; var across = turned ?? leg.Across; var open = new List<(float From, float To)> { (from, to) };
+        foreach (var other in near.Where(other => other != leg && !other.Blob && other.AlongX == alongX && Math.Abs(other.Across - across) < Math.Max(.05f, Math.Min(other.Half, leg.Half) * .6f) && (other.Top == 0 || other.Top > leg.Top - .12f)).ToArray())
+            open = [.. open.SelectMany(row => new[] { (row.From, To: Math.Min(row.To, other.From + .02f)), (From: Math.Max(row.From, other.To - .02f), row.To) }).Where(row => row.Item2 - row.Item1 > .045f)];
+        return open;
     }
 
     /// <summary>The stretches that bring two walls together, each named by the wall that is carried on.</summary>
@@ -101,8 +174,29 @@ internal static class ClassicWallClosure
         return gap > Touching ? [(first, first.To, second.From + first.Half, null), (first, near, beyond, second.From + first.Half)] : [(first, near, beyond, Math.Max(first.From, second.From) + first.Half)];
     }
 
+    /// <summary>The walls the original left out, made of the ones it drew, all the way round to where they began.</summary>
+    internal static IReadOnlyList<Leg> Finish(Node3D parent, IReadOnlyList<Leg> standing, ClassicFinishedHall hall, uint layers)
+    {
+        var front = standing.Where(leg => !leg.Blob && leg.Root.HasMeta("source_art") && leg.Root.GetMeta("source_art").AsString().Contains(hall.Front, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (front.Length == 0) return [];
+        // The longest line of it is the face everybody knows; the plainest stretch of that is what the rest is made of.
+        var line = front.GroupBy(leg => (leg.AlongX, At: MathF.Round(leg.Across))).OrderByDescending(row => row.Sum(leg => leg.To - leg.From)).First().ToArray();
+        var pattern = line.GroupBy(leg => leg.Root.GetMeta("source_art").AsString()).OrderByDescending(row => row.Count()).First().First();
+        var (alongX, across, from, to) = (pattern.AlongX, pattern.Across, line.Min(leg => leg.From), line.Max(leg => leg.To)); var box = hall.Box;
+        var (low, high) = alongX ? (box.Z0, box.Z1) : (box.X0, box.X1); var far = Math.Abs(low - across) > Math.Abs(high - across) ? low + Inset : high - Inset;
+        var (start, end) = alongX ? (box.X0 + Inset, box.X1 - Inset) : (box.Z0 + Inset, box.Z1 - Inset); var (near, away) = (Math.Min(across, far), Math.Max(across, far));
+        var made = new List<Leg>();
+        // The front first: whatever it lacks of its full length.
+        if (from > start + Touching) made.Add(Carry(parent, pattern, start, from, null, 0, layers));
+        if (to < end - Touching) made.Add(Carry(parent, pattern, to, end, null, 0, layers));
+        made.Add(Carry(parent, pattern, near, away, start, 0, layers)); made.Add(Carry(parent, pattern, near, away, end, 0, layers));
+        made.Add(Carry(parent, pattern, start, end, null, 0, layers, far));
+        GD.Print($"OPENNV_CLASSIC_HALL map={hall.Map} front={line.Length} from={start:f1} to={end:f1} deep={away - near:f1}");
+        return made;
+    }
+
     // The same wall once more, squeezed or repeated to fill the stretch.
-    private static Leg Carry(Node3D parent, Leg leg, float from, float to, float? turned, int tile, uint layers)
+    private static Leg Carry(Node3D parent, Leg leg, float from, float to, float? turned, int tile, uint layers, float? opposite = null)
     {
         var holder = new Node3D { Name = $"WallClosure_{tile}_{parent.GetChildCount()}" }; holder.SetMeta("closes_wall", tile);
         void Panel(Transform3D world)
@@ -115,23 +209,23 @@ internal static class ClassicWallClosure
         }
         var length = leg.To - leg.From; var copies = Math.Max(1, (int)MathF.Ceiling((to - from) / length * .8f)); var each = (to - from) / copies; var scale = each / length;
         // Turned a quarter, a stretch runs across the wall it is made of.
-        var alongX = turned is null ? leg.AlongX : !leg.AlongX; var across = turned ?? leg.Across;
+        var alongX = turned is null ? leg.AlongX : !leg.AlongX; var across = turned ?? opposite ?? leg.Across;
         for (var index = 0; index < copies; index++)
         {
             var shift = from + index * each - leg.From * scale;
             var fitted = leg.AlongX ? new Transform3D(Basis.FromScale(new(scale, 1, 1)), new(shift, 0, -leg.Across)) : new(Basis.FromScale(new(1, 1, scale)), new(-leg.Across, 0, shift));
             // From the wall's own frame, with its line on the axis, to where the stretch goes.
             var quarter = turned is null ? Basis.Identity : leg.AlongX ? new Basis(Vector3.Up, -Mathf.Pi / 2) : new Basis(Vector3.Up, Mathf.Pi / 2);
-            Panel(new Transform3D(quarter, alongX ? new(0, 0, across) : new(across, 0, 0)) * fitted);
+            var hair = across + (index & 1) * .0031f; // Copies that overlap at a broken edge are never in one plane either.
+            Panel(new Transform3D(quarter, alongX ? new(0, 0, hair) : new(hair, 0, 0)) * fitted);
         }
         var made = new Leg(holder, alongX, from, to, across, leg.Half, false, leg.Top);
         // Never in one plane with the wall it carries on, nor with the next stretch.
-        var set = 0; while (Set.Any(other => other.Parent == parent && other.Set == set && ClassicHexGrid.Distance(other.Tile, tile) < 6)) set++;
-        Set.Add((parent, tile, set)); var apart = .013f + .0019f * set; holder.Position = new(apart, -apart, apart); parent.AddChild(holder);
+        const float Apart = .013f; holder.Position = new Vector3(Apart, -Apart, Apart); if (Footprint(holder, _shapes!) is { } shape) holder.Position += _planes!.Settle(shape); parent.AddChild(holder);
         return made;
     }
 
-    private static (float X0, float X1, float Z0, float Z1)? Footprint(Node3D root, Dictionary<string, (float X0, float X1, float Z0, float Z1)?> shapes)
+    private static Shape? Footprint(Node3D root, Dictionary<string, Shape?> shapes)
     {
         var parts = new List<(Mesh Mesh, Transform3D Placed)>(); var key = new System.Text.StringBuilder();
         void Visit(Node node, Transform3D placed)
@@ -141,24 +235,35 @@ internal static class ClassicWallClosure
             foreach (var child in node.GetChildren()) Visit(child, placed);
         }
         Visit(root, new Transform3D(root.Basis, new(0, root.Position.Y, 0)));
-        if (!shapes.TryGetValue(key.ToString(), out var box))
+        if (!shapes.TryGetValue(key.ToString(), out var known))
         {
+            (float X0, float X1, float Z0, float Z1)? box = null; var sides = new Dictionary<(bool AlongX, int At), Side>(); Span<Vector3> cuts = stackalloc Vector3[3];
             foreach (var (mesh, placed) in parts)
             {
                 var faces = mesh.GetFaces();
                 for (var index = 0; index < faces.Length; index++) faces[index] = placed * faces[index];
                 for (var index = 0; index + 2 < faces.Length; index += 3)
                     foreach (var height in Heights)
+                    {
+                        var count = 0;
                         for (var side = 0; side < 3; side++)
                         {
                             var from = faces[index + side]; var to = faces[index + (side + 1) % 3];
                             if ((from.Y - height) * (to.Y - height) >= 0) continue;
-                            var cut = from.Lerp(to, (height - from.Y) / (to.Y - from.Y));
-                            box = box is { } now ? (Math.Min(now.X0, cut.X), Math.Max(now.X1, cut.X), Math.Min(now.Z0, cut.Z), Math.Max(now.Z1, cut.Z)) : (cut.X, cut.X, cut.Z, cut.Z);
+                            var cut = cuts[count++] = from.Lerp(to, (height - from.Y) / (to.Y - from.Y));
+                            if (height is .7f or 1.1f) box = box is { } now ? (Math.Min(now.X0, cut.X), Math.Max(now.X1, cut.X), Math.Min(now.Z0, cut.Z), Math.Max(now.Z1, cut.Z)) : (cut.X, cut.X, cut.Z, cut.Z);
                         }
+                        if (count < 2) continue; var way = cuts[1] - cuts[0]; var alongX = Math.Abs(way.X) > Math.Abs(way.Z); if (alongX ? Math.Abs(way.Z) > .003f : Math.Abs(way.X) > .003f) continue;
+                        var at = alongX ? (cuts[0].Z + cuts[1].Z) / 2 : (cuts[0].X + cuts[1].X) / 2; var (low, high) = alongX ? (Math.Min(cuts[0].X, cuts[1].X), Math.Max(cuts[0].X, cuts[1].X)) : (Math.Min(cuts[0].Z, cuts[1].Z), Math.Max(cuts[0].Z, cuts[1].Z));
+                        var line = (alongX, Mathf.RoundToInt(at * 1000)); sides[line] = sides.TryGetValue(line, out var old) ? old with { From = Math.Min(old.From, low), To = Math.Max(old.To, high) } : new(alongX, at, low, high);
+                    }
             }
-            shapes.Add(key.ToString(), box);
+            var low_ = box is null; if (low_ && sides.Count > 0) box = (sides.Values.Min(side => side.AlongX ? side.From : side.At), sides.Values.Max(side => side.AlongX ? side.To : side.At), sides.Values.Min(side => side.AlongX ? side.At : side.From), sides.Values.Max(side => side.AlongX ? side.At : side.To));
+            // Faces a few centimetres wide are the grain of a wall and not its face.
+            known = box is { } found ? new(found, [.. sides.Values.Where(side => side.To - side.From > .07f).OrderByDescending(side => side.To - side.From).Take(40)], low_) : null;
+            shapes.Add(key.ToString(), known);
         }
-        return box is { } shape ? (shape.X0 + root.Position.X, shape.X1 + root.Position.X, shape.Z0 + root.Position.Z, shape.Z1 + root.Position.Z) : null;
+        if (known is null) return null; var (x, z) = (root.Position.X, root.Position.Z); var here = known.Box;
+        return new((here.X0 + x, here.X1 + x, here.Z0 + z, here.Z1 + z), [.. known.Sides.Select(side => side.Moved(x, z))], known.Low);
     }
 }

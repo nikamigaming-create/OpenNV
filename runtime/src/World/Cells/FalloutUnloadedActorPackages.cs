@@ -50,6 +50,20 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         procedure = "deferred-to-resident-native-owner"
     }).ToArray();
 
+    /// <summary>The routine somebody out of sight has at this hour. Only asks: nothing starts, changes or runs.</summary>
+    internal FalloutPluginRecord? Due(FalloutFormKey actor)
+    {
+        var state = world.Get(actor); var events = _actors.GetValueOrDefault(actor);
+        if (!_evaluating.Add(actor)) return null;
+        try
+        {
+            return FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
+                state.Templates ?? world.InitializeActorTemplates(actor, playerLevel(), globals), clock, evaluateRunOn: true,
+                eligible: package => world.PackageEligible(actor, package, clock, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true));
+        }
+        finally { _evaluating.Remove(actor); }
+    }
+
     internal FalloutFormKey? CurrentPackage(FalloutFormKey actor)
     {
         if (world.IsResident(actor)) throw new NotSupportedException($"Resident actor {actor} has no native package owner.");

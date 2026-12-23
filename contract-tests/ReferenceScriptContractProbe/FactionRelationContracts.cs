@@ -41,7 +41,8 @@ internal static class FactionRelationContracts
                     Reference("REFR", 0x90, 9), Reference("ACHR", 0x91, 7), Reference("ACHR", 0x92, 8),
                     Reference("ACHR", 0x94, 0x70), Reference("ACHR", 0x95, 0x71)),
                 Record("CELL", 0x81, Field("DATA", [1])), Group(0x81, Reference("ACHR", 0x93, 8))));
-            File.WriteAllBytes(Path.Combine(directory.FullName, "Patch.esp"), Join(Header("Relations.esm"), Faction(0x10, "FirstFaction", 3),
+            File.WriteAllBytes(Path.Combine(directory.FullName, "Patch.esp"), Join(Header("Relations.esm"), Record("FACT", 0x10, Field("EDID", Text("FirstFaction")),
+                    Field("XNAM", Join(U32(0x11), U32(0), U32(3))), Field("XNAM", Join(U32(0x11), U32(0), U32(1)))),
                 Record("PACK", 0x40, Field("PTDT", Join(U32(0), U32(0x92), new byte[8])),
                     Field("CTDA", SameCellCondition(0x14)))));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Relations.esm", "Patch.esp"]);

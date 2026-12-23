@@ -62,7 +62,7 @@ public partial class RuntimeCoordinator
         var records = _nativePluginStack!;
         var visible = records.NumericSettings.IntegerBits("iMapMarkerVisibleDistance");
         var discovered = records.NumericSettings.IntegerBits("iMapMarkerRevealDistance");
-        foreach (var marker in FalloutWorldMap.SourceMarkers(records).Where(marker => marker.World == world))
+        foreach (var marker in FalloutWorldMap.SourceMarkers(records).Where(marker => marker.World == world && _nativeReferences!.IsEnabled(marker.Marker.Reference)))
         {
             var distance = new Vector2(marker.X - position.X, marker.Y - position.Y).Length();
             if (distance > visible) continue;

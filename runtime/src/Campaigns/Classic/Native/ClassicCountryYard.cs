@@ -17,7 +17,7 @@ internal sealed class ClassicCountryYard
     /// <summary>Whether the ground has fallen away at a spot, or within so many metres of it; metres from the middle of the map.</summary>
     internal bool Open(Vector2 off, float round) => _gorge is not null && _gorge.Inside(new Vector3(off.X, 0, off.Y) + ClassicCountry.Middle) > -round;
 
-    internal static ClassicCountryYard Of(bool[] wild, bool[] standing, IReadOnlySet<int> walkable, ClassicGorge? gorge)
+    internal static ClassicCountryYard Of(bool[] wild, bool[] standing, IReadOnlySet<int> walkable, ClassicGorge? gorge, bool[] roofed)
     {
         const int width = Fo1HexMath.FloorWidth; const float fade = 3.4f; const int far = 3;
         var walked = new bool[wild.Length]; foreach (var tile in walkable) walked[ClassicHexGrid.FloorIndex(tile)] = true;
@@ -32,6 +32,8 @@ internal sealed class ClassicCountryYard
                     var other = y * width + x; var off = MathF.Sqrt(across * across + down * down); if (!wild[other]) made = Math.Min(made, off); else open = Math.Min(open, off); if (standing[other]) thing = Math.Min(thing, off);
                 }
             shares[index * 2] = (byte)(255 * Math.Clamp(1 - made / fade, 0, 1)); shares[index * 2 + 1] = (byte)(255 * Math.Clamp(1.6f - open / 2.2f, 0, 1));
+            // No land runs in under a roof.
+            if (roofed[index]) (shares[index * 2], shares[index * 2 + 1]) = (255, 0);
             var near = Math.Min(made - .5f, thing); squares[index] = near < 1.3f ? Growing.Nothing : near < 2.9f || walked[index] ? Growing.Brush : Growing.Anything;
         }
         using var picture = Image.CreateFromData(width, width, false, Image.Format.Rg8, shares); return new(squares, ImageTexture.CreateFromImage(picture), gorge);

@@ -83,6 +83,8 @@ internal sealed partial class NativeOwnedWorldMap : Control
         var point = FalloutWorldMap.Position(records, world, playerX, playerY); _player = new(point.X, point.Y);
         foreach (var marker in FalloutWorldMap.SourceMarkers(records))
         {
+            // The masters keep markers that are switched off, some of them under the ground. They are no places.
+            if (!references.IsEnabled(marker.Marker.Reference)) continue;
             var state = references.MapMarkerState(marker.Marker);
             if (!state.Visible || marker.World is not { } markerWorld || FalloutWorldMap.Read(records, markerWorld).World != map.World) continue;
             var uv = FalloutWorldMap.Position(records, markerWorld, marker.X, marker.Y);

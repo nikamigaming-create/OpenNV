@@ -12,6 +12,25 @@ public partial class RuntimeCoordinator
     private RuntimeNativeReferencePresentation? _nativeReferencePresentation;
     private long _nativePlacementRevision;
 
+    private double _nativeRoutineWait;
+
+    /// <summary>Before a place is put together: whoever is due there at this hour is there, and whoever is due elsewhere has gone.</summary>
+    private void SettleNativeRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells)
+    {
+        var (came, left) = _nativeReferences!.SettleRoutines(scene, cells);
+        if (came + left > 0) GD.Print($"OPENNV_ROUTINES_SETTLED cell={scene.Cell.EditorId ?? scene.Cell.FormKey.ToString()} came={came} left={left}");
+    }
+
+    private void AdvanceNativeRoutines(double delta)
+    {
+        if ((_nativeRoutineWait -= delta) > 0 || _nativeReferences is not { } world || _nativeActiveCell is not { } scene || _nativeCurrentCellRoot is not { } root ||
+            _nativePlayer is not { } player || _nativeDoorLoading || _nativeGridPending is not null) return;
+        _nativeRoutineWait = .2;
+        var units = _configuration.World.GameUnitsToMeters; var at = player.GlobalPosition / units;
+        if (world.AdvanceRoutines(scene, scene.Cell.Worldspace is null ? null : NativeExteriorCells(root).ToArray(), [at.X, -at.Z, at.Y], (long)Time.GetTicksMsec()) is { } came)
+            GD.Print($"OPENNV_ROUTINE_ARRIVES actor={came}");
+    }
+
     public override void _Process(double delta)
     {
         if (GetTree().Paused) return;
@@ -20,6 +39,7 @@ public partial class RuntimeCoordinator
         AdvanceNativeDeath();
         if (_nativeDeathPresented) return;
         AdvanceNativeExteriorStreaming(delta);
+        AdvanceNativeRoutines(delta);
         if (_nativeReferences is { } world && world.PlacementRevision != _nativePlacementRevision &&
             _nativeCurrentCellRoot is { } root && _nativeActiveCell is { } scene && !_nativeDoorLoading)
         {

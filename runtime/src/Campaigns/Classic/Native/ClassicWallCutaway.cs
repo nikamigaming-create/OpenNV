@@ -22,6 +22,7 @@ internal static class ClassicWallCutaway
         uniform float finish_scale = 1.0;
         uniform float finish_weight = 0.0;
         uniform float finish_relief = 1.0;
+        uniform vec4 finish_tone = vec4(0.0);
         uniform bool reveal_player = false;
         uniform vec3 player_world;
         uniform vec3 camera_world;
@@ -56,6 +57,9 @@ internal static class ClassicWallCutaway
                 vec3 q = world_position * finish_scale;
                 vec3 grain = texture(finish_map, q.zy).rgb * weights.x + texture(finish_map, q.xz).rgb * weights.y + texture(finish_map, q.xy).rgb * weights.z;
                 vec3 usual = max(textureLod(finish_map, vec2(.5), 11.).rgb, vec3(.004)); vec3 stuff = clamp(grain / usual, vec3(.12), vec3(3.2));
+                // The same stuff once more, much larger: no two stretches of it have weathered alike.
+                vec3 r = q * .173 + vec3(.31, .17, .43); float broad_ = dot(textureLod(finish_map, r.zx, 3.5).rgb * weights.x + textureLod(finish_map, r.zx, 3.5).rgb * weights.y + textureLod(finish_map, r.xy, 3.5).rgb * weights.z, vec3(.333)) / dot(usual, vec3(.333));
+                stuff = mix(stuff, vec3(dot(stuff, vec3(.333))), .3) * clamp(mix(1., broad_, .45), .7, 1.3);
                 vec3 look = tint.rgb; vec3 wide = tint.rgb; float rise = 0., run_ = 0.;
                 if (source_uv) {
                     look = drawn.rgb; wide = textureLod(albedo_map, UV, 3.2).rgb; vec2 texel = 1. / vec2(textureSize(albedo_map, 0));
@@ -64,6 +68,10 @@ internal static class ClassicWallCutaway
                 // A palette of few colours paints brick and rust far brighter than either is under a real sun.
                 float loud = max(look.r, max(look.g, look.b)); loud = smoothstep(.72, .97, (loud - min(look.r, min(look.g, look.b))) / max(loud, .004)) * .42;
                 look = mix(look, vec3(dot(look, vec3(.3, .55, .15))), loud); wide = mix(wide, vec3(dot(wide, vec3(.3, .55, .15))), loud);
+                // Painted-on shadow and stain give way to the stuff's own colour; cracks and joints stay.
+                float deep = dot(look, vec3(.3, .55, .15)), broad = max(dot(wide, vec3(.3, .55, .15)), .004);
+                vec3 own = finish_tone.rgb * clamp(mix(1., deep / broad, .8), .3, 1.5) * clamp(.72 + broad * 1.6, .72, 1.12);
+                look = mix(look, own, finish_tone.a); wide = mix(wide, own, finish_tone.a);
                 ALBEDO = mix(look * mix(vec3(1.), stuff, .75), wide * mix(vec3(dot(stuff, vec3(.333))), stuff, .6), finish_weight);
                 vec3 fx = texture(finish_normal, q.zy).xyz * 2. - 1., fy = texture(finish_normal, q.xz).xyz * 2. - 1., fz = texture(finish_normal, q.xy).xyz * 2. - 1.;
                 vec3 slope = vec3(0., fx.y, fx.x) * weights.x + vec3(fy.x, 0., fy.y) * weights.y + vec3(fz.x, fz.y, 0.) * weights.z; slope *= finish_relief;

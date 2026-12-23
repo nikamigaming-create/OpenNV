@@ -318,15 +318,31 @@ internal sealed class ClassicCountryMap
                 for (var v = -30; v <= 30; v += 3) for (var u = -30; u <= 30; u += 3) { sum += Heights[Index((int)place.At.X + u, (int)place.At.Y + v)]; count++; }
                 place.Level = Math.Max(Sea + 3, sum / count);
             }
-            const int reach = 75;
+        }
+        // Between two that stand close by the ground is a slope one can walk.
+        for (var turn = 0; turn < 8; turn++)
+            foreach (var one in Places)
+                foreach (var other in Places)
+                {
+                    if (one == other || one.AtSea || other.AtSea) continue;
+                    var gap = ((Ground(one.At) - Ground(other.At)).Abs() - one.Half - other.Half).Max(Vector2.Zero).Length(); var most = Math.Max(.6f, gap * .16f); var apart = one.Level - other.Level;
+                    if (gap < 150 && Math.Abs(apart) > most) { var give = (Math.Abs(apart) - most) / 2 * Math.Sign(apart); one.Level -= give; other.Level += give; }
+                }
+        Flatten(4, 75, true);
+    }
+
+    // The ground of a place is level to its edge, whatever stands near it; beyond, all that are near have their share in the slope.
+    private void Flatten(float from, float to, bool dry)
+    {
+        const int reach = 75; var shares = new Dictionary<int, (float Sum, float Weight, float Least)>();
+        foreach (var place in Places.Where(place => !place.AtSea))
             for (var y = Math.Max(0, (int)place.At.Y - reach); y < Math.Min(Height, place.At.Y + reach); y++)
                 for (var x = Math.Max(0, (int)place.At.X - reach); x < Math.Min(Width, place.At.X + reach); x++)
                 {
-                    var share = Mathf.SmoothStep(4, 75, Outside(place, new(x, y))); var index = y * Width + x;
-                    if (share >= 1) continue;
-                    Heights[index] = Mathf.Lerp(place.Level, Heights[index], share); if (share < .6f) Water[index] = false;
+                    var share = Mathf.SmoothStep(from, to, Outside(place, new(x, y))); if (share >= 1) continue;
+                    var weight = (1 - share) / Math.Max(share, 1e-5f); var had = shares.GetValueOrDefault(y * Width + x, (0, 0, 1)); shares[y * Width + x] = (had.Item1 + weight * place.Level, had.Item2 + weight, Math.Min(had.Item3, share));
                 }
-        }
+        foreach (var (index, (sum, weight, least)) in shares) { Heights[index] = (sum + Heights[index]) / (weight + 1); if (dry && least < .6f) Water[index] = false; }
     }
 
     // Every place is joined to the rest by the shortest set of roads, and to near neighbours besides.

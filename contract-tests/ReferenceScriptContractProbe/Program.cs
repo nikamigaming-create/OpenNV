@@ -1947,6 +1947,7 @@ ConversationSpeakerAdmissionContracts.Run();
 SharedConditionContracts.Run();
 ActorSourceContracts.Run();
 FactionRelationContracts.Run();
+RoutineContracts.Run();
 ReputationContracts.Run();
 ReputationConditionContracts.Run();
 ReputationConditionContracts.RunPercentage();

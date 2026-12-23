@@ -125,9 +125,9 @@ internal partial class RuntimeNativeGrassOwner : Node
             var view = new FalloutGrassVisibility.View(eye, forward, referenceFov,
                 stereo.HasValue ? 1 : GetViewport().GetVisibleRect().Size.Aspect(),
                 camera.Near / _units, camera.Far / _units, referenceFov / _defaultFov);
-            if (_dirty || _lastEye is not { } previous || _lastForward is not { } previousForward ||
+            if (_dirty || _lastEye is not { } previous ||
                 _lastStereo != stereo || new NumericsVector3(eye.X - previous.X, eye.Y - previous.Y, 0).Length() > 64 ||
-                NumericsVector3.Dot(forward, previousForward) < FalloutGrassVisibility.DirectionThreshold(view))
+_unfinished)
             {
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 Update(view, stereo); _lastStereo = stereo; _lastEye = eye; _lastForward = forward; _dirty = false;
@@ -140,6 +140,7 @@ internal partial class RuntimeNativeGrassOwner : Node
             {
                 if (sampled.Add(key.Grass)) live.Draw.Sample(frame);
                 else live.Draw.Show();
+                live.Draw.Grow((float)delta);
             }
             SetMeta("opennv_grass_source_cells", _cells.Count);
             SetMeta("opennv_grass_batches", _live.Count);
@@ -152,6 +153,9 @@ internal partial class RuntimeNativeGrassOwner : Node
         }
     }
 
+    private static readonly (int X, int Y)[] Around = [.. Enumerable.Range(0, 25).Select(index => (X: index / 5, Y: index % 5)).OrderBy(at => (at.X - 2) * (at.X - 2) + (at.Y - 2) * (at.Y - 2))];
+    private bool _unfinished;
+
     private void Update(FalloutGrassVisibility.View view, NativeXrFrustum? stereo)
     {
         NumericsVector3 Source(Vector3 point) => new(point.X / _units, -point.Z / _units, point.Y / _units);
@@ -159,52 +163,54 @@ internal partial class RuntimeNativeGrassOwner : Node
             FalloutGrassVisibility.CellAdmitted(land, Source(views.Left.Position), _start + _fade) ||
             FalloutGrassVisibility.CellAdmitted(land, Source(views.Right.Position), _start + _fade) :
             FalloutGrassVisibility.CellAdmitted(land, view.Eye, _start + _fade);
-        bool Quadrant(FalloutLandscapeTransport land, byte quadrant)
+        // Grass stands all round the eye and not only where it looks: a turned head must not make any. What is past seeing goes a little later than it came.
+        bool Quadrant(FalloutLandscapeTransport land, byte quadrant, float slack)
         {
-            if (stereo is not { } views) return FalloutGrassVisibility.QuadrantAdmitted(land, quadrant, view, _start + _fade);
-            var (center, half) = FalloutGrassVisibility.QuadrantBounds(land, quadrant);
-            return views.Admits(new Vector3(center.X, center.Z, -center.Y) * _units,
-                new Vector3(half.X, half.Z, half.Y) * _units, (_start + _fade) * _units);
+            var (center, half) = FalloutGrassVisibility.QuadrantBounds(land, quadrant); var reach = _start + _fade + slack;
+            bool Near(NumericsVector3 eye) { var (east, north) = (Math.Max(0, MathF.Abs(eye.X - center.X) - half.X), Math.Max(0, MathF.Abs(eye.Y - center.Y) - half.Y)); return east * east + north * north <= reach * reach; }
+            return stereo is { } views ? Near(Source(views.Left.Position)) || Near(Source(views.Right.Position)) : Near(view.Eye);
         }
+        // A few patches each frame, the nearest ones first.
+        var began = System.Diagnostics.Stopwatch.GetTimestamp(); _unfinished = false;
         var centerX = FalloutGrassVisibility.CameraCell(view.Eye.X);
         var centerY = FalloutGrassVisibility.CameraCell(view.Eye.Y);
         _deferred = 0;
         var admitted = new HashSet<FalloutFormKey>();
-        for (var x = 0; x < 5; x++)
-            for (var y = 0; y < 5; y++)
+        foreach (var (x, y) in Around)
+        {
+            if (!_cells.TryGetValue((centerX + x - 2, centerY + y - 2), out var cell)) continue;
+            var land = cell.Node.Source;
+            if (x is 0 or 4 || y is 0 or 4 || !Cell(land))
+            { RetireWhere(value => value.Cell == land.ActiveCell); continue; }
+            if (!FalloutGrassVisibility.HasSampleMargin(land.ActiveCoordinates, _center, _radius))
             {
-                if (!_cells.TryGetValue((centerX + x - 2, centerY + y - 2), out var cell)) continue;
-                var land = cell.Node.Source;
-                if (x is 0 or 4 || y is 0 or 4 || !Cell(land))
-                { RetireWhere(value => value.Cell == land.ActiveCell); continue; }
-                if (!FalloutGrassVisibility.HasSampleMargin(land.ActiveCoordinates, _center, _radius))
-                {
-                    ++_deferred;
-                    continue;
-                }
-                admitted.Add(land.ActiveCell);
-                for (byte quadrant = 0; quadrant < 4; quadrant++)
-                {
-                    if (!Quadrant(land, quadrant))
-                    { RetireWhere(value => value.Cell == land.ActiveCell && value.Quadrant == quadrant); continue; }
-                    foreach (var area in cell.Areas.Where(area => area.Quadrant == quadrant))
-                        foreach (var slot in area.Slots)
-                        {
-                            var key = (slot.Grass.Form, area.Key);
-                            if (_live.ContainsKey(key)) continue;
-                            var batch = _population.Prepare(land, area, slot, cell.Water);
-                            if (batch.Instances.Length == 0) continue;
-                            if (!_models.TryGetValue(slot.Grass.Model, out var model))
-                                _models.Add(slot.Grass.Model, model = RuntimeNativeGrassModel.Read(_content, slot.Grass.Model));
-                            if ((slot.Grass.Flags & 1) != 0 && !model.HasNormals)
-                                throw new InvalidDataException($"GRAS {slot.Grass.Form} requires missing authored model normals.");
-                            if (!_materials.TryGetValue(slot.Grass.Form, out var material))
-                                _materials.Add(slot.Grass.Form, material = new() { Shader = _program });
-                            _live.Add(key, new(land.ActiveCell, quadrant,
-                                new(_root, _program, model, batch, _units, _maximumWind, material), batch.Instances.Length));
-                        }
-                }
+                ++_deferred;
+                continue;
             }
+            admitted.Add(land.ActiveCell);
+            for (byte quadrant = 0; quadrant < 4; quadrant++)
+            {
+                if (!Quadrant(land, quadrant, 128))
+                { if (!Quadrant(land, quadrant, 1024)) RetireWhere(value => value.Cell == land.ActiveCell && value.Quadrant == quadrant); continue; }
+                foreach (var area in cell.Areas.Where(area => area.Quadrant == quadrant))
+                    foreach (var slot in area.Slots)
+                    {
+                        var key = (slot.Grass.Form, area.Key);
+                        if (_live.ContainsKey(key)) continue;
+                        if (System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds > 1.5) { _unfinished = true; continue; }
+                        var batch = _population.Prepare(land, area, slot, cell.Water);
+                        if (batch.Instances.Length == 0) continue;
+                        if (!_models.TryGetValue(slot.Grass.Model, out var model))
+                            _models.Add(slot.Grass.Model, model = RuntimeNativeGrassModel.Read(_content, slot.Grass.Model));
+                        if ((slot.Grass.Flags & 1) != 0 && !model.HasNormals)
+                            throw new InvalidDataException($"GRAS {slot.Grass.Form} requires missing authored model normals.");
+                        if (!_materials.TryGetValue(slot.Grass.Form, out var material))
+                            _materials.Add(slot.Grass.Form, material = new() { Shader = _program });
+                        _live.Add(key, new(land.ActiveCell, quadrant,
+                            new(_root, _program, model, batch, _units, _maximumWind, material), batch.Instances.Length));
+                    }
+            }
+        }
         // A large pan or a grid change can leave old batches entirely
         // outside the new camera loop, including cached inactive terrain.
         RetireWhere(value => !admitted.Contains(value.Cell));

@@ -1,0 +1,94 @@
+using System.Buffers.Binary;
+using System.Text;
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.World.Cells;
+
+/// <summary>People out of sight keep the hours their routines give them.</summary>
+internal static class RoutineContracts
+{
+    internal static void Run()
+    {
+        var directory = Directory.CreateTempSubdirectory("opennv-routines-");
+        try
+        {
+            // One works in the shop from eight for ten hours, sleeps at home otherwise. Another follows the player, a third has no hours.
+            File.WriteAllBytes(Path.Combine(directory.FullName, "Hours.esm"), Join(Record("TES4", 0, Field("HEDR", new byte[12])),
+                Global(0x38, "GameHour", 12), Global(0x39, "GameDaysPassed", 1), Global(0x3a, "TimeScale", 30),
+                Global(0x35, "GameYear", 2281), Global(0x36, "GameMonth", 9), Global(0x37, "GameDay", 19),
+                Record("STAT", 0x20), Record("FURN", 0x21),
+                Package(0x40, 6, 0, 0x90, 8, 10), Package(0x41, 6, 0, 0x91, 255, 0), Package(0x42, 1, 0, 0x90, 255, 0),
+                Person(0x70, 0x40, 0x41), Person(0x71, 0x42), Person(0x72),
+                Record("CELL", 0x80, Field("DATA", [1])), Group(0x80, Placed("REFR", 0x90, 0x20, 1000), Placed("REFR", 0x95, 0x21, 1100)),
+                Record("CELL", 0x81, Field("DATA", [1])), Group(0x81, Placed("REFR", 0x91, 0x20, 5000),
+                    Placed("ACHR", 0x92, 0x70, 5000), Placed("ACHR", 0x93, 0x71, 5000), Placed("ACHR", 0x94, 0x72, 5000))));
+            using var records = FalloutPluginStack.Load(directory.FullName, ["Hours.esm"]);
+            FalloutFormKey Key(uint id) => new("Hours.esm", id);
+            var index = FalloutRoutineIndex.Read(records, default);
+            Require(index.Comers[new(Key(0x80), 0, 0)].SequenceEqual([Key(0x92), Key(0x93)]) && index.Comers[new(Key(0x81), 0, 0)].SequenceEqual([Key(0x92)]),
+                "The list of who may come lost a routine or made one up.");
+            using var world = new FalloutReferenceWorld(records);
+            var globals = FalloutGlobalState.Read(records);
+            var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
+            clock.InitializeNewGame(); globals.Set(Key(0x38), 12);
+            var ran = 0;
+            world.UnloadedPackages = new(records, world, new(records), clock, globals, (_, _) => ran++, () => 1);
+            var shop = FalloutCellSceneReader.Read(records, Key(0x80)); var home = FalloutCellSceneReader.Read(records, Key(0x81));
+            world.ReadRoutinesAhead(); SpinWait.SpinUntil(() => world.RoutinesRead, 10000);
+            Require(world.SettleRoutines(shop, null) == (1, 0) && world.Placement(Key(0x92)).Cell == Key(0x80), "Nobody was at work at noon.");
+            var spot = world.Placement(Key(0x92)).Position;
+            Require(MathF.Abs(spot[0] - 1000) < 330 && world.SettleRoutines(shop, null) == (0, 0) && world.Placement(Key(0x92)).Position.SequenceEqual(spot),
+                "Whoever is where they belong was moved again.");
+            Require(world.Placement(Key(0x93)).Cell == Key(0x81) && world.Placement(Key(0x94)).Cell == Key(0x81) && ran == 0,
+                "A follower or somebody without hours was sent off, or asking about a routine ran it.");
+            // Seated at work: stays put for the shift, and frees the seat after it.
+            var seat = new FalloutFurnitureSeat(Key(0x95), 0, 1, default!, [0, 0, 0], 0);
+            var shift = new FalloutActorPackageAssignment(Key(0x40), Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(records.GetEffective(Key(0x40)).ReadData())), false);
+            world.Get(Key(0x92)).PackageAssignment = shift;
+            world.Get(Key(0x92)).FurnitureContinuation = new(shift, 1, null, null, null, 3, 0, new float[12], null, null, 1, 0, null, null, Key(0x95), Seat: seat);
+            Require(world.ReserveFurnitureSeat(Key(0x95), 0, Key(0x92)) && world.SettleRoutines(shop, null) == (0, 0) && world.Get(Key(0x92)).FurnitureContinuation is not null,
+                "Somebody was sent from their seat in the middle of a shift.");
+            globals.Set(Key(0x38), 22);
+            Require(world.SettleRoutines(shop, null) == (0, 1) && world.Placement(Key(0x92)).Cell == Key(0x81) && world.SettleRoutines(home, null) == (0, 0),
+                "Nobody went home for the night.");
+            Require(world.Get(Key(0x92)).FurnitureContinuation is null && world.CanReserveFurnitureSeat(Key(0x95), 0, Key(0x94)), "The seat stayed taken.");
+            var saved = System.Text.Json.JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(System.Text.Json.JsonSerializer.Serialize(world.Capture()))!;
+            using (var cold = new FalloutReferenceWorld(records))
+            {
+                cold.Restore(saved);
+                Require(world.PendingProcedureCaptureCount == 0 && cold.Placement(Key(0x92)).Cell == Key(0x81), "Somebody sent home could not be saved, or came back at work.");
+            }
+            globals.Set(Key(0x38), 12); world.Get(Key(0x92)).Restrained = true;
+            Require(world.SettleRoutines(shop, null) == (0, 0) && world.Placement(Key(0x92)).Cell == Key(0x81), "Somebody tied up went to work.");
+            Console.WriteLine("OPENNV_ROUTINE_CONTRACT_PASS work=true home=true settled=true follower=true held=true seatFreed=true sideEffects=0");
+        }
+        finally { directory.Delete(true); }
+    }
+
+    private static byte[] Global(uint id, string name, float value) =>
+        Record("GLOB", id, Field("EDID", Encoding.ASCII.GetBytes(name + '\0')), Field("FNAM", [(byte)'f']), Field("FLTV", BitConverter.GetBytes(value)));
+    private static byte[] Person(uint id, params uint[] packages) => Record("NPC_", id,
+        [Field("ACBS", new byte[24]), Field("AIDT", new byte[20]), .. packages.Select(package => Field("PKID", BitConverter.GetBytes(package)))]);
+    private static byte[] Package(uint id, byte procedure, int location, uint at, byte hour, int hours) => Record("PACK", id,
+        Field("PKDT", [0, 0, 0, 0, procedure, 0, 0, 0, 0, 0, 0, 0]), Field("PLDT", Join(BitConverter.GetBytes(location), BitConverter.GetBytes(at), BitConverter.GetBytes(256))),
+        Field("PSDT", [255, 255, 0, hour, .. BitConverter.GetBytes(hours)]));
+    private static byte[] Placed(string signature, uint id, uint form, float x) =>
+        Record(signature, id, Field("NAME", BitConverter.GetBytes(form)), Field("DATA", [.. BitConverter.GetBytes(x), .. new byte[20]]));
+    private static byte[] Group(uint cell, params byte[][] records)
+    {
+        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        BitConverter.GetBytes((uint)bytes.Length).CopyTo(bytes, 4); BitConverter.GetBytes(cell).CopyTo(bytes, 8); BitConverter.GetBytes(6u).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+    }
+    private static byte[] Record(string signature, uint id, params byte[][] fields)
+    {
+        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BitConverter.GetBytes((uint)data.Length).CopyTo(bytes, 4); BitConverter.GetBytes(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+    }
+    private static byte[] Field(string signature, byte[] data)
+    {
+        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+    }
+    private static byte[] Join(params byte[][] parts) => parts.SelectMany(part => part).ToArray();
+    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+}

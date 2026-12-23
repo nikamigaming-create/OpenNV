@@ -616,6 +616,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result.VisibleWallObjects = visibleWalls.Length;
             var tileNames = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
             var floorIds = tiles.Select(value => (int)(value & 0xfff)).ToArray();
+            // What was only painted black, since nobody could look behind the building, is ground like any other.
+            if (assets is not null && ClassicFinishedHall.Of(map.Name, elevation) is { } behind)
+                for (var square = 0; square < floorIds.Length; square++) if (behind.Holds(square) && behind.Covers(tileNames[floorIds[square]])) floorIds[square] = 1;
             // Squares that say "unused art" take the floor beside them.
             var unmade = floorIds.Where(id => id > 1 && id < tileNames.Count).Distinct().Where(id => art.Placeholder($"art/tiles/{tileNames[id]}")).ToHashSet();
             for (var again = unmade.Count != 0; again;)
@@ -676,7 +679,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var surfaceDetail = new ClassicSurfaceDetail();
             result._roofs = new ClassicRoofPresentation(); result.AddChild(result._roofs);
             var covered = new bool[floorIds.Length];
-            result._roofs.Build(tiles, tileNames, art, policy, assets, covered);
+            var hall = assets is null ? null : ClassicFinishedHall.Of(map.Name, elevation);
+            result._roofs.Build(tiles, tileNames, art, policy, assets, covered, hall);
             if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);
             var corbels = new Dictionary<int, float>();
             var dressedFloors = new List<ShaderMaterial>();
@@ -694,11 +698,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
             if (openCountry && groundPalette is not null)
             {
                 bool Roofed(int square) => square >= 0 && square < tiles.Length && ((tiles[square] >> 16) & 0xfff) != 1;
-                // The floor of a cave out under the sky is only soil.
-                var wild = substrate.Select((id, square) => floorProfiles.GetValueOrDefault(id) is { } kind && (kind.Wild || kind.Enclosed && !new[] { 0, 1, -1, 100, -100 }.Any(step => Roofed(square + step)))).ToArray(); var built = new bool[floorIds.Length];
+                // The floor of a cave out under the sky is only soil, and nothing grows under a roof.
+                var wild = substrate.Select((id, square) => floorProfiles.GetValueOrDefault(id) is { } kind && (kind.Wild && !Roofed(square) || kind.Enclosed && !new[] { 0, 1, -1, 100, -100 }.Any(step => Roofed(square + step)))).ToArray(); var built = new bool[floorIds.Length];
                 foreach (var row in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 0 or 2 or 3 && (row.Flags & 1) == 0)) built[ClassicHexGrid.FloorIndex(row.Tile)] = true;
                 for (var square = 0; square < tiles.Length; square++) if (Roofed(square)) built[square] = true;
-                result._yard = ClassicCountryYard.Of(wild, built, result.Navigation.Walkable, result.Gorge); result._dressed = dressedFloors;
+                result._yard = ClassicCountryYard.Of(wild, built, result.Navigation.Walkable, result.Gorge, [.. Enumerable.Range(0, tiles.Length).Select(Roofed)]); result._dressed = dressedFloors;
             }
             foreach (var group in Enumerable.Range(0, floorIds.Length).Where(index => floorIds[index] != 1)
                          .GroupBy(index => (Id: floorIds[index], Lowered: drops?.ContainsKey(index) == true)))
@@ -1007,7 +1011,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var kinds = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType == 3 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 var upright = result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && node.HasMeta("source_serial") && node.HasMeta("source_tile") && kinds.Contains(node.GetMeta("source_serial").AsInt32()))
                     .Select(node => (node, node.GetMeta("source_tile").AsInt32())).ToArray();
-                standing = ClassicWallClosure.Close(result, upright, ModelLayer);
+                standing = ClassicWallClosure.Close(result, upright, ModelLayer, [.. (result.GetNodeOrNull("SourceMasonryJoints")?.GetChildren() ?? []).OfType<Node3D>().Select(node => (node, node.GetMeta("from_tile").AsInt32()))]);
+                if (hall is not null) standing = [.. standing, .. ClassicWallClosure.Finish(result, standing, hall, ModelLayer)];
             }
             ClassicSourceLighting.BindFixtures(result);
             result._interior?.MountEquipment(result, tile => floorProfiles.GetValueOrDefault(floorIds[Fo1HexMath.FloorIndex(tile)]),
@@ -1018,10 +1023,10 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var loose = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType is 0 or 2 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 ClassicPropClearance.Clear(result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_serial") && loose.Contains(node.GetMeta("source_serial").AsInt32())), standing);
             }
-            // Neighbouring pieces of one wall overlap in the same plane. A hair's breadth apart they no longer fight over it.
+            // Neighbouring pieces of one wall overlap at their tops too. Their faces have been set apart where the walls were closed.
             foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_tile") && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase))))
             {
-                var tile = wall.GetMeta("source_tile").AsInt32(); var turn = (tile % 200 + tile / 200 * 2) % 5; wall.Position += new Vector3((turn - 2) * .0022f, turn * -.002f, (turn - 2) * .0022f);
+                var tile = wall.GetMeta("source_tile").AsInt32(); var turn = (tile % 200 + tile / 200 * 2) % 5; var nudge = standing.Count > 0 ? 0 : (turn - 2) * .0022f; wall.Position += new Vector3(nudge, turn * -.002f, nudge);
                 // Pieces painted all black only fill the back of the wall before them, and keep behind it.
                 if (Path.GetFileName(wall.GetMeta("source_art", "").AsString().Replace('\\', '/')).StartsWith("black", StringComparison.OrdinalIgnoreCase)) wall.Position += new Vector3(.03f, -.03f, -.03f);
             }

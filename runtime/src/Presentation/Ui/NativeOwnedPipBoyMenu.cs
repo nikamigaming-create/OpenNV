@@ -366,7 +366,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             var quests = _quests.Capture();
             var markers = FalloutWorldMap.SourceMarkers(_records);
             AddText($"Level  {vitals.Level}\nExperience  {vitals.ExperiencePoints}\nQuests completed  {quests.Count(quest => quest.Completed)}\n" +
-                $"Locations discovered  {markers.Count(marker => _references.MapMarkerState(marker.Marker).CanTravel)}\n" +
+                $"Locations discovered  {markers.Count(marker => _references.IsEnabled(marker.Marker.Reference) && _references.MapMarkerState(marker.Marker).CanTravel)}\n" +
                 $"Notes collected  {(_references.PlayerNotes.Known ? CollectedNotes.Count.ToString(CultureInfo.InvariantCulture) : "unknown")}\n" +
                 $"Items carried  {_state.Items.Sum(item => item.Count)}", new(100, 155), new(720, 400));
         }

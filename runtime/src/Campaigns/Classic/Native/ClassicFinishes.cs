@@ -5,7 +5,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What a family of drawn walls or roofs is made of. The weight says how much of the original picture gives way to the material.</summary>
 internal sealed record ClassicFinish(string Pattern, string Albedo, string Normal, float RepeatMeters, float Weight, float Relief = 1, float Roughness = .9f, bool Canvas = false, float Coping = 0, float Parapet = 0,
-    float[]? Tone = null, float[]? Rim = null, ClassicVaultShape? Vault = null);
+    float[]? Tone = null, float[]? Rim = null, ClassicVaultShape? Vault = null, float Even = 0, bool Whole = false, string? RimAlbedo = null);
 
 /// <summary>A roof drawn as a barrel: the part of its tiles the building really stands on, and how high it rises from the last column to the first, in metres above its walls.</summary>
 internal sealed record ClassicVaultShape(float[] Columns, float[] Rows, float[][] Profile, float[][]? Vents = null)
@@ -36,5 +36,6 @@ internal sealed class ClassicFinishes(ClassicOwnedWorldAssets assets, ClassicFin
         if (finish is null || material is not ShaderMaterial shader) return;
         shader.SetShaderParameter("finish_map", assets.Texture(finish.Albedo)); shader.SetShaderParameter("finish_normal", assets.Texture(finish.Normal)); shader.SetShaderParameter("finish_scale", 1 / finish.RepeatMeters);
         shader.SetShaderParameter("finish_weight", finish.Weight); shader.SetShaderParameter("finish_relief", finish.Relief); shader.SetShaderParameter("roughness_value", finish.Roughness); shader.SetShaderParameter("finished", true);
+        if (finish.Even > 0 && finish.Tone is { } tone) shader.SetShaderParameter("finish_tone", new Vector4(tone[0], tone[1], tone[2], finish.Even));
     }
 }

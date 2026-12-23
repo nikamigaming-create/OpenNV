@@ -44,6 +44,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     private readonly Dictionary<(string, int, int, int, int, int), ArrayMesh> _meshes = [];
     private readonly Dictionary<(string, int), (Material Face, Material Edge)> _surfaces = [];
     private readonly List<Wall> _walls = [];
+    private ClassicWireFence? _wire;
     private readonly List<(bool Shallow, float Across, float From, float To)> _faces = [];
 
     /// <summary>The upper edges of the finished walls: their line on the ground, and how high they are.</summary>
@@ -289,6 +290,8 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
 
     private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height)
     {
+        if (run.Open && finishes is not null && ClassicWireFence.Is(key[..key.IndexOf(':')]))
+            return (_wire ??= new ClassicWireFence()).Build(run.Picture, run.Foot - run.Lowest, policy.PixelsPerMeter, (x, y) => Point(drawing, run, run.From + x - .5f, run.Foot + lift, run.Foot - run.Lowest - y));
         int width = run.To - run.From, rows = run.Picture.GetLength(1); var foot = run.Foot + lift; var finish = finishes?.Of(key[..key.IndexOf(':')]);
         if (!_surfaces.TryGetValue((key, index), out var surface))
         {
@@ -317,9 +320,11 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         Vector3 At(float x, float y) => Point(drawing, run, run.From + x - .5f, foot, foot - run.Lowest - y);
         var normal = (At(1, 0) - At(0, 0)).Normalized().Cross(Vector3.Up).Normalized();
         var ahead = (At(1, 0) - At(0, 0)).Normalized();
-        var half = normal * ((run.Wire ? .02f : run.Open ? Thin : policy.VaultWallThickness) / 2);
+        // Black fill stands in one line with the walls it backs. It keeps a finger's breadth inside them, so that the wall is what shows.
+        var fill = System.IO.Path.GetFileName(key[..key.IndexOf(':')].Replace('\\', '/')).StartsWith("black", StringComparison.OrdinalIgnoreCase);
+        var half = normal * ((run.Wire ? .02f : run.Open ? Thin : policy.VaultWallThickness - (fill ? .036f : 0)) / 2);
         var face = new Faces(); var edge = new Faces();
-        var loops = Edges(run).Select(loop => loop.ToArray()).ToList(); var top = foot - lift - run.Lowest - height;
+        var loops = Edges(run).Select(loop => loop.ToArray()).ToList(); var top = foot - lift - run.Lowest - height + (fill ? .8f : 0);
         if (!run.Open)
             foreach (var loop in loops)
                 for (var at = 0; at < loop.Length; at++)
@@ -327,6 +332,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                     if (loop[at].Y < run.Rise - run.Lowest + 2.6f) loop[at].Y = top; // One height along the row.
                     if (loop[at].X <= .01f) loop[at].X -= before; else if (loop[at].X >= width - .01f) loop[at].X += after;
                 }
+        loops = [.. loops.Select(ClassicOutline.Slitless).Where(loop => loop.Length > 2)];
         Vector2 Spot(float across, float along) => new(Math.Clamp(across / width, .5f / width, 1 - .5f / width), Math.Clamp(along / rows, .5f / rows, 1 - .5f / rows));
         foreach (var (left, right, above, below) in ClassicOutline.Pieces(loops))
             foreach (var side in new[] { -1, 1 })

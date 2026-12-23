@@ -15,11 +15,19 @@ internal static class ClassicDonorPresentation
         var converted = new HashSet<ShaderMaterial>();
         var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>();
         if (root is MeshInstance3D own) meshes = meshes.Prepend(own);
+        // One material may dress a closed box and an open lid: it is open as soon as one of them is.
+        foreach (var worn in meshes.Where(mesh => mesh.Skin is null).SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(surface => (mesh, surface, Material: mesh.GetActiveMaterial(surface) as ShaderMaterial)))
+            .Where(row => row.Material is not null).GroupBy(row => row.Material!))
+        {
+            var sides = worn.Select(row => Sides(row.mesh.Mesh, row.surface)).ToArray();
+            if (sides.Contains("classic_open_shell")) worn.Key.SetMeta("classic_open_shell", true); else if (sides.All(side => side == "classic_doubled")) worn.Key.SetMeta("classic_doubled", true);
+        }
+        foreach (var mesh in meshes.Where(mesh => mesh.Skin is null)) Unfold(mesh);
         foreach (var mesh in meshes)
         {
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
-                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material) continue; if (!converted.Contains(material) && mesh.Skin is null && Sides(mesh.Mesh, surface) is { } sides) material.SetMeta(sides, true); if (!converted.Add(material)) continue;
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material) continue; if (!converted.Add(material)) continue;
                 if (ClassicSurfaceLighting.Bind(material, plant)) { if (dye is { } colour) material.SetShaderParameter("leaf_dye", colour); continue; }
                 if (!material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
                 var code = Regex.Replace(material.Shader.Code,
@@ -33,6 +41,47 @@ internal static class ClassicDonorPresentation
                 material.SetShaderParameter("source_exterior_environment", false);
             }
         }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, Mesh> Unfolded = [];
+
+    private const float Leaf = .006f;
+
+    // What is drawn from both sides needs each leaf once. Modelled twice, front and back in one place, the two would fight.
+    private static void Unfold(MeshInstance3D worn)
+    {
+        if (worn.Mesh is not ArrayMesh mesh || mesh.GetBlendShapeCount() != 0 || !Enumerable.Range(0, mesh.GetSurfaceCount()).Any(surface => worn.GetActiveMaterial(surface) is { } skin && (skin.HasMeta("classic_open_shell") || skin is BaseMaterial3D { CullMode: BaseMaterial3D.CullModeEnum.Disabled }))) return;
+        worn.Mesh = Unfolded.GetValue(mesh, _ =>
+        {
+            var plain = new ArrayMesh(); var fewer = false;
+            for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            {
+                var arrays = mesh.SurfaceGetArrays(surface); var kind = mesh.SurfaceGetPrimitiveType(surface);
+                if (kind == Mesh.PrimitiveType.Triangles && arrays[(int)Mesh.ArrayType.Index].AsInt32Array() is { Length: > 0 } order)
+                {
+                    var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var seen = new Dictionary<Vector3I, List<(Vector3 Middle, Vector3 Way)>>(); var kept = new List<int>(order.Length);
+                    for (var index = 0; index + 2 < order.Length; index += 3)
+                    {
+                        Vector3 a = points[order[index]], b = points[order[index + 1]], c = points[order[index + 2]], way = (b - a).Cross(c - a); var middle = (a + b + c) / 3;
+                        if (way.Length() is > 1e-8f and var size)
+                        {
+                            // The other side of a leaf may be modelled a hair away from it.
+                            var cell = (Vector3I)(middle / Leaf).Floor(); var twin = false;
+                            for (var near = 0; near < 27 && !twin; near++)
+                                twin = seen.GetValueOrDefault(cell + new Vector3I(near % 3 - 1, near / 3 % 3 - 1, near / 9 - 1))?.Any(other => other.Middle.DistanceTo(middle) < Leaf && other.Way.Dot(way) < -.97f * size * other.Way.Length() && Math.Abs(other.Way.Length() / size - 1) < .1f) == true;
+                            if (twin) continue;
+                            if (!seen.TryGetValue(cell, out var list)) seen.Add(cell, list = []);
+                            list.Add((middle, way));
+                        }
+                        kept.Add(order[index]); kept.Add(order[index + 1]); kept.Add(order[index + 2]);
+                    }
+                    if (kept.Count < order.Length && kept.Count > 0) { arrays[(int)Mesh.ArrayType.Index] = kept.ToArray(); fewer = true; }
+                }
+                plain.AddSurfaceFromArrays(kind, arrays, null, null, mesh.SurfaceGetFormat(surface) & (Mesh.ArrayFormat)~((1L << (int)Mesh.ArrayType.Max) - 1)); plain.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); plain.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+            }
+            if (!fewer) { plain.Dispose(); return mesh; }
+            plain.CustomAabb = mesh.CustomAabb; return plain;
+        });
     }
 
     // A door or a shed made to stand against something has no back, and here people walk round it. A leaf modelled twice, once

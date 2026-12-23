@@ -70,6 +70,7 @@ public partial class RuntimeCoordinator
         try
         {
             regionEntry = _nativeReferences!.BeginRegionCellEntry((grid?.Scene ?? scene).Cell, placement.Position);
+            SettleNativeRoutines(grid?.Scene ?? scene, grid?.Cells);
             scene = _nativeReferences!.ComposeResidency(grid?.Scene ?? scene, _configuration.World.GameUnitsToMeters, grid?.Cells);
             if (grid is not null) grid = grid with { Scene = scene };
             sky.EnterCell(scene.Cell, _nativeGlobals, placement.Position);

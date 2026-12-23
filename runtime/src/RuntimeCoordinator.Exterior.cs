@@ -338,6 +338,7 @@ public partial class RuntimeCoordinator
 
     private void StageNativeExteriorGrid(PreparedExteriorGrid prepared)
     {
+        SettleNativeRoutines(prepared.Grid.Scene, prepared.Grid.Cells);
         var grid = prepared.Grid with { Scene = _nativeReferences!.ComposeResidency(prepared.Grid.Scene, _configuration.World.GameUnitsToMeters, prepared.Grid.Cells) };
         var root = _nativeCurrentCellRoot!;
         _nativeGridPending = grid; _nativeGridUploads = new(); _nativeGridStagedAt = Time.GetTicksMsec();

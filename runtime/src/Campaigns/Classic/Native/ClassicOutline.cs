@@ -5,6 +5,24 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>Turns what is filled in a picture into straight, clean edges, and those into surfaces without a jagged rim.</summary>
 internal static class ClassicOutline
 {
+    /// <summary>Without the cuts and spikes no wider than a pixel: their two flanks would stand in one place and fight.</summary>
+    internal static Vector2[] Slitless(Vector2[] loop)
+    {
+        const float Hair = .8f; var points = loop.ToList();
+        for (var again = true; again && points.Count > 2;)
+        {
+            again = false;
+            for (var at = 0; at < points.Count && points.Count > 2; at++)
+            {
+                Vector2 before = points[(at + points.Count - 1) % points.Count], here = points[at], next = points[(at + 1) % points.Count]; Vector2 to = here - before, on = next - here;
+                var back = to.Dot(on) < 0; var shorter = to.LengthSquared() < on.LengthSquared() ? to : on; var longer = to.LengthSquared() < on.LengthSquared() ? on : to;
+                if (to.Length() > .01f && (!back || Math.Abs(shorter.Cross(longer.Normalized())) > Hair)) continue;
+                points.RemoveAt(at); again = true; at--;
+            }
+        }
+        return [.. points];
+    }
+
     /// <summary>Closes the pinholes and nicks of a hand-drawn shape and drops loose specks.</summary>
     internal static bool[,] Clean(bool[,] filled)
     {

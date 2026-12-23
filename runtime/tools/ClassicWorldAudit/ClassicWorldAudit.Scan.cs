@@ -15,6 +15,8 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 public sealed partial class ClassicWorldAudit
 {
+    // OPENNV_TWINS=<picture> tells where faces of that kind fall together with others.
+    private static readonly string? _twins = System.Environment.GetEnvironmentVariable("OPENNV_TWINS");
     private enum Solid { Ground, Wall, Prop, Door, Other }
     private sealed record Thing(Solid Kind, int Serial, int Tile, string Art)
     {
@@ -129,7 +131,7 @@ public sealed partial class ClassicWorldAudit
             }
             if (hits.Count == 0) return (reach, null, false, null, 0); hits.Sort((one, other) => one.Far.CompareTo(other.Far)); var first = hits[0]; var front = hits.FirstOrDefault(hit => !hit.Back); if (front.Way == Vector3.Zero) return (first.Far, Things[first.Owner], first.Back, null, 0);
             foreach (var hit in hits)
-                if (!hit.Back && hit.Face != front.Face && !(hit.Owner == front.Owner && hit.Way.Dot(front.Way) > 0 && Things[hit.Owner].Kind is not (Solid.Wall or Solid.Ground)) && hit.Inner && front.Inner && Math.Abs(hit.Way.Dot(front.Way)) > .995f && (hit.Far - front.Far) * Math.Abs(way.Dot(front.Way)) < .0016f) return (front.Far, Things[front.Owner], first.Back, Things[hit.Owner], (hit.Far - front.Far) * 1000);
+                if (!hit.Back && hit.Face != front.Face && !(hit.Owner == front.Owner && hit.Way.Dot(front.Way) > 0 && Things[hit.Owner].Kind is not (Solid.Wall or Solid.Ground)) && hit.Inner && front.Inner && Math.Abs(hit.Way.Dot(front.Way)) > .995f && (hit.Far - front.Far) * Math.Abs(way.Dot(front.Way)) < .0016f) { if (hit.Owner == front.Owner && _twins == "same") { var (a, e, g, _) = _faces[front.Face]; var (b, h, k, _) = _faces[hit.Face]; GD.Print($"SAME {Things[hit.Owner].Art}/{Things[hit.Owner].Serial} {a} {a + e} {a + g} | {b} {b + h} {b + k}"); } return (front.Far, Things[front.Owner], first.Back, Things[hit.Owner], (hit.Far - front.Far) * 1000); }
             return (first.Far, Things[first.Owner], first.Back, null, 0);
         }
 
@@ -192,6 +194,8 @@ public sealed partial class ClassicWorldAudit
                 }
                 else if (node.HasMeta("closes_wall"))
                     things.Add(name, thing = new(Solid.Wall, -2, node.GetMeta("closes_wall").AsInt32(), "closure"));
+                else if (node.HasMeta("from_tile"))
+                    things.Add("joint" + node.GetInstanceId(), thing = new(Solid.Wall, -3, node.GetMeta("from_tile").AsInt32(), "joint"));
                 else if (thing is null)
                 {
                     var loose = name.StartsWith("Roof") || name.Contains("Ceiling") || name.Contains("Detail") || node is ClassicRoofPresentation;
@@ -278,14 +282,18 @@ public sealed partial class ClassicWorldAudit
         // What somebody standing there sees: two faces in one plane flicker, and the inside of a thing must not show.
         void Look(int tile, Vector3 eye)
         {
+            var behind = new Dictionary<Thing, (int Count, int Sides)>();
             for (var turn = 0; turn < 40; turn++)
                 foreach (var rise in new[] { -.42f, -.12f, .06f, .5f })
                 {
-                    var way = new Vector3(MathF.Cos((turn + rise) * MathF.Tau / 40), rise, MathF.Sin((turn + rise) * MathF.Tau / 40)).Normalized(); var (far, thing, back, twin, _) = cloud.See(eye, way, 26); if (thing is null) continue;
-                    if (twin is not null) { var pair = (Label(thing), Label(twin)); if (string.CompareOrdinal(pair.Item1, pair.Item2) > 0) pair = (pair.Item2, pair.Item1); shimmer.AddOrUpdate(pair, (1, tile, far), (_, old) => (old.Count + 1, old.Tile, old.Far)); }
+                    var way = new Vector3(MathF.Cos((turn + rise) * MathF.Tau / 40), rise, MathF.Sin((turn + rise) * MathF.Tau / 40)).Normalized(); var (far, thing, back, twin, apart) = cloud.See(eye, way, 26); if (thing is null) continue;
+                    if (twin is not null) { if (_twins is { } wanted && (Label(thing).Contains(wanted) || Label(twin).Contains(wanted))) GD.Print($"TWIN {Label(thing)}/{thing.Serial} {Label(twin)}/{twin.Serial} at {eye + way * far} apart={apart:f2}mm"); var pair = (Label(thing), Label(twin)); if (string.CompareOrdinal(pair.Item1, pair.Item2) > 0) pair = (pair.Item2, pair.Item1); shimmer.AddOrUpdate(pair, (1, tile, far), (_, old) => (old.Count + 1, old.Tile, old.Far)); }
                     // Whoever stands in the middle of a doorway stands inside its leaf.
-                    if (back && thing.Tile != tile && far > .5f) hollow.AddOrUpdate((Label(thing), thing.Serial), (1, tile), (_, old) => (old.Count + 1, old.Tile));
+                    if (back && thing.Tile != tile && far > .5f) { var old = behind.GetValueOrDefault(thing); behind[thing] = (old.Count + 1, old.Sides | 1 << turn / 10); }
                 }
+            // A thing whose inside is seen to all four sides has the eye in it: that is somebody standing in a leaf or a shelf, which prop-in-path already tells, and no hole.
+            foreach (var (thing, (count, sides)) in behind)
+                if (sides != 15 || thing.Kind == Solid.Ground) hollow.AddOrUpdate((Label(thing), thing.Serial), (count, tile), (_, old) => (old.Count + count, old.Tile));
             Interlocked.Add(ref looks, 160);
         }
         Parallel.ForEach(stood, tile =>

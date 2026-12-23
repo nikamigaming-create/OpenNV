@@ -68,6 +68,15 @@ internal static class ClassicQuestRun
         var related = journal.Select(quest => quest.Variable).Distinct().ToDictionary(variable => variable, _map.Related);
         var tries = new ConcurrentDictionary<ClassicQuest, int>();
         var workers = options.FirstOrDefault(row => row.StartsWith("workers=", StringComparison.Ordinal)) is { } asked ? int.Parse(asked[8..]) : Math.Clamp(Environment.ProcessorCount / 3, 1, 9);
+        // way=<variable>:<value>,...: the order somebody with a walkthrough would go in. Every step is played on from the one before it.
+        // <variable>:<value>+<variable>&<flag> also wants that flag set, for what a later step will ask about; +<program>.<local>^<flag> wants it clear in that person's memory, who will still have to talk.
+        var steps = options.FirstOrDefault(row => row.StartsWith("way=", StringComparison.Ordinal))?[4..].Split(',').Select(row => row.Split('+')).ToArray();
+        var besides = steps?.Select(row => row.Skip(1).ToArray()).ToArray();
+        var way = steps?.Select(row => row[0].Split(':')).Select(row => (Variable: int.Parse(row[0]), Value: int.Parse(row[1]))).ToArray();
+        var told = new ConcurrentDictionary<int, bool>();
+        var walked = way?.Select(_ => new ConcurrentBag<Kept>()).ToArray();
+        // Steps an earlier run already stood on are not walked again.
+        if (way is not null) for (var step = 0; step < way.Length; step++) if (Archive.TryGetValue(way[step], out var stood)) walked![step].Add(stood);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var seed = Environment.TickCount;
         Task.WaitAll(Enumerable.Range(0, workers).Select(worker => Task.Factory.StartNew(() =>
@@ -86,6 +95,39 @@ internal static class ClassicQuestRun
                     premade.Id, premade.GcdSha256, premade.BiographySha256, premade.PortraitSha256, premade.Character, null);
                 if (made is not null) choice = new(ClassicCharacterDraft.CurrentSchema, campaign, catalog.ProfileId, null, null, null, null, made, null);
                 Interlocked.Increment(ref _worlds);
+                if (way is not null)
+                {
+                    if (_keep is null) throw new ArgumentException("way= needs state=<file>.");
+                    var step = Array.FindLastIndex(walked!, row => !row.IsEmpty) + 1; if (step == way.Length) return;
+                    if (step > 0 && random.Next(6) == 0) step = random.Next(step + 1);
+                    var begun = step == 0 ? null : walked![step - 1].ToArray() is var held ? held[random.Next(held.Length)] : null;
+                    var (variable, value) = way[step]; var toward = journal.FirstOrDefault(quest => quest.Variable == variable && quest.Done == value) ?? new ClassicQuest($"step {step + 1}", variable, 0, value);
+                    var session = begun is null ? ClassicPlayerSession.Begin(catalog, choice, contract, combatContracts: rules) : ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, begun.File), contract, combatContracts: rules);
+                    var walk = new World(session, random, begun?.Style ?? made?.Name ?? premade.Id, journal, toward, begun?.Events ?? 0, file => ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, file), contract, combatContracts: rules)) { Enough = row => row.Holds(variable, value) && besides![step].All(row.Has), Calm = random.Next(4) != 0 };
+                    if (_told) Console.WriteLine($"  walk step {step + 1} of {way.Length}: {variable}={value}");
+                    if (begun is not null && !walk.Holds(way[step - 1].Variable, begun.Value)) { walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)]; continue; }
+                    // A dead end is told once and not walked into again.
+                    if (walk.Hopeless())
+                    {
+                        if (told.TryAdd(step, true)) { Console.WriteLine($"  no way from here to step {step + 1}: {variable}={value}"); walk.Tell(); }
+                        if (step > 0) walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)]; continue;
+                    }
+                    walk.Play(() => clock.Elapsed.TotalSeconds >= seconds);
+                    // The step holds if it is there exactly, or if the same visit already went on along the way.
+                    var stands = Enumerable.Range(step, way.Length - step).LastOrDefault(row => way[row].Variable == variable && walk.Holds(variable, way[row].Value) && besides![row].All(walk.Has), -1);
+                    if (stands >= 0 && walk.Put(variable, way[stands].Value) is { } reached)
+                    {
+                        // What spoils a later step is no step.
+                        var spoiled = Enumerable.Range(stands + 1, way.Length - stands - 1).Select(row => (int?)row).FirstOrDefault(row => new World(ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, reached.File), contract, combatContracts: rules), random, reached.Style, journal,
+                            new ClassicQuest("", way[row!.Value].Variable, 0, way[row.Value].Value), 0, _ => throw new NotSupportedException()).Hopeless());
+                        Console.WriteLine($"  {(spoiled is null ? "walked" : $"spoiled {spoiled + 1} by")} step {stands + 1} of {way.Length}: {variable}={way[stands].Value} after {reached.Events} events");
+                        if (spoiled is null) { walked![stands].Add(reached); continue; }
+                        if (_told && told.TryAdd(100 + stands, true)) new World(ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, reached.File), contract, combatContracts: rules), random, reached.Style, journal, new ClassicQuest("", way[spoiled.Value].Variable, 0, way[spoiled.Value].Value), 0, _ => throw new NotSupportedException()).Tell();
+                    }
+                    // Whoever leads nowhere eight times over is left behind.
+                    if (begun is not null && ++begun.Used > 8) walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)];
+                    continue;
+                }
                 // Each world pursues the unfinished quest that has had the fewest attempts.
                 var target = journal.Where(quest => (only is null || only.Contains(quest.Variable)) && _map.Plan.Possible(quest.Variable, quest.Done) && Reached.GetValueOrDefault(quest.Variable)?.Keys.Any(value => value >= quest.Done) != true)
                     .OrderBy(quest => tries.GetValueOrDefault(quest)).ThenBy(_ => random.Next()).FirstOrDefault() ?? journal[random.Next(journal.Length)];
@@ -322,7 +364,7 @@ internal static class ClassicQuestRun
                     if (_told) Console.WriteLine($"  {target.Variable} at {Path.GetFileNameWithoutExtension(map)} day {player.Doors.CurrentGameTime / 864000} cost {_best:0.0} for {_doing}");
                     Interlocked.Increment(ref _visits);
                     // Now and then things are settled by force.
-                    Visit(idle > 3 && random.Next(3) == 0);
+                    Visit(!Calm && idle > 3 && random.Next(3) == 0);
                     if (_told) Console.WriteLine($"    leaves {target.Variable} {Path.GetFileNameWithoutExtension(map)} for {Path.GetFileNameWithoutExtension(player.MapPath)} health {player.HitPoints} phase {player.Combat.Phase} after {_last}");
                     Keep();
                 }
@@ -332,6 +374,26 @@ internal static class ClassicQuestRun
                 if (_nearer || now < _best - .01) { _nearer = false; idle = 0; if (now < _best - .01) { _best = now; Mark(_best); } else if (!Again()) return; }
                 else if (++idle % 2 == 0 || now > _best + .01) { if (!Again()) return; }
             }
+        }
+
+        /// <summary>Raises a hand against nobody the quest does not want dead.</summary>
+        internal bool Calm { get; init; }
+        internal bool Has(string want)
+        {
+            if (want.Split('&') is [var variable, var flag]) return (player.Doors.Globals.GetValueOrDefault(int.Parse(variable)) & int.Parse(flag)) != 0;
+            if (want.Split('.', '^') is not [var program, var local, var clear]) throw new ArgumentException("Unknown wish: " + want);
+            var people = player.Level.Objects.TopLevelObjects.Where(row => player.Actors.Program(row.Serial)?.Identity.Contains(program, StringComparison.OrdinalIgnoreCase) == true).ToArray();
+            // Somebody who is not here cannot be asked; nothing speaks against them then.
+            return people.All(row => (player.Actors.Local(row.Serial, int.Parse(local)) & int.Parse(clear)) == 0);
+        }
+        internal bool Holds(int variable, int value) => player.Doors.Globals.GetValueOrDefault(variable) == value;
+        internal Kept? Put(int variable, int value)
+        {
+            if (player.HitPoints <= 0) return null;
+            var file = $"{Guid.NewGuid():N}.json";
+            try { player.Save(Path.Combine(_keep!, file)); }
+            catch (Exception error) when (Expected(error)) { Stop("put", error); return null; }
+            var kept = new Kept(variable, value, file, _events, style); Archive[(variable, value)] = kept; return kept;
         }
 
         internal void Tell()
@@ -354,7 +416,13 @@ internal static class ClassicQuestRun
         }
 
         private double _best;
-        private bool _nearer;
+        private bool _nearer, _doomed;
+        // Says once which deed ended all hope.
+        private void Doom(string after)
+        {
+            if (!_told || _doomed || !Calm || Cost() < 1e6) return;
+            _doomed = true; Console.WriteLine($"    doomed {target.Variable} on {Path.GetFileNameWithoutExtension(player.MapPath)} by {after} ({_last})"); Tell();
+        }
         // Saves as soon as something is gained, before anybody can take it back.
         private void Gain()
         {
@@ -393,7 +461,9 @@ internal static class ClassicQuestRun
             foreach (var row in fresh) Archive.TryAdd(row, new(row.Variable, row.Value, file, _events, style));
         }
 
-        private bool Ended => _over() || player.HitPoints <= 0 || player.Combat.Phase == ClassicCombatPhase.Defeated;
+        /// <summary>What was wanted of this visit. Once it is so nobody hangs about: people grow tired of being asked again.</summary>
+        internal Func<World, bool>? Enough { get; init; }
+        private bool Ended => _over() || Enough is { } enough && player.Doors.Conversation is null && enough(this) || player.HitPoints <= 0 || player.Combat.Phase == ClassicCombatPhase.Defeated;
 
         private bool Travel(string map)
         {
@@ -425,6 +495,7 @@ internal static class ClassicQuestRun
             // Some meetings only go well when nobody meddles, so every other time the player just watches first.
             if (random.Next(2) == 0 && _roots.Any(row => row.Event.Equals("timed_event_p_proc", StringComparison.OrdinalIgnoreCase) && _map.Plan.Places(row.Program).Contains(map)))
                 for (var spell = 0; spell < 60 && !Ended && player.MapPath == map; spell++) Act("watch", () => player.Doors.PassTime(100));
+            Doom("watching");
             foreach (var site in player.Spatial.Current.ToArray())
             {
                 if (Ended || player.MapPath != map) break;
@@ -454,13 +525,14 @@ internal static class ClassicQuestRun
                     if (_told && Mind(serial) is { } sought && _goals.Any(row => row.Program == sought))
                         Console.WriteLine($"    meets {target.Variable} {sought} {serial} on {Path.GetFileNameWithoutExtension(player.MapPath)}: tile {player.ActorMotion.Tile(map, there)}/{there.Elevation} player {player.Tile}/{player.Elevation} flags {there.Flags:x} phase {player.Combat.Phase} dead {player.Combat.Dead(serial)} ended {Ended}");
                     if (Ended || player.MapPath != map) return;
-                    if (player.Actors.Contains(serial)) Meet(serial);
+                    if (player.Actors.Contains(serial)) { Meet(serial); Doom("meeting " + Mind(serial)); }
                     else if (player.Animations.Program(serial) is not null) Handle(serial, action => player.Animations.UseOn(serial, action));
                     else if (player.Doors.Program(serial) is not null) Handle(serial, action => { player.Doors.Send(serial, action); return true; });
                 }
-                Collect();
+                Collect(); Doom("things and doors");
                 Gain();
                 Act("wait", () => player.Doors.PassTime(600));
+                Doom("waiting");
                 foreach (var fault in player.Doors.Failures.Concat(player.Actors.Failures).Concat(player.Animations.Failures).Concat(player.CampaignEvents.Failures).Where(_faults.Add)) Stop("fault", new InvalidDataException(fault));
             }
             // Some programs only notice the player from another floor.
@@ -500,10 +572,10 @@ internal static class ClassicQuestRun
             foreach (var serial in crowd.Count == 0 ? rows : [.. rows, .. player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1).Select(row => row.Serial).Except(rows)])
                 {
                     if (Ended || player.MapPath != map) return;
-                    if (!player.Actors.Contains(serial)) { if (violent || random.Next(3) == 0) Damage(serial); continue; }
+                    if (!player.Actors.Contains(serial)) { if (!Calm && (violent || random.Next(3) == 0)) Damage(serial); continue; }
                     if (player.Combat.Dead(serial) || player.Actors.Program(serial) is not { } mind) continue;
                     // Early rounds only take on whoever the quest wants dead.
-                    if (!Asked(mind.Identity, "destroy_p_proc") && !crowd.Overlaps(_map.Plan.Tolls(mind.Identity)) && (violent ? random.Next(3) == 0 : random.Next(3) != 0 || !_map.SettlesByDeath(target.Variable, mind.Identity))) continue;
+                    if (!Asked(mind.Identity, "destroy_p_proc") && !crowd.Overlaps(_map.Plan.Tolls(mind.Identity)) && (Calm || violent ? Calm || random.Next(3) == 0 : random.Next(3) != 0 || !_map.SettlesByDeath(target.Variable, mind.Identity))) continue;
                     Act("kill", () => { player.Combat.RecordHealth(map, serial, null, 0, 20); player.Actors.Dispatch(serial, 18, sourceObject: Dude); });
                     Collect();
                 }
@@ -533,6 +605,8 @@ internal static class ClassicQuestRun
                 });
         }
 
+        private const int Savings = 5000;
+
         // Buys what programs ask for, with whatever can be spared.
         private void Shop()
         {
@@ -552,6 +626,17 @@ internal static class ClassicQuestRun
                 }
                 if (price <= 0 && player.Trade(wanted, offer) is null) Interlocked.Increment(ref _bought);
             }
+            // Many a door opens for cash. What nobody asks for is sold for as much of it as the trader has.
+            if (player.Pockets(merchant).FirstOrDefault(row => row.Object.Pid == ClassicInventory.CurrencyPid) is not { } till) return;
+            var sum = Math.Min(till.Amount, Savings - Carries(ClassicInventory.CurrencyPid)); if (sum <= 0) return;
+            var sold = new List<(string, int)>(); var worth = 0;
+            foreach (var mine in player.Inventory.Carried.Where(row => row.Object.Pid != ClassicInventory.CurrencyPid && !_wanted.ContainsKey(row.Object.Pid) && !_map.Wanted.Contains(row.Object.Pid)).OrderByDescending(row => player.Worth(row, 1)))
+            {
+                if (worth >= sum) break;
+                var each = player.Worth(mine, 1); if (each <= 0) continue;
+                var count = Math.Min(mine.Amount, (sum - worth + each - 1) / each); sold.Add((mine.Id, count)); worth += count * each;
+            }
+            if (worth > 0) player.Trade([(till.Id, Math.Min(sum, worth))], sold);
         }
 
         // Enough practice at one craft to be good at it, again in place of the fights along the road.
@@ -596,11 +681,11 @@ internal static class ClassicQuestRun
             for (var talk = 0; talk < 3; talk++) Act("talk", () =>
             {
                 player.Actors.Talk(serial, called: true);
-                if (_told && player.Actors.Program(serial) is { } mind && _goals.Any(row => row.Program == mind.Identity)) Console.WriteLine($"    hears {target.Variable} {mind.Identity}: open {player.Doors.Conversation is not null} replies {player.Doors.Conversation?.Replies.Length} faults {string.Join(" | ", player.Actors.Failures.TakeLast(2))}");
+                if (_told && player.Actors.Program(serial) is { } mind && _goals.Any(row => row.Program == mind.Identity)) Console.WriteLine($"    hears {target.Variable} {mind.Identity}: open {player.Doors.Conversation is not null} replies {player.Doors.Conversation?.Replies.Length} locals {string.Join(',', Enumerable.Range(0, 12).Select(index => player.Actors.Local(serial, index)))} holds {string.Join(',', player.Pockets(serial).Select(row => row.Object.Pid))} faults {string.Join(" | ", player.Actors.Failures.TakeLast(2))}");
             });
             Handle(serial, action => player.Actors.Dispatch(serial, action, sourceObject: Dude));
             Act("see", () => player.Actors.Dispatch(serial, 12, sourceObject: Dude));
-            Act("steal", () => Rob(serial));
+            if (!Calm) Act("steal", () => Rob(serial));
         }
 
         // The numbers a program names. An item outside them can only get its general answer.
@@ -611,14 +696,16 @@ internal static class ClassicQuestRun
         private void Handle(int serial, Func<int, bool> send)
         {
             var program = player.Actors.Program(serial) ?? player.Animations.Program(serial) ?? player.Doors.Program(serial);
-            if (program is null) return;
+            // What only has to be walked away from is left alone.
+            if (program is null || Asked(program.Identity, "map_exit_p_proc") && random.Next(5) != 0) return;
+            if (_told && _goals.Any(row => row.Program == program.Identity)) Console.WriteLine($"    handles {target.Variable} {program.Identity}: events {string.Join(',', Enumerable.Range(1, 22).Where(action => ClassicIntEvents.HasHandler(program, player.Choice.Campaign, action)))} caller {player.Actors.Contains(serial)}/{player.Animations.Program(serial) is not null}/{player.Doors.Program(serial) is not null}");
             bool Answers(int action) => ClassicIntEvents.HasHandler(program, player.Choice.Campaign, action);
             foreach (var action in new[] { 6, 4, 21, 3 }) if (Answers(action) && !(action == 4 && player.Actors.Contains(serial))) Act("use", () => send(action));
             var central = _goals.Any(row => row.Program == program.Identity) || random.Next(5) == 0;
             if (Answers(8) && central)
                 foreach (var skill in new[] { 6, 7, 9, 11, 12, 13, 17 }.SelectMany(skill => Enumerable.Repeat(skill, _practice.Contains(skill) ? 6 : 1)))
                     Act("skill", () => { player.Doors.Applied = (serial + 1, 0, skill); try { send(8); } finally { player.Doors.Applied = null; } });
-            if (Answers(7) && central)
+            if (Answers(7) && central && (!Calm || Asked(program.Identity, "use_obj_on_p_proc")))
                 foreach (var item in player.Inventory.ScriptEquipment().Everything(Dude)
                     .Where(item => player.Inventory.ScriptEquipment().Find(item.ObjectHandle) is { } carried && Known(program).Contains(carried.Pid ?? 0)).OrderBy(_ => random.Next()).Take(12).ToArray())
                     Act("item", () =>
@@ -784,6 +871,7 @@ internal static class ClassicQuestRun
                 if (player.TakeTalk() is { } caller && !Ended && player.Combat.Active != true)
                 {
                     if (player.Actors.Contains(caller)) player.Actors.Talk(caller, called: true); else player.Animations.UseOn(caller, 11);
+                    if (_told) Console.WriteLine($"    calls {target.Variable} {(player.Actors.Program(caller) ?? player.Animations.Program(caller))?.Identity}: open {player.Doors.Conversation is not null}");
                     Converse();
                 }
                 _ = player.TakeWorldMap(); _ = player.TakeBarter(); _ = player.TakeTravel(); player.PendingFilms.Clear();

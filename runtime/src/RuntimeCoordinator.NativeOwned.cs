@@ -448,6 +448,7 @@ public partial class RuntimeCoordinator
         _nativeReferences = new(_nativePluginStack, auxiliary: _nativeScriptStorage.Auxiliary,
             ini: _nativeScriptStorage.Ini, ui: _nativeUi, controls: _nativeScriptStorage.Controls);
         _nativeReferences.ReadPortalsAhead();
+        _nativeReferences.ReadRoutinesAhead();
         FalloutRadioReceivers.ReadAhead(_nativePluginStack);
         _nativeInitialCell = content.Campaign == RuntimeLiveContentSource.Fallout3Game ? null :
             FalloutCellSceneReader.Read(_nativePluginStack, new(NativeNewVegasInitialCellPlugin, 0x103df9));
@@ -826,6 +827,7 @@ public partial class RuntimeCoordinator
             }
         }
         using var regionEntry = _nativeReferences!.BeginRegionCellEntry(activeScene.Cell, position);
+        SettleNativeRoutines(activeScene, grid?.Cells);
         activeScene = _nativeReferences!.ComposeResidency(activeScene, _configuration.World.GameUnitsToMeters, grid?.Cells);
         if (grid is not null) grid = grid with { Scene = activeScene };
         _nativeSkyLighting?.EnterCell(activeScene.Cell, _nativeGlobals, position);
@@ -1493,6 +1495,7 @@ public partial class RuntimeCoordinator
         {
             await ShowNativeLoadingScreens(targetScene.Cell.FormKey);
             regionEntry = _nativeReferences!.BeginRegionCellEntry(targetScene.Cell, entry.Position);
+            SettleNativeRoutines(targetScene, grid?.Cells);
             targetScene = _nativeReferences!.ComposeResidency(targetScene, _configuration.World.GameUnitsToMeters, grid?.Cells);
             if (grid is not null) grid = grid with { Scene = targetScene };
             sky.EnterCell(targetScene.Cell, _nativeGlobals, entry.Position);

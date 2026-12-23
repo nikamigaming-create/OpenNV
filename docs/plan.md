@@ -22,7 +22,7 @@ has shown it working. Earlier notes describe longer play sessions; they are
 leads to reproduce, not proof, because their captures are gone and the source
 has moved.
 
-## Checked on 22 December 2026
+## Checked on 22 and 23 December 2026
 
 | Check | Result |
 | --- | --- |
@@ -31,28 +31,28 @@ has moved.
 | Every floor and roof tile given a surface | All floor and roof art families but the plain black void now have a real material over their own colours; about 60,000 floor and 29,000 roof squares had only the raw picture before. Viewed in some 20 maps, not in all |
 | Every model named by the Fallout 3 and New Vegas records | 37,705 of 37,705 build. A few leave out a small part they name badly; the part is reported, not hidden |
 | Exterior land and water of both later games | 88,366 cells read; 5,739 of them have no land of their own and borrow or stay bare as recorded. The look of water is not matched to the original |
-| Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. They have not all been watched running, and a flag nothing acts on is named once in the log |
+| Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. People out of sight now keep their hours too: Megaton has 12 people out at noon where it had 3. They arrive at once instead of walking the way, and those who sat get up and go; anyone last seen talking or fighting stays put. Nights are not checked in a running game yet |
 | Fly over Fallout 3 and New Vegas from the running game | Pass on one route each at 24 to 61 frames per second at 960x540, where 60 is the cap; it was 15 to 37 in New Vegas before this work. Land, buildings and trees stand to the horizon |
-| Things popping in, both later games, at walking, driving and flying speed | New Vegas 2, 6 and 2 sudden changes, Fallout 3 15, 1 and 1. Most are grass near the eye; none is wanted |
+| Things popping in, both later games | None at walking speed. Driving: 6 of 222 picture pairs in New Vegas and 2 of 44 in Fallout 3. Flying: 2 of 22 in Fallout 3, New Vegas not measured on this source. What is left is grass near the eye, a tree's shadow and a tower half faded in |
 | Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
-| Street tour of Shady Sands, Klamath, the Hub and Vault City | Pass, about 60 frames per second. Shimmer stays below 0.6 % of a picture where the camera stands clear of a wall. Other towns are not looked at this closely yet |
-| Arrive at every place the Fallout 3 and New Vegas maps name | First tour: 351 places, 51 failed, from a few shared causes. Second tour on corrected source: 167 places so far, 2 failed, both only because the marker hangs 12 metres above the street |
+| Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
+| Arrive at every place the Fallout 3 and New Vegas maps name | Pass: 188 of 188 and 158 of 158. Five more Fallout 3 markers are switched off by the game itself and are no longer shown |
 | Things put into the world by a script in play | Pass in both later games for every kind of record tried; what was placed is saved |
 | Meetings on the road in Fallout 3 and New Vegas | Pass: an option, on in the hex view and off elsewhere. Chance and kinds are our own |
 | Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |
+| Ray scan of every reachable hex on 338 floors | Findings left: surfaces that shimmer into each other 599 and 1,216 (were 1,267 and 2,927), hollow backs 97 and 241, no ground 1,802 and 3,839, things in a wall 484 and 1,519. Sampled in pictures, most of the last two are floor edges and things that sit right; the rule is stricter than the eye. One later change to how walls make room for each other was rescanned on 14 floors only |
 | Prop outlines against their pictures | 680 measured alone; 83 that were too big or misplaced are corrected. Whole assemblies are not covered by this measure |
 
 Checked on 19 to 21 December, on source that has since moved, and due again:
 
 | Check | Result then |
 | --- | --- |
-| Fallout 2 quests driven to an end by script | 103 of 111, 3 cannot be finished as shipped, 5 left. This does not show that people can be walked to |
+| Fallout 2 quests driven to an end by script | 107 of 111, 3 cannot be finished as shipped, 1 left: guarding Salvatore's deal in the desert, played six of ten steps in. This does not show that people can be walked to |
 | Fallout quests, same method | 21, and 13 that cannot be finished as shipped; the run prints the reason for each |
 | Overland trips by script, both games | 480 each, 831 meetings on the way, no faults |
 | Open towns whose road comes in through a gate or gap to a street, by plan | 11 of 11 and 20 of 20; not yet looked at up close |
 | Floors of both games scanned | 338, 4.26 million hexes; every person on them now has a body |
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
-| Ray scan of every reachable hex on 338 floors | 4.38 million hexes and 92 million rays. Left: surfaces that shimmer into each other 1,267 and 2,927, hollow backs 171 and 485, no ground 1,802 and 3,839, things in a wall 484 and 1,519. Fixes made after it are only rescanned on a few floors |
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
 | Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
 | Hand-made sites in the connected land | 56 (26 and 30) load with every model found. Looked at in pictures from one side each; not yet walked round in play or seen in a headset |
@@ -153,7 +153,7 @@ add a check that fails without the fix, then update this file.
 
 - **Quests:** each stage, branch, failure and ending in the winning records.
 - **Combat:** weapon, creature and perk coverage; criticals, sneak attacks, VATS.
-- **World:** schedules, crime, factions, respawns, time passing off screen.
+- **World:** crime, factions, respawns; walking instead of arriving at once for people off screen.
 - **Models:** missing trees and plants, ragdoll joints, unread shaders, and the
   Fallout and Fallout 2 objects that still draw as flat sprites.
 - **Voice:** owned recordings with lip sync and correct cut-off; the original

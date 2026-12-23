@@ -23,6 +23,7 @@ internal static class RuntimeNativeGrassShader
         uniform vec3 source_fog; // far, far-near, power
         uniform vec2 source_fade; // start, range
         uniform vec2 source_clip; // native near/far, source game units
+        instance uniform float opennv_grass_grown = 0.0;
         varying vec3 grass_light;
         varying float grass_fog;
         varying float grass_alpha;
@@ -60,6 +61,7 @@ internal static class RuntimeNativeGrassShader
             grass_light = shade * source_ambient + shade * COLOR.rgb * source_diffuse_color
                 * clamp(dot(source_diffuse_direction, lighting_normal), 0.0, 1.0) * source_directional_scale;
             grass_alpha = 1.0 - clamp((length(source_clip_position(packed.xyz, VIEW_MATRIX, PROJECTION_MATRIX)) - source_fade.x) / source_fade.y, 0.0, 1.0);
+            grass_alpha *= opennv_grass_grown;
             grass_fog = pow(1.0 - clamp((source_fog.x - length(source_clip_position(point, VIEW_MATRIX, PROJECTION_MATRIX).xyz))
                 / source_fog.y, 0.0, 1.0), source_fog.z);
             VERTEX = (VIEW_MATRIX * vec4(to_scene(point), 1.0)).xyz;

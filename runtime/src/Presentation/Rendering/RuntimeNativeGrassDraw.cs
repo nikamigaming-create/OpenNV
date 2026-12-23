@@ -109,4 +109,12 @@ internal sealed class RuntimeNativeGrassDraw : IDisposable
     }
 
     internal void Show() => _visual.Visible = true;
+
+    // Grass that is made within sight comes up out of nothing in a second instead of being there at once.
+    private float _grown;
+    internal void Grow(float seconds)
+    {
+        if (_grown >= 1) return;
+        _grown = Math.Min(1, _grown + Math.Min(seconds, .05f)); _visual.SetInstanceShaderParameter("opennv_grass_grown", _grown);
+    }
 }

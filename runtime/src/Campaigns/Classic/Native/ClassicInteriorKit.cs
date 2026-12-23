@@ -52,6 +52,24 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         return found;
     }
 
+    // Plinth, wall and coping of a block end in one plane. Each a hair further in than the last, they do not fight there.
+    private static void Stagger(Node3D block)
+    {
+        foreach (var worn in block.FindChildren("*", "MeshInstance3D", true, false).Prepend(block).OfType<MeshInstance3D>())
+        {
+            if (worn.Mesh is not ArrayMesh mesh || mesh.GetSurfaceCount() < 2) continue;
+            var box = mesh.GetAabb(); var shorter = new ArrayMesh();
+            for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            {
+                var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var inward = surface * .0021f;
+                for (var at = 0; at < points.Length; at++)
+                    if (points[at].X < box.Position.X + .0005f) points[at].X += inward; else if (points[at].X > box.End.X - .0005f) points[at].X -= inward;
+                arrays[(int)Mesh.ArrayType.Vertex] = points; shorter.AddSurfaceFromArrays(mesh.SurfaceGetPrimitiveType(surface), arrays); shorter.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); shorter.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+            }
+            worn.Mesh = shorter;
+        }
+    }
+
     private Node3D Copy(string name)
     {
         if (!_parts.TryGetValue(name, out var prototype))
@@ -71,6 +89,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                     assets.Recipe.Joinery is { } wood ? assets.Material(wood) : null);
                 foreach (var material in _surfaces.Values)
                     if (!cuts.Contains(material)) cuts.Add(material);
+                Stagger(prototype);
                 _parts.Add(name, prototype);
             }
             catch { prototype.Free(); throw; }
@@ -460,7 +479,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                     cover.RotationDegrees = new(0, alongX ? 0 : 90, 0);
                     // The sleeve is slightly recessed so its skins never
                     // occupy the exact same plane as the dressed ends.
-                    cover.Scale = new(gap + .098f, .998f, Math.Clamp((high - low) / .62f, .62f, .947f));
+                    cover.Scale = new(gap + .098f, .998f, Math.Clamp((high - low) / .62f, .62f, .925f));
                     foreach (var piece in cover.FindChildren("*", "MeshInstance3D", true, false).Prepend(cover).OfType<MeshInstance3D>())
                         piece.Layers = ClassicWorldPreview.ModelLayer;
                     cover.SetMeta("from_tile", tile);

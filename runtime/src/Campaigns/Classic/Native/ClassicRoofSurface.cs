@@ -28,6 +28,13 @@ internal static partial class ClassicRoofSurface
             foreach (var index in kind)
             {
                 int column = index % 100 - left, row = index / 100 - top;
+                // Black cover was only ever dots of black. The roof it stands for has no holes.
+                if (finishes.Of(kind.Key)?.Whole == true)
+                {
+                    for (var x = 0; x < Fine; x++) for (var y = 0; y < Fine; y++) filled[(column + 1) * Fine + x, (row + 1) * Fine + y] = true;
+                    for (var x = 0; x < Paint; x++) for (var y = 0; y < Paint; y++) paint[column * Paint + x, row * Paint + y] = new Color(.2f, .2f, .2f);
+                    continue;
+                }
                 for (var x = 0; x < Fine; x++) for (var y = 0; y < Fine; y++) filled[(column + 1) * Fine + x, (row + 1) * Fine + y] = shape.GetPixel(Math.Clamp(x, 1, Fine - 2), Math.Clamp(y, 1, Fine - 2)).A > .5f;
                 for (var x = 0; x < Paint; x++) for (var y = 0; y < Paint; y++) if (colors.GetPixel(Math.Clamp(x, 1, Paint - 2), Math.Clamp(y, 1, Paint - 2)) is { A: > .5f } color) paint[column * Paint + x, row * Paint + y] = color with { A = 1 };
             }
@@ -49,8 +56,8 @@ internal static partial class ClassicRoofSurface
         static Color Mud(Color was) => new(was.R * .60f, was.G * .505f, was.B * .405f, was.A);
         var vault = finish?.Vault is { } shape_ && wide >= shape_.Columns[1] && deep >= shape_.Rows[1] ? shape_ : null; var mud = finish is { Parapet: > 0, Tone: null };
         for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, mud ? Mud(paint[x, y]) : finish?.Tone is { } flat ? new Color(flat[0], flat[1], flat[2], paint[x, y].A) : vault is null ? Calm(paint[x, y]) : paint[x, y]);
-        // The same few pictures side by side make a chequered roof: their blotches stay, half as strong.
-        Color Calm(Color one) => finish is null || one.A == 0 ? one : new Color(tone.X, tone.Y, tone.Z, one.A).Lerp(one, .5f) with { A = one.A };
+        // The same few pictures side by side make a chequered roof: their blotches stay, as a hint.
+        Color Calm(Color one) => finish is null || one.A == 0 ? one : new Color(tone.X, tone.Y, tone.Z, one.A).Lerp(one, .2f) with { A = one.A };
         // The picture gives the colours and the patches; its grain is only a pattern of dots.
         sheet.GenerateMipmaps(); if (vault is null) sheet.Resize(Math.Max(1, wide * Paint / 6), Math.Max(1, deep * Paint / 6), Image.Interpolation.Trilinear); sheet.GenerateMipmaps();
         var canvas = finish?.Canvas == true;
@@ -122,7 +129,7 @@ internal static partial class ClassicRoofSurface
         bool Inside(Vector2 at) { var crossed = false; foreach (var (from, to) in rims) if (from.Y > at.Y != to.Y > at.Y && at.X < (to.X - from.X) * (at.Y - from.Y) / (to.Y - from.Y) + from.X) crossed = !crossed; return crossed; }
         var roofing = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(sheet), Roughness = .9f }, radius, true); finishes.Apply(roofing, finish);
         Material lined = canvas ? roofing : ClassicWallCutaway.From(lining, radius);
-        var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish);
+        var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish?.RimAlbedo is { } plaster ? finish with { Albedo = plaster, Normal = plaster.Replace(".dds", "_n.dds", StringComparison.Ordinal), Weight = .55f } : finish);
         var timber = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }, radius);
         var mesh = new ArrayMesh(); beams.Close(mesh, timber); above.Close(mesh, roofing); below.Close(mesh, lined); edge.Close(mesh, canvas ? roofing : board); return (mesh, origin + Vector3.Up * level, carried.Count);
     }
