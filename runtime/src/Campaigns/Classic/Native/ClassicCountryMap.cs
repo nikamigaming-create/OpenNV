@@ -10,6 +10,8 @@ internal sealed record ClassicCountryPlace(int Area, string Name, Vector2 At, Cl
     internal bool AtSea;
     /// <summary>What lies there is under the ground; only a way in shows.</summary>
     internal bool Under { get; init; }
+    /// <summary>The streets a road may lead to, for a town that stands in the open.</summary>
+    internal ClassicCountryStreets? Streets { get; init; }
     /// <summary>Where the way in opens to, on the ground of the scene.</summary>
     internal Vector2 Opens = Vector2.Down;
     internal Vector2 Half => Under ? new(9, 9) : new(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong);
@@ -343,14 +345,14 @@ internal sealed class ClassicCountryMap
                 if (direct < 330 && !Enumerable.Range(0, Places.Length).Any(by => by != one && by != other && Places[one].At.DistanceTo(Places[by].At) + Places[by].At.DistanceTo(Places[other].At) < direct * 1.25f)) ways.Add((one, other));
             }
         var laid = new Vector2[ways.Count][]; var list = ways.ToArray();
-        Parallel.For(0, list.Length, index => laid[index] = Way(Places[list[index].Item1].At, Places[list[index].Item2].At));
+        Parallel.For(0, list.Length, index => laid[index] = Joined(Way(Places[list[index].Item1].At, Places[list[index].Item2].At), Places[list[index].Item1], Places[list[index].Item2]));
         var heights = (float[])Heights.Clone();
         foreach (var way in laid.Where(way => way.Length > 1))
         {
-            Roads.Add(way);
+            Roads.Add(way); int first = Places.Any(place => place.Streets is not null && place.At == way[0]) ? 1 : 0, last = way.Length - 1 - (Places.Any(place => place.Streets is not null && place.At == way[^1]) ? 1 : 0);
             var profile = way.Select(at => heights[Index((int)at.X, (int)at.Y)]).ToArray();
             var gentle = profile.Select((_, at) => Enumerable.Range(at - 14, 29).Average(near => profile[Math.Clamp(near, 0, profile.Length - 1)])).ToArray();
-            for (var at = 0; at + 1 < way.Length; at++)
+            for (var at = first; at < last; at++)
             {
                 Vector2 from = way[at], to = way[at + 1]; var low = from.Min(to) - Vector2.One * 16; var high = from.Max(to) + Vector2.One * 16; var along = to - from; var length = along.LengthSquared(); if (length == 0) continue;
                 for (var y = Math.Max(0, (int)low.Y); y <= Math.Min(Height - 1, high.Y); y++)
@@ -363,6 +365,22 @@ internal sealed class ClassicCountryMap
                     }
             }
         }
+    }
+
+    // A road does not run at the middle of a town but in where there is room, and on to a street. Its first and last leg, from
+    // there to the middle, are streets already and not laid.
+    private static Vector2[] Joined(Vector2[] way, ClassicCountryPlace from, ClassicCountryPlace to)
+    {
+        const float before = 26; int first = Array.FindIndex(way, spot => Outside(from, spot) > before), last = Array.FindLastIndex(way, spot => Outside(to, spot) > before); if (first < 0 || last < 0) return way;
+        if (first > last)
+        {
+            // Two that lie side by side are joined where their ways in come nearest to each other.
+            Vector2[] near = from.Streets?.From(to.At).Reverse().ToArray() ?? [from.At], far = to.Streets?.From(from.At) ?? [to.At];
+            var (one, other) = (from a in Enumerable.Range(0, near.Length) from b in Enumerable.Range(0, far.Length) select (a, b)).MinBy(pair => near[pair.a].DistanceTo(far[pair.b]) * 1.5f + (pair.a + far.Length - pair.b) * .4f);
+            return [from.At, .. near[..(one + 1)], .. far[other..], to.At];
+        }
+        Vector2[] head = from.Streets is { } out_ ? [from.At, .. out_.From(way[first]).Reverse()] : way[..first], tail = to.Streets is { } in_ ? [.. in_.From(way[last]), to.At] : way[(last + 1)..];
+        return [.. head, .. way[first..(last + 1)], .. tail];
     }
 
     private Vector2[] Way(Vector2 start, Vector2 goal)

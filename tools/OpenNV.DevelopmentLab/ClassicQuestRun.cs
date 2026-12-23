@@ -145,7 +145,7 @@ internal static class ClassicQuestRun
             if (best is null && !_map.Plan.Possible(quest.Variable, quest.Done))
             {
                 impossible++;
-                Console.WriteLine($"  no-script  {quest.Name} [{quest.Variable}>={quest.Done}] no order of the shipped scripts can set this");
+                Console.WriteLine($"  no-script  {quest.Name} [{quest.Variable}>={quest.Done}] no order of the shipped scripts can set this: {string.Join("; ", _map.Plan.Barred(quest.Variable, quest.Done))}");
                 continue;
             }
             Console.WriteLine(best is not null ? $"  finished   {quest.Name} [{quest.Variable}>={quest.Done}] {best.Where} after {best.Events} events as {best.Style}"
@@ -539,6 +539,7 @@ internal static class ClassicQuestRun
             foreach (var item in player.Pockets(merchant).Where(row => (_wanted.ContainsKey(row.Object.Pid) || _map.Wanted.Contains(row.Object.Pid)) && Short(row.Object.Pid) > 0).OrderBy(row => _wanted.ContainsKey(row.Object.Pid) ? 0 : 1).ThenBy(_ => random.Next()).Take(4).ToArray())
             {
                 (string, int)[] wanted = [(item.Id, item.Definition.Ammo?.PackSize is { } pack ? Math.Min(pack, item.Amount) : Math.Min(item.Amount, Short(item.Object.Pid)))];
+                if (wanted[0].Item2 <= 0) continue; // The last one bought was enough.
                 var price = player.Price(merchant, [(item, wanted[0].Item2)]);
                 var offer = new List<(string, int)>();
                 foreach (var mine in player.Inventory.Carried.OrderBy(row => row.Object.Pid == ClassicInventory.CurrencyPid ? 0 : _map.Wanted.Contains(row.Object.Pid) ? 2 : 1))
@@ -802,7 +803,7 @@ internal static class ClassicQuestRun
         private void Stop(string kind, Exception error)
         {
             if (error.Message.StartsWith("There is nobody left", StringComparison.Ordinal)) return;
-            if (error.Message.StartsWith("Specified method") || error.Message.StartsWith("Arithmetic")) error = new NotSupportedException(string.Join(' ', error.StackTrace!.Split('\n').Take(3).Select(line => line.Trim())));
+            if (error.Message.StartsWith("Specified method") || error.Message.StartsWith("Arithmetic") || error.Message.StartsWith("Sequence contains")) error = new NotSupportedException(string.Join(' ', error.StackTrace!.Split('\n').Take(7).Select(line => line.Trim())));
             Stops.AddOrUpdate($"[{kind}] {Path.GetFileNameWithoutExtension(player.MapPath)}: {error.Message}"[..Math.Min(430, $"[{kind}] {Path.GetFileNameWithoutExtension(player.MapPath)}: {error.Message}".Length)], 1, (_, count) => count + 1);
         }
     }

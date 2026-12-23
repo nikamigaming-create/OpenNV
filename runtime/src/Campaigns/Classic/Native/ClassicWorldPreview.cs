@@ -325,6 +325,20 @@ internal sealed partial class ClassicWorldPreview : Node3D
         var place = model.GetMeta("hangs").AsVector3(); var wide = place.Z > 0;
         ClassicDrawnProp.Hang(model, new(wide, wide ? place.Y : place.X, wide ? place.X : place.Y, true, (wide ? ClassicSceneryPlacement.Bounds(model).Size.X : ClassicSceneryPlacement.Bounds(model).Size.Z) / 2), _paintable, anchor);
     }
+    // A frame is a little lower than the opening that was drawn for it. A board in the thickness of the wall closes the slit.
+    private void CloseOverDoors(List<Node3D> doors, List<(Vector2 From, Vector2 To, float Height)> walls)
+    {
+        var material = new StandardMaterial3D { AlbedoColor = new Color(.16f, .12f, .09f), Roughness = .95f };
+        foreach (var door in doors)
+        {
+            var box = ClassicSceneryPlacement.Bounds(door); if (box.Size.Y is < 1.2f or > 3.2f) continue; var heart = box.GetCenter(); var wide = box.Size.X >= box.Size.Z; var spot = new Vector2(heart.X, heart.Z);
+            var over = walls.Where(wall => wall.Height > box.End.Y + .08f && Math.Abs(wall.From.X - wall.To.X) >= Math.Abs(wall.From.Y - wall.To.Y) == wide && Geometry2D.GetClosestPointToSegment(spot, wall.From, wall.To).DistanceTo(spot) < .45f).ToArray();
+            if (over.Length == 0) continue; var wall = over.MinBy(row => Geometry2D.GetClosestPointToSegment(spot, row.From, row.To).DistanceTo(spot)); var foot = Geometry2D.GetClosestPointToSegment(spot, wall.From, wall.To);
+            var long_ = (wide ? box.Size.X : box.Size.Z) - .02f; var top = Math.Min(wall.Height - .02f, box.End.Y + .24f); var low = box.End.Y - .06f;
+            AddChild(new MeshInstance3D { Name = "OverDoor", Mesh = new BoxMesh { Size = wide ? new(long_, top - low, .07f) : new(.07f, top - low, long_) }, MaterialOverride = material, Layers = ModelLayer, Position = wide ? new(heart.X, (top + low) / 2, foot.Y) : new(foot.X, (top + low) / 2, heart.Z) });
+        }
+    }
+
     private readonly List<ClassicWallPaint> _paints = [];
     private readonly SortedDictionary<string, int> _wallPaint = new(StringComparer.OrdinalIgnoreCase);
     private ClassicDrawnWall? _paintable;
@@ -540,7 +554,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         var level = source is ClassicMapCatalog catalog ? catalog.Load(mapPath) : null;
         var resource = level is null ? source.Read(mapPath, out _) : null;
         var map = level?.Map ?? Fallout1NativeMapReader.Read(resource!);
-        var mounted = new List<(Node3D Part, Fallout1NativeFrmFrame Frame, bool Held)>();
+        var doors = new List<Node3D>(); var mounted = new List<(Node3D Part, Fallout1NativeFrmFrame Frame, bool Held)>();
         var graph = level?.Objects ?? Fallout1NativeObjectGraphReader.Read(resource!, map, source);
         var elevation = selectedElevation ?? map.EnteringElevation;
         if (!map.Elevations.TryGetValue(elevation, out var tiles))
@@ -827,6 +841,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     if (result._interior?.Binding(placed.Prototype.ObjectType, path.Item1) is { } fitted)
                     {
                         var part = result._interior.Build(fitted, decoded.Frame, path.Item2, anchor, placed.Tile, decoded.Texture);
+                        if (ClassicDoorWorld.IsDoor(placed)) doors.Add(part);
                         part.Name = $"SourceFitting_{placed.Serial}"; if (placed.Prototype.ObjectType == 3) part.SetMeta("wall_piece", true);
                         if (placed.Prototype.ObjectType is 2 or 3 && placed.ScriptId == uint.MaxValue && !ClassicDoorWorld.IsDoor(placed))
                             part.SetMeta("static_ground_contact", true);
@@ -983,6 +998,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result._roofs!.Settle(drawn.Tops);
             foreach (var paint in result._paints) paint.Settle(drawn);
             foreach (var (thing, anchor, frame) in result._hangings) thing.Hang(drawn, anchor, frame);
+            result.CloseOverDoors(doors, drawn.Tops);
             foreach (var (model, anchor) in result._boards) result.HangModel(model, anchor);
             result._paints.Clear(); result._hangings.Clear(); result._boards.Clear();
             IReadOnlyList<ClassicWallClosure.Leg> standing = [];

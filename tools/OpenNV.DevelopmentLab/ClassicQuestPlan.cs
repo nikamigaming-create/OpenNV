@@ -629,6 +629,17 @@ internal sealed class ClassicQuestPlan
         lock (_places) _reach ??= Reach();
         return _reach.TryGetValue(('g', "", variable), out var values) && (values.Contains(null) || values.Any(value => value >= wanted));
     }
+    /// <summary>What keeps every shipped line that would set a variable to this value from ever running.</summary>
+    internal IEnumerable<string> Barred(int variable, int wanted)
+    {
+        Possible(variable, wanted);
+        var sites = (_sites.GetValueOrDefault(('g', "", variable)) ?? []).Where(site => site.Value is null || site.Value >= wanted).ToArray();
+        if (sites.Length == 0) yield return "no shipped line sets it";
+        foreach (var site in sites)
+            yield return $"{Path.GetFileNameWithoutExtension(site.Program)}@{site.Offset:x} " + (!_present.Contains(site.Program) ? "belongs to nothing on any map"
+                : Missing(site, need => _can!(need) ? true : null) is var lacks && lacks.Contains(ClassicNeed.Impossible) ? "is never called" : "needs " + string.Join(", ", lacks));
+    }
+    private Func<ClassicNeed, bool>? _can;
     // What a program's opening leaves in its own variables, or null when that takes more than listing numbers.
     private static List<int?>? Opening(ClassicIntProgram program)
     {
@@ -674,6 +685,7 @@ internal sealed class ClassicQuestPlan
             }
             waiting = later;
         }
+        _can = Can;
         return reach;
     }
 

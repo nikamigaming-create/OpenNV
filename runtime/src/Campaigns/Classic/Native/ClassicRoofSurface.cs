@@ -24,6 +24,7 @@ internal static class ClassicRoofSurface
         foreach (var kind in squares.GroupBy(path))
         {
             using var shape = art.FloorImage(kind.Key, Fine, false, false); using var colors = art.FloorImage(kind.Key, Paint, false, false);
+            if (finishes.Of(kind.Key)?.Canvas != true) Plain(colors);
             foreach (var index in kind)
             {
                 int column = index % 100 - left, row = index / 100 - top;
@@ -31,10 +32,18 @@ internal static class ClassicRoofSurface
                 for (var x = 0; x < Paint; x++) for (var y = 0; y < Paint; y++) if (colors.GetPixel(Math.Clamp(x, 1, Paint - 2), Math.Clamp(y, 1, Paint - 2)) is { A: > .5f } color) paint[column * Paint + x, row * Paint + y] = color with { A = 1 };
             }
         }
-        var loops = ClassicOutline.Trace(ClassicOutline.Clean(filled), 1.35f, Fine * Fine * .05f); if (loops.Count == 0) return null;
+        filled = ClassicOutline.Clean(filled); var stretched = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First()))?.Canvas == true;
+        if (!stretched) { var solid = ClassicOutline.Open(filled, 5); int all_ = 0, left_ = 0; foreach (var cell in filled) if (cell) all_++; foreach (var cell in solid) if (cell) left_++; if (left_ > all_ * .55f) filled = solid; }
+        var loops = ClassicOutline.Trace(filled, 1.35f, Fine * Fine * .05f); if (loops.Count == 0) return null;
         ClassicOutline.Slant(loops, Fine * .55f); ClassicOutline.Square(loops, 3.2f); var tone = Vector3.Zero; var count = 0;
         foreach (var color in paint) if (color.A != 0) { tone += new Vector3(color.R, color.G, color.B); count++; }
-        tone /= Math.Max(1, count); ClassicOutline.Spread(paint); using var sheet = Image.CreateEmpty(wide * Paint, deep * Paint, false, Image.Format.Rgba8);
+        tone /= Math.Max(1, count);
+        // Soot and shadow are drawn black along the rims; the roof goes on there all the same.
+        if (!stretched)
+            for (var x = 0; x < paint.GetLength(0); x++)
+                for (var y = 0; y < paint.GetLength(1); y++)
+                    if (paint[x, y] is { A: not 0 } was && (was.R + was.G + was.B) / Math.Max(.01f, tone.X + tone.Y + tone.Z) is < .5f and var share) paint[x, y] = was.Lerp(new Color(tone.X * .62f, tone.Y * .62f, tone.Z * .62f), 1 - share * 1.6f) with { A = 1 };
+        ClassicOutline.Spread(paint); using var sheet = Image.CreateEmpty(wide * Paint, deep * Paint, false, Image.Format.Rgba8);
         var finish = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First()));
         // Drawn nearly white against the glare; earth plaster is the colour of the earth.
         static Color Mud(Color was) => new(was.R * .60f, was.G * .505f, was.B * .405f, was.A);
@@ -109,6 +118,21 @@ internal static class ClassicRoofSurface
         var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = finish?.Parapet is > 0 ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish);
         var timber = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }, radius);
         var mesh = new ArrayMesh(); beams.Close(mesh, timber); above.Close(mesh, roofing); below.Close(mesh, lined); edge.Close(mesh, canvas ? roofing : board); return (mesh, origin + Vector3.Up * level, carried.Count);
+    }
+
+    // The ribs drawn on a tile are finer than what is kept of it and would come out as broad waves. The material has its own.
+    private static void Plain(Image tile)
+    {
+        int width = tile.GetWidth(), height = tile.GetHeight(); var across = new Vector4[width]; var down = new Vector4[height]; var all = Vector4.Zero;
+        for (var x = 0; x < width; x++)
+            for (var y = 0; y < height; y++) if (tile.GetPixel(x, y) is { A: > .5f } color) { var one = new Vector4(color.R, color.G, color.B, 1); across[x] += one; down[y] += one; all += one; }
+        if (all.W < 1) return; all /= all.W;
+        for (var x = 0; x < width; x++)
+            for (var y = 0; y < height; y++)
+            {
+                if (tile.GetPixel(x, y) is not { A: > .5f } color) continue; var off = Vector4.Zero; if (across[x].W > 4) off += across[x] / across[x].W - all; if (down[y].W > 4) off += down[y] / down[y].W - all;
+                tile.SetPixel(x, y, new(Math.Clamp(color.R - off.X, 0, 1), Math.Clamp(color.G - off.Y, 0, 1), Math.Clamp(color.B - off.Z, 0, 1), color.A));
+            }
     }
 
     // Moves every straight edge out to the wall that runs along it, and tells which walls carry the roof.

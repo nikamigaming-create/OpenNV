@@ -166,7 +166,8 @@ internal sealed partial class ClassicPlayerSession
         };
     }
 
-    internal (int X, int Y)? TownPosition => _catalog.AreaOf(MapPath) is { } id && _catalog.Areas.First(row => row.Id == id) is var town ? (town.X, town.Y) : null;
+    // A ruined town has no place of its own on the world map: whoever stands in it is already where the town was.
+    internal (int X, int Y)? TownPosition => _catalog.AreaOf(MapPath) is { } id && _catalog.Areas.FirstOrDefault(row => row.Id == id) is { } town ? (town.X, town.Y) : null;
 
     /// <summary>Facts about the world map and its travellers. Null means nobody knows.</summary>
     internal int? WorldRule(int rule, int first, int second)

@@ -12,7 +12,7 @@ internal sealed class ClassicFinishes(ClassicOwnedWorldAssets assets, ClassicFin
     internal ClassicFinish? Of(string path)
     {
         var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..]; if (_known.TryGetValue(name, out var known)) return known;
-        var found = families?.FirstOrDefault(row => Regex.IsMatch(name, row.Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)); _known.Add(name, found); return found;
+        var found = families?.FirstOrDefault(row => Regex.IsMatch(name, row.Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && assets.Holds(row.Albedo)); _known.Add(name, found); return found;
     }
     internal void Apply(Material material, ClassicFinish? finish)
     {

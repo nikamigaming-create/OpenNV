@@ -13,6 +13,7 @@ public sealed partial class ClassicWorldAudit : Node
 {
     public override async void _Ready()
     {
+        AddChild(new OpenNV.Runtime.Formats.Gamebryo.RuntimeNifApplicationClock());
         try
         {
             var args = OS.GetCmdlineUserArgs(); var args2 = args;

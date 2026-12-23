@@ -48,12 +48,17 @@ internal sealed partial class ClassicCountry : Node3D
     internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.At == new Vector2(spot.X, spot.Y)) : null;
 
     // One place for every town with a spot on the map. Craters stand where the town was; meetings on the road stand nowhere.
-    internal static ClassicCountryPlace[] Places(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets) => [.. catalog.Destinations.Where(stop => stop is { X: not null, Y: not null } && stop.AreaId >= 0 &&
+    internal static ClassicCountryPlace[] Places(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
+    {
+        ClassicCountryPlace[] places = [.. catalog.Destinations.Where(stop => stop is { X: not null, Y: not null } && stop.AreaId >= 0 &&
             !stop.Area.Equals("Random", StringComparison.OrdinalIgnoreCase) && !stop.Area.StartsWith("Special", StringComparison.OrdinalIgnoreCase) && !stop.Area.StartsWith("Fake", StringComparison.OrdinalIgnoreCase) &&
             !stop.Area.Contains("Out of Gas", StringComparison.OrdinalIgnoreCase) && !stop.Area.Contains("Outta Gas", StringComparison.OrdinalIgnoreCase) && !stop.Area.StartsWith("Shadow", StringComparison.OrdinalIgnoreCase))
         .GroupBy(stop => (stop.X!.Value, stop.Y!.Value)).Select(group => new ClassicCountryPlace(group.First().AreaId, group.First().Area, new(group.Key.Item1, group.Key.Item2), [.. group]) { Under = ClassicWorldPreview.Enclosed(catalog, art, assets, group.First().MapPath) })
         // Places left out of the game share a map with others that were left out.
         .Where(place => catalog.Destinations.Where(stop => stop.MapPath == place.Ways[0].MapPath).Select(stop => stop.AreaId).Distinct().Count() is 1 or 2 && !place.Ways[0].MapPath.Contains("/desert"))];
+        var names = OpenNV.Runtime.Content.Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
+        return [.. places.Select(place => place.Under ? place : place with { Streets = new(catalog, assets, names, place) })];
+    }
 
     /// <summary>Puts a spot of the world map, at the height of its ground, under a point of the scene.</summary>
     internal void Anchor(Vector2 at, Vector3 under, float? level = null) { var ground = ClassicCountryMap.Ground(at); Position = under - new Vector3(ground.X, level ?? Map.HeightAt(at), ground.Y); }

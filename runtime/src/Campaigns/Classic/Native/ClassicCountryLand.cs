@@ -180,7 +180,7 @@ internal sealed partial class ClassicCountryLand : Node3D
             // The rings drawn round the old towns and its violet shadows are ink, not ground.
             tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
             // Bare rock where it is steep, seen from the side it faces.
-            float steep = smoothstep(.13, .3, slope + (fine - .5) * .3 + (patches - .5) * .12);
+            float steep = smoothstep(.095, .21, slope + (fine - .5) * .3 + (patches - .5) * .12);
             if (steep > .003) {
                 vec3 side = pow(abs(up), vec3(4.)); side /= side.x + side.y + side.z; vec3 place = vec3(metres.x, high, metres.y) / 6.5;
                 vec3 stone = texture(rock, place.zy).rgb * side.x + texture(rock, place.xz).rgb * side.y + texture(rock, place.xy).rgb * side.z;

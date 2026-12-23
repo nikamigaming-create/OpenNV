@@ -199,6 +199,7 @@ public sealed partial class ClassicCountryAudit : Node
                 {
                     var way = road[0].DistanceTo(goal.At) < 6 ? road : [.. road.Reverse()]; var at = Array.FindIndex(way, spot => ClassicCountryMap.Outside(goal, spot) >= 9); if (at < 3) continue;
                     await Stand("road", country.Scene(way[at]) + Vector3.Up * 2.1f, country.Scene(way[at - 3]) + Vector3.Up * .6f);
+                    if (way.Length > 4 && ClassicCountryMap.Outside(goal, way[2]) < 1) await Stand("road-end", country.Scene(way[Math.Min(way.Length - 1, 4)]) + Vector3.Up * 3.4f, country.Scene(way[1]));
                 }
                 var cuts = new List<(Vector2 At, Vector2 Side, float Depth)>();
                 for (var y = -130; y <= 130; y += 2)

@@ -19,6 +19,32 @@ internal static class ClassicOutline
         return result;
     }
 
+    /// <summary>What is left when everything narrower than twice the reach is gone: the junk and rods that are drawn standing up from an edge.</summary>
+    internal static bool[,] Open(bool[,] filled, int reach)
+    {
+        int width = filled.GetLength(0), height = filled.GetLength(1);
+        bool[,] Run(bool[,] from, bool kept, bool across)
+        {
+            var to = new bool[width, height]; int lines = across ? height : width, length = across ? width : height;
+            for (var line = 0; line < lines; line++)
+            {
+                var last = -reach - 1; var hit = new bool[length];
+                for (var way = 0; way < 2; way++)
+                {
+                    last = -reach - 1;
+                    for (var at = 0; at < length; at++)
+                    {
+                        var spot = way == 0 ? at : length - 1 - at; if ((across ? from[spot, line] : from[line, spot]) == kept) last = at;
+                        if (at - last <= reach) hit[spot] = true;
+                    }
+                }
+                for (var at = 0; at < length; at++) if (across) to[at, line] = hit[at] == kept; else to[line, at] = hit[at] == kept;
+            }
+            return to;
+        }
+        return Run(Run(Run(Run(filled, false, true), false, false), true, true), true, false);
+    }
+
     /// <summary>The edges round everything filled. What is right of the way along an edge is filled, seen with Y downwards.</summary>
     internal static List<Vector2[]> Trace(bool[,] filled, float tolerance, float least)
     {

@@ -106,6 +106,8 @@ internal static class ClassicRetailRandomLifecycle
         if (string.IsNullOrWhiteSpace(eventId) || string.IsNullOrWhiteSpace(ownerId))
             throw new InvalidOperationException(
                 "Classic retail random call owner is invalid.");
+        if (minimum > maximum)
+            (minimum, maximum) = (maximum, minimum);
         var result = ClassicRetailRandom.Next(state.RandomState, minimum, maximum, contract);
         var next = state with
         {

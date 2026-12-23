@@ -242,9 +242,9 @@ internal static class ClassicRetailRandom
         ClassicRetailRandomContract contract)
     {
         state.Validate(contract);
+        // Shipped programs name some ranges the wrong way round; the original draws between the two all the same.
         if (minimum > maximum)
-            throw new InvalidOperationException(
-                "Classic retail random range is reversed.");
+            (minimum, maximum) = (maximum, minimum);
         var width = (long)maximum - minimum + 1;
         if (width <= 0 || width > int.MaxValue)
             throw new InvalidOperationException(

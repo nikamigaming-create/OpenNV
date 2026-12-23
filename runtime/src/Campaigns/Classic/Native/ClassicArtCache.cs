@@ -14,8 +14,23 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
 
     internal byte[] Read(string path)
     {
-        if (!_bytes.TryGetValue(path, out var bytes)) _bytes.Add(path, bytes = read(path));
-        return bytes;
+        if (_bytes.TryGetValue(path, out var bytes)) return bytes;
+        try { bytes = read(path); }
+        catch (Exception error) when (error is IOException or InvalidDataException && Child(path))
+        {
+            // Some releases left the pictures of the children out, though every child is still there and speaks. A small grown-up stands in.
+            bytes = read(Grown(path)); _small.Add(path);
+        }
+        _bytes.Add(path, bytes); return bytes;
+    }
+    private readonly HashSet<string> _small = new(StringComparer.OrdinalIgnoreCase);
+    private static bool Child(string path) => path[(path.LastIndexOfAny(['/', '\\']) + 1)..].StartsWith("nachld", StringComparison.OrdinalIgnoreCase);
+    private static string Grown(string path) { var at = path.LastIndexOfAny(['/', '\\']) + 1; return path[..at] + "nmpeas" + path[(at + 6)..]; }
+    private static Fallout1NativeFrmFrame Shrink(Fallout1NativeFrmFrame frame)
+    {
+        const float share = .68f; int width = Math.Max(1, (int)(frame.Width * share)), height = Math.Max(1, (int)(frame.Height * share)); var pixels = new byte[width * height];
+        for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) pixels[y * width + x] = frame.PaletteIndexes[Math.Min(frame.Height - 1, (int)((y + .5f) / share)) * frame.Width + Math.Min(frame.Width - 1, (int)((x + .5f) / share))];
+        return frame with { Width = (ushort)width, Height = (ushort)height, PaletteIndexes = pixels };
     }
 
     /// <summary>Whether the archive holds only a coloured card with a few words on it where this picture should be.</summary>
@@ -46,7 +61,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             path = path[..^1] + rotation.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var key = $"{path.ToLowerInvariant()}:{rotation}:{index}";
         if (_frames.TryGetValue(key, out var result)) return result;
-        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index);
+        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index); if (_small.Contains(path)) frame = Shrink(frame);
         using var image = Decode(frame);
         result = (ImageTexture.CreateFromImage(image), frame);
         _frames.Add(key, result);
@@ -257,6 +272,8 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         string PathFor(string entry) => $"art/critters/{entry.Split(',')[0].Trim()}{Suffix()}{extension}";
         var path = PathFor(entries[index]);
         if (fallen == 'b' && animation is >= 20 and <= 35 && !Exists(path) && !Aliased()) fallen = 'r';
+        // A few animals were only ever drawn lying on their backs.
+        if (terminal && animation == 35 && !Exists(PathFor(entries[index])) && !Aliased()) animation = 34;
         path = PathFor(entries[index]);
         try { read(path); }
         catch (FileNotFoundException) when (fields.Length > 1 && int.TryParse(fields[1], out var alias) &&

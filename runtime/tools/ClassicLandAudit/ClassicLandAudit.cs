@@ -32,6 +32,26 @@ public sealed partial class ClassicLandAudit : Node3D
                 { var index = y * map.Width + x; var high = Math.Clamp(map.Heights[index] / 90 + .15f, 0, 1); chart.SetPixel(x, y, map.Road[index] < 1.5f ? Colors.Yellow : map.Water[index] ? new(.1f, .2f, .5f) : new(high, high * .85f, high * .6f)); }
                 chart.SavePng(Path.Combine(args[3], "chart.png"));
             }
+            // Every open town from above, with the roads as they come in.
+            var towns = map.Places.Where(place => place.Streets is not null).ToArray();
+            using (var plan = Image.CreateEmpty(6 * 260, (towns.Length + 5) / 6 * 260, false, Image.Format.Rgb8))
+            {
+                for (var town = 0; town < towns.Length; town++)
+                {
+                    var corner = new Vector2I(town % 6 * 260, town / 6 * 260); var place = towns[town]; var middle = ClassicCountryMap.Ground(place.At);
+                    void Dot(Vector2 ground, Color colour, int wide) { var at = corner + new Vector2I(130, 130) + (Vector2I)((ground - middle) * 1.15f); plan.FillRect(new Rect2I(at, wide, wide).Intersection(new(corner, new(258, 258))), colour); }
+                    for (var tile = 0; tile < OpenNV.Runtime.Campaigns.Classic.ClassicHexGrid.Count; tile++)
+                    {
+                        var off = OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(tile) - ClassicCountry.Middle;
+                        Dot(middle + new Vector2(off.X, off.Z), place.Streets!.Kind(tile) switch { 'x' => Colors.Black, 's' => new("8a8a90"), '.' => new("b59a6a"), ',' => new("6d5a3c"), _ => new("3a3428") }, 2);
+                    }
+                    foreach (var road in map.Roads)
+                        for (var at = 0; at + 1 < road.Length; at++)
+                            for (var step = 0; step < 12; step++) Dot(ClassicCountryMap.Ground(road[at].Lerp(road[at + 1], step / 12f)), at == 0 || at == road.Length - 2 ? new("803020") : Colors.Yellow, 2);
+                    GD.Print($"OPENNV_CLASSIC_LAND_TOWN {town} {place.Name}");
+                }
+                plan.SavePng(Path.Combine(args[3], "towns.png"));
+            }
             AddChild(new WorldEnvironment { Environment = ClassicCountrySky.Air() }); var sun = ClassicCountrySky.Sun(); AddChild(sun);
             var camera = new Camera3D { Fov = 60, Far = 9000 }; AddChild(camera); camera.MakeCurrent(); var number = 0;
             foreach (var spot in args[4].Split(';', StringSplitOptions.RemoveEmptyEntries))

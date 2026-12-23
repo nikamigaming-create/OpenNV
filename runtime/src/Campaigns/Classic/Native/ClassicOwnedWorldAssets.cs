@@ -153,6 +153,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     }
 
     private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Whether the installation has a file; what came with an add-on may be missing.</summary>
+    internal bool Holds(string path) => Source(path).TryRead(path, null, out _, out _);
     internal Texture2D Texture(string path)
     {
         if (_textures.TryGetValue(path, out var known)) return known;

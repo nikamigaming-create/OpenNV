@@ -41,8 +41,11 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 
 | Check | Result then |
 | --- | --- |
-| Fallout 2 quests driven to an end by script | 101 of 111, 3 cannot be finished as shipped, 7 left. This does not show that people can be walked to |
-| Fallout quests, same method | 20, and 13 that cannot be finished as shipped |
+| Fallout 2 quests driven to an end by script | 102 of 111, 3 cannot be finished as shipped, 6 left. This does not show that people can be walked to |
+| Fallout quests, same method | 21, and 13 that cannot be finished as shipped; the run prints the reason for each |
+| Overland trips by script, both games | 480 each, 831 meetings on the way, no faults |
+| Open towns whose road comes in through a gate or gap to a street, by plan | 11 of 11 and 20 of 20; not yet looked at up close |
+| Floors of both games scanned | 338, 4.26 million hexes; every person on them now has a body |
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
 | Ray scan of every reachable hex on 338 floors | Fallout 12,418 faults in 1.51 million looks; Fallout 2 47,388 in 2.90 million |
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
