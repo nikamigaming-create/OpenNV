@@ -196,7 +196,9 @@ internal sealed partial class ClassicCountryLand : Node3D
             vec3 old = textureLod(paint, where, 3.2).rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
             vec3 tint = clamp(old / light, vec3(.45), vec3(1.75));
             // The rings drawn round the old towns and its violet shadows are ink, not ground.
-            tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
+            tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84);
+            // The floor of every open map of both games is one warm earth; the land leans that way too.
+            tint = mix(tint, vec3(1.32, .9, .62), .35); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
             // Bare rock where it is steep, seen from the side it faces.
             float steep = smoothstep(.095, .21, slope + (fine - .5) * .3 + (patches - .5) * .12);
             if (steep > .003) {

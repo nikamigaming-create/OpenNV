@@ -46,7 +46,7 @@ internal sealed class ClassicCountryMap
     {
         Width = picture.GetWidth(); Height = picture.GetHeight(); Places = places; Colours = picture.GetData();
         if (picture.GetFormat() != Image.Format.Rgba8 || Colours.Length < Width * Height * 4) throw new InvalidDataException("The world map cannot be raised into land.");
-        CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
+        CleanDiscs(); CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
         Level(); Lay(); Level(); foreach (var site in sites ?? []) Settle(site); foreach (var place in places.Where(place => place.Under)) Open(place);
     }
 
@@ -174,6 +174,47 @@ internal sealed class ClassicCountryMap
         float sum = 0, whole = 0, share = 1;
         for (var octave = 0; octave < octaves; octave++) { sum += Noise(x, y, seed + octave) * share; whole += share; share *= .5f; (x, y) = (x * 1.62f - y * 1.18f + 13.7f, x * 1.18f + y * 1.62f - 7.1f); }
         return sum / whole;
+    }
+
+    /// <summary>How many printed discs were taken off the map.</summary>
+    internal int Discs { get; private set; }
+    // The first game prints a green disc with a bright rim over every place. It is ink: left there, every town would stand on
+    // a green lawn. The wash is lifted out by the colour of the land around it and the rim is filled from just outside.
+    private void CleanDiscs()
+    {
+        const int square = ClassicOverland.Square; const float wash = 20.5f, rim = 26;
+        for (var middleY = square / 2; middleY < Height; middleY += square)
+            for (var middleX = square / 2; middleX < Width; middleX += square)
+            {
+                Vector3 Mean(float from, float to)
+                {
+                    var sum = Vector3.Zero; var count = 0;
+                    for (var y = Math.Max(0, middleY - (int)to); y <= Math.Min(Height - 1, middleY + (int)to); y++)
+                        for (var x = Math.Max(0, middleX - (int)to); x <= Math.Min(Width - 1, middleX + (int)to); x++)
+                        {
+                            if (x % square is 0 or 1 or square - 1 || y % square is 0 or 1 or square - 1) continue;
+                            var far = new Vector2(x - middleX, y - middleY).Length(); if (far < from || far >= to) continue;
+                            var at = (y * Width + x) * 4; sum += new Vector3(Colours[at], Colours[at + 1], Colours[at + 2]); count++;
+                        }
+                    return sum / Math.Max(1, count);
+                }
+                static float Green(Vector3 colour) => colour.Y / Math.Max(1, (colour.X + colour.Z) / 2);
+                Vector3 inside = Mean(0, 19), edge = Mean(22, 24), around = Mean(28, 35);
+                if (Green(inside) < 1.15f * Green(around) || Green(edge) < 1.5f * Green(around)) continue;
+                Discs++; var lift = new Vector3(around.X / Math.Max(1, inside.X), around.Y / Math.Max(1, inside.Y), around.Z / Math.Max(1, inside.Z));
+                for (var y = Math.Max(0, middleY - (int)rim); y <= Math.Min(Height - 1, middleY + (int)rim); y++)
+                    for (var x = Math.Max(0, middleX - (int)rim); x <= Math.Min(Width - 1, middleX + (int)rim); x++)
+                    {
+                        var away = new Vector2(x - middleX, y - middleY); var far = away.Length(); if (far >= rim) continue; var at = (y * Width + x) * 4;
+                        if (far < wash)
+                        {
+                            for (var part = 0; part < 3; part++) Colours[at + part] = (byte)Math.Clamp(Colours[at + part] * lift[part], 0, 255);
+                            continue;
+                        }
+                        var from = new Vector2(middleX, middleY) + away * ((2 * rim - far) / far);
+                        var source = Index((int)MathF.Round(from.X), (int)MathF.Round(from.Y)) * 4; Buffer.BlockCopy(Colours, source, Colours, at, 3);
+                    }
+            }
     }
 
     // The original rules its map into squares with thin lines. They would lie across the land like roads.
@@ -411,7 +452,7 @@ internal sealed class ClassicCountryMap
             var (one, other) = (from a in Enumerable.Range(0, near.Length) from b in Enumerable.Range(0, far.Length) select (a, b)).MinBy(pair => near[pair.a].DistanceTo(far[pair.b]) * 1.5f + (pair.a + far.Length - pair.b) * .4f);
             return [from.At, .. near[..(one + 1)], .. far[other..], to.At];
         }
-        Vector2[] head = from.Streets is { } out_ ? [from.At, .. out_.From(way[first]).Reverse()] : way[..first], tail = to.Streets is { } in_ ? [.. in_.From(way[last]), to.At] : way[(last + 1)..];
+        Vector2[] head = from.Streets is { } away ? [from.At, .. away.From(way[first]).Reverse()] : way[..first], tail = to.Streets is { } in_ ? [.. in_.From(way[last]), to.At] : way[(last + 1)..];
         return [.. head, .. way[first..(last + 1)], .. tail];
     }
 

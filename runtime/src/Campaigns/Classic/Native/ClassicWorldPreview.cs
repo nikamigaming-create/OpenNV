@@ -800,11 +800,13 @@ internal sealed partial class ClassicWorldPreview : Node3D
             }
 
             // Things the original cut into slices are whole here: the first slice brings the model and the others stay away.
+            // A slice whose whole stands nowhere near (a map that uses only the end of a long picture) is drawn by itself.
+            const float longest = 19.5f;
             var wholes = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 2 or 3).Select(row =>
             {
-                try { return Path.GetFileNameWithoutExtension(Fallout1NativePrototypeReader.ResolveArt(source, row.Fid).Replace('\\', '/')).ToLowerInvariant(); }
-                catch (Exception error) when (error is IOException or InvalidDataException) { return ""; }
-            }).ToHashSet();
+                try { return (At: Fo1HexMath.Center(row.Tile), Art: Path.GetFileNameWithoutExtension(Fallout1NativePrototypeReader.ResolveArt(source, row.Fid).Replace('\\', '/')).ToLowerInvariant()); }
+                catch (Exception error) when (error is IOException or InvalidDataException) { return (At: Vector3.Zero, Art: ""); }
+            }).ToLookup(row => row.Art, row => row.At, StringComparer.OrdinalIgnoreCase);
             foreach (var placed in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0))
             {
                 yield return true;
@@ -821,7 +823,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     if (!decoded.Frame.PaletteIndexes.Any(index => index != 0)) continue;
                     var sourceOffset = ClassicMapProjection.World(4816 + placed.PixelX, 11 + placed.PixelY);
                     if (placed.Prototype.ObjectType is 0 or 2 && (ClassicOwnedWorldAssets.NeverShown(path.Item1) || art.Placeholder(path.Item1))) { result.PresentedObjects++; continue; }
-                    if (result._assets is not null && placed.Prototype.ObjectType is 2 or 3 && ClassicOwnedWorldAssets.PartOf(path.Item1) is { } whole && wholes.Contains(whole))
+                    if (result._assets is not null && placed.Prototype.ObjectType is 2 or 3 && ClassicOwnedWorldAssets.PartOf(path.Item1) is { } whole && wholes[whole].Any(at => at.DistanceTo(Fo1HexMath.Center(placed.Tile)) < longest))
                     {
                         // The classic picture still shows its own slice.
                         var slice = new Node3D { Name = $"SourceSlice_{placed.Serial}" }; result.AddChild(slice);

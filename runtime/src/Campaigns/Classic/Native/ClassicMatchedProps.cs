@@ -53,7 +53,7 @@ internal sealed partial class ClassicOwnedWorldAssets
 
     /// <summary>Whether a piece of wall is really a sign or a window with a model of its own.</summary>
     internal static bool Fixture(string artPath) =>
-        MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) && row is { Wall: true, Model: not null };
+        MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) && row.Model is { } model && (row.Wall || model.StartsWith('='));
 
     /// <summary>What a loose heap in this picture is made of, or nothing when it is not a heap.</summary>
     internal static string? Pile(string artPath, bool second = false) =>
@@ -106,8 +106,9 @@ internal sealed partial class ClassicOwnedWorldAssets
         var whole = new Node3D(); var live = false;
         try
         {
-            var inside = new Node3D(); whole.AddChild(inside);
-            foreach (var part in model.Split('+', StringSplitOptions.TrimEntries))
+            // A model that starts with "=" is several things laid out about the picture's own hex, and stays where it was laid.
+            var laid = model.StartsWith('='); var inside = new Node3D(); whole.AddChild(inside);
+            foreach (var part in model.TrimStart('=').Split('+', StringSplitOptions.TrimEntries))
             {
                 var at = part.IndexOf('@'); var path = at < 0 ? part : part[..at];
                 var set = at < 0 ? [] : part[(at + 1)..].Split(',').Select(value => float.Parse(value, CultureInfo.InvariantCulture)).ToArray();
@@ -133,7 +134,7 @@ internal sealed partial class ClassicOwnedWorldAssets
             }
             var bounds = ClassicSceneryPlacement.Bounds(whole);
             if (bounds.Size.Y <= 0 || Math.Max(bounds.Size.X, bounds.Size.Z) <= 0) throw new InvalidDataException("A prop model has no extent: " + model);
-            inside.Position = new(-bounds.GetCenter().X, -bounds.Position.Y, -bounds.GetCenter().Z);
+            if (!laid) inside.Position = new(-bounds.GetCenter().X, -bounds.Position.Y, -bounds.GetCenter().Z);
             _assemblies.Add(model, (whole, live)); return (whole, live);
         }
         catch { whole.Free(); throw; }
