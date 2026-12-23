@@ -528,6 +528,8 @@ internal sealed class ClassicQuestPlan
         // An event happens to somebody who is there, or to an item in the player's hands.
         IEnumerable<Aim> Before(string program, string name, int level)
         {
+            // The dead tell nothing.
+            if (name.Equals("talk_p_proc", StringComparison.OrdinalIgnoreCase) && Met(new('n', program, 0, 0x8036, 1, true)) == false) { yield return Need(ClassicNeed.Impossible, level); yield break; }
             if (Bearers.TryGetValue(program, out var bearers) && name.ToLowerInvariant() is "use_p_proc" or "use_obj_on_p_proc" or "timed_event_p_proc")
             {
                 var carry = bearers.Select(pid => new ClassicNeed('i', "", pid, 0x8036, 1, true)).ToArray();

@@ -278,6 +278,12 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
     /// <summary>One of a character's own remembered values, zero when it has none.</summary>
     /// <summary>What everybody who follows this program remembers.</summary>
     internal IEnumerable<ClassicIntProcedureState> Memories(string program) => _entries.Values.Where(row => row.Program.Identity == program).Select(row => row.State);
+    /// <summary>Whether anybody met so far with this program is still alive; nothing when nobody with it was met.</summary>
+    internal bool? Living(string program)
+    {
+        var known = _entries.Where(row => row.Value.Program.Identity == program).ToArray();
+        return known.Length == 0 ? null : known.Any(row => !row.Value.Retired && !Destroyed(row.Value.Level.Path, row.Value.Source.Serial) && !player.Combat.Dead(row.Value.Level.Path, row.Value.Source.Serial));
+    }
     internal int Local(int serial, int index) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) ? entry.State.ScriptLocalVariables.GetValueOrDefault(index) : 0;
 
     /// <summary>Limbs somebody set are whole again.</summary>

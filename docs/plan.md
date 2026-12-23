@@ -46,7 +46,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 
 | Check | Result then |
 | --- | --- |
-| Fallout 2 quests driven to an end by script | 102 of 111, 3 cannot be finished as shipped, 6 left. This does not show that people can be walked to |
+| Fallout 2 quests driven to an end by script | 103 of 111, 3 cannot be finished as shipped, 5 left. This does not show that people can be walked to |
 | Fallout quests, same method | 21, and 13 that cannot be finished as shipped; the run prints the reason for each |
 | Overland trips by script, both games | 480 each, 831 meetings on the way, no faults |
 | Open towns whose road comes in through a gate or gap to a street, by plan | 11 of 11 and 20 of 20; not yet looked at up close |

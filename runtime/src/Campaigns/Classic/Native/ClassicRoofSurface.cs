@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// One roof for one building: the outline of all its tiles together, with straight edges, a real thickness and a lining underneath.
 /// Canvas and hides are stretched over the poles, higher in the middle, and hang down a little at the rim. Holes stay holes.
 /// </summary>
-internal static class ClassicRoofSurface
+internal static partial class ClassicRoofSurface
 {
     internal const float Thickness = .18f;
     private const int Fine = 24, Paint = 48;
@@ -47,16 +47,18 @@ internal static class ClassicRoofSurface
         var finish = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First()));
         // Drawn nearly white against the glare; earth plaster is the colour of the earth.
         static Color Mud(Color was) => new(was.R * .60f, was.G * .505f, was.B * .405f, was.A);
-        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, finish?.Parapet is > 0 ? Mud(paint[x, y]) : Calm(paint[x, y]));
+        var vault = finish?.Vault is { } shape_ && wide >= shape_.Columns[1] && deep >= shape_.Rows[1] ? shape_ : null; var mud = finish is { Parapet: > 0, Tone: null };
+        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, mud ? Mud(paint[x, y]) : finish?.Tone is { } flat ? new Color(flat[0], flat[1], flat[2], paint[x, y].A) : vault is null ? Calm(paint[x, y]) : paint[x, y]);
         // The same few pictures side by side make a chequered roof: their blotches stay, half as strong.
         Color Calm(Color one) => finish is null || one.A == 0 ? one : new Color(tone.X, tone.Y, tone.Z, one.A).Lerp(one, .5f) with { A = one.A };
         // The picture gives the colours and the patches; its grain is only a pattern of dots.
-        sheet.GenerateMipmaps(); sheet.Resize(Math.Max(1, wide * Paint / 6), Math.Max(1, deep * Paint / 6), Image.Interpolation.Trilinear); sheet.GenerateMipmaps();
+        sheet.GenerateMipmaps(); if (vault is null) sheet.Resize(Math.Max(1, wide * Paint / 6), Math.Max(1, deep * Paint / 6), Image.Interpolation.Trilinear); sheet.GenerateMipmaps();
         var canvas = finish?.Canvas == true;
         var across = 2 * Fo1HexMath.ColumnSpacingMeters / Fine; const float along = 2f / Fine; var metres = loops.Select(loop => loop.Select(point => new Vector2((point.X - Fine) * across, (point.Y - Fine) * along)).ToArray()).ToList();
         var origin = Fo1HexMath.FloorPatchCenter(top * 100 + left) + new Vector3(Fo1HexMath.ColumnSpacingMeters, 0, -1);
         var carried = Rest(metres, [.. walls.Where(wall => wall.Height is > 1.5f and < 4.2f).Select(wall => (new Vector2(origin.X - wall.From.X, wall.From.Y - origin.Z), new Vector2(origin.X - wall.To.X, wall.To.Y - origin.Z), wall.Height))], !canvas);
         var all = carried.Sum(row => row.Length); var level = usual; if (all >= 4) { var passed = 0f; foreach (var row in carried.OrderBy(row => row.Height)) { level = row.Height; if ((passed += row.Length) >= all * .6f) break; } level = Math.Clamp(level - .03f, 1.95f, 3.6f); }
+        if (vault is not null) return (Barrel(vault, wide, deep, sheet, tone, finish, finishes, lining, radius), origin + Vector3.Up * level, carried.Count);
         var rims = metres.SelectMany(loop => loop.Select((from, at) => (From: from, To: loop[(at + 1) % loop.Length]))).ToArray();
         float Rise(Vector2 at)
         {
@@ -115,12 +117,12 @@ internal static class ClassicRoofSurface
                     }
                 }
                 Block(from - way * .06f, to + way * .06f, .06f, .24f, -.06f, thick + rim, edge);
-                for (var beam = .55f; beam < length - .3f; beam += 1.15f) Block(from + way * (beam - .055f), from + way * (beam + .055f), .3f, .02f, -.21f, -.1f, beams);
+                if (mud) for (var beam = .55f; beam < length - .3f; beam += 1.15f) Block(from + way * (beam - .055f), from + way * (beam + .055f), .3f, .02f, -.21f, -.1f, beams);
             }
         bool Inside(Vector2 at) { var crossed = false; foreach (var (from, to) in rims) if (from.Y > at.Y != to.Y > at.Y && at.X < (to.X - from.X) * (at.Y - from.Y) / (to.Y - from.Y) + from.X) crossed = !crossed; return crossed; }
         var roofing = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(sheet), Roughness = .9f }, radius, true); finishes.Apply(roofing, finish);
         Material lined = canvas ? roofing : ClassicWallCutaway.From(lining, radius);
-        var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = finish?.Parapet is > 0 ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish);
+        var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish);
         var timber = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }, radius);
         var mesh = new ArrayMesh(); beams.Close(mesh, timber); above.Close(mesh, roofing); below.Close(mesh, lined); edge.Close(mesh, canvas ? roofing : board); return (mesh, origin + Vector3.Up * level, carried.Count);
     }

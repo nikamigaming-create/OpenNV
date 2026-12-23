@@ -244,6 +244,7 @@ internal static class ClassicQuestRun
             'a' => player.Metarule(17, need.Index) is { } known ? need.Met(known) : null,
             'b' when need.Index > 0 && _map.Plan.MapName(need.Index - 1) != player.MapPath => null,
             'b' => player.Actors.Memories(need.Scope).Concat(player.Animations.Memories(need.Scope)).Concat(player.Doors.Memories(need.Scope)).Any() ? true : null,
+            'n' => player.Actors.Living(need.Scope) == false && _map.Plan.Places(need.Scope).All(player.Visited) ? false : true,
             '!' => false,
             _ => null,
         };
@@ -696,7 +697,7 @@ internal static class ClassicQuestRun
                         foreach (var skill in new[] { ClassicPlayerSession.Lockpick, 11 }) { _practice.Add(skill); for (var attempt = 0; attempt < 25 && player.Level.Objects.TopLevelObjects.First(row => row.Serial == host.Serial) is { InstanceFlags: var lid } && (lid & 0x02000000) != 0; attempt++) _ = player.UseSkillOn(skill, host.Serial + 1); }
                         if (player.Sneaking) player.ApplySkill(ClassicPlayerSession.Sneak, 0);
                     }
-                    foreach (var item in player.Inventory.Contents(host.Serial))
+                    foreach (var item in player.Inventory.Contents(host.Serial).OrderBy(item => _wanted.ContainsKey(item.Object.Pid) ? 0 : 1).ToArray())
                         if ((item.Definition is { Weapon: null, Ammo: null, Armor: null, Weight: <= 12, Subtype: not 1 } || (_map.Wanted.Contains(item.Object.Pid) || _wanted.ContainsKey(item.Object.Pid)) && item.Definition.Subtype != 1) && player.Inventory.At(ClassicItemLocation.Player).Count(row => row.Object.Pid == item.Object.Pid) < 3 || Short(item.Object.Pid) > 0 && _wanted.ContainsKey(item.Object.Pid))
                             player.Inventory.Take(host.Serial, item.Id);
                 }
