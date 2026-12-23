@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -101,15 +102,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
                 var unitWeight = item.RecordType == "WEAP"
                     ? FalloutWeaponModifications.Weight(_records, item.FormKey, extra.WeaponMods, baseWeight) : baseWeight;
                 var player = _records.RuntimeFormKey(0x14);
-                var weightPoints = _traits.Select(trait => _records.RuntimeFormKey(trait.RuntimeFormId))
-                    .Concat(_references.AcquiredPerks(player)).Distinct()
-                    .SelectMany(form => FalloutLevelUpPerkSource.Read(_records, form).Effects)
-                    .Where(effect => effect.Type == 2 && effect.Rank == 0 &&
-                        (effect.EntryPoint == 55 || item.RecordType == "WEAP" && unitWeight >= 10 && effect.EntryPoint == 73))
-                    .Select(effect => effect.EntryPoint!.Value).Distinct().Order().ToArray();
-                if (weightPoints.Length != 0)
-                    missing.Add("WeightInfo:perk-entry-" + string.Join(",", weightPoints));
-                else
+                unitWeight = FalloutPlayerSkills.Carried(_records, unitWeight, _references.Perks.Has(FalloutPerkPoint.LightItems, player));
                 {
                     var weight = (double)unitWeight * extra.Count;
                     if (!double.IsFinite(weight) || weight < 0 || extra.Count <= 0)

@@ -55,10 +55,10 @@ internal static class DialogueSpatialContracts
                 "Explicit subject lost its declaring master's reference.");
             positions[Key(0x900)] = new(3, 4, 11);
             Check(own.Evaluate(condition) == 1, "Spatial query retained a stale live placement.");
-            Reject(() => own.Evaluate(condition with { RunOn = 2 }));
-            Reject(() => own.Evaluate(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => own.Evaluate(condition with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => own.Evaluate(condition with { RunOn = 3 }));
             Reject(() => own.Evaluate(condition with { Argument1 = 0x01000110 }));
-            Reject(() => own.Evaluate(condition with { Reference = 0x01000999, RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => own.Evaluate(condition with { Reference = 0x01000999, RunOn = 2 }));
             Reject(() => new FalloutDialogueConditions(records, new(records), Key(0x900), identity).Evaluate(condition));
             foreach (var invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
                 Reject(() => Context(query: (_, _) => invalid).Evaluate(condition));
@@ -73,8 +73,8 @@ internal static class DialogueSpatialContracts
                 "IsInList compared a placed reference, expanded a nested list or lost the engine player base.");
             Reject(() => own.Evaluate(membership with { Argument1 = 0x01000124 }));
             Reject(() => own.Evaluate(membership with { Argument1 = 0x01000100 }));
-            Reject(() => own.Evaluate(membership with { RunOn = 2 }));
-            Reject(() => own.Evaluate(membership with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => own.Evaluate(membership with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => own.Evaluate(membership with { RunOn = 3 }));
             Reject(() => FalloutReferenceIdentity.IsInList(records, Key(0x100), Key(0x120)));
 
             var zone = condition with { Function = 446, Argument1 = 0x01000130 };
@@ -89,8 +89,8 @@ internal static class DialogueSpatialContracts
                 Zone(Key(0x902)).Evaluate(zone with { RunOn = 1 }) == 0 && queried == (Key(0x902), Key(0x130)) &&
                 Zone().Evaluate(zone with { RunOn = 2, Reference = 0x01000900 }) == 1,
                 "Dialogue encounter-zone query lost speaker, actual listener, explicit subject or source masters.");
-            Reject(() => Zone().Evaluate(zone with { RunOn = 2 }));
-            Reject(() => Zone().Evaluate(zone with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Zone().Evaluate(zone with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => Zone().Evaluate(zone with { RunOn = 3 }));
             Reject(() => own.Evaluate(zone));
 
             var deaths = new Dictionary<FalloutFormKey, bool>
@@ -111,10 +111,10 @@ internal static class DialogueSpatialContracts
             deaths[records.RuntimeFormKey(0x14)] = true;
             Check(Death().Evaluate(dead) == 1 && Death().Evaluate(dead with { RunOn = 1 }) == 1,
                 "Death query retained stale actor or player state.");
-            Reject(() => Death().Evaluate(dead with { RunOn = 2 }));
-            Reject(() => Death().Evaluate(dead with { RunOn = 2, Reference = 0x01000999 }));
-            Reject(() => Death().Evaluate(dead with { RunOn = 2, Reference = 0x01000100 }));
-            Reject(() => Death().Evaluate(dead with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Death().Evaluate(dead with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => Death().Evaluate(dead with { RunOn = 2, Reference = 0x01000999 }));
+            ConditionOfNobody.NotTrue(() => Death().Evaluate(dead with { RunOn = 2, Reference = 0x01000100 }));
+            ConditionOfNobody.NotTrue(() => Death().Evaluate(dead with { RunOn = 3 }));
             Reject(() => own.Evaluate(dead));
 
             var scriptVariable = condition with { Function = 53, Argument2 = 5 };
@@ -129,7 +129,7 @@ internal static class DialogueSpatialContracts
                     "Explicit script-variable arguments were replaced by dialogue participants or lost source masters.");
             scriptValue = 4;
             Check(variableContext.Evaluate(scriptVariable) == 4, "Script variable query retained a stale result.");
-            Reject(() => variableContext.Evaluate(scriptVariable with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => variableContext.Evaluate(scriptVariable with { RunOn = 3 }));
             Reject(() => own.Evaluate(scriptVariable));
 
             var talked = new Dictionary<FalloutFormKey, bool> { [Key(0x900)] = false, [Key(0x902)] = true };

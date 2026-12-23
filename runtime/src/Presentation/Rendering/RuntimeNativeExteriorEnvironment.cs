@@ -107,6 +107,9 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         {
             Name = "OwnedExteriorSun",
             ShadowEnabled = true,
+            // The colours for shade were chosen for the side that faces away from the sun, in games where no house and no rock ever stood in its way.
+            // Whoever stands behind one here keeps part of the sun, or they would be nearly black at noon. How much is our own.
+            ShadowOpacity = .62f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             DirectionalShadowMaxDistance = _shadowDistance,
             DirectionalShadowBlendSplits = true

@@ -223,10 +223,10 @@ internal partial class RuntimeNativePlayer
                 if (!float.IsFinite(weapon.AttackShotsPerSecond) || weapon.AttackShotsPerSecond <= 0 ||
                     !float.IsFinite(automaticSequence.Frequency) || automaticSequence.Frequency <= 0 || duration <= 0 || _weaponActionHitCount <= 0)
                     throw new InvalidDataException("Automatic weapon cadence is invalid.");
-                _weaponActionSeconds += delta * _weaponActionKeys!.Period * weapon.AttackShotsPerSecond / _weaponActionKeys.Discharges;
+                _weaponActionSeconds += delta * _weaponActionKeys!.Period * weapon.AttackShotsPerSecond / _weaponActionKeys.Discharges * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form);
             }
-            else _weaponActionSeconds += delta * weapon.AnimationMultiplier * (attack ? weapon.AttackMultiplier :
-                _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : 1);
+            else _weaponActionSeconds += delta * weapon.AnimationMultiplier * (attack ? weapon.AttackMultiplier * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form) :
+                _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : PerkValue(FalloutPerkPoint.EquipSpeed, 1, weapon.Form));
             if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } hold && previous <= hold)
                 _weaponActionSeconds = Math.Min(_weaponActionSeconds, hold);
             foreach (var key in _weaponActionKeys!.Crossed(previous, _weaponActionSeconds, _weaponActionStartPending, looping))

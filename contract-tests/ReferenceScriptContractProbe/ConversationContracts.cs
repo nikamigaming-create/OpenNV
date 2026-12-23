@@ -49,11 +49,15 @@ internal static class ConversationContracts
                 Topic(0x814, "Orphan response text", Info(0x99b, 0x700, 0, 0, Field("NAM1", Text("orphan")))),
                 Topic(0x815, "Duplicate response number", Info(0x99c, 0x700, 0, 1,
                     Field("TRDT", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]), Field("NAM1", Text("duplicate")))),
-                Topic(0x816, "Scripted topic", InfoOfType(1, 0x9a0, 0x703, 128, 1),
+                Topic(0x816, "Scripted topic", InfoOfType(1, 0x9a0, 0x703, 8, 1),
                     Info(0x9a1, 0x702, 0, 1), Info(0x9a2, 0x700, 0, 1)),
                 Topic(0x817, "Scripted conversation", 0, 50, [InfoOfType(1, 0x9a3, 0x700, 0, 1)], type: 1),
+                Topic(0x81e, "Once a day", Limited(0x9c1, 0, 1), Limited(0x9c2, 4, 1), Limited(0x9c3, 4, 0)),
                 Topic(0x818, "Immediate results", Info(0x9a4, 0x700, 9, 2)),
-                Topic(0x819, "Immediate choice", Info(0x9a5, 0x700, 0, 1, Field("TCLT", U32(0x818)))));
+                Topic(0x819, "Immediate choice", Info(0x9a5, 0x700, 0, 1, Field("TCLT", U32(0x818)))),
+                Topic(0x81a, "SpeechChallengeFailure", Info(0x9b0, 0x700, 0, 1, Condition(72, 0x999, 1)), Info(0x9b1, 0x700, 0, 1)),
+                Topic(0x81b, "Talk round", Info(0x9b2, 0x700, 0x81, 1, Field("DNAM", U32(4)))),
+                Topic(0x81c, "Before talking round", Info(0x9b3, 0x700, 0, 1, Field("TCLT", U32(0x81b)), Field("TCLT", U32(0x802)))));
             File.WriteAllBytes(file, data);
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             var quests = new FalloutQuestState(records);
@@ -111,16 +115,29 @@ internal static class ConversationContracts
             Require(failedImmediate.Phase == "failed" && failedImmediate.Response is null,
                 "A failed immediate result published successful speech.");
             calls.Clear();
+            var works = false; var asked = new List<uint>(); var remembered = new HashSet<FalloutFormKey>();
+            FalloutConversation Talker() => new(records, quests, Unknown, (_, _) => { }, saidInfos: remembered)
+            {
+                Persuade = info => { asked.Add(info.Difficulty); return works; }, Odds = info => info.IsChallenge ? "[40%]" : null, Verdict = done => done ? "[YES]" : "[NO]"
+            };
+            var talker = Talker(); talker.Start(Key(0x900), Key(0x81c)); talker.CompleteResponse();
+            Require(talker.Choices.Select(choice => choice.Text).SequenceEqual(["[40%] Talk round", "Response prompt"]), "The chance of talking somebody round was not shown, or was shown for a plain choice.");
+            talker.Choose(Key(0x81b));
+            Require(asked.SequenceEqual([4u]) && talker.Info!.Record.FormKey == Key(0x9b1) && talker.Response!.Text == "[NO] Response 1", "A failed try did not lead to the speaker's own refusal.");
+            talker.CompleteResponse();
+            Require(talker.Choices.Single().Topic == Key(0x802), "After a refusal the other choices were lost, or the same thing could be asked again.");
+            remembered.Clear(); works = true; talker = Talker(); talker.Start(Key(0x900), Key(0x81c)); talker.CompleteResponse(); talker.Choose(Key(0x81b));
+            Require(talker.Info!.Record.FormKey == Key(0x9b2) && talker.Response!.Text == "[YES] Response 1" && remembered.Count == 0, "A try that worked did not lead to the line that was hoped for.");
             var conversation = Create();
             var filteredEmpty = Create(); filteredEmpty.Start(Key(0x900), Key(0x812));
             Require(filteredEmpty.Info!.Record.FormKey == Key(0x999) && calls.SequenceEqual([(0x999u, true)]),
                 "An ineligible empty INFO prevented selection or executed its result.");
             calls.Clear();
             var selectedEmpty = Create();
-            Reject(() => selectedEmpty.Start(Key(0x900), Key(0x813)));
-            Require(selectedEmpty.Phase == "failed" && calls.Count == 0 && selectedEmpty.Response is null &&
-                selectedEmpty.Error!.Contains("zero-response", StringComparison.Ordinal),
-                "An unowned selected empty INFO ran effects or fabricated speech.");
+            selectedEmpty.Start(Key(0x900), Key(0x813));
+            Require(selectedEmpty.Phase == "speaking" && calls.SequenceEqual([(0x99au, true)]) && selectedEmpty.Response!.Text.Length == 0,
+                "A line without words did not run its script, or words were made up for it.");
+            calls.Clear();
             conversation.Start(Key(0x900), Key(0x800));
             Require(conversation.Info!.Record.FormKey == Key(0x910) && calls.SequenceEqual([(0x910u, true)]), "Greeting priority/start state or begin result changed.");
             conversation.CompleteResponse();
@@ -174,10 +191,29 @@ internal static class ConversationContracts
             quests.SetRunning(Key(0x700), false);
             Reject(() => changed.Choose(Key(0x802)));
             Require(changed.Phase == "failed", "A stale offered choice bypassed current eligibility.");
+            DailyLines(records);
             ScriptedSelection(records);
-            Console.WriteLine("OPENNV_CONVERSATION_CONTRACT_PASS responseOrder=true exactlyOnce=true followUps=true sourceChoices=true topLevelReturn=true topicPriority=true addedTopics=true prompts=true questPriority=true sayOnce=true orderedConditions=true changedEligibility=true explicitFailure=true");
+            Console.WriteLine("OPENNV_CONVERSATION_CONTRACT_PASS responseOrder=true exactlyOnce=true followUps=true sourceChoices=true topLevelReturn=true topicPriority=true addedTopics=true prompts=true questPriority=true sayOnce=true orderedConditions=true changedEligibility=true explicitFailure=true persuasion=true");
         }
         finally { File.Delete(file); Directory.Delete(directory); }
+    }
+
+    // What was said today is not said again today. Tomorrow it is, unless it may be said only once at all; and a save knows which day it was.
+    private static void DailyLines(FalloutPluginStack records)
+    {
+        var topic = FalloutDialogueTopic.Read(records, Key(0x81e));
+        FalloutQuestScripts Owner() => new(records, new FalloutQuestState(records), new HashSet<FalloutFormKey>(), new(), defaultProcessingDelay: 0);
+        uint? Next(FalloutQuestScripts scripts)
+        {
+            var info = topic.Select(Key(0x900), scripts.SaidInfos, _ => 0, _ => 1); if (info is null) return null;
+            Require(info.IsLimited, "A limited line lost its limit."); scripts.SaidInfos.Add(info.Record.FormKey); return info.Record.FormKey.ObjectId;
+        }
+        var scripts = Owner(); scripts.BeginDay(7);
+        Require(Next(scripts) == 0x9c1 && Next(scripts) == 0x9c2 && Next(scripts) == 0x9c3 && Next(scripts) is null, "Limited lines were said twice on one day.");
+        scripts.BeginDay(7); Require(Next(scripts) is null, "The same day began twice.");
+        var cold = Owner(); cold.Restore(scripts.Capture()); cold.BeginDay(7); Require(Next(cold) is null, "A save forgot which day it was.");
+        cold.BeginDay(8); Require(Next(cold) == 0x9c1 && Next(cold) is null, "A new day did not free the daily line, or freed one that is said only once.");
+        Console.WriteLine("OPENNV_DAILY_LINES_PASS sameDay=true nextDay=true onceForever=true save=true");
     }
 
     private static void ScriptedSelection(FalloutPluginStack records)
@@ -243,6 +279,8 @@ internal static class ConversationContracts
     }
     private static byte[] Info(uint id, uint quest, byte flags, int responses, params byte[][] extra)
         => InfoOfType(0, id, quest, flags, responses, extra);
+    private static byte[] Limited(uint id, byte flags, byte flags2) => Record("INFO", id, Join(
+        [Field("DATA", [0, 0, flags, flags2]), Field("QSTI", U32(0x700)), Field("TRDT", new byte[24]), Field("NAM1", Text("Limited"))]));
     private static byte[] InfoOfType(byte type, uint id, uint quest, byte flags, int responses, params byte[][] extra)
     {
         var fields = new List<byte[]> { Field("DATA", [type, 0, flags, 0]), Field("QSTI", U32(quest)) };

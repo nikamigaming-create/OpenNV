@@ -54,6 +54,10 @@ internal partial class RuntimeNativeConversation : Node
     private readonly Queue<(FalloutFormKey Speaker, FalloutFormKey? Topic, Action? Completed)> _pending = [];
     private Action? _completed;
     internal string? Error { get; private set; }
+    /// <summary>Joins a conversation to the player's skill with words.</summary>
+    internal Action<FalloutConversation, Func<FalloutFormKey>>? Prepared { get; set; }
+    /// <summary>What can be said now, for tools.</summary>
+    internal string Offered => $"{_conversation.Phase} says={_conversation.Response?.Text} choices=" + string.Join(" / ", _conversation.Choices.Select(choice => choice.Text));
     internal object State => new
     {
         phase = _conversation.Phase,
@@ -110,6 +114,7 @@ internal partial class RuntimeNativeConversation : Node
         _deadCount = deadCount;
         _isDead = isDead;
         _conversation = new(records, quests, condition => _conditions!.Evaluate(condition), (info, begin) => results(info, _dialogueSubject, begin), saidInfos, dialogueRandom, addedTopics);
+        Prepared?.Invoke(_conversation, () => _speaker);
     }
 
     internal void Request(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action? completed = null)

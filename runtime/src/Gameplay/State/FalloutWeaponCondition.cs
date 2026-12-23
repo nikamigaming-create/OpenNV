@@ -19,25 +19,25 @@ internal static class FalloutWeaponCondition
     internal static float SelectedCondition(FalloutCampaignItem item) => SelectVariant(item).Condition;
 
     internal static FalloutCampaignItem AfterShot(FalloutPluginStack records, FalloutWeaponPresentation weapon,
-        FalloutWeaponShot shot, FalloutCampaignItem item)
+        FalloutWeaponShot shot, FalloutCampaignItem item, float wear = 1)
     {
         if (shot.Weapon != weapon.Form || item.FormKey != weapon.Form || item.RecordType != "WEAP" || item.Count <= 0)
             throw new InvalidDataException("Weapon condition update differs from the fired instance.");
         if (!CanUse(weapon, item)) throw new InvalidOperationException("A broken weapon cannot be fired.");
 
-        var loss = ItemHealthLoss(records, weapon.Form, shot.AmmoEffects);
+        var loss = ItemHealthLoss(records, weapon.Form, shot.AmmoEffects) * wear;
         return ApplyLoss(weapon, item, loss);
     }
 
     internal static FalloutCampaignItem AfterMeleeStrike(FalloutPluginStack records,
-        FalloutWeaponPresentation weapon, FalloutCampaignItem item)
+        FalloutWeaponPresentation weapon, FalloutCampaignItem item, float wear = 1)
     {
         if (!weapon.IsMeleeWeapon)
             throw new InvalidDataException("Melee condition update requires a source melee equipment type.");
         if (item.FormKey != weapon.Form || item.RecordType != "WEAP" || item.Count <= 0)
             throw new InvalidDataException("Melee condition update differs from the equipped weapon instance.");
         if (!CanUse(weapon, item)) throw new InvalidOperationException("A broken weapon cannot attack.");
-        return ApplyLoss(weapon, item, ItemHealthLoss(records, weapon.Form, []));
+        return ApplyLoss(weapon, item, ItemHealthLoss(records, weapon.Form, []) * wear);
     }
 
     private static FalloutCampaignItem ApplyLoss(FalloutWeaponPresentation weapon,

@@ -8,11 +8,11 @@ internal sealed class FalloutBarterPricing
     private readonly float _buyBase, _buyMultiplier, _sellBase, _sellMultiplier;
     private readonly float _conditionBase, _conditionMultiplier, _conditionExponent;
 
-    internal FalloutBarterPricing(FalloutPluginStack records, Func<FalloutFormKey, int?>? scripted = null)
+    internal FalloutBarterPricing(FalloutPluginStack records, Func<FalloutFormKey, int?>? scripted = null, Func<float, float>? asked = null)
     {
         _buyBase = Setting(records, "fBarterBuyBase");
         _buyMultiplier = Setting(records, "fBarterBuyMult");
-        _scripted = scripted;
+        _scripted = scripted; _asked = asked;
         _sellBase = Setting(records, "fBarterSellBase");
         _sellMultiplier = Setting(records, "fBarterSellMult");
         _conditionBase = Setting(records, "fItemConditionValueBase");
@@ -21,6 +21,7 @@ internal sealed class FalloutBarterPricing
     }
 
     private readonly Func<FalloutFormKey, int?>? _scripted;
+    private readonly Func<float, float>? _asked;
 
     internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount)
     {
@@ -39,6 +40,7 @@ internal sealed class FalloutBarterPricing
         // before applying an explicit ShowBarterMenu discount.
         baseFactor = vendorSells ? Math.Max(1, baseFactor) : Math.Min(1, baseFactor);
         var factor = baseFactor * discountFactor;
+        if (vendorSells && _asked is { } asked) factor = asked(factor);
         if (!float.IsFinite(factor) || factor < 0)
             throw new InvalidDataException("Winning barter settings produce a negative or non-finite price.");
 

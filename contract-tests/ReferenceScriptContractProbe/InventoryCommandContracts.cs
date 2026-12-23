@@ -306,7 +306,14 @@ internal static partial class InventoryCommandContracts
             "Rejected native weapon retirement published an inventory prefix.");
         Script("Actor.AddItem Loot 0 1"); Script("Actor.RemoveItem Loot 0 1"); Script("Activator.AddItem Loot 1");
         Require(before == JsonSerializer.Serialize(world.Capture()), "Nothing given or taken, or given to what holds nothing, changed an inventory.");
-        Reject(() => Script("Creature.RemoveItem Loot 1.5"));
+        // Merchants give away a share of what they have, which seldom is a whole number: half a thing is none.
+        Script("Actor.AddItem Loot .5 1"); Script("Actor.RemoveItem Loot .9 1");
+        Require(before == JsonSerializer.Serialize(world.Capture()), "Part of a thing was given or taken.");
+        var held = contents.Item(Key(2))?.Count ?? 0;
+        Script("Actor.AddItem Loot 2.9 1"); Require(contents.Item(Key(2))?.Count == held + 2, "A share of things was not rounded down when given.");
+        Script("Actor.RemoveItem Loot 1.5 1"); Require(contents.Item(Key(2))?.Count == held + 1, "A share of things was not rounded down when taken.");
+        Script("Actor.RemoveItem Loot 1 1"); Require((contents.Item(Key(2))?.Count ?? 0) == held, "What was given could not be taken back.");
+        before = JsonSerializer.Serialize(world.Capture());
         Reject(() => commands.Execute(new(FalloutInventoryCommandKind.Remove, Key(0x900), Item: Key(2), Count: -1)));
         Require(before == JsonSerializer.Serialize(world.Capture()), "Rejected count or target arguments changed reference state.");
         using var cold = new FalloutReferenceWorld(records);

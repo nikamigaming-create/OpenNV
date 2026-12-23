@@ -26,7 +26,7 @@ internal partial class RuntimeNativePlayer
         if (itemData.Length != 15) throw new NotSupportedException("Melee WEAP DATA extent is unbound.");
         var baseDamage = BinaryPrimitives.ReadInt16LittleEndian(itemData[12..]);
         if (baseDamage < 0) throw new InvalidDataException("Melee WEAP damage is negative.");
-        _ = (_damage ?? throw new InvalidOperationException("Player damage owner is absent.")).Resolve(weapon.Form, baseDamage);
+        _ = (_damage ?? throw new InvalidOperationException("Player damage owner is absent.")).Resolve(weapon.Form, baseDamage) with { Aimed = VatsBurstActive };
 
         // Admit every actual paired-view candidate before the shared action
         // owner selects its one retained variant. A singular PrepareAction
@@ -72,8 +72,10 @@ internal partial class RuntimeNativePlayer
         var end = origin + direction * range;
         if (!origin.IsFinite() || !direction.IsFinite() || direction.LengthSquared() < .99f || !end.IsFinite())
             throw new InvalidDataException("Melee attack transform is invalid.");
-        var selectedActor = SelectPlayerMeleeActor(weapon, aim);
-        using var collision = selectedActor is null ? CastShotRay(origin, end) : new Godot.Collections.Dictionary();
+        // An aimed blow lands on whoever it was meant for, or on nobody.
+        var aimedShot = CaptureVatsShotOwner(); var aimed = aimedShot?.Attack;
+        var selectedActor = aimed is null ? SelectPlayerMeleeActor(weapon, aim) : AimedContact(aimed, weapon);
+        using var collision = selectedActor is null && aimed is null ? CastShotRay(origin, end) : new Godot.Collections.Dictionary();
         var collider = collision.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node : null;
         var point = collision.TryGetValue("position", out var position) ? position.AsVector3() : end;
         var normal = collision.TryGetValue("normal", out var colNorm) ? colNorm.AsVector3() : -direction;
@@ -101,7 +103,9 @@ internal partial class RuntimeNativePlayer
             {
                 var baseDamage = BinaryPrimitives.ReadInt16LittleEndian(itemData[12..]);
                 var damage = (_damage ?? throw new InvalidOperationException("Player damage owner is absent."))
-                    .Resolve(weapon.Form, baseDamage);
+                    .Resolve(weapon.Form, baseDamage) with
+                { Aimed = aimed is not null };
+                if (aimed is not null && weapon.Automatic) damage = damage with { Amount = damage.Amount * _presentationRecords.NumericSettings.Float("fVATSAutomaticMeleeDamageMult") };
                 hit = combat.Hit(collider, damage, _presentationRecords.RuntimeFormKey(0x14),
                     _combatLevel!(), _combatGlobals!, weapon.OnHitBehavior, _weaponHandling!.NextShotRandomUnit,
                     hitWeapon: weapon.Form);
@@ -115,7 +119,8 @@ internal partial class RuntimeNativePlayer
             _damageError = error.Message;
             throw;
         }
-        _weaponHandling!.ApplyMeleeConditionWear(weapon, _presentationRecords!);
+        RecordVatsImpact(aimedShot, hit); PublishVatsShot();
+        _weaponHandling!.ApplyMeleeConditionWear(weapon, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form));
         FalloutImpact? impact = null;
         if (collider is not null && !impactBytes.IsEmpty)
         {

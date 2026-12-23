@@ -71,9 +71,9 @@ internal static class DialoguePackageQueryContracts
             scriptedObserver.QueryNativeCondition = value => value.FormArgument1 == listener ? 1 : 0;
             Check(visibility.Evaluate(detect, new(speaker)) == 1, "A PACK target did not use the declaring master's actor.");
             scriptedObserver.QueryNativeCondition = null;
-            Reject(() => visibility.Evaluate(detect, new(speaker)));
+            Check(visibility.Evaluate(detect, new(speaker)) == 0, "Somebody out of sight noticed the package target.");
             Reject(() => visibility.Evaluate(detect with { Owner = source }, new(speaker)));
-            Console.WriteLine("OPENNV_COMBAT_TARGET_QUERY_PASS typed=true live=true implicitPackage=true noObserverRefused=true");
+            Console.WriteLine("OPENNV_COMBAT_TARGET_QUERY_PASS typed=true live=true implicitPackage=true absentObserverSeesNothing=true");
             ScriptQuery("GetIsCurrentPackage FirstActorPackage", true);
             ScriptQuery("BoundCreature.GetIsCurrentPackage OtherActorPackage", false);
             ScriptQuery("( GetSelf ).GetIsCurrentPackage FirstActorPackage", true);
@@ -111,8 +111,8 @@ internal static class DialoguePackageQueryContracts
             Check(context.Evaluate(condition) == 0, "An active owner with no package acquired an invented assignment.");
             speakerState.QueryCurrentPackage = null;
             Reject(() => context.Evaluate(condition));
-            Reject(() => context.Evaluate(condition with { RunOn = 2 }));
-            Reject(() => context.Evaluate(condition with { RunOn = 3 }));
+            Check(context.Evaluate(condition with { RunOn = 2 }) == 0, "A package question about nobody was true of the speaker.");
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => world.CurrentPackage(Key(0x903)));
             var absent = new FalloutDialogueConditions(records, new(records), speaker, identity, Fallback);
             Reject(() => absent.Evaluate(condition));

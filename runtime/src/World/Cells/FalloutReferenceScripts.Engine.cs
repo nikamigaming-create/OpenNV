@@ -53,6 +53,10 @@ internal sealed partial class FalloutReferenceScripts
                 world.StepReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]), operation == "addreputation"); return true;
             case "addreputationexact" or "removereputationexact" when arguments.Count == 3:
                 world.MoveReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]) * (operation == "addreputationexact" ? 1 : -1)); return true;
+            // One is eaten once. Whoever sleeps through it does not wake again.
+            case "startcannibal" when arguments.Count == 1: world.SetScriptFact(FalloutScriptFactKind.Eaten, target, 1); return true;
+            case "startmistersandman" when arguments.Count == 1:
+                _ = world.KillActor(target, call.Reference(arguments[0]), host.PlayerLevel?.Invoke() ?? 1, host.Globals); return true;
             case "stopcombat" when arguments.Count == 0: world.StopCombat(target); return true;
             case "sendassaultalarm" or "sendtrespassalarm" when arguments.Count <= 2:
                 world.RaiseAlarm(target, arguments.Count == 0 ? records.RuntimeFormKey(0x14) : call.Reference(arguments[0]),
@@ -306,7 +310,7 @@ internal sealed partial class FalloutReferenceScripts
                 var asked = 0; for (var index = 0; index < arguments.Count; index++) if (arguments[index].Number != 0) asked |= 1 << index;
                 return Ask(player, number: arguments.Count == 0 ? 1 : asked);
             }),
-            _ => null,
+            _ => Answer(operation, target, Key),
         };
     }
 

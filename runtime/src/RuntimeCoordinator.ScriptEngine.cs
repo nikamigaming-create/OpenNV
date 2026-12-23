@@ -39,9 +39,27 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "getpcsleephours" => NativeSleepHours,
             "getlastplayeraction" => _nativePlayer?.ScriptAnimationAction == 2 ? 3 : 0,
             // Nobody here gambles yet, so nobody has won anything.
-            "getcasinowinningslevel" => 0,
+            "getcasinowinningslevel" or "getcasinowinningstage" => 0,
+            "getradiationlevel" => player ? _nativePlayer?.RadiationLevel ?? 0 : 0,
+            "istimepassing" => NativeSleeping ? 1 : 0,
+            "whichservicemenu" => _nativeOpeningStageDriver?.LastService ?? 0,
+            "getvatsrightareafree" or "getvatsrighttargetvisible" => NativeRoomBeside(target, Vector3.Right),
+            "getvatsleftareafree" or "getvatslefttargetvisible" => NativeRoomBeside(target, Vector3.Left),
+            "getvatsfrontareafree" or "getvatsfronttargetvisible" => NativeRoomBeside(target, Vector3.Forward),
+            "getvatsbackareafree" or "getvatsbacktargetvisible" => NativeRoomBeside(target, Vector3.Back),
             _ => _nativeOpeningStageDriver!.AskScriptQuestion(question, target, form, number),
         };
+    }
+
+    // How far one can go from somebody to one side before something stands in the way, in the games' own measure.
+    private double NativeRoomBeside(FalloutFormKey who, Vector3 side)
+    {
+        const float Furthest = 512; var units = _configuration.World.GameUnitsToMeters;
+        if ((who == NativePlayerReference ? _nativePlayer : _nativeReferencePresentation?.Nodes.GetValueOrDefault(who)) is not { } body) return 0;
+        var from = body.GlobalPosition + Vector3.Up * ShoulderMetres; var to = from + body.GlobalBasis.Orthonormalized() * side * Furthest * units;
+        var query = PhysicsRayQueryParameters3D.Create(from, to); if (body is CollisionObject3D own) query.Exclude = [own.GetRid()];
+        var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0 ? Furthest : from.DistanceTo((Vector3)hit["position"]) / units;
     }
 
     bool IFalloutScriptEngine.Do(string operation, FalloutFormKey target, IReadOnlyList<FalloutFormKey> forms, IReadOnlyList<double> numbers)

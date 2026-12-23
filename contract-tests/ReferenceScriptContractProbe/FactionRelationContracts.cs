@@ -95,7 +95,7 @@ internal static class FactionRelationContracts
                 Query(world, value with { RunOn = 2, Reference = 0x92 }) == 9,
                 "Actor-value scope did not resolve actual self, package target and explicit reference.");
             Reject(() => Query(world, value with { Argument1 = 47 }));
-            Reject(() => Query(world, value with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Query(world, value with { RunOn = 3 }));
             var distance = value with { Function = 1, Argument1 = 0x14 };
             world.Get(Key(0x91)).QuerySpatialPlacement = () => new(Key(0x80), [3, 4, 12], [0, 0, 0]);
             Require(Query(world, distance, new(Key(0x80), [0, 0, 0], [0, 0, 0])) == 13,
@@ -122,8 +122,8 @@ internal static class FactionRelationContracts
                 "Same-cell scope ignored current moved placement, package target or explicit source reference.");
             Reject(() => Query(world, sameCell));
             Reject(() => Query(world, sameCell with { Argument2 = 1 }, playerHere));
-            Reject(() => Query(world, sameCell with { RunOn = 3 }, playerHere));
-            Reject(() => Query(world, sameCell with { RunOn = 2, Reference = 0 }, playerHere));
+            ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 3 }, playerHere));
+            ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 2, Reference = 0 }, playerHere));
             world.Get(Key(0x91)).QuerySpatialPlacement = () => playerElsewhere;
             Reject(() => Query(world, sameCell, playerElsewhere));
             world.Get(Key(0x91)).QuerySpatialPlacement = null;
@@ -136,7 +136,7 @@ internal static class FactionRelationContracts
                 Query(spatialCold, sameCell with { Argument1 = 0x92 }) == 0 &&
                 JsonSerializer.Serialize(spatialCold.Capture()) == coldBeforeQuery,
                 "Cold same-cell query lost moved cell state or mutated authoritative state.");
-            Reject(() => Query(world, sameCell with { Function = 45 }, playerHere));
+            Require(Query(world, sameCell with { Function = 45 }, playerHere) == 0, "Somebody out of sight noticed the player.");
             Console.WriteLine("OPENNV_AI_SAME_CELL_CONTRACT_PASS fullBinaryReader=true winningMaster=true actualPlayerCell=true placedReferenceTarget=true scopedSubject=true movedCold=true nativeCellMismatchRefused=true unknownDetectionRefused=true");
             Console.WriteLine("OPENNV_FACTION_AI_REFERENCE_CONTRACT_PASS winningSource=true directional=true objectAndQuest=true liveCombat=true cold=true atomicReject=true actualActorValues=true scopedQueries=true nativePoseDistance=true unsupportedRefused=true");
         }

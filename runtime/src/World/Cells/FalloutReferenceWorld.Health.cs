@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed record FalloutActorInjury(bool Dead, FalloutFormKey? Killer,
     IReadOnlyDictionary<byte, float> LimbDamage, bool DeathInventoryGranted = false, IReadOnlyList<byte>? SeveredParts = null,
-    bool DeathEventPending = false, double DeathEventElapsed = 0, byte? LastPart = null);
+    bool DeathEventPending = false, double DeathEventElapsed = 0, byte? LastPart = null, IReadOnlyList<byte>? BurstParts = null);
 
 internal sealed record FalloutActorHit(FalloutFormKey Reference, byte Part, float HealthBefore, float HealthAfter,
     float HealthDamage, float LimbDamage, bool Died, bool Dead, uint ImpactMaterial);
@@ -158,6 +158,7 @@ internal sealed partial class FalloutReferenceWorld
         injury = BeginActorDeath(actor, source, injury, killer, level, globals);
         actor.ActorValues["health"] = changed;
         actor.Injury = injury;
+        Slain?.Invoke(reference, killer);
         return true;
     }
 
@@ -235,7 +236,17 @@ internal sealed partial class FalloutReferenceWorld
         if (injury.SeveredParts is { } severed && (!injury.Dead && severed.Count != 0 ||
             severed.Distinct().Count() != severed.Count || severed.Any(type => !body.Parts.Any(part => part.Type == type && (part.Flags & 1) != 0))))
             throw new InvalidDataException("Saved severed limb is invalid for its source body.");
+        if (injury.BurstParts is { } burst && (!injury.Dead && burst.Count != 0 || burst.Distinct().Count() != burst.Count ||
+            burst.Any(type => !body.Parts.Any(part => part.Type == type && (part.Flags & 8) != 0))))
+            throw new InvalidDataException("Saved burst limb is invalid for its source body.");
         actor.Injury = injury with { LimbDamage = new Dictionary<byte, float>(injury.LimbDamage), SeveredParts = injury.SeveredParts?.ToArray() };
+    }
+
+    internal void BurstLimb(FalloutFormKey reference, byte type)
+    {
+        var actor = Actor(reference); if (actor.Injury is not { Dead: true } injury) throw new InvalidOperationException("Only the dead burst.");
+        if (!BodyParts(reference).Parts.Any(part => part.Type == type && (part.Flags & 8) != 0)) throw new NotSupportedException("The source body part does not burst.");
+        actor.Injury = injury with { BurstParts = (injury.BurstParts ?? []).Append(type).Distinct().Order().ToArray() };
     }
 
     internal void SeverLimb(FalloutFormKey reference, byte type)

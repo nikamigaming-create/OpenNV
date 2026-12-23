@@ -36,6 +36,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 GameTime: gameTime, RewardKarma: RewardPlayerKarma, Engine: ScriptEngine,
                 PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters));
         _playerAbilities.BindExecutor(executor.ExecuteActiveEffect);
+        _runOnPlayer = (script, program) => executor.ExecuteActiveEffect(PlayerKey, script, program, new(script));
         _deliveredEffects = new(_pluginStack, executor.ExecuteActiveEffect, restore?.State.DeliveredEffects)
         {
             Exists = actor => _pluginStack.RuntimeFormId(actor) == 0x14 || _scripts.References!.StillThere(actor),
@@ -59,16 +60,30 @@ internal partial class RuntimeNativeOpeningStageDriver
                 .TryChangeActorValue(name, operation, value);
             return;
         }
-        if (OpenNV.Runtime.Content.Definitions.FalloutActorValueNames.TryParse(name, out var id) && (int)id is 73 or 74 or 75)
+        if (OpenNV.Runtime.Content.Definitions.FalloutActorValueNames.TryParse(name, out var id) && (int)id is 12 or 54 or 73 or 74 or 75)
         {
             (operation, value) = FalloutActorValueCommands.Directed(operation, value);
-            var change = (float)FalloutActorValueCommands.Argument(operation, value); var now = (float)_ingestibles.Need((int)id);
-            // Being made better is having less of it.
-            _ingestibles.SetNeed((int)id, FalloutActorValueCommands.Operation(operation) switch
-            { FalloutActorValueOperation.Damage => now - change, FalloutActorValueOperation.Restore => now + change, FalloutActorValueOperation.SetBase or FalloutActorValueOperation.ForceCurrent => change, _ => now + change });
+            var change = (float)FalloutActorValueCommands.Argument(operation, value); var points = (int)id == 12;
+            var now = (int)id switch { 12 => Vitals.ExactActionPoints, 54 => Vitals.RadiationRads, _ => (float)_ingestibles.Need((int)id) };
+            // Of radiation, hunger, thirst and tiredness harm is having more, and being made better is having less.
+            var next = FalloutActorValueCommands.Operation(operation) switch
+            {
+                FalloutActorValueOperation.Damage => points ? now - change : now + change,
+                FalloutActorValueOperation.Restore => points ? now + change : now - change,
+                FalloutActorValueOperation.SetBase or FalloutActorValueOperation.ForceCurrent => change,
+                _ => now + change
+            };
+            if ((int)id == 54) _vitals.Publish(Vitals with { RadiationRads = Math.Max(0, next) });
+            else if (points)
+            {
+                next = Math.Clamp(next, 0, Vitals.MaximumActionPoints); var shown = (int)MathF.Ceiling(next);
+                _vitals.Publish(Vitals with { ActionPoints = shown, ActionPointFraction = shown - next });
+            }
+            else _ingestibles.SetNeed((int)id, Math.Max(0, next));
             return;
         }
         if (_playerSkills.IsSkill(name)) _playerSkills.ChangeSkill(name, operation, value);
+        else if (!FalloutPlayerActorValues.HasPool(name) && FalloutPlayerActorValues.IsMade((int)id)) _playerActorValues.ChangeMade((int)id, operation, value, _playerSkills.Value((int)id));
         else _playerActorValues.Change(name, operation, value);
     }
 }

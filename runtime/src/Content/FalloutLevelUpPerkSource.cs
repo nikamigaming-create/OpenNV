@@ -47,6 +47,8 @@ internal sealed record FalloutLevelUpPerkSource(FalloutFormKey Form, string Sour
             if (end < 0 || fields[end].Data.Length != 0 || fields[(index + 1)..end].Any(field => field.Signature == "PRKE"))
                 throw new InvalidDataException("Perk effect is unterminated or overlaps another effect.");
             var group = fields[(index + 1)..end];
+            // One shipped perk has an entry with nothing written in it; it only takes up a number.
+            if (group.Length == 0) { effects.Add(new(header[0], header[1], header[2], effects.Count, null, null, null)); index = end; continue; }
             var payloads = group.Where(field => field.Signature == "DATA").ToArray();
             if (payloads.Length != 1) throw new InvalidDataException("Perk effect has missing or duplicate data.");
             var payload = payloads[0].Data.Span;
@@ -75,10 +77,10 @@ internal sealed record FalloutLevelUpPerkSource(FalloutFormKey Form, string Sour
             index = end;
         }
         var declarations = top.Where(field => field.Signature == "DATA").ToArray();
-        if (declarations.Length != 1 || declarations[0].Data.Length != 5)
-            throw new NotSupportedException("Level-up PERK metadata requires its five-byte declaration.");
+        if (declarations.Length != 1 || declarations[0].Data.Length is not (4 or 5))
+            throw new NotSupportedException("Level-up PERK metadata requires its four or five byte declaration.");
         var data = declarations[0].Data.Span;
-        if (data[0] > 1 || data[3] > 1 || data[4] > 1)
+        if (data[0] > 1 || data[3] > 1 || data.Length > 4 && data[4] > 1)
             throw new InvalidDataException("Perk declaration flags are invalid.");
         var nextFields = top.Where(field => field.Signature == "NNAM").ToArray();
         if (nextFields.Length > 1 || nextFields.Any(field => field.Data.Length != 4))
@@ -89,7 +91,7 @@ internal sealed record FalloutLevelUpPerkSource(FalloutFormKey Form, string Sour
             throw new InvalidDataException("Next-perk source link is not PERK.");
         return new(form, Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant(),
             Text("EDID", true)!, Text("FULL"), Text("DESC"), Text("ICON"), Text("MICO"),
-            data[0] != 0, data[1], data[2], data[3] != 0, data[4] != 0,
+            data[0] != 0, data[1], data[2], data[3] != 0, data.Length > 4 && data[4] != 0,
             top.Where(field => field.Signature == "CTDA").Select(field => FalloutCondition.Read(source, field.Data.Span)).ToArray(),
             effects, next);
 

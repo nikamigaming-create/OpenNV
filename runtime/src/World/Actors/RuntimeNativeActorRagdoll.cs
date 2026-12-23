@@ -277,6 +277,7 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             }
         }
         foreach (var cut in saved?.Cuts ?? []) Sever(cut.Part, cut);
+        foreach (var burst in _state.BurstParts) Burst(burst);
         _active = true; _state.CaptureRagdoll = Capture;
         Publish();
     }
@@ -329,6 +330,20 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         foreach (var body in _bodies) body.Node.Sleeping = false;
     }
 
+    private readonly List<int> _burst = [];
+
+    /// <summary>What has burst is no longer there: neither to be seen nor to be bumped into.</summary>
+    internal void Burst(byte type)
+    {
+        var root = _skeleton.BoneIndex(_parts.Single(part => part.Type == type).Node);
+        // Of a burst trunk the severed limbs remain. A body without separate parts goes altogether.
+        var trunk = type == 0 && _severed.Count != 0; var kept = trunk ? _severed.Select(limb => _skeleton.BoneIndex(_parts.Single(part => part.Type == limb).Node)).ToArray() : [];
+        if (trunk) foreach (var mesh in _partMeshes) { if (mesh.GetMeta("opennv_nif_body_part").AsInt32() is 0 or (>= 200 and < 1000) or >= 1000) mesh.SetMeta("opennv_nif_authored_visible", mesh.Visible = false); }
+        else _burst.Add(type == 0 ? 0 : root);
+        foreach (var body in _bodies.Where(body => (type == 0 || DescendsFrom(body.Bone, root)) && !kept.Any(limb => DescendsFrom(body.Bone, limb))))
+            GamebryoReferenceEnableRuntime.SetCollisionFilter(body.Node, 0, body.Node.CollisionMask);
+    }
+
     private bool DescendsFrom(int bone, int parent)
     {
         for (var current = bone; current >= 0; current = _skeleton.Node.GetBoneParent(current))
@@ -354,12 +369,15 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
     private void Publish()
     {
         var inverse = _skeleton.Node.GlobalTransform.AffineInverse();
+        foreach (var bone in _burst) _skeleton.Node.SetBonePoseScale(bone, Vector3.One);
         foreach (var body in _bodies)
         {
             var target = inverse * body.Node.GlobalTransform * body.Attachment.AffineInverse();
             var parent = _skeleton.Node.GetBoneParent(body.Bone);
             _skeleton.Node.SetBonePose(body.Bone, parent < 0 ? target : _skeleton.Node.GetBoneGlobalPose(parent).AffineInverse() * target);
         }
+        // Everything that hangs on the bone goes with it, faces and hats included.
+        foreach (var bone in _burst) _skeleton.Node.SetBonePoseScale(bone, Vector3.One * .0001f);
     }
 
     internal FalloutActorRagdollState Capture() => new(_sourceHash, _bodies.Select(body => new FalloutRagdollBodyState(body.Source,

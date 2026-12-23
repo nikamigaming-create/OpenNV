@@ -64,8 +64,32 @@ internal partial class RuntimeNativePlayer
         return space;
     }
 
+    /// <summary>What the cells around the player hold; the places that radiate among them are looked up once.</summary>
+    internal Func<IReadOnlyList<FalloutPlacedReference>?>? PlacedAround { get; set; }
+    private IReadOnlyList<FalloutPlacedReference>? _placedAround;
+    private FalloutPlacedReference[] _radiating = [];
+
+    /// <summary>The radiation in the air where the player stands, in rads a second.</summary>
+    internal float RadiationLevel { get; private set; }
+
+    // It is strongest in the middle of such a place and dies away towards its edge.
+    private float RadiationInTheAir()
+    {
+        if (PlacedAround?.Invoke() is { } around && !ReferenceEquals(around, _placedAround))
+        { _placedAround = around; _radiating = [.. around.Where(place => place is { Radiation: > 0, RadiusAdjustmentGameUnits: > 0 })]; }
+        var level = 0f; var at = GlobalPosition / UnitsToMeters;
+        foreach (var place in _radiating)
+        {
+            var away = at.DistanceTo(new(place.Position[0], place.Position[2], -place.Position[1])) / place.RadiusAdjustmentGameUnits!.Value;
+            if (away < 1 && _hitReferences?.IsEnabled(place.FormKey) != false) level += place.Radiation!.Value * (1 - away);
+        }
+        return level;
+    }
+
     private void AdvanceExplosionExposure(double delta)
     {
+        RadiationLevel = RadiationInTheAir();
+        if (RadiationLevel > 0 && delta > 0) _applyRadiation?.Invoke((float)(RadiationLevel * delta));
         for (var index = _explosionExposure.Count - 1; index >= 0; index--)
         {
             var exposure = _explosionExposure[index];

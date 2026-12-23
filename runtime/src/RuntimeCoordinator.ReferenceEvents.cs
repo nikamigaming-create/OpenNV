@@ -119,6 +119,8 @@ public partial class RuntimeCoordinator
         {
             Player = _nativePlayer,
             Interact = ActivateNativeObject,
+            PickPocket = TryPickPocket,
+            PerkActionOn = reference => _nativeOpeningStageDriver?.PerkActionOn(reference),
             ObservePlayerActivationBegin = BeginNativeBotActivation,
             ObservePlayerActivationEnd = EndNativeBotActivation,
             ObservePlayerActivationFinished = (reference, successful) => _botInteractions.Finish(reference.ToString(), successful)

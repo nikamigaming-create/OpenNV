@@ -106,7 +106,7 @@ public partial class NativeReferenceEventsAudit
                 world.PlayerNotes.Restore(JsonSerializer.Deserialize<FalloutPlayerNotesSnapshot>(before));
                 Require(query(condition) == 1, "Native adapter lost cold-restored membership.");
                 RejectReputationAdapter(() => query(condition with { Argument1 = 2 }));
-                RejectReputationAdapter(() => query(condition with { RunOn = 3 }));
+                NeverTrue(() => query(condition with { RunOn = 3 }));
                 RejectReputationAdapter(() => query(condition with { RunOn = 2, Reference = 2 }));
                 Require(JsonSerializer.Serialize(world.PlayerNotes.Capture()) == before, "Refused native query mutated membership.");
                 world.PlayerNotes.Restore(null);

@@ -74,6 +74,8 @@ internal sealed partial class FalloutReferenceWorld
             throw new InvalidDataException("IsLastIdlePlayed subject is not a placed actor.");
         // A retained receipt does not identify the current native process tier.
         // Low-process visibility and player history need their own owners.
+        // Nobody plays anything where no one can see them.
+        if (Get(subject) is { QueryLastIdleRequest: null, QuerySpatialPlacement: null }) return 0;
         var query = Get(subject).QueryLastIdleRequest ??
             throw new NotSupportedException("IsLastIdlePlayed has unknown native process visibility.");
         var history = query() ??

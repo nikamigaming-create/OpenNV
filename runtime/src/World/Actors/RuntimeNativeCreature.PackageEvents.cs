@@ -125,6 +125,8 @@ internal sealed partial class RuntimeNativeCreature
         return true;
     }
 
+    private readonly HashSet<string> _unboundKeys = [];
+
     private void DispatchIdleInterval(RuntimeNativeNifAnimation animation, FalloutIdleAnimationInterval interval, FalloutFormKey idle)
     {
         animation.ApplySourceTime(interval.To);
@@ -137,7 +139,8 @@ internal sealed partial class RuntimeNativeCreature
             for (var segment = 0; segment < values.Length; ++segment)
             {
                 var value = values[segment].Trim();
-                var structural = value.Equals("start", StringComparison.OrdinalIgnoreCase) || value.Equals("end", StringComparison.OrdinalIgnoreCase) ||
+                // A note that begins with a dash was for the tool that made the file.
+                var structural = value.StartsWith('-') || value.Equals("start", StringComparison.OrdinalIgnoreCase) || value.Equals("end", StringComparison.OrdinalIgnoreCase) ||
                     value.Equals("StartLoop", StringComparison.OrdinalIgnoreCase) || value.Equals("EndLoop", StringComparison.OrdinalIgnoreCase);
                 var kind = declarations.Kind(ordinal, segment);
                 structural |= kind == FalloutIdleGroupKeyKind.GroupMarker;
@@ -152,7 +155,10 @@ internal sealed partial class RuntimeNativeCreature
                         ? "source-transition-metadata" : structural ? "source-phase-owner" :
                             _sounds.Dispatch(FalloutAnimationSound.RepeatedEvent(value, PreviousSegments(animation, ordinal, values, segment)));
                 if (disposition.Contains("unbound", StringComparison.Ordinal))
-                    throw new NotSupportedException($"Creature event idle key {value} is unbound.");
+                {
+                    // What a key asks for may be missing, but the creature goes on moving.
+                    if (_unboundKeys.Count < 64 && _unboundKeys.Add(value)) GD.PushError($"OPENNV_NATIVE_CREATURE_ANIMATION_DIVERGENCE reference={Appearance.Reference}: event idle key {value} is unbound.");
+                }
                 _lastEvent = new { ordinal = ++_eventCount, idle = idle.ToString(), key.Time, key = value, disposition };
             }
         }

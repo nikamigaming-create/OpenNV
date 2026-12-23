@@ -53,8 +53,6 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
             points = _owner.Allocated.GetValueOrDefault(row.Skill.Value),
             delta = _owner.AllocatedDeltas.GetValueOrDefault(row.Skill.Value),
         }).ToArray(),
-        unsupportedPerks = _perks.Rows.Where(row => _owner.UnsupportedPerk(row.Perk!.Form) is not null)
-            .Select(row => new { form = row.Perk!.Form.ToString(), error = _owner.UnsupportedPerk(row.Perk.Form) }).ToArray(),
         error = Error ?? _owner.Error,
         unbound = "source-list-sort-ties,scrollbar-drag,focus-and-click-audio,XP-notification-timing,retail-and-XR-pixels"
     };
@@ -203,9 +201,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
     private void Focus(Row row)
     {
         _focused = row;
-        var unsupported = row.Perk is { } perk ? _owner.UnsupportedPerk(perk.Form) : null;
-        _tiles.Text[_description] = unsupported is null ? row.Description :
-            row.Description + "\n\nUnsupported perk effect: " + unsupported;
+        _tiles.Text[_description] = row.Description;
         if (row.Icon is { Length: > 0 } icon) { _tiles.SetFilename(_icon, icon); _tiles.Bind(_icon, "visible", 1); }
         else _tiles.Bind(_icon, "visible", 0);
         _tiles.Bind(Current.Tile, "_highlight_y", _tiles.Number(row.Tile, "y"));

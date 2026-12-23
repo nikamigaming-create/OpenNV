@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Cells;
 
@@ -87,6 +88,71 @@ public partial class RuntimeCoordinator
             .Where(row => row.Base.Signature == "FURN" && FalloutDialogueTopic.Text(row.Base.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span).Contains(kind, StringComparison.OrdinalIgnoreCase))
             .OrderBy(row => row.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).ToArray();
         if (near.Length == 0) return "nothing of the kind"; _nativeReferenceEvents!.ScriptActivate(near[0].Key, NativePlayerReference, true); return $"{near[0].Key} {MenuState}";
+    }
+
+    /// <summary>Stands the player a step from the nearest person, facing them, for tools.</summary>
+    internal string FaceNearest(float metres, bool behind)
+    {
+        if (NearestPerson() is not { } who) return "nobody is here";
+        var side = who.Body.GlobalBasis.Orthonormalized() * Vector3.Forward * (behind ? -1 : 1); side.Y = 0;
+        _nativePlayer!.GlobalPosition = who.Body.GlobalPosition + side.Normalized() * metres + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
+        _nativePlayer.LookToward(who.Body.GlobalPosition + Vector3.Up * 1.2f); return $"{who.Key}";
+    }
+
+    private (FalloutFormKey Key, Node3D Body)? NearestPerson() => _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree())
+        .OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).Select(pair => ((FalloutFormKey, Node3D)?)(pair.Key, pair.Value)).FirstOrDefault();
+
+    internal string HandState => _nativePlayer!.HandState;
+    internal string FireAction => _configuration.Player.DesktopInput.Fire.Action;
+
+    /// <summary>What the player is offered to do with the nearest person, and doing it, for tools.</summary>
+    internal string TouchNearest()
+    {
+        if (NearestPerson() is not { } who) return "nobody is here";
+        var offered = _nativeOpeningStageDriver?.PerkActionOn(who.Key)?.Words; var done = _nativeReferenceEvents!.TryActivate(who.Body);
+        return $"{who.Key} offered={offered} done={done} dead={_nativeReferences!.IsDead(who.Key)} health={_nativeReferences.Health(who.Key).Current:f0} eaten={_nativeReferences.ScriptFact(FalloutScriptFactKind.Eaten, who.Key)?.Number}";
+    }
+
+    /// <summary>Stands before the nearest person who greets passers-by, for tools. What they say is up to them.</summary>
+    internal string Hello()
+    {
+        var near = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree()).ToArray();
+        var who = near.Where(pair => _nativeOpeningStageDriver!.Greets(pair.Key)).OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).FirstOrDefault();
+        if (who.Value is null) return $"nobody of {near.Length} greets";
+        var side = who.Value.GlobalBasis.Orthonormalized() * Vector3.Forward; side.Y = 0;
+        _nativePlayer!.GlobalPosition = who.Value.GlobalPosition + side.Normalized() * 1.4f + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
+        _nativePlayer.LookToward(who.Value.GlobalPosition + Vector3.Up * 1.5f); return $"{who.Key} of {near.Length} busy={_nativeOpeningStageDriver!.Hello(who.Key)}";
+    }
+    internal string AimAt(int count) => _nativePlayer!.AimAt(count);
+    internal string AimState => _nativePlayer!.AimState;
+    internal string Talk => _nativeOpeningStageDriver!.Talk;
+    internal string DeedState => _nativeOpeningStageDriver!.DeedState;
+    /// <summary>Takes the nearest thing that belongs to somebody else, for tools.</summary>
+    internal string StealNearest()
+    {
+        var near = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value.IsVisibleInTree() &&
+                FalloutReferenceWorld.IsInventoryItem(_nativePluginStack!.GetEffective(_nativeReferences!.Get(pair.Key).Base).Signature) && _nativeOpeningStageDriver!.StolenFrom(pair.Key) is not null)
+            .OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).Select(pair => (Key: (FalloutFormKey?)pair.Key, pair.Value)).FirstOrDefault();
+        if (near.Key is not { } thing) return "nothing here is anybody's";
+        var owner = _nativeOpeningStageDriver!.StolenFrom(thing); return $"{thing} owner={owner} done={_nativeReferenceEvents!.TryActivate(near.Value)}";
+    }
+
+    /// <summary>Kills the nearest person and blows one part of them apart, for tools.</summary>
+    internal string BurstNearest(byte part)
+    {
+        if (NearestPerson() is not { } who) return "nobody is here";
+        // The first time it is killed; the next, when it lies there, the part goes.
+        if (_nativeReferences!.KillActor(who.Key, NativePlayerReference, 1, _nativeGlobals)) return $"{who.Key} killed"; var limb = _nativeReferences.BodyParts(who.Key).Parts.Single(one => one.Type == part);
+        World.Actors.RuntimeNativeActorCombat.Find(who.Body)!.BurstLimb(limb); return $"{who.Key} burst={string.Join(',', _nativeReferences.Get(who.Key).Injury?.BurstParts ?? [])} severed={string.Join(',', _nativeReferences.Get(who.Key).Injury?.SeveredParts ?? [])}";
+    }
+
+    /// <summary>Reads or takes something as from the Pip-Boy, for tools.</summary>
+    internal string TakeAid(string id)
+    {
+        var item = new[] { "BOOK", "ALCH" }.SelectMany(_nativePluginStack!.EffectiveRecords).First(row => row.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID") is { Data.Length: > 0 } name &&
+            FalloutDialogueTopic.Text(name.Data.Span).Equals(id, StringComparison.OrdinalIgnoreCase));
+        var skill = FalloutSkillBook.Skill(_nativePluginStack!, item.FormKey); float Now() => skill is { } value ? _nativeReferences!.PlayerValue!(value) : 0; var before = Now();
+        _nativeOpeningStageDriver!.UseAid(item.FormKey); return $"{item.FormKey} skill={skill} from={before} to={Now()}";
     }
 
     /// <summary>Sets the clock as a script's SetGameHour would; the sky, the lights and everyone's day follow it.</summary>

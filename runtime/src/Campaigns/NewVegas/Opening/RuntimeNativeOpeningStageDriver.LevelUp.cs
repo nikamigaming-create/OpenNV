@@ -77,64 +77,20 @@ internal partial class RuntimeNativeOpeningStageDriver
             .OrderBy(perk => perk.Name ?? perk.EditorId, StringComparer.Ordinal).ToArray();
         var world = _scripts.References!;
         var player = _pluginStack.RuntimeFormKey(0x14);
-        var abilities = new FalloutAbilityModifiers(_pluginStack);
         int Rank(FalloutFormKey perk) => world.AcquiredPerkRank(player, perk);
         FalloutLevelUpPerkSource Perk(FalloutFormKey form) => _levelUpPerks.Single(perk => perk.Form == form);
-        void RequireEffects(FalloutFormKey form)
+        void Acquire(FalloutFormKey form, int rank)
         {
-            var effects = abilities.Perk(form);
-            var spells = effects.Spells.Distinct().ToArray();
-            FalloutPlayerPerkCapabilities.RequireFirstRank(Perk(form), Rank(form), effects.Entries,
-                _playerSkills.PerkEntries, spells.SelectMany(abilities.ConstantModifiers).ToArray(),
-                spells.SelectMany(abilities.Scripts).ToArray(), _playerSkills.SkillOrder,
-                RequireNumericPerkCondition, RequireAbilityPerkCondition);
-        }
-        string? Unsupported(FalloutFormKey form)
-        {
-            if (Rank(form) > 0) return "Additional perk ranks require their rank-effect owner.";
-            try
-            {
-                _ = Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition);
-                RequireEffects(form);
-                return null;
-            }
-            catch (Exception error) when (error is NotSupportedException or InvalidDataException)
-            { return error.Message; }
+            if (Rank(form) + 1 != rank || rank > Perk(form).MaximumRank) throw new InvalidOperationException("A perk is taken one rank at a time.");
+            _ = world.ChangePerk(player, form, true);
+            foreach (var (quest, stage) in FalloutAbilityModifiers.PerkStages(_pluginStack.GetEffective(form), rank)) _scriptHost.PrepareSetStage(quest, stage)();
         }
         return new(_levelUpSkills.Select(skill => skill.ActorValue).ToArray(), _playerSkills.ReadSkillBase,
             _playerSkills.WriteSkillBase, _playerSkills.DisplayedSkill, _playerSkills.IsTagged,
             requested => _playerSkills.LevelUpSkillBudget(requested, rules.TaggedSkillMultiplier),
             _levelUpPerks.Select(perk => new FalloutLevelUpPerkChoice(perk.Form, perk.SourceSha256, perk.MaximumRank)).ToArray(),
-            form => Unsupported(form) is null && Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition), Rank,
-            (form, rank) => world.AcquireFirstPerkRank(player, form, rank, () => RequireEffects(form)), Unsupported);
-    }
-
-    private void RequireNumericPerkCondition(FalloutCondition condition)
-    {
-        if (!FalloutInventoryConditions.TargetsPlayer(_pluginStack, condition))
-            throw new NotSupportedException("Perk numeric condition requires a non-player subject owner.");
-        RequirePlayerPerkConditionFunction(condition, allowLevel: true);
-    }
-
-    private void RequireAbilityPerkCondition(FalloutCondition condition)
-    {
-        if (condition.RunOn != 0)
-            throw new NotSupportedException("Perk ability condition requires a non-subject run-on owner.");
-        RequirePlayerPerkConditionFunction(condition, allowLevel: false);
-    }
-
-    private void RequirePlayerPerkConditionFunction(FalloutCondition condition, bool allowLevel)
-    {
-        // Capability checks only: do not read live values or execute conditions.
-        if (allowLevel && condition.Function == 80) return;
-        if (condition.Function == 74 && _globals is not null &&
-            _pluginStack.GetEffective(condition.FormArgument1).Signature == "GLOB") return;
-        if (condition.Function == 14 && condition.Argument1 <= int.MaxValue)
-        {
-            var value = (int)condition.Argument1;
-            if (FalloutPlayerActorValues.HasPool(value) || _playerSkills.SkillOrder.Contains(value) || value is 13 or 20 or 46) return;
-        }
-        throw new NotSupportedException($"Perk condition {condition.Function} has no admitted player effect capability.");
+            form => Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition), Rank,
+            Acquire);
     }
 
     private void AdvancePlayerAdvancement()

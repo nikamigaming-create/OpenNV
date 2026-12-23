@@ -177,7 +177,7 @@ internal partial class RuntimeNativePlayer
                 var projectileDirection = FalloutWeaponSpread.Deviate(
                     direction, medianSpreadDegrees, _weaponHandling!.NextShotRandomUnit);
                 projectileDirection = VatsMissDirection(origin, projectileDirection);
-                var flight = effects.PrepareProjectile(shot.Projectile,
+                var flight = effects.PrepareProjectile(shot.Projectile with { Speed = shot.Projectile.Type == 2 ? PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, shot.Weapon) : shot.Projectile.Speed },
                     _configuration.Simulation.GravityMetersPerSecondSquared,
                     origin, projectileDirection, CollisionMask | CollisionLayer, SelfQueryBodies);
                 flight.OnContact = contact =>
@@ -185,6 +185,12 @@ internal partial class RuntimeNativePlayer
                     ApplyProjectileFlightContact(shot, damage, contact, vatsOwner);
                     if (vatsOwner is not null && _damageError is { } error) throw new InvalidOperationException(error);
                 };
+                // What was well thrown goes off where it arrives.
+                if (vatsOwner is { Attack: { Success: true, Target: var meant } } && shot.Projectile.Type == 2 && shot.Projectile.ExplosionSource is not null)
+                {
+                    var near = _presentationRecords!.NumericSettings.Float("fVATSGrenadeSuccessMaxDistance") * UnitsToMeters;
+                    flight.Arrived = at => TryVatsAimPoint(meant.Reference, meant.Part, out var body) && at.DistanceTo(body) <= near;
+                }
                 if (shot.Projectile.ExplosionSource is not null)
                     flight.OnDetonate = point =>
                     {
@@ -250,7 +256,7 @@ internal partial class RuntimeNativePlayer
     {
         if (shot.Projectile.ExplosionSource is not { } explosion) return;
         TryShotEffect("explosion", () => _shotEffects!.Explosion(explosion, point));
-        _lastExplosion = RuntimeNativeExplosionCombat.Detonate(this, this, _presentationRecords!, explosion,
+        _lastExplosion = RuntimeNativeExplosionCombat.Detonate(this, this, _presentationRecords!, Widened(explosion),
             blastDamage, point, CollisionMask | CollisionLayer, _configuration.World.GameUnitsToMeters,
             _presentationRecords!.RuntimeFormKey(0x14), _combatLevel!(), _combatGlobals!, this,
             _damageSelf ?? throw new InvalidOperationException("Player self-damage owner is absent."),

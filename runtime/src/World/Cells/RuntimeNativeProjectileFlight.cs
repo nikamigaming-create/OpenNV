@@ -106,6 +106,8 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     }
 
     internal Action<Vector3>? OnDetonate { get; set; }
+    /// <summary>Whether it is where it was meant to go off.</summary>
+    internal Func<Vector3, bool>? Arrived { get; set; }
 
     internal void Start()
     {
@@ -135,6 +137,7 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
         { Detonate(); return; }
         if (_resting) return;
         AdvanceFlight(seconds);
+        if (!IsFinished && Arrived?.Invoke(GlobalPosition) == true) { Detonate(); return; }
         if (!IsFinished && Timed && _elapsed >= _source.ExplosionAltTriggerTimer) Detonate();
     }
 

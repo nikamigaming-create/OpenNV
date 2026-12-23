@@ -463,9 +463,9 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             {
                 0 => item.RecordType == "WEAP",
                 1 => item.RecordType == "ARMO",
-                2 => item.RecordType == "ALCH",
+                2 => item.RecordType == "ALCH" || Teaches(item),
                 4 => item.RecordType == "AMMO",
-                _ => item.RecordType is not ("WEAP" or "ARMO" or "ALCH" or "AMMO")
+                _ => item.RecordType is not ("WEAP" or "ARMO" or "ALCH" or "AMMO") && !Teaches(item)
             })
             .OrderBy(item => FalloutRecordDisplayName.ReadOrMissing(_records, _records.GetEffective(item.FormKey)), StringComparer.CurrentCultureIgnoreCase).ToArray();
         _selectedItem = items.FirstOrDefault(item => item.FormKey == _selectedItem?.FormKey) ?? items.FirstOrDefault();
@@ -494,7 +494,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             if (!icon.IsEmpty) { _tiles.SetFilename(Tile("IM_ItemIcon"), FalloutDialogueTopic.Text(icon.Span)); Bind("IM_ItemIcon", "visible", 1); }
             BindInventoryStatCard(selected, _inventory.Instances(selected.FormKey)[_selectedVariant].Extra);
             var equipped = _inventory.Equipped.Contains(selected.RuntimeFormId) && _selectedVariant == 0;
-            var aid = selected.RecordType is "ALCH" or "INGR";
+            var aid = selected.RecordType is "ALCH" or "INGR" || Teaches(selected);
             var canActivate = aid || selected.RecordType is "WEAP" or "ARMO";
             _tiles.Bind(_tiles.Root, "_EquippableItem", canActivate ? 1 : 0);
             _tiles.Bind(equip, "target", canActivate ? 1 : 0);
@@ -507,6 +507,8 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             BindInventoryActions(selected);
         }
     }
+
+    private bool Teaches(FalloutCampaignItem item) => item.RecordType == "BOOK" && FalloutSkillBook.Skill(_records, item.FormKey) is not null;
 
     private void ToggleEquipment(FalloutCampaignItem item)
     {
@@ -534,7 +536,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
     {
         _selectedItem = item;
         _selectedVariant = variant;
-        if (item.RecordType is "ALCH" or "INGR")
+        if (item.RecordType is "ALCH" or "INGR" || Teaches(item))
         {
             (UseAidInstance ?? throw new NotSupportedException("Selected Aid use has no inventory-instance owner."))
                 (item.FormKey, variant, _inventory.Revision);

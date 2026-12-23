@@ -143,7 +143,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         if (player is not null && collider is not null && (collider == player || player.IsAncestorOf(collider)))
         {
             flesh = true;
-            context.DamagePlayer(damage, collider == player ? (byte)0 : player.CombatHitPart(collider));
+            context.DamagePlayer(damage with { By = burst.Shooter, With = shot.Weapon }, collider == player ? (byte)0 : player.CombatHitPart(collider));
             player.ReceiveWeaponTouchEffects(burst.Shooter, shot.Weapon);
         }
         else if (collider is not null && RuntimeNativeActorCombat.Find(collider) is { } combat)

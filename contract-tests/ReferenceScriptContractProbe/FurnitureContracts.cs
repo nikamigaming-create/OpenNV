@@ -293,8 +293,8 @@ internal static partial class FurnitureContracts
         var conditions = new FalloutDialogueConditions(records, new(records), actor, identity, sitting: Sitting);
         Require(conditions.Evaluate(condition) == 4 && conditions.Evaluate(condition with { RunOn = 1 }) == 3 &&
             conditions.Evaluate(condition with { RunOn = 2, Reference = 0x900 }) == 4, "Dialogue GetSitting lost self, player or declaring-master scope.");
-        Reject(() => conditions.Evaluate(condition with { RunOn = 3 }));
-        Reject(() => conditions.Evaluate(condition with { RunOn = 2, Reference = 0x901 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 3 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 2, Reference = 0x901 }));
         Reject(() => world.GetSitting(chair, _ => 3));
         state = 5; Reject(() => world.GetSitting(actor));
         world.Get(actor).QuerySitting = null; Reject(() => world.GetSitting(actor)); Reject(() => world.GetSitting(player));

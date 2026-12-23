@@ -38,8 +38,21 @@ public sealed partial class FlightAudit : Node
                     var parts = spoken.Split(' ', 2); string answer = "";
                     if (parts[0] == "key") foreach (var down in new[] { true, false }) { var key = Enum.Parse<Key>(parts[1]); Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await Frames(2); }
                     else if (parts[0] == "use") answer = _game.UseNearest(parts[1]);
+                    else if (parts[0] == "face") { var how = parts[1].Split(' '); answer = _game.FaceNearest(float.Parse(how[0], CultureInfo.InvariantCulture), how.Length > 1); }
+                    else if (parts[0] == "burst") answer = _game.BurstNearest(byte.Parse(parts[1], CultureInfo.InvariantCulture));
+                    else if (parts[0] == "touch") answer = _game.TouchNearest();
+                    else if (parts[0] == "hello") answer = _game.Hello();
+                    else if (parts[0] == "aim") answer = parts.Length > 1 ? _game.AimAt(int.Parse(parts[1])) : _game.AimState;
+                    else if (parts[0] == "talk") answer = _game.Talk;
+                    else if (parts[0] == "deeds") answer = _game.DeedState;
+                    else if (parts[0] == "steal") answer = _game.StealNearest();
+                    else if (parts[0] == "aid") answer = _game.TakeAid(parts[1]);
+                    else if (parts[0] == "action") foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventAction { Action = parts[1], Pressed = down, Strength = down ? 1 : 0 }); await Frames(3); }
+                    else if (parts[0] == "fire") for (var pull = 0; pull < int.Parse(parts[1], CultureInfo.InvariantCulture); pull++)
+                        foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventAction { Action = _game.FireAction, Pressed = down, Strength = down ? 1 : 0 }); await Frames(20); }
                     else if (parts[0] == "seconds") for (var until = Time.GetTicksMsec() + (ulong)(1000 * double.Parse(parts[1], CultureInfo.InvariantCulture)); Time.GetTicksMsec() < until;) await Frames(1);
                     else answer = _game.Say(spoken);
+                    if (parts[0] is "fire" or "action" or "face") answer += " " + _game.HandState; for (var held = 0; held < 60 && GetTree().Paused; held++) { Answer(); await Frames(2); }
                     await Frames(20); GD.Print($"OPENNV_FLIGHT_SAID {spoken} -> {answer} now {_game.MenuState}"); await Shot(plan[0], "said");
                 }
                 GD.Print("OPENNV_FLIGHT_PASS said"); GetTree().Quit(); return;

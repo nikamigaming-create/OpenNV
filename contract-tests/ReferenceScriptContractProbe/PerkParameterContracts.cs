@@ -106,6 +106,7 @@ internal static class PerkParameterContracts
 
     private static byte[] MixedPerk(float damage, float spread) => Record("PERK", 1, Field("EDID", Text("TestPerk")),
         Field("FULL", Text("Display name differs from the compiled identity")),
+        Field("DATA", [0, 0, 1, 1, 0]),
         Field("PRKE", [1, 0, 0]), Field("DATA", BitConverter.GetBytes(40u)), Field("PRKF", []),
         Numeric(0, 3, 1, damage), Numeric(34, 3, 1, spread));
     private static byte[] Numeric(byte entry, byte function, byte type, params float[] values) => Join(

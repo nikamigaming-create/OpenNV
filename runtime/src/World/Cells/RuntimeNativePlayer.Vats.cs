@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -105,6 +106,11 @@ internal partial class RuntimeNativePlayer
         if (_vatsMenu is not null || _modalInput || !SourceControls.Fighting || !_movementEnabled || _sourceCamera is not null ||
             _furniturePhase != 0 || IsDefeated?.Invoke() == true || GetTree().Paused) return;
         if (_weaponAction is not null || _pendingShotCount != 0) { _vatsLastReason = "weapon-action-in-progress"; return; }
+        // Whoever aims with empty or lowered hands raises them first.
+        if (_weaponHandling is { Drawn: false } && _firstPerson?.Weapon is { IsMine: false, IsNonDischargeAction: false })
+        {
+            RequestWeaponAction("equip"); _vatsAfterDrawing = _weaponAction == "equip" ? 3 : 0; return;
+        }
         CanvasLayer? layer = null;
         NativeVatsMenu? menu = null;
         try
@@ -153,11 +159,10 @@ internal partial class RuntimeNativePlayer
 
     private FalloutWeaponPresentation RequireVatsWeapon()
     {
-        var weapon = _firstPerson?.Weapon ?? throw new NotSupportedException("Unarmed VATS requires its native unarmed attack owner.");
-        if (weapon.WeaponAnimationType is < 3 or > 9 || weapon.IsMine || weapon.IsThrownWeapon)
-            throw new NotSupportedException("This VATS weapon requires its separate melee, grenade or special-attack owner.");
+        var weapon = _firstPerson?.Weapon ?? throw new NotSupportedException("VATS needs the player's hands.");
+        if (weapon.IsMine || weapon.IsNonDischargeAction) throw new NotSupportedException("What is held cannot be aimed at anybody.");
         if (_weaponHandling is null || !_weaponHandling.Drawn) throw new InvalidOperationException("Draw your equipped weapon before entering VATS.");
-        if (_presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance is not { } instance || instance == Guid.Empty)
+        if (VatsInstance(weapon.Form) is not { } instance || instance == Guid.Empty)
             throw new InvalidOperationException("VATS equipped weapon has no selected physical instance.");
         return weapon;
     }
@@ -170,16 +175,16 @@ internal partial class RuntimeNativePlayer
             throw new InvalidOperationException("That VATS target is no longer available.");
         var always = _presentationRecords!.IniSettings.Get("bVatsAlwaysHit:Combat");
         if (always is not (0 or 1)) throw new NotSupportedException("VATS always-hit setting is unbound.");
-        _vats!.Add(weapon.Form, _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance!.Value, current,
-            _weaponHandling!.NextShotRandomUInt32, always == 1, FalloutVatsActions.OrdinaryRanged(weapon.WeaponAnimationType));
+        if (weapon.IsThrownWeapon && _vats!.Queue.Count >= (_presentationInventory!.Item(weapon.Form)?.Count ?? 0)) throw new InvalidOperationException("There are no more to throw.");
+        _vats!.Add(weapon.Form, VatsInstance(weapon.Form)!.Value, current,
+            _weaponHandling!.NextShotRandomUInt32, always == 1, FalloutVatsActions.Of(weapon.WeaponAnimationType));
     }
 
     private void BeginVatsExecution()
     {
         if (_vats?.CurrentPhase != FalloutVatsSession.Phase.Selecting || _vatsPreparing) throw new InvalidOperationException("VATS targets are not ready.");
         var weapon = RequireVatsWeapon();
-        var instance = _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance;
-        if (_vats.Queue.Any(attack => attack.Weapon != weapon.Form || attack.WeaponInstance != instance))
+        if (_vats.Queue.Any(attack => !HoldsQueued(weapon, attack)))
             throw new InvalidOperationException("The selected weapon instance changed after queueing.");
         _vats.Execute(); RestoreVatsSelectionView();
         var release = _releaseVatsInput; _releaseVatsInput = null;
@@ -200,6 +205,11 @@ internal partial class RuntimeNativePlayer
             if (VatsMenuActive && (IsDefeated?.Invoke() == true || _xr is { } tracked &&
                 (!tracked.Camera.Current || !tracked.RightGrip.GetHasTrackingData() || !tracked.RightAim.GetHasTrackingData())))
             { RetireVats("player-or-tracking-lost"); return; }
+            if (_vatsAfterDrawing > 0 && ((_vatsAfterDrawing -= (float)delta) <= 0 || _weaponAction is null))
+            {
+                var raised = _weaponAction is null && _weaponHandling?.Drawn == true; _vatsAfterDrawing = 0;
+                if (raised && !_modalInput) OpenVats();
+            }
             if (!VatsExecuting)
             {
                 if (VatsMenuActive && _vats?.CurrentPhase == FalloutVatsSession.Phase.Selecting)
@@ -236,7 +246,7 @@ internal partial class RuntimeNativePlayer
             }
             if (_vats?.CurrentAttack is not { } attack) { RetireVats("queue-complete"); return; }
             var weapon = RequireVatsWeapon();
-            if (weapon.Form != attack.Weapon || _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance != attack.WeaponInstance)
+            if (!HoldsQueued(weapon, attack))
             { RetireVats("weapon-instance-changed"); return; }
             if (!TryVatsAimPoint(attack.Target.Reference, attack.Target.Part, out var targetPoint))
             {
@@ -246,7 +256,7 @@ internal partial class RuntimeNativePlayer
                 else _vatsMenu?.Refresh();
                 return;
             }
-            if (!_weaponHandling!.CanFire(weapon) || _vatsVitals.State.ExactActionPoints < attack.Target.ActionPointCost)
+            if (!CanContinueAutomaticFire(weapon) || _vatsVitals.State.ExactActionPoints < attack.Target.ActionPointCost)
             { RetireVats("ammo-or-AP-unavailable"); return; }
             if (_xr is null)
             {
@@ -254,6 +264,13 @@ internal partial class RuntimeNativePlayer
                 GlobalRotation = new(GlobalRotation.X, MathF.Atan2(-direction.X, -direction.Z), GlobalRotation.Z);
                 _pitchRadians = Math.Clamp(MathF.Asin(direction.Y), -_configuration.Player.VerticalLookLimitRadians, _configuration.Player.VerticalLookLimitRadians);
                 _camera.Rotation = new(_pitchRadians, 0, 0);
+            }
+            if (IsMeleeWeapon(weapon) && CloseIn(attack, weapon, (float)delta) is not true and var reached)
+            {
+                if (reached is null) return;
+                _vatsLastReason = "target-out-of-reach"; _vats.CompleteAttack(false);
+                if (_vats.CurrentPhase == FalloutVatsSession.Phase.Completed) RetireVats("target-out-of-reach"); else _vatsMenu?.Refresh();
+                return;
             }
             _vats.ApplyActorLineOfSight(attack.Ordinal, () => VatsActorLineOfSight(attack.Target.Reference));
             _vatsRequestedAttack = true;
@@ -281,7 +298,7 @@ internal partial class RuntimeNativePlayer
     private Vector3? VatsAimPoint()
     {
         if (!VatsBurstActive || _vats?.CurrentAttack is not { } attack) return null;
-        if (_presentationInventory!.SelectedWeapon(attack.Weapon).Extra.Instance != attack.WeaponInstance)
+        if (_firstPerson?.Weapon is not { } held || !HoldsQueued(held, attack))
             throw new InvalidOperationException("Queued VATS weapon instance was replaced before discharge.");
         if (!TryVatsAimPoint(attack.Target.Reference, attack.Target.Part, out var point))
             throw new InvalidOperationException("Queued VATS target disappeared before discharge.");
@@ -324,6 +341,7 @@ internal partial class RuntimeNativePlayer
         try
         {
             _vatsLastReason = reason;
+            var last = reason == "queue-complete" && _vats is { Queue.Count: > 0 } done ? done.Queue[^1].Target.Reference : (FalloutFormKey?)null;
             ++_vatsGeneration;
             _vatsVisibility?.Dispose(); _vatsVisibility = null; _vatsPreparing = false;
             RestoreVatsSelectionView(); _vatsActorChoices = [];
@@ -345,6 +363,7 @@ internal partial class RuntimeNativePlayer
                 if (layer is not null && IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree();
                 _vatsActors.Clear();
             }
+            if (last is { } foe) AimedShotsDone?.Invoke(foe);
         }
         finally { _retiringVats = false; }
     }
@@ -363,6 +382,8 @@ internal partial class RuntimeNativePlayer
         return condition.Function switch
         {
             72 => weapon == condition.FormArgument1 ? 1 : 0,
+            109 when weapon is { } form => BinaryPrimitives.ReadInt32LittleEndian(_presentationRecords!.GetEffective(form).ReadSubrecords().Single(field => field.Signature == "DNAM").Data.Span[104..]),
+            372 when weapon is { } form => FalloutFormList.Entries(_presentationRecords!, condition.FormArgument1, _hitReferences?.FormLists).Any(entry => entry == form) ? 1 : 0,
             108 when weapon is { } form => FalloutWeaponPresentation.ReadScriptAnimationType(_presentationRecords!.GetEffective(form)),
             _ => throw new NotSupportedException($"VATS weapon perk condition {condition.Function} is unbound."),
         };

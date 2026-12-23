@@ -87,7 +87,7 @@ internal static partial class TerminalContracts
         Require(world.GetLinkedRef(A(0x90)) == A(0x91) && conditions.Evaluate(A(0x90), linked) == 3,
             "Terminal linked predicate borrowed the terminal pivot or a raw declaring-plugin FormID.");
         Reject(() => conditions.Evaluate(A(0x90), linked with { Reference = 0x01000092 }));
-        Reject(() => conditions.Evaluate(A(0x90), linked with { RunOn = 3 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), linked with { RunOn = 3 }));
         Reject(() => conditions.Evaluate(A(0x93), linked));
         Require(conditions.Evaluate(A(0x90), linked with { Function = 5 }) == world.GetLocked(A(0x91)) &&
             conditions.Evaluate(A(0x90), linked with { Function = 65 }) == world.GetLockLevel(A(0x91)),
@@ -225,8 +225,8 @@ internal static partial class TerminalContracts
         var root = new FalloutCondition(term.Record, 0, 1, 157, 0, 0, 0, 0);
         Require(conditions.Evaluate(A(0x90), root) == 1 && observed[^1] == A(0x90), "Default terminal subject was rebound.");
         Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 1 }));
-        Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0 }));
-        Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0x01000001 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0x01000001 }));
         world.LockReference(A(0x90), 255);
         Reject(() => menu.Select(1, menu.Generation));
         var password = new FalloutPlayerInventory();

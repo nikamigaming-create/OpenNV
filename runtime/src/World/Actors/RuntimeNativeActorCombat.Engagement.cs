@@ -235,6 +235,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var player = _context.Player();
         if (!_context.Resident(_actor.GlobalPosition)) return;
         if (AdvanceFatigueKnockout()) return;
+        AdvanceShouts(player, delta);
         if (!GetTree().Paused && _enemyWeapon is { AmmoRegenerationSeconds: > 0 } recharging)
         {
             try { _enemyWeaponHandling!.AdvanceRecharge(recharging, delta); }
@@ -403,9 +404,9 @@ internal sealed partial class RuntimeNativeActorCombat
     }
 
     private bool _sourceBindingsRetired;
-    public override void _ExitTree() => RetireSourceBindings();
+    public override void _ExitTree() => RetireSourceBindings(leaving: true);
 
-    internal void RetireSourceBindings()
+    internal void RetireSourceBindings(bool leaving = false)
     {
         if (_sourceBindingsRetired) return;
         _sourceBindingsRetired = true;
@@ -414,7 +415,7 @@ internal sealed partial class RuntimeNativeActorCombat
             // Ready may have queued corpse construction earlier in this frame.
             // A streamed candidate can retire before that deferred call runs.
             // Complete its actual native body while it still owns the binding.
-            if (Dead && !_deathPresentationAttempted && _state.CaptureCorpseEquipment == CaptureCorpseEquipment)
+            if (!leaving && Dead && !_deathPresentationAttempted && _state.CaptureCorpseEquipment == CaptureCorpseEquipment)
                 RestoreDeath();
             RetainCorpseEquipment();
             RetainStoppedPoseReadiness();

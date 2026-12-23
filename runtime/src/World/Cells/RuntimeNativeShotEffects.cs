@@ -412,7 +412,7 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
         }
         _completedEffects.Clear();
         foreach (var effect in _effects) effect.Failed?.Invoke("Explosion effect retired before natural completion.");
-        _shellPrototype?.Scene.Root.Free(); _shellPrototype = null;
+        _shellPrototype?.Scene.Root.Free(); _shellPrototype = null; ForgetPieces();
         ClearProjectileModel();
         _beamPrototype?.Scene.Root.Free(); _beamPrototype = null; _beamPath = null;
     }

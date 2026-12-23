@@ -36,7 +36,7 @@ internal partial class RuntimeNativePlayer
             .Select(actor => actor.Reference).ToArray();
     }
 
-    private IReadOnlyList<FalloutVatsSession.Target> VatsTargets() => _vatsTargets ?? [];
+    private IReadOnlyList<FalloutVatsSession.Target> VatsTargets() => Steadied(_vatsTargets ?? []);
 
     private async Task PrepareVatsTargets(FalloutVatsSession session, long generation)
     {
@@ -70,29 +70,33 @@ internal partial class RuntimeNativePlayer
         FalloutVatsSession session, long generation)
     {
         var weapon = RequireVatsWeapon();
-        var instance = _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance;
+        var instance = VatsInstance(weapon.Form);
         var selectedActor = _vatsSelectedActor ?? throw new InvalidOperationException("VATS has no selected-view actor.");
         void RequireCurrent()
         {
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive ||
                 session.CurrentPhase != FalloutVatsSession.Phase.Selecting || _vatsSelectedActor != selectedActor || RequireVatsWeapon().Form != weapon.Form ||
-                _presentationInventory.SelectedWeapon(weapon.Form).Extra.Instance != instance)
+                VatsInstance(weapon.Form) != instance)
                 throw new InvalidOperationException("VATS visibility preparation lost its selected session/weapon instance.");
         }
         RequireCurrent();
         var records = _presentationRecords!;
         var world = _hitReferences!;
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("VATS owned content source is absent.");
-        var ammunition = _weaponHandling!.Ammunition(weapon);
-        if (weapon.HasAmmunitionSource && ammunition is null) throw new InvalidOperationException("The equipped VATS weapon has no available ammunition.");
-        var shot = FalloutWeaponShot.Read(records, weapon.Form, ammunition, weapon.HasAmmunitionSource);
-        shot = FalloutWeaponModifications.Apply(records, shot, _presentationInventory!.WeaponModMask(weapon.Form));
-        shot.RequireRuntimeAttackOwner();
-        if (shot.Projectiles != 1) throw new NotSupportedException("Multiple-projectile VATS requires its separate spread owner.");
+        // A handful of pellets is aimed like one bullet: the spread of the gun is that of the whole handful.
+        FalloutWeaponShot? shot = null; var whole = AimsAtAll(weapon);
+        if (!IsMeleeWeapon(weapon))
+        {
+            var ammunition = _weaponHandling!.Ammunition(weapon);
+            if (weapon.HasAmmunitionSource && ammunition is null) throw new InvalidOperationException("The equipped VATS weapon has no available ammunition.");
+            shot = FalloutWeaponShot.Read(records, weapon.Form, ammunition, weapon.HasAmmunitionSource);
+            shot = FalloutWeaponModifications.Apply(records, shot, _presentationInventory!.WeaponModMask(weapon.Form));
+            shot.RequireRuntimeAttackOwner();
+        }
         var cost = FalloutVatsWeaponCost.Read(records, weapon.Form).ApplyPerks(_combatPerks?.Invoke() ?? [], VatsPerkCondition);
         var actorValue = _combatActorValue ?? throw new InvalidOperationException("VATS actor values are absent.");
         var arms = CrippledArms(_vatsVitals!.State);
-        var spread = (_weaponSpread ??= new(records)).PlayerVatsWobbleDegrees(shot, actorValue(shot.SkillActorValue), actorValue(5),
+        var spread = whole ? 0 : (_weaponSpread ??= new(records)).PlayerVatsWobbleDegrees(shot!, actorValue(shot!.SkillActorValue), actorValue(5),
             arms.Left, arms.Right, _combatPerks?.Invoke() ?? [], _combatCondition!,
             records.IsStandaloneFallout3 ? _weaponHandling!.ShotCondition(shot.Weapon) : 1);
         var maximumDistance = FalloutGameSettingFloats.Read(records, "fVATSMaxEngageDistance");
@@ -102,7 +106,7 @@ internal partial class RuntimeNativePlayer
         var candidates = _vatsActors.Values.Where(actor => actor.Reference == selectedActor).Where(ActorAvailable)
             .Where(actor => GlobalPosition.DistanceTo(actor.Node.GlobalPosition) / UnitsToMeters <= maximumDistance)
             .OrderBy(actor => GlobalPosition.DistanceSquaredTo(actor.Node.GlobalPosition))
-            .Select(actor => (Actor: actor, Parts: world.BodyParts(actor.Reference).Parts)).ToArray();
+            .Select(actor => (Actor: actor, Parts: (IReadOnlyList<FalloutBodyPart>)[.. world.BodyParts(actor.Reference).Parts.Where(part => !whole || part.Type == 0)])).ToArray();
         _vatsPreparationCandidates = candidates.Sum(candidate => candidate.Parts.Count);
         foreach (var candidate in candidates)
         {
@@ -138,7 +142,7 @@ internal partial class RuntimeNativePlayer
                 RequireCurrent();
                 if (!ActorAvailable(actor)) throw new InvalidOperationException("VATS visibility target retired during source sampling.");
                 ++_vatsPreparationMeasured;
-                var chance = chanceOwner.Calculate(shot.ResolvedMinimumSpread, spread + _playerProjectileLaunch!.AimChaseRadians,
+                var chance = whole ? CloseChance(weapon, shot?.Projectile, distance, shot is null ? 0 : actorValue(shot.SkillActorValue)) : chanceOwner.Calculate(shot!.ResolvedMinimumSpread, spread + _playerProjectileLaunch!.AimChaseRadians,
                     distance, diameter, fraction, part.HitChance);
                 _vatsConditionTarget = actor.Reference;
                 try
@@ -148,8 +152,8 @@ internal partial class RuntimeNativePlayer
                         _combatPerks?.Invoke() ?? [], VatsPerkCondition) * 100);
                 }
                 finally { _vatsConditionTarget = null; }
-                targets.Add(new(actor.Reference, part.Type, name, part.Name.Length == 0 ? "Part " + part.Type : part.Name,
-                    Math.Clamp(chance, 0, 100), cost, fraction > 0, source.FormKey, part.ActorValue));
+                targets.Add(new(actor.Reference, part.Type, name, whole ? name : part.Name.Length == 0 ? "Part " + part.Type : part.Name,
+                    Math.Clamp(chance, 0, 100), cost, fraction > 0 && (!whole || chance > 0), source.FormKey, part.ActorValue));
             }
         }
         return targets;

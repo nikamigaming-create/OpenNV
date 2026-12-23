@@ -68,7 +68,7 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
     IReadOnlyList<FalloutFormKey>? SaidInfos = null, int ParserVersion = 0,
     FalloutScriptValueStoreSnapshot? Values = null, FalloutAuxiliaryStoreSnapshot? Auxiliary = null,
     FalloutChallengesSnapshot? Challenges = null, FalloutRadioStationsSnapshot? Radio = null,
-    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null)
+    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null)
 {
     internal void Validate()
     {
@@ -274,6 +274,16 @@ internal sealed partial class FalloutQuestScripts
     internal FalloutRadioStations? Radio { get; }
     internal FalloutScriptEvents Events { get; }
     internal HashSet<FalloutFormKey> SaidInfos { get; } = [];
+    private long? _saidDay;
+
+    /// <summary>What may be said once a day can be said again on the next. That a day begins at midnight is our own.</summary>
+    internal void BeginDay(long day)
+    {
+        if (_saidDay == day) return;
+        if (_saidDay is not null)
+            SaidInfos.RemoveWhere(info => _records.GetEffective(info).ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span is { Length: 4 } data && (data[2] & 4) == 0 && (data[3] & 1) != 0);
+        _saidDay = day;
+    }
     internal HashSet<FalloutFormKey> AddedTopics { get; } = [];
     internal double Variable(FalloutFormKey owner, uint index) => References?.ReadVariable(_quests, owner, index) ?? _quests.Variable(owner, index);
     internal void SetVariable(FalloutFormKey owner, uint index, double value)
@@ -384,7 +394,7 @@ internal sealed partial class FalloutQuestScripts
             .Concat(_messages.Select(message => message.Request!)).ToArray(),
         _inventory.Notifications.Capture(), MessageResults.Capture(), Session.Capture(), SaidInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
         FalloutGameModeProgram.ParserVersion, ScriptValues.Capture(), Auxiliary.CapturePermanent(), Challenges.Capture(), Radio?.Capture(),
-        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
+        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay);
     }
 
     internal void Restore(FalloutQuestScriptsSnapshot snapshot)
@@ -421,6 +431,7 @@ internal sealed partial class FalloutQuestScripts
         if (snapshot.Notifications is { } notifications) _inventory.Notifications.Restore(notifications);
         if (snapshot.MessageResults is { } results) MessageResults.Restore(results);
         if (snapshot.Session is { } session) Session.Restore(session);
+        _saidDay = snapshot.SaidDay;
         foreach (var info in snapshot.SaidInfos ?? [])
         {
             if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue history contains a non-INFO source.");
@@ -482,6 +493,7 @@ internal sealed partial class FalloutQuestScripts
         Session = new(NoActivationSound, records.QuestObjects);
         Challenges = new(records, inventory.Notifications);
         MiscStatistics = new((index, amount) => Challenges.IncrementStatistic(checked((ushort)index), amount));
+        Challenges.CountCompleted = () => MiscStatistics.TryIncrement(27);
         Radio = references is null ? null : new(records, references, inventory.Notifications);
         ScreenBlood = references?.ScreenBlood ?? new(records);
         Events = events ?? new();

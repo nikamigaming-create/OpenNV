@@ -48,23 +48,41 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
     internal Func<FalloutFormKey, FalloutConditionQuery, float>? Native { get; init; }
     internal Func<FalloutCondition, float>? Global { get; init; }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(FalloutFormKey, ushort), bool> Empty = new();
+
     internal float Evaluate(FalloutCondition declaration, FalloutConditionScope scope) => Evaluate(new FalloutConditionQuery(declaration), scope);
 
     internal float Evaluate(FalloutConditionQuery condition, FalloutConditionScope scope)
     {
-        var result = EvaluateValue(condition, scope);
+        float result;
+        // A few shipped conditions ask about something that is in no file, or about nobody at all. Nothing is true of it.
+        try { result = EvaluateValue(condition, scope); }
+        catch (Exception error) when (error is KeyNotFoundException || error is FalloutConditionOfNobodyException)
+        {
+            if (Empty.TryAdd((condition.Owner.FormKey, condition.Function), true))
+                Console.WriteLine($"OPENNV_CONDITION_OF_NOTHING record={condition.Owner.FormKey} function={condition.Function} {error.Message}");
+            result = 0;
+        }
         return float.IsFinite(result) ? result : throw new InvalidDataException("Condition returned a non-finite result.");
     }
 
     private float EvaluateValue(FalloutConditionQuery condition, FalloutConditionScope scope)
     {
-        if (condition.RunOn > 4 || condition.RunOn == 3)
-            throw new NotSupportedException($"Condition run-on {condition.RunOn} has no qualified invocation owner.");
+        if (condition.RunOn == 3)
+        {
+            // Asked of whoever the subject is fighting. Fighting nobody, nothing about them holds.
+            if (Required(world, "combat target").Get(scope.Caller ?? throw new NotSupportedException("Condition has no fighter to ask about.")).Engagement?.Target is not { } foe) return 0;
+            return EvaluateValue(condition with { Declaration = condition.Declaration with { RunOn = 0, Flags = (byte)(condition.Declaration.Flags & ~2) } }, scope with { Caller = foe });
+        }
+        // A few idles carry a number here that names no one else: they are about the one who is asked.
+        if (condition.RunOn > 4) condition = condition with { Declaration = condition.Declaration with { RunOn = 0 } };
         if (condition.Kind is Function.GetQuestRunning or Function.GetStage or Function.GetStageDone or Function.GetQuestVariable or
             Function.GetObjectiveCompleted or Function.GetObjectiveDisplayed or Function.GetQuestCompleted)
         {
             if (condition.IsNullFormArgument1(records) && FalloutQuestState.ExplicitNullQuestValue(condition.Kind) is { } empty)
                 return empty;
+            if (condition.Kind == Function.GetQuestVariable && !quests.Declares(condition.FormArgument1, condition.Argument2))
+                throw new FalloutConditionOfNobodyException($"Quest {condition.FormArgument1} has no declared variable {condition.Argument2}.");
             return quests.Evaluate(condition.Kind, condition.FormArgument1, condition.Argument2);
         }
         if (FalloutPlatformConditions.Evaluate(condition.Declaration) is { } platform)
@@ -151,7 +169,8 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 // Native requires both actor references; a null target leaves
                 // its initialized zero, before any disposition calculation.
                 return condition.IsNullFormArgument1(records) ? 0 : world is not null && subject != records.RuntimeFormKey(0x14)
-                    ? world.Disposition(subject, condition.FormArgument1) : NativeValue(subject, condition);
+                    ? world.Disposition(subject, condition.FormArgument1) :
+                    world is not null && condition.FormArgument1 != subject ? world.Disposition(condition.FormArgument1, subject) : NativeValue(subject, condition);
             case Function.IsTrespassing:
                 NoArguments(condition);
                 return Required(world, "cell ownership").HasUnownedCell(subject, PlayerPlacement?.Invoke(), UnitsToMetres())
@@ -326,7 +345,11 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 // other subject before consulting the player's action process.
                 return subject == records.RuntimeFormKey(0x14) ? NativeValue(subject, condition) : 0;
             case Function.GetMapMarkerVisible: NoArguments(condition); return Required(world, "map marker state").MapMarkerVisibility(subject);
-            default: return NativeValue(subject, condition);
+            // These belong to the body that is moving about.
+            case Function.IsMoving or Function.IsRunning or Function.GetAttacked or Function.GetAlerted or Function.GetCurrentAIPackage or Function.GetCurrentAIProcedure or
+                Function.GetFurnitureMarkerID or Function.IsCurrentFurnitureRef or Function.IsCurrentFurnitureObj or Function.IsXBox:
+                return NativeValue(subject, condition);
+            default: return world?.ScriptAnswer?.Invoke(subject, condition) ?? NativeValue(subject, condition);
         }
     }
 
@@ -352,6 +375,7 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
         if (subject != records.RuntimeFormKey(0x14) && records.GetEffective(subject).Signature is not ("REFR" or "ACHR" or "ACRE"))
             throw new InvalidDataException("Condition subject is not a placed reference.");
     }
+    internal static int ActorValueNumber(string name) => (int)Definitions.FalloutActorValueNames.Parse(name);
     internal static string ActorValueName(uint index) => Definitions.FalloutActorValueNames.Name(
         (Definitions.FalloutActorValueId)checked((int)index));
 }

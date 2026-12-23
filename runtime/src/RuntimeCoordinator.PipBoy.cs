@@ -35,7 +35,7 @@ public partial class RuntimeCoordinator
             !driver.FastTravel.State.CanTravel || !player.SourceControls.Movement || player.FurnitureActive ? "sNoFastTravelScriptBlock" :
             driver.IsInCombat(records.RuntimeFormKey(0x14)) ? "sNoFastTravelCombat" :
             !player.IsOnFloor() ? "sNoFastTravelInAir" : null;
-        if (player.Overencumbered) reason = "sNoFastTravelOverencumbered";
+        if (player.Overencumbered && player.PerkValue(FalloutPerkPoint.AlwaysFastTravel, 0) <= 0) reason = "sNoFastTravelOverencumbered";
         if (reason is not null) return FalloutGameSettingStrings.Read(records, reason);
         if (driver.Vitals.HitPoints <= 0 || _nativeDoorLoading || _nativePendingFastTravel is not null || _nativeReferences.PlayerMoves.Pending)
             return "Travel is already in progress or unavailable.";
@@ -74,6 +74,7 @@ public partial class RuntimeCoordinator
             {
                 _nativeInventory!.Notifications.Publish([notice]);
                 _nativeOpeningStageDriver!.RewardExperience(records.NumericSettings.IntegerBits("iXPRewardDiscoverMapMarker"));
+                _nativeOpeningStageDriver.Discovered(marker.Marker.Reference);
             }
         }
     }

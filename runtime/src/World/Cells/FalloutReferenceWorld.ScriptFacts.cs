@@ -10,7 +10,8 @@ internal sealed record FalloutScriptFact(FalloutScriptFactKind Kind, FalloutForm
 internal enum FalloutScriptFactKind
 {
     CellOwner, OwnerCleared, ActorName, CellName, CellImageSpace, MerchantContainer, ItemValue, Disposition,
-    FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage, AshPile, ForceFlee, CellPublic, Scale,
+    FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
+    MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -75,8 +76,11 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;
             case FalloutScriptFactKind.PlayerEnemy: Is(fact.Subject, "FACT"); break;
             case FalloutScriptFactKind.Spell: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "SPEL"); break;
+            case FalloutScriptFactKind.CaughtStealing: Is(fact.Subject, "NPC_", "CREA", "FACT", "ACHR"); break;
             case FalloutScriptFactKind.ZoneRespawns: Is(fact.Subject, "ECZN"); break;
-            case FalloutScriptFactKind.CriticalStage: Is(fact.Subject, "ACHR", "ACRE"); break;
+            case FalloutScriptFactKind.CriticalStage or FalloutScriptFactKind.MinorCrimes or FalloutScriptFactKind.MajorCrimes or
+                FalloutScriptFactKind.TrespassWarnings or FalloutScriptFactKind.DeathCause or FalloutScriptFactKind.CaughtPocket:
+                Is(fact.Subject, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.AshPile: Is(fact.Subject, "REFR"); Is(fact.Form, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.NavMeshClosed: Is(fact.Subject, "NAVM"); break;
             default: _ = records.GetEffective(fact.Subject); break;
@@ -168,6 +172,7 @@ internal sealed partial class FalloutReferenceWorld
         var player = records.RuntimeFormKey(0x14); if (culprit == wronged) culprit = player;
         if (faction is { } named) _ = FactionSource(named);
         var isActor = wronged != player && records.GetEffective(wronged).Signature is "ACHR" or "ACRE";
+        if (isActor && culprit == player) CountCrime(wronged, assault);
         foreach (var other in ResidentInstances.ToArray())
         {
             if (other.Reference == culprit || records.GetEffective(other.Reference).Signature is not ("ACHR" or "ACRE")) continue;
@@ -177,6 +182,13 @@ internal sealed partial class FalloutReferenceWorld
                 IgnoresCrime(other.Reference) && other.Reference != wronged) continue;
             StartCombat(other.Reference, culprit);
         }
+    }
+
+    /// <summary>Somebody remembers what the player did to them.</summary>
+    internal void CountCrime(FalloutFormKey wronged, bool major)
+    {
+        var kind = major ? FalloutScriptFactKind.MajorCrimes : FalloutScriptFactKind.MinorCrimes;
+        SetScriptFact(kind, wronged, (ScriptFact(kind, wronged)?.Number ?? 0) + 1);
     }
 
     /// <summary>Whether somebody would turn on somebody else at sight, as they feel now.</summary>
@@ -211,7 +223,7 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>The lasting effects an actor has now, apart from those of what they wear, eat or were hit by.</summary>
     internal IReadOnlyList<FalloutFormKey> LastingSpells(FalloutFormKey actor)
     {
-        var spells = BaseSpells(actor).Concat(AcquiredPerks(actor).SelectMany(perk => _perkAbilities.Perk(perk).Spells)).ToList();
+        var spells = BaseSpells(actor).Concat(PerkSpells(actor)).ToList();
         foreach (var fact in SpellFacts(actor)) if (fact.Number == 0) spells.Remove(fact.Other!.Value); else spells.Add(fact.Other!.Value);
         return [.. spells.Distinct()];
     }

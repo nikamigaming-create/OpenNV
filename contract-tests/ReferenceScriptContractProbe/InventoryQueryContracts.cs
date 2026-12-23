@@ -126,7 +126,7 @@ internal static partial class InventoryQueryContracts
                 Perk(perk with { RunOn = 2 }) is null && Perk(perk with { RunOn = 3 }) is null &&
                 Perk(perk with { RunOn = 1, Argument2 = 1 }) is null,
                 "Dialogue perk retained stale state or admitted an unowned subject/rank query.");
-            Reject(() => context.Evaluate(condition with { RunOn = 2 })); Reject(() => context.Evaluate(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 2 })); ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => new FalloutDialogueConditions(records, new(records), Key(0x900), identity).Evaluate(condition));
             Reject(() => commands.ItemCount(Key(0x100), Key(1))); Reject(() => commands.ItemCount(Key(0x14), new("Queries.esp", 0x122)));
             var quests = new FalloutQuestState(records);

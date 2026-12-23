@@ -110,10 +110,16 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
         _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
-        var defense = ReadSharedPlayerDefense();
-        if (damage.Amount > 0) Look(HitLook);
-        _vitals.Damage(defense.Absorb(_pluginStack, damage.Amount, damage.AmmoEffects),
-            part, damage.LimbMultiplier);
+        var defense = ReadSharedPlayerDefense(); var amount = damage.Amount; var limb = damage.LimbMultiplier;
+        FalloutStrike? strike = null;
+        if (damage.By is { } attacker && _scripts.References is { } world)
+        {
+            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, false, false);
+            defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
+        }
+        if (amount > 0) Look(HitLook);
+        _vitals.Damage(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), part, limb);
+        foreach (var (spell, onlyWhenKilled) in strike?.Effects ?? []) if (!onlyWhenKilled) _scripts.References!.ReceiveSpell?.Invoke(PlayerKey, damage.By!.Value, spell);
     }
     internal object? SpeechState => _speech?.State;
     internal FalloutSpeechSubtitle? Subtitle => _speech?.Subtitle;
@@ -287,7 +293,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             FalloutBodyPartData.Read(pluginStack.GetEffective(pluginStack.RuntimeFormKey(0x1d))),
             _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues, PlayerEffects());
         if (restore?.State.Ingestibles is { } ingestibles) _ingestibles.Restore(ingestibles);
-        BindPlayerEffects();
+        BindPlayerEffects(); BindPlayerPerks(); BindDeeds();
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {

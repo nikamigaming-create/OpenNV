@@ -309,6 +309,23 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         Execute(owner.FormKey, Bindings(owner, script, fields), FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, .1,
             own: script.Signature == "SCPT" ? null : FalloutScriptEffectLocals.OfResult(script.FormKey, fields));
 
+    /// <summary>Does what a perk does with somebody or something the player has chosen it for.</summary>
+    internal void ExecutePerkAction(FalloutPerkAction action, FalloutFormKey target)
+    {
+        var text = action.Script.Single(field => field.Signature == "SCTX").Data.Span;
+        Execute(target, Bindings(action.Owner, action.Owner, action.Script), FalloutGameModeProgram.Read("begin Result\n" + FalloutDialogueTopic.ScriptText(text) + "\nend", "Result"),
+            records.RuntimeFormKey(0x14), .1, own: FalloutScriptEffectLocals.OfResult(action.Owner.FormKey, action.Script));
+    }
+
+    // A rank of a perk may set quests going, for the player alone.
+    private int GivePerk(FalloutFormKey source, FalloutFormKey target, FalloutPluginRecord perk, bool add, bool forTeammates)
+    {
+        var before = world.AcquiredPerkRank(target, perk.FormKey); var rank = world.ChangePerk(target, perk.FormKey, add, forTeammates);
+        if (add && records.RuntimeFormId(target) == 0x14 && (forTeammates || rank > before))
+            foreach (var (quest, stage) in FalloutAbilityModifiers.PerkStages(perk, rank)) host.Apply(new(FalloutReferenceEffectKind.SetStage, source, quest, Stage: stage));
+        return rank;
+    }
+
     internal void ExecuteProgram(FalloutPluginRecord owner, FalloutPluginRecord script, FalloutGameModeProgram program, double seconds)
     {
         var key = (owner.FormKey, script.FormKey);
@@ -804,6 +821,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 return new([], _ => world.IgnoresCrime(Target()) ? 1 : 0);
             if (parts.Length <= 2 && parts[^1].Equals("GetIgnoreFriendlyHits", StringComparison.OrdinalIgnoreCase))
                 return new([], _ => world.IgnoresFriendlyHits(Target()) ? 1 : 0);
+            if (parts.Length <= 2 && parts[^1].Equals("AddPerk", StringComparison.OrdinalIgnoreCase))
+                return new([FalloutScriptArgumentKind.Identifier], args => GivePerk(source, Target(), bindings.Form(args[0].Identifier!), true, args.Count == 2 && args[1].Number != 0))
+                { Variadic = FalloutScriptArgumentKind.Number };
             if (parts.Length <= 2 && parts[^1].Equals("HasPerk", StringComparison.OrdinalIgnoreCase))
                 return new([FalloutScriptArgumentKind.Identifier], args =>
                 {
@@ -1224,10 +1244,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     break;
                 case "addperk" or "removeperk" when arguments.Count is 1 or 2:
                     var perk = bindings.Form(arguments[0]);
-                    world.ChangePerk(target, perk.FormKey, operation == "addperk", arguments.Count == 2 && Number(arguments[1]) != 0);
-                    if (operation == "addperk" && records.RuntimeFormId(target) == 0x14)
-                        foreach (var (stageQuest, stageIndex) in FalloutAbilityModifiers.PerkStages(perk))
-                            host.Apply(new(FalloutReferenceEffectKind.SetStage, source, stageQuest, Stage: stageIndex));
+                    _ = GivePerk(source, target, perk, operation == "addperk", arguments.Count == 2 && Number(arguments[1]) != 0);
                     break;
                 case "setcs" or "setcombatstyle" when arguments.Count == 1:
                     world.SetCombatStyle(target, bindings.Form(arguments[0]).FormKey);
@@ -1331,9 +1348,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     host.Apply(new(FalloutReferenceEffectKind.Achievement, source, Value: checked((int)Index(Number(arguments[0])))));
                     break;
                 case "removeitem" when arguments.Count is 2 or 3:
-                    var removed = Number(arguments[1]);
-                    if (removed <= 0 && removed == Math.Truncate(removed)) break; // Nothing to take.
-                    if (removed > int.MaxValue || removed != Math.Truncate(removed)) throw new InvalidDataException("RemoveItem count must be a positive integer.");
+                    var removed = Math.Truncate(Number(arguments[1])); // Half a thing is none.
+                    if (removed <= 0) break; // Nothing to take.
+                    if (!(removed <= int.MaxValue)) throw new InvalidDataException("RemoveItem count is no number of things.");
                     var removedItem = bindings.Form(arguments[0]).FormKey;
                     var hideRemoval = arguments.Count == 3 && Boolean(arguments[2]);
                     if (host.Inventory is { } removalOwner)
@@ -1342,11 +1359,11 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         Value: (int)removed, Enable: hideRemoval));
                     break;
                 case "additem" when arguments.Count is 2 or 3:
-                    var quantity = Number(arguments[1]);
+                    var quantity = Math.Truncate(Number(arguments[1]));
                     var addition = bindings.Form(arguments[0]);
                     if (quantity == 0 && addition.Signature == "NOTE" && target == records.RuntimeFormKey(0x14)) break;
-                    if (quantity <= 0 && quantity == Math.Truncate(quantity)) break; // Nothing to give.
-                    if (quantity > int.MaxValue || quantity != Math.Truncate(quantity)) throw new InvalidDataException("AddItem count must be a positive integer.");
+                    if (quantity <= 0) break; // Nothing to give.
+                    if (!(quantity <= int.MaxValue)) throw new InvalidDataException("AddItem count is no number of things.");
                     var addedItem = addition.FormKey;
                     var hideAddition = arguments.Count == 3 && Boolean(arguments[2]);
                     if (host.Inventory is { } additionOwner)

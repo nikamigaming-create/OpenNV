@@ -66,7 +66,7 @@ internal sealed partial class ClassicCountrySigns : Node3D
             // Both posts stand in the ground, also where it falls away under one of them.
             var across = new Vector2(face.Y, -face.X); var foot = Enumerable.Range(-2, 5).Min(step => map.HeightAt(ClassicCountryMap.Map(spot + across * step * (above is null ? .3f : .95f))));
             post.Position = new(spot.X, foot - .06f, spot.Y); post.Rotation = new(0, Mathf.Atan2(face.X, face.Y), 0); AddChild(post);
-            Write(words, above is null ? .30f : .36f, above is null ? 1.72f : 3.5f, above is null ? new(-.06f, 2.08f, .006f) : new(0, 1.80f, .006f)); if (above is not null) Write(above, .17f, 2.4f, new(0, 2.14f, .006f));
+            Write(words, above is null ? .30f : .36f, above is null ? 1.56f : 3.5f, above is null ? new(.04f, 2.08f, .006f) : new(0, 1.80f, .006f)); if (above is not null) Write(above, .17f, 2.4f, new(0, 2.14f, .006f));
             foreach (var part in post.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>()) { part.Layers = ClassicWorldPreview.PresentationLayer; part.VisibilityRangeEnd = Seen; }
 
             void Write(string line, float high, float wide, Vector3 middle)

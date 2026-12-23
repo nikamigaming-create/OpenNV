@@ -154,7 +154,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         };
         _scripts.Host = _scriptHost;
         _speech!.ExecuteResults = results.ExecuteResult;
-        _conversation = new();
+        _conversation = new() { Prepared = BindPersuasion };
         _conversation.Configure(_pluginStack, _quests, _player, _speech!, ConversationConditionContext(), results.ExecuteResult, _scripts.SaidInfos, (speaker, condition) => condition.RunOn switch
         {
             0 => _scripts.References!.Placement(speaker).Cell,

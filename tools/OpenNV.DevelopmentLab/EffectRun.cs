@@ -57,7 +57,7 @@ internal static class EffectRun
         foreach (var kind in new[] { "RADS", "DEHY", "HUNG", "SLPD" })
             foreach (var stage in FalloutBodilyStage.Read(records, kind))
                 Try("stage " + kind, records.GetEffective(stage.Form), () => { if (stage.Spell is { } spell) _ = new FalloutAbilityModifiers(records).ConstantModifiers(spell); });
-        foreach (var record in records.EffectiveRecords("PERK")) Try("perk", record, () => new FalloutAbilityModifiers(records).Perk(record.FormKey));
+        PerkRun.Run(records, Try); ChallengeRun.Run(records, Try); DialogueRun.Run(records);
         foreach (var record in records.EffectiveRecords("ENCH"))
             if (BinaryPrimitives.ReadUInt32LittleEndian(record.ReadSubrecords().Single(field => field.Signature == "ENIT").Data.Span) == 3) Try("worn", record, () => new FalloutAbilityModifiers(records).ConstantModifiers(record.FormKey));
         foreach (var (reason, names) in refused.OrderByDescending(row => row.Value.Count)) Console.WriteLine($"{names.Count,5} {reason} | {string.Join(' ', names.Take(6))}");

@@ -33,7 +33,7 @@ internal partial class RuntimeNativePlayer
     internal float CalculateRunSpeed()
     {
         var result = ResolveMovementSpeed(running: true);
-        return !result.Overencumbered ? result.Speed :
+        return !result.Overencumbered || PerkValue(FalloutPerkPoint.AlwaysFastTravel, 0) > 0 ? result.Speed :
             throw new InvalidOperationException("Overencumbered player cannot fast travel.");
     }
 

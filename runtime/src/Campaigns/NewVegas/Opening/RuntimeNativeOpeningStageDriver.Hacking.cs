@@ -68,8 +68,6 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void RequireHackingConsequences(FalloutFormKey reference)
     {
-        if (_scripts.References!.Ownership(reference).Owner is not null)
-            throw new NotSupportedException("Owned terminal hacking requires its crime/witness consequence owner.");
         _scripts.MiscStatistics.RequireIncrement(5);
         _scripts.Challenges.RequireStatisticIncrement(5);
     }
@@ -91,7 +89,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             {
                 _scripts.References!.SetTerminalHacked(reference, true);
                 RewardExperience(_hackingReward);
-                _scripts.MiscStatistics.Increment(5);
+                _scripts.MiscStatistics.Increment(5); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 });
             }
         }
         catch (Exception error) { FailTerminalHacking(reference, error); throw; }

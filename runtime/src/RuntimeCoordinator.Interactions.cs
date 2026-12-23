@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.World.Cells;
 using OpenNV.Runtime.World.Actors;
@@ -62,6 +63,7 @@ public partial class RuntimeCoordinator
         if (_nativeXr is not null) _nativeXr.StackSelectionVisible = () => stack.Visible;
         _nativePlayer.OpenPipBoy += OpenNativePipBoy;
         _nativePlayer.OpenWait += OpenNativeWait;
+        _nativePlayer.PlacedAround = () => _nativeActiveCell?.References;
         _nativePlayer.OpenBed = bed => OpenNativeRest(bed);
         _nativePlayer.OpenPipBoyPage += page =>
         {
@@ -220,7 +222,11 @@ public partial class RuntimeCoordinator
             _ when FalloutReferenceWorld.IsInventoryItem(source.Signature) => "sTargetTypeTake",
             _ => "sTargetTypeActivate",
         };
+        if (_nativeOpeningStageDriver is { } deeds && (source.Signature == "CONT" || FalloutReferenceWorld.IsInventoryItem(source.Signature)) && deeds.StolenFrom(reference.FormKey) is not null)
+            action = "sSteal";
+        if (source.Signature == "NPC_" && _nativeOpeningStageDriver?.CanPickPocket(reference.FormKey) == true) action = "sPickpocket";
         var locked = _nativeReferences!.Lock(reference.FormKey);
+        if (source.Signature is "NPC_" or "CREA" && _nativeOpeningStageDriver?.PerkActionOn(reference.FormKey)?.Words is { } words) return new(words, name, null);
         return new(FalloutGameSettingStrings.Read(_nativePluginStack, action), name,
             locked is null ? null : FalloutGameSettingStrings.Read(_nativePluginStack, "sLocked"));
     }
@@ -238,7 +244,7 @@ public partial class RuntimeCoordinator
         var player = actor == _nativePluginStack!.RuntimeFormKey(0x14);
         if (player && type == "PROJ" && node is not null && RuntimeNativePlacedMine.Find(node) is { } mine)
         {
-            mine.Activate(_nativeInventory, _nativeOpeningStageDriver!.RewardExperience);
+            mine.Activate(_nativeInventory, amount => { _nativeOpeningStageDriver!.RewardExperience(amount); _nativeOpeningStageDriver.Tally("Mines Disarmed"); });
             SaveNativeInteraction();
             return;
         }
@@ -279,13 +285,24 @@ public partial class RuntimeCoordinator
         }
         if (type == "ACTI" && world.ScriptFact(FalloutScriptFactKind.AshPile, reference.FormKey)?.Form is { } burnt) { OpenNativeInventory(burnt); return; }
         if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey)) { OpenNativeInventory(reference.FormKey); return; }
+        var wronged = _nativeOpeningStageDriver!.StolenFrom(reference.FormKey);
         world.Take(reference.FormKey, _nativeInventory, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals);
+        if (wronged is { } owner) _nativeOpeningStageDriver.Steal(owner, 1);
         SaveNativeInteraction();
         GD.Print($"OPENNV_NATIVE_ITEM_TAKEN reference={reference.FormKey} base={reference.Base} retained=true");
     }
 
+    /// <summary>Reaches into somebody's pockets, when the player goes crouched and they are not at odds yet.</summary>
+    private bool TryPickPocket(FalloutFormKey who)
+    {
+        var driver = _nativeOpeningStageDriver;
+        if (driver?.CanPickPocket(who) != true) return false;
+        if (driver.CaughtBefore(who) is { } refusal) { driver.Say(refusal); return true; }
+        OpenNativeInventory(who, pocket: true); return true;
+    }
+
     /// <summary>Opens what a chest, a body or a companion carries.</summary>
-    private void OpenNativeInventory(FalloutFormKey holder)
+    private void OpenNativeInventory(FalloutFormKey holder, bool pocket = false)
     {
         var world = _nativeReferences!;
         {
@@ -295,20 +312,36 @@ public partial class RuntimeCoordinator
             var title = record.Signature is "NPC_" or "CREA" && world.ActorDisplayName(holder) is { Length: > 0 } called ? called :
                 FalloutDialogueTopic.Text(record.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
             var wasPaused = GetTree().Paused;
-            var menu = new NativeOwnedContainerMenu(_nativePluginStack, _nativeInventory, inventory,
-                title, () =>
+            var deeds = _nativeOpeningStageDriver; var wronged = record.Signature == "CONT" ? deeds.StolenFrom(holder) : null;
+            void Move(int side, IReadOnlyList<FalloutInventoryTransfer> transfers)
+            {
+                var playerReference = _nativePluginStack!.RuntimeFormKey(0x14);
+                deeds.InventoryAcquisition.Transfer(
+                    side == 1 ? inventory : _nativeInventory, side == 1 ? _nativeInventory : inventory,
+                    side == 1 ? holder : playerReference, side == 1 ? playerReference : holder, transfers);
+            }
+            Action shut = () => { };
+            shut = () =>
                 {
-                    _nativeContainerLayer!.QueueFree(); _nativeContainerLayer = null;
+                    if (_nativeContainerLayer is null) return;
+                    _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;
                     _nativeContainerReference = null;
                     GetTree().Paused = wasPaused; _nativePlayer!.SetModalInput(false);
                     Input.MouseMode = Input.MouseModeEnum.Captured; SaveNativeInteraction();
-                }, () => { }, () => _nativePlayer!.InventoryBurden, transferWithEvents: (side, transfers) =>
+                };
+            var menu = new NativeOwnedContainerMenu(_nativePluginStack, _nativeInventory, inventory, title, () => shut(), () => { }, () => _nativePlayer!.InventoryBurden,
+                transferWithEvents: (side, transfers) =>
                 {
-                    var playerReference = _nativePluginStack!.RuntimeFormKey(0x14);
-                    _nativeOpeningStageDriver!.InventoryAcquisition.Transfer(
-                        side == 1 ? inventory : _nativeInventory, side == 1 ? _nativeInventory : inventory,
-                        side == 1 ? holder : playerReference, side == 1 ? playerReference : holder, transfers);
-                });
+                    if (!pocket) { Move(side, transfers); if (side == 1 && wronged is { } owner) deeds.Steal(owner, transfers.Count); return; }
+                    // One thing at a time, until somebody notices.
+                    foreach (var transfer in transfers)
+                    {
+                        if (!deeds.PicksPocket(holder, transfer.Item, transfer.Count)) { shut(); return; }
+                        if (side == 1) { Move(1, [transfer]); continue; }
+                        deeds.PlantOn(holder, transfer.Item); shut(); return;
+                    }
+                })
+            { Offers = pocket ? (side, item) => side == 1 ? !inventory.Equipped.Contains(item.RuntimeFormId) : deeds.IsBlast(item.FormKey) : null };
             _nativePlayer!.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
             _nativeContainerLayer = new CanvasLayer { Name = "NativeContainerLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
             AddChild(_nativeContainerLayer);

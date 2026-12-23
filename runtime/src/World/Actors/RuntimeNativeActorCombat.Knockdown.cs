@@ -28,12 +28,18 @@ internal sealed partial class RuntimeNativeActorCombat
             FalloutExplosionKnockdown.ShouldFall(_records, explosion, hit.HealthDamage, hit.HealthBefore,
                 _world.Health(_state.Reference).Base, agility, _state.HitReactionRandom.NextUnitFloat))
         {
-            PrepareRecovery();
-            PrepareDeath(); _state.KnockedDown = true; BeginKnockdown();
+            FallDown();
             GD.Print($"OPENNV_ACTOR_KNOCKDOWN reference={_state.Reference} explosion={explosion.Form}");
         }
         if (push && _ragdoll is { Active: true })
             _ragdoll.ApplyBlast(center, explosion.Force * _skeleton.UnitsToMetres);
+    }
+
+    private void FallDown()
+    {
+        if (Dead || _state.Unconscious || _state.KnockedDown || !FalloutActorKnockdownSource.Allows(_records, _state.Base, _state.Templates)) return;
+        PrepareRecovery();
+        PrepareDeath(); _state.KnockedDown = true; BeginKnockdown();
     }
 
     private void PrepareRecovery()

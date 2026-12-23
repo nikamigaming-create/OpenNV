@@ -196,7 +196,7 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         foreach (var geometry in _root.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) geometry.Hide();
         foreach (var body in _root.FindChildren("*", "", true, false).OfType<CollisionObject3D>()) body.CollisionLayer = body.CollisionMask = 0;
         prepared.Start(() => _state.Taken = true, Fail);
-        _ = RuntimeNativeExplosionCombat.Detonate(_root, _root, _records, explosion,
+        _ = RuntimeNativeExplosionCombat.Detonate(_root, _root, _records, _context.Player() is { } owner && _state.DamageAttacker == _records.RuntimeFormKey(0x14) ? owner.Widened(explosion) : explosion,
             _state.Damage ?? new(explosion.Damage, 1, 0, 1), point, _mask, _units, _state.DamageAttacker,
             _context.Level(), _context.Globals, _context.Player(), _context.DamagePlayer);
     }

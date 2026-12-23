@@ -51,12 +51,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         $"needs={_ingestibles.Needs.Dehydration:f1}/{_ingestibles.Needs.Hunger:f1}/{_ingestibles.Needs.SleepDeprivation:f1} rads={_vitals.State.RadiationRads:f0}";
 
     // Every perk that has a say changes the number in its turn.
-    private float PlayerEffectPerk(byte entry, float value)
-    {
-        foreach (var perk in _playerSkills.PerkEntries.Where(perk => perk.Entry == entry))
-            value = FalloutPlayerPerkNumericEffects.ApplyContext(entry, value, [perk], (_, condition) => EffectCondition(PlayerKey, PlayerKey, condition));
-        return value;
-    }
+    private float PlayerEffectPerk(byte entry, float value) => _scripts.References!.Perks.Apply((FalloutPerkPoint)entry, value, PlayerKey);
 
     private IEnumerable<FalloutFormKey> LeftOnTheDead(FalloutFormKey killer, FalloutFormKey dead) => _pluginStack.RuntimeFormId(killer) != 0x14 ? [] :
         _playerSkills.PerkActions.Where(action => action is { Entry: FalloutPerkAction.LeftOnTheDead, List: not null } && action.Conditions.All(group =>
@@ -101,7 +96,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (reeling && !_reeling) Look(ConcussedLook); else if (!reeling && _reeling) _imageSpaceState.Remove(_pluginStack.RuntimeFormKey(ConcussedLook));
         _reeling = reeling;
         if (_gameTime is { } clock) _ingestibles.Want(seconds * clock.TimeScale / 3600, asleep);
-        _deliveredEffects.Advance(seconds);
+        _deliveredEffects.Advance(seconds); AdvanceHelper(seconds); AdvanceDeeds(seconds);
         _scripts.References?.AdvanceActorIngestibles(seconds, PlayerLevel, _globals);
     }
 }

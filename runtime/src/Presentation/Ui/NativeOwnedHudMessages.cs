@@ -253,7 +253,7 @@ internal sealed partial class NativeOwnedHudMessages : Control
             if (record.Signature != "NPC_" || value.Text is null) throw new InvalidDataException("Karma HUD event lost its player source/caption.");
             var descriptor = FalloutKarma.Notice(value.Kind);
             _karmaNotices ??= FalloutExecutableStringTable.ReadKarmaNotices(
-                (RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Karma HUD source is absent.")).FalloutExecutablePath);
+                (RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Karma HUD source is absent.")).FalloutExecutablePath, _records.IsStandaloneFallout3);
             var declaration = _karmaNotices[descriptor.Text];
             result = (value.Text, FalloutGameSettingStrings.Read(_records, declaration.ImageSetting), declaration.Seconds);
         }

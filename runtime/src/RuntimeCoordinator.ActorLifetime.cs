@@ -29,7 +29,7 @@ public partial class RuntimeCoordinator
         // source-unload receipt must precede tree teardown at this same boundary.
         Retire(() => NativeOwnedPlacedSound.RetireSubtree(root));
         foreach (var combat in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeActorCombat>(root))
-            Retire(combat.RetireSourceBindings);
+            Retire(() => combat.RetireSourceBindings());
         foreach (var npc in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeNpc>(root))
             Retire(npc.RetireSourceBindings);
         foreach (var creature in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeCreature>(root))
@@ -81,7 +81,7 @@ public partial class RuntimeCoordinator
                 catch (Exception error) { GD.PushError($"OPENNV_ACTOR_CONSTRUCTION_RETIRE_FAILED {error}"); }
             }
             foreach (var combat in actor.FindChildren("*", "", true, false).OfType<RuntimeNativeActorCombat>())
-                Retire(combat.RetireSourceBindings);
+                Retire(() => combat.RetireSourceBindings());
             foreach (var sound in actor.FindChildren("*", "", true, false).OfType<NativeOwnedAnimationSoundPlayer>())
                 Retire(sound.RetirePlayback);
             if (actor is RuntimeNativeNpc npc) Retire(npc.RetireSourceBindings);

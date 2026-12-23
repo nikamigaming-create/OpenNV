@@ -183,7 +183,7 @@ internal static partial class SharedConditionContracts
                 var process = new FalloutActorActivityState();
                 var instance = world.Get(Key(0x200));
                 var previousQuery = instance.QueryNativeCondition;
-                Reject(() => runtime.Evaluate(Query(Function.GetPlantedExplosive), scope));
+                Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope) == 0, "An actor out of sight invented a planted explosive.");
                 instance.QueryNativeCondition = query => query.Kind == Function.GetPlantedExplosive
                     ? process.PlantedExplosive ? 1 : 0 : throw new NotSupportedException("Unowned process query.");
                 try
@@ -196,7 +196,8 @@ internal static partial class SharedConditionContracts
                     process.NotifyPlantedExplosive();
                     Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope) == 1 && plantedScript.Invoke([]) == 1,
                         "Planted notification differed between CTDA and script process queries.");
-                    Reject(() => runtime.Evaluate(Query(Function.GetPlantedExplosive), scope with { Caller = Key(0x201) }));
+                    Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope with { Caller = Key(0x201) }) == 0,
+                        "An actor out of sight took over another one's planted explosive.");
                     Reject(() => runtime.Evaluate(Query(Function.GetPlantedExplosive, 1), scope));
                     Reject(() => process.Capture());
                     Reject(() => process.Restore(fresh));
@@ -205,7 +206,21 @@ internal static partial class SharedConditionContracts
                     process.Restore(process.Capture());
                 }
                 finally { instance.QueryNativeCondition = previousQuery; }
-                Reject(() => runtime.Evaluate(Query(Function.GetPlantedExplosive), scope));
+                Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope) == 0, "A released actor kept its planted explosive.");
+                // What the conditions have no answer to is asked of the scripts; what a moving body knows is not.
+                var askedOfScripts = new List<ushort>();
+                world.ScriptAnswer = (who, query) => { askedOfScripts.Add(query.Function); return who == Key(0x200) ? 7 : null; };
+                try
+                {
+                    Require(runtime.Evaluate(Query((Function)416), scope) == 7 && runtime.Evaluate(Query(Function.IsMoving), scope) == 0 &&
+                        askedOfScripts.SequenceEqual([(ushort)416]), "A condition without an answer of its own did not reach the script language exactly once.");
+                    // Asked of the one who is being fought: nobody while there is no fight, the foe while there is one.
+                    Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) == 0, "Somebody at peace had a combat target.");
+                    var fighter = world.Get(Key(0x201)); fighter.Engagement = new(Key(0x200));
+                    Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) == 7, "A combat-target condition did not ask the foe.");
+                    fighter.Engagement = null;
+                }
+                finally { world.ScriptAnswer = null; }
             }
             var vatsActive = false;
             Require(runtime.Evaluate(Query(Function.GetIsClass, 0x01000033), scope) == 1 &&
@@ -369,8 +384,9 @@ internal static partial class SharedConditionContracts
                 "Legacy target flag borrowed the caller.");
             quests.EnterStage(Key(0x50), 10);
             Require(runtime.Evaluate(Query(Function.GetStage, 0x01000050), scope) == 10, "Quest state bypassed its authoritative owner.");
-            Reject(() => runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 3), scope));
-            Reject(() => runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 2), scope));
+            Require(runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 3), scope) == 0 &&
+                runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 2), scope) == 0,
+                "A condition about nobody, for want of a fight or of a name, was true of the caller.");
             Reject(() => runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000032), scope));
             Reject(() => new FalloutConditionRuntime(records, quests, world).Evaluate(Query(Function.GetCurrentTime), scope));
             Reject(() => runtime.Evaluate(Query(Function.IsLastIdlePlayed, 0x01000070) with { Argument2 = 1 }, scope));

@@ -4,12 +4,22 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Gameplay.State;
 
 internal readonly record struct FalloutWeaponDamage(float Amount, float LimbMultiplier, float Skill, float Condition,
-    IReadOnlyList<FalloutAmmoEffect>? AmmoEffects = null, Guid? WeaponScriptInstance = null);
+    IReadOnlyList<FalloutAmmoEffect>? AmmoEffects = null, Guid? WeaponScriptInstance = null, float Share = 1)
+{
+    /// <summary>Who does it, where that is known.</summary>
+    internal FalloutFormKey? By { get; init; }
+    /// <summary>With what; nothing for a blast or a bare hand.</summary>
+    internal FalloutFormKey? With { get; init; }
+    /// <summary>Whether it was aimed at a part of somebody while time stood still.</summary>
+    internal bool Aimed { get; init; }
+}
 
 internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, FalloutPlayerInventory inventory,
     Func<int, float> actorValue, Func<IReadOnlyList<FalloutPerkEntry>> perks,
     Func<FalloutCondition, float>? evaluateCondition = null)
 {
+    private readonly FalloutPerkEffects _perks = new(records, _ => perks(), (_, condition) =>
+        (evaluateCondition ?? throw new NotSupportedException("Conditional weapon damage perk has no owner to ask."))(condition));
     private float WeaponScale => FalloutGameSettingFloats.Read(records, "fDamageWeaponMult");
     private float SkillBase => FalloutGameSettingFloats.Read(records, "fDamageSkillBase");
     private float SkillScale => FalloutGameSettingFloats.Read(records, "fDamageSkillMult");
@@ -22,7 +32,7 @@ internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, Fa
     {
         if (shot.Projectiles <= 0) throw new InvalidDataException("Projectile damage requires a positive emitted count.");
         var damage = Resolve(shot.Weapon, shot.BaseDamage, shot.AmmoEffects);
-        return damage with { Amount = damage.Amount / shot.Projectiles };
+        return damage with { Amount = damage.Amount / shot.Projectiles, Share = 1f / shot.Projectiles };
     }
 
     internal FalloutWeaponDamage Resolve(FalloutWeaponShot shot, float baseDamage)
@@ -60,23 +70,8 @@ internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, Fa
             baseDamage * WeaponScale * (SkillBase + SkillScale * skill / 100) * NewVegasConditionMultiplier(condition);
         foreach (var effect in ammoEffects.Where(effect => effect.Type == FalloutAmmoEffect.Damage))
             damage = Math.Max(0, effect.Apply(damage));
-        foreach (var perk in perks().Where(perk => perk.Entry == 0))
-        {
-            perk.RequireActorConditionScope();
-            if (perk.Conditions.Count != 0)
-            {
-                if (evaluateCondition is null)
-                    throw new NotSupportedException("Conditional weapon damage perk has no player condition owner.");
-                if (!FalloutCondition.AllPass(perk.Conditions, evaluateCondition)) continue;
-            }
-            damage = perk.Function switch
-            {
-                1 => perk.Value,
-                2 => damage + perk.Value,
-                3 => damage * perk.Value,
-                _ => throw new NotSupportedException("Weapon damage perk operation is unbound.")
-            };
-        }
+        // What depends on whom it hits is added where it hits.
+        damage = Math.Max(0, _perks.Apply(FalloutPerkPoint.WeaponDamage, damage, default, form, aboutOther: false));
         if (!float.IsFinite(damage) || damage < 0 || limb < 0) throw new InvalidDataException("Weapon damage is invalid.");
         var sourceInstance = unarmed ? null : (selected ?? inventory.SelectedWeapon(form).Extra).ScriptState?.Identity;
         if (!unarmed && sourceInstance is null && FalloutScriptLocals.AttachedScript(records, weapon) is not null)

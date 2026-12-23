@@ -177,12 +177,17 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             _hitConditionLocation = explosionDamage ? -1 : part;
             _world.BeforeActorHit(_state.Reference);
             if (!explosionDamage) _world.RecordActorWeaponContact(_state.Reference, attacker, hitWeapon, damage.WeaponScriptInstance);
-            var defense = _world.Defense(_state.Reference, level, globals);
-            var amount = defense.Absorb(_records, damage.Amount, damage.AmmoEffects);
+            var strike = _world.Strike(damage, attacker, _state.Reference, hitWeapon, explosionDamage, Unaware(attacker));
+            var defense = _world.Against(_world.Defense(_state.Reference, level, globals), strike, _state.Reference, attacker, hitWeapon);
+            var amount = defense.Absorb(_records, strike.Amount, damage.AmmoEffects);
             var health = _world.Health(_state.Reference);
-            var bodyPart = _world.BodyParts(_state.Reference).Parts.Single(value => value.Type == part);
+            var body = _world.BodyParts(_state.Reference); var bodyPart = body.Parts.Single(value => value.Type == part);
+            var unprovoked = !Dead && !EngagedWith(attacker) && _world.ActorRelation(_state.Reference, attacker) != 1;
+            bool Useless() => bodyPart.ActorValue is >= 25 and <= 31 && bodyPart.HealthPercent > 0 &&
+                body.LimbCondition(bodyPart.ActorValue, Math.Max(1, health.Base + health.Permanent + health.Temporary), _state.Injury?.LimbDamage) <= 0;
+            var useless = Useless();
             if (!Dead && amount * bodyPart.DamageMultiplier >= health.Current) PrepareDeath();
-            var hit = _world.DamageActor(_state.Reference, attacker, part, amount, damage.LimbMultiplier, level, globals);
+            var hit = _world.DamageActor(_state.Reference, attacker, part, amount, strike.LimbMultiplier, level, globals);
             if (!explosionDamage) _world.HitEvents.Mark(_state.Reference, attacker, hitWeapon, hitKind);
             if (hit.Died)
             {
@@ -194,6 +199,13 @@ internal sealed partial class RuntimeNativeActorCombat : Node
                 Provoke(attacker);
                 RequestHitReaction(hit, explosionDamage ? -1 : hit.Part);
             }
+            foreach (var (spell, onlyWhenKilled) in strike.Effects)
+                if (hit.Died || !onlyWhenKilled && !hit.Dead) _world.ReceiveSpell?.Invoke(_state.Reference, attacker, spell);
+            if (strike.KnocksDown && !hit.Dead) FallDown();
+            if (hit.Died) _world.KeepCause(_state.Reference, hitWeapon, explosionDamage);
+            if (hit.Died && !explosionDamage)
+                try { _world.Killed(attacker, _state.Reference, hitWeapon); }
+                catch (NotSupportedException error) { GD.PushError($"OPENNV_BURST_UNBOUND reference={_state.Reference} {error.Message}"); }
             if (!explosionDamage && hitWeapon is { } weapon && !hit.Dead)
             {
                 ReceiveWeaponTouchEffects(attacker, weapon, level, globals);
@@ -206,6 +218,9 @@ internal sealed partial class RuntimeNativeActorCombat : Node
                     Dead = Dead
                 };
             }
+            _world.Struck?.Invoke(new(_state.Reference, attacker, hitWeapon, bodyPart.ActorValue is >= 25 and <= 30 ? bodyPart.ActorValue - 24 : 0,
+                Math.Max(0, hit.HealthBefore - Math.Max(0, hit.HealthAfter)), strike.Critical, strike.KnocksDown, !useless && Useless(), hit.Died, explosionDamage, unprovoked));
+            if (hit.HealthBefore > 0) CryOut(attacker, hit.Died, !useless && Useless(), strike.KnocksDown);
             Error = null;
             GD.Print($"OPENNV_ACTOR_HIT reference={hit.Reference} part={hit.Part} health={hit.HealthBefore:R}->{hit.HealthAfter:R} died={hit.Died}");
             return hit;
@@ -228,13 +243,10 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         if (behavior is not { } onHit) return;
         if (onHit is < FalloutWeaponOnHitRules.Normal or > FalloutWeaponOnHitRules.NoDismemberOrExplode)
             throw new NotSupportedException($"Weapon On Hit behavior {onHit} is unbound.");
-        if (onHit == FalloutWeaponOnHitRules.ExplodeOnly)
-        {
-            _lastLimbEffect = new { part = part.Type, behavior = onHit, state = (part.Flags & 0x08) != 0 ? "explode-unbound" : "not-explodable" };
-            if ((part.Flags & 0x08) != 0)
-                GD.PushError($"OPENNV_ACTOR_LIMB_EXPLOSION_UNBOUND reference={_state.Reference} part={part.Type} weaponOnHit={onHit}");
-            return;
-        }
+        // A weapon that only blows people apart has its own odds; with any other it is the body that decides.
+        var bursts = FalloutWeaponOnHitRules.ShouldBurst(onHit, part, checked((int)FalloutGameSettingIntegers.Read(_records, "iCombatExplodePartChance")),
+            FalloutWeaponOnHitRules.AllowsBurst(onHit, part) ? (nextRandomUnit ?? throw new NotSupportedException("A bursting limb has no persistent random owner."))() : 0);
+        if (bursts) { BurstLimb(part); return; }
         if (!FalloutWeaponOnHitRules.AllowsDismember(onHit, part))
         {
             _lastLimbEffect = new { part = part.Type, behavior = onHit, state = "not-severable" };
@@ -245,10 +257,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         var roll = (nextRandomUnit ?? throw new NotSupportedException("Lethal weapon dismemberment has no persistent random owner."))();
         if (!FalloutWeaponOnHitRules.ShouldDismember(onHit, part, chance, roll))
         {
-            var explosionUnbound = onHit == FalloutWeaponOnHitRules.Normal && (part.Flags & 0x08) != 0 && part.ExplosionChance > 0;
-            _lastLimbEffect = new { part = part.Type, behavior = onHit, chance, roll, state = explosionUnbound ? "explode-unbound" : "chance-failed" };
-            if (explosionUnbound)
-                GD.PushError($"OPENNV_ACTOR_LIMB_EXPLOSION_UNBOUND reference={_state.Reference} part={part.Type} weaponOnHit={onHit}");
+            _lastLimbEffect = new { part = part.Type, behavior = onHit, chance, roll, state = "chance-failed" };
             return;
         }
 
@@ -264,15 +273,40 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         }
     }
 
+    /// <summary>Blows a part of a dead body to pieces. When it is the trunk, everything that can comes off it.</summary>
+    internal void BurstLimb(FalloutBodyPart part)
+    {
+        if (!Dead) throw new InvalidOperationException("Only the dead burst.");
+        if (_state.Injury!.BurstParts?.Contains(part.Type) == true) return;
+        try
+        {
+            PrepareDeath();
+            foreach (var limb in part.Type == 0 ? _world.BodyParts(_state.Reference).Parts.Where(other => other.Type != 0 && (other.Flags & 1) != 0) : (part.Flags & 1) != 0 ? [part] : [])
+                try { SeverLimb(limb.Type); }
+                catch (NotSupportedException error) { GD.Print($"OPENNV_ACTOR_LIMB_STAYS reference={_state.Reference} part={limb.Type} {error.Message}"); }
+            _world.BurstLimb(_state.Reference, part.Type); _ragdoll!.Burst(part.Type); EmitBurstEffect(part);
+            _lastLimbEffect = new { part = part.Type, state = "burst" };
+            GD.Print($"OPENNV_ACTOR_LIMB_BURST reference={_state.Reference} part={part.Type}");
+        }
+        catch (Exception error)
+        {
+            _lastLimbEffect = new { part = part.Type, state = "burst-unbound", error = error.Message };
+            GD.PushError($"OPENNV_ACTOR_LIMB_BURST_UNBOUND reference={_state.Reference} part={part.Type} {error.Message}");
+        }
+    }
+
     internal void SeverLimb(byte type)
     {
         if (!Dead) throw new InvalidOperationException("Source limb separation requires a dead actor.");
         if (_state.Injury!.SeveredParts?.Contains(type) == true) return;
         PrepareDeath();
-        _ragdoll!.RequireSeverable(type);
+        // Whoever has only just been killed is still standing in the pose they died in. A limb needs a body that falls.
+        if (!_ragdoll!.Active) BeginDeath();
+        _ragdoll.RequireSeverable(type);
         _ragdoll.Sever(type);
         _world.SeverLimb(_state.Reference, type);
         _ragdoll.AddSeparationVelocity(type, FalloutGameSettingFloats.Read(_records, "fCombatDismemberedLimbVelocity"));
+        if (_state.Injury!.Killer == _records.RuntimeFormKey(0x14)) _world.Tally?.Invoke("Dismembered Limbs", 1);
         EmitSeverEffect(_world.BodyParts(_state.Reference).Parts.Single(part => part.Type == type));
     }
 

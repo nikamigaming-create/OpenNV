@@ -345,7 +345,7 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             part = selectedPart;
             _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, _enemyWeapon?.Form, resolvedDamage.WeaponScriptInstance);
-            _context!.DamagePlayer(resolvedDamage, selectedPart);
+            _context!.DamagePlayer(resolvedDamage with { By = _state.Reference, With = _enemyWeapon?.Form }, selectedPart);
             if (_enemyWeapon is { } weapon) player!.ReceiveWeaponTouchEffects(_state.Reference, weapon.Form);
             player!.ReceiveMeleeKnockback(_actor.GlobalPosition, resolvedDamage.Amount);
             ++_hits;

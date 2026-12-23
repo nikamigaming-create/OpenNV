@@ -53,7 +53,7 @@ internal static class MovementSpeedContracts
             Near(Speed(run: false, perks: [new(42, 3, 1.1f, [])]).Speed, 100);
             Check(records.NumericSettings.Set("fMoveRunMult", 3), "Source setting update failed."); Near(Speed().Speed, 300);
             values[21] = float.NaN; Reject(() => Speed()); values[21] = 100;
-            Reject(() => Speed(perks: [new(42, 3, 1.1f, []), new(42, 3, 1.2f, [])]));
+            Near(Speed(perks: [new(42, 3, 1.1f, []), new(42, 3, 1.2f, [])]).Speed, 396);
             Console.WriteLine("OPENNV_MOVEMENT_SPEED_PASS sourceSettings=true equipment=true drawn=true limbValues=true ignoreLimbs=true encumbrance=true perk42=true liveSettings=true");
         }
         finally { directory.Delete(true); }

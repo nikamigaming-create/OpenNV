@@ -9,7 +9,7 @@ internal sealed record FalloutLevelUpMenuBinding(IReadOnlyList<int> SkillOrder,
     Func<int, int> DisplayedSkill, Func<int, bool> Tagged,
     Func<int, int> AdmittedSkillBudget, IReadOnlyList<FalloutLevelUpPerkChoice> Perks,
     Func<FalloutFormKey, bool> PerkEnabled, Func<FalloutFormKey, int> PerkRank,
-    Action<FalloutFormKey, int> AcquirePerkRank, Func<FalloutFormKey, string?>? UnsupportedPerk = null);
+    Action<FalloutFormKey, int> AcquirePerkRank);
 
 internal enum FalloutLevelUpOperationKind
 {
@@ -56,8 +56,7 @@ internal sealed class FalloutLevelUpMenuSession
         Page == FalloutLevelUpPage.Perks && _selected is not null && PerkEnabled(_selected.Form));
     internal int DisplayedSkill(int skill) => _binding.DisplayedSkill(skill);
     internal float UnmodifiedSkill(int skill) => _binding.ReadUnmodifiedSkill(skill);
-    internal string? UnsupportedPerk(FalloutFormKey perk) => _binding.UnsupportedPerk?.Invoke(perk);
-    internal bool PerkEnabled(FalloutFormKey perk) => _binding.PerkEnabled(perk) && UnsupportedPerk(perk) is null;
+    internal bool PerkEnabled(FalloutFormKey perk) => _binding.PerkEnabled(perk);
 
     internal FalloutLevelUpMenuSession(FalloutPlayerAdvancementSource source, ulong generation, int level,
         int requestedBudget, FalloutLevelUpRules rules, FalloutLevelUpMenuBinding binding, Action prepareCompletion)
@@ -127,8 +126,6 @@ internal sealed class FalloutLevelUpMenuSession
             _binding.Perks.Any(choice => choice.Form.ObjectId == 0 || choice.MaximumRank is < 1 or > byte.MaxValue ||
                 !FalloutPlayerAdvancementSource.Hash(choice.SourceSha256)))
             throw new InvalidDataException("Level-up source skill/perk binding is invalid.");
-        if (_binding.UnsupportedPerk is null)
-            throw new NotSupportedException("Level-up requires its perk-effect admission callback.");
     }
 
     internal bool CanChangeSkill(int skill, int direction)
@@ -209,7 +206,6 @@ internal sealed class FalloutLevelUpMenuSession
             throw new InvalidDataException("Perk is outside the source menu choices.");
         if (Page != FalloutLevelUpPage.Perks || !_binding.PerkEnabled(form) ||
             _binding.PerkRank(form) >= choice.MaximumRank) return false;
-        if (UnsupportedPerk(form) is { } unsupported) throw new NotSupportedException(unsupported);
         _selected = _selected == choice ? null : choice;
         return true;
     }
@@ -255,7 +251,6 @@ internal sealed class FalloutLevelUpMenuSession
                     throw new InvalidDataException("The selected perk has no remaining source rank.");
                 if (!_binding.PerkEnabled(_selected.Form))
                     throw new NotSupportedException("The selected source perk no longer meets its live requirements.");
-                if (UnsupportedPerk(_selected.Form) is { } unsupported) throw new NotSupportedException(unsupported);
                 _perkAttempted = true;
                 _operation = new(FalloutLevelUpOperationKind.PerkAcquisition, null, _selected.Form, rankBefore, rankBefore + 1);
                 _binding.AcquirePerkRank(_selected.Form, checked(rankBefore + 1));

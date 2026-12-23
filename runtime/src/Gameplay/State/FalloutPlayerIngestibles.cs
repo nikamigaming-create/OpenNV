@@ -27,7 +27,7 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     Func<FalloutFormKey, bool> hasPerk, Func<bool> hardcore, FalloutPlayerActorValues? pools = null, FalloutPlayerEffectHost? host = null)
 {
     // Entries of perks, by the number that the games give them.
-    private const byte HealingTaken = 12, AddictionChance = 23, ChemDuration = 25, DrunkRadiation = 26;
+    private const byte HealingTaken = 12, AddictionChance = 23, ChemDuration = 25, DrunkRadiation = 26, TakenRadiation = 44;
     private readonly FalloutPlayerEffectHost _host = host ?? new();
     private readonly Dictionary<FalloutFormKey, FalloutIngestible> _definitions = [];
     private readonly List<FalloutIngestibleActiveEffect> _active = [];
@@ -138,6 +138,7 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
             var magnitude = FalloutIngestibleApplications.Magnitude(records, source, effect, actorValue);
             if (consumed && effect.ActorValue == 16 && magnitude > 0 && !FalloutIngestibleApplications.Lasting(effect)) magnitude = Perk(HealingTaken, magnitude);
             if (!consumed && effect.ActorValue == 54 && magnitude < 0) magnitude = Perk(DrunkRadiation, magnitude);
+            if (consumed && effect.ActorValue == 54 && magnitude < 0) magnitude = Perk(TakenRadiation, magnitude);
             double duration = effect.EffectiveDuration;
             if (consumed && (source.Flags & 4) != 0 && (effect.Flags & 5) == 0 && FalloutIngestibleApplications.Lasting(effect)) duration = Perk(ChemDuration, (float)duration);
             if (duration > 0) timers.Add(new(source.Form, effect.Index, source.Hash, effect.Hash, magnitude, 0, duration));

@@ -35,6 +35,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     internal long Revision { get; private set; }
     // Bot progress excludes recurring variable/timer writes and stage reentry.
     internal long ProgressRevision { get; private set; }
+    /// <summary>How many of the quests that the player is told about are done, and done well.</summary>
+    internal int CompletedCount => _states.Values.Count(state => state.Completed && !state.Failed && state.Objectives.Count != 0);
     internal event Action<FalloutQuestObjectiveChange>? ObjectiveChanged;
 
     internal object ProgressState => _states.Where(pair => pair.Value.Stages.Count != 0)
@@ -341,6 +343,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
 
     internal bool ObjectiveCompleted(FalloutFormKey quest, uint index) =>
         Require(quest).Objectives.TryGetValue(index, out var objective) && objective.Completed;
+
+    internal bool Declares(FalloutFormKey quest, uint index) => Require(quest).Variables.ContainsKey(index);
 
     internal double Variable(FalloutFormKey quest, uint index) => Require(quest).Variables.TryGetValue(index, out var value)
         ? value : throw new NotSupportedException($"Quest {quest} has no declared variable {index}.");

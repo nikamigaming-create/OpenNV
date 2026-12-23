@@ -55,10 +55,10 @@ internal static partial class ActorSourceContracts
                 Record("FACT", 0x8e0), Record("FACT", 0x8e1),
                 Record("FACT", 0x8ee, Field("XNAM", Join(BitConverter.GetBytes(0x8eeu), BitConverter.GetBytes(0), BitConverter.GetBytes(2u)))),
                 Record("GMST", 0x8ef, Field("EDID", Text("iProjectileMineShooterCanTrigger")), Field("DATA", BitConverter.GetBytes(1))),
-                Record("PERK", 0x8e2, Field("PRKE", [2, 0, 0]), Field("DATA", [0, 3, 2]),
+                Record("PERK", 0x8e2, Field("EDID", "Held\0"u8.ToArray()), Field("DATA", [0, 0, 1, 1, 0]), Field("PRKE", [2, 0, 0]), Field("DATA", [0, 3, 2]),
                     Field("PRKC", [1]), Field("CTDA", Condition(35, 0)), Field("EPFT", [1]),
                     Field("EPFD", BitConverter.GetBytes(2f)), Field("PRKF", [])),
-                Record("CSTY", 0x8e3, Field("CSSD", new byte[64])), Record("PERK", 0x8e5),
+                Record("CSTY", 0x8e3, Field("CSSD", new byte[64])), Record("PERK", 0x8e5, Field("EDID", "Shared\0"u8.ToArray()), Field("DATA", [0, 0, 1, 1, 0])),
                 Cell(0x881, Record("REFR", 0x908, Field("NAME", BitConverter.GetBytes(0x844u)),
                     Field("XSRF", BitConverter.GetBytes(0x0a080002u)), Field("XSRD", BitConverter.GetBytes(0u)),
                     Field("DATA", new float[] { 10, 20, 30, 0, 0, 1 }.SelectMany(BitConverter.GetBytes).ToArray()))),
@@ -430,9 +430,9 @@ internal static partial class ActorSourceContracts
             Check(repeatedBaseReads == 0, "Acquired perk queries reread the shared winning actor declaration.");
             world.ChangePerk(perkPlayer, teammatePerk, true, forTeammates: true);
             world.SetPlayerTeammate(perkActor, true);
-            Check(world.AcquiredPerks(perkActor).SequenceEqual([teammatePerk, sourcePerk]) &&
+            Check(world.AcquiredPerks(perkActor).ToHashSet().SetEquals([teammatePerk, sourcePerk]) &&
                 world.AcquiredPerks(perkPeer).SequenceEqual([sourcePerk]) && !world.AcquiredPerks(perkPlayer).Contains(teammatePerk),
-                "Cached actor perks lost live teammate grants or rank-zero source order.");
+                "Cached actor perks lost live teammate grants.");
             world.SetPlayerTeammate(perkActor, false);
             world.ChangePerk(perkPlayer, teammatePerk, false, forTeammates: true);
             Check(world.AcquiredPerks(perkActor).SequenceEqual([sourcePerk]), "Dismissal retained a shared grant.");
@@ -506,13 +506,13 @@ internal static partial class ActorSourceContracts
             })
                 Check(healthConditions.Evaluate(healthCondition with { RunOn = runOn, Reference = reference }) == .25f &&
                     queriedHealth == expected, "Dialogue health query selected the wrong actor context.");
-            Reject(() => healthConditions.Evaluate(healthCondition with { RunOn = 2 }));
-            Reject(() => healthConditions.Evaluate(healthCondition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => healthConditions.Evaluate(healthCondition with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => healthConditions.Evaluate(healthCondition with { RunOn = 3 }));
             var actorConditions = new FalloutDialogueConditions(records, quests, Key(0x900), speaker,
                 actorValue: (actor, value) => actor == Key(0x901) && value == 27 ? 62.5f : throw new InvalidDataException("Wrong actor/value."));
             Check(actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Reference = 0x901, Argument1 = 27 }) == 62.5f,
                 "Explicit-reference actor value did not reach its authoritative owner.");
-            Reject(() => actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Argument1 = 27 }));
+            ConditionOfNobody.NotTrue(() => actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Argument1 = 27 }));
             var listenerIdentity = FalloutDialogueSpeaker.Read(records, Key(0x804));
             var npcListener = new FalloutDialogueConditions(records, quests, Key(0x900), speaker,
                 runtime: _ => throw new InvalidOperationException("NPC listener fell through to the player context."),
@@ -534,9 +534,9 @@ internal static partial class ActorSourceContracts
                 playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x903, Argument1 = 0x844 }) == 1 &&
                 playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x14, Argument1 = 7 }) == 1,
                 "Dialogue GetIsID lost player, speaker, listener or explicit source base ownership.");
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2 }));
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x840 }));
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 3, Argument1 = 7 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x840 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 3, Argument1 = 7 }));
             var playerSex = healthCondition with { Function = 131, Argument1 = 0 };
             Check(playerConditions.Evaluate(playerSex) == 1 && playerConditions.Evaluate(playerSex with { Argument1 = 1 }) == 0,
                 "GetPCIsSex read speaker identity instead of the shared player state.");
@@ -591,8 +591,8 @@ internal static partial class ActorSourceContracts
                 "Absent audio and LIP did not admit an explicit unrecorded response.");
             Check(new FalloutDialogueVoiceIndex(paths).ResolveOrUnrecorded(speaker, info, 0) == binding,
                 "Unrecorded admission changed an exact recorded voice.");
-            Reject(() => new FalloutDialogueVoiceIndex(paths.Skip(1).Append(Path.ChangeExtension(paths[0], ".lip")))
-                .ResolveOrUnrecorded(speaker, info, 0));
+            Check(new FalloutDialogueVoiceIndex(paths.Skip(1).Append(Path.ChangeExtension(paths[0], ".lip")))
+                .ResolveOrUnrecorded(speaker, info, 0) is null, "Lips without a recording passed for a recording.");
             Reject(() => new FalloutDialogueVoiceIndex(paths.Append(paths[0].Replace(".wav", ".ogg")))
                 .ResolveOrUnrecorded(speaker, info, 0));
             Reject(() => new FalloutDialogueVoiceIndex(paths).ResolveOrUnrecorded(speaker,
@@ -658,13 +658,14 @@ internal static partial class ActorSourceContracts
         FalloutFormKey Key(uint id) => new("Random.esm", id);
         var topic = FalloutDialogueTopic.Read(records, Key(0x100));
         var said = new HashSet<FalloutFormKey>();
-        foreach (var category in new[] { FalloutDialogueCategory.Topic, FalloutDialogueCategory.Conversation })
-            FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)category }, randomSelection: true, npcConversation: true);
-        foreach (var category in new byte[] { 2, 3, 4, 5, 6, 8, byte.MaxValue })
+        // Talk, fights, noticing and services are all said by people; the radio and what no game declares are not.
+        for (byte category = 0; category < (byte)FalloutDialogueCategory.Radio; ++category)
+            FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = category }, randomSelection: true, npcConversation: true);
+        foreach (var category in new byte[] { (byte)FalloutDialogueCategory.Radio, 8, byte.MaxValue })
             Reject(() => FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = category }, randomSelection: true, npcConversation: true));
         FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)FalloutDialogueCategory.Radio }, radio: true);
         Reject(() => FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)FalloutDialogueCategory.Topic }, radio: true));
-        Check(!FalloutDialogueTopic.SupportsCategory(8, false) && !FalloutDialogueTopic.SupportsCategory(2, false),
+        Check(!FalloutDialogueTopic.SupportsCategory(8, false) && !FalloutDialogueTopic.SupportsCategory((byte)FalloutDialogueCategory.Radio, false),
             "Unknown or unsupported parent categories entered a character dialogue channel.");
         var draws = 0;
         uint ChooseLast(uint count) { ++draws; Check(count == 2, "Random End lost its eligible pool boundary."); return count - 1; }

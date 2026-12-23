@@ -66,6 +66,7 @@ internal sealed class FalloutWeaponSpread
         if (!oneHanded && !twoHanded)
             throw new NotSupportedException($"Weapon animation type {shot.WeaponAnimationType} has no source spread hand rule.");
 
+        var worn = new FalloutPerkEffects(_records, _ => perks, (_, condition) => evaluateCondition(condition));
         float playerSpread;
         if (_records.IsStandaloneFallout3)
             playerSpread = Fallout3Penalty(Setting, skill, weaponCondition, oneHanded, aiming, moving, running, sneaking,
@@ -80,7 +81,7 @@ internal sealed class FalloutWeaponSpread
                 : bothArms ? CrippledArmsTwoHanded : leftArmCrippled || rightArmCrippled ? CrippledArmTwoHanded : 0;
             var movementPenalty = moving ? running ? RunningPenalty : WalkingPenalty : 0;
             var skillMultiplier = 1 - WobbleToSkill * Math.Min(skill, 100) / 100;
-            var strengthPenalty = Math.Max(0, shot.StrengthRequirement - Math.Min(strength, 10)) * StrengthRequirementPenalty;
+            var strengthPenalty = Math.Max(0, shot.StrengthRequirement - worn.Apply(FalloutPerkPoint.StrengthNeeded, 0, default, shot.Weapon) - Math.Min(strength, 10)) * StrengthRequirementPenalty;
             // New Vegas uses the strength-requirement setting here as well; the
             // separate skill-requirement setting is present but unused by the game.
             var skillRequirementPenalty = Math.Max(0, shot.SkillRequirement - Math.Min(skill, 100)) *
@@ -90,18 +91,7 @@ internal sealed class FalloutWeaponSpread
                     armPenalty + strengthPenalty + skillRequirementPenalty));
         }
 
-        foreach (var perk in perks.Where(perk => perk.Entry == 34))
-        {
-            perk.RequireActorConditionScope();
-            if (perk.Conditions.Count != 0 && !FalloutCondition.AllPass(perk.Conditions, evaluateCondition)) continue;
-            playerSpread = perk.Function switch
-            {
-                1 => perk.Value,
-                2 => playerSpread + perk.Value,
-                3 => playerSpread * perk.Value,
-                _ => throw new NotSupportedException("Calculate Gun Spread perk operation is unbound.")
-            };
-        }
+        playerSpread = worn.Apply(FalloutPerkPoint.Spread, playerSpread, default, shot.Weapon);
 
         if (!float.IsFinite(playerSpread)) throw new InvalidDataException("Actor spread penalty is non-finite.");
         return playerSpread;

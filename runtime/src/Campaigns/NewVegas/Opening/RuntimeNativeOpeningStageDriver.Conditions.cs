@@ -58,6 +58,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         Function.GetSitting => _player.SittingState,
         Function.GetEquipped => InventoryCommands.IsEquipped(_pluginStack.RuntimeFormKey(0x14), condition.FormArgument1) ? 1 : 0,
         Function.IsSneaking => _player.Activity.Sneaking ? 1 : 0,
+        Function.IsMoving => new Godot.Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() > .01f ? 1 : 0,
+        Function.GetAttacked => IsInCombat(_pluginStack.RuntimeFormKey(0x14)) ? 1 : 0,
         Function.IsRunning => _player.Activity.Running ? 1 : 0,
         Function.IsInCombat => IsInCombat(_pluginStack.RuntimeFormKey(0x14)) ? 1 : 0,
         Function.GetHealthPercentage => ActorHealthPercentage(_pluginStack.RuntimeFormKey(0x14)),

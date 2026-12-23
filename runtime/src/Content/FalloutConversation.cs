@@ -13,12 +13,25 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
     private readonly HashSet<FalloutFormKey> _said = saidInfos ?? [], _added = addedTopics ?? [];
     private FalloutFormKey _speaker;
     private bool _mutating, _ending;
+    private FalloutFormKey? _refusals;
+    // What could be said before somebody refused can still be said after it.
+    private FalloutFormKey[] _again = [];
     internal FalloutDialogueInfo? Info { get; private set; }
     internal int ResponseIndex { get; private set; }
     internal IReadOnlyList<FalloutConversationChoice> Choices { get; private set; } = [];
     internal string Phase { get; private set; } = "closed";
     internal string? Error { get; private set; }
-    internal FalloutDialogueResponse? Response => Phase == "speaking" ? Info!.Responses[ResponseIndex] : null;
+    internal FalloutDialogueResponse? Response => Phase != "speaking" ? null : Outcome is { } outcome && ResponseIndex == 0
+        ? Info!.Responses[0] with { Text = outcome + " " + Info.Responses[0].Text } : Info!.Responses[ResponseIndex];
+    /// <summary>Settles whether the player talks somebody into something. Without it, everybody lets themselves be talked into everything.</summary>
+    internal Func<FalloutDialogueInfo, bool>? Persuade { get; set; }
+    /// <summary>What is written before a choice, such as how likely it is to work.</summary>
+    internal Func<FalloutDialogueInfo, string?>? Odds { get; set; }
+    /// <summary>Told which line the player's own choice led to.</summary>
+    internal Action<FalloutDialogueInfo>? Chosen { get; set; }
+    /// <summary>The word that says how a try at talking somebody round went, by whether it did.</summary>
+    internal Func<bool, string>? Verdict { get; set; }
+    internal string? Outcome { get; private set; }
     internal bool IsGoodbye(FalloutFormKey topic) => FalloutDialogueTopic.IsGoodbye(records, topic);
 
     internal void Start(FalloutFormKey speakerBase, FalloutFormKey topic)
@@ -47,25 +60,25 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 var next = FalloutDialogueTopic.Decode(records.GetEffective(follow));
                 if (!FalloutDialogueTopic.Eligible(next, _speaker, _said, quest => quests.Stage(quest), evaluate, QuestEligible)) continue;
                 FalloutDialogueTopic.RequireFlags(next, immediateResults: true);
-                Begin(next);
+                Begin(FalloutDialogueTopic.Said(next));
                 return;
             }
             if ((Info.Flags & 1) != 0) { Phase = "closed"; Choices = []; return; }
             // Explicit link order is authored in TCLT. PNAM priority orders the
             // discovered default list, not the author's explicit choice list.
-            IEnumerable<FalloutFormKey> topics = Info.Choices.Count != 0 ? Info.Choices : FalloutDialogueTopic.DefaultTopics(records).Concat(_added)
+            IEnumerable<FalloutFormKey> topics = Info.Choices.Count != 0 ? Info.Choices : _again.Any(topic => Select(topic) is not null) ? _again : FalloutDialogueTopic.DefaultTopics(records).Concat(_added)
                 .Distinct().OrderByDescending(topic => FalloutDialogueTopic.Priority(records, topic));
             var choices = new List<FalloutConversationChoice>();
-            foreach (var topic in topics.Distinct())
+            foreach (var topic in topics.Distinct().ToArray())
             {
                 if (Select(topic) is not { } next) continue;
                 var fields = Topic(topic).Topic.ReadSubrecords().Where(field => field.Signature == "FULL").ToArray();
                 var text = next.Prompt ?? (fields.Length == 1 ? FalloutDialogueTopic.Text(fields[0].Data.Span) :
                     throw new InvalidDataException($"Topic {topic} has no unique prompt."));
-                choices.Add(new(topic, next.Record.FormKey, text));
+                choices.Add(new(topic, next.Record.FormKey, Odds?.Invoke(next) is { } odds ? odds + " " + text : text));
             }
             if (choices.Count == 0) throw new NotSupportedException("Conversation has no eligible authored topics or goodbye response.");
-            Choices = choices; Phase = "choices";
+            _again = []; Choices = choices; Phase = "choices";
         });
     }
 
@@ -76,14 +89,30 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
         Mutate(() =>
         {
             _ending = FalloutDialogueTopic.IsGoodbye(records, topic);
-            Begin(Select(topic) ?? throw new InvalidOperationException("Selected dialogue is no longer eligible."));
+            var info = Select(topic) ?? throw new InvalidOperationException("Selected dialogue is no longer eligible.");
+            string? outcome = null;
+            if (info.IsChallenge && Persuade is { } persuade)
+            {
+                var works = persuade(info);
+                if (!works)
+                {
+                    // Nobody is asked the same thing twice. Everybody's refusals stand together in one topic of their own.
+                    _said.Add(info.Record.FormKey); _ending = false;
+                    _again = Choices.Select(choice => choice.Topic).Where(other => other != topic).ToArray();
+                    info = Select(_refusals ??= FalloutDialogueTopic.Find(records, "DIAL", "SpeechChallengeFailure").FormKey) ??
+                        throw new NotSupportedException($"Nobody has a line for {_speaker} not being persuaded.");
+                }
+                outcome = Verdict?.Invoke(works);
+            }
+            Chosen?.Invoke(info);
+            Begin(info); Outcome = outcome;
         });
     }
 
     private void Begin(FalloutDialogueInfo info)
     {
-        Info = info; Choices = []; ResponseIndex = 0; Phase = "results";
-        if ((info.Flags & 4) != 0) _said.Add(info.Record.FormKey);
+        Info = info; Outcome = null; Choices = []; ResponseIndex = 0; Phase = "results";
+        if (info.IsLimited) _said.Add(info.Record.FormKey);
         results(info, true);
         if ((info.Flags & 8) != 0) results(info, false);
         Phase = "speaking";
@@ -96,7 +125,7 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
     }
 
     private FalloutDialogueInfo? Select(FalloutFormKey topic) => _selection.Select(Topic(topic), _speaker, _said,
-        quest => quests.Stage(quest), evaluate, random, immediateResults: true);
+        quest => quests.Stage(quest), evaluate, random, immediateResults: true, admits: info => !(info.IsChallenge && Persuade is not null && _said.Contains(info.Record.FormKey)));
 
     private bool QuestEligible(FalloutFormKey quest) => _selection.Eligible(quest, evaluate);
 

@@ -58,9 +58,9 @@ internal static class ReputationConditionContracts
             Reject(() => dialogue.Evaluate(condition with { Argument1 = 0x01000002 }));
             Check(dialogue.Evaluate(condition with { RunOn = 2, Reference = 0 }) == -2,
                 "Subject-independent query rejected source-permitted null explicit context.");
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x0100ffff }));
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x01000002 }));
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x0100ffff }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x01000002 }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 3 }));
             Reject(() => new FalloutDialogueConditions(records, new(records), new("Repu.esm", 0x30), identity).Evaluate(condition));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Check(world.EvaluateReputationCondition(condition with { Function = 576 }) is null &&
@@ -116,7 +116,7 @@ internal static class ReputationConditionContracts
             Reject(() => Query(condition with { Argument1 = 0x01000004 }));
             Reject(() => Query(condition with { Argument1 = 0x01000005 }));
             Reject(() => Query(condition with { Argument1 = 0x01000006 }));
-            Reject(() => Query(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Query(condition with { RunOn = 3 }));
             Reject(() => Query(condition with { RunOn = 2, Reference = 0x0100ffff }));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Check(JsonSerializer.Serialize(world.CaptureReputations()) == before, "Percentage refusal mutated reputation.");
@@ -209,7 +209,7 @@ internal static class ReputationConditionContracts
             Check(cold.EvaluateReputationCondition(condition with { Argument2 = uint.MaxValue }) == 1,
                 "Both-zero result was not applied before selector dispatch.");
             Reject(() => Query(condition with { Argument1 = 0x01000002 }));
-            Reject(() => Query(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Query(condition with { RunOn = 3 }));
             Reject(() => Query(condition with { RunOn = 2, Reference = 0x0100ffff }));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Console.WriteLine("OPENNV_REPUTATION_THRESHOLD_PASS matrix48=true rawLowByte=true bothAxesRequired=true sourceOrder=true boundaries=true " +

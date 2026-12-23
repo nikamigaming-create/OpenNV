@@ -28,7 +28,7 @@ internal sealed partial class FalloutPlayerSkills
     private readonly HashSet<int> _evaluating = [];
     private long _weightRevision = -1;
     private long _weightQuestObjectRevision = -1;
-    private bool _weightHardcore;
+    private bool _weightHardcore, _weightLighter;
     private float _carriedWeight;
     internal Func<float>? HealthPercentage { get; set; }
     private static readonly (int Value, string Name, string Setting, int Attribute)[] Skills =
@@ -81,12 +81,14 @@ internal sealed partial class FalloutPlayerSkills
         {
             if (value == 46)
             {
-                if (_weightRevision != _inventory.Revision || _weightQuestObjectRevision != _records.QuestObjects.Revision || _weightHardcore != _hardcore())
+                var lighter = PerkEntries.Any(entry => entry.Entry == (byte)FalloutPerkPoint.LightItems && entry.Value > 0);
+                if (_weightLighter != lighter || _weightRevision != _inventory.Revision || _weightQuestObjectRevision != _records.QuestObjects.Revision || _weightHardcore != _hardcore())
                 {
                     _carriedWeight = _inventory.Items.Sum(item => item.RecordType == "WEAP"
-                        ? _inventory.Instances(item.FormKey).Sum(instance => FalloutWeaponModifications.Weight(
-                            _records, item.FormKey, instance.Extra.WeaponMods, Weight(item)) * instance.Extra.Count)
-                        : Weight(item) * item.Count);
+                        ? _inventory.Instances(item.FormKey).Sum(instance => Carried(_records, FalloutWeaponModifications.Weight(
+                            _records, item.FormKey, instance.Extra.WeaponMods, Weight(item)), lighter) * instance.Extra.Count)
+                        : Carried(_records, Weight(item), lighter) * item.Count);
+                    _weightLighter = lighter;
                     if (!float.IsFinite(_carriedWeight)) throw new InvalidDataException("Carried weight exceeds finite storage.");
                     _weightRevision = _inventory.Revision; _weightHardcore = _hardcore();
                     _weightQuestObjectRevision = _records.QuestObjects.Revision;
@@ -98,7 +100,7 @@ internal sealed partial class FalloutPlayerSkills
                 var basis = value == 13
                     ? (float)(Setting("fAVDCarryWeightsBase") + (double)Value(5) * Setting("fAVDCarryWeightMult"))
                     : (float)(Setting("fAVDUnarmedDamageBase") + (double)Value(45) * Setting("fAVDUnarmedDamageMult"));
-                var amount = (float)((double)basis + Modifiers(value, FalloutActorValuePool.Temporary).Sum(effect => effect.Amount) +
+                var amount = (float)((double)basis + (_actorValues?.Added(value) ?? 0) + Modifiers(value, FalloutActorValuePool.Temporary).Sum(effect => effect.Amount) +
                     Modifiers(value, FalloutActorValuePool.Permanent).Sum(effect => effect.Amount) +
                     Modifiers(value, FalloutActorValuePool.Damage).Sum(effect => effect.Amount));
                 return float.IsFinite(amount) ? amount : throw new InvalidDataException("Player derived value is not finite.");
@@ -116,6 +118,7 @@ internal sealed partial class FalloutPlayerSkills
                 12 or 15 or 16 or 18 or >= 47 and <= 53 or 55 or >= 57 and <= 71 or 76 => 0,
                 _ => throw new NotSupportedException($"Player value {value} is unbound."),
             };
+            made += FalloutPlayerActorValues.IsMade(value) ? _actorValues?.Added(value) ?? 0 : 0;
             foreach (var pool in new[] { FalloutActorValuePool.Permanent, FalloutActorValuePool.Temporary, FalloutActorValuePool.Damage })
                 foreach (var effect in Modifiers(value, pool)) made += effect.Amount;
             return value switch { >= 5 and <= 11 => (float)Math.Clamp(made, 1, 10), 19 or 20 => (float)Math.Clamp(made, 0, 100), _ => (float)made };
@@ -151,9 +154,12 @@ internal sealed partial class FalloutPlayerSkills
     private bool Applies(IReadOnlyList<FalloutCondition> conditions) => conditions.Count == 0 || FalloutCondition.AllPass(conditions, Condition, evaluateRunOn: World is not null);
 
     private IEnumerable<FalloutFormKey> Perks => _traits().Select(trait => _records.RuntimeFormKey(trait.RuntimeFormId)).Concat(_acquiredPerks()).Distinct();
-    internal IReadOnlyList<FalloutPerkEntry> PerkEntries => Perks.SelectMany(perk => _abilities.Perk(perk).Entries).ToArray();
+    /// <summary>How far the player has come with a perk; a trait has one rank.</summary>
+    internal Func<FalloutFormKey, int>? PerkRank { get; set; }
+    private int RankOf(FalloutFormKey perk) => Math.Max(1, PerkRank?.Invoke(perk) ?? 1);
+    internal IReadOnlyList<FalloutPerkEntry> PerkEntries => Perks.SelectMany(perk => _abilities.Perk(perk, RankOf(perk)).Entries).ToArray();
 
-    internal IReadOnlyList<FalloutPerkAction> PerkActions => Perks.SelectMany(_abilities.PerkActions).ToArray();
+    internal IReadOnlyList<FalloutPerkAction> PerkActions => Perks.SelectMany(perk => _abilities.PerkActions(perk, RankOf(perk))).ToArray();
 
     internal bool HasPerk(FalloutFormKey form)
     {
@@ -168,7 +174,7 @@ internal sealed partial class FalloutPlayerSkills
 
     private IEnumerable<FalloutFormKey> OwnConstantEffects() =>
         Links(_actor, "SPLO").Concat(Links(_race(), "SPLO"))
-            .Concat(Perks.SelectMany(perk => _abilities.Perk(perk).Spells)).Distinct()
+            .Concat(Perks.SelectMany(perk => _abilities.Perk(perk, RankOf(perk)).Spells)).Distinct()
             .Concat(_inventory.Equipped.Select(_records.RuntimeFormKey).Where(form => _records.GetEffective(form).Signature == "ARMO")
                 .SelectMany(form => Links(form, "EITM")));
 
@@ -185,6 +191,10 @@ internal sealed partial class FalloutPlayerSkills
         _links.Add((form, name), result);
         return result;
     }
+
+    /// <summary>What a thing weighs for somebody who packs small things well.</summary>
+    internal static float Carried(FalloutPluginStack records, float weight, bool lighter) => lighter && weight <= records.NumericSettings.Float("fPackRatThreshold")
+        ? weight * records.NumericSettings.Float("fPackRatModifier") : weight;
 
     private float Weight(FalloutCampaignItem item)
     {

@@ -60,7 +60,8 @@ internal sealed record FalloutPlacedReference(
     FalloutFormKey? EnableParent,
     bool EnableParentOpposite,
     FalloutFormKey? Emittance = null,
-    FalloutSpecialRendering? SpecialRendering = null);
+    FalloutSpecialRendering? SpecialRendering = null,
+    float? Radiation = null);
 
 internal sealed record FalloutTeleportDestination(
     FalloutFormKey Door,
@@ -204,7 +205,8 @@ internal static class FalloutCellSceneReader
                 (enableFlags & 1u) != 0,
                 emittanceBytes is null ? null : record.Plugin.AdjustOptionalFormId(
                     BinaryPrimitives.ReadUInt32LittleEndian(emittanceBytes)),
-                FalloutSpecialRendering.Read(record)));
+                FalloutSpecialRendering.Read(record),
+                OptionalSingle(values, "XRAD", record) is { Length: sizeof(float) } rads ? ReadFiniteSingle(rads, 0, record, "radiation") : null));
         }
 
         var bases = new Dictionary<FalloutFormKey, FalloutBaseObjectDefinition>();

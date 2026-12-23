@@ -9,7 +9,7 @@ internal sealed record FalloutAbilityMarker(FalloutFormKey Spell, FalloutFormKey
 internal sealed record FalloutAbilityScript(FalloutFormKey Spell, FalloutFormKey Effect, FalloutFormKey Script,
     IReadOnlyList<FalloutCondition> Conditions, int EffectOrdinal = 0);
 internal sealed record FalloutPerkEntry(byte Entry, byte Function, float Value, IReadOnlyList<FalloutCondition> Conditions,
-    IReadOnlyDictionary<byte, IReadOnlyList<FalloutCondition>>? ConditionGroups = null, int SourceIndex = -1)
+    IReadOnlyDictionary<byte, IReadOnlyList<FalloutCondition>>? ConditionGroups = null, int SourceIndex = -1, byte Priority = 0)
 {
     internal void RequireActorConditionScope()
     {
@@ -25,9 +25,9 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityModifier>> _spells = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityMarker>> _markers = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityModifier>> _steady = [];
-    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutPerkAction>> _actions = [];
+    private readonly Dictionary<(FalloutFormKey Form, int Rank), IReadOnlyList<FalloutPerkAction>> _actions = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityScript>> _scripts = [];
-    private readonly Dictionary<FalloutFormKey, (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries)> _perks = [];
+    private readonly Dictionary<(FalloutFormKey Form, int Rank), (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries)> _perks = [];
 
     internal IReadOnlyList<FalloutAbilityModifier> Spell(FalloutFormKey form) => Spell(form, null);
 
@@ -46,7 +46,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
     internal IReadOnlyList<FalloutAbilityModifier> Steady(FalloutFormKey form) { _ = ConstantModifiers(form); return _steady[form]; }
 
     /// <summary>What a perk lets one do to things and people, or what it leaves on the dead.</summary>
-    internal IReadOnlyList<FalloutPerkAction> PerkActions(FalloutFormKey form) { _ = Perk(form); return _actions[form]; }
+    internal IReadOnlyList<FalloutPerkAction> PerkActions(FalloutFormKey form, int rank = 1) { _ = Perk(form, rank); return _actions[(form, rank)]; }
 
     internal IReadOnlyList<FalloutAbilityScript> Scripts(FalloutFormKey form) { _ = ConstantModifiers(form); return _scripts[form]; }
 
@@ -149,17 +149,19 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
     }
 
     /// <summary>The quest stages that a perk sets when somebody is given it.</summary>
-    internal static IEnumerable<(FalloutFormKey Quest, short Stage)> PerkStages(FalloutPluginRecord perk)
+    internal static IEnumerable<(FalloutFormKey Quest, short Stage)> PerkStages(FalloutPluginRecord perk, int rank = 1)
     {
         var fields = perk.ReadSubrecords().ToArray();
         for (var index = 0; index + 1 < fields.Length; index++)
-            if (fields[index].Signature == "PRKE" && fields[index].Data.Span[0] == 0 && fields[index + 1] is { Signature: "DATA", Data.Length: 8 } entry)
+            if (fields[index].Signature == "PRKE" && fields[index].Data.Span[0] == 0 && fields[index].Data.Span[1] == rank - 1 && fields[index + 1] is { Signature: "DATA", Data.Length: 8 } entry)
                 yield return (perk.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(entry.Data.Span)), entry.Data.Span[4]);
     }
 
-    internal (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Perk(FalloutFormKey form)
+    /// <summary>What a perk gives at a rank. Each rank says all that holds at it, in the place of the one before.</summary>
+    internal (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Perk(FalloutFormKey form, int rank = 1)
     {
-        if (_perks.TryGetValue(form, out var cached)) return Project(cached);
+        if (rank < 1) throw new InvalidDataException("A perk that is had has a rank of one or more.");
+        if (_perks.TryGetValue((form, rank), out var cached)) return Project(cached);
         var source = records.GetEffective(form);
         if (source.Signature != "PERK") throw new InvalidDataException("Acquired perk is not PERK.");
         var fields = source.ReadSubrecords().ToArray();
@@ -172,10 +174,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             if (header.Length != 3) throw new InvalidDataException("Perk entry header extent is invalid.");
             var end = Array.FindIndex(fields, index + 1, field => field.Signature == "PRKF");
             if (end < 0 || fields[end].Data.Length != 0 || fields[(index + 1)..end].Any(field => field.Signature == "PRKE")) throw new InvalidDataException("Perk entry is unterminated.");
-            // Actor storage currently admits the first acquired rank only.
-            // Future-rank declarations are not active first-rank effects; keep
-            // their original ordinal for live SetPerkEntryValue addressing.
-            if (header[1] != 0)
+            // What belongs to another rank does not count now, but keeps its number for SetPerkEntryValue.
+            if (header[1] != rank - 1)
             {
                 ++sourceIndex;
                 index = end;
@@ -219,7 +219,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                     }
                 }
                 entries.Add(new(data[0], data[1], value, conditions.GetValueOrDefault((byte)0) ?? [],
-                    conditions.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<FalloutCondition>)pair.Value.ToArray()), sourceIndex));
+                    conditions.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<FalloutCondition>)pair.Value.ToArray()), sourceIndex, header[2]));
             }
             // The first kind sets a quest going when the perk is given; that is done where it is given.
             else if (header[0] == 0 && data.Length == 8) { }
@@ -228,7 +228,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             index = end;
         }
         var result = (spells.ToArray(), entries.ToArray());
-        _perks.Add(form, result); _actions.Add(form, actions);
+        _perks.Add((form, rank), result); _actions.Add((form, rank), actions);
         return Project(result);
 
         (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Project((FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) source) =>

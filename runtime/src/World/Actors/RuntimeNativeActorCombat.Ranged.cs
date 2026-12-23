@@ -369,7 +369,7 @@ internal sealed partial class RuntimeNativeActorCombat
             {
                 healthBefore = _context!.Vitals().ExactHitPoints;
                 _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, shot.Weapon, damage.WeaponScriptInstance);
-                _context.DamagePlayer(damage, part!.Value);
+                _context.DamagePlayer(damage with { By = _state.Reference, With = shot.Weapon }, part!.Value);
                 player!.ReceiveWeaponTouchEffects(_state.Reference, shot.Weapon);
                 healthAfter = _context.Vitals().ExactHitPoints;
                 _hits++;
@@ -597,7 +597,7 @@ internal sealed partial class RuntimeNativeActorCombat
             part = contact.Collider == player ? (byte)0 : player.CombatHitPart(contact.Collider!);
             healthBefore = _context!.Vitals().ExactHitPoints;
             _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, shot.Weapon, damage.WeaponScriptInstance);
-            _context.DamagePlayer(damage, part.Value);
+            _context.DamagePlayer(damage with { By = _state.Reference, With = shot.Weapon }, part.Value);
             player.ReceiveWeaponTouchEffects(_state.Reference, shot.Weapon);
             healthAfter = _context.Vitals().ExactHitPoints;
             _hits++;

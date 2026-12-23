@@ -54,7 +54,7 @@ public partial class RuntimeCoordinator
             var session = FalloutLockpickSession.CreateManual(
                 () => FalloutLockpickSession.ForceChance(records, admission.Class, driver.PlayerSkillValue("Lockpick")),
                 FalloutSharedUnsignedRandom.Process.NextBounded,
-                () => world.CompletePickLock(reference.FormKey, state, () => driver.RewardExperience(admission.Reward)),
+                () => world.CompletePickLock(reference.FormKey, state, () => { driver.RewardExperience(admission.Reward); driver.Picked(reference.FormKey); }),
                 () => world.FailForceLock(reference.FormKey, state),
                 geometry.Width, geometry.Position, settings.Length, settings.Concentric, settings.Health, settings.BreakSeconds,
                 BreakPin, () => Sound("UILockpickingPickMovement"));

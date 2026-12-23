@@ -33,7 +33,7 @@ internal sealed partial class RuntimeNativeActorCombat
             range *= player.Visibility?.Invoke() ?? 1;
             return _context.Vitals().HitPoints > 0 && range > 0 &&
                 _actor.GlobalPosition.DistanceSquaredTo(player.GlobalPosition) <= range * range &&
-                CanSeePoint(player.CombatTargetPoint, null);
+                CanSeePoint(player.CombatTargetPoint, null) && NoticesCrouched(player);
         }
         var seen = CombatActors.SingleOrDefault(actor => actor._state.Reference == target) ??
             throw new NotSupportedException($"No resident detection target for {target}.");
@@ -41,6 +41,52 @@ internal sealed partial class RuntimeNativeActorCombat
         if (!_context.Resident(seen._actor.GlobalPosition)) throw new NotSupportedException("Detection target needs resident collision.");
         return _actor.GlobalPosition.DistanceSquaredTo(seen._actor.GlobalPosition) <= range * range &&
             CanSeePoint(seen.BodyTargetPoint(), seen);
+    }
+
+    internal FalloutFormKey Who => _state.Reference;
+
+    /// <summary>Everybody near who sees the player at this moment.</summary>
+    internal static IReadOnlyList<RuntimeNativeActorCombat> Onlookers(SceneTree tree, FalloutFormKey player)
+    {
+        var nodes = tree.GetNodesInGroup(CombatActorsGroup); using var lifetime = (Godot.Collections.Array)nodes;
+        return [.. nodes.OfType<RuntimeNativeActorCombat>().Where(actor => !actor.IsQueuedForDeletion() && actor.Notices(player))];
+    }
+
+    private bool Notices(FalloutFormKey target)
+    {
+        try { return _world.GetSleeping(_state.Reference) < 3 && Detects(target); }
+        catch (NotSupportedException) { return false; }
+    }
+
+    /// <summary>Whether a blow from somebody would come out of nowhere.</summary>
+    private bool Unaware(FalloutFormKey attacker)
+    {
+        if (Dead || _state.Engagement is not null) return false;
+        try { return !Detects(attacker); }
+        catch (NotSupportedException) { return false; }
+    }
+
+    // Whoever goes crouched is noticed by how good they are at it, how far off they are, whether they stand in front,
+    // how light it is there and what noise they make.
+    private bool NoticesCrouched(RuntimeNativePlayer player)
+    {
+        if (!player.Activity.Sneaking) return true;
+        float Setting(string name) => _records.NumericSettings.Float(name);
+        var toward = player.GlobalPosition - _actor.GlobalPosition; var distance = toward.Length();
+        var reach = DetectionRange() * (player.Outdoors ? Setting("fSneakExteriorDistanceMult") : 1);
+        var near = MathF.Pow(Math.Max(0, (reach - distance) / reach), Setting("fSneakDistanceAttenuationExponent"));
+        var ahead = -_actor.GlobalBasis.Z; ahead.Y = 0; toward.Y = 0;
+        var seen = toward.LengthSquared() < .0001f || Mathf.RadToDeg(ahead.AngleTo(toward)) < Setting("fDetectionViewCone") / 2;
+        var perception = Setting("fSneakPerceptionSkillMin") + (Setting("fSneakPerceptionSkillMax") - Setting("fSneakPerceptionSkillMin")) *
+            Math.Clamp(_world.ActorValue(_state.Reference, "perception"), 0, 10) / 10;
+        var score = Setting("fSneakBaseValue") + Setting("fSneakSkillMult") * (perception * near - Math.Clamp(player.SneakSkill, 0, 100));
+        if (_state.AggroWarning is not null) score += Setting("fSneakSkillMult") * perception * near * Setting("fSneakAlertMod");
+        if (seen) score += near * Setting("fSneakLightMult") * player.LightOnPlayer;
+        var speed = new Vector2(player.Velocity.X, player.Velocity.Z).Length();
+        if (speed > .05f)
+            score += near * (seen ? 1 : Setting("fSneakSoundLosMult")) * Setting("fSneakSoundsMult") * Setting("fSneakBootWeightBase") *
+                (player.Running && !player.RunsSilently ? Setting("fSneakRunningMult") : 1) + (player.Running && !player.RunsSilently && seen ? near * 100 * Setting("fSneakLightRunMult") : 0);
+        return score >= Setting("fSneakSeenMin");
     }
 
     private bool TryAcquireThreat(RuntimeNativePlayer? player)
@@ -77,7 +123,7 @@ internal sealed partial class RuntimeNativeActorCombat
             var eligible = initiates || warns;
             bool? visible = eligible ? CanSeePoint(candidate.Actor?.BodyTargetPoint() ?? player!.CombatTargetPoint, candidate.Actor) : null;
             decisions.Add(new { reference = candidate.Reference, candidate.DistanceSquared, relation, eligible, visible, warns });
-            if (visible != true) continue;
+            if (visible != true || candidate.Actor is null && !NoticesCrouched(player!)) continue;
             if (!PackageAllowsUnprovokedCombat()) continue;
             selected = true;
             _relation = relation;

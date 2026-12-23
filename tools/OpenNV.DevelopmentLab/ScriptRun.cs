@@ -46,7 +46,7 @@ internal static class ScriptRun
         var globals = FalloutGlobalState.Read(records);
         var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(executable)); clock.InitializeNewGame();
 
-        var skills = FalloutNativeTagSkillResolver.ResolveSkills(records); var index = 0;
+        var skills = FalloutNativeTagSkillResolver.ResolveSkills(records); var index = 0; var conditions = false;
         foreach (var record in records.EffectiveRecords())
         {
             if (record.Signature is not ("SCPT" or "INFO" or "QUST" or "TERM" or "PACK" or "PERK" or "IDLE")) continue;
@@ -85,6 +85,18 @@ internal static class ScriptRun
                 (actor, name, _) => 1, (_, _, _, _) => { }, new(records, world, inventory, () => 5, globals), new(records, notices), (_, _) => 0, () => { }, _ => null, _ => 0,
                 new(records, skills), (_, _) => false, () => false, _ => { }, clock, _ => false, _ => 1, _ => 0, _ => false, RewardKarma: _ => { }, Engine: engine,
                 CountStatistic: _ => { }, PlayerPlacement: () => here, UnitsToMetres: () => 1f / 70)) { RefuseNobody = true };
+            if (!conditions)
+            {
+                conditions = true; executor.AnswerConditions(); var foe = placed.Values.First(key => key != somebody && records.GetEffective(key).Signature == "ACHR");
+                world.Get(somebody!.Value).Engagement = new(foe);
+                if (part == 0) ConditionRun.Run(records, new(records, quests, world)
+                {
+                    Globals = globals, Hour = () => 12, RandomPercent = () => 50, ActorValue = (_, _) => 1, ItemCount = (_, _) => 0, Equipped = (_, _) => false, WeaponInList = (_, _) => false, HasPerk = (_, _) => false,
+                    CurrentPackage = _ => null, IsDead = _ => false, Distance = (_, _) => 0, HeadingAngle = (_, _) => 0, HealthPercentage = _ => 1, Sitting = _ => 0, Sleeping = _ => 0, SameCell = (_, _) => false, InCell = (_, _) => false, Interior = _ => false, InCombat = _ => false,
+                    Sneaking = _ => false, WeaponOut = _ => false, WeaponAnimationType = _ => 0, OpenState = _ => 0, InZone = (_, _) => false, PlayerPlacement = () => here, UnitsToMetres = () => 1f / 70, Vampire = () => 0, PlayerFemale = () => false,
+                }, world, somebody.Value, foe);
+                world.Get(somebody.Value).Engagement = null;
+            }
             FalloutScriptEffectLocals? locals = null;
             // A script that nothing in the game bears keeps its variables to itself here.
             var strays = record.Signature == "SCPT" && FalloutScriptLocals.AttachedScript(records, records.GetEffective(owner.Signature == "QUST" ? owner.FormKey : world.Get(owner.FormKey).Base))?.FormKey != record.FormKey;

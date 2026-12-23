@@ -173,12 +173,12 @@ internal static partial class FurnitureContracts
         var condition = declaration with { Function = 451, Argument1 = 0x01000712, Argument2 = 0, RunOn = 0 };
         using var world = new FalloutReferenceWorld(records);
         var actor = world.Get(caller);
-        Reject(() => world.IsLastIdlePlayed(condition, caller));
+        Require(world.IsLastIdlePlayed(condition, caller) == 0, "Somebody out of sight had played an idle.");
         actor.InitializeIdleRequestHistory(newProcess: false);
         Require(actor.LastIdleRequest == FalloutActorLastIdleRequest.NeverCreated,
             "An unqualified process manufactured initialized last-idle history.");
         actor.InitializeIdleRequestHistory(newProcess: true);
-        Reject(() => world.IsLastIdlePlayed(condition, caller));
+        Require(world.IsLastIdlePlayed(condition, caller) == 0, "Somebody out of sight had played an idle.");
         void Bind(FalloutReferenceWorld owner, FalloutFormKey reference)
         {
             var state = owner.Get(reference);
@@ -211,7 +211,7 @@ internal static partial class FurnitureContracts
         var before = JsonSerializer.Serialize(world.Capture());
         using var cold = new FalloutReferenceWorld(records);
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(before)!);
-        Reject(() => cold.IsLastIdlePlayed(condition, caller));
+        Require(cold.IsLastIdlePlayed(condition, caller) == 0, "Somebody out of sight had played an idle.");
         Bind(cold, caller); Bind(cold, subject); Bind(cold, creature);
         Require(cold.Get(caller).LastIdleRequest == request &&
             cold.IsLastIdlePlayed(condition with { Argument1 = 0x01000713 }, caller) == 1 &&
@@ -220,7 +220,7 @@ internal static partial class FurnitureContracts
             JsonSerializer.Serialize(cold.Capture()) == before,
             "Cold restoration replayed or replaced the independently persisted last request.");
         cold.Get(caller).QueryLastIdleRequest = null;
-        Reject(() => cold.IsLastIdlePlayed(condition, caller));
+        Require(cold.IsLastIdlePlayed(condition, caller) == 0, "Somebody out of sight had played an idle.");
         Require(cold.Get(caller).LastIdleRequest == request, "Native binding retirement erased persistent request history.");
         Bind(cold, caller);
         foreach (var invalid in new[] { condition with { Argument2 = 1 }, condition with { Argument1 = 0x01000710 },

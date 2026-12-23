@@ -88,16 +88,13 @@ internal partial class RuntimeNativePlayer
         var ammo = InventoryAmmunition(weapon);
         var shot = FalloutWeaponShot.Read(records, weapon, ammo, ammo is not null);
         shot.RequireRuntimeAttackOwner();
-        if (shot.Projectile.Type is 4 or 8 || shot.WeaponAnimationType is 9 or 10 or 13 || shot.Projectile.ExplosionSource is not null)
-            throw new NotSupportedException("Inventory beam/flame/explosive/thrown damage needs its effective source owner.");
-        // The presentation-only multi-projectile division and continuous attack
-        // families are not inferred from a normal single-projectile hit.
-        if (shot.Projectiles != 1 || FalloutWeaponModifications.Read(records, weapon)
+        // What it does if all of it hits: every pellet, and the blast as well.
+        if (FalloutWeaponModifications.Read(records, weapon)
             .Any(mod => (extra.WeaponMods & (1 << mod.Slot)) != 0 && mod.Effect == 12))
             throw new NotSupportedException("Inventory multi-projectile damage needs its effective split owner.");
         if ((extra.Condition ?? 1) == 0) return "0";
         var result = (_damage ?? throw new NotSupportedException("Inventory damage has no actual player damage owner."))
-            .ResolveInventory(weapon, shot.BaseDamage, extra, shot.AmmoEffects);
+            .ResolveInventory(weapon, shot.BaseDamage + (shot.Projectile.ExplosionSource is { } blast ? checked((int)MathF.Round(blast.Damage)) : 0), extra, shot.AmmoEffects);
         return FalloutInventoryItemStatistics.RoundIncrement(result.Amount, 1).ToString("F0", CultureInfo.InvariantCulture);
     }
 }

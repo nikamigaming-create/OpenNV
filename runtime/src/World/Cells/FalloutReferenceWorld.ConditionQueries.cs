@@ -81,7 +81,9 @@ internal sealed partial class FalloutReferenceWorld
             Function.GetOpenState => Get(subject).DoorOpen ? 1 : 3,
             Function.IsMoving or Function.IsRunning or Function.IsSneaking or Function.IsWeaponOut or Function.IsInCombat or
                 Function.IsCurrentFurnitureRef or Function.IsCurrentFurnitureObj or Function.GetKnockedState or Function.GetWeaponAnimType or
-                Function.GetSitting or Function.GetSleeping or Function.GetAttacked or Function.GetHitLocation or Function.IsSwimming => 0,
+                Function.GetSitting or Function.GetSleeping or Function.GetAttacked or Function.GetHitLocation or Function.IsSwimming or
+                Function.GetFurnitureMarkerID or Function.GetCurrentAIProcedure or Function.IsFacingUp or Function.IsLeftUp or Function.GetDetected or Function.GetAlerted or
+                Function.GetDialogueEmotion or Function.GetForceHitReaction or Function.GetPlantedExplosive or Function.GetArmorRating => 0,
             _ => null,
         };
     }

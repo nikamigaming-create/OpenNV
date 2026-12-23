@@ -12,8 +12,9 @@ internal partial class RuntimeNativePlayer
     private VatsShotOwner? CaptureVatsShotOwner() => VatsBurstActive && _vats?.CurrentAttack is { } attack
         ? new(_vats, attack) : null;
 
-    private static void RecordVatsImpact(VatsShotOwner? owner, FalloutActorHit? hit)
+    private void RecordVatsImpact(VatsShotOwner? owner, FalloutActorHit? hit)
     {
+        if (owner is not null && hit is { Died: true }) _hitReferences?.KilledByAim?.Invoke();
         if (owner is not null && hit is not null)
             owner.Session.RecordImpact(owner.Attack.Ordinal, hit.Reference, hit.Part, hit.HealthBefore, hit.HealthAfter);
     }

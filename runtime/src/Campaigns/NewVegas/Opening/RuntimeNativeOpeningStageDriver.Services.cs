@@ -57,6 +57,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var skill = Math.Clamp((int)(_pluginStack.RuntimeFormId(vendor) == 0x14 ? _playerSkills.Value("Repair") : _scripts.References!.ActorValue(vendor, "Repair")), 0, 100);
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey; var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue);
         var factor = _pluginStack.NumericSettings.Float("fItemRepairCostMult");
+        LastService = 2;
         OpenServiceMenu(close => new NativeOwnedRepairServicesMenu(_pluginStack, skill, Offers, () => _inventory.Item(caps)?.Count ?? 0, Mend, close));
 
         IReadOnlyList<NativeRepairOffer> Offers() => [.. _inventory.Items.Where(item => item.RecordType is "WEAP" or "ARMO").SelectMany(item => _inventory.Instances(item.FormKey)
@@ -94,6 +95,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>A night's rest heals everything, unless the player has asked for the hard way.</summary>
     internal void WakeRested()
     {
+        Tally("Times Slept");
         if (Hardcore || Vitals.HitPoints <= 0) return;
         _vitals.Publish(Vitals with { HitPoints = Vitals.MaximumHitPoints, HitPointFraction = 0, ActionPoints = Vitals.MaximumActionPoints, ActionPointFraction = 0, LimbDamage = null });
     }

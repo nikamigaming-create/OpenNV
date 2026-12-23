@@ -108,6 +108,8 @@ internal partial class NativeOwnedContainerMenu : Control
         var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { Text = label, DrawText = false };
         button.Pressed += activate; AddChild(button); _targets.Add((tile, button));
     }
+    /// <summary>What is on offer, where not everything is. By side, the player's first.</summary>
+    internal Func<int, FalloutCampaignItem, bool>? Offers { get; init; }
     private void Close() { if (_closed) return; _closed = true; _close(); }
     private void Move(int side, FalloutCampaignItem item)
     {
@@ -178,7 +180,7 @@ internal partial class NativeOwnedContainerMenu : Control
         _changed(); Refresh();
     }
     private FalloutCampaignItem[] TransferableItems(int side) => FalloutSourceMenuTextOrder.Order(_inventories[side].Items
-        .Where(item => FalloutInventoryAccess.TryDisplayName(_records.GetEffective(item.FormKey), out _) &&
+        .Where(item => Offers?.Invoke(side, item) != false && FalloutInventoryAccess.TryDisplayName(_records.GetEffective(item.FormKey), out _) &&
             FalloutInventoryAccess.CanTransfer(_records, _records.GetEffective(item.FormKey), side == 0)), InventoryLabel);
     private string InventoryLabel(FalloutCampaignItem item)
     {

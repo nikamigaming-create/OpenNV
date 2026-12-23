@@ -11,6 +11,7 @@ internal abstract class RuntimeNativeRagdollStateOwner
     internal abstract bool Dead { get; }
     internal abstract bool KnockedDown { get; }
     internal abstract IReadOnlyList<byte> SeveredParts { get; }
+    internal virtual IReadOnlyList<byte> BurstParts => [];
     internal abstract FalloutActorRagdollState? Ragdoll { get; set; }
     internal abstract Func<FalloutActorRagdollState>? CaptureRagdoll { get; set; }
 
@@ -20,6 +21,7 @@ internal abstract class RuntimeNativeRagdollStateOwner
         internal override bool Dead => state.Injury?.Dead == true;
         internal override bool KnockedDown => state.KnockedDown;
         internal override IReadOnlyList<byte> SeveredParts => state.Injury?.SeveredParts ?? [];
+        internal override IReadOnlyList<byte> BurstParts => state.Injury?.BurstParts ?? [];
         internal override FalloutActorRagdollState? Ragdoll { get => state.Ragdoll; set => state.Ragdoll = value; }
         internal override Func<FalloutActorRagdollState>? CaptureRagdoll
         { get => state.CaptureRagdoll; set => state.CaptureRagdoll = value; }

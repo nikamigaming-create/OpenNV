@@ -113,6 +113,14 @@ public partial class NativeReferenceEventsAudit
         }
     }
 
+    // Asked of whoever somebody is fighting when there is no fight: refused or answered with no, but never with yes.
+    private static void NeverTrue(Func<float> query)
+    {
+        float answer;
+        try { answer = query(); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return; }
+        Require(answer == 0, "A condition about nobody held.");
+    }
+
     private static void RejectReputationAdapter(Action action)
     {
         try { action(); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return; }

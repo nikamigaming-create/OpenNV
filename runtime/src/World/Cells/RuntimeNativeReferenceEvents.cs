@@ -26,6 +26,10 @@ internal partial class RuntimeNativeReferenceEvents : Node
     private FalloutReferenceWorld _world = null!;
     private RuntimeNativeReferencePresentation? _presentation;
     internal RuntimeNativePlayer? Player { get; set; }
+    /// <summary>What a perk lets the player do with somebody.</summary>
+    internal Func<FalloutFormKey, FalloutPerkAction?>? PerkActionOn { get; set; }
+    /// <summary>Reaches into somebody's pockets instead of talking to them. False when the player does not mean to.</summary>
+    internal Func<FalloutFormKey, bool>? PickPocket { get; set; }
     internal Action<FalloutPlacedReference, Node3D?, string, FalloutFormKey>? Interact { get; set; }
     internal Action<FalloutFormKey>? ObservePlayerActivationBegin { get; set; }
     internal Action<FalloutFormKey, bool>? ObservePlayerActivationEnd { get; set; }
@@ -87,7 +91,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         _world = world;
         _quests = quests;
         _host = host with { Sitting = host.Sitting ?? GetSitting };
-        _scripts = new(records, world, quests, _host);
+        _scripts = new(records, world, quests, _host); _scripts.AnswerConditions();
         _continueInventoryGameMode = () => IsProcessing() && !GetTree().Paused;
         _continueInventoryMenuEvents = () => IsProcessing() && GetTree().Paused;
         _transform = transform; _unitsToMeters = unitsToMeters; _collisionMask = collisionMask;
@@ -231,6 +235,13 @@ internal partial class RuntimeNativeReferenceEvents : Node
             if (binding.Instance.Script is null && binding.Signature is "STAT" or "SCOL" or "TREE" or "GRAS" or "XPRM" or "LIGH" or "SOUN" or "ASPC" or "IDLM")
                 return false;
             if (!_world.AllowsActivation(reference, _records.RuntimeFormKey(0x14)) || !_scripts.CanAdmitActivation(reference) || binding.PendingActivation is not null) return false;
+            if (binding.Signature is "NPC_" or "CREA" && PerkActionOn?.Invoke(reference) is { } own)
+            {
+                GD.Print($"OPENNV_PERK_ACTION reference={reference} perk={own.Owner.FormKey} words={own.Words}");
+                _scripts.ExecutePerkAction(own, reference);
+                return true;
+            }
+            if (binding.Signature == "NPC_" && PickPocket?.Invoke(reference) == true) return true;
             binding.PendingActivation = _records.RuntimeFormKey(0x14);
             binding.PendingPlayerInput = true;
             GD.Print($"OPENNV_NATIVE_REFERENCE_ACTIVATE reference={reference} queued=true");

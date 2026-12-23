@@ -345,7 +345,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 if (!FalloutCondition.AllPass(recipe.Conditions, EvaluateRecipeCondition, evaluateRunOn: true) ||
                     recipe.RequiredSkill != -1 && _playerSkills.Value(recipe.RequiredSkill) < recipe.RequiredLevel)
                     throw new InvalidOperationException("Crafting requirements changed before confirmation.");
-                _inventory.Craft(_pluginStack, recipe, SourcePlayerLevel, _globals, quantity, revision);
+                _inventory.Craft(_pluginStack, recipe, SourcePlayerLevel, _globals, quantity, revision); Crafted(recipe, quantity);
             },
             CloseRecipeMenu);
         _recipeLayer = layer;
@@ -404,6 +404,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void OpenBarterMenu(FalloutFormKey actorReference, int discount)
     {
+        LastService = 1;
         if (_barterMenu is not null) throw new InvalidOperationException("A barter menu is already active.");
         if (_moviePlaying || _levelUpMenu is not null || _player.FurnitureActive || _recipeMenu is not null || _nameEntry is not null ||
             _raceSexEntry is not null || _vigorEntry is not null || _specialBookEntry is not null || _tagSkillEntry is not null || _traitEntry is not null)
@@ -435,10 +436,11 @@ internal partial class RuntimeNativeOpeningStageDriver
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey;
         var merchantInventory = (_scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."))
             .Inventory(merchantContainer, SourcePlayerLevel, _globals).Contents;
-        var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue);
+        var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue,
+            price => _scripts.References!.Perks.Apply(FalloutPerkPoint.BuyPrice, price, PlayerKey, null, actorReference));
         var layer = new CanvasLayer { Layer = 96 };
         var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, merchantInventory, caps, merchantName, discount,
-            pricing, () => _playerSkills.Value("Barter"), transfers => _inventory.Exchange(merchantInventory, transfers),
+            pricing, () => _playerSkills.Value("Barter"), transfers => { _inventory.Exchange(merchantInventory, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count)); },
             CloseBarterMenu);
         _barterLayer = layer; _barterMenu = menu;
         try

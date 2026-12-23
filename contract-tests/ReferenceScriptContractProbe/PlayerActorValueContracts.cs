@@ -95,8 +95,8 @@ internal static class PlayerActorValueContracts
         var instance = Guid.NewGuid();
         var target = new FalloutVatsSession.Target(Key(0x200), 1, "Actor", "Head", 95, 35, true, Key(28), 25);
         var draws = 0;
-        session.Add(Key(0x47), instance, target, () => { draws++; return 0; }, false, FalloutVatsActions.OrdinaryRanged(4));
-        session.Add(Key(0x47), instance, target, () => { draws++; return uint.MaxValue; }, false, FalloutVatsActions.OrdinaryRanged(4));
+        session.Add(Key(0x47), instance, target, () => { draws++; return 0; }, false, FalloutVatsActions.Of(4));
+        session.Add(Key(0x47), instance, target, () => { draws++; return uint.MaxValue; }, false, FalloutVatsActions.Of(4));
         Require(draws == 2 && session.Queue[0].Success && !session.Queue[1].Success && session.ReservedActionPoints == 70 &&
             vitals.State.ExactActionPoints == initial, "VATS queue spent reserved AP or resampled the chosen success.");
         session.Execute();
@@ -151,7 +151,7 @@ internal static class PlayerActorValueContracts
             "VATS publication failure was overwritten or retired as success.");
         var next = new FalloutVatsSession(vitals);
         next.Add(Key(0x47), Guid.NewGuid(), target with { ActionPointCost = 0 },
-            () => throw new InvalidDataException("Always-hit incorrectly sampled RNG."), true, FalloutVatsActions.OrdinaryRanged(9));
+            () => throw new InvalidDataException("Always-hit incorrectly sampled RNG."), true, FalloutVatsActions.Of(9));
         next.Execute(); next.CommitShot(next.CurrentAttack!.Ordinal); next.CompleteAttack(true);
         Require(next.CurrentPhase == FalloutVatsSession.Phase.Completed && next.Queue.Single().Roll is null &&
             next.Queue.Single().Action == FalloutVatsAction.Launcher && session.Impacts.Count == 2,
@@ -180,7 +180,9 @@ internal static class PlayerActorValueContracts
             !FalloutActorSight.InCone(new(1, 0, 0), new(0, 0, -1), 90),
             "Source sight fractions or horizontal view cone changed.");
         Reject(() => FalloutActorSight.Points(root, float.NaN, null, null));
-        Reject(() => FalloutVatsActions.OrdinaryRanged(10));
+        Require(FalloutVatsActions.Of(0) == FalloutVatsAction.Unarmed && FalloutVatsActions.Of(2) == FalloutVatsAction.TwoHand && FalloutVatsActions.Of(10) == FalloutVatsAction.Grenade,
+            "An aimed blow or throw lost its action.");
+        Reject(() => FalloutVatsActions.Of(11));
 
         static void Refuse(Action action)
         {

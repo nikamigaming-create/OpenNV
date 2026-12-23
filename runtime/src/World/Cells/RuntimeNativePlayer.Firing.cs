@@ -261,11 +261,13 @@ internal partial class RuntimeNativePlayer
                 var aimOrigin = trackedWeapon ? from : eye.Origin;
                 var aimDirection = trackedWeapon ? direction : -eye.Basis.Z.Normalized();
                 var aimPoint = VatsAimPoint() ?? ResolveShotAimPoint(aimOrigin, aimDirection, shotRange, autoAimRange, autoAimMaxDeg);
+                var lobbed = VatsBurstActive && weapon.IsThrownWeapon;
                 if (aimPoint is { } target)
-                    direction = (target - from).Normalized();
+                    direction = lobbed ? ThrowDirection(from, target, PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, weapon.Form) * UnitsToMeters,
+                        shot.Projectile.Gravity * _configuration.Simulation.GravityMetersPerSecondSquared) : (target - from).Normalized();
                 else if (!trackedWeapon)
                     direction = (aimOrigin + aimDirection * shotRange - from).Normalized();
-                var medianSpreadDegrees = ResolvePlayerShotSpread(shot);
+                var medianSpreadDegrees = lobbed && _vats?.CurrentAttack?.Success == true ? 0 : ResolvePlayerShotSpread(shot);
                 if (!from.IsFinite() || !direction.IsFinite() || direction.LengthSquared() < .99f)
                     throw new InvalidDataException("Source projectile transform is invalid.");
                 // Collision resolution is independent of later damage/effect lanes.
@@ -277,14 +279,15 @@ internal partial class RuntimeNativePlayer
                 var damageOwner = _damage ?? throw new InvalidOperationException("Player damage owner is absent.");
                 // Discharge captures source item, condition and event-list before
                 // ammunition/condition publication can replace the selection.
-                var directDamage = damageOwner.Resolve(shot);
+                var directDamage = damageOwner.Resolve(shot) with { Aimed = VatsBurstActive };
                 FalloutWeaponDamage? blastDamage = isInstantRay && shot.Projectile.ExplosionSource is { } sourceExplosion
                     ? damageOwner.Resolve(shot, sourceExplosion.Damage) : null;
                 List<RuntimeNativeProjectileFlight> preparedFlights = isInstantRay
                     ? []
                     : PrepareProjectileFlights(from, direction, medianSpreadDegrees, directDamage);
                 var loadedBeforeDischarge = _weaponHandling!.Loaded(weapon.Form);
-                if (!_weaponHandling!.ConsumeShot(weapon, shot, _presentationRecords!))
+                if (!_weaponHandling!.ConsumeShot(weapon, shot, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form),
+                    PerkValue(FalloutPerkPoint.AmmunitionReturned, 1, weapon.Form)))
                 {
                     foreach (var flight in preparedFlights) flight.Free();
                     if (weapon.Automatic)

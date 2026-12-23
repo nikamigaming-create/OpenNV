@@ -102,7 +102,7 @@ internal partial class RuntimeNativeSpeech : Node
     // Subtitle focus never stops a channel. Keep every concurrent candidate
     // in telemetry, and give the ongoing conversation first claim on the HUD.
     internal Func<Vector3>? ListenerPosition { get; set; }
-    internal FalloutSpeechSubtitle? Subtitle => SelectedVoice() is { } voice ? SubtitleFor(voice) : null;
+    internal FalloutSpeechSubtitle? Subtitle => SelectedVoice() is { } voice ? SubtitleFor(voice) : ShoutSubtitle();
     internal Node3D? SpeakingActor => SelectedVoice() is { Radio: null } voice ? voice.Presentation : null;
 
     private Voice? SelectedVoice()
@@ -152,7 +152,7 @@ internal partial class RuntimeNativeSpeech : Node
         // The native query includes the current dialogue speaker and actual
         // speech, but not every listener or deferred/busy participant. Keep
         // the INFO reservation used for request arbitration separate.
-        if (_playerDialogueSpeaker == reference) return true;
+        if (_playerDialogueSpeaker == reference || _shouted.ContainsKey(reference)) return true;
         return _channels.TryGetValue(reference, out var voice) &&
             (voice.UtteranceActive || voice.NpcExchange is not null && voice.Info is not null);
     }
@@ -336,6 +336,7 @@ internal partial class RuntimeNativeSpeech : Node
         _presentation = presentation;
         _said = saidInfos ?? [];
         _voiceIndex = null;
+        if (references is not null) { references.Shout = Shout; ReadOccasions(); }
         Name = "SourceSpeech";
         ProcessMode = ProcessModeEnum.Pausable;
     }
@@ -418,7 +419,10 @@ internal partial class RuntimeNativeSpeech : Node
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {
             GD.Print($"OPENNV_NATIVE_SPEECH_REQUEST_FAILURE speaker={speaker} topic={topic} target={target} package={packageEvent?.Package} npcConversation={npcConversation}");
-            Fail(error); throw;
+            // Somebody who cannot speak a line has said it as far as everybody else is concerned: what waits for it goes on.
+            Refuse(error);
+            if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null && voice.Topic == topic) Release(voice);
+            if (packageCompleted is null) _emptyCompletions.Mark(speaker, topic); else _emptyCompletions.MarkPackage(speaker, topic, packageCompleted);
         }
     }
 
@@ -506,7 +510,7 @@ internal partial class RuntimeNativeSpeech : Node
         if (exchange is { Ambient: false, Completed: null, Completion: null })
             exchange.Completion = new(exchange.Speaker, new HashSet<FalloutFormKey> { exchange.Topic },
                 info.Record.FormKey, voice.Generation);
-        if ((info.Flags & 4) != 0) _said.Add(info.Record.FormKey);
+        if (info.IsLimited) _said.Add(info.Record.FormKey);
         RunResults(info, voice.DialogueSubject, true);
         if ((info.Flags & 8) != 0) RunResults(info, voice.DialogueSubject, false);
         PlayResponse(voice);
@@ -573,13 +577,14 @@ internal partial class RuntimeNativeSpeech : Node
         if (response.ListenerAnimation is { } listenerAnimation)
         {
             var listener = voice.Listener ?? throw new InvalidDataException("Response listener IDLE has no source listener.");
-            voice.ListenerAnimationOwner = ResolveSpeaker(listener) as RuntimeNativeNpc ??
-                throw new NotSupportedException($"Response listener IDLE {listenerAnimation} requires its humanoid target animation owner.");
-            voice.ListenerAnimationOwner.BeginResponseAnimation(_stack, listenerAnimation);
+            // Whoever cannot make a gesture still speaks, and is still spoken to.
+            Gesture(() => (voice.ListenerAnimationOwner = ResolveSpeaker(listener) as RuntimeNativeNpc ??
+                throw new NotSupportedException($"Response listener IDLE {listenerAnimation} requires its humanoid target animation owner."))
+                .BeginResponseAnimation(_stack, listenerAnimation));
         }
         if (!IsInstanceValid(voice.Speaker) && response.SpeakerAnimation is not null)
-            throw new NotSupportedException($"Response IDLE {response.SpeakerAnimation} requires its live humanoid animation owner.");
-        if (IsInstanceValid(voice.Speaker)) voice.Speaker!.BeginResponseAnimation(_stack, response.SpeakerAnimation);
+            Gesture(() => throw new NotSupportedException($"Response IDLE {response.SpeakerAnimation} requires its live humanoid animation owner."));
+        if (IsInstanceValid(voice.Speaker)) Gesture(() => voice.Speaker!.BeginResponseAnimation(_stack, response.SpeakerAnimation));
         if (response.Sound is { } sound)
         {
             if (info.Speaker is { } specified && specified != voice.Identity!.Actor)
@@ -691,8 +696,14 @@ internal partial class RuntimeNativeSpeech : Node
                 if (entry.Voice.Info is not null && entry.Voice.Generation == entry.Generation)
                 {
                     if (entry.Voice.Radio is not null) UpdateRadioListener(entry.Voice);
-                    ProcessVoice(entry.Voice, delta);
+                    try { ProcessVoice(entry.Voice, delta); }
+                    catch (Exception error) when (entry.Voice.Radio is null && error is InvalidDataException or NotSupportedException or FileNotFoundException or KeyNotFoundException)
+                    {
+                        // One line that goes wrong costs that line, and not everybody's voice.
+                        Refuse(error); GiveUp(entry.Voice);
+                    }
                 }
+            AdvanceShouts();
             AdvanceDeferredSpeech();
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or
@@ -798,6 +809,41 @@ internal partial class RuntimeNativeSpeech : Node
     private void DispatchSourceCompletion(FalloutSpeechCompletionReceipt receipt) =>
         (SayToCompleted ?? throw new NotSupportedException("SayTo has no completion-event owner."))(receipt);
 
+    private readonly HashSet<string> _refused = [];
+    private void Refuse(Exception error)
+    {
+        if (_refused.Count < 512 && _refused.Add(error.Message)) ReportDivergence($"OPENNV_NATIVE_SPEECH_DIVERGENCE {error.Message}");
+    }
+
+    private void Gesture(Action action)
+    {
+        try { action(); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException or KeyNotFoundException) { Refuse(error); }
+    }
+
+    // Lets go of a line without saying it, and of nothing else.
+    private void Release(Voice voice)
+    {
+        voice.UtteranceActive = false; EndSpeechActionLook(voice, voice.ActionLook);
+        voice.Player.Stop(); voice.StopSpatial(); ClearResponseSound(voice); RetireRadioPcm(voice); EndListenerAnimation(voice);
+        if (IsInstanceValid(voice.Speaker)) { voice.Speaker!.ClearSpeechFace(); voice.Speaker.EndResponseAnimation(); }
+        if (voice.NpcExchange is { } exchange) { _npcDialogueParticipants.Remove(exchange.Speaker); _npcDialogueParticipants.Remove(exchange.Listener); }
+        voice.Advance = false; voice.Unrecorded = null; voice.Lip = null; voice.LipWeights = [];
+        voice.Info = null; voice.NpcExchange = null; voice.PackageCompleted = null; voice.PackageEvent = null; voice.ResponseCompleted = null;
+        if (ReferenceEquals(_conversationVoice, voice)) _conversationVoice = null;
+    }
+
+    // Lets go of a line, and tells whoever waits for its end that it is over.
+    private void GiveUp(Voice voice)
+    {
+        var (completed, package, exchange, topic) = (voice.ResponseCompleted, voice.PackageCompleted, voice.NpcExchange, voice.Topic);
+        Release(voice); voice.Topic = null;
+        if (completed is not null) completed();
+        else if (exchange is not null) { if (!exchange.Ambient) { if (exchange.Completed is { } next) next(); else _emptyCompletions.Mark(exchange.Speaker, exchange.Topic); } }
+        else if (package is not null) package();
+        else if (topic is { } said) _emptyCompletions.Mark(voice.Reference, said);
+    }
+
     private void Fail(Exception error)
     {
         if (Error is not null) return;
@@ -815,6 +861,8 @@ internal partial class RuntimeNativeSpeech : Node
     private void StopVoices()
     {
         _npcDialogueParticipants.Clear();
+        foreach (var shouted in _shouted.Values) Hush(shouted);
+        _shouted.Clear();
         foreach (var voice in _channels.Values)
         {
             voice.UtteranceActive = false;

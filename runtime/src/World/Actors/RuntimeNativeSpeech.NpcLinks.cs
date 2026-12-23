@@ -77,10 +77,10 @@ internal partial class RuntimeNativeSpeech
         }
         catch (Exception error)
         {
-            // StartCore reserves both actors before binding, results and playback.
-            // Keep the failed result prefix visible and stop the shared voices;
-            // an AI caller must not leave an apparently healthy partial exchange.
-            Fail(error); throw;
+            // StartCore reserves both actors before binding, results and playback, so both are let go again.
+            if (error is not (NotSupportedException or InvalidDataException or FileNotFoundException or InvalidOperationException or KeyNotFoundException)) throw;
+            Refuse(error); if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null) Release(voice);
+            _npcDialogueParticipants.Remove(speaker); _npcDialogueParticipants.Remove(target); return false;
         }
         return true;
     }
@@ -132,8 +132,7 @@ internal partial class RuntimeNativeSpeech
             settled();
             return;
         }
-        if (turns.Count != 0)
-            throw new NotSupportedException($"NPC dialogue {completed.Record.FormKey} has no eligible linked continuation.");
+        // When nobody has an answer, that was the end of it.
         _npcDialogueParticipants.Remove(exchange.Speaker);
         _npcDialogueParticipants.Remove(exchange.Listener);
         if (exchange.Ambient) settled();

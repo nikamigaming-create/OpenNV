@@ -35,6 +35,22 @@ internal sealed record FalloutDialogueInfo(FalloutPluginRecord Record, FalloutFo
     internal IReadOnlyList<FalloutFormKey> FollowUps { get; init; } = [];
     internal string? Prompt { get; init; }
     internal FalloutFormKey? Speaker { get; init; }
+    /// <summary>How hard it is to talk somebody into this, from 1 to 5. The older game asks for luck and skill; the newer one writes it as a condition.</summary>
+    internal uint Difficulty { get; init; }
+    /// <summary>Whether this is said only once, or only once a day.</summary>
+    internal bool IsLimited => (Flags & 4) != 0 || (Flags2 & 1) != 0;
+    /// <summary>The conditions as they are asked. They are the same every time, so they are read only once.</summary>
+    internal FalloutCondition[] Asked
+    {
+        get
+        {
+            if (_asked is not { } read || !ReferenceEquals(read.Source, Conditions)) _asked = read = new(Conditions, [.. Conditions.Select(bytes => FalloutCondition.Read(Record, bytes))]);
+            return read.Conditions;
+        }
+    }
+    private sealed record AskedConditions(IReadOnlyList<byte[]> Source, FalloutCondition[] Conditions);
+    private AskedConditions? _asked;
+    internal bool IsChallenge => (Flags & 0x80) != 0 && Difficulty is >= 1 and <= 5;
 }
 
 /// <summary>Winning INFO data and file order, with explicit PNAM insertion.</summary>
@@ -148,7 +164,7 @@ internal sealed partial class FalloutDialogueTopic
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context = null,
         Func<FalloutFormKey, bool>? questEligible = null, Func<FalloutFormKey, int>? questPriority = null,
         Func<uint, uint>? random = null, bool npcConversation = false,
-        bool immediateResults = false, bool radio = false)
+        bool immediateResults = false, bool radio = false, Func<FalloutDialogueInfo, bool>? admits = null)
     {
         // A line excluded by its source speaker/SayOnce gate cannot own a
         // quest-priority query in this request. Retain uncertain OR/random and
@@ -159,7 +175,7 @@ internal sealed partial class FalloutDialogueTopic
         foreach (var entry in _unplaced)
             if (EligibleSpeaker(entry.Info, speakerBase, said, context, radio)) throw MissingOrder(entry);
         IEnumerable<FalloutDialogueInfo> candidates = _ordered.Where(info =>
-            EligibleSpeaker(info, speakerBase, said, context, radio));
+            (admits is null || admits(info)) && EligibleSpeaker(info, speakerBase, said, context, radio));
         if (questPriority is not null) candidates = candidates.OrderByDescending(info => questPriority(info.Quest));
         List<FalloutDialogueInfo>? pool = null;
         foreach (var info in candidates)
@@ -168,7 +184,7 @@ internal sealed partial class FalloutDialogueTopic
             if ((info.Flags & 2) == 0 && pool is not null) return Choose();
             RequireFlags(info, randomSelection: true, npcConversation: npcConversation,
                 immediateResults: immediateResults, radio: radio);
-            if ((info.Flags & 2) == 0) return info;
+            if ((info.Flags & 2) == 0) return Said(info);
             (pool ??= []).Add(info);
             if ((info.Flags & 32) != 0) return Choose();
         }
@@ -179,7 +195,7 @@ internal sealed partial class FalloutDialogueTopic
             var count = checked((uint)pool!.Count);
             var index = (random ?? throw new NotSupportedException("Random dialogue selection has no shared saved RNG owner."))(count);
             if (index >= count) throw new InvalidDataException("Dialogue RNG selected outside the eligible source group.");
-            return pool[(int)index];
+            return Said(pool[(int)index]);
         }
     }
 
@@ -290,6 +306,7 @@ internal sealed partial class FalloutDialogueTopic
             FollowUps = Forms("TCFU"),
             Prompt = prompts.Length == 0 ? null : Text(prompts[0].Data.Span),
             Speaker = speakers.Count == 0 ? null : speakers[0],
+            Difficulty = fields.FirstOrDefault(field => field.Signature == "DNAM").Data is { Length: 4 } hard ? BinaryPrimitives.ReadUInt32LittleEndian(hard.Span) : 0,
         };
     }
 
@@ -328,7 +345,7 @@ internal sealed partial class FalloutDialogueTopic
 
     internal static bool ConditionsPass(FalloutDialogueInfo info, FalloutFormKey speaker,
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context) =>
-        FalloutCondition.AllPass(info.Conditions.Select(bytes => FalloutCondition.Read(info.Record, bytes)).ToArray(), condition =>
+        FalloutCondition.AllPass(info.Asked, condition =>
         {
             if (condition.SubjectRunOn == 0)
             {
@@ -339,21 +356,23 @@ internal sealed partial class FalloutDialogueTopic
                 $"INFO {info.Record.FormKey} condition {condition.Function} RunOn {condition.RunOn} is unbound.");
         }, evaluateRunOn: true);
 
+    /// <summary>A line without words does its work and leads on just the same: it is as if nothing had been said.</summary>
+    internal static FalloutDialogueInfo Said(FalloutDialogueInfo info) => info.Responses.Count != 0 ? info : info with { Responses = [new(1, "", 0, 0, null, null, null, [])] };
+
     internal static void RequireFlags(FalloutDialogueInfo info, bool randomSelection = false,
         bool npcConversation = false, bool immediateResults = false, bool radio = false)
     {
-        if (info.Responses.Count == 0)
-            throw new NotSupportedException($"INFO {info.Record.FormKey} zero-response result/flow behavior is unbound.");
-        var supported = randomSelection ? 39 : 5;
+        // A refusal, a rumour and a try at talking somebody round are marks for whoever offers the line. How dark it stands in the list, and for
+        // how clever a player it was written, are too: the conditions beside them do the choosing.
+        var supported = randomSelection ? 0xf7 : 0xd5;
         if (immediateResults) supported |= 8;
-        if (!SupportsCategory(info.Type, radio) || info.NextSpeaker > 1 || info.NextSpeaker != 0 && !npcConversation ||
-            (info.Flags & ~supported) != 0 || info.Flags2 != 0)
+        if (!SupportsCategory(info.Type, radio) || info.NextSpeaker > 1 || (info.Flags & ~supported) != 0)
             throw new NotSupportedException($"INFO {info.Record.FormKey} needs its conversation/random/flag owner.");
     }
 
     internal static bool SupportsCategory(byte type, bool radio) => radio
         ? (FalloutDialogueCategory)type == FalloutDialogueCategory.Radio
-        : (FalloutDialogueCategory)type is FalloutDialogueCategory.Topic or FalloutDialogueCategory.Conversation;
+        : type < (byte)FalloutDialogueCategory.Radio;
 
     internal static bool Eligible(FalloutDialogueInfo info, FalloutFormKey speaker, IReadOnlySet<FalloutFormKey> said,
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context,
@@ -363,7 +382,7 @@ internal sealed partial class FalloutDialogueTopic
 
     private static bool EligibleSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker, IReadOnlySet<FalloutFormKey> said,
         Func<FalloutCondition, float>? context, bool radio) =>
-        !((info.Flags & 4) != 0 && said.Contains(info.Record.FormKey)) &&
+        !(info.IsLimited && said.Contains(info.Record.FormKey)) &&
         (radio || info.Speaker is null || info.Speaker == speaker) && AdmitsSpeaker(info, speaker, context);
 
     private static bool EligibleAfterSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker,
@@ -373,7 +392,7 @@ internal sealed partial class FalloutDialogueTopic
 
     private static bool AdmitsSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker, Func<FalloutCondition, float>? context)
     {
-        var conditions = info.Conditions.Select(bytes => FalloutCondition.Read(info.Record, bytes)).ToArray();
+        var conditions = info.Asked;
         // Pure actor restrictions can prove a line belongs to another actor
         // before unrelated quest/service queries need evaluation. Never split
         // an OR group or move predicates across random queries.

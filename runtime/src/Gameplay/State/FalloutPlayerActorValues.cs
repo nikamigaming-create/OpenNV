@@ -88,6 +88,21 @@ internal sealed class FalloutPlayerActorValues
     };
     internal static bool HasPool(int value) => value is >= 5 and <= 11 or 15 or 21 or 22 or 23 or >= 62 and <= 72 || FalloutActorAiData.Contains((FalloutActorValueId)value);
 
+    /// <summary>Values made of others on the spot, such as what one can carry; what scripts add to them is kept here.</summary>
+    internal static bool IsMade(int value) => value is 13 or 14 or 17 or 18 or 19 or 20 or >= 47 and <= 53 or >= 55 and <= 61 or 76;
+
+    internal float Added(int value) => _values.TryGetValue(value, out var added) ? added.Current : 0;
+
+    internal void ChangeMade(int actorValue, string operation, double argument, float now)
+    {
+        if (!IsMade(actorValue)) throw new NotSupportedException($"Player value {actorValue} is not made of others.");
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
+        var kind = FalloutActorValueCommands.Operation(operation) ?? throw new NotSupportedException($"Player value command {operation} is unbound.");
+        // It has no level of its own to set: setting it is making up the difference.
+        Publish(actorValue, FalloutActorValueCommands.Apply(Value(actorValue), kind == FalloutActorValueOperation.SetBase ? FalloutActorValueOperation.ForceCurrent : kind,
+            (float)FalloutActorValueCommands.Argument(operation, argument), now));
+    }
+
     private FalloutActorValue Value(int actorValue)
     {
         if (actorValue == 22)
@@ -100,7 +115,7 @@ internal sealed class FalloutPlayerActorValues
         if (_values.TryGetValue(actorValue, out var value)) return value;
         if (actorValue == 23) throw new NotSupportedException("Restored player Karma has no historical value receipt; source initialization cannot reconstruct past awards.");
         // How fast one heals, and the ten values left for scripts, start at nothing.
-        if (actorValue is 15 or >= 62 and <= 71) { _values.Add(actorValue, value = new(0)); return value; }
+        if (actorValue is 15 or >= 62 and <= 71 || IsMade(actorValue)) { _values.Add(actorValue, value = new(0)); return value; }
         if (!FalloutActorAiData.Contains((FalloutActorValueId)actorValue))
             throw new NotSupportedException($"Player actor value {actorValue} has no base/formula pool owner.");
         _aiData ??= FalloutActorAiData.Read(_records, _source.Player);
@@ -342,7 +357,7 @@ internal sealed class FalloutPlayerActorValues
             snapshot.Values.ContainsKey(23) != (snapshot.KarmaSource is not null) ||
             snapshot.KarmaSource is { } karma && (snapshot.Schema is not (SnapshotSchema or BeforeFatigueSchema) || karma.Owner.ObjectId == 0 ||
                 string.IsNullOrWhiteSpace(karma.Winner) || !Hash(karma.Sha256) || snapshot.Values[23] is not { } karmaValue || karmaValue.Base != (float)karma.Initial) ||
-            snapshot.Values.Any(pair => (snapshot.Schema == SpecialOnlySchema ? pair.Key is < 5 or > 11 : !HasPool(pair.Key)) || pair.Value is null || !pair.Value.IsFinite ||
+            snapshot.Values.Any(pair => (snapshot.Schema == SpecialOnlySchema ? pair.Key is < 5 or > 11 : !HasPool(pair.Key) && !IsMade(pair.Key)) || pair.Value is null || !pair.Value.IsFinite ||
                 pair.Key != 22 && pair.Value.Base != MathF.Truncate(pair.Value.Base) || pair.Value.Base < int.MinValue || (double)pair.Value.Base > 2147483648d))
             throw new InvalidDataException("Saved player actor-value pools are invalid.");
         static bool Hash(string value) => value is { Length: 64 } && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');

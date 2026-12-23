@@ -94,8 +94,7 @@ internal sealed partial class RuntimeNativeDestructible : Node
                 SelectModelStage(stage.ModelStage);
                 var point = BlastPoint(stage.ModelStage);
                 if (stage.Model is { } model) ReplaceModel(model);
-                if (stage.Debris is not null && stage.DebrisCount > 0)
-                    throw new NotSupportedException($"Destruction {_source.Form}/{stage.Index} needs its source DEBR spawner.");
+                if (stage.Debris is { } debris && stage.DebrisCount > 0) _effects.Pieces(debris, stage.DebrisCount, 1, point);
                 if (stage.Explosion is { } key)
                 {
                     var explosion = FalloutExplosion.Read(_records, key);

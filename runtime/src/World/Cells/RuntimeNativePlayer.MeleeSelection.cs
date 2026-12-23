@@ -6,7 +6,13 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal partial class RuntimeNativePlayer
 {
-    private (Node Collider, Vector3 Point, Vector3 Normal)? SelectPlayerMeleeActor(FalloutWeaponPresentation weapon, Transform3D aim)
+    /// <summary>How far somebody is from a blow, and how far a blow reaches.</summary>
+    private (float Distance, float Reach) MeleeDistance(FalloutWeaponPresentation weapon, RuntimeNativeActorCombat actor)
+    {
+        var (attacker, reach) = MeleeReach(weapon); return (FalloutActorMeleeSelection.Distance(attacker, actor.PlayerMeleeGeometry), reach);
+    }
+
+    private (FalloutMeleeActorGeometry Attacker, float Reach) MeleeReach(FalloutWeaponPresentation weapon)
     {
         var extent = CombatMeleeExtent;
         var bound = _meleeSourceBound!;
@@ -20,6 +26,12 @@ internal partial class RuntimeNativePlayer
         var reach = FalloutActorMeleeSelection.Reach(intrinsic, weapon.Reach,
             intrinsic ? FalloutGameSettingFloats.Read(_presentationRecords!, "fHandReachMult") : 0,
             FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatDistance"), scale, UnitsToMeters);
+        return (attacker, reach);
+    }
+
+    private (Node Collider, Vector3 Point, Vector3 Normal)? SelectPlayerMeleeActor(FalloutWeaponPresentation weapon, Transform3D aim)
+    {
+        var (attacker, reach) = MeleeReach(weapon);
         var cone = FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatHitConeAngle");
         var deadMultiplier = FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatDeadActorHitConeMult");
         var forward = _xr is null ? -GlobalBasis.Z : -aim.Basis.Z;
