@@ -1,0 +1,75 @@
+using Godot;
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Cells;
+
+namespace OpenNV.Runtime;
+
+public partial class RuntimeCoordinator
+{
+    // How far off somebody in the sights is still made out, and how near a grenade has to be to matter to the player.
+    private const float FoeInSight = 120, BlastWorry = 12;
+    private ulong _hudStealthAsked, _hudRadsAsked;
+    private NativeHudStealth _hudStealth;
+    private float _hudRadsBefore, _hudRadsRate;
+
+    private NativeHudStatus? NativeHudStatus()
+    {
+        if (_nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeReferences is not { } world || _nativePluginStack is not { } records) return null;
+        var vitals = driver.Vitals; var self = records.RuntimeFormKey(0x14); var now = Time.GetTicksMsec();
+        if (now - _hudRadsAsked >= 1000)
+        {
+            // What has built up over the last second. Medicine that takes some away does not count.
+            _hudRadsRate = _hudRadsAsked == 0 ? 0 : Math.Max(0, vitals.RadiationRads - _hudRadsBefore) * 1000 / (now - _hudRadsAsked);
+            _hudRadsBefore = vitals.RadiationRads; _hudRadsAsked = now;
+        }
+        NativeHudStealth? stealth = null;
+        if (player.Activity.Sneaking)
+        {
+            if (now - _hudStealthAsked >= 250) { _hudStealthAsked = now; _hudStealth = HowHidden(self); }
+            stealth = _hudStealth;
+        }
+        var body = _hudBody ??= FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
+        var crippled = Enumerable.Range(25, 6).Where(limb => body.LimbCondition(limb, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0).ToHashSet();
+        var eye = player.Camera.GlobalTransform;
+        float Around(Vector3 point)
+        {
+            var away = point - eye.Origin; var ahead = -eye.Basis.Z;
+            return Mathf.Wrap(MathF.Atan2(away.X, -away.Z) - MathF.Atan2(ahead.X, -ahead.Z), -MathF.PI, MathF.PI);
+        }
+        return new(FoeInSights(player, world, self), stealth, vitals.RadiationRads, _hudRadsRate, crippled,
+            driver.LastHitBy is { } attacker && _nativeReferencePresentation?.Nodes.GetValueOrDefault(attacker) is { } by && IsInstanceValid(by) ? Around(by.GlobalPosition) : null,
+            driver.HitsTaken, [.. RuntimeNativeProjectileFlight.AboutToExplode(GetTree()).Where(point => point.DistanceSquaredTo(player.GlobalPosition) < BlastWorry * BlastWorry).Select(Around)]);
+    }
+
+    private FalloutBodyPartData? _hudBody;
+
+    // Hidden while nobody notices, detected once somebody does, caution once somebody on edge does, danger once somebody is after the player.
+    private NativeHudStealth HowHidden(FalloutFormKey self)
+    {
+        if (RuntimeNativeActorCombat.PlayerMeleeTargets(_nativePlayer!).Any(actor => !actor.Dead && actor.FightsPlayer)) return NativeHudStealth.Danger;
+        var onlookers = RuntimeNativeActorCombat.Onlookers(GetTree(), self);
+        return onlookers.Count == 0 ? NativeHudStealth.Hidden : onlookers.Any(actor => actor.WarnsPlayer) ? NativeHudStealth.Caution : NativeHudStealth.Detected;
+    }
+
+    private NativeHudFoe? FoeInSights(RuntimeNativePlayer player, FalloutReferenceWorld world, FalloutFormKey self)
+    {
+        var eye = player.Camera.GlobalTransform;
+        using var query = PhysicsRayQueryParameters3D.Create(eye.Origin, eye.Origin - eye.Basis.Z * FoeInSight, player.CollisionMask | player.CollisionLayer, new(player.CombatCollisionRids));
+        // The same way a shot goes, which meets the parts of a body.
+        query.CollideWithAreas = true;
+        using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count == 0 || hit["collider"].AsGodotObject() is not Node collider || RuntimeNativeActorCombat.Find(collider) is not { Dead: false } actor) return null;
+        if (!actor.FightsPlayer && !actor.WarnsPlayer && world.ActorRelation(actor.Who, self) != 1) return null;
+        var health = world.Health(actor.Who); var most = Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        string? numbers = null;
+        if (world.Perks.Has(FalloutPerkPoint.SeesHealth, self, null, actor.Who))
+        {
+            var defense = world.Defense(actor.Who, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals!);
+            numbers = $"{MathF.Ceiling(health.Current):0}/{most:0}" + (defense.Threshold > 0 ? $"  DT {defense.Threshold:0}" : "");
+        }
+        return new(world.ActorDisplayName(actor.Who), Math.Clamp(health.Current / most, 0, 1), numbers);
+    }
+}

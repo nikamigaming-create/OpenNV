@@ -43,6 +43,7 @@ public sealed partial class FlightAudit : Node
                     else if (parts[0] == "touch") answer = _game.TouchNearest();
                     else if (parts[0] == "hello") answer = _game.Hello();
                     else if (parts[0] == "aim") answer = parts.Length > 1 ? _game.AimAt(int.Parse(parts[1])) : _game.AimState;
+                    else if (parts[0] == "radio") answer = _game.Tune(parts.Length > 1 ? parts[1] : null);
                     else if (parts[0] == "room") answer = _game.Room();
                     else if (parts[0] == "talk") answer = _game.Talk;
                     else if (parts[0] == "choose") for (var tries = 0; tries < 40 && (answer = _game.Pick(parts[1])) == "hurried"; tries++) await Frames(30);
@@ -77,6 +78,27 @@ public sealed partial class FlightAudit : Node
                     GD.Print($"OPENNV_FLIGHT_VISIT {all[index].Name} {all[index].Marker} {arrived} seconds={(Time.GetTicksMsec() - from) / 1000f:f1} people={met.Count(row => row.Person)} creatures={met.Count(row => !row.Person)}");
                 }
                 GD.Print($"OPENNV_FLIGHT_{(failed == 0 ? "PASS" : "FAULTS")} everywhere places={done} failed={failed}"); GetTree().Quit(); return;
+            }
+            if (OS.GetEnvironment("OPENNV_ROOMS").Split('/') is { Length: >= 2 } part)
+            {
+                // Every room behind a door, one after another; a third part names the only ones wanted.
+                int mine = int.Parse(part[0], CultureInfo.InvariantCulture), of = int.Parse(part[1], CultureInfo.InvariantCulture), failed = 0, done = 0;
+                _game.Say("player.removescriptpackage"); _game.Say("enableplayercontrols"); var rooms = _game.Rooms(); GD.Print($"OPENNV_FLIGHT_ROOMS {rooms.Length}"); if (part.Length > 2) rooms = [.. rooms.Where(row => part[2].Split(',').Any(name => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))];
+                for (var index = mine; index < rooms.Length; index += of)
+                {
+                    var (name, cell, arrival) = rooms[index]; var from = Time.GetTicksMsec(); string stands; GD.Print($"OPENNV_ROOM_BEGIN {name} {cell}"); double loaded = 0;
+                    try
+                    {
+                        await Until(() => _game.FlightReady, 60, "The player is not free"); _game.Enter(cell, arrival); await Frames(4);
+                        await Until(() => !_game.Travelling, 120, "The room did not open"); loaded = (Time.GetTicksMsec() - from) / 1000d;
+                        for (var since = Time.GetTicksMsec(); Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
+                        for (var since = Time.GetTicksMsec(); (stands = _game.Entered(cell, arrival)).Contains("no ground") && Time.GetTicksMsec() - since < 5000;) { Answer(); await Frames(1); }
+                    }
+                    catch (Exception error) when (error is TimeoutException or InvalidOperationException) { stands = "FAILED " + error.Message; }
+                    var met = _game.SeenPeople(); done++; if (stands != "ok") failed++; await Shot(plan[0], name);
+                    GD.Print($"OPENNV_ROOM_VISIT {name} {cell} {stands} loaded={loaded:f1}s people={met.Count(row => row.Person)} creatures={met.Count(row => !row.Person)} memory={GC.GetTotalMemory(false) >> 20} {_game.Tune(null)}");
+                }
+                GD.Print($"OPENNV_FLIGHT_{(failed == 0 ? "PASS" : "FAULTS")} rooms={done} failed={failed}"); GetTree().Quit(); return;
             }
             if (int.TryParse(OS.GetEnvironment("OPENNV_ROAD"), out var journeys))
             {

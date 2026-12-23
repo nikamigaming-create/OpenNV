@@ -22,17 +22,17 @@ internal static class FalloutFurnitureSource
         var data = furniture.ReadSubrecords().Single(field => field.Signature == "MNAM").Data;
         if (data.Length != 4) throw new InvalidDataException("Furniture marker flags have an invalid extent.");
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.Span);
-        var kind = flags & 0xc0000000u;
-        if (kind is not (0x40000000u or 0x80000000u))
-            throw new NotSupportedException("Furniture has an ambiguous sitting/sleeping procedure declaration.");
+        // A bed says so. A chair may say so too, and work benches, counters and
+        // places to lean say neither: whoever uses them does so as on a chair.
+        var sleeping = (flags & 0x80000000u) != 0;
         var tables = nif.Blocks.Where(block => block.TypeName == "BSFurnitureMarker")
             .Select(block => (FalloutNifFurnitureMarker)nif.ReadObject(block.Index)).ToArray();
-        if (tables.Length != 1) throw new NotSupportedException("Furniture marker table is absent or ambiguous.");
+        if (tables.Length == 0) return []; // nothing to sit on
+        if (tables.Length != 1) throw new NotSupportedException("Furniture marker table is ambiguous.");
         // MNAM permits positions; only the model defines physical candidates.
         // Unused permission bits neither create markers nor index past the NIF.
         var enabled = Enumerable.Range(0, Math.Min(30, tables[0].Positions.Length))
             .Where(index => (flags & (1u << index)) != 0).ToArray();
-        if (enabled.Length == 0) throw new InvalidDataException("Furniture has no enabled source seats.");
         return enabled.Select(Seat).ToArray();
 
         FalloutFurnitureSeat Seat(int selected)
@@ -42,11 +42,14 @@ internal static class FalloutFurnitureSource
                 throw new NotSupportedException("Furniture marker references require distinct entry/exit ownership.");
             var prefix = $"fFurnitureMarker{marker.PositionReference1:00}";
             return new(furniture.FormKey, selected, marker.PositionReference1, marker,
-                [Setting("DeltaX"), Setting("DeltaY"), Setting("DeltaZ")], Setting("HeadingDelta"), kind == 0x80000000u);
+                [Setting("DeltaX"), Setting("DeltaY"), Setting("DeltaZ")], Setting("HeadingDelta"), sleeping);
 
             float Setting(string suffix)
             {
-                var record = FalloutDialogueTopic.Find(stack, "GMST", prefix + suffix);
+                // What the files do not set stands at nothing.
+                var name = prefix + suffix;
+                var record = stack.EffectiveRecords("GMST").FirstOrDefault(value => value.ReadSubrecords().Any(field => field.Signature == "EDID" && FalloutDialogueTopic.Text(field.Data.Span).Equals(name, StringComparison.OrdinalIgnoreCase)));
+                if (record is null) return 0;
                 var payload = record.ReadSubrecords().Single(field => field.Signature == "DATA").Data;
                 if (payload.Length != 4) throw new InvalidDataException("Furniture placement GMST has an invalid extent.");
                 var value = BinaryPrimitives.ReadSingleLittleEndian(payload.Span);

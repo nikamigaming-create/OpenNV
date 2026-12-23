@@ -6,6 +6,7 @@ internal sealed record FalloutDiscoveryHudDeclaration(string PrefixSetting, stri
 
 internal static partial class FalloutExecutableStringTable
 {
+    internal static readonly FalloutDiscoveryHudDeclaration OrdinaryDiscovery = new("sDiscoveredText", "UIPopUpQuestNew", 7, 6, 2, 0, 0, 0, 0, 400, 255, 0);
     internal static FalloutDiscoveryHudDeclaration ReadDiscoveryHudDeclaration(string path)
     {
         var (code, image) = Load(path);

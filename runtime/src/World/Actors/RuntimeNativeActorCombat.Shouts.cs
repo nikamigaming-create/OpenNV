@@ -9,7 +9,8 @@ internal sealed partial class RuntimeNativeActorCombat
 {
     private static readonly RandomNumberGenerator Moods = new();
     private FalloutFormKey? _foeBefore;
-    private bool _warnedBefore, _useless;
+    private bool _warnedBefore, _useless, _fledBefore;
+    private readonly HashSet<FalloutFormKey> _mourned = [];
     private float _healthBefore = 1;
     private double _nextCry, _nextHello = Moods.RandfRange(0, 4), _nextChatter = Moods.RandfRange(5, 60), _nextLook;
 
@@ -57,16 +58,23 @@ internal sealed partial class RuntimeNativeActorCombat
             if (warned) { if (!Cry("GuardTrespass", _state.AggroWarning!.Target, 2)) Cry("NormalToAlert", _state.AggroWarning!.Target, 2); }
             else if (foe is null) Cry("AlertToNormal", null, 1);
         }
+        var flees = foe is not null && _state.Engagement?.Action == "flee";
+        if (flees != _fledBefore) { _fledBefore = flees; if (flees && Cry("Flee", foe, 3)) return; }
         if (foe is { } enemy)
         {
             if ((_nextCry -= delta) > 0) return;
-            _nextCry = Between("fCombatDialogueAttack"); Cry("Attack", enemy, 1); return;
+            _nextCry = Between("fCombatDialogueAttack"); Cry(flees ? "Flee" : "Attack", enemy, 1); return;
         }
+        if (warned && (_nextCry -= delta) <= 0) { _nextCry = Between("fCombatDialogueAttack"); Cry("AlertIdle", _state.AggroWarning!.Target, 1); }
         if (warned || (_nextLook -= delta) > 0) return;
         _nextLook = .4; _nextHello -= .4; _nextChatter -= .4;
         var away = player.GlobalPosition - _actor.GlobalPosition; var near = away.Length();
         if (near > 20 || player.ModalInput || _world.GetSleeping(_state.Reference) != 0) return;
         var ahead = -_actor.GlobalBasis.Z;
+        // A body lying in sight is remarked on once by whoever comes across it.
+        var body = CombatActors.FirstOrDefault(other => other != this && other.Dead && !_mourned.Contains(other._state.Reference) &&
+            other._actor.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition) < 64 && ahead.Dot(other._actor.GlobalPosition - _actor.GlobalPosition) > 0);
+        if (body is not null && _mourned.Add(body._state.Reference) && Cry("Corpse", body._state.Reference, 1)) return;
         if (_nextHello <= 0 && near <= Math.Max(1.5f, _records.NumericSettings.Float("fAIMinGreetingDistance") * _skeleton.UnitsToMetres) && ahead.Dot(away) > 0)
         {
             // Whoever has greeted the player does not do it again for as long as the game says; whoever has nothing to say is asked again soon.

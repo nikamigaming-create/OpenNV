@@ -72,9 +72,19 @@ internal sealed partial class RuntimeNativeCreature
                 }
             }
             var directory = appearance.SkeletonPath[..appearance.SkeletonPath.LastIndexOf('/')];
-            var idle = FalloutCreatureAppearanceResolver.SelectIdle(appearance,
-                new[] { directory + "/mtidle.kf", directory + "/locomotion/mtidle.kf" }
-                    .Where(path => content.TryResolve(path, null, out _)));
+            var ordinary = new[] { directory + "/mtidle.kf", directory + "/locomotion/mtidle.kf" };
+            var known = ordinary.Where(path => content.TryResolve(path, null, out _) || appearance.AnimationFiles.Contains(path, StringComparer.OrdinalIgnoreCase)).ToArray();
+            string idle;
+            if (known.Length != 0) idle = FalloutCreatureAppearanceResolver.SelectIdle(appearance, known);
+            else if (appearance.AnimationFiles.Append(directory + "/idle.kf").FirstOrDefault(path => content.TryResolve(path, null, out _)) is { } other) idle = other;
+            else
+            {
+                // Nothing moves it at all: it holds the shape it was made in.
+                if (!content.TryRead(appearance.SkeletonPath, null, out var still, out _)) throw new FileNotFoundException(appearance.SkeletonPath);
+                return new(appearance, skeleton, models, appearance.SkeletonPath, still, skeleton,
+                    new FalloutNifControllerSequence(skeleton.Blocks[0], "Idle", [], 1, -1, 0, 1, 0, 1, -1, "", -1, null),
+                    new HashSet<string>(StringComparer.Ordinal), unitsToMetres, preparedPartitions);
+            }
             token.ThrowIfCancellationRequested();
             if (!content.TryRead(idle, null, out var bytes, out _)) throw new FileNotFoundException(idle);
             var animation = FalloutNifFile.Read(bytes);

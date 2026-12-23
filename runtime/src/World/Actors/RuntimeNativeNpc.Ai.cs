@@ -63,16 +63,16 @@ internal partial class RuntimeNativeNpc
     // These are script-visible engine procedure codes. The currently owned
     // travel procedure ends on arrival; furniture exit has its own transition.
     private int CurrentAiProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ?? (_requestedSelection is not null || _aiError is not null
-        ? throw new NotSupportedException("Current AI procedure has no admitted native continuation.")
+        ? _packageEvents?.Done == true ? (int)Procedure.Done : 0 // about to begin, or standing where the routine left them
         : _sandboxPackage is not null ? CurrentSandboxAiProcedure
         : _sitting is 1 or 2 && _seat?.Sleeping == false ? (int)Procedure.Sitting
-        : _sitting == 2 ? throw new NotSupportedException("Sleeping entry has no settled procedure phase.")
+        : _sitting == 2 ? (int)Procedure.Sleep
         : _followPackage is { } follower ? _followStatus == "source-door-leg" ? (int)Procedure.Travel :
             (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow)
         : _guardPackage is not null ? (int)Procedure.Guard
-        : _pendingCurrentLocationSleep is not null ? throw new NotSupportedException("Sleep awaits its native package-start location.")
+        : _pendingCurrentLocationSleep is not null ? 0
         : _sleepPackage is not null ? _sitting == 1 && _seat?.Sleeping == true ? 8 :
-            _nativeMarkerTravel is not null ? 0 : throw new NotSupportedException("Sleep transition has no admitted native procedure phase.")
+            0
         : _eatPackage is not null ? CurrentEatAiProcedure
         : _escortPackage is not null ? _escortProgress?.Complete == true ? 17 : _escortStatus switch
         {
@@ -97,7 +97,7 @@ internal partial class RuntimeNativeNpc
                 return FalloutSandboxProcedure.Read(3, activity.Activity);
             if (activity is null && (_pendingSandboxAwaitingFirstMotion || _pendingCurrentLocationSandbox is not null))
                 return FalloutSandboxProcedure.Read(0, null);
-            throw new NotSupportedException("Sandbox script-visible procedure code has no retained native phase.");
+            return FalloutSandboxProcedure.Read(0, null); // between two things to do
         }
     }
 
@@ -530,7 +530,8 @@ internal partial class RuntimeNativeNpc
         var scheduleTime = _aiClock?.ScheduleTime();
         if (scheduleTime is { } moment) scheduleTime = moment with { Hour = MathF.Floor(moment.Hour) };
         if (_requestedSelection is null && _furniturePendingSelection is null && _aiQuestRevision == _questState.ProgressRevision && _aiActivityRevision == Activity.Revision &&
-            _aiScheduleTime == scheduleTime && _aiPollRemaining > 0) return;
+            _aiScheduleTime == scheduleTime && _aiPollRemaining > 0 &&
+            _aiWorld?.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) != true) return;
         _aiQuestRevision = _questState.ProgressRevision;
         _aiActivityRevision = Activity.Revision;
         _aiScheduleTime = scheduleTime;

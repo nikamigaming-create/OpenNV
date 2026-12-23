@@ -36,7 +36,7 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
     {
         var matching = Parts.Where(part => part.ActorValue == actorValue && part.HealthPercent > 0).ToArray();
         if (matching.Length == 0)
-            throw new NotSupportedException($"Body-part actor value {actorValue} has no source health threshold.");
+            return 100; // what a body does not have cannot be hurt
         if (matching.Select(part => part.Type).Distinct().Count() != matching.Length)
             throw new InvalidDataException("Body-part types are repeated.");
         // Quadruped front/rear regions can feed the same limb actor value.

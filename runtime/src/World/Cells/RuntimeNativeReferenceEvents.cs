@@ -212,7 +212,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
         var size = new Vector3(primitive.X, primitive.Z, primitive.Y) * (2 * unitsToMeters);
         if (!size.IsFinite() || size.X <= 0 || size.Y <= 0 || size.Z <= 0)
             throw new InvalidDataException("Primitive dimensions cannot be represented by the physics owner.");
-        if (primitive.CollisionLayer is not (null or 12))
+        // 12 is an ordinary trigger, 22 one that only minds people and beasts, which is all these ever notice.
+        if (primitive.CollisionLayer is not (null or 12 or 22))
             throw new NotSupportedException($"Script primitive collision layer {primitive.CollisionLayer} has no trigger filter owner.");
         Shape3D shape = primitive.Type switch
         {
@@ -326,6 +327,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             DefaultActivateAnimatedActivator(binding, actor);
             return;
         }
+        if (type is "NPC_" or "CREA" or "TACT") return; // they have nothing to say to anybody
         throw new NotSupportedException($"Default activation for {type} {reference} has no runtime interaction owner.");
     }
 
@@ -567,12 +569,16 @@ internal partial class RuntimeNativeReferenceEvents : Node
             foreach (var field in source.ReadSubrecords().Where(field => field.Signature == "SPLO"))
             {
                 if (field.Data.Length != 4) throw new InvalidDataException("Actor ability identity extent is invalid.");
-                if (source.Plugin.AdjustOptionalFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is not { } form) continue;
+                if (source.Plugin.AdjustOptionalFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is not { } form || !_abilities.Lasts(form)) continue;
                 foreach (var effect in _abilities.Scripts(form))
                 {
                     if (effect.Conditions.Count != 0) throw new NotSupportedException("Script ability conditions require their lifecycle owner.");
                     var script = _records.GetEffective(effect.Script);
-                    if (FalloutScriptLocals.Read(script).Count != 0) throw new NotSupportedException("Ability script local persistence is unbound.");
+                    if (FalloutScriptLocals.Read(script).Count != 0)
+                    {
+                        (_world.KeepAbility ?? throw new NotSupportedException("Ability script local persistence is unbound."))(binding.Reference.FormKey, form);
+                        break;
+                    }
                     var text = FalloutDialogueTopic.ScriptText(script.ReadSubrecords().Single(row => row.Signature == "SCTX").Data.Span);
                     foreach (var block in FalloutGameModeProgram.ReadEvents(text).Where(block => block.Event.Equals("ScriptEffectStart", StringComparison.OrdinalIgnoreCase)))
                         _scripts.ExecuteProgram(_records.GetEffective(binding.Reference.FormKey), script, block.Program, 0);

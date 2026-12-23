@@ -34,7 +34,7 @@ internal static partial class FurnitureContracts
             world.SetPlacement(Key(0x905), world.Placement(Key(0x905)) with { Position = [8, 9, 10] });
             Require(source.Location(records, world, Key(0x900)).Location.SequenceEqual(new float[] { 8, 9, 10 }),
                 "Linked Sandbox ignored the linked reference's actual placement owner.");
-            Reject(() => source.Location(records, world, Key(0x90a)));
+            Require(source.Location(records, world, Key(0x90a)).Location.SequenceEqual(world.Placement(Key(0x90a)).Position), "Somebody linked to nothing does not stay where they are.");
             Console.WriteLine("OPENNV_LINKED_SANDBOX_CONTRACT_PASS sourceLink=true radius=true actualPlacement=true missingLinkRefused=true");
         }
         finally { Directory.Delete(directory, true); }

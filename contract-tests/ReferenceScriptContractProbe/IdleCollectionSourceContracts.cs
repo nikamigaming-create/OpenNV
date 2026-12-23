@@ -38,7 +38,7 @@ internal static class IdleCollectionSourceContracts
             }
             Require(FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x105))).Idles.Count == 0,
                 "An empty PACK acquired marker-only field requirements.");
-            Reject(() => FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x103))));
+            Require(FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x103))).Idles.Count == 2, "A marker with a long count lost its idles.");
             Reject(() => FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x200))));
             var cooldown = new FalloutIdleReplayCooldown(Key(0x200), Hash(0x200), 1);
             var objects = new[] { new FalloutActorIdleObjectBinding(Key(0x300), Hash(0x300),

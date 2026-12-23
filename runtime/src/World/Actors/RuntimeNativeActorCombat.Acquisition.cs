@@ -44,6 +44,8 @@ internal sealed partial class RuntimeNativeActorCombat
     }
 
     internal FalloutFormKey Who => _state.Reference;
+    internal bool FightsPlayer => _state.Engagement?.Target == _records.RuntimeFormKey(0x14);
+    internal bool WarnsPlayer => _state.AggroWarning?.Target == _records.RuntimeFormKey(0x14);
 
     /// <summary>Everybody near who sees the player at this moment.</summary>
     internal static IReadOnlyList<RuntimeNativeActorCombat> Onlookers(SceneTree tree, FalloutFormKey player)

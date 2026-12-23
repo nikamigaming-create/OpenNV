@@ -79,7 +79,7 @@ internal partial class RuntimeNativeNpc
             if (FollowPortal.Advance(targetCell, source.Running, false, delta))
             { _followStatus = "source-door-leg"; return; }
             var target = NativeActorFollowTarget.Node(records, world, Combat, source.Target, ResolvePackageTarget);
-            var plan = target is null ? NativeActorFollowTarget.RetainedPlan(world, source, Skeleton.UnitsToMetres) :
+            var plan = target is null ? NativeActorFollowTarget.RetainedPlan(world, source, this, Skeleton.UnitsToMetres) :
                 NativeActorFollowTarget.Plan(source, GlobalPosition, target, Skeleton.UnitsToMetres);
             if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
             if (plan is not { } movement) { RefuseFollowWait("waiting-for-leader-destination"); return; }

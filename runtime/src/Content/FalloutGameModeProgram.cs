@@ -97,7 +97,7 @@ internal sealed class FalloutScriptExecutionBudget(int maximum = 100_000)
 // Unsupported expressions/commands stop the caller and retain its executed prefix.
 internal sealed partial class FalloutGameModeProgram
 {
-    internal const int ParserVersion = 11;
+    internal const int ParserVersion = 12;
     private readonly IReadOnlyList<string[]> _lines;
     private readonly IReadOnlyList<string>[] _expressionTokens;
     private readonly IReadOnlySet<int> _baselineEndIf;
@@ -160,7 +160,7 @@ internal sealed partial class FalloutGameModeProgram
     internal static IReadOnlyList<FalloutScriptEventProgram> ReadEvents(string source) => ReadEventsCore(source, legacyElseIfGuard: false);
 
     private static IReadOnlyList<FalloutScriptEventProgram> ReadEventsCore(string source, bool legacyElseIfGuard,
-        bool legacyBaselineEndIfGuard = false)
+        bool legacyBaselineEndIfGuard = false, bool legacyBranchGuard = false)
     {
         var events = new List<FalloutScriptEventProgram>();
         List<string[]>? lines = null;
@@ -219,10 +219,19 @@ internal sealed partial class FalloutGameModeProgram
                     (!nesting.TryPop(out var parent) || parent.Kind != (command == "endif" ? "if" : "while")))
                     throw new InvalidDataException("Unmatched script branch or loop end.");
             }
-            if (command is "else" or "elseif")
+            if (command is "else" or "elseif" && nesting.Count == 0 && !legacyBranchGuard)
             {
-                if (!nesting.TryPop(out var parent) || parent.Kind != "if" || parent.Else && (command == "else" || legacyElseIfGuard))
+                // Shipped scripts close a choice one line early and go on with
+                // it. Nothing is chosen at that depth, so the rest stands alone.
+                tokens = command == "elseif" ? ["if", .. tokens[1..]] : ["if", "1"];
+                nesting.Push(("if", command == "else"));
+            }
+            else if (command is "else" or "elseif")
+            {
+                if (!nesting.TryPop(out var parent) || parent.Kind != "if" || parent.Else && (legacyElseIfGuard || legacyBranchGuard && command == "else"))
                     throw new InvalidDataException("Unmatched or repeated script branch.");
+                // A choice with several Elses: the first one has it, and nothing ever reaches the others.
+                if (parent.Else && command == "else") tokens = ["elseif", "0"];
                 // Else keeps its original line tokens for source identity,
                 // but its trailing text has no condition semantics.
                 nesting.Push(("if", parent.Else || command == "else"));
@@ -548,9 +557,9 @@ internal sealed partial class FalloutGameModeProgram
     // migration, and current-version saves must contain every admitted owner.
     internal static bool WasRejectedByParser(string source, int version)
     {
-        if (version < 11)
+        if (version < 12)
         {
-            try { _ = ReadEventsCore(source, legacyElseIfGuard: version < 10, legacyBaselineEndIfGuard: true); }
+            try { _ = ReadEventsCore(source, legacyElseIfGuard: version < 10, legacyBaselineEndIfGuard: version < 11, legacyBranchGuard: true); }
             catch (InvalidDataException)
             {
                 // Only a prior structural rejection of source valid today can

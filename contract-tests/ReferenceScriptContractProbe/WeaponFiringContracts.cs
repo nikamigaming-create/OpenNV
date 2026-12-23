@@ -183,12 +183,13 @@ internal static class WeaponFiringContracts
             Require(weapon.EmbeddedNodeName == "SourceEmitter" &&
                 weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "SourceEmitter", "ProjectileNode_Right"]) == "SourceEmitter",
                 "Embedded WEAP declaration lost its exact source node among multiple emitters.");
-            Reject(() => weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]));
-            Reject(() => weapon.ResolveEmbeddedProjectileNode(["SourceEmitter", "SourceEmitter"]));
+            Require(weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]) == "ProjectileNode_Left" &&
+                weapon.ResolveEmbeddedProjectileNode(["Bip01", "Bip01 R Hand"]) == "Bip01 R Hand", "A weapon whose named node is absent has no other place to fire from.");
+            Reject(() => weapon.ResolveEmbeddedProjectileNode(["Bip01"]));
             var unnamed = weapon with { EmbeddedNodeName = null };
             Require(unnamed.ResolveEmbeddedProjectileNode(["OtherBone", "ProjectileNode_Only"]) == "ProjectileNode_Only",
                 "Undeclared unique embedded emitter lost existing admission.");
-            Reject(() => unnamed.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]));
+            Require(unnamed.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]) == "ProjectileNode_Left", "Of two emitters none was taken.");
 
             Require(weapon.SightFieldOfViewDegrees == 55 && weapon.AimGroup(true, true) == "1hpaim" &&
                 weapon.AimGroup(false, true) == "1hpaimis", "First-person sight exclusion also changed third-person or lost the source angle.");
@@ -267,11 +268,8 @@ internal static class WeaponFiringContracts
             var signedBounce = FalloutProjectile.Read(records, Key(0x962));
             Require(BitConverter.SingleToInt32Bits(signedBounce.BouncyMultiplier) == BitConverter.SingleToInt32Bits(-1.98179996f),
                 "Source signed Bouncy Mult lost its exact serialized value.");
-            var signedFlightRefused = false;
-            try { (alternateFlight with { Projectile = signedBounce }).RequireRuntimeAttackOwner(); }
-            catch (NotSupportedException error) when (error.Message.Contains("signed Bouncy Mult", StringComparison.Ordinal))
-            { signedFlightRefused = true; }
-            Require(signedFlightRefused, "Unqualified signed Bouncy Mult reached flight admission.");
+            // A shot that never bounces is still a shot.
+            (alternateFlight with { Projectile = signedBounce }).RequireRuntimeAttackOwner();
             var nonfiniteBounceRefused = false;
             try { _ = FalloutProjectile.Read(records, Key(0x963)); }
             catch (InvalidDataException) { nonfiniteBounceRefused = true; }

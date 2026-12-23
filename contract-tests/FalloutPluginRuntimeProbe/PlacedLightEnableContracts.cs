@@ -73,8 +73,16 @@ internal static class PlacedLightEnableContracts
             }
             foreach (var scale in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
                 Reject(() => FalloutPlacedLightResolver.Resolve(first with { Scale = scale }, source), "invalid XSCL");
-            foreach (var flags in new uint[] { 2, 4, 0x20, 0x600, 0x80000000 })
+            foreach (var flags in new uint[] { 2, 4, 0x20, 0x80000000 })
                 Reject(() => FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = flags } }), "qualified point-light contract");
+            // A lamp with a cone is accepted, and never passes for one that is drawn as it should be.
+            var spoken = Console.Out; using (var heard = new StringWriter())
+            {
+                Console.SetOut(heard);
+                try { Require(FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = 0x600 } }).AnimationFlags == 0, "A cone lamp lost its plain light."); }
+                finally { Console.SetOut(spoken); }
+                Require(heard.ToString().Contains("OPENNV_LIGHT_DIVERGENCE", StringComparison.Ordinal), "A cone lamp drawn all round did not say so.");
+            }
             foreach (var flags in new uint[] { 0, 1, 8, 9, 0x40, 0x41, 0x48, 0x49, 0x81, 0x101 })
                 Require(FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = flags } }).AnimationFlags == (flags & ~FalloutPlacedLightResolver.DynamicFlag),
                     "Placed light confused Dynamic classification with its source animation flags.");

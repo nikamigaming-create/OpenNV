@@ -15,7 +15,7 @@ internal sealed partial class FalloutReferenceWorld
         0 => form ?? throw new InvalidDataException("Package location names no reference."),
         1 => CellStand(form ?? throw new InvalidDataException("Package location names no CELL.")),
         4 => NearestOf(actor, form ?? throw new InvalidDataException("Package location names no object.")),
-        6 => GetLinkedRef(actor) ?? throw new NotSupportedException("Package location needs a linked reference its actor does not have."),
+        6 => GetLinkedRef(actor) ?? actor, // linked to nothing: where they are
         null or 2 or 3 => null,
         _ => throw new NotSupportedException($"Package location kind {type} has no owner.")
     };

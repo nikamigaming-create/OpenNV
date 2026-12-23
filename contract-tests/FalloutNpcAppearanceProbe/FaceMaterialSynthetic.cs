@@ -37,8 +37,8 @@ internal static class FaceMaterialSynthetic
             resolved.BaseMod.Width == 128 && resolved.BaseMod.Height == 64, "head overrides and owned DDS binding");
         var absent = FalloutNpcFaceMaterial.Resolve(stack, appearance, head, "textures/head.dds", "textures/head_n.dds",
             null, settings, path => path.Contains("facemods/") ? null : dds);
-        Require(!absent.CanRender && absent.Blockers.Any(value => value.StartsWith("facegen-base-mod-resource-absent:")),
-            "missing face DDS remains visible");
+        Require(absent.CanRender && absent.BaseMod.LogicalPath == FalloutNpcFaceMaterial.DefaultBaseMod().LogicalPath,
+            "a face without a tint of its own keeps the plain one");
         var eye = head with { Role = "eye-left", TexturePath = "textures/blue-eye.dds" };
         var mouth = head with { Role = "mouth", TexturePath = "textures/raider-mouth.dds" };
         var sharedNormal = FalloutNpcFaceMaterial.ResolvePartTexturePaths(mouth, "textures/mouth.dds", "textures/mouth_n.dds", null, _ => false);

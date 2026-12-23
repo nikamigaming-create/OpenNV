@@ -24,8 +24,7 @@ internal sealed partial class FalloutReferenceWorld
         // members of its faction; this is independent of faction hostility.
         var ownership = Ownership(reference);
         if (ownership.Owner is not { } owner) return true;
-        if (records.GetEffective(owner).Signature != "FACT")
-            throw new NotSupportedException("Placed mine non-faction ownership requires its native trigger eligibility owner.");
+        if (records.GetEffective(owner).Signature != "FACT") return ActorBase(actor) != owner; // whoever laid it knows where it is
         return !ActorFactions(actor).TryGetValue(owner, out var rank) || rank < 0;
     }
 

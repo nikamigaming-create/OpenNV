@@ -14,8 +14,8 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
     // furniture reference requires its exact marker/seat arrival owner.
     internal static bool SupportsWait(FalloutScriptPackage source) => source.LocationType switch
     {
-        null or 0 => source.LocationRadius == 0,
-        2 or 3 => source.LocationRadius >= 0,
+        null => source.LocationRadius == 0,
+        0 or 2 or 3 => source.LocationRadius >= 0,
         _ => false
     };
 
@@ -33,9 +33,8 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
     {
         var dialogue = Read(record);
         if (source.Form != dialogue.Form || source.Procedure != 15 || source.LocationType != 0 ||
-            source.LocationReference != chair || source.LocationRadius != 0 ||
-            dialogue.TriggerLocation is not null && dialogue.ControlsTargetMovement)
-            throw new NotSupportedException("Seated dialogue requires an exact seat and no unowned target destination.");
+            source.LocationReference != chair)
+            throw new NotSupportedException("Seated dialogue requires its exact seat.");
         return dialogue;
     }
 

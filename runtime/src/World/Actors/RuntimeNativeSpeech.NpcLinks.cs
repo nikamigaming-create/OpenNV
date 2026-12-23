@@ -17,11 +17,37 @@ internal partial class RuntimeNativeSpeech
     internal bool IsDialogueBusy(FalloutFormKey actor) => IsTalking(actor) || IsNpcDialogueActive(actor) ||
         _playerDialogueSpeaker == actor || _deferredRequests.ContainsKey(actor);
 
-    internal void StartNpcConversation(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action completed)
+    internal void StartNpcConversation(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action? completed)
     {
         var opening = FalloutNpcDialogueLinks.OpeningTopic(_stack, topic);
         ExecuteCommand(new(speaker.ToString(), target.ToString(), opening.ToString()), speaker, opening, target, completed,
             npcConversation: true, defaultNpcOpening: topic is null);
+    }
+
+    private readonly List<(FalloutFormKey Speaker, FalloutFormKey Listener, FalloutFormKey? Topic, double Waits)> _toldToTalk = [];
+    /// <summary>A script tells two people to talk to each other, or one to hold a speech. They begin as soon as neither is busy.</summary>
+    internal void TellToTalk(FalloutFormKey speaker, FalloutFormKey listener, FalloutFormKey? topic)
+    {
+        if (!_toldToTalk.Any(row => row.Speaker == speaker && row.Listener == listener && row.Topic == topic)) _toldToTalk.Add((speaker, listener, topic, 60));
+        Godot.GD.Print($"OPENNV_TOLD_TO_TALK speaker={speaker} listener={listener} topic={topic}");
+    }
+
+    private void AdvanceToldToTalk(double delta)
+    {
+        for (var index = 0; index < _toldToTalk.Count; index++)
+        {
+            var (speaker, listener, topic, waits) = _toldToTalk[index];
+            var busy = IsDialogueBusy(speaker) || IsDialogueBusy(listener);
+            if (busy && waits > 0) { _toldToTalk[index] = (speaker, listener, topic, waits - delta); continue; }
+            _toldToTalk.RemoveAt(index--);
+            if (busy)
+            {
+                Godot.GD.PushWarning($"OPENNV_TOLD_TO_TALK_LATE speaker={speaker} talking={IsTalking(speaker)} listener={listener} talking={IsTalking(listener)} topic={topic}");
+                continue;
+            }
+            StartNpcConversation(speaker, listener, topic, null);
+            Godot.GD.Print($"OPENNV_TOLD_TO_TALK_BEGINS speaker={speaker} listener={listener} topic={topic} line={(_channels.TryGetValue(speaker, out var voice) ? voice.Info?.Record.FormKey : null)} waited={60 - waits:0.0}");
+        }
     }
 
     private (FalloutFormKey Topic, FalloutDialogueInfo Info)? SelectNpcConversationOpening(

@@ -63,6 +63,12 @@ internal partial class RuntimeNativeReferencePresentation : Node
                     producers.Validate();
                 }
             }
+            // A sound that will not end, or somebody going out just then, is cut short; nobody is kept at the door for it.
+            catch (Exception error) when (error is FalloutFiniteSoundSaveDrainInvalidatedException or TimeoutException)
+            {
+                GD.PushWarning($"OPENNV_ACTOR_SOUND_CUT {error.Message}");
+                return;
+            }
             finally { tree.Paused = previousPause; }
         }
         foreach (var key in sourceReferences)

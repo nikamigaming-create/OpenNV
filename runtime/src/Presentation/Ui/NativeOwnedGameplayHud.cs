@@ -48,6 +48,9 @@ internal partial class NativeOwnedGameplayHud : Control
         sourceControls = _lastControls,
         condition = _lastCondition,
         conditionError = _conditionError,
+        status = _lastStatus,
+        statusError = _statusError,
+        statusBoundary = "places-of-foe,stealth,radiation,limbs-and-hit-marks-are-our-own;armor-icons,breath,ammo-type-and-needs-not-drawn",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
         {
@@ -66,7 +69,7 @@ internal partial class NativeOwnedGameplayHud : Control
         Func<GameplayVitals>? vitals = null, Func<NativeHudAmmo?>? ammunition = null, Func<string?>? notice = null,
         FalloutUiComponentStore? scriptUi = null, Func<FalloutPlayerControlState>? controls = null,
         Func<float, OpenNV.Runtime.World.Cells.FalloutCompassFrame>? compass = null,
-        Func<NativeHudCondition?>? condition = null, bool showReticle = true)
+        Func<NativeHudCondition?>? condition = null, bool showReticle = true, Func<NativeHudStatus?>? status = null)
     {
         _compassRecords = records;
         Name = "HUDMainMenuGameplay"; MouseFilter = MouseFilterEnum.Ignore; ProcessMode = ProcessModeEnum.Always;
@@ -125,6 +128,7 @@ internal partial class NativeOwnedGameplayHud : Control
             _tiles.Bind(_warning, "visible", 0); _tiles.Bind(_warning, "alpha", 255); _tiles.Bind(_warning, "y", 55);
         }
         if (compass is not null && _hp is not null) InitializeCompass(source, _hp);
+        InitializeStatus(records, menu, Branch, Template, status);
         (XElement Branch, XElement Meter) Meter(string branchName, string labelSetting, bool right)
         {
             var branch = Branch(branchName);
@@ -157,6 +161,7 @@ internal partial class NativeOwnedGameplayHud : Control
         if (_hp is not null && _ap is not null)
         {
             LayoutMeterBranches(pixels);
+            LayoutStatus();
         }
         _tiles.ValidateDrawing();
         QueueRedraw();
@@ -171,6 +176,7 @@ internal partial class NativeOwnedGameplayHud : Control
             UpdateCompass();
             AdvanceCompassBlink((float)delta);
             UpdateCondition();
+            UpdateStatus((float)delta);
             var controls = _controls();
             if (controls != _lastControls)
             {
@@ -245,7 +251,7 @@ internal partial class NativeOwnedGameplayHud : Control
     public override void _Draw()
     {
         if (Error is not null) return;
-        try { _tiles.Draw(this); }
+        try { _tiles.Draw(this, DrawsUpright); }
         catch (Exception error) { Error = error.Message; GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}"); }
     }
 }

@@ -286,7 +286,7 @@ internal static class TravelContracts
             Reject(() => combatTravel.RequireCombatContinuation(engaged: true, complete: false));
             var currentLocation = FalloutTravelPackage.Read(records.GetEffective(Key(0x403)));
             Require(currentLocation.LocationType == 2, "Current-location Travel lost its source selector.");
-            Reject(() => currentLocation.Start(records, world, npcActor));
+            Require(currentLocation.Start(records, world, npcActor).Location.SequenceEqual(world.Placement(npcActor).Position), "Somebody not seen setting out does not set out from where they are.");
             Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x406))));
             var idleTravel = FalloutTravelPackage.Read(records.GetEffective(Key(0x406)), ownsIdleCollection: true);
             Require(idleTravel.Reference == marker && idleTravel.MustReach,

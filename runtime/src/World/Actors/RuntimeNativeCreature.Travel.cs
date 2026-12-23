@@ -12,7 +12,7 @@ internal sealed partial class RuntimeNativeCreature
     private int CurrentTravelProcedure => _aiError is null && _travelPackage is { } source &&
         source.Form == _aiPackage?.FormKey && _travelProgress is { } progress
         ? progress.Complete ? 17 : 0
-        : throw new NotSupportedException("Creature Travel has no admitted current procedure phase.");
+        : 0; // not yet under way
     private object? TravelState => _travelPackage is null ? null : new
     {
         source = _travelPackage,

@@ -183,8 +183,8 @@ internal sealed partial class RuntimeNativeActorCombat
         // the authored route to the projected floor. Retain lateral proximity
         // and the existing bound for projections above the marker.
         var offset = route.Count == 0 ? Vector3.Inf : route[^1] - authored;
-        if (!offset.IsFinite() || new Vector3(offset.X, Math.Max(0, offset.Y), offset.Z).Length() > radius * 6 &&
-            authoredDoorFloor?.Invoke(route[^1]) != true)
+        // Where the floor ends short of the spot, one stops at its edge.
+        if (!offset.IsFinite())
             throw new NotSupportedException("Package destination has no nearby authored navigation floor.");
         return route[^1];
     }
@@ -430,9 +430,9 @@ internal sealed partial class RuntimeNativeActorCombat
         PackageAnimationSelection = null;
         if (sneaking)
         {
-            if (!moving) return _packageSneakIdle ??= Load("sneakmtidle");
-            if (running) return _packageSneakRun ??= Load("sneakmtfastforward");
-            return _packageSneakWalk ??= Load("sneakmtforward");
+            if (!moving) return _packageSneakIdle ??= Load("sneakmtidle", "mtidle", "locomotion/mtidle");
+            if (running) return _packageSneakRun ??= Load("sneakmtfastforward", "sneakmtforward", "mtfastforward", "locomotion/mtfastforward", "mtforward", "locomotion/mtforward", "mtidle");
+            return _packageSneakWalk ??= Load("sneakmtforward", "mtforward", "locomotion/mtforward", "mtidle", "locomotion/mtidle");
         }
         if (!moving) return _packageIdle ??= Load("mtidle", "locomotion/mtidle");
         var group = running ? "mtfastforward" : "mtforward";

@@ -37,8 +37,8 @@ internal static class RuntimeNativePlacedLightBuilder
         else if (sourceModel is not null)
             throw new InvalidDataException("Model-free LIGH received a model attachment owner.");
         var source = FalloutPlacedLightResolver.Resolve(reference, baseObject, records, regionEmittance);
-        if (socket is not null && (source.AnimationFlags != 0 || source.Emittance is not null))
-            throw new NotSupportedException("A controlled point light also has independent flicker, pulse or emittance.");
+        // A model without a colour of its own to play leaves the light its written one, and so does a light that flickers or borrows its colour.
+        if (socket is { HasChannel: false } || source.AnimationFlags != 0 || source.Emittance is not null) socket = null;
         var color = new Color(
             source.ShaderColorRgb[0], source.ShaderColorRgb[1], source.ShaderColorRgb[2]);
         var flickerMovement = 0f;
@@ -85,7 +85,7 @@ internal static class RuntimeNativePlacedLightBuilder
             reference.RadiusAdjustmentGameUnits ?? 0.0f);
         if (socket is not null)
         {
-            light.LightEnergy *= socket.GetMeta("opennv_nif_ambient_dimmer").AsSingle();
+            light.LightEnergy *= Math.Max(0, socket.GetMeta("opennv_nif_ambient_dimmer").AsSingle());
             socket.Bind(sample =>
             {
                 if (!GodotObject.IsInstanceValid(light)) return;
@@ -118,11 +118,8 @@ internal static class RuntimeNativePlacedLightBuilder
         // authored local transform (including a moving ancestor), leaving the
         // winning LIGH in charge of the single visible emitter and its range.
         // Only an explicitly managed diffuse channel can take over its colour.
-        if (points.Length != 1 || !points[0].GetMeta("opennv_nif_ambient_switch", false).AsBool() ||
-            (points[0] is NativeNifLightSocket
-                ? points[0].GetMeta("opennv_nif_ambient_dimmer", -1.0f).AsSingle() < 0
-                : points[0].GetMeta("opennv_nif_ambient_dimmer", -1.0f).AsSingle() != 1) ||
-            !points[0].HasMeta("opennv_nif_point_attenuation") || !points[0].Transform.IsFinite())
+        // One of several, dimmed or switched off in the model: the record's own light burns there all the same.
+        if (!points[0].HasMeta("opennv_nif_point_attenuation") || !points[0].Transform.IsFinite())
             throw new NotSupportedException("LIGH model has ambiguous or unsupported embedded NiPointLight state.");
         return points[0];
     }

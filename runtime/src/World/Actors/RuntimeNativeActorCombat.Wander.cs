@@ -155,8 +155,12 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             using var scope = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.SandboxDestination);
             var location = source.Location(_records, _world, _state.Reference);
-            if (_world.TravelRegion(location.Cell) != _world.TravelRegion(_world.Placement(_state.Reference).Cell))
-                throw new NotSupportedException("Sandbox location needs an other-region approach owner.");
+            var here = _world.Placement(_state.Reference);
+            if (_world.TravelRegion(location.Cell) != _world.TravelRegion(here.Cell))
+            {
+                FalloutPackageParts.Report(package.FormKey, "going to another region first");
+                location = location with { Cell = here.Cell, Location = here.Position };
+            }
             progress = _world.BeginPackageWander(_state.Reference,
                 new Vector3(location.Location[0], location.Location[1], location.Location[2]), source.Radius,
                 _records.NumericSettings, context.Globals, _skeleton.UnitsToMetres);

@@ -109,8 +109,18 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     /// <summary>Whether it is where it was meant to go off.</summary>
     internal Func<Vector3, bool>? Arrived { get; set; }
 
+    private static readonly StringName LiveCharges = "OpenNVLiveCharges";
+
+    /// <summary>Where everything thrown lies or flies that has yet to go off.</summary>
+    internal static IEnumerable<Vector3> AboutToExplode(SceneTree tree)
+    {
+        var nodes = tree.GetNodesInGroup(LiveCharges); using var lifetime = (Godot.Collections.Array)nodes;
+        return [.. nodes.OfType<RuntimeNativeProjectileFlight>().Where(flight => !flight.IsFinished && !flight.IsQueuedForDeletion()).Select(flight => flight.GlobalPosition)];
+    }
+
     internal void Start()
     {
+        if (Timed) AddToGroup(LiveCharges);
         if (!IsInsideTree() || _active || IsFinished) throw new InvalidOperationException("Projectile flight is not ready to start.");
         if (_source.ExplosionSource is not null && OnDetonate is null)
             throw new InvalidOperationException("Explosive projectile has no runtime detonation owner.");

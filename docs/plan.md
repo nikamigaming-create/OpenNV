@@ -166,9 +166,22 @@ add a check that fails without the fix, then update this file.
 - **Models:** missing trees and plants, ragdoll joints, unread shaders, and the
   Fallout and Fallout 2 objects that still draw as flat sprites.
 - **Voice:** owned recordings with lip sync and correct cut-off; the original
-  cast in `art/voices` for lines that shipped without a recording; continuous
-  radio.
+  cast in `art/voices` for lines that shipped without a recording. Radio
+  stations broadcast in both later games, on the Pip-Boy and from sets in the
+  room; subtitles for broadcasts are missing, and a station picked up again
+  after loading starts its round over.
+- **Rooms:** a headless tour (`tools/FlightAudit`, `OPENNV_ROOMS`) enters the
+  interiors of Fallout 3 and New Vegas and lists what fails in each. It has not
+  yet finished for every room, and it judges no picture.
+- **Routines from scripts:** a script can hand anybody a routine of its own. It
+  goes before all others until it is done, replaced or taken away. Joe Cobb in
+  Goodsprings and Lucas Simms in Megaton took theirs in a running game; the
+  other uses, about 1,100 in both games, have only been read.
 - **Interface:** Pip-Boy item actions, local map, fast travel, hotkeys, repair.
+  The display now has an enemy's health, the stealth state, radiation taken in,
+  crippled limbs, the side a blow came from and a warning of live grenades. No
+  picture of them has been checked yet, and their places are our own. Armor
+  icons, breath, ammunition kind and the hardcore needs are still missing.
 - **Mods:** unmodified plugins, then script extender behavior. JAM modules have
   no runtime support today.
 - **Speed:** 3840x2160 at a sustained 60 frames per second.

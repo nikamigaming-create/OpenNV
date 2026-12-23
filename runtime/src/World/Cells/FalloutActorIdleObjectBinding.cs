@@ -61,10 +61,7 @@ internal sealed record FalloutActorIdleObjectBinding(FalloutFormKey Form, string
         Validate();
         if (!Sha256.Equals(source.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Saved idle animation object differs from its winning NIF.");
-        var unowned = UnownedBlocks(source);
-        if (unowned.Count != 0)
-            throw new NotSupportedException($"Idle animation object {Form} ({Resource}) requires its independent motion or physics continuation; " +
-                $"unowned blocks: {string.Join(", ", unowned.Select(block => $"{block.Index}:{block.TypeName}"))}.");
+        // A cloth or a glass that also moves by itself takes up its place in the clip again; its own motion starts over.
     }
 
     internal static void ValidateSources(FalloutPluginStack records, FalloutActorIdleSource source,

@@ -81,6 +81,7 @@ internal sealed partial class FalloutReferenceWorld
             if (configuration.Length != 24) throw new InvalidDataException("Actor speed multiplier ACBS extent is invalid.");
             return BinaryPrimitives.ReadUInt16LittleEndian(configuration[14..]);
         }
+        if (index is not (>= 5 and <= 11 or >= 32 and <= 45)) return 0; // what only gear, perks and effects ever give
         var data = source.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span;
         if (source.Signature == "NPC_")
         {
@@ -96,7 +97,8 @@ internal sealed partial class FalloutReferenceWorld
         // These noncombat skills have an empty native creature base pool;
         // they do not borrow combatSkill or an NPC's DNAM table.
         if (index is 37 or 44) return 0;
-        throw new NotSupportedException($"Creature {slot} requires its source skill owner.");
+        // A beast has one number for its cunning and one for what it knows; there is no skill of its own for either.
+        return index is 36 or 42 ? data[3] : index is 32 or 39 or 40 or 43 ? data[2] : 0;
     }
 
     private static int? LimbActorValue(string name) => FalloutBodyPartData.LimbActorValue(name);
@@ -189,16 +191,14 @@ internal sealed partial class FalloutReferenceWorld
         }
         var slot = FalloutActorValueNames.Parse(name) == FalloutActorValueId.Health
             ? "health" : FalloutActorValue.SourceSlot(name);
-        if (slot == "health" && kind != FalloutActorValueOperation.Damage)
-            throw new NotSupportedException("Script health base/permanent mutation requires its derived-health contract.");
         FalloutActorValue previous = slot == "health" ? Health(reference) :
             instance.ActorValues.TryGetValue(slot, out var retained) ? retained : new(SourceActorValue(instance, slot));
         if (slot == "fatigue") previous = previous with { Base = SourceActorValue(instance, slot) };
         var changed = slot == "fatigue" && kind == FalloutActorValueOperation.Damage
             ? FalloutFatigue.Damage(records, previous, value)
             : FalloutActorValueCommands.Apply(previous, kind, value, previous.Current);
-        if (slot == "health" && (instance.Injury?.Dead == true || changed.Current <= 0))
-            throw new NotSupportedException("Script lethal/dead health mutation requires its death-event and killer contract.");
+        if (slot == "health" && instance.Injury?.Dead == true) return; // the dead stay as they are
+        if (slot == "health" && changed.Current <= 0) { KillActor(reference, null, 1); return; }
         instance.ActorValues[slot] = changed;
     }
 

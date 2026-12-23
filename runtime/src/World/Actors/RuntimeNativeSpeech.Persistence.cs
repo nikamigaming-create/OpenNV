@@ -18,8 +18,8 @@ internal partial class RuntimeNativeSpeech
     internal Func<FalloutSpeechCompletionReceipt, bool>? CanResumeSourceCompletion { get; set; }
     internal Action<FalloutSpeechCompletionReceipt>? ResumeSourceCompletion { get; set; }
     private bool NativeVoicesSettled => _deferredRequests.Count == 0 && _npcDialogueParticipants.Count == 0 &&
-        _radioConversations.Values.All(radio => !radio.Active) &&
-        _channels.Values.All(voice => voice.Info is null && !voice.Player.Playing && voice.PackageCompleted is null &&
+        _radioConversations.Values.All(radio => !radio.Active || radio.Transient) &&
+        _channels.Values.All(voice => voice.Radio is { Transient: true } || voice.Info is null && !voice.Player.Playing && voice.PackageCompleted is null &&
             voice.ResponseCompleted is null && voice.NpcExchange is null && voice.Radio is null && voice.PackageEvent is null);
     internal bool CanCaptureFinishedFailure => NativeVoicesSettled && _emptyCompletions.HasCapturableFinishedFailure &&
         Error == _emptyCompletions.Error;
@@ -40,7 +40,7 @@ internal partial class RuntimeNativeSpeech
             _completedPackages, _requestedPackageEventTopics, _completedPackageEventTopics, _disabledCommands, _lastDisabledParticipant,
             CanCaptureFinishedFailure ? null : _emptyCompletions.CaptureHistory(),
             CanCaptureFinishedFailure ? _emptyCompletions.CaptureFinishedFailure() : null, _lastCompletedFailure,
-            _radioConversations.Where(pair => !pair.Value.Active).OrderBy(pair => pair.Key.ToString(), StringComparer.Ordinal)
+            _radioConversations.Where(pair => !pair.Value.Active && !pair.Value.Broadcast).OrderBy(pair => pair.Key.ToString(), StringComparer.Ordinal)
                 .Select(pair => pair.Value.CaptureFinishedState()).ToArray());
     }
 

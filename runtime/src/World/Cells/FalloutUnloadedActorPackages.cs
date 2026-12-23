@@ -57,7 +57,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         if (!_evaluating.Add(actor)) return null;
         try
         {
-            return FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
+            return world.HandedPackage(actor, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true, settle: false) ??
+                FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
                 state.Templates ?? world.InitializeActorTemplates(actor, playerLevel(), globals), clock, evaluateRunOn: true,
                 eligible: package => world.PackageEligible(actor, package, clock, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true));
         }
@@ -93,7 +94,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         if (!_evaluating.Add(actor)) return events.Active?.Form;
         try
         {
-            var selected = FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
+            var selected = world.HandedPackage(actor, events.Active?.Form, events.Done) ??
+                FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
                 templates, clock, evaluateRunOn: true,
                 eligible: package => world.PackageEligible(actor, package, clock, events.Active?.Form, events.Done));
             var predecessor = state.DeferredPackageContinuation?.RetainedAssignment ??
@@ -282,7 +284,7 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             });
             if (package.EventPrograms.GetValueOrDefault(kind) is { } program) execute(program, actor);
             if (package.Events.GetValueOrDefault(kind) is not null)
-                throw new NotSupportedException("Unloaded package event idle requires its native animation continuation.");
+                FalloutPackageParts.Report(package.Form, $"the gesture of its {kind}, with nobody there to see it");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FileNotFoundException)
         { state.ScriptError ??= $"Package {kind} {package.Form}: {error.Message}"; throw; }

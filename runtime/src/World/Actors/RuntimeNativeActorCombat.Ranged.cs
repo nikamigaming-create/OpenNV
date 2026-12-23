@@ -510,6 +510,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 return;
             }
             foreach (var flight in flights) effects.LaunchProjectile(flight);
+            if (weapon.WeaponAnimationType is 9 or 10) Cry("FireExplosive", _state.Engagement?.Target, 2);
             _enemyMuzzle?.Flash();
             if (weapon.Sounds.TryGetValue("shoot", out var sound)) _enemySounds!.DispatchSound(sound);
             if (!weapon.IsThrownWeapon && !weapon.IsMine && _enemyObject?.HasSocket("ShellCasingNode") == true && weapon.ShellModel is not null && _casingPresentationError is null && GetViewport().GetCamera3D() is { } camera)

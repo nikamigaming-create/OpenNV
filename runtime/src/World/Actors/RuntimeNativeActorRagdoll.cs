@@ -188,7 +188,15 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         bool applyBodyPose = true)
     {
         // Validate the complete source binding before publishing any component.
-        var poses = FalloutNifAuthoredRagdoll.Bind(skeleton.Source, authored).Select(value =>
+        IReadOnlyList<(string Bone, FalloutAuthoredRagdollBone Pose)> bound;
+        try { bound = FalloutNifAuthoredRagdoll.Bind(skeleton.Source, authored); }
+        catch (InvalidDataException error)
+        {
+            // Laid out for another skeleton: the body falls as it stands instead.
+            GD.PushWarning($"OPENNV_LAID_OUT_BODY_DIVERGENCE {error.Message}");
+            return;
+        }
+        var poses = bound.Select(value =>
         {
             var bone = skeleton.BoneIndex(value.Bone);
             var pose = value.Pose;
@@ -243,12 +251,13 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             Frame(source.TwistA, source.PlaneA, source.MotorA, source.PivotA), second.Node.GetRid(),
             Frame(source.TwistB, source.PlaneB, source.MotorB, source.PivotB));
         PhysicsServer3D.JointDisableCollisionsBetweenBodies(joint, true);
+        var reach = 7 * _skeleton.UnitsToMetres * scale.X;
         for (var axis = 0; axis < 3; axis++)
         {
             var index = (Vector3.Axis)axis;
             PhysicsServer3D.Generic6DofJointSetFlag(joint, index, PhysicsServer3D.G6DofJointAxisFlag.EnableLinearLimit, true);
-            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearLowerLimit, 0);
-            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearUpperLimit, 0);
+            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearLowerLimit, axis == 0 ? source.Slide.From * reach : 0);
+            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearUpperLimit, axis == 0 ? source.Slide.To * reach : 0);
             PhysicsServer3D.Generic6DofJointSetFlag(joint, index, PhysicsServer3D.G6DofJointAxisFlag.EnableAngularLimit, true);
             var lower = axis == 0 ? source.TwistMinimum : axis == 1 ? source.PlaneMinimum : -source.Cone;
             var upper = axis == 0 ? source.TwistMaximum : axis == 1 ? source.PlaneMaximum : source.Cone;
@@ -277,6 +286,9 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             }
         }
         foreach (var cut in saved?.Cuts ?? []) Sever(cut.Part, cut);
+        foreach (var part in _state.SeveredParts.Where(part => !_severed.Contains(part)).ToArray())
+            try { Sever(part); }
+            catch (NotSupportedException error) { GD.PushWarning($"OPENNV_ACTOR_LIMB_DIVERGENCE reference={_state.Reference} part={part}: {error.Message}"); }
         foreach (var burst in _state.BurstParts) Burst(burst);
         _active = true; _state.CaptureRagdoll = Capture;
         Publish();
@@ -291,7 +303,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             if (saved.SkeletonSha256 != _sourceHash || !saved.Bodies.Select(body => body.SourceBody).Order().SequenceEqual(_bySource.Keys.Order()))
                 throw new InvalidDataException("Saved ragdoll differs from its winning source skeleton.");
         }
-        if (!(saved?.Cuts ?? []).Select(cut => cut.Part).Order().SequenceEqual(_state.SeveredParts.Order()))
+        // Somebody placed already in pieces is cut as they lie.
+        if (saved is not null && !(saved.Cuts ?? []).Select(cut => cut.Part).Order().SequenceEqual(_state.SeveredParts.Order()))
             throw new InvalidDataException("Saved limb separation lacks its cut-time skin pose.");
     }
 

@@ -88,8 +88,10 @@ internal sealed partial class FalloutReferenceWorld
     {
         ReadRoutinesAhead();
         if (!_routines!.IsCompletedSuccessfully) return [];
-        var index = _routines.Result; var found = new List<FalloutFormKey>();
-        if (scene.Cell.Worldspace is not { } world || (scene.Cell.Flags & 1) != 0) return index.Comers.GetValueOrDefault(new(scene.Cell.FormKey, 0, 0)) ?? [];
+        // Whoever a script sent off may turn up anywhere.
+        var sent = _instances.Values.Where(actor => actor is { ScriptPackage: not null, ScriptPackageOver: false }).Select(actor => actor.Reference).ToArray();
+        var index = _routines.Result; var found = new List<FalloutFormKey>(sent);
+        if (scene.Cell.Worldspace is not { } world || (scene.Cell.Flags & 1) != 0) return [.. sent, .. index.Comers.GetValueOrDefault(new(scene.Cell.FormKey, 0, 0)) ?? []];
         foreach (var cell in cells ?? [scene.Cell])
             if (cell.Coordinates is { } at && index.Comers.TryGetValue(new(world, at.X, at.Y), out var here)) found.AddRange(here);
         return found;

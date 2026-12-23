@@ -51,14 +51,14 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
 
     internal string ResolveEmbeddedProjectileNode(IEnumerable<string> sourceNodes)
     {
-        var nodes = sourceNodes.Where(name => EmbeddedNodeName is { } declared
-            ? name.Equals(declared, StringComparison.Ordinal)
-            : name.StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (nodes.Length != 1)
-            throw new NotSupportedException(EmbeddedNodeName is { } name
-                ? $"Embedded weapon {Form} requires its unique declared node {name}."
-                : "Embedded actor weapon requires one source ProjectileNode; multiple emitters need attack-node selection.");
-        return nodes[0];
+        // The node the weapon names, else any place shots leave from, else the hand on the side the name speaks of.
+        var nodes = sourceNodes.ToArray(); var left = EmbeddedNodeName?.Contains("LHand", StringComparison.OrdinalIgnoreCase) == true;
+        return nodes.FirstOrDefault(name => name.Equals(EmbeddedNodeName, StringComparison.Ordinal)) ??
+            nodes.FirstOrDefault(name => name.Equals(EmbeddedNodeName, StringComparison.OrdinalIgnoreCase)) ??
+            nodes.FirstOrDefault(name => name.StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ??
+            nodes.FirstOrDefault(name => name.Equals(left ? "Bip01 L Hand" : "Bip01 R Hand", StringComparison.OrdinalIgnoreCase)) ??
+            nodes.FirstOrDefault(name => name.Equals("Weapon", StringComparison.OrdinalIgnoreCase)) ??
+            throw new NotSupportedException($"Embedded weapon {Form} has no node {EmbeddedNodeName} and no hand to fire from.");
     }
     internal float Reach { get; init; }
     internal float MaximumRange { get; init; }

@@ -49,7 +49,7 @@ internal sealed class FalloutDeliveredEffects
             var effect = Source(saved.Source).Effects.SingleOrDefault(effect => effect.Index == saved.Ordinal) ??
                 throw new InvalidDataException("Saved delivered effect ordinal is absent from its source.");
             var activation = Build(saved.Target, saved.Caster, Source(saved.Source), effect);
-            var expected = activation.State with { Generation = saved.Generation, Elapsed = saved.Elapsed, Locals = saved.Locals };
+            var expected = activation.State with { Duration = saved.Duration == Lasting ? Lasting : activation.State.Duration, Generation = saved.Generation, Elapsed = saved.Elapsed, Locals = saved.Locals };
             if (saved != expected) throw new InvalidDataException("Saved delivered effect differs from its winning source.");
             _active.Add(new(saved, activation.Definition, new(activation.Definition.Script, saved.Locals)));
         }
@@ -78,6 +78,22 @@ internal sealed class FalloutDeliveredEffects
                 if (Run(next, next.Definition.Start) && next.State.Duration == 0 && Run(next, next.Definition.Update)) Run(next, next.Definition.Finish);
             }
         };
+    }
+
+    private const double Lasting = 1e12;
+
+    /// <summary>Starts what an ability does to whoever has it, for good. One that is already at work goes on as it is.</summary>
+    internal void Keep(FalloutFormKey target, FalloutFormKey ability)
+    {
+        var source = Source(ability);
+        foreach (var effect in source.Effects.Where(effect => effect.Archetype == 1 && effect.Script is not null))
+        {
+            if (_active.Any(active => active.State.Target == target && active.State.Effect == effect.Form)) continue;
+            var next = Build(target, target, source, effect);
+            next.State = next.State with { Generation = checked(++_generation), Duration = Lasting };
+            _active.Add(next);
+            Run(next, next.Definition.Start);
+        }
     }
 
     internal bool Holds(FalloutFormKey target, FalloutFormKey form, bool effect) =>

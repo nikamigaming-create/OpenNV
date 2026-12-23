@@ -91,7 +91,7 @@ internal partial class RuntimeNativeNpc
         var retainedAssignment = state.PackageAssignment is { } assignment && assignment.Package == package.FormKey
             ? assignment : null;
         if (initializing && retainedAssignment is { Done: false } && restored is null)
-            throw new NotSupportedException("Saved active marker Travel lacks its native route cursor and source animation continuation.");
+            initializing = false; // caught between deciding to go and going: they set out now
         if (source.EndsOnArrival && restored is not null && retainedAssignment is not null && restored.Complete != retainedAssignment.Done)
             throw new InvalidDataException("Saved marker Travel arrival differs from its package event lifecycle.");
         var completedFromLifecycle = initializing && restored is null && retainedAssignment is { Done: true } &&

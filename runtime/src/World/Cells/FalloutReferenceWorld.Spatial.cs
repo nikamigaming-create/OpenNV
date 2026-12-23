@@ -86,6 +86,10 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutReferencePlacement SpawnPlacement(FalloutFormKey reference,
         FalloutReferencePlacement player, float unitsToMetres) => SpatialPlacement(reference, player, unitsToMetres, requireFacing: true);
 
+    /// <summary>Where the player stands now, for whoever asks without having been told.</summary>
+    internal Func<FalloutReferencePlacement?>? LivePlayer { get; set; }
+    internal Func<float>? LiveUnitsToMetres { get; set; }
+
     internal FalloutReferencePlacement SpatialPlacement(FalloutFormKey reference,
         FalloutReferencePlacement? player, float unitsToMetres, bool requireFacing = false)
     {
@@ -93,6 +97,7 @@ internal sealed partial class FalloutReferenceWorld
             throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
         if (reference == records.RuntimeFormKey(0x14))
         {
+            player ??= LivePlayer?.Invoke();
             if (player is null) throw new NotSupportedException("Player spatial query has no live placement.");
             player.Validate();
             return player;

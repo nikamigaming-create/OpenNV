@@ -22,13 +22,17 @@ internal partial class RuntimeNifEmbeddedSkin : Skeleton3D
 
     private void Resolve()
     {
-        _root = GetNode<Node3D>(SourceRoot);
-        _bones = SourceBones.Select(GetNode<Node3D>).ToArray();
+        var root = GetNodeOrNull<Node3D>(SourceRoot);
+        var bones = SourceBones.Select(GetNodeOrNull<Node3D>).ToArray();
+        // A stump set apart from the body it was cut from keeps the shape it had.
+        if (root is null || bones.Any(bone => bone is null)) { _bones = []; SetProcess(false); return; }
+        _root = root; _bones = bones!;
         if (_bones.Length != GetBoneCount() || _bones.Length == 0)
             throw new InvalidDataException("Embedded skin has incomplete source bone bindings.");
     }
 
-    public override void _Ready() { Resolve(); Publish(); }
+    // A part taken over by another skeleton keeps the bones it was bound to.
+    public override void _Ready() { if (_bones.Length == 0 || !IsInstanceValid(_root) || _bones.Any(bone => !IsInstanceValid(bone))) Resolve(); Publish(); }
     public override void _Process(double delta) => Publish();
 
     internal void Publish()

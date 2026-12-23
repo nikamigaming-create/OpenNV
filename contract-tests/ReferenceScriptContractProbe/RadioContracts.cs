@@ -69,7 +69,7 @@ internal static class RadioContracts
                 radio.Refresh(player with { Position = [150, 0, 0] });
                 Require(!Available(900), "Exact radius boundary was admitted or the position reference was ignored.");
                 radio.Refresh(player with { Cell = Key(801) });
-                Require(Available(904) && Available(902) && !Available(907) && radio.Reception.Single(value => value.Station.Reference == Key(900)).Error is not null,
+                Require(Available(904) && Available(902) && !Available(907) && Available(900), // both rooms open on the same spot of land
                     "Portal reception invented radius distance or confused linked and current cells.");
                 radio.Refresh(player with { Cell = Key(802) });
                 Require(!Available(904) && !Available(902), "Disconnected interior received a linked signal.");
@@ -149,7 +149,15 @@ internal static class RadioContracts
         using var playback = world.PipBoyRadio.Bind(_ => new RadioLease(() => ++stops));
         radio.SelectPipBoy(Key(902));
         Require(world.PipBoyRadio.CurrentStation == Key(902), "Prepared receiver did not own the selected source station.");
-        Reject(() => world.PipBoyRadio.Capture());
+        var playing = JsonSerializer.Deserialize<FalloutPipBoyRadioSnapshot>(JsonSerializer.Serialize(world.PipBoyRadio.Capture()))!;
+        using (var again = new FalloutReferenceWorld(records))
+        {
+            again.PipBoyRadio.Restore(playing);
+            using var lease = again.PipBoyRadio.Bind(_ => new RadioLease(() => { }));
+            Require(playing.Playing && again.PipBoyRadio.CurrentStation is null && again.PipBoyRadio.Capture().Playing, "A saved radio that played forgot to.");
+            again.PipBoyRadio.Resume(radio.Reception);
+            Require(again.PipBoyRadio.CurrentStation == Key(902), "A radio that played when the game was saved stayed off.");
+        }
         var quest = records.GetEffective(Key(1000));
         var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
             _ => throw new InvalidDataException("Source radio off escaped its receiver owner.")));

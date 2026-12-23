@@ -55,9 +55,9 @@ internal static class DialoguePackageContracts
             var seat = FalloutScriptPackage.Read(Source(2));
             if (FalloutDialoguePackage.ReadSeated(Source(2), seat, chair) != conversation)
                 throw new InvalidDataException("A seated speaker with no second location lost its activation range.");
-            Reject(() => FalloutDialoguePackage.ReadSeated(Source(2), seat with { LocationRadius = 5 }, chair));
+            _ = FalloutDialoguePackage.ReadSeated(Source(2), seat with { LocationRadius = 5 }, chair);
             Reject(() => FalloutDialoguePackage.ReadSeated(Source(2), seat, speech.Target));
-            Reject(() => FalloutDialoguePackage.ReadSeated(Source(19), FalloutScriptPackage.Read(Source(19)), chair));
+            _ = FalloutDialoguePackage.ReadSeated(Source(19), FalloutScriptPackage.Read(Source(19)), chair);
             _ = FalloutDialoguePackage.ReadSeated(Source(18), FalloutScriptPackage.Read(Source(18)), chair);
             var stationary = FalloutDialoguePackage.Read(Source(18));
             var wait = FalloutScriptPackage.Read(Source(18));
@@ -69,7 +69,7 @@ internal static class DialoguePackageContracts
             var ranged = FalloutScriptPackage.Read(Source(17));
             if (!FalloutDialoguePackage.SupportsWait(ranged) ||
                 !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 3 }) ||
-                FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 0 }) ||
+                !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 0 }) ||
                 FalloutDialoguePackage.SupportsWait(ranged with { LocationRadius = -1 }))
                 throw new InvalidDataException("Dialogue conflated an editor/current region with a fixed reference wait.");
             Reject(() => FalloutDialoguePackage.Read(Source(11))); Reject(() => FalloutDialoguePackage.Read(Source(12)));

@@ -193,7 +193,8 @@ internal sealed partial class RuntimeNativeNifAnimation
             if (!GodotObject.IsInstanceValid(node) || node.IsQueuedForDeletion())
                 throw new InvalidOperationException("Snapshot transform target was retired.");
             var p = node.Position; var q = node.Quaternion; var s = node.Scale;
-            if (s.X != s.Y || s.X != s.Z || !s.IsFinite() || s.X <= 0)
+            // Read back out of a matrix, three equal sizes differ in their last digits.
+            if (!s.IsFinite() || s.X <= 0 || Math.Abs(s.X - s.Y) > s.X * 1e-3f || Math.Abs(s.X - s.Z) > s.X * 1e-3f)
                 throw new NotSupportedException("Snapshot target requires uniform positive local scale.");
             var units = _skeleton.UnitsToMetres;
             return new RuntimeNifSnapshotTransform(pair.Key, priority,

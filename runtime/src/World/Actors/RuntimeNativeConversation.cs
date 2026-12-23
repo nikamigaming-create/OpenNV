@@ -129,7 +129,8 @@ internal partial class RuntimeNativeConversation : Node
     {
         if (_records.RuntimeFormId(target) != 0x14) throw new NotSupportedException("NPC-to-NPC conversation travel is unbound.");
         if (Error is not null) throw new InvalidOperationException(Error);
-        if (_pending.Count != 0 || _conversation.Phase != "closed") throw new NotSupportedException("Competing conversation requests require arbitration.");
+        // One talk at a time; whoever else wants a word waits until it is over.
+        if (completed is null && _pending.Any(row => row.Speaker == speaker && row.Topic == topic)) return;
         _pending.Enqueue((speaker, topic, completed));
     }
 
@@ -140,7 +141,7 @@ internal partial class RuntimeNativeConversation : Node
         {
             if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0)) throw new InvalidOperationException(error);
             if (_releaseView is not null) _player.PublishDialogueView(delta);
-            if (_pending.Count == 0 || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
+            if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
             var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed;
             var actor = _records.GetEffective(_speaker);
             var npc = _records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"));
@@ -243,14 +244,15 @@ internal partial class RuntimeNativeConversation : Node
         _facingSpeaker = null;
     }
 
+    private Vector3? _lastFocus;
     private Vector3 SpeakerFocusPoint()
     {
         if (!IsInstanceValid(_facingSpeaker) || !_facingSpeaker!.IsInsideTree() || _facingSpeaker.IsQueuedForDeletion())
-            throw new NotSupportedException("Dialogue speaker lost its resident camera target.");
+            return _lastFocus ?? _player.ConversationLookPoint + _player.GlobalBasis * Vector3.Forward; // gone from sight; the talk goes on where they stood
         if (_facingSpeaker is RuntimeNativeNpc npc)
-            return npc.HeadTargetPoint ?? throw new NotSupportedException("Dialogue NPC has no source head target.");
+            return (_lastFocus = npc.HeadTargetPoint) ?? throw new NotSupportedException("Dialogue NPC has no source head target.");
         if (_facingSpeaker is RuntimeNativeCreature creature)
-            return creature.Combat?.DialogueTargetPoint ?? throw new NotSupportedException("Dialogue creature has no source body-part target.");
+            return (_lastFocus = creature.Combat?.DialogueTargetPoint) ?? throw new NotSupportedException("Dialogue creature has no source body-part target.");
         // Talking activators have no humanoid head. Focus their actual visible
         // source geometry, without inventing an actor or an offset anchor.
         Aabb? bounds = null;

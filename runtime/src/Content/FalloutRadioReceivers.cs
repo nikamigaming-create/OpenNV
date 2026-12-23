@@ -12,6 +12,14 @@ internal static class FalloutRadioReceivers
     internal static IReadOnlyDictionary<FalloutFormKey, List<FalloutFormKey>> Read(FalloutPluginStack records) => Indexes.GetValue(records,
         stack => new(() => Build(stack), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
 
+    /// <summary>The radios, or nothing while they are still being read. Never waits.</summary>
+    internal static IReadOnlyDictionary<FalloutFormKey, List<FalloutFormKey>>? TryRead(FalloutPluginStack records)
+    {
+        if (Indexes.TryGetValue(records, out var index)) return index.IsValueCreated ? index.Value : null;
+        ReadAhead(records);
+        return null;
+    }
+
     /// <summary>Starts reading on another thread. A fault shows itself to whoever asks for the radios.</summary>
     internal static void ReadAhead(FalloutPluginStack records) => Task.Run(() => Read(records)).ContinueWith(task => _ = task.Exception, TaskContinuationOptions.OnlyOnFaulted);
 

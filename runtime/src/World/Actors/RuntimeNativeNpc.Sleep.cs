@@ -34,10 +34,17 @@ internal partial class RuntimeNativeNpc
         var progress = retained?.Sleep;
         if (progress is null)
         {
+            var candidates = source.Candidates(_aiStack!, world, actor);
+            if (candidates.Count == 0)
+            {
+                // Nobody left them a bed: they go where they were to sleep and stay there for the night.
+                FalloutPackageParts.Report(package.FormKey, "sleep without a bed");
+                BeginMarkerTravel(package, initializing);
+                return;
+            }
             if (initializing && _deferredSleepAdmission != package.FormKey &&
                 state.PackageAssignment is { Done: false } assignment && assignment.Package == package.FormKey)
                 throw new NotSupportedException("Saved active Sleep has no retained source bed intent.");
-            var candidates = source.Candidates(_aiStack!, world, actor);
             var placement = world.Placement(actor);
             var selected = candidates.OrderBy(reference =>
             {
@@ -45,8 +52,7 @@ internal partial class RuntimeNativeNpc
                 return world.SameTravelRegion(placement.Cell, current.Cell)
                     ? Enumerable.Range(0, 3).Sum(index => Math.Pow((double)placement.Position[index] - current.Position[index], 2))
                     : double.PositiveInfinity;
-            }).FirstOrDefault() ??
-                throw new NotSupportedException("Sleep has no admitted source bed; its no-bed fallback is unbound.");
+            }).First();
             progress = new(world.Placement(selected.FormKey).Cell, selected.FormKey, false);
         }
         source.Validate(_aiStack!, world, actor, progress);

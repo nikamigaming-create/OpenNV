@@ -81,7 +81,7 @@ internal partial class RuntimeNativeNpc
         {
             var weight = values.GetValueOrDefault(name);
             if (!float.IsFinite(weight)) throw new InvalidDataException("Face publication contains a non-finite weight.");
-            foreach (var (mesh, target) in _faceTargets[name]) mesh.SetBlendShapeValue(target, weight);
+            foreach (var (mesh, target) in _faceTargets.GetValueOrDefault(name) ?? []) mesh.SetBlendShapeValue(target, weight);
             _faceWeights[name] = weight;
         }
     }
@@ -108,10 +108,18 @@ internal partial class RuntimeNativeNpc
         return result;
     }
 
+    private bool _mouthless;
     internal void ValidateSpeechFace(FaceGenLipConfiguration configuration)
     {
+        // A closed helmet has no mouth to move, and its wearer still speaks.
+        if (_mouthless) return;
         foreach (var name in configuration.MorphTargetNames.OfType<string>().Distinct(StringComparer.Ordinal))
-            if (!_faceTargets.ContainsKey(name)) throw new NotSupportedException($"Source speaker {Appearance.Reference} has no owned TRI target {name}.");
+            if (!_faceTargets.ContainsKey(name))
+            {
+                _mouthless = true;
+                GD.Print($"OPENNV_SPEECH_FACE_ABSENT speaker={Appearance.Reference} target={name}");
+                return;
+            }
     }
 
     internal void ApplySpeechFace(FaceGenLipConfiguration configuration, IReadOnlyList<float> values)

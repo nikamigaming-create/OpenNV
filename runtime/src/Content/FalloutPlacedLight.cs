@@ -13,6 +13,9 @@ internal sealed record FalloutPlacedLight(
 internal static class FalloutPlacedLightResolver
 {
     internal const uint DynamicFlag = 1;
+    // Vault 101 has the only lamp with a cone, a full right angle wide. Its cone is not drawn yet: it shines all round, and says so.
+    private const uint SpotFlags = 0x600;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<FalloutFormKey, bool> Rounded = [];
     private const int StaticDuration = -1;
     private const float StaticFieldOfViewDegrees = 90.0f;
     private const uint StaticNearClip = 0;
@@ -64,16 +67,15 @@ internal static class FalloutPlacedLightResolver
 
     internal static void RequirePoint(FalloutLightDefinition source, FalloutFormKey form)
     {
-        if (source.Duration != StaticDuration || (source.Flags & ~(DynamicFlag | FalloutLightFlicker.Flags | FalloutLightPulse.Flags)) != 0 ||
-            !float.IsFinite(source.Falloff) || // the exponent shapes a spot's cone; a point light fades by its radius alone
-            source.FieldOfViewDegrees != StaticFieldOfViewDegrees ||
-            source.NearClip != StaticNearClip || source.Period != StaticPeriod ||
-            source.ColorAlpha != StaticColorAlpha)
+        if (source.Duration != StaticDuration || (source.Flags & ~(DynamicFlag | SpotFlags | FalloutLightFlicker.Flags | FalloutLightPulse.Flags)) != 0 ||
+            // The exponent, the angle and the near plane shape a spot's cone; a point light fades by its radius alone.
+            !float.IsFinite(source.Falloff) || !float.IsFinite(source.FieldOfViewDegrees) || !float.IsFinite(source.Period) || source.ColorAlpha != StaticColorAlpha)
             throw new NotSupportedException(
                 $"Native LIGH {form} is outside the qualified point-light contract: " +
                 $"duration={source.Duration} flags=0x{source.Flags:x8} falloff={source.Falloff:R} " +
                 $"fov={source.FieldOfViewDegrees:R} near={source.NearClip} period={source.Period:R} " +
                 $"alpha={source.ColorAlpha}.");
+        if ((source.Flags & SpotFlags) != 0 && Rounded.TryAdd(form, true)) Console.WriteLine($"OPENNV_LIGHT_DIVERGENCE light={form} flags=0x{source.Flags:x} cone=not-drawn shines=all-round");
         if (!float.IsFinite(source.Intensity) || source.Intensity <= 0.0f)
             throw new InvalidDataException(
                 $"Native LIGH {form} has invalid intensity {source.Intensity:R}.");

@@ -12,21 +12,28 @@ internal partial class RuntimeNativeSpeech
         if (Error is not null) throw new InvalidOperationException(Error);
         try
         {
-            if (!_radioConversations.TryGetValue(station, out var conversation))
-                _radioConversations.Add(station, conversation = new(_stack,
-                    _references ?? throw new InvalidOperationException("Radio has no reference world."),
-                    _quests ?? throw new InvalidOperationException("Radio has no quest state."), EvaluateRadioCondition,
-                    _questStage, _said, _dialogueRandom));
-            if (IsDialogueBusy(station))
-                throw new NotSupportedException("Radio interruption requires its retained result/cursor owner.");
+            var conversation = Conversation(station);
+            // Whatever the station was saying gives way to what it is told to say.
+            if (_channels.TryGetValue(station, out var busy) && busy.Info is not null) Release(busy);
+            conversation.Abandon();
             conversation.Start(station, topic);
             if (conversation.Info is { } info)
                 StartCore(new(station.ToString(), "", conversation.Topic!.Value.ToString()), _stack.GetEffective(station),
                     conversation.Topic.Value, null, selectedInfo: info, radio: conversation);
-            GD.Print($"OPENNV_NATIVE_RADIO_REQUEST station={station} topic={conversation.Topic} active={conversation.Active} continuous=false owner=source-radio-conversation");
+            GD.Print($"OPENNV_NATIVE_RADIO_REQUEST station={station} topic={conversation.Topic} active={conversation.Active} continuous={conversation.Broadcast} owner=source-radio-conversation");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         { Fail(error); throw; }
+    }
+
+    private FalloutRadioConversation Conversation(FalloutFormKey station)
+    {
+        if (!_radioConversations.TryGetValue(station, out var conversation))
+            _radioConversations.Add(station, conversation = new(_stack,
+                _references ?? throw new InvalidOperationException("Radio has no reference world."),
+                _quests ?? throw new InvalidOperationException("Radio has no quest state."), EvaluateRadioCondition,
+                _questStage, _said, _dialogueRandom));
+        return conversation;
     }
 
     private float EvaluateRadioCondition(FalloutFormKey station, FalloutCondition condition) => new FalloutDialogueConditions(
@@ -53,8 +60,9 @@ internal partial class RuntimeNativeSpeech
         var carriers = _references!.ResidentInstances
             .Where(actor => actor.NpcRadioStation == station.Reference && !actor.Deleted && actor.Injury?.Dead != true)
             .Select(actor => actor.Reference);
-        return (FalloutRadioReceivers.Read(_stack).GetValueOrDefault(station.Base) ?? []).Concat(carriers).Where(reference =>
-            _presentation?.Invoke(reference) is { } node && node.IsVisibleInTree() && _references!.IsEnabled(reference)).ToArray();
+        var switchedOn = (FalloutRadioReceivers.TryRead(_stack)?.GetValueOrDefault(station.Base) ?? []).Where(reference => _references!.Get(reference).DoorOpen);
+        return switchedOn.Concat(carriers).Where(reference =>
+            _presentation?.Invoke(reference) is { } node && node.IsInsideTree() && _references!.IsEnabled(reference)).ToArray();
     }
 
     private void UpdateRadioListener(Voice voice)
@@ -72,8 +80,9 @@ internal partial class RuntimeNativeSpeech
         // The transmitter clock continues without a receiver. Actual resident
         // ACTI radios, actor receivers and the player receiver determine whether it is audible.
         // Spatial attenuation and receiver toggle state remain explicit lanes.
+        if (voice.Radio!.Transient) { PlaceRadio(voice, tuned, nearby); return; }
         voice.Player.VolumeDb = audible ? 0 : -80;
-        _unbound.Add("radio-physical-attenuation-and-receiver-toggle-state");
+        _unbound.Add("scripted-radio-physical-attenuation");
     }
 
     private object RadioState => _radioConversations.Select(pair => new
@@ -85,8 +94,7 @@ internal partial class RuntimeNativeSpeech
         pair.Value.CompletedLines,
         physicalListeners = pair.Value.Station is { } source ?
             PhysicalRadioListeners(source).Select(form => form.ToString()).ToArray() : [],
-        continuousGeneration = "unbound",
-        interruption = "unbound",
+        pair.Value.Broadcast,
         activeSave = _channels.TryGetValue(pair.Key, out var voice) && CanCaptureRadioVoice(voice) ? "source-pcm-response" : "unbound"
     }).ToArray();
 }

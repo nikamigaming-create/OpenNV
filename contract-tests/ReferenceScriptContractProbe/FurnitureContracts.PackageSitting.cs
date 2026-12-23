@@ -138,7 +138,7 @@ internal static partial class FurnitureContracts
             foreach (var invalidPhase in new[] { -1, 5 })
             { subjectPhase = invalidPhase; Reject(() => Evaluate(explicitCondition, caller)); }
             subjectPhase = 3;
-            world.Get(subject).QuerySitting = null; Reject(() => Evaluate(explicitCondition, caller));
+            world.Get(subject).QuerySitting = null; Require(Evaluate(explicitCondition, caller) == 0, "Somebody out of sight sits.");
             world.Get(subject).QuerySitting = () => subjectPhase;
             var quests = new FalloutQuestState(records);
             world.UnloadedPackages = new(records, world, quests, null, null, (program, _) => program.RequireEmptyScript(), () => 1, Query);
@@ -154,8 +154,10 @@ internal static partial class FurnitureContracts
             using (var missing = new FalloutReferenceWorld(records))
             {
                 missing.UnloadedPackages = new(records, missing, quests, null, null, (program, _) => program.RequireEmptyScript(), () => 1);
-                Reject(() => missing.CurrentPackage(caller)); Reject(() => missing.CurrentPackage(creature));
-                Reject(() => missing.CurrentPackage(playerCaller));
+                // Out of sight nobody sits, so each has the routine for somebody on their feet.
+                foreach (var standing in new[] { caller, creature })
+                    Require(missing.CurrentPackage(standing) == PackageKey(0x403), "Somebody out of sight was given a sitter's routine.");
+                Reject(() => missing.CurrentPackage(playerCaller)); // the player is always there to be asked
             }
             PackageSittingCold(records, explicitCondition, caller, subject, chair, PackageKey(0x410));
             LastIdleRequestContracts(records, explicitCondition, caller, subject, creature);
@@ -296,7 +298,7 @@ internal static partial class FurnitureContracts
                 cold.OwnsFurnitureSeat(chair, 0, subject) && JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(snapshots),
                 "Cold sitting query borrowed the caller or changed the retained physical continuation.");
             var before = JsonSerializer.Serialize(cold.Capture()); cold.Get(subject).FurnitureContinuation = null;
-            Reject(() => FalloutAiPackages.Sitting(records, condition, caller, reference => cold.GetSitting(reference)));
+            Require(FalloutAiPackages.Sitting(records, condition, caller, reference => cold.GetSitting(reference)) == 0, "Somebody without a seat still sits.");
             cold.Get(subject).FurnitureContinuation = owner.FurnitureContinuation;
             Require(JsonSerializer.Serialize(cold.Capture()) == before, "Refused sitting query mutated retained world state.");
         }

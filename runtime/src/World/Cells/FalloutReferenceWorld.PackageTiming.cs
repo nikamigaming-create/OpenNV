@@ -12,11 +12,26 @@ internal sealed partial class FalloutReferenceWorld
         // GECK Patrol: a linked-ref location without an actor link is invalid;
         // selection continues down the stack rather than starting a failed route.
         if ((FalloutPatrolRoute.RequiresLinkedStart(package) || FalloutPackageLocation.Read(package)?.Type == 6) && GetLinkedRef(actor) is null) return false;
+        // An animal opens no doors: a beat that begins somewhere else is not for now.
+        if (FalloutPatrolRoute.RequiresLinkedStart(package) && BeginsElsewhere(actor)) return false;
+        // To follow whoever one is linked to takes a link.
+        if (FalloutPackageData.Read(package).Procedure is 1 or 7 && package.ReadSubrecords().FirstOrDefault(field => field.Signature == "PTDT").Data is { Length: >= 4 } led &&
+            System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(led.Span) == 3 && GetLinkedRef(actor) is null) return false;
         if (!OncePerDay(package)) return true;
         if (current == package.FormKey && !done) return true;
         var previous = Get(actor).PackageStarts.SingleOrDefault(value => value.Package == package.FormKey);
         if (previous is null) return true;
         return (clock ?? throw new NotSupportedException("Once-per-day package has no simulation clock.")).DaysPassed - previous.DaysPassed >= 1;
+    }
+
+    private bool BeginsElsewhere(FalloutFormKey actor)
+    {
+        try
+        {
+            return records.GetEffective(ActorBase(actor)).Signature == "CREA" && GetLinkedRef(actor) is { } marker &&
+                !SameTravelRegion(Placement(marker).Cell, Placement(actor).Cell);
+        }
+        catch (InvalidDataException) { return false; }
     }
 
     internal void MarkPackageStart(FalloutFormKey actor, FalloutPluginRecord package, FalloutGameTime? clock)

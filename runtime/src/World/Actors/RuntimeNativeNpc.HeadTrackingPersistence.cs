@@ -100,6 +100,7 @@ internal partial class RuntimeNativeNpc
                 return;
             }
             if (_headRestore is not null) throw new NotSupportedException("Head restoration has not reached native readiness.");
+            _conversationTarget = null; // whoever leaves the room is no longer facing anybody
             state.HeadTracking = CaptureHeadTracking().Copy();
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)

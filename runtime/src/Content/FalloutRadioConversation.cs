@@ -14,15 +14,21 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
     internal FalloutDialogueInfo? Info { get; private set; }
     internal long CompletedLines { get; private set; }
     internal bool Active => Info is not null;
+    // A station that broadcasts by itself, or plays a record, starts over after
+    // a load. Everything a script asked one to say goes on where it was.
+    internal bool Broadcast { get; private set; }
+    internal bool Transient => Broadcast || Info?.Responses.Any(response => response.Sound is not null) == true;
+
+    /// <summary>Stops in the middle of a line, which then counts as not said to its end.</summary>
+    internal void Abandon() => Info = null;
 
     internal void Start(FalloutFormKey reference, FalloutFormKey? topic = null)
     {
         var station = FalloutRadioStation.Read(records, records.GetEffective(reference));
         var selectedTopic = topic ?? FalloutDialogueTopic.Find(records, "DIAL", "RadioHello").FormKey;
         RequireRadioTopic(selectedTopic);
-        if (Active) throw new NotSupportedException("Interrupting an active radio conversation requires its result/cursor owner.");
-        if (world.GetBroadcastState(reference))
-            throw new NotSupportedException("Continuous radio generation requires its broadcast scheduler.");
+        if (Active) throw new InvalidOperationException("A station that is on the air has to be stopped before it says something else.");
+        Broadcast = world.GetBroadcastState(reference);
         var info = world.IsEnabled(reference) ? Select(station, selectedTopic) : null;
         if (info is not null) _ = VoiceIdentity(station, info);
         Station = station; Topic = selectedTopic; Info = info;

@@ -26,8 +26,6 @@ internal partial class RuntimeNativeNpc
             ? FalloutSharedUnsignedRandom.Process.NextBounded(100) : EvaluateAiCondition(condition), _idleReplays.CanSelect);
         if (selected is not null)
         {
-            if (FalloutIdleTransition.ExecutionSlot.FromRecord(FalloutIdleAnimationData.Read(selected).Group).Index != 7)
-                throw new NotSupportedException("Automatic NPC IDLE requires its selected source execution-slot replacement owner.");
             PlayIdle(records, selected.FormKey, "ambient");
         }
     }

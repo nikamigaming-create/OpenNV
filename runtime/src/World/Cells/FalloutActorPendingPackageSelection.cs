@@ -46,8 +46,7 @@ internal sealed record FalloutActorPendingPackageSelection(FalloutFormKey Priori
         if (Package is { } package)
         {
             RequirePackage(records, package, PackageSha256!);
-            if (!owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field =>
-                field.Data.Length == 4 && owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == package))
+            if (!actor.HasPackage(owner, package))
                 throw new InvalidDataException("Pending selection is absent from the actor's source package list.");
             _ = FalloutScriptPackage.Read(records.GetEffective(package));
         }

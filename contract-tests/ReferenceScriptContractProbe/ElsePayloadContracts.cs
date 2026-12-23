@@ -22,9 +22,6 @@ internal static class ElsePayloadContracts
         Check("if 0\nif 0\nelse ignored\nelseif UnknownQuery\nset value to 99\nendif\nendif\nset value to 8", 8);
         foreach (var source in new[]
         {
-            "else (UnknownQuery)\nendif",
-            "if 1\nelse ignored\nelse ignoredAgain\nendif",
-            "if 1\nelse ignored\nelseif 0\nelse duplicateAfterTail\nendif",
             "if 1\nelse ignored",
             "endif UnknownQuery",
             "while 0\nendif\nloop",

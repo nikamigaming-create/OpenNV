@@ -26,7 +26,7 @@ public partial class RuntimeCoordinator
             NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false, HexWorldView: false } &&
                 !_nativeDoorLoading && !GetTree().Paused, () => _nativeOpeningStageDriver!.Vitals,
             () => _nativePlayer?.AmmunitionHud, () => _nativePlayer?.WeaponActionNotice, _nativeUi,
-            () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud);
+            () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud, status: NativeHudStatus);
         layer.AddChild(_nativeGameplayHud);
         _nativePlayer!.HexAction = ResolveTacticalAction;
         _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;

@@ -10,7 +10,10 @@ internal partial class RuntimeNativeReferenceEvents
         var reference = binding.Reference.FormKey;
         var node = binding.Node;
         if (node is null || !GodotObject.IsInstanceValid(node) || !node.IsInsideTree())
-            throw new NotSupportedException($"Default activation of ACTI {reference} has no resident source presentation.");
+        {
+            _world.DefaultActivateUnanimatedActivator(reference); // nothing to see, but switched all the same
+            return;
+        }
         var motions = node.GetChildren().OfType<RuntimeNativeDoorMotion>().ToArray();
         if (motions.Length == 0 && _presentation is { } presentation && !presentation.DeclaresOpenClose(reference))
         {

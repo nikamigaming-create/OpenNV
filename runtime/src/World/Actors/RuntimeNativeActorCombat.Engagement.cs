@@ -355,7 +355,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var directory = _skeletonPath[.._skeletonPath.LastIndexOf('/')];
         var gender = _actor is RuntimeNativeNpc npc && npc.Appearance.Female ? "female/" : "";
         _movementPath = SelectPath(directory, $"locomotion/{gender}mtfastforward", $"locomotion/{gender}mtforward",
-            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward");
+            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle"); // what is bolted down only stands
         _combatIdle = Clip(SelectPath(directory, "locomotion/mtidle", "mtidle"), true);
         _ = Clip(_movementPath, true);
     }

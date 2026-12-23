@@ -9,6 +9,9 @@ internal sealed partial class RuntimeNifControllerPlayer
 
     internal void RequireManagedFiniteSequence(string name)
     {
+        // A door built to go round would open again and again; it stops at its end like any other.
+        if (_sequences.TryGetValue(name, out var turning) && turning.CycleType != 2 && turning.DirectClock is null)
+            _sequences[name] = turning with { CycleType = 2 };
         if (SourceController < 0 || SourceSha256 is not { Length: 64 } || !SourceSha256.All(Uri.IsHexDigit) ||
             !_sequences.TryGetValue(name, out var sequence) || sequence.DirectClock is not null || sequence.CycleType != 2)
             throw new NotSupportedException("Door motion requires a finite managed source animation sequence.");

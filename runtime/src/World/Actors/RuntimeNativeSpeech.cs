@@ -57,6 +57,8 @@ internal partial class RuntimeNativeSpeech : Node
         internal NpcDialogueExchange? NpcExchange;
         internal FalloutRadioConversation? Radio;
         internal bool? RadioAudible;
+        /// <summary>The same broadcast as heard from the nearest radio in the room.</summary>
+        internal AudioStreamPlayer3D? Room;
     }
 
     private readonly Dictionary<FalloutFormKey, Voice> _channels = [];
@@ -115,7 +117,7 @@ internal partial class RuntimeNativeSpeech : Node
         var listener = ListenerPosition?.Invoke();
         foreach (var voice in _channels.Values)
         {
-            if (voice.Info is null || voice.Topic is null || voice.Radio is not null && voice.RadioAudible != true)
+            if (voice.Info is null || voice.Topic is null || voice.Radio is not null && (voice.RadioAudible != true || voice.Radio.Transient))
                 continue;
             var score = (voice.Radio is null ? 4 : 0) + (voice.Command?.ForceSubtitles == true ? 2 : 0) +
                 (voice.Listener == _stack.RuntimeFormKey(0x14) ? 1 : 0);
@@ -132,15 +134,15 @@ internal partial class RuntimeNativeSpeech : Node
     private FalloutSpeechSubtitle[] SubtitleCandidates() => _channels.Values.Select(SubtitleFor)
         .OfType<FalloutSpeechSubtitle>().ToArray();
     private static FalloutSpeechSubtitle? SubtitleFor(Voice voice) => voice.Info is not null &&
-        (voice.Radio is null || voice.RadioAudible == true) && voice.Topic is { } topic ?
+        (voice.Radio is null || voice.RadioAudible == true && !voice.Radio.Transient) && voice.Topic is { } topic ?
         new(voice.Reference, voice.Info.Record.FormKey, topic, voice.Info.Responses[voice.ResponseIndex].Text,
             voice.Command!.ForceSubtitles) : null;
     internal string? Error { get; private set; }
     internal bool PlayingFiniteLine => Error is null &&
         (_emptyCompletions.Active || _deferredRequests.Count != 0 || _channels.Values.Any(voice =>
-            voice.Info is not null && (voice.Radio is null || !CanCaptureRadioVoice(voice)) &&
+            voice.Info is not null && (voice.Radio is null || !voice.Radio.Transient && !CanCaptureRadioVoice(voice)) &&
             (voice.SourcePlaying || voice.Advance || voice.Unrecorded is not null)));
-    internal bool Active => Error is not null || _deferredRequests.Count != 0 || _npcDialogueParticipants.Count != 0 || _channels.Values.Any(voice => voice.Info is not null) || _emptyCompletions.Active;
+    internal bool Active => Error is not null || _deferredRequests.Count != 0 || _npcDialogueParticipants.Count != 0 || _channels.Values.Any(voice => voice.Info is not null && voice.Radio is not { Transient: true }) || _emptyCompletions.Active;
     internal bool IsTalking(FalloutFormKey reference)
     {
         return _channels.TryGetValue(reference, out var voice) && voice.Info is not null;
@@ -337,6 +339,8 @@ internal partial class RuntimeNativeSpeech : Node
         _said = saidInfos ?? [];
         _voiceIndex = null;
         if (references is not null) { references.Shout = Shout; ReadOccasions(); }
+        _receiver?.Dispose();
+        _receiver = references?.PipBoyRadio.Bind(_ => new Tuning());
         Name = "SourceSpeech";
         ProcessMode = ProcessModeEnum.Pausable;
     }
@@ -420,7 +424,7 @@ internal partial class RuntimeNativeSpeech : Node
         {
             GD.Print($"OPENNV_NATIVE_SPEECH_REQUEST_FAILURE speaker={speaker} topic={topic} target={target} package={packageEvent?.Package} npcConversation={npcConversation}");
             // Somebody who cannot speak a line has said it as far as everybody else is concerned: what waits for it goes on.
-            Refuse(error);
+            if (error is SpeakerAwayException) GD.Print($"OPENNV_SPEAKER_AWAY {error.Message}"); else Refuse(error);
             if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null && voice.Topic == topic) Release(voice);
             if (packageCompleted is null) _emptyCompletions.Mark(speaker, topic); else _emptyCompletions.MarkPackage(speaker, topic, packageCompleted);
         }
@@ -521,6 +525,9 @@ internal partial class RuntimeNativeSpeech : Node
     internal FalloutDialogueSpeaker SpeakerIdentity(FalloutFormKey speaker) => _references?.DialogueIdentity(speaker) ??
         FalloutDialogueSpeaker.Read(_stack, FalloutDialogueTopic.RequiredForm(_stack.GetEffective(speaker), "NAME"), _templates?.Invoke(speaker));
 
+    // Told to speak while they are nowhere near: nobody hears it, and nothing is wrong.
+    private sealed class SpeakerAwayException(FalloutFormKey speaker) : NotSupportedException($"Source speaker {speaker} has no visible resident runtime actor.");
+
     private Node3D ResidentSpeaker(FalloutPluginRecord speaker)
     {
         if (_stack.GetEffective(FalloutDialogueTopic.RequiredForm(speaker, "NAME")).Signature == "TACT")
@@ -534,7 +541,7 @@ internal partial class RuntimeNativeSpeech : Node
         {
             var node = presentation(speaker.FormKey);
             if (node is not RuntimeNativeNpc && node is not RuntimeNativeCreature || !node.IsVisibleInTree())
-                throw new NotSupportedException($"Source speaker {speaker.FormKey} has no visible resident runtime actor.");
+                throw new SpeakerAwayException(speaker.FormKey);
             return node;
         }
         var actors = GetTree().Root.FindChildren("*", "", true, false).OfType<Node3D>()
@@ -574,6 +581,7 @@ internal partial class RuntimeNativeSpeech : Node
         voice.Lip = null; voice.LipWeights = [];
         ClearResponseSound(voice);
         EndListenerAnimation(voice);
+        if (voice.Radio is { Transient: true }) { PlayBroadcast(voice, info, response); return; }
         if (response.ListenerAnimation is { } listenerAnimation)
         {
             var listener = voice.Listener ?? throw new InvalidDataException("Response listener IDLE has no source listener.");
@@ -665,7 +673,7 @@ internal partial class RuntimeNativeSpeech : Node
             voice.Spatial = spoken;
             spoken.Completed += () =>
             {
-                if (spoken.Failure is { } problem) Fail(new InvalidOperationException($"Recorded speech interrupted: {problem}."));
+                if (spoken.Failure is { } problem and not "speaker-unloaded") Fail(new InvalidOperationException($"Recorded speech interrupted: {problem}."));
                 else voice.Advance = true;
             };
         }
@@ -695,16 +703,22 @@ internal partial class RuntimeNativeSpeech : Node
             foreach (var entry in frame)
                 if (entry.Voice.Info is not null && entry.Voice.Generation == entry.Generation)
                 {
-                    if (entry.Voice.Radio is not null) UpdateRadioListener(entry.Voice);
+                    var radio = entry.Voice.Radio;
+                    if (radio is not null) UpdateRadioListener(entry.Voice);
                     try { ProcessVoice(entry.Voice, delta); }
-                    catch (Exception error) when (entry.Voice.Radio is null && error is InvalidDataException or NotSupportedException or FileNotFoundException or KeyNotFoundException)
+                    catch (Exception error) when (radio is { Transient: true } && error is InvalidDataException or NotSupportedException or FileNotFoundException or
+                        KeyNotFoundException or InvalidOperationException)
+                    { Refuse(error); LeaveAir(entry.Voice, radio!, 0); Falter(entry.Voice.Reference); }
+                    catch (Exception error) when (radio is null && error is InvalidDataException or NotSupportedException or FileNotFoundException or KeyNotFoundException)
                     {
                         // One line that goes wrong costs that line, and not everybody's voice.
                         Refuse(error); GiveUp(entry.Voice);
                     }
                 }
             AdvanceShouts();
+            AdvanceBroadcasts(delta);
             AdvanceDeferredSpeech();
+            AdvanceToldToTalk(delta);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or
             InvalidOperationException or KeyNotFoundException or OverflowException)
@@ -777,6 +791,7 @@ internal partial class RuntimeNativeSpeech : Node
         {
             InfoCompleted?.Invoke(completed.Record.FormKey);
             radio.CompleteLine();
+            if (radio.Broadcast && !OnAir(radio.Station!)) radio.Abandon();
             if (radio.Info is { } next)
                 StartCore(voice.Command!, _stack.GetEffective(voice.Reference), radio.Topic!.Value, null,
                     selectedInfo: next, radio: radio);
@@ -856,6 +871,7 @@ internal partial class RuntimeNativeSpeech : Node
     {
         _references?.UnbindGreetingPlayer(IsGreetingPlayer);
         _references?.UnbindTalking(QueryIsTalking);
+        _receiver?.Dispose(); _receiver = null;
         StopVoices();
     }
     private void StopVoices()
@@ -892,6 +908,7 @@ internal partial class RuntimeNativeSpeech : Node
 
     private static void RetireRadioPcm(Voice voice)
     {
+        if (IsInstanceValid(voice.Room)) { voice.Room!.Stop(); voice.Room.Stream = null; }
         if (voice.Pcm is not { } pcm) return;
         voice.Player.Stop();
         if (voice.Player.Stream == pcm.Stream) voice.Player.Stream = null;

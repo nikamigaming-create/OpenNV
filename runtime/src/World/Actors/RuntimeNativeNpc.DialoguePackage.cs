@@ -47,7 +47,7 @@ internal partial class RuntimeNativeNpc
         }
         var dialogue = FalloutDialoguePackage.Read(package);
         if (dialogue.TriggerLocation is not null && _aiStack!.RuntimeFormId(dialogue.Target) != 0x14 && dialogue.ControlsTargetMovement)
-            throw new NotSupportedException("Dialogue trigger location needs target movement ownership.");
+            FalloutPackageParts.Report(package.FormKey, "leading the listener to where they meet");
         var motion = _aiWorld?.Get(Appearance.Reference!.Value).PackageMotion;
         var restored = initializing && motion?.Package == package.FormKey && motion.DialogueCompleted;
         if (restored && wait is not null)
@@ -213,12 +213,14 @@ internal partial class RuntimeNativeNpc
 
     private bool DialogueTriggerContains(FalloutDialogueTriggerLocation trigger, Vector3 target)
     {
-        if (trigger.Type == 2) return target.DistanceTo(_dialogueWaitPosition) <= trigger.Radius * Skeleton.UnitsToMetres;
+        // A place without a size is where two people stand talking.
+        var reach = (trigger.Radius > 0 ? trigger.Radius : FalloutPackageParts.SpeakingDistance) * Skeleton.UnitsToMetres;
+        if (trigger.Type == 2) return target.DistanceTo(_dialogueWaitPosition) <= reach;
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue trigger has no shared placement owner.");
         var placement = trigger.Type == 3 ? world.EditorPlacement(Appearance.Reference!.Value) :
             world.Placement(world.PackagePlace(Appearance.Reference!.Value, trigger.Type, trigger.Reference)!.Value);
         if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
         var point = GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) * Skeleton.UnitsToMetres);
-        return target.DistanceTo(point) <= trigger.Radius * Skeleton.UnitsToMetres;
+        return target.DistanceTo(point) <= reach;
     }
 }

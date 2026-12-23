@@ -37,8 +37,8 @@ internal partial class RuntimeNativeSpeech
 
     internal bool CanCaptureState => CanCaptureFinishedState || Error is null && !_emptyCompletions.Active &&
         _deferredRequests.Count == 0 && _npcDialogueParticipants.Count == 0 &&
-        _channels.Values.All(voice => InactiveVoiceSettled(voice) || CanCaptureRadioVoice(voice)) &&
-        _radioConversations.Where(pair => pair.Value.Active).All(pair =>
+        _channels.Values.All(voice => voice.Radio is { Transient: true } || InactiveVoiceSettled(voice) || CanCaptureRadioVoice(voice)) &&
+        _radioConversations.Where(pair => pair.Value.Active && !pair.Value.Transient).All(pair =>
             _channels.TryGetValue(pair.Key, out var voice) && CanCaptureRadioVoice(voice));
 
     internal FalloutNativeFinishedSpeechSnapshot CaptureState()
@@ -49,7 +49,7 @@ internal partial class RuntimeNativeSpeech
         {
             var snapshot = CaptureHistory() with
             {
-                ActiveRadio = _channels.Values.Where(voice => voice.Info is not null)
+                ActiveRadio = _channels.Values.Where(voice => voice.Info is not null && voice.Radio is not { Transient: true })
                     .OrderBy(voice => voice.Reference.ToString(), StringComparer.Ordinal).Select(voice =>
                         new FalloutActiveRadioVoiceSnapshot(voice.Radio!.CaptureActiveState(), voice.Generation,
                             voice.ResponseIndex, voice.Binding!, voice.Pcm!.Data.MediaSha256,

@@ -33,6 +33,9 @@ internal sealed record FalloutDialogueSpeaker(FalloutFormKey Actor, FalloutFormK
     {
         var record = records.GetEffective(actor);
         var traits = record.Signature == "TACT" ? record : FalloutActorTemplateOwner.Resolve(records, record, 1, selection);
+        // A radio station need not have a voice of its own: each of its lines names who speaks it.
+        if (record.Signature == "TACT" && !record.ReadSubrecords().Any(field => field.Signature == "VNAM"))
+            return new(actor, traits.FormKey, actor, "", null, false, selection) { RecordType = "TACT" };
         var voice = records.GetEffective(FalloutDialogueTopic.RequiredForm(traits, record.Signature == "TACT" ? "VNAM" : "VTCK"));
         if (voice.Signature != "VTYP") throw new InvalidDataException($"Actor {actor} voice is not VTYP.");
         var name = FalloutDialogueTopic.Text(voice.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span);

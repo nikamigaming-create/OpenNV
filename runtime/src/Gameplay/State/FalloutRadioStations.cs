@@ -38,6 +38,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
     internal IReadOnlyDictionary<FalloutFormKey, string> SourceErrors => _sourceErrors;
     internal IReadOnlyList<FalloutRadioStation> Available => _reception.Where(value => value.Available && value.Station.PipBoy)
         .Select(value => value.Station).ToArray();
+    internal bool Hears(FalloutFormKey station) => _evaluated.TryGetValue(station, out var known) && known.Reception.Available;
     internal long Revision { get; private set; }
     internal long ForcedUpdates { get; private set; }
     private bool _childWorldReception;
@@ -101,6 +102,8 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             MathF.Floor(from.Position[1] / 4096) == MathF.Floor(to.Position[1] / 4096);
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<FalloutFormKey, FalloutReferencePlacement> _outside = [];
+    private readonly Dictionary<FalloutFormKey, FalloutReferencePlacement?> _exits = [];
     private Task<Dictionary<FalloutFormKey, HashSet<FalloutFormKey>>>? _linksRead;
     /// <summary>Reads which rooms lead to which, on another thread, before a station asks.</summary>
     internal void ReadLinksAhead() => _linksRead ??= Task.Run(ReadLinks);
@@ -125,8 +128,28 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             var to = FalloutCellSceneReader.ParentCell(target) ?? throw new InvalidDataException("Radio portal target has no source CELL.");
             if (!links.TryGetValue(from, out var neighbors)) links.Add(from, neighbors = []);
             neighbors.Add(to);
+            var exit = FalloutCellSceneReader.ReadTeleport(door)!;
+            if (Outdoors(to) && !Outdoors(from)) _outside.TryAdd(from, new(to, exit.Position, [0, 0, 0]));
         }
         return links;
+        bool Outdoors(FalloutFormKey cell) => (FalloutCellSceneReader.ReadDefinition(records, cell).Flags & FalloutCellSceneReader.InteriorCellFlag) == 0;
+    }
+
+    // Rooms lie nowhere on the map. How far a mast is counts from where one
+    // comes out, through as few doors as it takes.
+    private FalloutReferencePlacement Outside(FalloutReferencePlacement at)
+    {
+        if (!Interior(at.Cell)) return at;
+        if (_exits.TryGetValue(at.Cell, out var known)) return known ?? at;
+        LinkCells();
+        FalloutReferencePlacement? found = null;
+        var visited = new HashSet<FalloutFormKey> { at.Cell };
+        var pending = new Queue<FalloutFormKey>(); pending.Enqueue(at.Cell);
+        while (found is null && pending.TryDequeue(out var current))
+            if (_outside.TryGetValue(current, out var exit)) found = exit;
+            else foreach (var next in _links.GetValueOrDefault(current) ?? []) if (visited.Add(next)) pending.Enqueue(next);
+        _exits[at.Cell] = found;
+        return found ?? at;
     }
 
     private bool InteriorLink(FalloutFormKey from, FalloutFormKey to)
@@ -144,10 +167,10 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
         return false;
     }
 
-    private bool ReceivesWorld(FalloutFormKey? listener, FalloutFormKey transmitter)
+    private bool ReceivesWorld(FalloutFormKey? listener, FalloutFormKey transmitter, bool sameMap = false)
     {
         if (listener == transmitter) return true;
-        if (!_childWorldReception || listener is not { } current) return false;
+        if (!_childWorldReception && !sameMap || listener is not { } current) return false;
         var visited = new HashSet<FalloutFormKey>();
         while (visited.Add(current))
         {
@@ -193,12 +216,15 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
                     available = LinkedWorld(player.Cell, sourceWorld); break;
                 case FalloutRadioRange.Radius:
                     var anchor = world.Placement(station.PositionReference ?? station.Reference);
-                    var from = Cell(anchor.Cell); var to = Cell(player.Cell);
-                    if (anchor.Cell != player.Cell && (from.Worldspace is null || from.Worldspace != to.Worldspace))
-                        throw new NotSupportedException("Radio radius across portal spaces requires its native distance owner.");
-                    var dx = (double)anchor.Position[0] - player.Position[0];
-                    var dy = (double)anchor.Position[1] - player.Position[1];
-                    var dz = (double)anchor.Position[2] - player.Position[2];
+                    var here = player;
+                    if (anchor.Cell != player.Cell) { anchor = Outside(anchor); here = Outside(player); }
+                    var from = Cell(anchor.Cell); var to = Cell(here.Cell);
+                    // A walled town is a land of its own on the same map as the one around it.
+                    if (anchor.Cell != here.Cell && (from.Worldspace is not { } sender || to.Worldspace is not { } listener ||
+                        !ReceivesWorld(listener, sender, true) && !ReceivesWorld(sender, listener, true))) { available = false; break; }
+                    var dx = (double)anchor.Position[0] - here.Position[0];
+                    var dy = (double)anchor.Position[1] - here.Position[1];
+                    var dz = (double)anchor.Position[2] - here.Position[2];
                     distance = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
                     available = distance < station.Radius; break;
                 default: throw new NotSupportedException("Radio range has no owner.");
@@ -251,6 +277,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
         }
         _initialRefresh = false;
         if (!_reception.SequenceEqual(reception)) { _reception = reception; ++Revision; }
+        world.PipBoyRadio.Resume(_reception);
         if (force) ++ForcedUpdates;
     }
 

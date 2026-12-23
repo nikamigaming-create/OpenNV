@@ -132,8 +132,7 @@ internal sealed record FalloutActorSandboxMotionFailure(FalloutFormKey Reference
                 throw new InvalidDataException("Stopped Sandbox zero-turn failure differs from its source movement fields.");
         }
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(Base), 32, actor.Templates);
-        if (!owner.ReadSubrecords().Any(field => field.Signature == "PKID" && field.Data.Length == 4 &&
-            owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Package))
+        if (!actor.HasPackage(owner, Package))
             throw new InvalidDataException("Stopped Sandbox is absent from the winning actor package list.");
 
         void RequireHash(FalloutFormKey key, string hash)

@@ -186,7 +186,6 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
     internal RuntimeNativeProjectileFlight PrepareProjectile(FalloutProjectile source, float gravity,
         Vector3 origin, Vector3 direction, uint collisionMask, IEnumerable<Rid> exclusions)
     {
-        source.RequireFlightBounceOwner();
         var friction = source.Type == 2 ? FalloutGameSettingFloats.Read(_records, "fGrenadeFriction") : 0;
         var restitution = source.Type == 2 ? FalloutGameSettingFloats.Read(_records, "fGrenadeRestitution") : 0;
         if (friction < 0 || restitution < 0)

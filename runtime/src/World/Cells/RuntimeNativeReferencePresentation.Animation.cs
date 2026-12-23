@@ -90,7 +90,10 @@ internal partial class RuntimeNativeReferencePresentation
 
     internal void PlayGroup(FalloutFormKey key, string group, int initialization)
     {
+        if (OutOfSight(key)) return;
         var matching = ObjectControllers(key).Where(controller => controller.SourceController >= 0 && controller.HasSequence(group)).ToArray();
+        // A radio told to play what only a loudspeaker can: nothing happens.
+        if (matching.Length == 0) { if (_unmoved.Add((key, group))) GD.Print($"OPENNV_PLAY_GROUP_ABSENT reference={key} group={group}"); return; }
         if (matching.Length != 1) throw new NotSupportedException($"Reference {key} has no unique source animation group {group}.");
         var motion = _nodes[key].GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault();
         motion?.RequireScriptSelection(matching[0]);
@@ -98,14 +101,20 @@ internal partial class RuntimeNativeReferencePresentation
         motion?.ScriptSelected(matching[0]);
     }
 
+    private readonly HashSet<(FalloutFormKey, string)> _unmoved = [];
+    // Put into the world a moment ago, or left behind in another place: not here to be seen moving.
+    private bool OutOfSight(FalloutFormKey key) => !_nodes.ContainsKey(key) && !_referencesByKey.ContainsKey(key);
+
     internal bool IsAnimPlaying(FalloutFormKey key, string? group)
     {
+        if (OutOfSight(key)) return false;
         var controllers = ObjectControllers(key);
         if (group is null) return controllers.Any(controller => controller.Playing);
         // The optional group selects a sequence type, not an active clip name.
         // Object alternatives in one source manager share that type. Actor
         // upper/lower-body types and absent groups remain explicit boundaries.
         var matching = controllers.Where(controller => controller.SourceController >= 0 && controller.HasSequence(group)).ToArray();
+        if (matching.Length == 0) return false;
         if (matching.Length != 1) throw new NotSupportedException($"Reference {key} has no unique animation type for group {group}.");
         return matching[0].Playing;
     }

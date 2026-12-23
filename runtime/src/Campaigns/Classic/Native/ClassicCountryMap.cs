@@ -59,6 +59,9 @@ internal sealed class ClassicCountryMap
     internal List<string> Lost { get; } = [];
     private void Settle(ClassicSiteRecipe recipe)
     {
+        bool Within(Vector2 spot) => spot.X >= 8 && spot.Y >= 8 && spot.X <= Width - 9 && spot.Y <= Height - 9;
+        bool Taken(Vector2 spot, bool moved) => !Within(spot) || Places.Any(place => Outside(place, spot) < recipe.Clear + 2) ||
+            moved && Sites.Any(site => site.Far(spot) < site.Recipe.Clear + recipe.Clear);
         Vector2 at; var yaw = Mathf.DegToRad(recipe.Turn); float level;
         if (recipe.Between is { Length: 2 } ends)
         {
@@ -66,14 +69,27 @@ internal sealed class ClassicCountryMap
             if (Named(ends[0]) is not { } from || Named(ends[1]) is not { } to) { Lost.Add($"{recipe.Name}: no place {ends[0]} or {ends[1]}"); return; }
             var road = Roads.Select(way => way[0].DistanceTo(from.At) < 6 && way[^1].DistanceTo(to.At) < 6 ? way : way[^1].DistanceTo(from.At) < 6 && way[0].DistanceTo(to.At) < 6 ? [.. way.Reverse()] : null).FirstOrDefault(way => way is not null);
             if (road is null) { Lost.Add($"{recipe.Name}: no road from {ends[0]} to {ends[1]}"); return; }
-            var far = recipe.Share * road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)); var step = 0;
-            while (step + 2 < road.Length && far > road[step].DistanceTo(road[step + 1])) { far -= road[step].DistanceTo(road[step + 1]); step++; }
-            var on = road[step].MoveToward(road[step + 1], far); var way = (Ground(road[Math.Min(road.Length - 1, step + 3)]) - Ground(road[Math.Max(0, step - 2)])).Normalized(); var right = new Vector2(-way.Y, way.X);
-            at = Map(Ground(on) + right * recipe.Aside); var facing = recipe.Aside > 0 ? -right : right; yaw += Mathf.Atan2(facing.X, facing.Y); level = Math.Abs(recipe.Aside) < 50 ? HeightAt(on) : HeightAt(at);
+            var length = road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)); var turn = yaw;
+            (at, yaw, level) = Beside(recipe.Share, 0);
+            // Where a town has taken the spot, the nearest free one along the same road does, or one farther from its edge.
+            if (Taken(at, false))
+                foreach (var (share, aside) in new[] { 0f, 30, 60, 90 }.SelectMany(aside => Enumerable.Range(1, 49).Select(step => step / 50f).OrderBy(share => Math.Abs(share - recipe.Share)).Select(share => (share, aside))))
+                {
+                    var free = Beside(share, aside); if (Taken(free.At, true)) continue;
+                    (at, yaw, level) = free; break;
+                }
+            (Vector2 At, float Yaw, float Level) Beside(float share, float farther)
+            {
+                var far = share * length; var step = 0; var aside = recipe.Aside + (recipe.Aside < 0 ? -farther : farther);
+                while (step + 2 < road.Length && far > road[step].DistanceTo(road[step + 1])) { far -= road[step].DistanceTo(road[step + 1]); step++; }
+                var on = road[step].MoveToward(road[step + 1], far); var way = (Ground(road[Math.Min(road.Length - 1, step + 3)]) - Ground(road[Math.Max(0, step - 2)])).Normalized(); var right = new Vector2(-way.Y, way.X);
+                var beside = Map(Ground(on) + right * aside); var facing = aside > 0 ? -right : right;
+                return (beside, turn + Mathf.Atan2(facing.X, facing.Y), Math.Abs(aside) < 50 || !Within(beside) ? HeightAt(on) : HeightAt(beside));
+            }
         }
         else if (recipe.At is { Length: 2 } spot) { at = new(spot[0], spot[1]); level = HeightAt(at); }
         else { Lost.Add(recipe.Name + ": no spot is given"); return; }
-        if (at.X < 8 || at.Y < 8 || at.X > Width - 9 || at.Y > Height - 9 || Places.Any(place => Outside(place, at) < recipe.Clear + 2)) { Lost.Add($"{recipe.Name}: {at} lies in a town or over the edge"); return; }
+        if (Taken(at, false)) { Lost.Add($"{recipe.Name}: {at} lies in a town or over the edge"); return; }
         level = Math.Max(level, Sea + 1); var reach = (int)MathF.Ceiling(recipe.Clear * 2.4f / Metres);
         for (var y = Math.Max(0, (int)at.Y - reach); y <= Math.Min(Height - 1, at.Y + reach); y++)
             for (var x = Math.Max(0, (int)at.X - reach); x <= Math.Min(Width - 1, at.X + reach); x++)

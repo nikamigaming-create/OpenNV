@@ -378,10 +378,11 @@ internal partial class RuntimeNativeOpeningStageDriver
             case FalloutReferenceEffectKind.ScriptPackage:
                 if (_pluginStack.RuntimeFormId(effect.Target!.Value) != 0x14)
                 {
-                    if (effect.Argument is not null) throw new NotSupportedException("NPC script package simulation is unbound.");
-                    // NPC AddScriptPackage is rejected, so no script override can
-                    // be resident. Reevaluate without deleting any base package.
-                    EvaluateActorPackages(effect.Target.Value, false);
+                    if (_scripts.References!.HandScriptPackage(effect.Target.Value, effect.Argument))
+                    {
+                        Godot.GD.Print($"OPENNV_SCRIPT_PACKAGE reference={effect.Target} package={effect.Argument}");
+                        EvaluateActorPackages(effect.Target.Value, false);
+                    }
                 }
                 else _playerPackage!.Apply(effect.Argument);
                 break;
@@ -397,9 +398,12 @@ internal partial class RuntimeNativeOpeningStageDriver
                 ReferencePresentation().Apply(effect);
                 break;
             case FalloutReferenceEffectKind.Conversation:
-                (_conversation ?? throw new InvalidOperationException("Conversation owner is absent.")).Request(
-                    effect.Target ?? throw new InvalidDataException("Conversation speaker is absent."),
-                    effect.Argument ?? throw new InvalidDataException("Conversation target is absent."), effect.Topic);
+                var talks = effect.Target ?? throw new InvalidDataException("Conversation speaker is absent.");
+                var hears = effect.Argument ?? throw new InvalidDataException("Conversation target is absent.");
+                if (_pluginStack.RuntimeFormId(talks) == 0x14) (talks, hears) = (hears, talks); // the player speaks to somebody: that one answers
+                if (_pluginStack.RuntimeFormId(hears) != 0x14)
+                    (_speech ?? throw new InvalidOperationException("Speech owner is absent.")).TellToTalk(talks, hears, effect.Topic);
+                else (_conversation ?? throw new InvalidOperationException("Conversation owner is absent.")).Request(talks, hears, effect.Topic);
                 break;
             case FalloutReferenceEffectKind.SetStage:
                 Godot.GD.Print($"OPENNV_NATIVE_REFERENCE_SET_STAGE source={effect.Source} quest={effect.Target} stage={effect.Stage}");

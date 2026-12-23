@@ -84,13 +84,15 @@ internal static class FalloutNpcFaceMaterial
                     (BinaryPrimitives.ReadUInt32LittleEndian(acbs.Span) & 0x00400000) != 0,
                     appearance.Female, appearance.Race);
                 var bytes = readResource(path);
-                if (bytes is null) blockers.Add($"facegen-base-mod-resource-absent:{path}");
+                // A face the files hold no tint for keeps the plain one.
+                if (bytes is null) Console.WriteLine($"OPENNV_FACE_TINT_DIVERGENCE npc={appearance.Npc} missing={path}");
                 else baseMod = OwnedDds(path, bytes);
             }
         }
         RequireResource(baseTexturePath, readResource, blockers);
         RequireResource(normalTexturePath, readResource, blockers);
-        if (scatteringTexturePath is { } scattering) RequireResource(scattering, readResource, blockers);
+        // Skin without a map of how light passes through it is plain skin.
+        if (scatteringTexturePath is { } scattering && readResource(scattering) is not { Length: > 0 }) scatteringTexturePath = null;
         return new FalloutNpcFaceMaterialInputs(baseTexturePath, normalTexturePath, scatteringTexturePath,
             baseMod, detailMod, settings, blockers);
     }

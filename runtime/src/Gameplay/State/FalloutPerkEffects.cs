@@ -10,8 +10,8 @@ internal enum FalloutPerkPoint : byte
     BookPoints = 11, HealingTaken = 12, BuyPrice = 17, IgnoreLockedTerminal = 20, LeftOnTheDead = 21, CarryWeight = 22, AddictionChance = 23, AddictionLength = 24,
     ChemLength = 25, DrunkRadiation = 26, Activate = 27, MysteriousStranger = 28, ParalyzingPalm = 29, HackingSkill = 30, IgnoreRunning = 31, IgnoreBrokenLock = 32,
     ConcentratedFire = 33, Spread = 34, KillActionPoints = 35, EnemyCriticalChance = 36, ReloadSpeed = 37, EquipSpeed = 38, ActionPointRecovery = 39,
-    ActionPointCost = 40, MissFortune = 41, RunSpeed = 42, AttackSpeed = 43, RadiationConsumed = 44, Meltdown = 46, JuryRigging = 48,
-    AlwaysFastTravel = 51, KnockdownChance = 52, StrengthNeeded = 53, LightItems = 55, ThresholdOfOwner = 56, AmmunitionReturned = 57,
+    ActionPointCost = 40, MissFortune = 41, RunSpeed = 42, AttackSpeed = 43, RadiationConsumed = 44, Meltdown = 46, SeesHealth = 47, JuryRigging = 48,
+    AlwaysFastTravel = 51, KnockdownChance = 52, StrengthNeeded = 53, AimingMoveSpeed = 54, LightItems = 55, ThresholdOfOwner = 56, AmmunitionReturned = 57,
     ThresholdOfTarget = 58, ThrowSpeed = 59, HelperChance = 67, ItemWear = 68, BlastRadius = 72,
 }
 

@@ -67,8 +67,7 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         FalloutReferencePlacement location;
         if (LocationType == 2)
         {
-            var start = currentLocation is null ? world.ActorPackageStartLocation(actor) ??
-                throw new NotSupportedException("Current-location Travel requires its observed start pose.") : null;
+            var start = currentLocation is null ? world.ActorPackageStartLocation(actor) : null; currentLocation ??= world.Placement(actor).Position;
             location = start is null ? world.Placement(actor) with { Position = (float[])currentLocation!.Clone() } : new(start.Cell, start.Position, [0, 0, 0]);
         }
         else if (LocationType == 3) location = world.EditorPlacement(actor);

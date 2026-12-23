@@ -66,6 +66,8 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
     internal void Play(FalloutFormKey caller, FalloutFormKey sound, bool systemSound = false)
         => Play(caller, sound, systemSound, null);
 
+    internal bool Bound => _binding is not null;
+
     internal void PlayAtReference(FalloutFormKey reference, FalloutFormKey sound)
     {
         if (records.RuntimeFormId(reference) != 0x14 &&

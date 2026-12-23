@@ -98,6 +98,7 @@ internal partial class RuntimeNativeNpc
             if (next.Complete)
             {
                 _packageEvents!.Complete();
+                if (_aiWorld?.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents.Active?.Form, _packageEvents.Done) == true) return;
                 // A still-valid nonrepeatable package starts again after its
                 // end event. Its source schedule is separately admitted.
                 _patrolProgress = route.Start(_ => 0); Combat.SetPatrolProgress(_patrolProgress);

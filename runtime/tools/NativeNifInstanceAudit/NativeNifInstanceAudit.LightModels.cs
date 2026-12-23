@@ -77,12 +77,8 @@ public partial class NativeNifInstanceAudit
             var other = new Node3D();
             other.SetMeta("opennv_nif_unreferenced_point_light", true);
             attach.AddChild(other);
-            try
-            {
-                _ = RuntimeNativePlacedLightBuilder.ModelAttachment(model);
-                throw new InvalidOperationException("Ambiguous embedded lamps silently selected one candidate.");
-            }
-            catch (NotSupportedException error) when (error.Message.Contains("embedded NiPointLight", StringComparison.Ordinal)) { }
+            if (RuntimeNativePlacedLightBuilder.ModelAttachment(model) != embedded)
+                throw new InvalidOperationException("Of several embedded lamps the first one no longer carries the light.");
         }
         finally { model.Free(); }
         try

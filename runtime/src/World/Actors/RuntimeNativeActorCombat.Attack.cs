@@ -71,7 +71,7 @@ internal sealed partial class RuntimeNativeActorCombat
             var reach = model.ReadSubrecords().Single(field => field.Signature == "RNAM").Data.Span;
             if (reach.Length != 1) throw new InvalidDataException("Creature reach extent is invalid.");
             _creatureReachGameUnits = reach[0];
-            _movementPath = SelectPath(directory, "locomotion/mtfastforward", "locomotion/mtforward", "mtforward");
+            _movementPath = SelectPath(directory, "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle");
             _attackPaths = SelectAttackPaths(directory, "h2hattackleft", "h2hattackright");
             _combatIdle = Clip(SelectPath(directory, "mtidle", "locomotion/mtidle"), true);
         }
@@ -118,7 +118,8 @@ internal sealed partial class RuntimeNativeActorCombat
         // A committed finite strike finishes its source animation. Other
         // decision boundaries may replace a broken, consumed or exhausted
         // weapon through the same inventory selection used at combat entry.
-        if (_enemyWeapon is { } current &&
+        if (_weaponChanged && (state.Action != "attack" || state.StartPending || _enemyWeapon is { } lost && !_enemyWeaponHandling!.CanUse(lost))) state = ReselectCombatWeapon(state);
+        else if (_enemyWeapon is { } current &&
             (state.Action != "attack" || state.StartPending || current.Automatic) &&
             (!_enemyWeaponHandling!.CanUse(current) ||
              Ranged && current.AmmoRegenerationSeconds == 0 && !_enemyWeaponHandling.CanFire(current) && !_enemyWeaponHandling.CanReload(current)))

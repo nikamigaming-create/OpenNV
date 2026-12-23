@@ -107,8 +107,12 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal FalloutSpecialAllocationBinding SpecialAllocationBinding => _playerActorValues.AllocationBinding;
     internal GameplayVitals Vitals => _vitals.State;
     private FalloutActorDefenseResolver? _incomingDefense;
+    /// <summary>Who struck the player last, and how often the player has been struck.</summary>
+    internal FalloutFormKey? LastHitBy { get; private set; }
+    internal long HitsTaken { get; private set; }
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
+        LastHitBy = damage.By; ++HitsTaken;
         _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
         var defense = ReadSharedPlayerDefense(); var amount = damage.Amount; var limb = damage.LimbMultiplier;
         FalloutStrike? strike = null;
@@ -420,6 +424,9 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             reference => ReferencePresentation().TryResolve(reference), ReferenceDistance, ReferenceInZone, ActorSitting,
             _scripts.References!.GetDeadCount, DialogueActorDead);
         _speech.ListenerPosition = () => _player.GlobalPosition;
+        _scripts.References!.LivePlayer = () => PlayerStands;
+        _scripts.References!.LiveUnitsToMetres = () => _player.UnitsToMeters;
+        _speech.StationInRange = station => _scripts.Radio?.Hears(station) == true;
         AddChild(_speech);
         ConfigureConversation();
         ConfigureDetectionAndFinishedSpeech();

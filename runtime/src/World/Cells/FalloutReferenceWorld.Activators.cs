@@ -15,13 +15,13 @@ internal sealed partial class FalloutReferenceWorld
             throw new InvalidOperationException($"Logical activator action requires an ACTI, not {source.Signature}.");
         if (instance.DoorMotion is not null)
             throw new NotSupportedException($"ACTI {reference} retains an Open/Close motion that needs its actual owner.");
-        foreach (var field in source.ReadSubrecords().Where(field => field.Signature is "VNAM" or "WNAM" or "RNAM" or "INAM"))
+        foreach (var field in source.ReadSubrecords().Where(field => field.Signature == "VNAM"))
         {
             if (field.Data.Length != 4)
                 throw new InvalidDataException($"ACTI {source.FormKey} {field.Signature} must contain a FormID.");
-            if (source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is not null)
-                throw new NotSupportedException($"Default activation of ACTI {reference} needs its source {field.Signature} activation owner.");
+            if (source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is { } sound && Sounds.Bound) Sounds.PlayAtReference(reference, sound);
         }
+        // A radio is switched on and off by the same bit that opens a door.
         // A plain activator's open/close callbacks are empty. Missing sequences
         // toggle this persistent logical bit without starting or resetting a clip.
         instance.DoorOpen = !instance.DoorOpen;

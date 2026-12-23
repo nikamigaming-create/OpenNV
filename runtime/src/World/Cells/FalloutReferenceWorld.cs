@@ -56,7 +56,7 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
     FalloutHitKnockback? HitKnockback = null, FalloutAmbientIdleSnapshot? AmbientIdle = null,
     bool RegionCellAttached = false, bool RegionImposterRole = false, FalloutSandboxRescanSnapshot? SandboxRescan = null,
     FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false,
-    FalloutFormKey? NpcRadioStation = null)
+    FalloutFormKey? NpcRadioStation = null, FalloutFormKey? ScriptPackage = null, bool ScriptPackageOver = false)
 {
     internal static void Validate(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
     {
@@ -70,6 +70,7 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
                 snapshot.Variables.Values.Any(value => !double.IsFinite(value)) ||
                 snapshot.RegionCellAttached && snapshot.Placement is null ||
                 snapshot.NpcRadioStation is { } radio && !ValidKey(radio) ||
+                (snapshot.ScriptPackage is { } handed ? !ValidKey(handed) : snapshot.ScriptPackageOver) ||
                 snapshot.Deleted && snapshot.DeletePending || snapshot.DeathCount is < 0 ||
                 snapshot.ObjectHealthPresent == true && snapshot.Destruction is null ||
                 !float.IsFinite(snapshot.Opacity) || snapshot.Opacity is < 0 or > 1 ||
@@ -350,6 +351,9 @@ internal sealed partial class FalloutReferenceInstance
     internal bool TalkedToPlayer { get; set; }
     internal bool? BroadcastState { get; set; }
     internal FalloutFormKey? NpcRadioStation { get; set; }
+    /// <summary>The one routine a script handed to somebody. It goes before all of their own until it is done, taken back or replaced.</summary>
+    internal FalloutFormKey? ScriptPackage { get; set; }
+    internal bool ScriptPackageOver { get; set; }
     internal FalloutFormKey? TalkingActivatorActor { get; set; }
     internal FalloutActorPackageMotion? PackageMotion { get; set; }
     internal void ObserveInitialSandboxMotion(FalloutFormKey package)
@@ -638,7 +642,8 @@ internal sealed partial class FalloutReferenceInstance
             SandboxMarker: marker,
             SandboxIdleSelection: SandboxIdleSelection, LastIdleRequest: LastIdleRequest, ReferenceEssential: ReferenceEssential, EssentialKnockout: EssentialKnockout,
             HitKnockback: HitKnockback, AmbientIdle: AmbientIdle?.Capture(),
-            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation);
+            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation,
+            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver);
     }
 }
 
@@ -1109,6 +1114,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 if (records.GetEffective(placement.Cell).Signature != "CELL") throw new InvalidDataException("Saved placement has no winning CELL.");
                 instance.Placement = placement.Copy();
             }
+            if (snapshot.ScriptPackage is { } handed) validated.RestoreScriptPackage(snapshot.Reference, handed, snapshot.ScriptPackageOver);
             if (snapshot.PackageStartLocation is { } packageStart)
                 validated.SetActorPackageStartLocation(snapshot.Reference, packageStart);
             // Effective access metadata belongs to the restored location, not

@@ -315,8 +315,9 @@ internal sealed partial class FalloutNifFile
             "bhkBlendCollisionObject" => ReadBlendCollisionObject(block, ref cursor),
             "bhkSimpleShapePhantom" => ReadSimpleShapePhantom(block, ref cursor),
             "bhkRigidBody" or "bhkRigidBodyT" => ReadRigidBody(block, ref cursor),
-            "bhkRagdollConstraint" or "bhkLimitedHingeConstraint" or "bhkMalleableConstraint" => ReadRagdollDeclaration(block, ref cursor),
+            "bhkRagdollConstraint" or "bhkLimitedHingeConstraint" or "bhkMalleableConstraint" or "bhkBreakableConstraint" => ReadRagdollDeclaration(block, ref cursor),
             "bhkHingeConstraint" => ReadHingeDeclaration(block, ref cursor),
+            "bhkPrismaticConstraint" => ReadSlidingDeclaration(block, ref cursor),
             "bhkMoppBvTreeShape" => ReadMoppShape(block, ref cursor),
             "bhkPackedNiTriStripsShape" => ReadPackedShape(block, ref cursor),
             "hkPackedNiTriStripsData" => ReadPackedData(block, ref cursor),
@@ -359,7 +360,7 @@ internal sealed partial class FalloutNifFile
         var blockIndex = block.Index;
         if (FileVersion != Version)
             throw new NotSupportedException("NIF joint descriptors require their complete modern source layout.");
-        if (block.TypeName is not ("bhkRagdollConstraint" or "bhkMalleableConstraint" or "bhkLimitedHingeConstraint" or "bhkHingeConstraint"))
+        if (block.TypeName is not ("bhkBreakableConstraint" or "bhkPrismaticConstraint" or "bhkRagdollConstraint" or "bhkMalleableConstraint" or "bhkLimitedHingeConstraint" or "bhkHingeConstraint"))
             throw new NotSupportedException(
                 $"NIF constraint block {blockIndex} type {block.TypeName} has no identity contract.");
         var entityCount = cursor.ReadUInt32("constraint entity count");
@@ -377,8 +378,8 @@ internal sealed partial class FalloutNifFile
         if (priority is not (1U or 3U))
             throw new NotSupportedException(
                 $"NIF constraint block {blockIndex} priority {priority} is unsupported.");
-        var wrappedType = block.TypeName switch { "bhkHingeConstraint" => 1U, "bhkLimitedHingeConstraint" => 2U, _ => RagdollConstraintType };
-        if (block.TypeName == "bhkMalleableConstraint")
+        var wrappedType = block.TypeName switch { "bhkHingeConstraint" => 1U, "bhkLimitedHingeConstraint" => 2U, "bhkPrismaticConstraint" => 6U, _ => RagdollConstraintType };
+        if (block.TypeName is "bhkMalleableConstraint" or "bhkBreakableConstraint")
         {
             wrappedType = cursor.ReadUInt32("malleable wrapped constraint type");
             var nestedCount = cursor.ReadUInt32("malleable nested constraint entity count");

@@ -54,12 +54,12 @@ internal static class ActivationParentContracts
                     "Logical ACTI close did not preserve independent world ownership.");
             }
             world.DefaultActivateUnanimatedActivator(parent);
-            foreach (var blocked in new uint[] { 0x925, 0x926, 0x927, 0x928 })
+            foreach (var switched in new uint[] { 0x925, 0x926, 0x928 })
             {
-                var before = JsonSerializer.Serialize(world.Capture());
-                Reject(() => world.DefaultActivateUnanimatedActivator(Key(blocked)));
-                Require(JsonSerializer.Serialize(world.Capture()) == before,
-                    "Unsupported ACTI activation declaration partially toggled world state.");
+                // Its sound, its kind of water and its kind of radio change nothing about being switched.
+                world.DefaultActivateUnanimatedActivator(Key(switched));
+                Require(world.LogicalActivatorOpenState(Key(switched)) == 1, "A thing with a sound of its own was not switched on.");
+                world.DefaultActivateUnanimatedActivator(Key(switched));
             }
             var unchanged = JsonSerializer.Serialize(world.Capture());
             foreach (var root in new uint[] { 0x912, 0x913, 0x916, 0x917, 0xa00, 1 })

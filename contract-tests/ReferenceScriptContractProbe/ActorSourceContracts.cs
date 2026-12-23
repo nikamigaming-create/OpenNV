@@ -294,7 +294,7 @@ internal static partial class ActorSourceContracts
                 activatorSpeaker.TraitsOwner == Key(0x846) && activatorSpeaker.VoiceType == Key(0x850) && activatorSpeaker.Race is null &&
                 FalloutDialogueSpeaker.AllowsPlayerDialogue(records, Key(0x846)), "Talking activator invented an actor/template/faction owner.");
             Reject(() => FalloutDialogueSpeaker.Read(records, Key(0x848)));
-            Reject(() => FalloutDialogueSpeaker.Read(records, Key(0x849)));
+            Check(FalloutDialogueSpeaker.Read(records, Key(0x849)) is { VoiceName: "", RecordType: "TACT" }, "A station without a voice of its own lost the speakers of its lines.");
             var activatorConditions = new FalloutDialogueConditions(records, new FalloutQuestState(records), Key(0x90a), activatorSpeaker,
                 factions: _ => throw new InvalidDataException("Talking activator queried actor factions."));
             var activatorCondition = new FalloutCondition(records.GetEffective(Key(0x860)), 0, 1, 72, 0x846, 0, 0, 0);

@@ -14,7 +14,8 @@ internal partial class RuntimeNativeNpc
     private PackageSelection SelectSourcePackage()
     {
         _failedSelectionCondition = null;
-        var selected = FalloutAiPackages.Select(_aiStack!, Appearance.Npc, EvaluateSelectionCondition, _templates, _aiClock,
+        var selected = _aiWorld?.HandedPackage(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
+            FalloutAiPackages.Select(_aiStack!, Appearance.Npc, EvaluateSelectionCondition, _templates, _aiClock,
                 evaluateRunOn: true, eligible: package => _aiWorld?.PackageEligible(Appearance.Reference!.Value, package,
                     _aiClock, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
                     throw new NotSupportedException("NPC package eligibility has no reference state owner."));

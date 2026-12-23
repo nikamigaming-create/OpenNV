@@ -63,9 +63,12 @@ internal sealed class FalloutActorAnimationResources
             foreach (var name in names.Where(name => name.Equals(action, StringComparison.OrdinalIgnoreCase)))
                 matches.Add((path, name));
         }
+        if (matches.Count == 0) return null;
+        // Several files of that motion: the one named after it, not the one named after a weapon.
+        if (matches.Count > 1 && matches.Where(match => Path.GetFileName(match.Path).StartsWith(action, StringComparison.OrdinalIgnoreCase)).ToArray() is { Length: 1 } named)
+            matches = [.. named];
         if (matches.Count > 1)
             throw new NotSupportedException($"Source movement group {requested} has ambiguous exported matches: {string.Join(", ", matches.Select(match => match.Path))}.");
-        if (matches.Count == 0) return null;
         var selected = matches[0];
         if (_selectedGroups.TryGetValue(selected.Path, out var prior) && !prior.Equals(selected.Group, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Source animation {selected.Path} resolves to incompatible exported groups.");

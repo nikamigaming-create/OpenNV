@@ -50,11 +50,13 @@ internal static class RadioConversationContracts
                 "An exhausted, fully evaluated link set faulted instead of ending its original radio request.");
             Reject(() => radio.CompleteLine());
             world.SetBroadcastState(Key(900), 1);
-            Reject(() => radio.Start(Key(900)));
-            Require(!radio.Active && world.GetBroadcastState(Key(900)), "Missing continuous owner changed mode.");
+            phase = 0; radio.Start(Key(900));
+            Require(radio.Active && radio.Broadcast && radio.Transient && world.GetBroadcastState(Key(900)), "A station on the air by itself did not begin.");
+            radio.Abandon();
+            Require(!radio.Active && radio.CompletedLines == 3, "A broadcast cut short counted as said.");
             Console.WriteLine("OPENNV_RADIO_CONVERSATION_PASS fullReader=true stationPredicates=true remoteVoice=true defaultTopic=true " +
                 "sourceLinks=true freshConditions=true goodbye=true endedCold=true sourceBound=true noReplay=true activeCursorCold=true finishedOnlyCaptureRefused=true " +
-                "modePreserved=true interruptionAtomic=true continuousRefused=true");
+                "modePreserved=true interruptionAtomic=true continuousBroadcast=true");
         }
         finally { foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path); Directory.Delete(directory); }
     }

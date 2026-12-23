@@ -242,11 +242,11 @@ internal sealed partial class RuntimeNativeCreature
         Function.GetCurrentAIProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ??
             (_findFoodPackage is not null ? CurrentFindFoodProcedure : (int?)null) ??
             (_creatureEatPackage is not null ? _creatureEatProgress?.Creature?.Arrived == true ? 10 : 0 : (int?)null) ??
-            (_sandboxPackage is not null ? Combat?.ScriptSandboxProcedure ?? throw new NotSupportedException("Creature Sandbox has no live phase owner.") :
+            (_sandboxPackage is not null ? Combat?.ScriptSandboxProcedure ?? FalloutSandboxProcedure.Read(0, null) :
                 _followPackage is { } follower ? (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow) :
                 _guardPackage is not null ? (int)Procedure.Guard :
                 _travelPackage is not null ? CurrentTravelProcedure :
-                _aiPackage is null ? 0 : throw new NotSupportedException("Creature current AI procedure requires its admitted package-phase owner.")),
+                _aiPackage is not null && _packageEvents?.Done == true ? (int)Procedure.Done : 0),
         Function.IsMoving => Combat?.PackageMoving == true ? 1 : 0,
         Function.GetAttacked => Activity.Attacked ? 1 : 0,
         Function.GetPlantedExplosive => Activity.PlantedExplosive ? 1 : 0,
@@ -303,6 +303,7 @@ internal sealed partial class RuntimeNativeCreature
             ? _aiState.DeferredPackageContinuation : null;
         var selected = deferred is not null ? _aiRecords!.GetEffective(deferred.Assignment.Package) :
             restoreTravel || restoreGuard || restoreAccompany || restoreFollow || restorePatrol || restoreSandbox || restoreEat || restoreFindFood ? _aiRecords!.GetEffective(retained!.Package) :
+            _aiWorld!.HandedPackage(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
             FalloutAiPackages.Select(_aiRecords!, Appearance.Creature, PackageCondition, _aiState!.Templates, _aiClock,
                 evaluateRunOn: true,
                 eligible: package => _aiWorld!.PackageEligible(Appearance.Reference!.Value, package, _aiClock,
@@ -504,7 +505,7 @@ internal sealed partial class RuntimeNativeCreature
                 _patrol is not null && _patrolProgress?.Complete != true && !_evaluateRequested;
             if (!_packageSelectionAttempted || !PackageEndIdlePending && !(_travelPackage?.MustReach == true && _travelProgress?.Complete == false) &&
                 !patrolHolding &&
-                (_evaluateRequested || _packageClock <= 0 || scheduleTime != _aiScheduleTime || _aiQuestRevision != _aiQuests!.ProgressRevision))
+                (_evaluateRequested || _packageClock <= 0 || _aiWorld!.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) || scheduleTime != _aiScheduleTime || _aiQuestRevision != _aiQuests!.ProgressRevision))
             {
                 var forced = _evaluateRequested;
                 _evaluateRequested = false; _packageClock = 10;
@@ -549,7 +550,7 @@ internal sealed partial class RuntimeNativeCreature
                 { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
                 if (AdvanceAccompanyPortal(follow, delta)) { ClearFollowCaptureBlocker(); return; }
                 var target = NativeActorFollowTarget.Node(_aiRecords!, _aiWorld!, Combat, follow.Target, ResolvePackageTarget);
-                var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, Skeleton.UnitsToMetres) :
+                var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, this, Skeleton.UnitsToMetres) :
                     NativeActorFollowTarget.Plan(follow, GlobalPosition, target, Skeleton.UnitsToMetres);
                 if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
                 if (plan is not { } movement) { RefuseFollowWait("waiting-for-leader-destination"); return; }

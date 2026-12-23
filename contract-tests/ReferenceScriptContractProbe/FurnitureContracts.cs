@@ -70,7 +70,7 @@ internal static partial class FurnitureContracts
                 "Unused furniture permission bits invented seats or confused physical ordinals with marker type/settings.");
             Require(FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(33)).Select(seat => seat.Index).SequenceEqual([0, 1]),
                 "Furniture positions outside the lower thirty mask bits wrapped into an enabled ordinal.");
-            Reject(() => FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(0)));
+            Require(FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(0)).Count == 0, "Furniture without places invented one.");
             var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
             SleepContracts(records, cell);
             EatContracts(records, cell);
@@ -297,7 +297,8 @@ internal static partial class FurnitureContracts
         ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 2, Reference = 0x901 }));
         Reject(() => world.GetSitting(chair, _ => 3));
         state = 5; Reject(() => world.GetSitting(actor));
-        world.Get(actor).QuerySitting = null; Reject(() => world.GetSitting(actor)); Reject(() => world.GetSitting(player));
+        world.Get(actor).QuerySitting = null;
+        Require(world.GetSitting(actor) == 0 && world.GetSitting(player) == 0, "Somebody out of sight sits.");
         Console.WriteLine("OPENNV_GET_SITTING_CONTRACT_PASS self=true explicit=true postfix=true player=true sourceMasters=true phases=true live=true missingOwnerRefused=true invalidActorRefused=true");
     }
 

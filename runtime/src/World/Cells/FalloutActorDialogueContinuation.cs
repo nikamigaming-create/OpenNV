@@ -47,8 +47,7 @@ internal sealed record FalloutActorDialogueContinuation(FalloutActorPackageAssig
         var source = FalloutScriptPackage.Read(package);
         var dialogue = FalloutDialoguePackage.Read(package);
         if (NativeMovement != (source.LocationType is null or 2 or 3) || !FalloutDialoguePackage.SupportsWait(source) ||
-            !WaitReached && (source.LocationType != 3 || actor.PackageMotion?.Package != source.Form) ||
-            dialogue.TriggerLocation is not null && records.RuntimeFormId(dialogue.Target) != 0x14 && dialogue.ControlsTargetMovement)
+            !WaitReached && (source.LocationType != 3 || actor.PackageMotion?.Package != source.Form))
             throw new InvalidDataException("Saved dialogue wait has no admitted source movement owner.");
         IdleState.Validate(records, Assignment.Package);
         if (Blink is not null && Blink.Settings != FalloutFaceBlinkSettings.Read(records))

@@ -311,7 +311,7 @@ internal sealed partial class RuntimeNativeActorCombat
             // snapshot/activation owns the source phase. It then replaces that
             // same slot, rather than running two full-weight slot-1 sequences.
             if (!creature.AutomaticMovementReplacementReady) return;
-            if (owner is not null) throw new InvalidDataException("Automatic movement slot has two selected owners.");
+            StopPackageLayer(ref owner, slot); // whatever still held the slot makes way
             var previous = AutomaticIdleReplacementSource(creature.AutomaticMovementSource);
             var phase = ReplacementPhase(previous, creature.AutomaticMovementElapsed, requested, slot);
             var ease = new FalloutIdleDeactivation(PackageKeys(previous).Blend, PackageBlendSettings(), PackageKeys(requested).Blend);

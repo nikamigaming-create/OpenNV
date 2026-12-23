@@ -64,6 +64,7 @@ internal static class AnimationResourceContracts
         const string third = "meshes/actors/third";
         const string movement = "meshes/creatures/example";
         const string ambiguousMovement = "meshes/creatures/ambiguous";
+        const string namedMovement = "meshes/creatures/named";
         var files = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             [first + "/2hrhandgrip2_variant.kf"] = ["HandGrip2_Variant"],
@@ -96,6 +97,8 @@ internal static class AnimationResourceContracts
             [movement + "/locomotion/nested/other.kf"] = ["Forward"],
             [ambiguousMovement + "/locomotion/one.kf"] = ["Forward"],
             [ambiguousMovement + "/locomotion/two.kf"] = ["Forward"],
+            [namedMovement + "/locomotion/1hmforwardwalk.kf"] = ["Forward"],
+            [namedMovement + "/locomotion/forwardwalk.kf"] = ["Forward"],
         };
         var enumerations = 0; var reads = 0;
         var owner = new FalloutActorAnimationResources(files.ContainsKey, folder =>
@@ -108,6 +111,8 @@ internal static class AnimationResourceContracts
         Require(movementPath == movement + "/locomotion/mtfoward.kf" && owner.SelectedGroup(movementPath) == "Forward",
             "A unique exported movement group did not resolve a differently named source file.");
         Reject(() => owner.Find(ambiguousMovement, "locomotion/mtforward"));
+        Require(owner.Find(namedMovement, "locomotion/mtforward") == namedMovement + "/locomotion/forwardwalk.kf",
+            "The file named after the motion did not win over the one named after a weapon.");
         reads = 0; enumerations = 0;
         Require(owner.Require(first.ToUpperInvariant(), "2hrHandGrip2").Equals(first + "/2hrhandgrip2_variant.kf", StringComparison.OrdinalIgnoreCase),
             "Authored variant lost its group/resource suffix or case-insensitive namespace.");

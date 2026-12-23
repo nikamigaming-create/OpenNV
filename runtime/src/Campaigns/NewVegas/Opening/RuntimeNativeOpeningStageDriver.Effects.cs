@@ -43,6 +43,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         world.ActorEffectCondition = (actor, condition) => EffectCondition(actor, actor, condition);
         world.ActorEffectScripts = (actor, caster, source, effects) => _deliveredEffects.Prepare(actor, caster, source, effects);
         world.LeftOnTheDead = LeftOnTheDead;
+        world.KeepAbility = _deliveredEffects.Keep;
     }
 
     /// <summary>In a few words what is at work on the player, for tools.</summary>

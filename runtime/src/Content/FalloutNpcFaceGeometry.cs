@@ -38,8 +38,21 @@ internal sealed class FalloutNpcFaceGeometry
     {
         var geometries = source.Blocks.Where(block => block.TypeName is "NiTriShape" or "NiTriStrips")
             .Where(block => _selectedShape is null || source.ReadGeometry(block.Index).Name.Equals(_selectedShape, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (geometries.Length != 1 || geometries[0].Index != geometry.Block.Index || geometry.Data != mesh.Block.Index)
-            throw new NotSupportedException("FaceGen EGM mapping across multiple source geometry blocks requires a source vertex-order owner.");
+        if (!geometries.Any(block => block.Index == geometry.Block.Index) || geometry.Data != mesh.Block.Index)
+            throw new NotSupportedException("FaceGen EGM is applied to a shape that is not its own.");
+        if (geometries.Length > 1)
+        {
+            // Several shapes share one table, one after the other as the file lists them. A table that does not hold them all moves none.
+            var before = 0; var all = new List<Vector3>();
+            foreach (var block in geometries)
+            {
+                if (block.Index == geometry.Block.Index) before = all.Count;
+                all.AddRange(((FalloutNifMeshData)source.ReadObject(source.ReadGeometry(block.Index).Data)).Vertices.Select(value => new Vector3(value.X, value.Y, value.Z)));
+            }
+            if (all.Count > _egm.VertexCount) return mesh;
+            var moved = _egm.EvaluateSourcePrefixPositions(all, _symmetric, _asymmetric);
+            return mesh with { Vertices = moved.Skip(before).Take(mesh.Vertices.Length).Select(value => new FalloutNifVector3(value.X, value.Y, value.Z)).ToArray() };
+        }
         var positions = _egm.EvaluateSourcePrefixPositions(
             mesh.Vertices.Select(value => new Vector3(value.X, value.Y, value.Z)).ToArray(), _symmetric, _asymmetric);
         // The observed native base FaceGen pass retains source normal/tangent

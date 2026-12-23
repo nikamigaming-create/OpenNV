@@ -12,6 +12,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private FalloutActorEngagement ReselectCombatWeapon(FalloutActorEngagement state)
     {
         var previous = _enemyWeapon?.Form;
+        _weaponChanged = false;
         RetireCombatWeaponPresentation();
         _state.Engagement = state.Transition("pursue") with
         { WeaponHandling = _enemyWeaponHandling?.Capture() ?? state.WeaponHandling };
@@ -70,7 +71,13 @@ internal sealed partial class RuntimeNativeActorCombat
         var selected = choices.FirstOrDefault().Item;
         var previous = owned.Contents.EquippedObject(_records, 5);
         owned.ResolveWeaponSelection(_records, selected?.FormKey);
-        if (previous != selected?.FormKey) _world.InventoryChanged(_state.Reference);
+        if (previous != selected?.FormKey)
+        {
+            _world.InventoryChanged(_state.Reference);
+            if (previous is { } empty && !_world.WeaponPresentation(empty, firstPerson: false, owned.Contents.WeaponModMask(empty)).IsMeleeWeapon &&
+                owned.Contents.Item(empty) is not null && !HasUsableAmmunition(_world.WeaponPresentation(empty, firstPerson: false, owned.Contents.WeaponModMask(empty))))
+                Cry("NoAmmo", _state.Engagement?.Target, 3);
+        }
         return selected;
 
         bool HasUsableAmmunition(FalloutWeaponPresentation weapon)
@@ -140,7 +147,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _enemyWeapon.Reach * FalloutGameSettingFloats.ReadRetained(_records, "fCombatDistance", nameof(RuntimeNativeActorCombat)) * _skeleton.UnitsToMetres;
         _movementPath = SelectPath(directory, $"locomotion/{group}fastforward", $"locomotion/{group}forward",
             $"locomotion/{(_actor is RuntimeNativeNpc npc && npc.Appearance.Female ? "female" : "male")}/mtfastforward",
-            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward");
+            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle"); // what is bolted down only stands
         _combatIdle = Clip(SelectPath(directory, "locomotion/mtidle", "mtidle"), true);
         if (_actor is RuntimeNativeNpc)
         {
@@ -148,7 +155,8 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_enemyWeapon.HandGripGroup is { } grip) _combatGrip = Clip(SelectPath(directory, grip), true);
         }
         var attack = group + _enemyWeapon.AttackGroup;
-        _attackPaths = SelectAttackPaths(directory, attack);
+        // A turret built for one kind of gun may be given another: any attack it knows with that grip serves.
+        _attackPaths = SelectAttackPaths(directory, attack, group + "attack", group + "attackloop", group + "attackleft", group + "attackright", "2haattack", "2hrattackloop");
     }
 
     private Transform3D MuzzlePose() => _enemyObject is not null ?

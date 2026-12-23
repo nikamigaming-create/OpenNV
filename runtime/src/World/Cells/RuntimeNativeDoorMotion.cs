@@ -18,6 +18,9 @@ internal partial class RuntimeNativeDoorMotion : Node
     internal static bool HasOpenClose(IReadOnlyList<RuntimeNifControllerPlayer> controllers) => controllers.Any(controller =>
         controller.HasSequence("Open") || controller.HasSequence("Close"));
 
+    internal static bool OpensAndCloses(IReadOnlyList<RuntimeNifControllerPlayer> controllers) => controllers.Count(controller =>
+        controller.HasSequence("Open") && controller.HasSequence("Close")) == 1;
+
     private RuntimeNativeDoorMotion(FalloutReferenceInstance state, RuntimeNifControllerPlayer controller,
         IReadOnlyList<RuntimeNifControllerPlayer> managed, string open, string close, Action changed)
     {

@@ -31,8 +31,7 @@ internal sealed record FalloutActorSelectionFailure(FalloutFormKey Candidate, st
             Condition >= FalloutCondition.Read(package).Count)
             throw new InvalidDataException("Saved failed predicate differs from its winning source.");
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 32, actor.Templates);
-        if (!owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field => field.Data.Length == 4 &&
-            owner.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Candidate))
+        if (!actor.HasPackage(owner, Candidate))
             throw new InvalidDataException("Failed predicate is absent from the actor's source package priority list.");
         Retirement.Validate(records);
         if (Blink is not null && Blink.Settings != FalloutFaceBlinkSettings.Read(records))

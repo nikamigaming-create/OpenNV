@@ -219,8 +219,17 @@ internal static partial class NvseEventProbe
         Run("if 0\nwhile missing\nUnknownCommand\nloop\nelse\ntotal += 1\nendif\nwhile 0\nUnknownCommand\nloop");
         Require(values["total"] == 14, "Inactive loops executed unknown operands or lost the parent branch.");
         Reject(() => Run("while 1\ntotal += 1\nloop", 15));
-        foreach (var body in new[] { "loop", "break", "while 1\nendif\nloop", "if 1\nwhile 1\nendif\nloop", "if 1\nelse\nelse\nendif" })
+        foreach (var body in new[] { "loop", "break", "while 1\nendif\nloop", "if 1\nwhile 1\nendif\nloop" })
             Reject(() => FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"));
+        values["total"] = 0;
+        // Shipped scripts repeat an Else: the first one has it, and the others never run.
+        Run("if 0\ntotal += 100\nelse\ntotal += 1\nelse\ntotal += 100\nelse\ntotal += 100\nendif");
+        Require(values["total"] == 1, "A repeated Else ran beside the first one.");
+        Run("if 1\ntotal += 1\nelse\ntotal += 100\nelse\ntotal += 100\nendif");
+        Require(values["total"] == 2, "A repeated Else ran although the choice was made.");
+        foreach (var admitted in new[] { "if 1\nelse\nelse\nendif", "if 1\nendif\nelse\nendif" })
+            Require(FalloutGameModeProgram.WasRejectedByParser("begin GameMode\n" + admitted + "\nend", 11) &&
+                !FalloutGameModeProgram.WasRejectedByParser("begin GameMode\n" + admitted + "\nend", 12), "Branch migration lost a script that older saves had refused.");
         Reject(() => FalloutGameModeProgram.ReadEvents("begin Function {x x}\nend"));
         Reject(() => FalloutGameModeProgram.ReadEvents("begin Function x\nend"));
     }

@@ -7,7 +7,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private NativeActorWeaponAttachment? _packageWeapon;
     private FalloutWeaponPresentation? _packageBipedWeapon;
     private NativeActorCombatAnimation? _packageAim, _packageGrip;
-    private bool _packageWeaponPrepared;
+    private bool _packageWeaponPrepared, _weaponChanged;
     private uint _packageWeaponType;
     private bool _packageAimSneaking;
     private FalloutPluginRecord? _packageWeaponPolicySource;
@@ -33,9 +33,10 @@ internal sealed partial class RuntimeNativeActorCombat
 
     internal void PrepareInventoryChange()
     {
-        if (OwnsPose || _enemyWeapon is not null || _packageWeapon is not null || _packageBipedWeapon is not null)
-            throw new NotSupportedException("Changing a presented actor weapon requires its animation and attachment retirement owner.");
-        _packageWeaponPrepared = false;
+        // In a fight the hands change over at the next free moment, as when a
+        // weapon breaks. Out of one, what is held is put away and chosen anew.
+        if (_state.Engagement is not null && _engagementPrepared) { _weaponChanged = true; return; }
+        RetireCombatWeaponPresentation();
     }
 
     private void PreparePackageWeapon(FalloutPluginRecord package, bool drawn, bool sneaking)

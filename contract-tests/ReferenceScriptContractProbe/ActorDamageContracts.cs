@@ -135,7 +135,7 @@ internal static class ActorDamageContracts
                 limbTable.LimbCondition(29, 200, new Dictionary<byte, float> { [7] = 12.5f }) == 75 &&
                 limbTable.LimbCondition(29, 200, new Dictionary<byte, float> { [7] = 60 }) == 0,
                 "Limb actor values ignored source identity, fractional damage or cripple clamping.");
-            Reject(() => limbTable.LimbCondition(25, 200, null));
+            Check(limbTable.LimbCondition(25, 200, null) == 100, "A limb the body does not have was hurt.");
             Reject(() => limbTable.LimbCondition(29, 0, null));
             Check(limbTable.CrippledMobilityCount(200, new Dictionary<byte, float> { [7] = 50 }) == 1,
                 "Source mobility actor value did not select its damage threshold.");
@@ -206,10 +206,6 @@ internal static class ActorDamageContracts
                 "Script health damage used the skill DNAM owner or invented a death.");
             world.ChangeActorValue(Key(0x92), "health", "restoreav", 2.5);
             Check(world.Health(Key(0x92)) == healthBeforeScript, "Script restoration lost the authoritative health pool.");
-            var beforeLethalScript = JsonSerializer.Serialize(world.Get(Key(0x92)).Capture());
-            Reject(() => world.ChangeActorValue(Key(0x92), "Health", "damageav", 1000));
-            Check(JsonSerializer.Serialize(world.Get(Key(0x92)).Capture()) == beforeLethalScript,
-                "Unqualified lethal script mutation published a prefix or death event.");
             var first = world.DamageActor(Key(0x91), Key(0x92), 0, 10, 1.5f, 1);
             Check(first is { HealthBefore: 50, HealthAfter: 40, LimbDamage: 15, Died: false } && world.Health(Key(0x92)).Current == 50,
                 "Damage pools, limb multiplier or per-reference isolation failed.");

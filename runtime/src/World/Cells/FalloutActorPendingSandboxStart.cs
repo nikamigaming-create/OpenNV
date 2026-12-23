@@ -76,8 +76,7 @@ internal sealed record FalloutActorPendingSandboxStart(FalloutFormKey Reference,
             throw new InvalidDataException("Pending Sandbox differs from its actual selected assignment or procedure boundary.");
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 32, actor.Templates);
         if (owner.FormKey != PriorityOwner || FalloutActorFurnitureContinuation.RecordHash(owner) != PrioritySha256 ||
-            !owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field => field.Data.Length == 4 &&
-                owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Package))
+            !actor.HasPackage(owner, Package))
             throw new InvalidDataException("Pending Sandbox differs from its winning package priority owner.");
         var package = records.GetEffective(Package);
         if (package.Signature != "PACK" || !FalloutActorFurnitureContinuation.RecordHash(package)

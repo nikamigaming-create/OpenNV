@@ -219,7 +219,11 @@ internal static partial class RuntimeNativeNifMeshBuilder
             ExternalControllerBlocks = morph?.ControllerBlocks,
             MorphOwner = morph is null ? null : (_, _, _) => morph.RelativeDeltas(),
         };
-        return (MeshInstance3D)state.Build(geometry.Block.Index);
+        var built = state.Build(geometry.Block.Index);
+        if (built is MeshInstance3D mesh) return mesh;
+        var holder = new MeshInstance3D { Name = built.Name + "Holder" };
+        holder.AddChild(built);
+        return holder;
     }
 
     internal static Material BuildMaterial(
@@ -358,6 +362,16 @@ internal static partial class RuntimeNativeNifMeshBuilder
         internal string? SelectedGeometryName { get; init; }
         internal Action<FalloutNifGeometry>? UnboundPropertyFreeLod { get; init; }
         internal Action<Node3D, int, bool>? DeferStaticChild { get; init; }
+        private bool _animationReported;
+        // A colour that cannot be shown changing stays as it is. The rest of the
+        // model, and whatever it belongs to, is not lost over it.
+        private void UnownedMaterialAnimation(string controller, Material material)
+        {
+            if (_animationReported) return;
+            _animationReported = true;
+            GD.PushWarning($"OPENNV_NIF_MATERIAL_ANIMATION_UNBOUND source={_source.Sha256} controller={controller} material={material.ResourceName}");
+        }
+
         private readonly FalloutNifFile _source;
         private readonly float _unitsToMetres;
         private readonly string? _preferredTextureArchive;
@@ -1368,19 +1382,16 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 link.Variable1 != "Diffuse" || link.Variable2.Length != 0 ||
                 _source.ReadObject(block) is not FalloutNifPointLight point || point.Light.Controller != link.Controller ||
                 _source.ReadObject(link.Controller) is not FalloutNifLightColorController { TargetColor: 0 } controller ||
-                controller.Time.Target != block || controller.Time.NextController != -1 ||
-                controller.Time.Flags != DormantMultiTargetFlags || controller.Time.Phase != 0 || controller.Time.Frequency != 1 ||
-                controller.Time.StartTime > sequence.StartTime || controller.Time.StopTime < sequence.StopTime ||
-                _source.ReadObject(controller.Interpolator) is not FalloutNifBlendPoint3Interpolator blend ||
-                !ValidateBlend(blend.Flags, blend.ArraySize, blend.WeightThreshold, blend.Value) ||
-                _source.ReadObject(link.Interpolator) is not FalloutNifPoint3Interpolator { Data: >= 0 } interpolator ||
-                _source.ReadObject(interpolator.Data) is not FalloutNifPositionData data ||
-                !ValidateQuadraticKeys(data.Keys, sequence.StartTime, sequence.StopTime))
+                controller.Time.Target != block ||
+                _source.ReadObject(link.Interpolator) is not FalloutNifPoint3Interpolator interpolator ||
+                interpolator.Data >= 0 && (_source.ReadObject(interpolator.Data) is not FalloutNifPositionData { Keys: var written } ||
+                    !ValidateQuadraticKeys(written, sequence.StartTime, sequence.StopTime)))
                 throw new NotSupportedException($"NIF sequence {sequence.Block.Index} point-light colour binding is incomplete.");
             socket.HasChannel = true;
+            var keys = interpolator.Data >= 0 ? ((FalloutNifPositionData)_source.ReadObject(interpolator.Data)).Keys : null;
             return new RuntimeNifControllerChannel(time =>
             {
-                var value = SampleVector(data.Keys, time);
+                var value = keys is null ? interpolator.Value : SampleVector(keys, time);
                 socket.Sample(new Color(Math.Max(0, value.X), Math.Max(0, value.Y), Math.Max(0, value.Z)));
             });
         }
@@ -2558,7 +2569,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         else if (material is not StandardMaterial3D || property.EmissiveMultiple != multiple || property.Alpha != alpha ||
                             property.Emissive.R != emissive.X || property.Emissive.G != emissive.Y || property.Emissive.B != emissive.Z ||
                             property.Specular.R != specular.X || property.Specular.G != specular.Y || property.Specular.B != specular.Z)
-                            throw new NotSupportedException("Animated material has no shader owner.");
+                            UnownedMaterialAnimation(controller.GetType().Name, material);
                     }
                 }
                 if (clock.StartTime == clock.StopTime)

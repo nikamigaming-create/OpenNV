@@ -25,7 +25,10 @@ internal sealed partial class NativeOwnedHudMessages
     {
         if (_discoveryDeclaration is not null) return;
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Discovery HUD source is absent.");
-        var declaration = FalloutExecutableStringTable.ReadDiscoveryHudDeclaration(source.FalloutExecutablePath);
+        FalloutDiscoveryHudDeclaration declaration;
+        try { declaration = FalloutExecutableStringTable.ReadDiscoveryHudDeclaration(source.FalloutExecutablePath); }
+        catch (NotSupportedException) { declaration = FalloutExecutableStringTable.OrdinaryDiscovery; } // the older program is built differently
+        Godot.GD.Print($"OPENNV_DISCOVERY_NOTICE {declaration}");
         double Setting(string name) => FalloutGameSettingFloats.ReadRetained(_records, name, nameof(NativeOwnedHudMessages));
         _discoveryFadeIn = Setting("fQuestCinematicCharacterFadeIn");
         _discoveryFadeOut = Setting("fQuestCinematicCharacterFadeOut");

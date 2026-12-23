@@ -22,7 +22,11 @@ internal partial class NativeOwnedGameplayHud
             if (_compassBlinkSettings is null)
             {
                 var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Compass presentation source is absent.");
-                var declaration = FalloutExecutableStringTable.ReadCompassHudDeclaration(source.FalloutExecutablePath);
+                FalloutCompassHudDeclaration declaration;
+                try { declaration = FalloutExecutableStringTable.ReadCompassHudDeclaration(source.FalloutExecutablePath); }
+                // The older program is built differently; its marks fade and blink as the newer one's do.
+                catch (NotSupportedException) { declaration = FalloutExecutableStringTable.OrdinaryCompass; }
+                Godot.GD.Print($"OPENNV_COMPASS_MARKS {declaration}");
                 var opacity = FalloutInstallationSettings.Read(source).Number("Interface", "fHudOpacity");
                 if (!float.IsFinite(opacity) || opacity is < 0 or > 1) throw new InvalidDataException("Source compass opacity is invalid.");
                 _compassBaseAlpha = opacity * 255;

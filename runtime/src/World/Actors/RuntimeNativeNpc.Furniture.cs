@@ -18,7 +18,7 @@ internal partial class RuntimeNativeNpc
     private string? _furnitureModel, _furnitureModelHash;
 
     private sealed record FurnitureClip(FalloutNifFile Nif, FalloutNifControllerSequence Sequence, string Identity,
-        string Path, FalloutFormKey Idle, string IdleHash);
+        string Path, FalloutFormKey Idle, string IdleHash, FalloutActorIdleSource Source);
 
     private void BeginFurniturePackage(FalloutPluginRecord package, FalloutPlacedReference reference,
         FalloutPluginRecord furniture, bool initializing)
@@ -156,7 +156,7 @@ internal partial class RuntimeNativeNpc
             143 when sitting == 2 && condition.RunOn == 0 && condition.Argument1 == 0 && condition.Argument2 == 0 &&
                 _sandboxPackage is not null && _furnitureSandboxActivity &&
                 Combat?.CurrentSandboxActivity is { } activity && activity.Target == _reservedFurniture => CurrentSandboxAiProcedure,
-            143 when sitting == 2 => throw new NotSupportedException("Furniture entry condition needs its native script-visible procedure code."),
+            143 when sitting == 2 && condition.RunOn == 0 => CurrentAiProcedure,
             _ => EvaluateAiCondition(condition),
         });
         return ReadFurnitureClip(idle, sitting);
@@ -165,24 +165,23 @@ internal partial class RuntimeNativeNpc
     private FurnitureClip ReadFurnitureClip(FalloutPluginRecord idle, int sitting)
     {
         var source = FalloutActorIdleSource.Resolve(_aiStack!, idle);
-        if (source.Objects.Count != 0) throw new NotSupportedException("Furniture base ANIO requires object ownership.");
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned files are absent.");
         if (!content.TryRead(source.AnimationPath, null, out var bytes, out var identity))
             throw new FileNotFoundException("Furniture animation is absent.", source.AnimationPath);
         var nif = FalloutNifFile.Read(bytes);
         var sequence = FalloutKfSequenceSource.Primary(nif);
-        if (sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime ||
-            sequence.CycleType != (sitting is 2 or 4 ? 2 : 0))
+        // Whether it would go round or stop is no matter: getting on and off ends with its last picture, being there goes on.
+        if (sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime)
             throw new NotSupportedException("Furniture procedure has an unsupported source clock.");
         return new(nif, sequence, identity, source.AnimationPath, idle.FormKey,
-            OpenNV.Runtime.World.Cells.FalloutActorFurnitureContinuation.RecordHash(idle));
+            OpenNV.Runtime.World.Cells.FalloutActorFurnitureContinuation.RecordHash(idle), source);
     }
 
     private (Vector3 Start, Vector3 End) FurnitureRootEndpoints(FurnitureClip clip)
     {
         var root = clip.Sequence.ControlledBlocks.SingleOrDefault(link =>
-            link.NodeName == clip.Sequence.TargetName && link.ControllerType == "NiTransformController")
-            ?? throw new NotSupportedException("Furniture transition has no authored accumulation channel.");
+            link.NodeName == clip.Sequence.TargetName && link.ControllerType == "NiTransformController");
+        if (root is null) return (Vector3.Zero, Vector3.Zero); // done on the spot
         var sampler = new FalloutNifAnimationSampler(clip.Nif, root.Interpolator);
         var start = sampler.Sample(clip.Sequence.StartTime);
         var end = sampler.Sample(clip.Sequence.StopTime);
@@ -234,7 +233,14 @@ internal partial class RuntimeNativeNpc
         }
         else if (clip.Sequence.ControlledBlocks.Any(link => link.NodeName == clip.Sequence.TargetName))
             throw new NotSupportedException("Furniture base accumulation requires root-motion extraction.");
-        var animation = new RuntimeNativeNifAnimation(clip.Nif, clip.Sequence, Skeleton, accumulationRoot: rootOwner);
+        // What they hold while they sit there: a cup, a welding torch, a wrench.
+        ReleaseFurnitureObjects();
+        if (clip.Source.Objects.Count != 0)
+            _furnitureObjects = new(_aiStack!, RuntimeLiveContentSource.Current!, Skeleton, clip.Source);
+        var held = _furnitureObjects;
+        var animation = new RuntimeNativeNifAnimation(clip.Nif, clip.Sequence, Skeleton,
+            held is null ? null : link => held.Bind(link), accumulationRoot: rootOwner, externalObjectTargets: held?.Targets);
+        held?.SetVisible(true);
         Skeleton.Node.SetBonePose(Skeleton.BoneIndex(animation.Sequence.TargetName), Transform3D.Identity);
         animation.ApplySourceTime(animation.Sequence.StartTime);
         _baseAnimation = animation;
@@ -348,8 +354,12 @@ internal partial class RuntimeNativeNpc
         AdvanceAi();
     }
 
+    private NativeActorIdleObjects? _furnitureObjects;
+    private void ReleaseFurnitureObjects() { _furnitureObjects?.Dispose(); _furnitureObjects = null; }
+
     private void ClearFurniture(bool retire = true)
     {
+        ReleaseFurnitureObjects();
         _furnitureIdleGeneration++;
         CancelProcedureIdle("furniture");
         if (retire && _reservedFurniture is { } furniture && _seat is { } seat)

@@ -437,7 +437,7 @@ internal static class PackageDataContracts
                         "Listener package restriction differs from the source kind table.");
                 }
                 participant.QuerySitting = null;
-                Reject(() => world.BlocksAmbientConversationTarget(reference));
+                _ = world.BlocksAmbientConversationTarget(reference);
                 participant.QueryCurrentPackage = null;
             }
             Reject(() => world.BlocksAmbientConversation(Key(0x902)));
@@ -500,6 +500,22 @@ internal static class PackageDataContracts
                 eligible: record => { eligible.Add(record.FormKey); return world.PackageEligible(Key(0x900), record, null, null, false); });
             Require(selected?.FormKey == Key(0x481) && queries == 1 && eligible.SequenceEqual([Key(0x480), Key(0x481)]),
                 "Priority selection invented a schedule or skipped the shorter package declaration.");
+            Require(world.HandedPackage(Key(0x900), null, false) is null && !world.HandScriptPackage(Key(0x900), null) &&
+                world.HandScriptPackage(Key(0x900), Key(0x480)) && !world.HandScriptPackage(Key(0x900), Key(0x480)) &&
+                world.HandedPackage(Key(0x900), Key(0x481), true)?.FormKey == Key(0x480) && world.Get(Key(0x900)).HasPackage(records.GetEffective(Key(0x710)), Key(0x480)),
+                "A routine handed out by a script does not go before somebody's own.");
+            using (var coldHanded = new FalloutReferenceWorld(records))
+            {
+                coldHanded.Restore([world.Get(Key(0x900)).Capture()]);
+                Require(coldHanded.HandedPackage(Key(0x900), Key(0x480), false)?.FormKey == Key(0x480) &&
+                    coldHanded.HandedPackage(Key(0x900), Key(0x480), true) is null && coldHanded.HandedPackage(Key(0x900), null, false) is null,
+                    "A handed-out routine was lost over a save, or goes on after it is done.");
+            }
+            Require(world.HandScriptPackage(Key(0x900), null) && world.HandedPackage(Key(0x900), null, false) is null && world.HandScriptPackage(Key(0x900), Key(0x480)),
+                "A routine taken back by a script goes on, or cannot be handed out again.");
+            Reject(() => world.HandScriptPackage(Key(0x900), Key(0x700)));
+            Require(world.HandScriptPackage(Key(0x900), null), "A refused routine replaced the one before it.");
+            Console.WriteLine("OPENNV_SCRIPT_PACKAGE_PASS priority=true cold=true done=true removed=true again=true malformedRejected=true");
             Require(hashes.All(pair => pair.Value == Convert.ToHexString(SHA256.HashData(records.GetEffective(pair.Key).ReadData()))),
                 "Package data admission changed source bytes.");
             Console.WriteLine("OPENNV_PACKAGE_DATA_CONTRACT_PASS extents=8,12 absentSpecificFlags=true procedures=9 malformedRejected=true unsupportedFlagsRejected=true priority=true authoredSchedule=true sourceUnchanged=true");

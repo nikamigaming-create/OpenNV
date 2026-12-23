@@ -16,7 +16,8 @@ public partial class RuntimeCoordinator
     private async Task ShowNativeLoadingScreens(FalloutFormKey destination)
     {
         if (_nativeLoadingLayer is not null) throw new InvalidOperationException("A loading presentation is already active.");
-        _nativeLoadingWasPaused = GetTree().Paused;
+        _nativeLoadingWasPaused = _nativeQuestScripts?.PausedAfterMessage ?? GetTree().Paused;
+        if (_nativeQuestScripts is { } asking) asking.PausedAfterMessage = true;
         _nativeLoadingLayer = new CanvasLayer { Name = "NativeLoadingLayer", Layer = 101, ProcessMode = ProcessModeEnum.Always };
         AddChild(_nativeLoadingLayer);
         var feedback = new PanelContainer
@@ -75,6 +76,9 @@ public partial class RuntimeCoordinator
             GD.Print($"OPENNV_LOAD_COMPLETE elapsedMs={Time.GetTicksMsec() - _loadingStartedMilliseconds}");
             _loadingPhase = null;
         }
-        GetTree().Paused = _nativeLoadingWasPaused || _nativeSessionTransitioning || _retiringNativeSession;
+        var held = _nativeLoadingWasPaused || _nativeSessionTransitioning || _retiringNativeSession;
+        var asked = _nativeQuestScripts is { } scripts && GodotObject.IsInstanceValid(scripts) && scripts.PausedAfterMessage is not null;
+        if (asked) _nativeQuestScripts!.PausedAfterMessage = held;
+        GetTree().Paused = held || asked;
     }
 }

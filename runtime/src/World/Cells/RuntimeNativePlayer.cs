@@ -541,8 +541,10 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         var requestedRunning = _xr is not null ? !_xr.Sprint : _inputControls is not null
             ? _inputControls.AlwaysRun ^ Input.IsActionPressed(RuntimeNativeInputControls.Action(9))
             : !Input.IsActionPressed(input.Sprint.Action);
-        Running = movement.LengthSquared() > 0 && requestedRunning;
+        // Nobody runs with an eye to the sights.
+        Running = movement.LengthSquared() > 0 && requestedRunning && !WeaponAiming;
         var speed = movement.LengthSquared() > 0 ? MovementSpeed(Running) : 0;
+        if (speed > 0 && WeaponAiming && _firstPerson?.Weapon is { } aimed) speed = PerkValue(FalloutPerkPoint.AimingMoveSpeed, speed, aimed.Form);
         Activity.SetMovement(Running, Activity.Sneaking);
         var knockback = AdvanceHitKnockback(delta);
         if (_hexTarget is { } target && delta > 0)

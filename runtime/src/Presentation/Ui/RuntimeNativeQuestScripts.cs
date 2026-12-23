@@ -12,6 +12,14 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
     private CanvasLayer? _layer;
     private FalloutSourceMessage? _current;
     private bool _pausedBefore;
+
+    /// <summary>Whether the world stands still once the open message is answered; nothing while none is open.
+    /// A loading screen that begins or ends under a message says so here, or each would restore the other's pause for good.</summary>
+    internal bool? PausedAfterMessage
+    {
+        get => _current is null ? null : _pausedBefore;
+        set { if (_current is not null && value is { } paused) _pausedBefore = paused; }
+    }
     private string? _error;
     private readonly FalloutPlayerInventory _inventory;
     private NativeOwnedHudMessages? _hud;

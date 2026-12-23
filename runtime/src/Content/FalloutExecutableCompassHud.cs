@@ -4,6 +4,7 @@ internal sealed record FalloutCompassHudDeclaration(float EdgeFadeStartFraction,
 
 internal static partial class FalloutExecutableStringTable
 {
+    internal static readonly FalloutCompassHudDeclaration OrdinaryCompass = new(.8f, 10000);
     internal static FalloutCompassHudDeclaration ReadCompassHudDeclaration(string path)
     {
         var (code, image) = Load(path);

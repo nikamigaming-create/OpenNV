@@ -902,6 +902,18 @@ public partial class RuntimeCoordinator
         }
     }
 
+    /// <summary>Where a thing without a shape is heard: a marker, a stretch of air somebody walks through.</summary>
+    private Node3D? SoundSpot(FalloutFormKey reference)
+    {
+        if (_nativeCurrentCellRoot is not { } root || !IsInstanceValid(root) || !root.IsInsideTree()) return null;
+        var name = "SoundSpot_" + reference.ToString().Replace(':', '_').Replace('.', '_');
+        if (root.GetNodeOrNull<Node3D>(name) is { } known) return known;
+        var at = _nativeReferences!.Placement(reference).Position; var units = _configuration.World.GameUnitsToMeters;
+        var spot = new Node3D { Name = name, Position = new Vector3(at[0], at[2], -at[1]) * units };
+        root.AddChild(spot);
+        return spot;
+    }
+
     private void CreateNativeQuestScripts(FalloutQuestScriptsSnapshot? restore = null)
     {
         var claimed = _nativeOpeningControls!.Quests.Values.Select(stages => stages.Values.First().Quest).ToHashSet();
@@ -916,7 +928,7 @@ public partial class RuntimeCoordinator
         scripts.SoundUnitsToMetres = _configuration.World.GameUnitsToMeters;
         scripts.SoundReference = reference => _nativePluginStack!.RuntimeFormId(reference) == 0x14 ? _nativePlayer :
             (_nativeReferencePresentation ?? throw new NotSupportedException("Script sound world presentation is not resident."))
-                .Nodes.GetValueOrDefault(reference);
+                .Nodes.GetValueOrDefault(reference) ?? SoundSpot(reference);
         if (restore is not null) MeasureNativeLoadStep("script-state-restoration", () => scripts.Scripts.Restore(restore));
         if (_nativeQuestScripts is not null)
         {
@@ -1061,8 +1073,10 @@ public partial class RuntimeCoordinator
         }
         root.AddChild(presentation);
         presentation.PublishImposterRegions();
-        if (cell.Cell.Worldspace is null && root.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().Count(NativeExteriorDetailBlend.Outdoors) is > 0 and var marked)
-            GD.PushError($"OPENNV_INDOOR_DRAW_FAIL cell={cell.Cell.FormKey} pieces={marked} dissolve with the distance as if they stood outdoors.");
+        // Trees and shrubs indoors stand there for good; only the open land hands its pieces over with the distance.
+        if (cell.Cell.Worldspace is null)
+            foreach (var piece in root.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().Where(NativeExteriorDetailBlend.Outdoors))
+                piece.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, 0);
         var coverage = _parityObservations.Snapshot();
         var missing = coverage.Missing.Count(identity =>
             identity.StartsWith(parityScope + "/", StringComparison.Ordinal));
@@ -1401,6 +1415,8 @@ public partial class RuntimeCoordinator
         Observe(baseObject.Light is null ? "model" : "light/model");
         if (baseObject.Signature == "DOOR" && reference.Teleport is not null)
             AddNativeDoorPortal(instance, reference);
+        else if (RuntimeNativeDoorMotion.HasOpenClose(controllers) && !RuntimeNativeDoorMotion.OpensAndCloses(controllers))
+            GD.PushWarning($"OPENNV_NATIVE_OPEN_CLOSE_DIVERGENCE reference={reference.FormKey} base={baseObject.FormKey}: only one of the two ways moves.");
         else if (RuntimeNativeDoorMotion.HasOpenClose(controllers))
             RuntimeNativeDoorMotion.Attach(instance, _nativeReferences!.Get(reference.FormKey), controllers, SaveNativeInteraction);
     }

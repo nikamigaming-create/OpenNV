@@ -372,7 +372,7 @@ internal sealed class NativeOwnedMenuTree
             if (Number(parent, "locus") != 0) position += new Vector2(Number(parent, "x"), Number(parent, "y"));
         return position;
     }
-    private NativeOwnedUiArt Art(XElement tile)
+    internal NativeOwnedUiArt Art(XElement tile)
     {
         // A source expression can change through another tile's bound trait.
         // Cache the evaluated filename as well as the tile, including during

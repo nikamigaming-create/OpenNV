@@ -20,7 +20,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!player) _ = Actor(reference);
         var state = live is not null ? live(reference) : !player && Actor(reference).QuerySitting is { } query ? query() :
             !player && Actor(reference).FurnitureContinuation is { } retained ? retained.SittingState :
-            throw new NotSupportedException($"GetSitting actor {reference} has no physical furniture owner.");
+            0; // nobody here to sit
         if (state is < 0 or > 4) throw new InvalidDataException("Physical sitting owner returned an invalid procedure state.");
         return state;
     }

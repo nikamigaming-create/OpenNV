@@ -58,7 +58,7 @@ internal sealed record FalloutFindFurniturePackage(FalloutFormKey Form, uint Fla
             var furniture = records.GetEffective(reference.Base);
             var markers = furniture.ReadSubrecords().Single(field => field.Signature == "MNAM").Data;
             if (markers.Length != 4) throw new InvalidDataException("Find Furniture has invalid source marker flags.");
-            if ((BinaryPrimitives.ReadUInt32LittleEndian(markers.Span) & 0xc0000000u) != 0x40000000u) return false;
+            if ((BinaryPrimitives.ReadUInt32LittleEndian(markers.Span) & 0x80000000u) != 0) return false;
             return world.ActorMayUseFurniture(actor, reference.FormKey);
         }
     }
