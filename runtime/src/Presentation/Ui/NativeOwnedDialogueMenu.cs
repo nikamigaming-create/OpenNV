@@ -6,6 +6,8 @@ namespace OpenNV.Runtime.Presentation.Ui;
 
 internal partial class NativeOwnedDialogueMenu : Control
 {
+    // The games keep this strength for whatever cannot be used; how far they dim a choice that was used is not written down.
+    private const int UsedAlpha = 128;
     private readonly NativeOwnedMenuTree _tiles;
     private readonly XElement _speaker, _response, _list, _scrollbar, _template;
     private readonly List<(XElement Tile, NativeBitmapMenuButton Button)> _choices = [];
@@ -115,7 +117,7 @@ internal partial class NativeOwnedDialogueMenu : Control
             tile.SetAttributeValue("name", $"Topic_{index}");
             _list.Add(tile);
             _tiles.Bind(tile, "listindex", index);
-            _tiles.Bind(tile, "_line_alpha", 255);
+            _tiles.Bind(tile, "_line_alpha", choice.Used ? UsedAlpha : 255);
             var text = tile.Elements("text").Single();
             _tiles.Text[text] = choice.Text;
             var rowHeight = _tiles.Number(text, "height") + _tiles.Number(tile, "_VerticalSpacing");

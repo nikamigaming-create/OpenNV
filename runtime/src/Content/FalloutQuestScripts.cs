@@ -69,7 +69,7 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
     FalloutScriptValueStoreSnapshot? Values = null, FalloutAuxiliaryStoreSnapshot? Auxiliary = null,
     FalloutChallengesSnapshot? Challenges = null, FalloutRadioStationsSnapshot? Radio = null,
     FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null,
-    FalloutCasinoWinningsSnapshot? CasinoWinnings = null)
+    FalloutCasinoWinningsSnapshot? CasinoWinnings = null, IReadOnlyList<FalloutFormKey>? HeardInfos = null)
 {
     internal void Validate()
     {
@@ -87,6 +87,8 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
         FalloutQuestObjectFlags.ValidateSnapshot(Session?.QuestObjects);
         if (SaidInfos is { } said && (said.Distinct().Count() != said.Count || said.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue history is invalid or duplicated.");
+        if (HeardInfos is { } heard && (heard.Distinct().Count() != heard.Count || heard.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
+            throw new InvalidDataException("Saved dialogue choices are invalid or duplicated.");
         if (AddedTopics is { } topics && (topics.Distinct().Count() != topics.Count ||
             topics.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue topics are invalid or duplicated.");
@@ -276,6 +278,8 @@ internal sealed partial class FalloutQuestScripts
     internal FalloutRadioStations? Radio { get; }
     internal FalloutScriptEvents Events { get; }
     internal HashSet<FalloutFormKey> SaidInfos { get; } = [];
+    /// <summary>The lines that the player's own choices have led to, which are shown dimmed when they are offered again.</summary>
+    internal HashSet<FalloutFormKey> HeardInfos { get; } = [];
     private long? _saidDay;
 
     /// <summary>What may be said once a day can be said again on the next. That a day begins at midnight is our own.</summary>
@@ -396,7 +400,8 @@ internal sealed partial class FalloutQuestScripts
             .Concat(_messages.Select(message => message.Request!)).ToArray(),
         _inventory.Notifications.Capture(), MessageResults.Capture(), Session.Capture(), SaidInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
         FalloutGameModeProgram.ParserVersion, ScriptValues.Capture(), Auxiliary.CapturePermanent(), Challenges.Capture(), Radio?.Capture(),
-        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay, CasinoWinnings.Capture());
+        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay, CasinoWinnings.Capture(),
+        HeardInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
     }
 
     internal void Restore(FalloutQuestScriptsSnapshot snapshot)
@@ -439,6 +444,11 @@ internal sealed partial class FalloutQuestScripts
         {
             if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue history contains a non-INFO source.");
             SaidInfos.Add(info);
+        }
+        foreach (var info in snapshot.HeardInfos ?? [])
+        {
+            if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue choices contain a non-INFO source.");
+            HeardInfos.Add(info);
         }
         foreach (var topic in snapshot.AddedTopics ?? [])
         {

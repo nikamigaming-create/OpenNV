@@ -226,6 +226,7 @@ internal partial class RuntimeNativeConversation : Node
                 StartAnswer(choices[index]);
             });
         }
+        panel.Used = speaking ? new HashSet<int>() : Enumerable.Range(0, choices.Length).Where(index => choices[index].Used).ToHashSet();
         panel.Display(_speakerName, _lastLine, lines, speaking ? "Speaking" : "Reply", Select,
             speaking ? () => Select(0) : null);
     }

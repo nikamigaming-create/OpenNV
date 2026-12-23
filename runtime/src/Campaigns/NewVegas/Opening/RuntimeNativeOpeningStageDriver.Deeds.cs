@@ -397,6 +397,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void BindPersuasion(FalloutConversation conversation, Func<FalloutFormKey> speaker)
     {
+        conversation.Heard = _scripts.HeardInfos; conversation.Odds = CheckTag;
         if (_pluginStack.IsStandaloneFallout3) BindLuckWithWords(conversation, speaker);
         // The newer game asks for so much skill in a condition, and has another line for whoever has less.
         conversation.Chosen = info =>
@@ -411,7 +412,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void BindLuckWithWords(FalloutConversation conversation, Func<FalloutFormKey> speaker)
     {
-        conversation.Odds = info => info.IsChallenge ? $"[{SkillLabel(SpeechSkill)} {SpeechChance(info.Difficulty) * 100:f0}%]" : null;
+        conversation.Odds = info => info.IsChallenge ? $"[{SkillLabel(SpeechSkill)} {SpeechChance(info.Difficulty) * 100:f0}%]" : CheckTag(info);
         conversation.Verdict = works => FalloutGameSettingStrings.Read(_pluginStack, works ? "sSpeechChallengeSuccess" : "sSpeechChallengeFailure");
         conversation.Persuade = info =>
         {
