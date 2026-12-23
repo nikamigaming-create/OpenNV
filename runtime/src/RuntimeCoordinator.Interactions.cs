@@ -342,7 +342,11 @@ public partial class RuntimeCoordinator
                         deeds.PlantOn(holder, transfer.Item); shut(); return;
                     }
                 })
-            { Offers = pocket ? (side, item) => side == 1 ? !inventory.Equipped.Contains(item.RuntimeFormId) : deeds.IsBlast(item.FormKey) : null };
+            {
+                Offers = pocket ? (side, item) => side == 1 ? !inventory.Equipped.Contains(item.RuntimeFormId) : deeds.IsBlast(item.FormKey) : null,
+                // The game's files hold the line that this is written on, but not the words.
+                Warning = !pocket && record.Signature == "CONT" && world.LosesWhatIsKept(holder) ? "This container respawns and is unsafe to store your items." : null,
+            };
             _nativePlayer!.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
             _nativeContainerLayer = new CanvasLayer { Name = "NativeContainerLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
             AddChild(_nativeContainerLayer);

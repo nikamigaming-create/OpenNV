@@ -108,11 +108,11 @@ public partial class RuntimeCoordinator
             var transform = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(placement.RotationRadians[0], placement.RotationRadians[1], placement.RotationRadians[2]), 1),
                 GamebryoCoordinate.ConvertVector(new(placement.Position[0], placement.Position[1], placement.Position[2])) * player.UnitsToMeters);
-            await ShowNativeLoadingScreens(placement.Cell);
+            await ShowNativeLoadingScreens(placement.Cell); _nativeReferences!.HoursOnTheWay = hours;
             if (placement.Cell == _nativeActiveCell!.Cell.FormKey) await MoveNativePlayerWithFollowers(placement, transform);
             else await StreamNativePlayerMove(placement, transform, transferFollowers: true);
             _nativeOpeningStageDriver!.FastTravel.CompleteRelocation();
-            clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
+            _nativeReferences!.HoursOnTheWay = 0; clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
             if (met is not null)
             {
                 var there = _roadEncounters!.Appear(met); var who = _nativePluginStack!.GetEffective(met.Who);
@@ -127,7 +127,7 @@ public partial class RuntimeCoordinator
             SetMeta("opennv_fast_travel_error", error.Message);
             GD.PushError($"OPENNV_FAST_TRAVEL_FAIL {error}");
         }
-        finally { CloseNativeLoadingScreens(); _nativeDoorLoading = false; player.SetModalInput(false); }
+        finally { _nativeReferences?.HoursOnTheWay = 0; CloseNativeLoadingScreens(); _nativeDoorLoading = false; player.SetModalInput(false); }
     }
 
     private FalloutReferencePlacement NativeFastTravelPlacement(FalloutFormKey marker) =>
