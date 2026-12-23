@@ -76,12 +76,20 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
 
     private void BindAdded(Node node)
     {
-        if (node is not GeometryInstance3D mesh || !_scene.IsAncestorOf(mesh) || mesh.GetViewport() != _scene.GetViewport() || !_meshes.Add(mesh)) return;
+        if (node is not GeometryInstance3D mesh || !_scene.IsAncestorOf(mesh) || mesh.GetViewport() != _scene.GetViewport() || InAnotherCell(mesh) || !_meshes.Add(mesh)) return;
         NativeNifMaterialEnvironment.BindExterior(mesh);
         // Whatever has no place in the far land still dissolves in at the edge of the full world.
         if (mesh is MeshInstance3D && mesh.GetInstanceShaderParameter(NativeExteriorDetailBlend.Kind) is { VariantType: Variant.Type.Int } kind && kind.AsInt32() == 0)
             mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
     }
+
+    // The room somebody is about to walk into is built while the land outside is still there, and is none of its business.
+    private bool InAnotherCell(Node node)
+    {
+        var top = node; while (top.GetParent() is { } above && above != _scene) top = above;
+        return top != GetParent() && top.Name.ToString().StartsWith(CellRoot, StringComparison.Ordinal);
+    }
+    internal const string CellRoot = "NativeCell_";
 
     private void RemoveSurface(Node node) { if (node is GeometryInstance3D mesh) _meshes.Remove(mesh); }
 

@@ -56,6 +56,14 @@ internal partial class RuntimeNativeConversation : Node
     internal string? Error { get; private set; }
     /// <summary>Joins a conversation to the player's skill with words.</summary>
     internal Action<FalloutConversation, Func<FalloutFormKey>>? Prepared { get; set; }
+    /// <summary>Says the first line that has these words in it, or cuts short what is being said, for tools.</summary>
+    internal string Pick(string words)
+    {
+        if (_conversation.Phase == "speaking") { _speech.SkipResponse(); return "hurried"; }
+        if (_conversation.Choices.FirstOrDefault(choice => choice.Text.Contains(words, StringComparison.OrdinalIgnoreCase)) is not { Text: not null } found) return "no such line: " + Offered;
+        Guard(() => StartAnswer(found)); return "said " + found.Text;
+    }
+
     /// <summary>What can be said now, for tools.</summary>
     internal string Offered => $"{_conversation.Phase} says={_conversation.Response?.Text} choices=" + string.Join(" / ", _conversation.Choices.Select(choice => choice.Text));
     internal object State => new

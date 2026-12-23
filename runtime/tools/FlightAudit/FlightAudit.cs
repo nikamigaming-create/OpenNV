@@ -43,7 +43,9 @@ public sealed partial class FlightAudit : Node
                     else if (parts[0] == "touch") answer = _game.TouchNearest();
                     else if (parts[0] == "hello") answer = _game.Hello();
                     else if (parts[0] == "aim") answer = parts.Length > 1 ? _game.AimAt(int.Parse(parts[1])) : _game.AimState;
+                    else if (parts[0] == "room") answer = _game.Room();
                     else if (parts[0] == "talk") answer = _game.Talk;
+                    else if (parts[0] == "choose") for (var tries = 0; tries < 40 && (answer = _game.Pick(parts[1])) == "hurried"; tries++) await Frames(30);
                     else if (parts[0] == "deeds") answer = _game.DeedState;
                     else if (parts[0] == "steal") answer = _game.StealNearest();
                     else if (parts[0] == "aid") answer = _game.TakeAid(parts[1]);

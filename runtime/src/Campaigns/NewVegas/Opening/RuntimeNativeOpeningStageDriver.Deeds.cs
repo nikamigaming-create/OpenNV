@@ -25,6 +25,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     internal bool Greets(FalloutFormKey who) => _speech!.Greets(who);
     internal string Hello(FalloutFormKey who) => _speech!.WhySilent(who, "HELLO");
+    internal string Pick(string words) => _conversation?.Pick(words) ?? "nobody talks";
     internal string Talk => _conversation?.Offered ?? "nobody talks";
     /// <summary>What the player has done so far, in a line, for tools.</summary>
     internal string DeedState

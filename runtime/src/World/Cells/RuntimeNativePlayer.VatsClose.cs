@@ -72,9 +72,11 @@ internal partial class RuntimeNativePlayer
 
     private (Node Collider, Vector3 Point, Vector3 Normal)? AimedContact(FalloutVatsSession.Attack attack, FalloutWeaponPresentation weapon)
     {
-        if (!attack.Success || !_vatsActors.TryGetValue(attack.Target.Reference, out var actor) || !ActorAvailable(actor)) return null;
+        if (!_vatsActors.TryGetValue(attack.Target.Reference, out var actor) || !ActorAvailable(actor)) return null;
         var (distance, reach) = MeleeDistance(weapon, actor.Combat);
-        return distance > reach ? null : actor.Combat.PlayerMeleeContact(DetectionOrigin, SelfQueryBodies);
+        var contact = attack.Success && distance <= reach ? actor.Combat.PlayerMeleeContact(DetectionOrigin, SelfQueryBodies) : null;
+        GD.Print($"OPENNV_VATS_BLOW target={attack.Target.Reference} success={attack.Success} distance={distance:f2} reach={reach:f2} landed={contact is not null}");
+        return contact;
     }
 
     /// <summary>Which way to throw so that it comes down where it should. Where that is too far, as far as it goes.</summary>

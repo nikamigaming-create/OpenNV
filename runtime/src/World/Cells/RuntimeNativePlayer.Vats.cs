@@ -239,7 +239,12 @@ internal partial class RuntimeNativePlayer
             { RetireVats("tracking-lost"); return; }
             if (_vatsRequestedAttack)
             {
-                if (!_vats!.CanCompleteAttack(_weaponAction is not null, _pendingShotCount)) return;
+                if (!_vats!.CanCompleteAttack(_weaponAction is not null, _pendingShotCount))
+                {
+                    // Whoever steps back from a blow that is on its way is followed.
+                    if (!_vats.CurrentShotCommitted && _vats.CurrentAttack is { } blow && _firstPerson?.Weapon is { } arm && IsMeleeWeapon(arm)) _ = CloseIn(blow, arm, (float)delta);
+                    return;
+                }
                 _vats!.CompleteAttack(_vats.CurrentShotCommitted);
                 _vatsRequestedAttack = false; _vatsMenu?.Refresh();
                 if (_vats.CurrentPhase == FalloutVatsSession.Phase.Completed) { RetireVats("queue-complete"); return; }

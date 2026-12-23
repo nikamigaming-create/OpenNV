@@ -123,8 +123,23 @@ public partial class RuntimeCoordinator
         _nativePlayer!.GlobalPosition = who.Value.GlobalPosition + side.Normalized() * 1.4f + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
         _nativePlayer.LookToward(who.Value.GlobalPosition + Vector3.Up * 1.5f); return $"{who.Key} of {near.Length} busy={_nativeOpeningStageDriver!.Hello(who.Key)}";
     }
+    /// <summary>What the place around the player is made of and why any of it might not be drawn, for tools.</summary>
+    internal string Room()
+    {
+        var eye = GetViewport().GetCamera3D(); var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var drawn in GetTree().Root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>())
+        {
+            var root = drawn.GetPath().ToString().Split('/').Skip(3).Take(2);
+            var key = $"{string.Join('/', root)} {drawn.GetType().Name} shown={drawn.IsVisibleInTree()} seen={(drawn.Layers & eye.CullMask) != 0} range={drawn.VisibilityRangeEnd:f0} kind={drawn.GetInstanceShaderParameter("opennv_detail_kind")} fade={drawn.Transparency:f1}";
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        foreach (var (key, count) in counts.OrderByDescending(row => row.Value).Take(30)) GD.Print($"OPENNV_ROOM {count} {key}");
+        return $"eye={eye.GlobalPosition} far={eye.Far:f0} mask={eye.CullMask:x} kinds={counts.Count}";
+    }
+
     internal string AimAt(int count) => _nativePlayer!.AimAt(count);
     internal string AimState => _nativePlayer!.AimState;
+    internal string Pick(string words) => _nativeOpeningStageDriver!.Pick(words);
     internal string Talk => _nativeOpeningStageDriver!.Talk;
     internal string DeedState => _nativeOpeningStageDriver!.DeedState;
     /// <summary>Takes the nearest thing that belongs to somebody else, for tools.</summary>

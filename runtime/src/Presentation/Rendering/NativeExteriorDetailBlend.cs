@@ -66,11 +66,13 @@ internal static class NativeExteriorDetailBlend
     internal sealed class Reach
     {
         private const float Pace = 60;
+        private static Reach? _last;
         private float _land = -1, _objects = -1, _things = -1;
         private Vector3 _eye;
 
         internal void Publish(Vector3 eye, float cell, int radius, float edge, bool landCovered, bool objectsCovered, bool farObjects, float delta, bool atOnce)
         {
+            _last = this;
             float outer = Math.Clamp(Math.Min(radius * cell, edge), 1, radius * cell), all = (radius + 1) * cell * 1.5f + cell;
             var step = Pace * Math.Clamp(delta, 0, .1f); var back = step + new Vector2(eye.X - _eye.X, eye.Z - _eye.Z).Length(); _eye = eye;
             void Ease(ref float now, float goal) => now = atOnce || now < 0 ? goal : Math.Clamp(goal, now - back, now + step);
@@ -80,7 +82,19 @@ internal static class NativeExteriorDetailBlend
             RenderingServer.GlobalShaderParameterSet("opennv_object_detail_region", Region(farObjects ? _objects : _things));
             RenderingServer.GlobalShaderParameterSet("opennv_stand_region", Region(_things));
         }
+
+        /// <summary>Indoors nothing dissolves with distance. What the player carries in from outside is still marked for it.</summary>
+        internal void Leave()
+        {
+            if (_last != this) return;
+            _last = null;
+            foreach (var region in new[] { "opennv_detail_region", "opennv_object_detail_region", "opennv_stand_region" })
+                RenderingServer.GlobalShaderParameterSet(region, Vector4.Zero);
+        }
     }
+
+    /// <summary>Whether something is marked as belonging to the land outdoors, where it dissolves in the distance.</summary>
+    internal static bool Outdoors(GeometryInstance3D mesh) => mesh.GetInstanceShaderParameter(Kind) is { VariantType: Variant.Type.Int } kind && kind.AsInt32() != 0;
 
     internal static void SetRegion(Vector3 camera, float cellWidth, int radius, bool terrainCovered, bool objectsCovered)
     {

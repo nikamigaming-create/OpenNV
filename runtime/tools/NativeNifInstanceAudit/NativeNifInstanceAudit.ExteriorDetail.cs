@@ -29,13 +29,21 @@ public partial class NativeNifInstanceAudit
                 Require(Visible(objects) == !objectsCovered, "Object fading borrowed terrain coverage.");
                 Require(Visible(ordinary), "An ordinary unbound-to-LOD object disappeared at the detail boundary.");
             }
-            GD.Print("OPENNV_EXTERIOR_DETAIL_PIXELS_PASS separateTerrainObjects=true incompleteRetained=true ordinaryRetained=true synthetic=true retailParity=unverified");
+            // What comes along from outdoors is gone while it is far from where the land is drawn, and back once there is no land.
+            var carried = (MeshInstance3D)ordinary.GetChild(2); carried.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
+            var reach = new NativeExteriorDetailBlend.Reach(); reach.Publish(new(1000, 0, 1000), 10, 2, 20, true, true, true, .1f, true); await Drawn();
+            Require(!Visible(ordinary), "Something far beyond the full world was drawn.");
+            reach.Leave(); await Drawn();
+            Require(Visible(ordinary) && Visible(terrain) && Visible(objects), "Indoors something was dissolved for a place outdoors.");
+            GD.Print("OPENNV_EXTERIOR_DETAIL_PIXELS_PASS indoorsWhole=true separateTerrainObjects=true incompleteRetained=true ordinaryRetained=true synthetic=true retailParity=unverified");
         }
         finally
         {
             NativeExteriorDetailBlend.SetRegion(Vector3.Zero, 1, 3, false, false);
             terrain.Free(); objects.Free(); ordinary.Free();
         }
+
+        async Task Drawn() { for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
 
         SubViewport Create()
         {

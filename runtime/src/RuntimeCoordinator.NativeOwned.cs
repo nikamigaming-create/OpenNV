@@ -932,7 +932,7 @@ public partial class RuntimeCoordinator
         FalloutDoorTransition? transition,
         bool sourceSide, float[]? playerSourcePosition = null)
     {
-        var root = new Node3D { Name = $"NativeCell_{cell.Cell.FormKey}" };
+        var root = new Node3D { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
         try
         {
             PopulateNativeCellRoot(root, cell, transition, sourceSide, playerSourcePosition);
@@ -960,7 +960,7 @@ public partial class RuntimeCoordinator
     {
         _ = transition;
         _ = sourceSide;
-        var root = new Node3D { Name = $"NativeCell_{cell.Cell.FormKey}" };
+        var root = new Node3D { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
         var total = Stopwatch.StartNew();
         var budget = new NativeCellConstructionBudget();
         var referenceWatch = new Stopwatch();
@@ -1061,6 +1061,8 @@ public partial class RuntimeCoordinator
         }
         root.AddChild(presentation);
         presentation.PublishImposterRegions();
+        if (cell.Cell.Worldspace is null && root.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().Count(NativeExteriorDetailBlend.Outdoors) is > 0 and var marked)
+            GD.PushError($"OPENNV_INDOOR_DRAW_FAIL cell={cell.Cell.FormKey} pieces={marked} dissolve with the distance as if they stood outdoors.");
         var coverage = _parityObservations.Snapshot();
         var missing = coverage.Missing.Count(identity =>
             identity.StartsWith(parityScope + "/", StringComparison.Ordinal));

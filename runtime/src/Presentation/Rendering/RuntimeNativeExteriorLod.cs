@@ -342,6 +342,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
     public override void _ExitTree()
     {
         NativePublicationBudget.SetPending(true, false);
+        _reach.Leave();
         _readCancellation.Cancel();
         _upload?.Dispose(); _upload = null;
     }
