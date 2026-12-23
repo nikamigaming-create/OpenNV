@@ -76,7 +76,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                     GD.PushWarning($"OPENNV_SCRIPT_EFFECT_UNBOUND target={target} effect={forms[0]} reason={error.Message}");
                 }
                 return true;
-            case "addspecialpoints": OpenSpecialBookMenu(checked((int)numbers[0])); return true;
+            case "addspecialpoints" or "setspecialpoints": OpenSpecialBookMenu(checked((int)numbers[0])); return true;
             case "addtagskills":
                 if (_tagSkillEntry is not null) return false;
                 _tagMenuRequest = new(Math.Clamp(_tagSkills.Selection.Count + (int)numbers[0], 1, FalloutPlayerTagSkills.SlotCount), true);

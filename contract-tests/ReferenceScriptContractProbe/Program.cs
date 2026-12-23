@@ -2043,6 +2043,7 @@ Each(() => ActorAppearanceContracts.Run());
 Each(() => ChallengeContracts.Run());
 Each(() => CasinoContracts.Run());
 Each(() => MeleeContracts.Run());
+Each(() => CompanionContracts.Run());
 Each(() => EncounterZoneContracts.RunResets());
 Each(() => AgeRaceContracts.Run());
 Each(() => FaceGeometryContracts.Run());

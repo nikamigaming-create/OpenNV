@@ -31,7 +31,7 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "ispc1stperson" => _nativePlayer?.ThirdPersonActive == true ? 0 : 1,
             "getlineofsight" => form is { } seen && NativeSees(target, seen) ? 1 : 0,
             "isplayeractionactive" => number switch { 3 or 1 => _nativePlayer?.ScriptAnimationAction == 2 ? 1 : 0, 6 => _nativePlayer?.IsOnFloor() == false ? 1 : 0, _ => 0 },
-            "getislockbroken" => 0,
+            "getislockbroken" => _nativeReferences!.LockBroken(target) ? 1 : 0,
             // Friendly fire is not counted here.
             "getfriendhit" => 0,
             "getkillingblowlimb" => _nativeReferences?.Get(target).Injury is { Dead: true, LastPart: { } limb } ? limb : -1,

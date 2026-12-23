@@ -2,6 +2,9 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutConversationChoice(FalloutFormKey Topic, FalloutFormKey Info, string Text);
 
+/// <summary>Somebody has no line for this topic just now. That is no fault: they stay silent.</summary>
+internal sealed class FalloutNothingToSayException(FalloutFormKey topic) : NotSupportedException($"Topic {topic} has no eligible INFO.");
+
 // The dialogue owner decides which authored responses and choices are active.
 // Audio and menus report completion/input; they never choose the next INFO.
 internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQuestState quests,
@@ -41,8 +44,14 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
         Mutate(() =>
         {
             _ending = FalloutDialogueTopic.IsGoodbye(records, topic);
-            Begin(Select(topic) ?? throw new NotSupportedException($"Topic {topic} has no eligible INFO."));
+            Begin(Select(topic) ?? throw new FalloutNothingToSayException(topic));
         });
+    }
+
+    /// <summary>Lets go of a talk that cannot go on, so that the next one can begin.</summary>
+    internal void Abandon()
+    {
+        Phase = "closed"; Error = null; Info = null; Outcome = null; Choices = []; ResponseIndex = 0; _again = []; _ending = false;
     }
 
     internal void CompleteResponse()

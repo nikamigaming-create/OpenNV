@@ -46,9 +46,10 @@ internal sealed partial class RuntimeNativeCreature
     private string? _aiError;
     private FalloutFormKey? _waitingForTarget;
     internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
-    internal bool FollowingPlayer => _aiState?.PlayerTeammate == true && _aiError is null &&
-        _followPackage?.Target == _aiRecords?.RuntimeFormKey(0x14) && Combat?.Dead == false &&
-        !_aiState.Restrained && !(_aiWorld?.Stopped(_aiState.Reference) ?? false);
+    private readonly NativeFollowGap _followGap = new();
+    internal bool FollowingPlayer => _aiError is null && _followPackage is { } follow && follow.Target == _aiRecords?.RuntimeFormKey(0x14);
+    internal void StepBack(Vector3 spot) => _followGap.StepBack(spot);
+    private bool StealthyWithPlayer => FollowingPlayer && _aiState?.PlayerTeammate == true && Combat?.PackagePlayer?.Activity.Sneaking == true;
     internal object AiState => new
     {
         package = _aiPackage?.FormKey.ToString(),
@@ -553,9 +554,10 @@ internal sealed partial class RuntimeNativeCreature
                 var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, this, Skeleton.UnitsToMetres) :
                     NativeActorFollowTarget.Plan(follow, GlobalPosition, target, Skeleton.UnitsToMetres);
                 if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
-                if (plan is not { } movement) { RefuseFollowWait("waiting-for-leader-destination"); return; }
-                Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance, movement.Running,
-                    delta, requireArrivalHeight: true);
+                if (plan is not { } wanted) { RefuseFollowWait("waiting-for-leader-destination"); return; }
+                var movement = NativeActorFollowTarget.Next(_followGap, GlobalPosition, wanted, follow, Skeleton.UnitsToMetres, delta);
+                Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance,
+                    movement.Running, delta, requireArrivalHeight: true, sneaking: StealthyWithPlayer);
                 ClearFollowCaptureBlocker();
             }
             else if (_dialoguePackage is { } dialogue && !_dialogueRequested)

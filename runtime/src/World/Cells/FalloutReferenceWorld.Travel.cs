@@ -100,10 +100,7 @@ internal sealed partial class FalloutReferenceWorld
         var source = records.GetEffective(door);
         if (!CanActivate(door) || (source.Flags & 0x100) != 0 || !CanNpcOpenDoor(door, actor)) return false;
         if (Get(door).ScriptError is { } error) throw new NotSupportedException($"Travel door {door} retains a source failure: {error}");
-        var parent = source.ReadSubrecords().Where(field => field.Signature == "XAPD").ToArray();
-        if (parent.Length > 1 || parent.Length == 1 && parent[0].Data.Length != 1)
-            throw new InvalidDataException("Travel door activation-parent declaration is invalid.");
-        return parent.Length == 0 || parent[0].Data.Span[0] == 0;
+        return !FalloutActivationParents.ParentOnly(source);
     }
 
     internal FalloutReferencePlacement TravelPortalArrival(FalloutFormKey door, out FalloutFormKey destination)

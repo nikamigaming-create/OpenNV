@@ -41,6 +41,8 @@ internal sealed class FalloutAmbientIdleState
         if (!float.IsFinite(WaitSeconds)) throw new InvalidDataException("Automatic idle countdown overflowed.");
         return false;
     }
+    /// <summary>The next gesture is chosen as soon as one may start, without the rest of the wait.</summary>
+    internal void Hurry() => WaitSeconds = Math.Min(WaitSeconds, -float.Epsilon);
     internal FalloutAmbientIdleSnapshot Capture() => new(WaitSeconds, Replay.Remaining.Select(value =>
         new FalloutIdleReplayCooldown(value.Key, _hashes[value.Key], value.Value)).ToArray());
     internal void Restore(FalloutAmbientIdleSnapshot saved, FalloutPluginStack records)

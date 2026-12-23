@@ -31,6 +31,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
     internal Func<FalloutFormKey, FalloutPerkAction?>? PerkActionOn { get; set; }
     /// <summary>Reaches into somebody's pockets instead of talking to them. False when the player does not mean to.</summary>
     internal Func<FalloutFormKey, bool>? PickPocket { get; set; }
+    /// <summary>Asks somebody who travels with the player what they shall do. False when they are to be spoken to like anybody else.</summary>
+    internal Func<FalloutFormKey, bool>? CommandCompanion { get; set; }
     internal Action<FalloutPlacedReference, Node3D?, string, FalloutFormKey>? Interact { get; set; }
     internal Action<FalloutFormKey>? ObservePlayerActivationBegin { get; set; }
     internal Action<FalloutFormKey, bool>? ObservePlayerActivationEnd { get; set; }
@@ -243,7 +245,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
                 _scripts.ExecutePerkAction(own, reference);
                 return true;
             }
-            if (binding.Signature == "NPC_" && PickPocket?.Invoke(reference) == true) return true;
+            if (binding.Signature == "NPC_" && !binding.Instance.PlayerTeammate && PickPocket?.Invoke(reference) == true) return true;
             binding.PendingActivation = _records.RuntimeFormKey(0x14);
             binding.PendingPlayerInput = true;
             GD.Print($"OPENNV_NATIVE_REFERENCE_ACTIVATE reference={reference} queued=true");
@@ -312,6 +314,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             return;
         }
         var type = binding.Signature;
+        if (type is "NPC_" or "CREA" && binding.Instance.PlayerTeammate && CommandCompanion?.Invoke(reference) == true) return;
         if (type is "NPC_" or "CREA" or "TACT" && FalloutDialogueSpeaker.AllowsPlayerDialogue(_records, binding.Reference.Base, binding.Instance.Templates))
         {
             _host.Apply(new(FalloutReferenceEffectKind.Conversation, reference, reference, _records.RuntimeFormKey(0x14)));

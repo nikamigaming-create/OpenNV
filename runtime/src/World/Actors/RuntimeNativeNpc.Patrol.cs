@@ -90,7 +90,7 @@ internal partial class RuntimeNativeNpc
                 StartPatrolIdles(point);
                 GD.Print($"OPENNV_NATIVE_PATROL_ARRIVAL reference={Appearance.Reference} marker={point.Reference} wait={point.WaitSeconds:R}");
             }
-            if (next.Arrived && point.FaceHeading) Combat.FacePackageDirection(-(GetParent<Node3D>().GlobalBasis * local.Basis.Z), delta);
+            if (next.Arrived && point.FaceHeading && !Combat.LooksWithBody) Combat.FacePackageDirection(-(GetParent<Node3D>().GlobalBasis * local.Basis.Z), delta);
             if (next.Index != progress.Index || progress.Arrived && !next.Arrived) { CancelIdle(); _packageIdles = null; }
             _patrolProgress = next;
             Combat.SetPatrolProgress(next);

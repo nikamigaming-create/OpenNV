@@ -59,6 +59,9 @@ internal partial class RuntimeNativeNpc
     private readonly List<OutgoingIdle> _outgoingIdles = [];
     private FalloutIdleDeactivation? _idleEaseIn;
     private FalloutIdleDeactivation? _currentIdleEaseOut;
+    /// <summary>A gesture is on this body or about to be, down to the last of it fading out.</summary>
+    internal bool GestureShown => _animation is not null || _responseIdleActive || IdleSnapshotActive || _queuedIdleRequest is not null || _outgoingIdles.Count != 0;
+    internal string? StandingMovement => _baseResource;
     internal bool ScriptIdlePlaying => _currentIdleRequest is not null;
     private bool _idleNaturalEndPending;
     private bool _idleRetirementPending;
