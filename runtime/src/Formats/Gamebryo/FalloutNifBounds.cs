@@ -42,7 +42,7 @@ internal static class FalloutNifBounds
                     foreach (var child in node.Children.Where(child => child >= 0))
                         if (Visit(child) is { } next) bound = bound?.Merge(next) ?? next;
                     return bound?.Transform(node.Transform);
-                case FalloutNifAmbientLight or FalloutNifPointLight:
+                case FalloutNifAmbientLight or FalloutNifPointLight or FalloutNifCamera:
                     return null;
                 default:
                     throw new NotSupportedException($"NIF bound owner is unbound for {source.Blocks[index].TypeName}.");
