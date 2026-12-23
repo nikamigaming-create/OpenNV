@@ -7,7 +7,7 @@ internal sealed partial class FalloutReferenceWorld
     private FalloutReferencePlacement CompassQuestPortal(FalloutQuestTarget target,
         FalloutReferencePlacement player, FalloutFormKey destination, float unitsToMetres)
     {
-        var graph = _travelPortals ??= new(records);
+        var graph = TravelPortals;
         FalloutFormKey door;
         // GECK Quest Objectives Tab: QSTA bit zero ignores locks; otherwise the
         // path attempts to avoid locked doors "if possible". Prefer an unlocked

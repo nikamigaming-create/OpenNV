@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Gameplay.Settings;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Campaigns.Classic.Native;
@@ -133,6 +134,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         _start = new Button { Name = "ClassicEnterWorld", Text = "Enter cave" }; actions.AddChild(_start);
         _continue = new Button { Name = "ClassicContinue", Text = "Continue" }; actions.AddChild(_continue);
         _browse = new Button { Name = "ClassicReturnToBrowser", Text = "Save and return to map browser", Visible = false }; actions.AddChild(_browse);
+        var land = new CheckButton { Name = "ClassicConnectedLand", Text = "Connected land", ButtonPressed = OpenCountry, TooltipText = "On: towns lie in one land you walk or drive across, and M still opens the travel map.\nOff: leaving a town opens the travel map. Counts from the next place you enter." };
+        actions.AddChild(land); land.Toggled += on => Try(() => { _settings.SetConnectedLand(on); });
         _start.Pressed += () => Try(() =>
         {
             if (File.Exists(_savePath)) throw new InvalidOperationException("A game already occupies this save slot. Use Continue.");
@@ -177,7 +180,8 @@ internal sealed partial class ClassicWorldBrowser : Node
     private ClassicCountry? _country;
     private bool _countryFailed;
     /// <summary>The land between the towns is there to be walked. Turned off, the world map is the only way from one to another.</summary>
-    internal static bool OpenCountry { get; set; } = true;
+    private readonly RuntimeSettingsState _settings = RuntimeSettingsState.Load();
+    private bool OpenCountry => _settings.ConnectedLand;
 
     // The whole land is raised once, when somebody first stands under the open sky.
     private ClassicCountry? Country()
@@ -205,7 +209,11 @@ internal sealed partial class ClassicWorldBrowser : Node
         })).CallDeferred();
         var world = _world!;
         if (!world.Outdoors) { if (_country is not null) { _country.Visible = false; _country.ProcessMode = ProcessModeEnum.Disabled; } return; }
-        if (Country() is not { } country || controller.Player.WorldPosition is not { } at) return;
+        if (Country() is not { } country || controller.Player.WorldPosition is not { } at)
+        {
+            if (_country is { } unwanted) { unwanted.Visible = false; unwanted.ProcessMode = ProcessModeEnum.Disabled; }
+            return;
+        }
         world.JoinCountry(country, country.PlaceAt(at), new(at.X, at.Y));
     }
     private static int Facing(Vector3 facing) => Enumerable.Range(0, 6).MaxBy(way => (Fo1HexMath.Center(Fo1HexMath.TileInDirection(20100, way)) - Fo1HexMath.Center(20100)).Dot(facing));
@@ -227,6 +235,8 @@ internal sealed partial class ClassicWorldBrowser : Node
     private sealed record Town(ClassicCountryPlace Place, ClassicTravelStop Way, ClassicMapExit Exit, ClassicWorldPreview World);
     private readonly Dictionary<ClassicCountryPlace, Town> _towns = [];
     private readonly HashSet<ClassicCountryPlace> _unfit = [];
+    // Towns that go as soon as their simple form stands in front of them again.
+    private readonly HashSet<ClassicCountryPlace> _going = [];
     private ClassicCountryPlace? _nearest;
     private void Drop(ClassicCountryPlace place) { if (_towns.Remove(place, out var town)) { RemoveChild(town.World); town.World.Free(); } }
 
@@ -277,12 +287,16 @@ internal sealed partial class ClassicWorldBrowser : Node
         // The map the player is on, or beside, is there already.
         var own = controller.Afield ? controller.Here : country.PlaceAt(controller.Player.WorldPosition); if (own is not null) Drop(own);
         if (controller.Behind is { } left && _towns.ContainsKey(left)) controller.Vanish();
+        bool Whole(ClassicCountryPlace place) => place == own || place == controller.Ahead?.Place && controller.Ahead.World.Visible || place == controller.Behind && _world!.StillStanding || _towns.TryGetValue(place, out var there) && there.World.Visible && !_going.Contains(place);
+        country.FarTowns.Advance((float)GetProcessDeltaTime(), Whole);
+        foreach (var place in _going.Where(country.FarTowns.Covers).ToArray()) { _going.Remove(place); Drop(place); }
         var wanted = country.Map.Places.Where(place => !place.Under && !place.AtSea && place != own && place != controller.Ahead?.Place && !_unfit.Contains(place) && Far(place) < Sight).OrderBy(Far).Take(MostTowns).ToArray();
         _nearest = wanted.FirstOrDefault(place => Far(place) < 150);
-        foreach (var place in _towns.Keys.Where(place => !wanted.Contains(place) && Far(place) > Sight * 1.15f).ToArray()) Drop(place);
+        foreach (var place in _towns.Keys.Where(place => !wanted.Contains(place) && Far(place) > Sight * 1.15f).ToArray()) _going.Add(place);
+        _going.ExceptWith(wanted);
         if (_rising is null && wanted.FirstOrDefault(place => !_towns.ContainsKey(place)) is { } next)
         {
-            if (_towns.Count >= MostTowns) Drop(_towns.Keys.MaxBy(Far)!);
+            if (_towns.Count >= MostTowns) { _going.Add(_towns.Keys.MaxBy(Far)!); return; }
             try { if (!Raise(next)) _unfit.Add(next); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException) { _unfit.Add(next); GD.PushWarning($"{next.Name}: {error.Message}"); }
         }

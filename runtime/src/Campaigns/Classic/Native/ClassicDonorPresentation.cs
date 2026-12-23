@@ -19,11 +19,11 @@ internal static class ClassicDonorPresentation
         {
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
-                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material || !converted.Add(material)) continue;
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material) continue; if (!converted.Contains(material) && mesh.Skin is null && Sides(mesh.Mesh, surface) is { } sides) material.SetMeta(sides, true); if (!converted.Add(material)) continue;
                 if (ClassicSurfaceLighting.Bind(material, plant)) { if (dye is { } colour) material.SetShaderParameter("leaf_dye", colour); continue; }
                 if (!material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
                 var code = Regex.Replace(material.Shader.Code,
-                    @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",
+                    @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind|opennv_detail_arrive)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",
                     match => "uniform " + match.Groups[1].Value + " " + match.Groups[2].Value + match.Groups[3].Value + ";",
                     RegexOptions.CultureInvariant);
                 material.Shader = new Shader { Code = code };
@@ -33,6 +33,36 @@ internal static class ClassicDonorPresentation
                 material.SetShaderParameter("source_exterior_environment", false);
             }
         }
+    }
+
+    // A door or a shed made to stand against something has no back, and here people walk round it. A leaf modelled twice, once
+    // for either side, must not be drawn from behind as well: the two would fight.
+    private static string? Sides(Mesh mesh, int surface)
+    {
+        if (mesh is ArrayMesh drawn && drawn.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) return null;
+        using var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array(); var edges = new Dictionary<(Vector3I, Vector3I), int>(); var faces = new HashSet<(Vector3I, Vector3I, Vector3I)>(); int twins = 0, count = 0;
+        for (var index = 0; index + 2 < order.Length; index += 3)
+        {
+            Vector3I a = Key(points[order[index]]), b = Key(points[order[index + 1]]), c = Key(points[order[index + 2]]); if (a == b || b == c || a == c) continue; count++; faces.Add((a, b, c)); if (faces.Contains((a, c, b)) || faces.Contains((c, b, a)) || faces.Contains((b, a, c))) twins++;
+            foreach (var edge in new[] { (a, b), (b, c), (c, a) }) edges[edge] = edges.GetValueOrDefault(edge) + 1;
+        }
+        if (twins > count * .4f) return "classic_doubled";
+        return edges.Any(edge => edge.Value > edges.GetValueOrDefault((edge.Key.Item2, edge.Key.Item1))) ? "classic_open_shell" : null;
+        static Vector3I Key(Vector3 at) => (Vector3I)(at * 200).Round();
+    }
+
+    /// <summary>Our own models follow the same rule: what is open is drawn from both sides, and everything else from the front alone.</summary>
+    internal static void OwnSides(Node3D root)
+    {
+        var made = new Dictionary<(Material, BaseMaterial3D.CullModeEnum), StandardMaterial3D>(); var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>(); if (root is MeshInstance3D own) meshes = meshes.Prepend(own);
+        foreach (var mesh in meshes.Where(mesh => mesh.Mesh is not null))
+            for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
+            {
+                if (mesh.GetActiveMaterial(surface) is not StandardMaterial3D plain) continue;
+                var cull = Sides(mesh.Mesh, surface) == "classic_open_shell" ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back; if (plain.CullMode == cull) continue;
+                if (!made.TryGetValue((plain, cull), out var turned)) { turned = (StandardMaterial3D)plain.Duplicate(); turned.CullMode = cull; made.Add((plain, cull), turned); }
+                mesh.SetSurfaceOverrideMaterial(surface, turned);
+            }
     }
 
     internal static bool CanShareStatic(Node3D root) =>

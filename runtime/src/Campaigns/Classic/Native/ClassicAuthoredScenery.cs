@@ -160,7 +160,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             var scene = ResourceLoader.Load<PackedScene>(path)
                 ?? throw new InvalidDataException("Classic authored scene could not load: " + path);
             var root = scene.Instantiate();
-            if (root is Node3D model) return model;
+            if (root is Node3D model) { ClassicDonorPresentation.OwnSides(model); return model; }
             root?.Free();
             throw new InvalidDataException("Classic authored scene needs a 3D root: " + path);
         }
@@ -170,7 +170,8 @@ internal sealed class ClassicAuthoredScenery : IDisposable
         if (bytes.Length == 0) throw new InvalidDataException("Classic authored mesh is empty: " + path);
         var error = document.AppendFromBuffer(bytes, path.GetBaseDir(), state);
         if (error != Error.Ok) throw new InvalidDataException($"Classic authored mesh could not load: {path} ({error}).");
-        return document.GenerateScene(state) as Node3D ?? throw new InvalidDataException("Classic authored mesh has no scene.");
+        var made = document.GenerateScene(state) as Node3D ?? throw new InvalidDataException("Classic authored mesh has no scene.");
+        ClassicDonorPresentation.OwnSides(made); return made;
     }
 
     private void BindAuthoredFinishes(Node3D root)

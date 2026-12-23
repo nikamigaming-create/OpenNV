@@ -118,6 +118,10 @@ internal partial class RuntimeNativeNpc
             currentLocation = [position.X, -position.Z, position.Y];
         }
         var progress = restored ?? source.Start(_aiStack!, world, actor, currentLocation);
+        if (restored is null && goal is null && !completedFromLifecycle && IsInsideTree() && !world.TravelPrepared(actor, progress.Cell))
+        {
+            _pendingCurrentLocationTravel = (package, initializing); _aiPackage = package; state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker; return;
+        }
         if (completedFromLifecycle)
         {
             if (retainedMotion is null)
@@ -190,6 +194,7 @@ internal partial class RuntimeNativeNpc
             {
                 _pendingCurrentLocationTravel = null;
                 BeginMarkerTravel(pending.Package, pending.Initializing);
+                if (_pendingCurrentLocationTravel is not null) return;
             }
             var source = _nativeMarkerTravel ?? throw new InvalidOperationException("Current-location Travel did not acquire its native start anchor.");
             var progress = _nativeMarkerTravelProgress!;

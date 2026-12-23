@@ -32,8 +32,13 @@ has moved.
 | Every model named by the Fallout 3 and New Vegas records | 37,705 of 37,705 build. A few leave out a small part they name badly; the part is reported, not hidden |
 | Exterior land and water of both later games | 88,366 cells read; 5,739 of them have no land of their own and borrow or stay bare as recorded. The look of water is not matched to the original |
 | Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. They have not all been watched running, and a flag nothing acts on is named once in the log |
-| Fly over Fallout 3 and New Vegas from the running game | Pass on one route each. Near land arrives in 0.1 to 3.5 seconds. Fallout 3's sky is too bright and some far models are wrong |
-| Street tour of Shady Sands and Klamath | Pass: every roof shown, no roof seen through, 19 and 33 people with 19 and 33 different faces. Other towns are not looked at this closely yet |
+| Fly over Fallout 3 and New Vegas from the running game | Pass on one route each at 24 to 61 frames per second at 960x540, where 60 is the cap; it was 15 to 37 in New Vegas before this work. Land, buildings and trees stand to the horizon |
+| Things popping in, both later games, at walking, driving and flying speed | New Vegas 2, 6 and 2 sudden changes, Fallout 3 15, 1 and 1. Most are grass near the eye; none is wanted |
+| Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
+| Street tour of Shady Sands, Klamath, the Hub and Vault City | Pass, about 60 frames per second. Shimmer stays below 0.6 % of a picture where the camera stands clear of a wall. Other towns are not looked at this closely yet |
+| Arrive at every place the Fallout 3 and New Vegas maps name | First tour: 351 places, 51 failed, from a few shared causes. Second tour on corrected source: 167 places so far, 2 failed, both only because the marker hangs 12 metres above the street |
+| Things put into the world by a script in play | Pass in both later games for every kind of record tried; what was placed is saved |
+| Meetings on the road in Fallout 3 and New Vegas | Pass: an option, on in the hex view and off elsewhere. Chance and kinds are our own |
 | Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |
 | Prop outlines against their pictures | 680 measured alone; 83 that were too big or misplaced are corrected. Whole assemblies are not covered by this measure |
 
@@ -47,7 +52,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 | Open towns whose road comes in through a gate or gap to a street, by plan | 11 of 11 and 20 of 20; not yet looked at up close |
 | Floors of both games scanned | 338, 4.26 million hexes; every person on them now has a body |
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
-| Ray scan of every reachable hex on 338 floors | Fallout 12,418 faults in 1.51 million looks; Fallout 2 47,388 in 2.90 million |
+| Ray scan of every reachable hex on 338 floors | 4.38 million hexes and 92 million rays. Left: surfaces that shimmer into each other 1,267 and 2,927, hollow backs 171 and 485, no ground 1,802 and 3,839, things in a wall 484 and 1,519. Fixes made after it are only rescanned on a few floors |
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
 | Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
 | Hand-made sites in the connected land | 56 (26 and 30) load with every model found. Looked at in pictures from one side each; not yet walked round in play or seen in a headset |
@@ -85,8 +90,8 @@ lands only. People and creatures still come from records and encounters.
 - Travel must stay smooth beside towns, and saving afield must be proven.
 - Every town needs the street tour that Shady Sands and Klamath had: roofs from
   above and from inside, flicker, brush on real ground, signs, road ends, people.
-- Random encounters become an option in the later games: on in the hex view, off
-  at eye level and in a headset unless turned on.
+- Caves and vaults get a passage where a way out used to end at a bare edge.
+  They are built for the ways out marked on the map and not yet all looked at.
 - Flyovers of all four games from the running game, once they pass that tour.
 
 ## Work order

@@ -241,7 +241,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (seconds == 0) return;
-        foreach (var actor in _instances.Values.Where(actor => actor.Ingestibles is { Failure: null, Effects.Count: > 0 }).ToArray())
+        foreach (var actor in _actorInstances.Where(actor => actor.Ingestibles is { Failure: null, Effects.Count: > 0 }).ToArray())
         {
             if (IsDead(actor.Reference)) continue;
             var before = actor.Ingestibles!;

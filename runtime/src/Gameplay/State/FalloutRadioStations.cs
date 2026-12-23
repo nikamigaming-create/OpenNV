@@ -26,7 +26,7 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
     private IReadOnlyDictionary<FalloutFormKey, FalloutRadioStation> _stations = new Dictionary<FalloutFormKey, FalloutRadioStation>();
     private IReadOnlyDictionary<FalloutFormKey, string> _sourceErrors = new Dictionary<FalloutFormKey, string>();
     private readonly Dictionary<FalloutFormKey, FalloutCellDefinition> _cells = [];
-    private readonly Dictionary<FalloutFormKey, HashSet<FalloutFormKey>> _links = [];
+    private Dictionary<FalloutFormKey, HashSet<FalloutFormKey>> _links = [];
     private readonly HashSet<FalloutFormKey> _discovered = [];
     private bool _indexed, _linked, _initialRefresh = true;
     private FalloutRadioStation[] _orderedStations = [];
@@ -101,9 +101,19 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             MathF.Floor(from.Position[1] / 4096) == MathF.Floor(to.Position[1] / 4096);
     }
 
+    private Task<Dictionary<FalloutFormKey, HashSet<FalloutFormKey>>>? _linksRead;
+    /// <summary>Reads which rooms lead to which, on another thread, before a station asks.</summary>
+    internal void ReadLinksAhead() => _linksRead ??= Task.Run(ReadLinks);
+
     private void LinkCells()
     {
         if (_linked) return;
+        ReadLinksAhead(); _links = _linksRead!.GetAwaiter().GetResult(); _linked = true;
+    }
+
+    private Dictionary<FalloutFormKey, HashSet<FalloutFormKey>> ReadLinks()
+    {
+        var links = new Dictionary<FalloutFormKey, HashSet<FalloutFormKey>>();
         foreach (var door in records.EffectiveRecords("REFR"))
         {
             var fields = door.ReadSubrecords().Where(field => field.Signature == "XTEL").ToArray();
@@ -113,10 +123,10 @@ internal sealed class FalloutRadioStations(FalloutPluginStack records, FalloutRe
             var target = records.GetEffective(door.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(fields[0].Data.Span)));
             var from = FalloutCellSceneReader.ParentCell(door) ?? throw new InvalidDataException("Radio portal has no source CELL.");
             var to = FalloutCellSceneReader.ParentCell(target) ?? throw new InvalidDataException("Radio portal target has no source CELL.");
-            if (!_links.TryGetValue(from, out var neighbors)) _links.Add(from, neighbors = []);
+            if (!links.TryGetValue(from, out var neighbors)) links.Add(from, neighbors = []);
             neighbors.Add(to);
         }
-        _linked = true;
+        return links;
     }
 
     private bool InteriorLink(FalloutFormKey from, FalloutFormKey to)

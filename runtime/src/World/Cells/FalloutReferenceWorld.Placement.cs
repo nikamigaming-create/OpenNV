@@ -22,6 +22,7 @@ internal sealed partial class FalloutReferenceWorld
 
     private FalloutCellScene PlacementSource(FalloutReferenceInstance instance)
     {
+        if (FalloutPluginStack.IsPlaced(instance.Reference)) return PlacedScene(instance);
         if (!_placementSourceCells.TryGetValue(instance.Cell, out var scene))
         {
             _placementSourceCells.Add(instance.Cell, scene = FalloutCellSceneReader.Read(records, instance.Cell));

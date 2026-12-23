@@ -56,7 +56,7 @@ internal sealed partial class RuntimeNifParticleSystem
     {
         // Only generated owners belong here; material, source and siblings remain external.
         ReleaseParticleDraw(freeVisual: true);
-        _turbulence?.Dispose(); _turbulence = null;
+        _turbulence = null;
         _active.Clear(); _rates.Clear(); _speeds.Clear(); _lifespans.Clear(); _gravityStrengths.Clear(); _remainders.Clear();
         _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _particleIndices.Clear(); _stepTransforms.Clear();
         _particles = []; _drawBuffer = []; _drawOrder = []; _modifiers = []; _drawModifiers = []; _activeDrawModifiers = []; _colliderPoses = [];
@@ -103,13 +103,6 @@ internal sealed partial class RuntimeNifParticleSystem
         }
     }
 
-    private FastNoiseLite CreateParticleTurbulence()
-    {
-        var noise = new FastNoiseLite();
-        try { noise.Seed = _random.Next(); return noise; }
-        catch { noise.Dispose(); throw; }
-    }
-
     private void ReleaseParticleDraw(bool freeVisual)
     {
         if (_visual is not null && GodotObject.IsInstanceValid(_visual))
@@ -145,7 +138,7 @@ internal sealed partial class RuntimeNifParticleSystem
             // Removing and reattaching a scene is not destruction. Predelete,
             // rather than ExitTree, closes this object's native capability.
             ReleaseParticleDraw(freeVisual: false);
-            _turbulence?.Dispose(); _turbulence = null;
+            _turbulence = null;
             _collisionWork.Clear(); _particleIndices.Clear();
             _active.Clear(); _rates.Clear(); _speeds.Clear(); _lifespans.Clear(); _gravityStrengths.Clear(); _remainders.Clear();
             _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _stepTransforms.Clear();

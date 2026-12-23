@@ -70,7 +70,7 @@ internal readonly record struct FalloutScriptValue
     internal FalloutFormKey FormKey(FalloutPluginStack records)
     {
         if (Kind != FalloutScriptValueKind.Form) throw new InvalidDataException("Script argument has no typed form identity.");
-        if (((uint)_number & 0xff000000) == 0xff000000 && records.Plugins.Count < 256)
+        if (((uint)_number & 0xff000000) == 0xff000000 && records.Plugins.Count < 256 && !records.HasPlaced((uint)_number))
             throw new NotSupportedException("This operation has no transient runtime reference owner.");
         return records.RuntimeFormKey((uint)_number);
     }

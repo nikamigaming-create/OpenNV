@@ -12,13 +12,13 @@
     {"Pattern": "^(ylf|yar)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.5, "Relief": 0.9},
     {"Pattern": "^ybk", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.35, "Relief": 0.8},
     {"Pattern": "^(jas|jds|jbs|jdd|jad|jcd|jaw|cni|cnx|corn|pbc|pac|paf)", "Albedo": "textures/architecture/urban/farmwood01.dds", "Normal": "textures/architecture/urban/farmwood01_n.dds", "RepeatMeters": 1.4, "Weight": 0.42, "Relief": 1},
-    {"Pattern": "^(jcs|jcw|ware)", "Albedo": "textures/dungeons/industrial/corrugatedmetal01.dds", "Normal": "textures/dungeons/industrial/corrugatedmetal01_n.dds", "RepeatMeters": 1.7, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(jcs|jcw|ware)", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 1.7, "Weight": 0.35, "Relief": 1},
     {"Pattern": "^temple", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.3, "Weight": 0.35, "Relief": 1},
     {"Pattern": "^(adb|adw)", "Albedo": "textures/architecture/suburban/crackedplaster01.dds", "Normal": "textures/architecture/suburban/crackedplaster01_n.dds", "RepeatMeters": 2.2, "Weight": 0.55, "Relief": 1},
-    {"Pattern": "^(cath|stb)", "Albedo": "textures/architecture/urban/lincolnmemorial/lmblock01.dds", "Normal": "textures/architecture/urban/lincolnmemorial/lmblock01_n.dds", "RepeatMeters": 2.4, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(cath|stb)", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.4, "Weight": 0.35, "Relief": 1},
     {"Pattern": "^(enclav|ship|mmb|st[0-9]|encdor|black)", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.28, "Relief": 0.8},
     {"Pattern": "^(dv|va|vb)", "Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "RepeatMeters": 2.2, "Weight": 0.35, "Relief": 0.9},
-    {"Pattern": "^nec", "Albedo": "textures/architecture/urban/concretequad01.dds", "Normal": "textures/architecture/urban/concretequad01_n.dds", "RepeatMeters": 2.4, "Weight": 0.36, "Relief": 1},
+    {"Pattern": "^nec", "Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "RepeatMeters": 2.4, "Weight": 0.36, "Relief": 1},
     {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.2, "Relief": 0.8}
   ],
   "RoofFinishes": [
@@ -31,9 +31,9 @@
       "Parapet": 0.34},
     {"Pattern": "^tp", "Albedo": "textures/nvdlc01/architecture/townsquare/nvdlc01_tskitroof.dds", "Normal": "textures/nvdlc01/architecture/townsquare/nvdlc01_tskitroof_n.dds", "RepeatMeters": 3.4, "Weight": 0.78, "Relief": 1, "Canvas": false},
     {"Pattern": "^nav", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 3.6, "Weight": 0.5, "Relief": 1, "Canvas": false},
-    {"Pattern": "^(tp|fom|tank|plk|ruf|grof|jrt|crtp|casa|casb|salbr|levl)", "Albedo": "textures/dungeons/industrial/corrugatedmetal01.dds", "Normal": "textures/dungeons/industrial/corrugatedmetal01_n.dds", "RepeatMeters": 3.6, "Weight": 0.62, "Relief": 1, "Canvas": false},
-    {"Pattern": "^(vrof|plt|stop|enfl)", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.2, "Weight": 0.62, "Relief": 0.8, "Canvas": false},
-    {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.62, "Relief": 0.9, "Canvas": false}
+    {"Pattern": "^(tp|fom|tank|plk|ruf|grof|jrt|crtp|casa|casb|salbr|levl)", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 3.6, "Weight": 0.62, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(vrof|plt|stop|enfl)", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.2, "Weight": 0.62, "Relief": 0.8, "Canvas": false},
+    {"Pattern": ".", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.4, "Weight": 0.62, "Relief": 0.9, "Canvas": false}
   ],
   "Gorge": {
     "PaintedFloor": "^brd[ab][0-9]+\\.frm$",
@@ -2490,13 +2490,13 @@
     {"ArtPattern": "^shipflr[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/vault/vfloor02.dds", "Normal": "textures/dungeons/vault/vfloor02_n.dds", "Tint": "8e8c86", "RepeatMeters": 2.9, "Roughness": 0.5, "NormalScale": 0.8}, "SourceMipBias": 1.6, "GrainStrength": 0.6, "DustStrength": 0.05, "FinishWeight": 0.42, "Metallic": 0.5},
     {"ArtPattern": "^cabrik[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/pavement.dds", "Normal": "textures/landscape/pavement_n.dds", "Tint": "5a5650", "RepeatMeters": 2.0, "Roughness": 0.75, "NormalScale": 0.7}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.03, "FinishWeight": 0.3, "Paved": true},
     {"ArtPattern": "^grass[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/grassgreensuburb01.dds", "Normal": "textures/landscape/grassgreensuburb01_n.dds", "Tint": "8a9a60", "RepeatMeters": 2.2, "Roughness": 0.95, "NormalScale": 0.7}, "SourceMipBias": 1.5, "GrainStrength": 0.6, "DustStrength": 0.08, "FinishWeight": 0.55, "Paved": true},
-    {"ArtPattern": "^brick[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/asphalt03.dds", "Normal": "textures/landscape/asphalt03_n.dds", "Tint": "8c8880", "RepeatMeters": 2.7, "Roughness": 0.85, "NormalScale": 0.8}, "SourceMipBias": 1.2, "GrainStrength": 0.5, "DustStrength": 0.04, "FinishWeight": 0.32, "Paved": true},
+    {"ArtPattern": "^brick[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/asphaltwasteland02.dds", "Normal": "textures/landscape/asphaltwasteland02_n.dds", "Tint": "8c8880", "RepeatMeters": 3.6, "Roughness": 0.85, "NormalScale": 0.8}, "SourceMipBias": 1.9, "GrainStrength": 0.5, "DustStrength": 0.04, "FinishWeight": 0.55, "Paved": true},
     {"ArtPattern": "^mnt[a-d][0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/rockcanyon01.dds", "Normal": "textures/landscape/rockcanyon01_n.dds", "Tint": "b59a80", "RepeatMeters": 2.4, "Roughness": 0.92, "NormalScale": 0.9}, "SourceMipBias": 1.1, "GrainStrength": 0.5, "DustStrength": 0.12, "GravelDensity": 0.35, "FinishWeight": 0.25, "Wild": true},
-    {"ArtPattern": "^(aft|brd[ab]|arfl)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "ffffff", "RepeatMeters": 1.6, "Roughness": 0.96, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.5, "DustStrength": 0.2, "GravelDensity": 0.4, "Paved": true},
+    {"ArtPattern": "^(aft|brd[ab]|arfl)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "ffffff", "RepeatMeters": 1.6, "Roughness": 0.96, "NormalScale": 0.6}, "SourceMipBias": 1.8, "FinishWeight": 0.45, "GrainStrength": 0.5, "DustStrength": 0.2, "GravelDensity": 0.4, "Paved": true},
     {"ArtPattern": "^cavb[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/caves/cavesmoothfloor01.dds", "Normal": "textures/dungeons/caves/cavesmoothfloor01_n.dds", "Tint": "d7d8db", "RepeatMeters": 2.2, "Roughness": 0.85, "NormalScale": 0.9}, "SourceMipBias": 1.2, "GrainStrength": 0.7, "DustStrength": 0.1, "GravelDensity": 0.3, "FinishWeight": 0.35, "Paved": true},
     {"ArtPattern": "^slime[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "b8c0a0", "RepeatMeters": 1.6, "Roughness": 0.9, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.1, "Dampness": 0.5, "Paved": true},
     {"ArtPattern": "^shore[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/watergravelsandnv01.dds", "Normal": "textures/landscape/watergravelsandnv01_n.dds", "Tint": "c0aa88", "RepeatMeters": 2.2, "Roughness": 0.85, "NormalScale": 0.6}, "SourceMipBias": 2.4, "GrainStrength": 0.5, "DustStrength": 0.1, "FinishWeight": 0.3, "Dampness": 0.6, "Paved": true},
-    {"ArtPattern": "^(hol[abc]|head|ment|gek[ab]|mod[ab]?|crt[ab]|foot|saus|enfl|tp(?:0|10)|run_|seas|yrf|grof)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "d8d0c4", "RepeatMeters": 1.8, "Roughness": 0.93, "NormalScale": 0.6}, "SourceMipBias": 0.7, "GrainStrength": 0.4, "DustStrength": 0.08, "FinishWeight": 0.12, "Paved": true},
+    {"ArtPattern": "^(hol[abc]|head|ment|gek[ab]|mod[ab]?|crt[ab]|foot|saus|enfl|tp(?:0|10)|run_|seas|yrf|grof)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "d8d0c4", "RepeatMeters": 1.8, "Roughness": 0.93, "NormalScale": 0.6}, "SourceMipBias": 1.9, "GrainStrength": 0.4, "DustStrength": 0.08, "FinishWeight": 0.5, "Paved": true},
     {
       "ArtPattern": "^capb[0-9]+\\.frm$",
       "Surface": {
@@ -2639,25 +2639,25 @@
       },
       "Wild": true,
       "GravelDensity": 0.61,
-      "SourceMipBias": 0.95,
+      "SourceMipBias": 1.9, "FinishWeight": 0.5,
       "GrainStrength": 0.49,
       "DustStrength": 0.25
     },
     {
       "ArtPattern": "^road[0-9]+\\.frm$",
       "Surface": {
-        "Albedo": "textures/landscape/asphalt03.dds",
-        "Normal": "textures/landscape/asphalt03_n.dds",
+        "Albedo": "textures/landscape/asphaltwasteland02.dds",
+        "Normal": "textures/landscape/asphaltwasteland02_n.dds",
         "Tint": "aca694",
-        "RepeatMeters": 2.94,
+        "RepeatMeters": 3.6,
         "Roughness": 0.84,
         "NormalScale": 0.74
       },
       "Paved": true,
-      "SourceMipBias": 1.08,
+      "SourceMipBias": 1.9,
       "GrainStrength": 0.53,
       "DustStrength": 0.03,
-      "FinishWeight": 0.44
+      "FinishWeight": 0.6
     },
     {
       "ArtPattern": "^curb[0-9]+\\.frm$",

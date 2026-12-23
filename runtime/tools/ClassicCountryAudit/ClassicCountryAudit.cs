@@ -141,6 +141,13 @@ public sealed partial class ClassicCountryAudit : Node
                 float along = 0, total = road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres, high = 6, round = 0; var seconds = 0.0; var shot = 0.0; Vector3? toward = null; Vector3 middle = Vector3.Zero;
                 Vector2 On(float metres) { for (var leg = 0; leg + 1 < road.Count; leg++) { var span = road[leg].DistanceTo(road[leg + 1]) * ClassicCountryMap.Metres; if (metres <= span) return road[leg].Lerp(road[leg + 1], metres / span); metres -= span; } return road[^1]; }
                 Vector2 Smooth(float metres) => Enumerable.Range(-6, 13).Select(step => On(Math.Clamp(metres + step * 7, 0, total))).Aggregate(Vector2.Zero, (sum, at) => sum + at) / 13; const float ring = 125; var near = total - ring;
+                // The same way at a walk, at a drive and in flight, looking for anything that switches instead of blending.
+                if (OS.HasEnvironment("OPENNV_POP"))
+                    foreach (var (kind, speed, metres, eye) in new[] { ("walk", 5f, 60f, 1.7f), ("drive", 25f, 420f, 1.7f), ("fly", 60f, Math.Max(500, near), 26f) })
+                    {
+                        var from = kind == "fly" ? 0 : Math.Min(60, total * .1f); var until = Math.Min(metres, Math.Max(20, near - from)); browser.Flight.Place(Over(Smooth(from), eye), Over(Smooth(from + 30), eye * .8f)); await Frames(150);
+                        await new PopWatch(this, args[3], kind).Follow(gone => (Over(Smooth(from + gone), eye), Over(Smooth(from + gone + 30), eye * .8f)), until, speed, (at, look) => browser.Flight.Place(at, look), () => { });
+                    }
                 while (round < (OS.HasEnvironment("OPENNV_STREET") ? .55f : 1) * Mathf.Tau)
                 {
                     await Frames(1); var delta = (float)Math.Min(.1, GetProcessDeltaTime()); seconds += delta; Vector3 at, look;
@@ -171,11 +178,19 @@ public sealed partial class ClassicCountryAudit : Node
                 GD.Print($"OPENNV_CLASSIC_PEOPLE town={town.GetMeta("source_map")} people={people.Length} faces={people.Select(row => row.Face).Distinct().Count()} clothes={people.Select(row => row.Clothes).Distinct().Count()}"); foreach (var twins in people.GroupBy(row => row.Face).Where(group => group.Count() > 1)) GD.Print($"OPENNV_CLASSIC_TWINS {twins.Key} {string.Join(" ", twins.Select(row => row.Who))}"); if (people.Length > 0 && people.Select(row => row.Face).Distinct().Count() < people.Length * .85f) throw new InvalidOperationException("People of one town look like one another.");
                 GD.Print($"OPENNV_CLASSIC_ROOFS town={town.GetMeta("source_map")} roofs={shells.Length} hidden={town.FindChildren("RoofShell", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Count(shell => !shell.IsVisibleInTree() || (shell.Layers & ClassicWorldPreview.ModelLayer) == 0)} levels={string.Join(",", levels)}");
                 var worst = 0f; var count = Math.Min(shells.Length, 7);
+                // Close to a wall its picture slides by more than it may when the camera moves a hair: that is no flicker. Stand clear of everything as high as the eye.
+                var tall = town.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null && mesh.IsVisibleInTree() && mesh.Layers != 0)
+                    .Select(mesh => mesh.GlobalTransform * mesh.GetAabb()).Where(row => row.Position.Y < town.GlobalPosition.Y + 1.65f && row.End.Y > town.GlobalPosition.Y + 1.65f && Math.Max(row.Size.X, row.Size.Z) < 12).ToArray();
+                Vector3 Clear(Vector3 eye, Aabb room)
+                {
+                    float Off(Vector3 spot) => tall.Length == 0 ? 0 : tall.Min(row => new Vector2(Math.Max(0, Math.Max(row.Position.X - spot.X, spot.X - row.End.X)), Math.Max(0, Math.Max(row.Position.Z - spot.Z, spot.Z - row.End.Z))).Length());
+                    return Enumerable.Range(0, 81).Select(step => eye + new Vector3((step % 9 - 4) * room.Size.X * .1f, 0, (step / 9 - 4) * room.Size.Z * .1f)).OrderByDescending(spot => Math.Min(Off(spot), 1.6f)).ThenBy(spot => spot.DistanceSquaredTo(eye)).First();
+                }
                 for (var index = 0; index < count; index++)
                 {
                     var box = shells[index]; var middle = box.GetCenter(); var reach = Math.Max(9, Math.Max(box.Size.X, box.Size.Z) * .8f); var turn = index * 1.1f;
                     worst = Math.Max(worst, await Flicker("roof", middle + new Vector3(MathF.Sin(turn) * reach, reach * .55f, MathF.Cos(turn) * reach), middle));
-                    if (index < 4) { var floor = new Vector3(middle.X, town.GlobalPosition.Y + 1.65f, middle.Z); worst = Math.Max(worst, await Flicker("inside", floor, floor + new Vector3(MathF.Sin(turn), .18f, MathF.Cos(turn)) * 5)); }
+                    if (index < 4) { var floor = Clear(new Vector3(middle.X, town.GlobalPosition.Y + 1.65f, middle.Z), box); worst = Math.Max(worst, await Flicker("inside", floor, floor + new Vector3(MathF.Sin(turn), .18f, MathF.Cos(turn)) * 5)); }
                 }
                 var high = here + Vector3.Up * 60; worst = Math.Max(worst, await Flicker("above", high + new Vector3(70, 0, 40), here)); worst = Math.Max(worst, await Flicker("above", high + new Vector3(-50, 40, -60), here)); GD.Print($"OPENNV_CLASSIC_FLICKER worst={worst:p2}");
             }
@@ -213,7 +228,7 @@ public sealed partial class ClassicCountryAudit : Node
                 foreach (var cut in cuts.OrderByDescending(row => row.Depth))
                 {
                     if (seen.Any(at => at.DistanceTo(cut.At) < 24)) continue; seen.Add(cut.At); GD.Print($"OPENNV_CLASSIC_RAVINE at={cut.At} deep={cut.Depth:f1} m");
-                    var along = cut.Side.Orthogonal(); var foot = country.Scene(cut.At); await Stand("ravine", foot + Vector3.Up * 2, country.Scene(cut.At + cut.Side * 3 + along * 4.5f)); if (seen.Count == 4) break;
+                    var along = cut.Side.Orthogonal(); var back = country.Scene(cut.At - cut.Side * 7 + along * 5); var foot = country.Scene(cut.At); back.Y = Math.Max(back.Y + 2.5f, foot.Y + 9); await Stand("ravine", back, country.Scene(cut.At + cut.Side * 2.5f - along * 2)); if (seen.Count == 4) break;
                 }
                 async Task Stand(string name, Vector3 at, Vector3 toward)
                 {
@@ -226,7 +241,7 @@ public sealed partial class ClassicCountryAudit : Node
                 var here = country.Scene(goal.At); var town = FindChildren("*", "", true, false).OfType<ClassicWorldPreview>().Where(row => row.IsVisibleInTree()).MinBy(row => new Vector2(row.ToGlobal(ClassicCountry.Middle).X - here.X, row.ToGlobal(ClassicCountry.Middle).Z - here.Z).Length())!;
                 var folk = town.FindChildren("*", "", true, false).OfType<ClassicSourceActorSprite>().Select(row => (Actor: row, Tile: row.GetMeta("source_tile").AsInt32())).Where(row => row.Tile >= 0).ToArray(); var open = town.Navigation.Walkable;
                 GD.Print($"OPENNV_CLASSIC_STREET town={town.GetMeta("source_map")} people={folk.Length} shown={folk.Count(row => row.Actor.IsVisibleInTree())} active={town.ProcessMode}"); if (folk.Length == 0) return;
-                var stops = new List<int>();
+                var stops = new List<int>(); var meets = new Dictionary<int, (ClassicSourceActorSprite Actor, int Tile)>();
                 // Where most of them can walk to one another is the street.
                 var heart = folk.OrderByDescending(one => folk.Count(other => ClassicHexGrid.Distance(one.Tile, other.Tile) < 14)).Take(12).Select(one => ClassicHexGrid.Neighbors(one.Tile).FirstOrDefault(open.Contains, -1)).Where(tile => tile >= 0)
                     .MaxBy(tile => folk.Count(row => ClassicHexGrid.Neighbors(row.Tile).Any(next => next == tile || open.Contains(next) && ClassicHexGrid.Path(tile, next, open).Length != 0)));
@@ -235,13 +250,13 @@ public sealed partial class ClassicCountryAudit : Node
                     if (stops.Count == 7) break; if (stops.Any(stop => ClassicHexGrid.Distance(stop, row.Tile) < 15)) continue;
                     // Some steps off, where the person can be seen from.
                     var from = Enumerable.Range(0, 6).Select(way => { var at = row.Tile; var steps = 0; while (steps < 4 && Fo1HexMath.TileInDirection(at, way) is >= 0 and var next && open.Contains(next)) { at = next; steps++; } return (at, steps: steps < 3 ? steps : steps + (way == row.Actor.Looks ? 4 : (way + 6 - row.Actor.Looks) % 6 is 1 or 5 ? 2 : 0)); }).MaxBy(way => way.steps);
-                    if (from.steps < 3 || from.at != heart && ClassicHexGrid.Path(heart, from.at, open).Length == 0) continue; stops.Add(from.at);
+                    if (from.steps < 3 || from.at != heart && ClassicHexGrid.Path(heart, from.at, open).Length == 0) continue; stops.Add(from.at); meets[from.at] = row;
                 }
                 if (stops.Count == 0) throw new InvalidOperationException("Nobody in the town can be walked up to.");
                 Vector3 Eye(Vector3 local) => town.ToGlobal(town.Relief.Foot(local with { Y = 0 })) + Vector3.Up * 1.75f; var eye = GetViewport().GetCamera3D().GlobalPosition; var view = eye - GetViewport().GetCamera3D().GlobalBasis.Z * 30;
                 async Task Go(Func<float, Vector3> way, float metres, float pace, Func<float, Vector3> toward)
                 { for (var gone = 0f; gone < metres;) { await Frames(1); var delta = (float)Math.Min(.1, GetProcessDeltaTime()); gone += delta * pace; eye = way(Math.Min(1, gone / metres)); view = view.Lerp(toward(Math.Min(1, gone / metres)), 1 - MathF.Exp(-delta * 2.4f)); browser.Flight.Place(eye, view); } }
-                (ClassicSourceActorSprite Actor, int Tile) Near(int tile) => folk.Where(row => row.Actor.IsVisibleInTree()).DefaultIfEmpty(folk[0]).MinBy(row => ClassicHexGrid.Distance(row.Tile, tile)); Vector3 Face(int tile) => Near(tile).Actor.GlobalPosition + Vector3.Up * 1.35f;
+                (ClassicSourceActorSprite Actor, int Tile) Near(int tile) => meets.TryGetValue(tile, out var meant) && meant.Actor.IsVisibleInTree() ? meant : folk.Where(row => row.Actor.IsVisibleInTree()).DefaultIfEmpty(folk[0]).MinBy(row => ClassicHexGrid.Distance(row.Tile, tile)); Vector3 Face(int tile) => Near(tile).Actor.GlobalPosition + Vector3.Up * 1.35f;
                 var began = eye; var down = Eye(Fo1HexMath.Center(stops[0])); await Go(share => began.Lerp(down, Mathf.SmoothStep(0, 1, share)), began.DistanceTo(down), 16, _ => Face(stops[0]));
                 for (var stop = 0; stop < stops.Count; stop++)
                 {

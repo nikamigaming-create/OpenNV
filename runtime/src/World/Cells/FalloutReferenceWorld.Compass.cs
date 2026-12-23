@@ -10,6 +10,22 @@ internal sealed record FalloutCompassMarker(FalloutFormKey Reference, string Kin
 internal sealed record FalloutCompassFrame(float? HeadingRadians, float? StripOffset,
     IReadOnlyList<FalloutCompassMarker> Markers, IReadOnlyList<string> Unbound);
 
+// Who shows on the compass is worked out a few times a second; where their mark stands follows every frame.
+internal sealed class FalloutCompassActors
+{
+    private const double RefreshSeconds = 0.125;
+    private long _read;
+    private FalloutReferenceWorld? _world;
+    internal IReadOnlyList<(FalloutFormKey Reference, bool Hostile)> Included { get; private set; } = [];
+    internal IReadOnlyList<string> Unbound { get; private set; } = [];
+
+    internal bool Fresh(FalloutReferenceWorld world) => ReferenceEquals(world, _world) &&
+        System.Diagnostics.Stopwatch.GetElapsedTime(_read).TotalSeconds < RefreshSeconds;
+
+    internal void Hold(FalloutReferenceWorld world, IReadOnlyList<(FalloutFormKey, bool)> included, IReadOnlyList<string> unbound)
+    { _world = world; Included = included; Unbound = unbound; _read = System.Diagnostics.Stopwatch.GetTimestamp(); }
+}
+
 internal sealed partial class FalloutReferenceWorld
 {
     private readonly Dictionary<FalloutFormKey, FalloutReferencePlacement> _compassSourcePlacements = [];
@@ -22,7 +38,7 @@ internal sealed partial class FalloutReferenceWorld
     // locations, awards experience, changes objectives or admits actor targets.
     internal FalloutCompassFrame Compass(FalloutReferencePlacement player, float unitsToMetres,
         float stripWidth, FalloutQuestState quests, Func<FalloutFormKey, FalloutCondition, float> evaluate,
-        Func<FalloutFormKey, bool?>? sight = null)
+        Func<FalloutFormKey, bool?>? sight = null, FalloutCompassActors? heldActors = null)
     {
         player.Validate();
         if (!float.IsFinite(stripWidth) || stripWidth <= 70)
@@ -37,7 +53,14 @@ internal sealed partial class FalloutReferenceWorld
         phase -= MathF.Floor(phase);
         var halfBand = (int)(stripWidth / 2) - 35;
         var markers = new List<FalloutCompassMarker>();
-        AddActorTicks();
+        if (heldActors?.Fresh(this) == true) AddHeldActorTicks(heldActors);
+        else
+        {
+            var firstUnbound = unbound.Count;
+            var included = new List<(FalloutFormKey, bool)>();
+            AddActorTicks(included);
+            heldActors?.Hold(this, included, unbound.Skip(firstUnbound).ToArray());
+        }
         var maximumDistance = unchecked((int)records.NumericSettings.IntegerBits("iMapMarkerVisibleDistance"));
         if (maximumDistance < 0) throw new InvalidDataException("Source compass marker distance is negative.");
         foreach (var source in FalloutWorldMap.SourceMarkers(records))
@@ -125,7 +148,21 @@ internal sealed partial class FalloutReferenceWorld
                 BlinkDistanceSquared: kind == "actor" || !distanceBlink ? null : DistanceTo(placement, horizontal: false, squared: true)));
         }
 
-        void AddActorTicks()
+        void AddHeldActorTicks(FalloutCompassActors held)
+        {
+            unbound.AddRange(held.Unbound);
+            foreach (var (reference, hostile) in held.Included)
+            {
+                if (!IsEnabled(reference) || IsDead(reference)) continue;
+                var placement = SpatialPlacement(reference, player, unitsToMetres);
+                if (!SameSpace(placement)) continue;
+                var count = markers.Count;
+                Add(reference, "actor", placement, DistanceTo(placement, false), false, false);
+                if (markers.Count != count) markers[^1] = markers[^1] with { Hostile = hostile };
+            }
+        }
+
+        void AddActorTicks(List<(FalloutFormKey, bool)> included)
         {
             // Compass detection is independent of collision LOS. Native sound
             // and visual contributions are nonnegative. Source perception,
@@ -165,7 +202,7 @@ internal sealed partial class FalloutReferenceWorld
                     !float.IsFinite(baseline) || !float.IsFinite(threshold) || cap < 0)
                     throw new NotSupportedException("Source detection signs do not admit the nonnegative contribution proof.");
                 var candidates = new List<(FalloutReferenceInstance Actor, FalloutReferencePlacement Placement, float Distance)>();
-                foreach (var actor in _instances.Values.ToArray())
+                foreach (var actor in _actorInstances.ToArray())
                 {
                     if (actor.Reference == playerReference || actor.QueryNativeCondition is null || actor.QuerySpatialPlacement is null ||
                         records.GetEffective(actor.Base).Signature is not ("NPC_" or "CREA") || !IsEnabled(actor.Reference)) continue;
@@ -245,6 +282,7 @@ internal sealed partial class FalloutReferenceWorld
                 foreach (var reference in selection.Included)
                 {
                     var value = proven[reference]; var count = markers.Count;
+                    included.Add((reference, value.Hostile));
                     Add(reference, "actor", value.Placement, value.Distance, false, false);
                     if (markers.Count != count) markers[^1] = markers[^1] with { Hostile = value.Hostile };
                 }

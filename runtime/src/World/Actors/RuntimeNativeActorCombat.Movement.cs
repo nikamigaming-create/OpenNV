@@ -227,6 +227,29 @@ internal sealed partial class RuntimeNativeActorCombat
         return board.ClaimActorPad(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0, _movementEdge, allowed);
     }
 
+    private (Vector3 From, Vector3 To, ulong Until)? _clearAhead;
+
+    /// <summary>
+    /// Whether the next step is free. A few steps are looked at in one go and then walked without looking again: that is a fraction of the
+    /// work, and what comes in between in a twentieth of a second is still bumped into.
+    /// </summary>
+    private bool WalksOn(CharacterBody3D body, Vector3 motion, Vector3 destination, out string? blocked)
+    {
+        blocked = null; var here = body.GlobalPosition; var next = here + motion; var tick = Engine.GetPhysicsFrames();
+        if (_clearAhead is { } clear && tick < clear.Until)
+        {
+            Vector2 a = new(clear.From.X, clear.From.Z), b = new(clear.To.X, clear.To.Z), at = new(next.X, next.Z); var way = b - a; var along = way.LengthSquared() < 1e-6f ? 0 : (at - a).Dot(way) / way.LengthSquared();
+            if (along is >= 0 and <= 1 && (a + way * along).DistanceSquaredTo(at) < .0025f) return true;
+        }
+        _clearAhead = null; var left = new Vector2(destination.X - here.X, destination.Z - here.Z).Length(); var step = new Vector2(motion.X, motion.Z).Length(); var steps = Math.Min(5, left / Math.Max(1e-4f, step));
+        if (steps >= 2 && _movementEdge!.ValidateSegment(here, here + motion * steps, _movementCorridorFloor!, out _, out _)) { _clearAhead = (here, here + motion * steps, tick + 24); return true; }
+        return _movementEdge!.ValidateSegment(here, next, _movementCorridorFloor!, out _, out blocked);
+    }
+
+    private uint _stoodStill;
+    /// <summary>At peace, unhurt and on their own: nothing about them needs every single tick.</summary>
+    internal bool Unhurried => !Dead && !OwnsPose && _state.Engagement is null && !_state.PlayerTeammate && !_state.KnockedDown;
+
     private void MoveActor(Vector3 localMotion, double delta, Vector3? waypoint = null, GuardRange? guard = null,
         bool tacticalLanding = false)
     {
@@ -252,8 +275,7 @@ internal sealed partial class RuntimeNativeActorCombat
                     _movementEdge ??= new(body, _context!.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
                     var accepted = tacticalLanding || _routeDirectOnly
                         ? _movementEdge.ValidateDirectSegment(body.GlobalPosition, body.GlobalPosition + motion, out _, out pathBlock)
-                        : _movementEdge.ValidateSegment(body.GlobalPosition, body.GlobalPosition + motion,
-                            _movementCorridorFloor!, out _, out pathBlock);
+                        : WalksOn(body, motion, destination, out pathBlock);
                     if (!accepted) motion = Vector3.Zero;
                 }
                 if (pathBlock is not null) motion = Vector3.Zero;
@@ -265,12 +287,17 @@ internal sealed partial class RuntimeNativeActorCombat
         var velocity = delta > 0 ? motion / (float)delta : Vector3.Zero;
         velocity.Y = (body.IsOnFloor() ? Math.Min(body.Velocity.Y, 0) :
             body.Velocity.Y - _previousKnockbackVertical - _context.Gravity * (float)delta) + knockback.Y;
+        // Who stands still on firm ground needs no pushing about; now and then is enough to notice that the ground has gone.
+        if (motion.IsZeroApprox() && knockback.IsZeroApprox() && body.IsOnFloor() && body.Velocity.LengthSquared() < .01f && ++_stoodStill % 8 != 0) { _movementBlock = pathBlock; return; }
         _previousKnockbackVertical = knockback.Y;
-        body.Velocity = velocity;
+        // The engine moves a body for one tick of its own; whoever took several ticks at once covers them all.
+        var ticks = delta > 0 ? (float)(delta / body.GetPhysicsProcessDeltaTime()) : 1; if (ticks < 1.5f) ticks = 1;
+        body.Velocity = velocity * ticks;
         if (NativeCharacterStep.TryStep(body, motion, _context.StepHeight, out _stepBlock,
                 _stepQueries ??= new(body)))
         { body.Velocity = Vector3.Down * .01f; _previousKnockbackVertical = 0; body.MoveAndSlide(); }
         else body.MoveAndSlide();
+        if (ticks > 1) body.Velocity /= ticks;
         if (body.IsOnFloor() || body.IsOnCeiling()) _previousKnockbackVertical = 0;
         _movementBlock = pathBlock;
         if (body.IsOnWall() && body.GetSlideCollisionCount() > 0 && body.GetSlideCollision(0).GetCollider() is Node collider)

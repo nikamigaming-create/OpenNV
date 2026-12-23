@@ -130,6 +130,9 @@ public partial class RuntimeCoordinator
         var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
         var flying = Presentation.FreeFlight.Active; var speed = flying ? Presentation.FreeFlight.Speed : player.Velocity;
         var coordinates = ((int)MathF.Floor(position.X / (4096 * units)), (int)MathF.Floor(-position.Z / (4096 * units)));
+        // The camera may fly out over the edge of a small land. There is nothing to load there; what is loaded stays.
+        if (flying && _nativeGridRead is null && _nativeGridUploads is null && coordinates != _nativeActiveCell.Cell.Coordinates &&
+            FalloutExteriorGrid.CellAt(_nativePluginStack!, world, coordinates) is null) return;
         try
         {
             // Preparation may lead the player, but CELL/gameplay ownership may
@@ -729,7 +732,8 @@ public partial class RuntimeCoordinator
         root.SetMeta("opennv_exterior_grid_cells", grid.Cells.Count);
         root.SetMeta("opennv_exterior_grid_radius", grid.Radius);
         var lod = new RuntimeNativeExteriorLod();
-        lod.Configure(_nativePluginStack!, RuntimeLiveContentSource.Current!, grid, _configuration.World.GameUnitsToMeters);
+        lod.Configure(_nativePluginStack!, RuntimeLiveContentSource.Current!, grid, _configuration.World.GameUnitsToMeters,
+            reference => _nativeReferences is not { } world || (reference.EnableParent is null && !FalloutCellSceneReader.IsInitiallyDisabled(reference) && !world.Holds(reference.FormKey) || world.IsEnabled(reference.FormKey)));
         root.AddChild(lod);
         PublishNativeExteriorCells(root, grid);
     }

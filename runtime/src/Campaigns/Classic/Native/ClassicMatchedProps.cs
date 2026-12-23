@@ -65,7 +65,7 @@ internal sealed partial class ClassicOwnedWorldAssets
     {
         if (_piles.TryGetValue(kind, out var known)) return known;
         var name = ClassicPile.Finish(kind); var finish = MatchedRecipe.Value.Finishes?.GetValueOrDefault(name) ?? throw new InvalidDataException("A heap has no surface: " + name);
-        var material = (ShaderMaterial)Made(name, finish).Duplicate(); material.SetShaderParameter("lent", true); material.SetShaderParameter("grain", false); material.SetShaderParameter("tint", Vector3.One * .7f);
+        var material = (ShaderMaterial)Made(name, finish, true).Duplicate(); material.SetShaderParameter("lent", true); material.SetShaderParameter("grain", false); material.SetShaderParameter("tint", Vector3.One * .7f);
         var grain = new Color(.7f, .7f, .7f);
         return _piles[kind] = (material, grain);
     }
@@ -79,10 +79,10 @@ internal sealed partial class ClassicOwnedWorldAssets
         return sum / Math.Max(1, count);
     }
 
-    private ShaderMaterial Made(string name, ClassicFinishBinding finish)
+    private ShaderMaterial Made(string name, ClassicFinishBinding finish, bool both)
     {
-        if (_finishes.TryGetValue(name, out var known)) return known;
-        var material = new ShaderMaterial { Shader = Sheets.Contains(name.TrimEnd('+')) ? TwoSided.Value : PropSurface.Value }; var part = finish.Part ?? [0, 0, 1, 1];
+        if (both) name += "|both"; if (_finishes.TryGetValue(name, out var known)) return known;
+        var material = new ShaderMaterial { Shader = both ? TwoSided.Value : PropSurface.Value }; var part = finish.Part ?? [0, 0, 1, 1];
         var colour = new Color(finish.Colour[0] / 255, finish.Colour[1] / 255, finish.Colour[2] / 255).SrgbToLinear();
         material.SetShaderParameter("surface", Texture(finish.Texture)); if (finish.Normal is { } bumps) material.SetShaderParameter("bumps", Texture(bumps));
         material.SetShaderParameter("part", new Vector4(part[0], part[1], part[2], part[3]));
@@ -139,8 +139,6 @@ internal sealed partial class ClassicOwnedWorldAssets
         catch { whole.Free(); throw; }
     }
 
-    // Cloth, leaves and open drums are seen from both sides.
-    private static readonly HashSet<string> Sheets = ["cloth", "cloth_dark", "cloth_white", "leaf", "straw", "stalk", "olive", "leather", "rust", "rust_dark", "steel_dark", "shell", "steel", "iron", "wood_red", "porcelain", "brass", "wood", "wood_dark", "wood_orange", "paint_white", "paint_red", "paint_yellow", "stone", "leather_dark", "cloth_red", "cloth_blue", "cloth_brown", "cloth_camo", "leaf_pale", "rope", "hide", "card"];
     // Our own models name the surface each face is made of. The surfaces come from the owned installation.
     private void Finish(Node3D root)
     {
@@ -157,7 +155,8 @@ internal sealed partial class ClassicOwnedWorldAssets
                     if (plain.VertexColorUseAsAlbedo) { var bare = (StandardMaterial3D)plain.Duplicate(); bare.VertexColorUseAsAlbedo = false; mesh.SetSurfaceOverrideMaterial(surface, bare); }
                     continue;
                 }
-                mesh.SetSurfaceOverrideMaterial(surface, large ? Made(name + "+", finish with { Meters = finish.Meters * 2.2f, Across = finish.Across * 2.2f }) : Made(name, finish));
+                var both = plain.CullMode == BaseMaterial3D.CullModeEnum.Disabled;
+                mesh.SetSurfaceOverrideMaterial(surface, large ? Made(name + "+", finish with { Meters = finish.Meters * 2.2f, Across = finish.Across * 2.2f }, both) : Made(name, finish, both));
             }
     }
 

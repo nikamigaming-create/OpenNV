@@ -55,6 +55,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void RefreshRadioStations(bool force = false)
     {
         var position = _player.GlobalPosition / _player.UnitsToMeters;
+        Radio.ReadLinksAhead();
         Radio.Refresh(new(_activeCell, [position.X, -position.Z, position.Y], [0, 0, 0]), force);
     }
 

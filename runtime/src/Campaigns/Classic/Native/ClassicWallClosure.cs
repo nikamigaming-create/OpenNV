@@ -25,9 +25,13 @@ internal static class ClassicWallClosure
         }
     }
 
+    // Which hair's breadth each stretch near another one was given.
+    [ThreadStatic] private static List<(Node Parent, int Tile, int Set)>? _set;
+    private static List<(Node Parent, int Tile, int Set)> Set => _set ??= [];
+
     internal static IReadOnlyList<Leg> Close(Node3D parent, IReadOnlyList<(Node3D Root, int Tile)> walls, uint layers)
     {
-        var shapes = new Dictionary<string, (float X0, float X1, float Z0, float Z1)?>(); var home = new Dictionary<int, List<Leg>>();
+        Set.Clear(); var shapes = new Dictionary<string, (float X0, float X1, float Z0, float Z1)?>(); var home = new Dictionary<int, List<Leg>>();
         foreach (var (root, tile) in walls)
         {
             if (Footprint(root, shapes) is not { } box) continue;
@@ -121,7 +125,9 @@ internal static class ClassicWallClosure
             Panel(new Transform3D(quarter, alongX ? new(0, 0, across) : new(across, 0, 0)) * fitted);
         }
         var made = new Leg(holder, alongX, from, to, across, leg.Half, false, leg.Top);
-        parent.AddChild(holder);
+        // Never in one plane with the wall it carries on, nor with the next stretch.
+        var set = 0; while (Set.Any(other => other.Parent == parent && other.Set == set && ClassicHexGrid.Distance(other.Tile, tile) < 6)) set++;
+        Set.Add((parent, tile, set)); var apart = .013f + .0019f * set; holder.Position = new(apart, -apart, apart); parent.AddChild(holder);
         return made;
     }
 

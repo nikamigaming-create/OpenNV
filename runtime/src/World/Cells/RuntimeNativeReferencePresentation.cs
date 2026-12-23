@@ -82,7 +82,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
         {
             if (!node.IsInsideTree() || node.IsQueuedForDeletion())
                 throw new InvalidOperationException($"Overlapping actor {key} has no live presentation to retire.");
-            _ = _world.Get(key).Capture();
+            try { _ = _world.Get(key).Capture(); }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException) { GD.PushError($"OPENNV_NATIVE_ACTOR_RELEASE_DIVERGENCE {key} {error.Message}"); }
         }
         previous = actors.Where(value => value.Resident)
             .Select(value => (value.Key, value.Node.GlobalTransform, value.Node.Velocity)).ToArray();

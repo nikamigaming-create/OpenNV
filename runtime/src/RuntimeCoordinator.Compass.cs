@@ -8,6 +8,11 @@ namespace OpenNV.Runtime;
 
 public partial class RuntimeCoordinator
 {
+    // A line for every model and object that arrives costs real time while the land moves by.
+    private static readonly bool ObjectLog = System.Environment.GetEnvironmentVariable("OPENNV_OBJECT_LOG") == "1";
+
+    private readonly FalloutCompassActors _nativeCompassActors = new();
+
     private FalloutCompassFrame NativeCompass(float stripWidth)
     {
         var player = _nativePlayer!;
@@ -17,7 +22,7 @@ public partial class RuntimeCoordinator
         var sight = new Dictionary<FalloutFormKey, bool>();
         return _nativeReferences!.Compass(new(_nativeActiveCell!.Cell.FormKey,
             [position.X, position.Y, position.Z], [rotation.X, rotation.Y, rotation.Z]),
-            player.UnitsToMeters, stripWidth, _nativeQuestState!, _nativeOpeningStageDriver!.EvaluateTargetCondition, Sight);
+            player.UnitsToMeters, stripWidth, _nativeQuestState!, _nativeOpeningStageDriver!.EvaluateTargetCondition, Sight, _nativeCompassActors);
 
         bool? Sight(FalloutFormKey reference)
         {

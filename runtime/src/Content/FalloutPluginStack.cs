@@ -322,7 +322,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     }
 
     internal bool TryGetWinner(FalloutFormKey key, out FalloutPluginRecord record) =>
-        _winners.TryGetValue(key, out record!);
+        IsPlaced(key) ? TryPlaced(key, out record) : _winners.TryGetValue(key, out record!);
 
     internal IReadOnlyList<FalloutPluginRecord> EffectiveRecords(string signature)
     {
@@ -439,17 +439,25 @@ internal sealed partial class FalloutPluginStack : IDisposable
         }
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Concurrent.ConcurrentDictionary<(Type, FalloutFormKey?), object>> IndexTurns = [];
+
     internal T ReadSourceIndex<T>(Func<FalloutPluginStack, CancellationToken, T> prepare,
         CancellationToken cancellation = default, FalloutFormKey? scope = null) where T : class, IFalloutSourceIndex
     {
+        var key = (typeof(T), scope); object turn;
         lock (_sourceIndexGate)
         {
             ValidateIndexSources(cancellation);
-            var key = (typeof(T), scope);
             if (_sourceIndexes.TryGetValue(key, out var cached)) return (T)cached;
+            turn = IndexTurns.GetOrCreateValue(_sourceIndexes).GetOrAdd(key, _ => new());
+        }
+        // One thread makes an index, the others wait for that one alone: reading a large one never holds up the rest.
+        lock (turn)
+        {
+            lock (_sourceIndexGate) if (_sourceIndexes.TryGetValue(key, out var cached)) return (T)cached;
             var complete = prepare(this, cancellation) ?? throw new InvalidDataException("Source index preparation returned no declarations.");
             cancellation.ThrowIfCancellationRequested();
-            _sourceIndexes.Add(key, complete);
+            lock (_sourceIndexGate) { ValidateIndexSources(cancellation); _sourceIndexes.TryAdd(key, complete); }
             return complete;
         }
     }
@@ -484,6 +492,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal bool TryGetEffective(FalloutFormKey key, out FalloutPluginRecord record)
     {
+        if (IsPlaced(key)) return TryPlaced(key, out record);
         if (_winners.TryGetValue(key, out record!) && !record.IsDeleted)
             return true;
         record = null!;
@@ -492,6 +501,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal FalloutPluginRecord GetEffective(FalloutFormKey key)
     {
+        if (IsPlaced(key) && TryPlaced(key, out var placed)) return placed;
         if (!_winners.TryGetValue(key, out var winner))
             throw new KeyNotFoundException($"No record exists for {key}.");
         if (winner.IsDeleted)
@@ -503,6 +513,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     {
         if (string.IsNullOrWhiteSpace(key.OwnerPlugin) || key.ObjectId > FalloutFormKey.ObjectIdMask)
             throw new FalloutPluginFormatException($"Invalid FormKey object ID: {key}");
+        if (IsPlaced(key)) return 0xff000000 | key.ObjectId;
         if (!_loadOrderIndices.TryGetValue(key.OwnerPlugin, out var index))
             throw new KeyNotFoundException($"FormKey owner is outside the loaded stack: {key.OwnerPlugin}");
         return ((uint)index << FalloutFormKey.ObjectIdBits) | key.ObjectId;
@@ -512,6 +523,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     {
         var loadOrderIndex = runtimeFormId >> FalloutFormKey.ObjectIdBits;
         var objectId = runtimeFormId & FalloutFormKey.ObjectIdMask;
+        if (HasPlaced(runtimeFormId)) return new(PlacedOwner, objectId);
         if (loadOrderIndex >= _plugins.Count)
             throw new KeyNotFoundException(
                 $"Runtime FormID {runtimeFormId:x8} uses inactive load-order index {loadOrderIndex}.");

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -7,7 +6,6 @@ namespace OpenNV.Runtime.World.Actors;
 internal partial class RuntimeNativeSpeech
 {
     private readonly Dictionary<FalloutFormKey, FalloutRadioConversation> _radioConversations = [];
-    private Dictionary<FalloutFormKey, List<FalloutFormKey>>? _radioReceivers;
 
     internal void StartRadioConversation(FalloutFormKey station, FalloutFormKey? topic)
     {
@@ -52,30 +50,10 @@ internal partial class RuntimeNativeSpeech
 
     private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutRadioStation station)
     {
-        if (_radioReceivers is null)
-        {
-            _radioReceivers = [];
-            var receivers = new Dictionary<FalloutFormKey, FalloutFormKey>();
-            foreach (var record in _stack.EffectiveRecords("ACTI"))
-            {
-                var fields = record.ReadSubrecords().Where(field => field.Signature == "RNAM").ToArray();
-                if (fields.Length == 0) continue;
-                if (fields.Length != 1 || fields[0].Data.Length != 4)
-                    throw new InvalidDataException($"Radio receiver {record.FormKey} has invalid station identity.");
-                var source = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(fields[0].Data.Span));
-                if (source is { } form) receivers.Add(record.FormKey, form);
-            }
-            foreach (var reference in _stack.EffectiveRecords("REFR"))
-                if (receivers.TryGetValue(FalloutDialogueTopic.RequiredForm(reference, "NAME"), out var source))
-                {
-                    if (!_radioReceivers.TryGetValue(source, out var list)) _radioReceivers.Add(source, list = []);
-                    list.Add(reference.FormKey);
-                }
-        }
         var carriers = _references!.ResidentInstances
             .Where(actor => actor.NpcRadioStation == station.Reference && !actor.Deleted && actor.Injury?.Dead != true)
             .Select(actor => actor.Reference);
-        return (_radioReceivers.GetValueOrDefault(station.Base) ?? []).Concat(carriers).Where(reference =>
+        return (FalloutRadioReceivers.Read(_stack).GetValueOrDefault(station.Base) ?? []).Concat(carriers).Where(reference =>
             _presentation?.Invoke(reference) is { } node && node.IsVisibleInTree() && _references!.IsEnabled(reference)).ToArray();
     }
 

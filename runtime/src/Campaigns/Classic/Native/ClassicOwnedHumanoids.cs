@@ -75,6 +75,12 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             if (rgb.Length != 3) throw new InvalidDataException("Classic hair colour must contain three RGB bytes.");
             appearance = appearance with { HairColorBytes = [rgb[0], rgb[1], rgb[2], 0] };
         }
+        // Dyes that glow were meant for one person in one place, not for whoever borrows the face.
+        if (look is not null && appearance.HairColorBytes is { Length: >= 3 } dye)
+        {
+            var shade = Color.Color8(dye[0], dye[1], dye[2]); shade.ToHsv(out var hue, out var strength, out var bright);
+            if (strength > .66f && bright > .45f) { shade = Color.FromHsv(hue is > .13f and < .95f ? .09f : hue, .5f, Math.Min(bright, .62f)); appearance = appearance with { HairColorBytes = [(byte)shade.R8, (byte)shade.G8, (byte)shade.B8, 0] }; }
+        }
         if (appearance.Female != female || choice is not null && appearance.Female != choice.Character.Female)
             throw new InvalidDataException("Classic source sex differs from its appearance donor.");
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };

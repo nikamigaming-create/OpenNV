@@ -55,6 +55,8 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
         if (RemainNearReference)
         {
             var target = world.PackagePlace(actor, TargetKind switch { 1 => 4, 3 => 6, _ => 0 }, Target)!.Value;
+            // The player is guarded like anyone else, but is no placed object with a post to compare.
+            if (target == records.RuntimeFormKey(0x14)) return progress;
             var state = world.Get(target);
             if (state.Deleted || state.DeletePending) return progress;
             var placement = world.Placement(target);
@@ -75,7 +77,7 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
         var source = Start(records, world, actor);
         if (progress.Cell != source.Cell || !progress.Location.SequenceEqual(source.Location))
             throw new InvalidDataException("Saved Guard location differs from its winning reference owner.");
-        if (TargetKind == 0 && Target is { } target) _ = world.Get(target);
+        if (TargetKind == 0 && Target is { } target && target != records.RuntimeFormKey(0x14)) _ = world.Get(target);
     }
 
     // The PLDT radius determines the combat boundary. PTDT describes the

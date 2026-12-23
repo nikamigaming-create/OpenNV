@@ -71,6 +71,8 @@ internal static class NativeNifLodMaterial
             uniform bool detail_mask_enabled = false;
             uniform sampler2D detail_mask : filter_nearest, repeat_disable;
             uniform vec4 detail_bounds;
+            // Which grains of the picture this tile may draw while it takes over from another, or gives way to one.
+            uniform vec2 shown = vec2(0.0, 1.0);
             global uniform vec2 opennv_lod_camera_xz;
             uniform vec2 morph_range = vec2(1e10, 1e11);
             {{NativeNifMaterialEnvironment.ShaderSource}}
@@ -91,10 +93,12 @@ internal static class NativeNifLodMaterial
                     PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units());
             }
             void fragment() {
+                float grain = opennv_detail_threshold(FRAGCOORD.xy);
+                if (grain < shown.x || grain >= shown.y) discard;
                 vec2 detail_uv = (source_world_xz - detail_bounds.xy) / max(detail_bounds.zw - detail_bounds.xy, vec2(0.001));
                 if (detail_mask_enabled && all(greaterThanEqual(detail_uv, vec2(0.0))) && all(lessThan(detail_uv, vec2(1.0))) &&
                     texture(detail_mask, detail_uv).r > 0.5 &&
-                    opennv_detail_coverage(source_world_xz, landscape) > opennv_detail_threshold(FRAGCOORD.xy)) discard;
+                    opennv_detail_coverage(source_world_xz, landscape) > grain) discard;
                 vec4 atlas = texture(base_map, UV);
                 // Distant object alpha is a runtime pass state, absent from
                 // these NIF properties. Use the FNV LOD Fixes cutout contract

@@ -119,6 +119,20 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>The colour a picture has from far away, and how much of its frame it fills. Needs no renderer.</summary>
+    internal Color Mean(string path, int rotation = 0)
+    {
+        var key = $"{path}:{rotation}"; if (_means.TryGetValue(key, out var known)) return known.Colour;
+        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase) ? rotation : 0, 0); var sum = Vector3.Zero; var count = 0;
+        foreach (var index in frame.PaletteIndexes)
+        {
+            if (index == 0) continue; count++; var colour = new Color(Math.Min(1, _palette[index * 3] / 63f), Math.Min(1, _palette[index * 3 + 1] / 63f), Math.Min(1, _palette[index * 3 + 2] / 63f)).SrgbToLinear(); sum += new Vector3(colour.R, colour.G, colour.B);
+        }
+        sum /= Math.Max(1, count); _means[key] = (new(sum.X, sum.Y, sum.Z, count / (float)Math.Max(1, frame.PaletteIndexes.Length)), frame.Height); return _means[key].Colour;
+    }
+    internal int Tall(string path, int rotation = 0) { Mean(path, rotation); return _means[$"{path}:{rotation}"].Tall; }
+    private readonly Dictionary<string, (Color Colour, int Tall)> _means = [];
+
     internal Image Decode(Fallout1NativeFrmFrame frame, byte[]? own = null)
     {
         var _palette = own is { Length: >= 768 } ? own : this._palette;

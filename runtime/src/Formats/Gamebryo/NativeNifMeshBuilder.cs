@@ -668,6 +668,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                                 TextureRepeat = FalloutNifTextureAddressing.RepeatForGodot(shaders[0].TextureClampMode),
                             };
                             ApplyStencil(material, stencils.SingleOrDefault());
+                            if (alphas.Length == 0 && shaders[0].TextureSet >= 0 && _source.ReadObject(shaders[0].TextureSet) is FalloutNifShaderTextureSet stone && Stone(stone.Textures)) material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
                             NativeNifLightingMaterial.WarmShader(shaders[0], alphas.SingleOrDefault(),
                                 material.CullMode, material.TextureRepeat);
                         }
@@ -2300,6 +2301,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             ApplyAlpha(result, alpha);
             ApplyStencil(result, stencil);
+            if (alpha is null && Stone(textures.Textures)) result.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             var meshData = _source.ReadMeshData(geometry.Data);
             Texture2D? height = null;
             if (parallax)
@@ -2611,6 +2613,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var content = _contentSource ?? RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Water needs the owned installation.");
             return NativeWaterMaterial.Default(content, _unitsToMetres);
         }
+
+        // Rocks and cliffs are shells without a bottom or a back. Wherever one of them can be seen from behind it is stone and not a hole.
+        private static bool Stone(IReadOnlyList<string> textures) => textures.Count > 0 && System.Text.RegularExpressions.Regex.IsMatch(textures[0], @"rock|cliff|canyon|boulder|stalag",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         private static void ApplyStencil(
             StandardMaterial3D material,

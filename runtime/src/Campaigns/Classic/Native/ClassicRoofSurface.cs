@@ -47,7 +47,9 @@ internal static class ClassicRoofSurface
         var finish = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First()));
         // Drawn nearly white against the glare; earth plaster is the colour of the earth.
         static Color Mud(Color was) => new(was.R * .60f, was.G * .505f, was.B * .405f, was.A);
-        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, finish?.Parapet is > 0 ? Mud(paint[x, y]) : paint[x, y]);
+        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, finish?.Parapet is > 0 ? Mud(paint[x, y]) : Calm(paint[x, y]));
+        // The same few pictures side by side make a chequered roof: their blotches stay, half as strong.
+        Color Calm(Color one) => finish is null || one.A == 0 ? one : new Color(tone.X, tone.Y, tone.Z, one.A).Lerp(one, .5f) with { A = one.A };
         // The picture gives the colours and the patches; its grain is only a pattern of dots.
         sheet.GenerateMipmaps(); sheet.Resize(Math.Max(1, wide * Paint / 6), Math.Max(1, deep * Paint / 6), Image.Interpolation.Trilinear); sheet.GenerateMipmaps();
         var canvas = finish?.Canvas == true;
@@ -86,11 +88,13 @@ internal static class ClassicRoofSurface
                 edge.Quad(p + Vector3.Up * thick - outward * .03f, q + Vector3.Up * thick - outward * .03f, q - Vector3.Up * next - outward * .03f, p - Vector3.Up * drop - outward * .03f, -outward, Spot(a.X, a.Y), Spot(b.X, b.Y), Spot(b.X, b.Y), Spot(a.X, a.Y));
             }
         }
+        var number = 0;
         // A low wall under a higher roof: boards close what is left between them.
         if (!canvas)
-            foreach (var (from, to, height, length) in carried)
+            foreach (var (from, to, height, length) in Joined(carried))
             {
-                if (height > level - .03f || length < .1f) continue; var side = (to - from).Normalized().Orthogonal() * .075f; Vector2[] round = [from + side, to + side, to - side, from - side]; var middle = (from + to) / 2; var low = height - level - .03f;
+                // Boards that run on over one another stand a hair apart.
+                if (height > level - .03f || length < .1f) continue; var side = (to - from).Normalized().Orthogonal() * (.075f + .0023f * (number++ % 7)); Vector2[] round = [from + side, to + side, to - side, from - side]; var middle = (from + to) / 2; var low = height - level - .03f;
                 for (var at = 0; at < 4; at++) { Vector2 one = round[at], two = round[(at + 1) % 4]; var off = ((one + two) / 2 - middle).Normalized(); edge.Quad(At(one.X, one.Y, .01f), At(two.X, two.Y, .01f), At(two.X, two.Y, low), At(one.X, one.Y, low), new(-off.X, 0, off.Y), Spot(one.X, one.Y), Spot(two.X, two.Y), Spot(two.X, two.Y), Spot(one.X, one.Y)); }
             }
         // A mud roof has a low wall round it, and the ends of its beams come through below.
@@ -100,6 +104,7 @@ internal static class ClassicRoofSurface
                 var length = from.DistanceTo(to); if (length < .3f) continue; var way = (to - from) / length; var out2 = new Vector2(way.Y, -way.X); if (Inside(from.Lerp(to, .5f) + out2 * .1f)) out2 = -out2;
                 void Block(Vector2 a, Vector2 b, float outer, float inner, float low, float high, Faces into)
                 {
+                    var hair = .0019f * (number++ % 6); high += hair; outer += hair;
                     Vector2 p = a + out2 * outer, q = b + out2 * outer, r = b - out2 * inner, s = a - out2 * inner; Vector2[] round = [p, q, r, s];
                     into.Quad(At(p.X, p.Y, high), At(q.X, q.Y, high), At(r.X, r.Y, high), At(s.X, s.Y, high), Vector3.Up, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
                     into.Quad(At(p.X, p.Y, low), At(q.X, q.Y, low), At(r.X, r.Y, low), At(s.X, s.Y, low), Vector3.Down, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
@@ -136,6 +141,29 @@ internal static class ClassicRoofSurface
     }
 
     // Moves every straight edge out to the wall that runs along it, and tells which walls carry the roof.
+    // Two walls that all but meet do meet: each is carried on to the line of the one across it, so no daylight comes in at the corner.
+    private static IEnumerable<(Vector2 From, Vector2 To, float Height, float Length)> Joined(List<(Vector2 From, Vector2 To, float Height, float Length)> walls)
+    {
+        const float reach = 1.3f;
+        foreach (var wall in walls)
+        {
+            var way = (wall.To - wall.From).Normalized(); if (wall.Length < .1f) { yield return wall; continue; }
+            float Further(Vector2 end, Vector2 on)
+            {
+                var most = 0f;
+                foreach (var other in walls)
+                {
+                    var across = (other.To - other.From).Normalized(); if (other.Length < .1f || Math.Abs(across.Dot(on)) > .3f) continue;
+                    var gap = (other.From - end).Dot(on); if (gap <= 0 || gap > reach) continue;
+                    // Only where the other one really comes that near.
+                    var along = (end + on * gap - other.From).Dot(across); if (along < -reach || along > other.Length + reach) continue; most = Math.Max(most, gap + .07f);
+                }
+                return most;
+            }
+            var from = wall.From - way * Further(wall.From, -way); var to = wall.To + way * Further(wall.To, way); yield return (from, to, wall.Height, from.DistanceTo(to));
+        }
+    }
+
     private static List<(Vector2 From, Vector2 To, float Height, float Length)> Rest(List<Vector2[]> loops, (Vector2 From, Vector2 To, float Height)[] walls, bool move)
     {
         var carried = new List<(Vector2, Vector2, float, float)>(); var before = loops.Select(loop => loop.ToArray()).ToArray();

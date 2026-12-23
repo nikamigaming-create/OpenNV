@@ -19,25 +19,38 @@ internal static class RuntimeNativeSpeedTree
     private static Shader? _bark, _leaf;
     private sealed record Grown(ArrayMesh Near, ArrayMesh Far, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
 
+    /// <summary>Which of a tree's few shapes stands at a place. Each place always holds the same one.</summary>
+    internal static int SeedOf(FalloutPluginStack records, FalloutFormKey tree, FalloutFormKey reference)
+    {
+        var record = records.GetEffective(tree); if (record.Signature != "TREE") throw new InvalidDataException($"{tree} is not a tree.");
+        var seeds = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "SNAM").Data; var count = seeds.Length / 4;
+        return count == 0 ? 0 : BinaryPrimitives.ReadInt32LittleEndian(seeds.Span[((int)(reference.ObjectId % (uint)count) * 4)..]);
+    }
+
+    private static Grown Known(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model, float units)
+    {
+        var seed = SeedOf(records, tree, reference);
+        lock (Gate)
+        {
+            var made = Made.GetOrCreateValue(content);
+            if (!made.TryGetValue((tree, seed), out var grown) || !GodotObject.IsInstanceValid(grown.Near)) made[(tree, seed)] = grown = Grow(records.GetEffective(tree), content, model, seed, units);
+            return grown;
+        }
+    }
+
+    /// <summary>The thinned shape of the very tree that stands at a place, for seeing it from afar.</summary>
+    internal static ArrayMesh FarShape(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model, float units) =>
+        Known(records, content, tree, reference, model, units).Far;
+
     internal static Node3D Place(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model,
         float units, uint collisionLayer)
     {
-        Grown grown;
-        lock (Gate)
-        {
-            var record = records.GetEffective(tree); if (record.Signature != "TREE") throw new InvalidDataException($"{tree} is not a tree.");
-            var seeds = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "SNAM").Data;
-            var count = seeds.Length / 4;
-            // Each place always holds the same one of the tree's few shapes.
-            var seed = count == 0 ? 0 : BinaryPrimitives.ReadInt32LittleEndian(seeds.Span[((int)(reference.ObjectId % (uint)count) * 4)..]);
-            var made = Made.GetOrCreateValue(content);
-            if (!made.TryGetValue((tree, seed), out grown!) || !GodotObject.IsInstanceValid(grown.Near)) made[(tree, seed)] = grown = Grow(record, content, model, seed, units);
-        }
+        var grown = Known(records, content, tree, reference, model, units);
         var root = new Node3D { Name = $"Reference_{reference}" };
         var near = new MeshInstance3D { Name = "Tree", Mesh = grown.Near, VisibilityRangeEnd = ThinnedFrom, VisibilityRangeEndMargin = ThinnedMargin };
         var far = new MeshInstance3D { Name = "ThinnedTree", Mesh = grown.Far, VisibilityRangeBegin = ThinnedFrom, VisibilityRangeBeginMargin = ThinnedMargin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         root.AddChild(near); root.AddChild(far);
-        foreach (var mesh in new[] { near, far }) mesh.SetInstanceShaderParameter("opennv_detail_kind", 2);
+        foreach (var mesh in new[] { near, far }) mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
         if (grown.Obstacles.Count != 0)
         {
             var body = new StaticBody3D { Name = "Trunk", CollisionLayer = collisionLayer, CollisionMask = 0 }; var size = Scale * units;

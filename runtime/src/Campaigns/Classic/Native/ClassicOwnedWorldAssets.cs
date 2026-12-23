@@ -140,6 +140,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             Roughness = profile.Roughness,
             NormalEnabled = true,
             NormalScale = profile.NormalScale,
+            MetallicSpecular = profile.Roughness >= 1 ? .06f : .5f,
             Uv1Triplanar = true,
             Uv1WorldTriplanar = true,
             Uv1TriplanarSharpness = 3.5f,
@@ -174,7 +175,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         uniform float cut;
         varying float whole;
         void vertex() {
-            vec3 stands = MODEL_MATRIX[3].xyz; whole = 1. - smoothstep(48., 74., distance(CAMERA_POSITION_WORLD, stands)); VERTEX *= mix(.25, 1., whole);
+            vec3 stands = MODEL_MATRIX[3].xyz; whole = 1. - smoothstep(48., 74., distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, stands)); VERTEX *= mix(.25, 1., whole);
             vec3 sway = (inverse(MODEL_MATRIX) * vec4(sin(TIME * 1.7 + stands.x * .35 + stands.z * .22), 0, cos(TIME * 1.3 + stands.x * .2), 0)).xyz;
             VERTEX += sway * COLOR.a * COLOR.a * .06; NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(0, 1, 0, 0)).xyz);
         }
@@ -336,7 +337,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             meshRoot.Scale = fit;
             meshRoot.Position = new(-center.X * fit.X,
                 (-prototype.Bounds.Position.Y + size.Y * index) * fit.Y -
-                (binding is null ? frame.Height / pixelsPerMeter * Recipe.GroundSinkFraction : 0), -center.Z * fit.Z);
+                (binding is null ? frame.Height / pixelsPerMeter * Recipe.GroundSinkFraction : 0) +
+                // A rug or a mat has a thickness; its weave never lies in the floor itself.
+                (size.Y * fit.Y < .06f ? .012f : 0), -center.Z * fit.Z);
         }
         result.SetMeta("owned_model", model); result.SetMeta("source_art", artPath);
         if (binding?.AnimatedOverlay == true) result.SetMeta("source_animated_overlay", true);

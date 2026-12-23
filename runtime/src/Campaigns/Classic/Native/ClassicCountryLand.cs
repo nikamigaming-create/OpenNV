@@ -13,7 +13,7 @@ internal sealed partial class ClassicCountryLand : Node3D
     private ClassicCountryMap _map = null!;
     private ShaderMaterial _ground = null!;
     private readonly Dictionary<Patch, MeshInstance3D> _shown = [];
-    private readonly ConcurrentQueue<(Patch Patch, Vector3[] Points, Vector3[] Normals, Vector2[] Places)> _ready = new();
+    private readonly ConcurrentQueue<(Patch Patch, Vector3[] Points, Vector3[] Normals, Vector2[] Places, float[] Coarser)> _ready = new();
     private readonly Dictionary<Patch, MeshInstance3D> _waiting = [];
     private readonly HashSet<Patch> _asked = [];
     private HashSet<Patch> _wanted = [];
@@ -92,7 +92,8 @@ internal sealed partial class ClassicCountryLand : Node3D
             if (!_wanted.Contains(built.Patch)) continue;
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = built.Points; arrays[(int)Mesh.ArrayType.Normal] = built.Normals; arrays[(int)Mesh.ArrayType.TexUV] = built.Places; arrays[(int)Mesh.ArrayType.Index] = _order;
-            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
+            arrays[(int)Mesh.ArrayType.Custom0] = built.Coarser;
+            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
             _waiting[built.Patch] = new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground, Position = new(corner.X, 0, corner.Y), Layers = ClassicWorldPreview.PresentationLayer, CastShadow = built.Patch.Step <= 2 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         }
     }
@@ -122,19 +123,29 @@ internal sealed partial class ClassicCountryLand : Node3D
     }
 
     // One row beyond each edge hangs down, so that no gap opens towards a coarser neighbour.
-    private (Patch, Vector3[], Vector3[], Vector2[]) Build(Patch patch)
+    private (Patch, Vector3[], Vector3[], Vector2[], float[]) Build(Patch patch)
     {
-        const int side = Cells + 3; var points = new Vector3[side * side]; var normals = new Vector3[points.Length]; var places = new Vector2[points.Length];
+        const int side = Cells + 3; var points = new Vector3[side * side]; var normals = new Vector3[points.Length]; var places = new Vector2[points.Length]; var coarser = new float[points.Length * 4];
         for (var row = 0; row < side; row++)
             for (var column = 0; column < side; column++)
             {
                 int across = Math.Clamp(column - 1, 0, Cells), down = Math.Clamp(row - 1, 0, Cells); var skirt = column is 0 or side - 1 || row is 0 or side - 1;
                 int x = patch.X + across * patch.Step, y = patch.Y + down * patch.Step; var index = row * side + column; var step = Math.Max(1, patch.Step / 2);
                 var ground = ClassicCountryMap.Ground(new(across * patch.Step, down * patch.Step)); points[index] = new(ground.X, _map.Cell(x, y) - (skirt ? 2.5f * patch.Step : 0), ground.Y);
-                float east = (_map.Cell(x + step, y) - _map.Cell(x - step, y)) / (2 * step * ClassicCountryMap.Metres), south = (_map.Cell(x, y + step) - _map.Cell(x, y - step)) / (2 * step * ClassicCountryMap.Metres);
-                normals[index] = new Vector3(-east * ClassicCountryMap.East.X - south * ClassicCountryMap.South.X, 1, -east * ClassicCountryMap.East.Y - south * ClassicCountryMap.South.Y).Normalized(); places[index] = new(x, y);
+                normals[index] = Lie(x, y, step); places[index] = new(x, y);
+                // Where the next coarser patch has its ground here: on its own corner, or halfway between two of them.
+                int odd = across % 2, uneven = down % 2, s = patch.Step, wide = Math.Max(1, s); var (one, two) = odd == 1 && uneven == 1 ? ((x + s, y - s), (x - s, y + s)) : odd == 1 ? ((x - s, y), (x + s, y)) : uneven == 1 ? ((x, y - s), (x, y + s)) : ((x, y), (x, y));
+                var lie = (Lie(one.Item1, one.Item2, wide) + Lie(two.Item1, two.Item2, wide)).Normalized();
+                coarser[index * 4] = (_map.Cell(one.Item1, one.Item2) + _map.Cell(two.Item1, two.Item2)) / 2 - _map.Cell(x, y); coarser[index * 4 + 1] = lie.X; coarser[index * 4 + 2] = lie.Z;
+                // The coarser patch takes over once all of it is farther than this.
+                coarser[index * 4 + 3] = 2 * patch.Step * Cells * Fine * ClassicCountryMap.Metres;
             }
-        return (patch, points, normals, places);
+        return (patch, points, normals, places, coarser);
+        Vector3 Lie(int x, int y, int step)
+        {
+            float east = (_map.Cell(x + step, y) - _map.Cell(x - step, y)) / (2 * step * ClassicCountryMap.Metres), south = (_map.Cell(x, y + step) - _map.Cell(x, y - step)) / (2 * step * ClassicCountryMap.Metres);
+            return new Vector3(-east * ClassicCountryMap.East.X - south * ClassicCountryMap.South.X, 1, -east * ClassicCountryMap.East.Y - south * ClassicCountryMap.South.Y).Normalized();
+        }
     }
 
     /// <summary>What the land looks like at a spot of the world map. The ground of a town that nobody paved uses it too, so that the two are one.</summary>
@@ -174,6 +185,13 @@ internal sealed partial class ClassicCountryLand : Node3D
             ground = lay(dirt, p, two); relief = texture(dirt_n, p).rgb;
             float w = smoothstep(.46, .6, patches + (fine - .5) * .35); ground = mix(ground, lay(scrub, p * 1.1, two), w); relief = mix(relief, texture(scrub_n, p * 1.1).rgb, w);
             w = smoothstep(.5, .66, field(metres * .035 + 40.) + (fine - .5) * .3 + wild * .12); ground = mix(ground, lay(stony, p * .9, two), w); relief = mix(relief, texture(stony_n, p * .9).rgb, w);
+            // On a bank the same earth is laid from the side; laid from above it would be drawn out into streaks.
+            float banked = smoothstep(.05, .16, slope);
+            if (banked > .003) {
+                vec2 lean = abs(up.xz) / max(.001, abs(up.x) + abs(up.z)); vec2 along = vec2(metres.y, high) / 4.3, over = vec2(metres.x, high) / 4.3;
+                vec3 bank = mix(lay(dirt, over, two), lay(dirt, along, two), smoothstep(.35, .65, lean.x)); bank = mix(bank, mix(lay(stony, over, two), lay(stony, along, two), smoothstep(.35, .65, lean.x)), smoothstep(.4, .62, fine));
+                ground = mix(ground, bank, banked);
+            }
             // The colours of the old map show through from far and near.
             vec3 old = textureLod(paint, where, 3.2).rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
             vec3 tint = clamp(old / light, vec3(.45), vec3(1.75));
@@ -216,6 +234,8 @@ internal sealed partial class ClassicCountryLand : Node3D
         uniform float gorge_width = 1.;
 
         void vertex() {
+            // The land turns into its coarser self on the way out, so that nothing changes on the day the patches are changed.
+            { vec3 stood = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz; float turned = smoothstep(CUSTOM0.w * .62, CUSTOM0.w * .84, distance(stood.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz)); VERTEX.y += CUSTOM0.x * turned; NORMAL = normalize(mix(NORMAL, vec3(CUSTOM0.y, sqrt(max(0., 1. - CUSTOM0.y * CUSTOM0.y - CUSTOM0.z * CUSTOM0.z)), CUSTOM0.z), turned)); }
             at = UV; high = VERTEX.y; lie = NORMAL; world = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz;
             if (here_on) { vec2 off = here_half - abs(world.xz - here_middle); VERTEX.y -= .7 * smoothstep(0., 3.5, min(off.x, off.y)); }
             TANGENT = normalize(vec3(.8660254, 0, .5) - NORMAL * dot(NORMAL, vec3(.8660254, 0, .5))); BINORMAL = normalize(cross(NORMAL, TANGENT));

@@ -12,8 +12,8 @@ internal static class ClassicCountrySky
         Sky = ClassicHorizon.Sky(),
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
         // The sunlit ground throws warm light back into every shade.
-        AmbientLightColor = new Color("d2c8bb"),
-        AmbientLightEnergy = .86f,
+        AmbientLightColor = new Color("cfccc6"),
+        AmbientLightEnergy = .98f,
         TonemapMode = Godot.Environment.ToneMapper.Filmic,
         TonemapExposure = 1.14f,
         TonemapWhite = 3.25f,
@@ -23,6 +23,10 @@ internal static class ClassicCountrySky
         GlowHdrThreshold = 1.2f,
         SsaoEnabled = true,
         SsaoIntensity = 2,
+        // The desert is dry and pale; red and orange things must not glow in it.
+        AdjustmentEnabled = true,
+        AdjustmentSaturation = .84f,
+        AdjustmentContrast = 1.03f,
     };
 
     /// <summary>Dust in the air between here and the far hills.</summary>
@@ -35,7 +39,7 @@ internal static class ClassicCountrySky
     internal static DirectionalLight3D Sun() => new()
     {
         RotationDegrees = new(-36, -62, 0),
-        LightColor = new Color("ffe0b2"),
+        LightColor = new Color("ffe9cb"),
         LightEnergy = 1.52f,
         ShadowEnabled = true,
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,

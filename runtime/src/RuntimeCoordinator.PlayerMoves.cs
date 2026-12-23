@@ -165,8 +165,8 @@ public partial class RuntimeCoordinator
             // exit order cannot provide a live physics continuation during Free.
             try { current.GetChildren().OfType<RuntimeNativeReferencePresentation>().Single().RetireBindings(); }
             catch (Exception error) { retirementFailure ??= error; }
-            try { RetireNativeActorBindings(current); }
-            catch (Exception error) { retirementFailure ??= error; }
+            // The traveller has arrived. Whoever could not put away what they were doing is named, and starts afresh next time.
+            ReleaseNativeActorBindings(current);
             try { NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(current); }
             catch (Exception error) { retirementFailure ??= error; }
         }

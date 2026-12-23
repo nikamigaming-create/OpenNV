@@ -110,7 +110,7 @@ internal sealed partial class ClassicCountrySites : Node3D
                 if (stand.Root != root) continue; var (model, set) = stand.Things[index]; Node3D? made = null; var clock = Stopwatch.StartNew();
                 try
                 {
-                    made = assets.Placed(model); if (set.Length > 7 && set[7] is not 1 and var shade) ClassicOwnedWorldAssets.Dye(made, [shade, shade * .92f, shade * .86f]);
+                    made = assets.Placed(model); if (model.Contains("rocks/", StringComparison.OrdinalIgnoreCase) && !model.Contains("entrance", StringComparison.OrdinalIgnoreCase)) ClassicRockShell.Close(made); if (set.Length > 7 && set[7] is not 1 and var shade) ClassicOwnedWorldAssets.Dye(made, [shade, shade * .92f, shade * .86f]);
                     var open = model.Contains("/plants/", StringComparison.Ordinal) || model.Contains("/flags/", StringComparison.Ordinal);
                     if (!shapes.TryGetValue(model, out var shape)) shapes.Add(model, shape = open ? [] : Shape(made)); _built.Enqueue(new(stand, root, index, made, shape, null));
                     if (clock.ElapsedMilliseconds > 250) GD.Print($"OPENNV_CLASSIC_SITE_SLOW {model} {clock.ElapsedMilliseconds}ms");
@@ -139,7 +139,7 @@ internal sealed partial class ClassicCountrySites : Node3D
         foreach (var shown in made.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(shown => shown.Layers != 0))
         {
             shown.Layers = ClassicWorldPreview.PresentationLayer;
-            if (shown is GeometryInstance3D drawn && size < 3) { drawn.VisibilityRangeEnd = 60 + size * 60; if (size < .8f) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+            if (shown is GeometryInstance3D drawn && size < 3) { drawn.VisibilityRangeEnd = 60 + size * 60; drawn.VisibilityRangeEndMargin = drawn.VisibilityRangeEnd * .18f; drawn.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self; if (size < .8f) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
         }
         root.AddChild(made);
         // Whatever of it is between the knee and the head of somebody who walks there is in the way.

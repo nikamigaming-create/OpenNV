@@ -20,13 +20,19 @@ internal partial class RuntimeNativeReferenceEvents
         {
             var results = _scripts.AdvanceInventory(container, seconds, gameMode,
                 gameMode ? _continueInventoryGameMode : _continueInventoryMenuEvents);
+            if (results.Count == 0)
+            {
+                if (_inventoryScriptErrors.Count != 0) _inventoryScriptErrors.Remove(container);
+                return;
+            }
+            _scriptRan = true;
             _inventoryScriptBlocks += results.Sum(value => value.Blocks);
             var failures = results.Where(value => value.Error is not null)
                 .Select(value => $"{value.Item}/{value.Identity}: {value.Error}").ToArray();
             if (failures.Length != 0) ReportInventoryScriptError(container, string.Join("; ", failures));
             else _inventoryScriptErrors.Remove(container);
         }
-        catch (Exception error) { ReportInventoryScriptError(container, error.Message); }
+        catch (Exception error) { _scriptRan = true; ReportInventoryScriptError(container, error.Message); }
     }
 
     private void ReportInventoryScriptError(FalloutFormKey container, string error)

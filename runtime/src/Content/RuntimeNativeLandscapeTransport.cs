@@ -114,7 +114,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
         Texture2D Texture(string path)
         {
             if (!decodedTextures.TryGetValue(path, out var texture))
-                decodedTextures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
+                decodedTextures.Add(path, texture = NativeOwnedMediaLoader.LoadGround(path));
             return texture;
         }
         foreach (var path in source.Textures.Values.SelectMany(texture => new[] { texture.DiffusePath, texture.NormalPath })

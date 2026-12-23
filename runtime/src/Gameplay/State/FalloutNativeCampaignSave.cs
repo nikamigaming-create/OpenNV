@@ -71,7 +71,7 @@ internal sealed record FalloutNativeCampaignState(
     IReadOnlyList<FalloutInventoryScriptInitialization>? PlayerInventoryScriptInitializations = null,
     FalloutPlayerFatigueKnockout? PlayerFatigueKnockout = null,
     FalloutRuntimeReferencesSnapshot? RuntimeReferences = null, IReadOnlyList<FalloutDynamicMineSnapshot>? DynamicMines = null,
-    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null);
+    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null);
 
 internal sealed record FalloutNativeCampaignRestore(
     FalloutNativeCampaignState State,
@@ -401,6 +401,7 @@ internal static class FalloutNativeCampaignSave
             new FalloutQuestObjectFlags(stack).Restore(savedScripts.Session?.QuestObjects);
             new FalloutChallenges(stack, new()).Restore(savedScripts.Challenges);
             savedScripts.MiscStatistics?.Validate();
+            foreach (var placed in state.PlacedAtRuntime ?? []) stack.AddPlaced(placed);
             using var radioWorld = new FalloutReferenceWorld(stack);
             new FalloutRadioStations(stack, radioWorld, new()).Restore(savedScripts.Radio);
             validatedValues = new FalloutScriptValueStore();
@@ -424,6 +425,7 @@ internal static class FalloutNativeCampaignSave
             FalloutNavigationSources.PrepareSavedTravel(stack, state.References, cancellation);
             progress?.Invoke(FalloutNativeCampaignReadPhase.NavigationReady);
             using var references = new FalloutReferenceWorld(stack, validatedValues);
+            references.RestorePlacedAtRuntime(state.PlacedAtRuntime);
             if (state.FormLists is { } formLists) references.FormLists.Restore(formLists);
             if (state.LeveledItems is { } leveledItems) references.LeveledItems.Restore(leveledItems);
             if (state.ActorBaseFlags is { } baseFlags) references.ActorBaseFlags.Restore(baseFlags);

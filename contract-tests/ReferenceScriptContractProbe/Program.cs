@@ -837,6 +837,7 @@ if (args is ["--audit-fast-travel", var travelData])
 if (args is ["--transient-explosion-contracts"])
 {
     TransientExplosionContracts.Run();
+PlacedAtRuntimeContracts.Run();
     return;
 }
 if (args is ["--audit-transient-explosion", var explosionData])

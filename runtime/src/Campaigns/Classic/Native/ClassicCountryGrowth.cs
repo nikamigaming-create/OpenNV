@@ -14,12 +14,12 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     private static readonly Kind[] Kinds =
     [
         .. Many(Ground.Open, 78, .95f, .8f, 1.35f, 0, "landscape/grass/grasswasteland01", "landscape/grass/grasswasteland03", "landscape/grass/grasswasteland05", "landscape/grass/grasswasteland07"),
-        .. Many(Ground.Open, 420, 9, .75f, 1.6f, 0, "trees/wastelandshrub01#WastelandShrub01Foliage.dds#171677", "trees/wastelandshrub01#WastelandShrub01Foliage.dds#4711", "trees/wastelandshrub01#WastelandShrub01Foliage.dds#90210"),
+        .. Many(Ground.Open, 420, 6.2f, .55f, 1.75f, 0, "trees/wastelandshrub01#WastelandShrub01Foliage.dds#171677", "trees/wastelandshrub01#WastelandShrub01Foliage.dds#4711", "trees/wastelandshrub01#WastelandShrub01Foliage.dds#90210"),
         .. Many(Ground.Open, 280, 11, .75f, 1.3f, 0, "landscape/plants/nvsagebrush", "trees/barrel_cactus/nv_barrelcactus02", "trees/prickly_pear_cactus/nv_pricklypearcactus02"),
         .. Many(Ground.Open, 420, 17, .85f, 1.3f, 0, "landscape/trees/yuccaanv", "landscape/trees/yuccabnv", "landscape/trees/yuccacnv"),
         .. Many(Ground.Open, 1100, 26, .8f, 1.3f, .35f, "landscape/trees/treejoshanv", "landscape/trees/treejoshbnv", "landscape/trees/treejoshcnv", "landscape/trees/treejoshdnv"),
         .. Many(Ground.Open, 900, 150, .7f, 1, .4f, "landscape/trees/treedead01", "landscape/trees/nvsassafrasdead01", "landscape/trees/nvhoneymesquitewithered"),
-        .. Many(Ground.Open, 320, 10, .6f, 1.4f, 0, "landscape/rocks/pebblepilenv", "landscape/nv_rocks/nvn_rockcanyonrubblepile05", "landscape/nv_rocks/nvn_rockcanyonrubblepile01"),
+        .. Many(Ground.Slope, 320, 13, .6f, 1.4f, 0, "landscape/rocks/pebblepilenv", "landscape/nv_rocks/nvn_rockcanyonrubblepile05", "landscape/nv_rocks/nvn_rockcanyonrubblepile01"),
         .. Many(Ground.Open, 700, 15, .8f, 1.5f, .5f, "landscape/nv_rocks/nvn_rockcanyon12", "landscape/nv_rocks/nvn_rockcanyon06", "landscape/nv_rocks/nvn_rockcanyon13"),
         .. Many(Ground.Slope, 800, 12, .9f, 2.1f, .8f, "landscape/nv_rocks/nvn_rockcanyon12", "landscape/nv_rocks/nvn_rockcanyon06", "landscape/nv_rocks/nvn_rockcanyon13", "landscape/nv_rocks/nvn_rockcanyon19"),
         .. Many(Ground.Slope, 1100, 28, .7f, 1.5f, 2, "landscape/nv_rocks/nvn_rockcanyon01", "landscape/nv_rocks/nvn_rockcanyon03", "landscape/nv_rocks/nvn_rockcanyon07", "landscape/nv_rocks/nvn_rockcanyon08", "landscape/nv_rocks/nvn_rockcanyon14"),
@@ -32,12 +32,14 @@ internal sealed partial class ClassicCountryGrowth : Node3D
         [.. models.Select(model => new Kind(model, where, reach, every * MathF.Sqrt(models.Length), least, most, block, where is Ground.Side or Ground.Ruin || model.Contains("/trees/") || where == Ground.Cliff, where == Ground.Slope && model.Contains("rocks") ? .35f : .05f, where == Ground.Side && model.StartsWith("own:ad_") ? 0 : -1))];
 
     // Metres round the place looked from in which everything is drawn with all its corners.
-    private const float Near = 110, Longest = 90;
+    private const float Near = 92, Longest = 48;
+    // Over so many metres one form of a thing turns into the next.
+    private const float Blend = 22;
     // Beyond this nothing throws a shadow any more, and a thing is a few dozen corners at the most.
     private const float Shaded = 330;
     private sealed class Stand
     {
-        internal required Kind Kind; internal required (Mesh Mesh, Transform3D At)[] Parts; internal required MultiMeshInstance3D[] Drawn, Far, Faint; internal required int Seed; internal float Half, Front, Tall;
+        internal required Kind Kind; internal required (Mesh Mesh, Transform3D At)[] Parts; internal required MultiMeshInstance3D[] Drawn, Far, Faint; internal required int Seed; internal float Half, Front, Tall; internal Aabb Box; internal float Block, Slack;
         internal (int X, int Y) Centre = (int.MinValue, 0); internal Task<(float[][][] Rings, List<(Vector2 At, float Reach)> Solid)>? Work; internal List<(Vector2 At, float Reach)> Solid = [];
     }
 
@@ -57,28 +59,32 @@ internal sealed partial class ClassicCountryGrowth : Node3D
             var kind = Kinds[index]; (Mesh, Transform3D)[] parts;
             try { parts = assets.Parts(kind.Model.Contains('#') ? kind.Model + ".spt" : kind.Model.StartsWith("own:", StringComparison.Ordinal) ? kind.Model : "meshes/" + kind.Model + ".nif", kind.Model.Contains("/trees/") || kind.Model.Contains("/plants/") || kind.Model.Contains("/grass/")); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException) { Missing.Add(kind.Model + ": " + error.Message); continue; }
+            var (front, tall) = kind.Where == Ground.Cliff ? Facing(parts) : (0, 0); if (kind.Model.Contains("rocks/")) parts = ClassicRockShell.Close(parts);
+            var rings = kind.Reach < Near * 1.5f || kind.Model.StartsWith("own:", StringComparison.Ordinal) ? 1 : kind.Reach < Shaded * 1.3f || kind.Model.Contains('#') ? 2 : 3; var goes = Math.Min(60, kind.Reach * .2f);
+            Mesh Ring(Mesh mesh, int ring) => ClassicDistance.Between(mesh, ring == 0 ? -2 : (ring == 1 ? Near : Shaded) - Blend, ring == 0 ? -1 : ring == 1 ? Near : Shaded,
+                ring == rings - 1 ? kind.Reach - goes : (ring == 0 ? Near : Shaded) - Blend, ring == rings - 1 ? kind.Reach : ring == 0 ? Near : Shaded);
             var drawn = parts.Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Item1 },
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 0) },
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = kind.Reach < 100 || kind.Reach < 430 && kind.Block == 0 && !kind.Model.Contains('#') ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
             }).ToArray();
             // Beyond the near ring everything is drawn with few corners, and only what is big enough to darken the ground there throws a shadow.
-            var beyond = kind.Reach < Near * 1.5f ? [] : (kind.Model.Contains('#') ? assets.Parts(kind.Model + ".spt", true, true) : [.. parts.Select(part => (ClassicOwnedWorldAssets.Coarse(part.Item1), part.Item2))]).Select(part => new MultiMeshInstance3D
+            var beyond = rings < 2 ? [] : (kind.Model.Contains('#') ? assets.Parts(kind.Model + ".spt", true, true) : [.. parts.Select(part => (ClassicOwnedWorldAssets.Coarse(part.Item1), part.Item2))]).Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Item1 },
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 1) },
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = kind.Block >= 2 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             }).ToArray();
-            var faint = kind.Reach < Shaded * 1.3f || kind.Model.Contains('#') ? [] : parts.Select(part => new MultiMeshInstance3D
+            var faint = rings < 3 ? [] : parts.Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ClassicOwnedWorldAssets.Coarse(part.Item1, 270) },
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(ClassicOwnedWorldAssets.Coarse(part.Item1, 270), 2) },
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             }).ToArray();
             foreach (var node in drawn.Concat(beyond).Concat(faint)) AddChild(node);
-            var (front, tall) = kind.Where == Ground.Cliff ? Facing(parts) : (0, 0);
-            _stands.Add(new() { Front = front, Tall = tall, Kind = kind, Parts = parts, Drawn = drawn, Far = beyond, Faint = faint, Seed = index * 17 + 3, Half = parts.Select(part => part.Item2 * part.Item1.GetAabb()).Max(box => Math.Max(Math.Max(-box.Position.X, box.End.X), Math.Max(-box.Position.Z, box.End.Z))) });
+            var block = Math.Clamp(kind.Reach * .16f, 14, Longest);
+            _stands.Add(new() { Block = block, Slack = block * .71f + (kind.Reach < 100 ? 4 : 14), Box = parts.Select(part => part.Item2 * part.Item1.GetAabb()).Aggregate((one, two) => one.Merge(two)), Front = front, Tall = tall, Kind = kind, Parts = parts, Drawn = drawn, Far = beyond, Faint = faint, Seed = index * 17 + 3, Half = parts.Select(part => part.Item2 * part.Item1.GetAabb()).Max(box => Math.Max(Math.Max(-box.Position.X, box.End.X), Math.Max(-box.Position.Z, box.End.Z))) });
         }
     }
 
@@ -118,7 +124,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                         if (rows[part].Length != 0) many.Buffer = rows[part];
                     }
             }
-            var block = Math.Clamp(stand.Kind.Reach * .16f, 48, Longest) / ClassicCountryMap.Metres; var centre = ((int)MathF.Floor(_around.X / block), (int)MathF.Floor(_around.Y / block));
+            var block = stand.Block / ClassicCountryMap.Metres; var centre = ((int)MathF.Floor(_around.X / block), (int)MathF.Floor(_around.Y / block));
             if (stand.Work is not null || centre == stand.Centre) continue;
             stand.Centre = centre; var middle = (new Vector2(centre.Item1, centre.Item2) + Vector2.One * .5f) * block; stand.Work = Task.Run(() => Grow(stand, middle));
         }
@@ -131,6 +137,9 @@ internal sealed partial class ClassicCountryGrowth : Node3D
         if (_yards.TryGetValue(place, out var known) && known == yard) return; _yards[place] = yard;
         foreach (var stand in _stands) stand.Centre = (int.MinValue, 0);
     }
+    /// <summary>Boards somebody has to be able to read. Whatever is higher than grass keeps away from them.</summary>
+    internal IReadOnlyList<Vector2> Keep { get; set; } = [];
+
     private bool Taken(ClassicCountryPlace place, Vector2 at, Kind kind, float half)
     {
         // Nothing stands in the air over a gorge, nor half over its edge.
@@ -142,7 +151,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
 
     private (float[][][], List<(Vector2, float)>) Grow(Stand stand, Vector2 middle)
     {
-        var kind = stand.Kind; var every = kind.Every / ClassicCountryMap.Metres; var reach = kind.Reach / ClassicCountryMap.Metres; var solid = new List<(Vector2, float)>();
+        var kind = stand.Kind; var every = kind.Every / ClassicCountryMap.Metres; var reach = (kind.Reach + stand.Slack) / ClassicCountryMap.Metres; var solid = new List<(Vector2, float)>();
         List<float>[] rows = [.. stand.Parts.Select(_ => new List<float>())], beyond = [.. stand.Far.Select(_ => new List<float>())], faint = [.. stand.Faint.Select(_ => new List<float>())];
         for (var row = (int)MathF.Floor((middle.Y - reach) / every); row <= (middle.Y + reach) / every; row++)
             for (var column = (int)MathF.Floor((middle.X - reach) / every); column <= (middle.X + reach) / every; column++)
@@ -155,7 +164,11 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                 var slope = _map.Slope(at); var thick = ClassicCountryMap.Fractal(at.X * .02f, at.Y * .02f, 3, stand.Seed % 5 + 50); var turn = Dice(2) * Mathf.Tau; float chance;
                 switch (kind.Where)
                 {
-                    case Ground.Open: chance = road < 6 ? 0 : Mathf.SmoothStep(.38f, .62f, thick) * (1 - .55f * wild) * (slope > .5f ? .15f : 1); break;
+                    case Ground.Open:
+                        chance = road < 6 ? 0 : Mathf.SmoothStep(.38f, .62f, thick) * (1 - .55f * wild) * (slope > .5f ? .15f : 1);
+                        // Bushes stand together where water stays, with bare ground between.
+                        if (kind.Reach >= 100 && kind.Block <= 0) chance *= Mathf.SmoothStep(.42f, .6f, ClassicCountryMap.Fractal(at.X * .13f, at.Y * .13f, 2, stand.Seed % 3 + 70));
+                        break;
                     case Ground.Slope: chance = road < 9 ? 0 : Mathf.SmoothStep(.25f, .6f, wild * .5f + slope * .8f) * Mathf.SmoothStep(.22f, .5f, thick) + .06f; break;
                     case Ground.Cliff:
                         // Rock breaks out where the ground falls away, and faces the way it falls.
@@ -181,6 +194,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                 if (kind.Where == Ground.Open && slope > (kind.Reach < Near ? .62f : .8f)) continue;
                 // Grass grows between the things people left; nothing bigger does.
                 if (kind.Reach >= 100 && _map.Sites.Any(site => site.Far(at) < site.Recipe.Clear + 1 + kind.Block)) continue;
+                if (Keep.Count != 0 && ClassicCountryMap.Ground(at) is var near && Keep.Any(board => board.DistanceSquaredTo(near) < (kind.Block > 0 || stand.Tall > .7f ? 15 * 15 : 2.2f * 2.2f))) continue;
                 var size = Mathf.Lerp(kind.Least, kind.Most, Dice(4)); var ground = ClassicCountryMap.Ground(at); var height = _map.HeightAt(at);
                 // Something wide sits as low as the lowest ground under it.
                 if (kind.Block >= 2) for (var side = 0; side < 16; side++) height = Math.Min(height, _map.HeightAt(at + Vector2.FromAngle(side % 8 * Mathf.Tau / 8) * stand.Half * size * (side < 8 ? .45f : .85f) / ClassicCountryMap.Metres));
@@ -195,11 +209,22 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                     }
                     if (hangs < -.5f) continue; height += hangs;
                 }
-                // Far off the ground is drawn with fewer corners and can lie lower than it is.
-                if (at.DistanceTo(middle) * ClassicCountryMap.Metres is var off2 && off2 > 330) height = Math.Min(height, _map.HeightAt(at, off2 > 760 ? 4 : 2));
                 // A cliff reaches from below the foot of the fall to a little over its brow.
                 if (kind.Where == Ground.Cliff) height = _map.HeightAt(at) - stand.Tall * size * .62f;
                 var stands = new Basis(Vector3.Up, turn);
+                // No rock hangs in the air: its underside is in the ground all the way across, or it is not there.
+                if (kind.Block > 0 && kind.Model.Contains("rocks/"))
+                {
+                    var under = float.PositiveInfinity;
+                    for (var across = -2; across <= 2; across++)
+                        for (var along = -2; along <= 2; along++)
+                        {
+                            var foot = stands * (stand.Box.GetCenter() + new Vector3(stand.Box.Size.X * across * .21f, 0, stand.Box.Size.Z * along * .21f)) * size;
+                            under = Math.Min(under, _map.HeightAt(ClassicCountryMap.Map(ground + new Vector2(foot.X, foot.Z))));
+                        }
+                    var low = height + stand.Box.Position.Y * size - under + .15f * size; if (low > stand.Box.Size.Y * size * .45f) continue; if (low > 0) height -= low;
+                    if (height + stand.Box.End.Y * size < _map.HeightAt(at) + .2f) continue;
+                }
                 if (!kind.Upright && kind.Block < 5)
                 {
                     float east = (_map.HeightAt(at + Vector2.Right * .5f) - _map.HeightAt(at - Vector2.Right * .5f)) / ClassicCountryMap.Metres, south = (_map.HeightAt(at + Vector2.Down * .5f) - _map.HeightAt(at - Vector2.Down * .5f)) / ClassicCountryMap.Metres;
@@ -207,11 +232,19 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                     if (up.Y < .9999f) stands = new Basis(Vector3.Up.Cross(up).Normalized(), Vector3.Up.AngleTo(up)) * stands;
                 }
                 var whole = new Transform3D(stands.Scaled(Vector3.One * size), new(ground.X, height - kind.Sink * size * (kind.Where == Ground.Slope && !kind.Upright ? 4 : 1), ground.Y));
-                var away = at.DistanceTo(middle) * ClassicCountryMap.Metres; var into = faint.Length != 0 && away > Shaded ? faint : beyond.Length != 0 && away > Near ? beyond : rows;
-                for (var part = 0; part < into.Length; part++)
+                var away = at.DistanceTo(middle) * ClassicCountryMap.Metres;
+                // Where two forms meet both stand there; which of them is seen hangs on the eye alone.
+                for (var ring = 0; ring < 3; ring++)
                 {
-                    var t = whole * stand.Parts[part].At;
-                    into[part].AddRange([t.Basis.X.X, t.Basis.Y.X, t.Basis.Z.X, t.Origin.X, t.Basis.X.Y, t.Basis.Y.Y, t.Basis.Z.Y, t.Origin.Y, t.Basis.X.Z, t.Basis.Y.Z, t.Basis.Z.Z, t.Origin.Z]);
+                    var into = ring == 0 ? rows : ring == 1 ? beyond : faint; if (into.Length == 0) continue; var last = ring == 2 || (ring == 0 ? beyond : faint).Length == 0;
+                    if (ring > 0 && away < (ring == 1 ? Near : Shaded) - Blend - stand.Slack || !last && away > (ring == 0 ? Near : Shaded) + stand.Slack) continue;
+                    // Far off the ground is drawn with fewer corners and can lie lower than it is.
+                    var lowered = ring == 2 ? new Vector3(0, Math.Min(0, _map.HeightAt(at, 4) - _map.HeightAt(at)), 0) : Vector3.Zero;
+                    for (var part = 0; part < into.Length; part++)
+                    {
+                        var t = whole.Translated(lowered) * stand.Parts[part].At;
+                        into[part].AddRange([t.Basis.X.X, t.Basis.Y.X, t.Basis.Z.X, t.Origin.X, t.Basis.X.Y, t.Basis.Y.Y, t.Basis.Z.Y, t.Origin.Y, t.Basis.X.Z, t.Basis.Y.Z, t.Basis.Z.Z, t.Origin.Z]);
+                    }
                 }
                 if (kind.Block > 0) solid.Add((at, kind.Block * size));
             }

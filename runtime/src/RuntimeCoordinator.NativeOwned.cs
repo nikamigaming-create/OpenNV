@@ -436,6 +436,7 @@ public partial class RuntimeCoordinator
         var markers = FalloutWorldMap.SourceMarkers(_nativePluginStack, _nativeIndexCancellation.Token);
         GD.Print($"OPENNV_NATIVE_SOURCE_INDEX_READY stage=map-markers markers={markers.Count} " +
             $"elapsedMs={Stopwatch.GetElapsedTime(declarationsStarted).TotalMilliseconds:F1} source=stack-index-worker");
+        FalloutExteriorGrid.ReadLandsAhead(_nativePluginStack);
         FalloutAddonNodes.Bind(content, _nativePluginStack);
         _nativeQuestState = new(_nativePluginStack, _nativeInventory.Notifications);
         var savePath = Path.GetFullPath(RequireOption(_options, "save-path"));
@@ -446,6 +447,8 @@ public partial class RuntimeCoordinator
         _nativeReferences?.Dispose();
         _nativeReferences = new(_nativePluginStack, auxiliary: _nativeScriptStorage.Auxiliary,
             ini: _nativeScriptStorage.Ini, ui: _nativeUi, controls: _nativeScriptStorage.Controls);
+        _nativeReferences.ReadPortalsAhead();
+        FalloutRadioReceivers.ReadAhead(_nativePluginStack);
         _nativeInitialCell = content.Campaign == RuntimeLiveContentSource.Fallout3Game ? null :
             FalloutCellSceneReader.Read(_nativePluginStack, new(NativeNewVegasInitialCellPlugin, 0x103df9));
         _nativeStartingQuest = FalloutNewGameBootstrap.StartingQuest(_nativePluginStack, FalloutInstallationSettings.Read(content));
@@ -741,6 +744,7 @@ public partial class RuntimeCoordinator
             _nativeReferences?.Dispose();
             _nativeReferences = new(stack, auxiliary: _nativeScriptStorage?.Auxiliary,
                 ini: _nativeScriptStorage?.Ini, ui: _nativeUi, controls: _nativeScriptStorage?.Controls);
+            _nativeReferences.RestorePlacedAtRuntime(restore.State.PlacedAtRuntime);
             if (restore.State.FormLists is { } formLists) _nativeReferences.FormLists.Restore(formLists);
             if (restore.State.LeveledItems is { } leveledItems) _nativeReferences.LeveledItems.Restore(leveledItems);
             if (restore.State.ActorBaseFlags is { } baseFlags) _nativeReferences.ActorBaseFlags.Restore(baseFlags);
@@ -1184,7 +1188,7 @@ public partial class RuntimeCoordinator
                 _nativeActorDivergences[reference.FormKey.ToString()] =
                     "animation-selection-blending, face-pose, gameplay, material-lighting-output parity unbound";
                 Observe("skinned-npc-presentation");
-                GD.Print($"OPENNV_NATIVE_NPC_READY reference={reference.FormKey} npc={reference.Base} " +
+                if (ObjectLog) GD.Print($"OPENNV_NATIVE_NPC_READY reference={reference.FormKey} npc={reference.Base} " +
                     $"bones={actor.Skeleton.Node.GetBoneCount()} parts={actor.Parts.Count} " +
                     "animation=unresolved gameplay=unresolved parity=unmeasured");
                 actor = null;
@@ -1262,10 +1266,10 @@ public partial class RuntimeCoordinator
                 MarkPublication("divergence");
                 Observe("skinned-creature-presentation");
                 MarkPublication("observation");
-                GD.Print($"OPENNV_NATIVE_CREATURE_READY reference={reference.FormKey} creature={reference.Base} " +
+                if (ObjectLog) GD.Print($"OPENNV_NATIVE_CREATURE_READY reference={reference.FormKey} creature={reference.Base} " +
                     $"bones={actor.Skeleton.Node.GetBoneCount()} parts={actor.Parts.Count} idle=source-KF gameplay=unresolved parity=unmeasured");
                 MarkPublication("ready-log");
-                if (publicationPhases is not null)
+                if (ObjectLog && publicationPhases is not null)
                     GD.Print($"OPENNV_CREATURE_PUBLICATION_TIMING reference={reference.FormKey} prepared={preparedCreature is not null} " +
                         $"totalMs={System.Diagnostics.Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds:F3} " + string.Join(" ", publicationPhases));
                 actor = null;
@@ -1323,7 +1327,7 @@ public partial class RuntimeCoordinator
             if (!source.TryRead(baseObject.ModelPath, null, out var nif, out var nifSource))
                 throw new FileNotFoundException(
                     $"Winning model {baseObject.ModelPath} for {baseObject.FormKey} is missing.");
-            GD.Print(
+            if (ObjectLog) GD.Print(
                 $"OPENNV_NATIVE_NIF_LOADING model={baseObject.ModelPath} source={nifSource} " +
                 $"base={baseObject.FormKey}");
             var model = preparedModel ?? FalloutNifFile.Read(nif);
@@ -1340,7 +1344,7 @@ public partial class RuntimeCoordinator
             var built = prototype.Scene;
             prototype.Scene.Root.Name = $"Prototype_{baseObject.FormKey}";
             _nativeNifPrototypes.Add(baseObject.ModelPath, prototype);
-            GD.Print(
+            if (ObjectLog) GD.Print(
                 $"OPENNV_NATIVE_NIF_READY model={baseObject.ModelPath} source={nifSource} " +
                 $"nodes={built.Nodes} surfaces={built.Surfaces} vertices={built.Vertices} triangles={built.Triangles} " +
                 $"collisionBodies={built.CollisionBodies} collisionShapes={built.CollisionShapes} " +
@@ -1384,7 +1388,7 @@ public partial class RuntimeCoordinator
                 controller.TextKeyHandler = sounds.Dispatch;
         }
         foreach (var controller in controllers) controller.ConfigureObjectDefaultStartup();
-        if (controllers.Length != 0)
+        if (ObjectLog && controllers.Length != 0)
             GD.Print($"OPENNV_NATIVE_REFERENCE_CONTROLLERS source={reference.FormKey} " +
                 $"sequences={string.Join(',', controllers.SelectMany(controller => controller.SequenceNames))} binding=per-instance");
         if (baseObject.Light is not null) RecordNativeLightSoundBoundary(instance, reference, baseObject);

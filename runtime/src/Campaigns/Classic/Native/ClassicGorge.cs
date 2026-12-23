@@ -192,7 +192,7 @@ internal sealed class ClassicGorge
         look.SetShaderParameter("depth", binding.Depth); look.SetShaderParameter("soil", soil); tool.SetMaterial(look);
         _sag = binding.BridgeSag; var root = new Node3D { Name = "Gorge" }; parent.AddChild(root); root.AddChild(new MeshInstance3D { Name = "Rock", Mesh = tool.Commit(), Layers = ClassicWorldPreview.ModelLayer });
         // Fallen rocks along the edges, on the ledges and all over the bed.
-        var random = new RandomNumberGenerator { Seed = 4711 }; var stones = binding.Boulders.Select(model => assets.Parts(model, false)).Where(parts => parts.Length != 0).ToArray();
+        var random = new RandomNumberGenerator { Seed = 4711 }; var stones = binding.Boulders.Select(model => ClassicRockShell.Close(assets.Parts(model, false))).Where(parts => parts.Length != 0).ToArray();
         void Drop(Vector3 at, float size)
         {
             var parts = stones[random.RandiRange(0, stones.Length - 1)]; var bounds = parts.Select(part => part.At * part.Mesh.GetAabb()).Aggregate((one, other) => one.Merge(other)); var scale = size / Math.Max(.05f, Math.Max(bounds.Size.X, bounds.Size.Z));

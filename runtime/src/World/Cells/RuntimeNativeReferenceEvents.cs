@@ -374,18 +374,30 @@ internal partial class RuntimeNativeReferenceEvents : Node
         AdvancePlayerInventoryScripts(delta, true);
         if (!IsProcessing() || tree.Paused) return;
         QueueActivationRelays((float)delta);
+        // Only a script can unload this cell or open a menu, so the engine is asked again after one ran and not once for every object.
+        _scriptRan = true;
         foreach (var binding in _bindings.Values)
         {
             if (binding.Trigger is null) continue;
-            if (!IsProcessing() || tree.Paused) return;
+            if (!StillAdmitted(tree)) return;
             ProcessBinding(binding, tree, delta);
         }
         foreach (var binding in _bindings.Values)
         {
             if (binding.Trigger is not null) continue;
-            if (!IsProcessing() || tree.Paused) return;
+            if (!StillAdmitted(tree)) return;
             ProcessBinding(binding, tree, delta);
         }
+    }
+
+    private bool _scriptRan;
+
+    private bool StillAdmitted(SceneTree tree)
+    {
+        if (!_scriptRan) return true;
+        if (!IsProcessing() || tree.Paused) return false;
+        _scriptRan = false;
+        return true;
     }
 
     private void ProcessBinding(Binding binding, SceneTree tree, double delta)
@@ -394,7 +406,6 @@ internal partial class RuntimeNativeReferenceEvents : Node
         if (!_world.IsResident(binding.Reference.FormKey)) return;
         if (binding.Instance.Inventory is not null && _world.IsEnabled(binding.Reference.FormKey))
             AdvanceInventoryScripts(binding.Reference.FormKey, delta, true);
-        if (!IsProcessing() || tree.Paused) return;
         var grabBatch = binding.Instance.GrabEvents is { HasPending: true } grabEvents ? grabEvents : null;
         var hasGrabEvents = grabBatch is not null;
         var packageBatch = binding.Signature is "NPC_" or "CREA" &&
@@ -408,7 +419,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
         var needsAbilities = binding.Signature is "NPC_" or "CREA" && binding.Node is not null &&
             !_abilityActors.Contains(binding.Reference.FormKey);
         if (!needsAbilities && !hasPackageEvents && !hasHitEvents && !hasGrabEvents && binding.Instance.Script is null && binding.PendingActivation is null && binding.Trigger is null) return;
-        if (!IsProcessing() || tree.Paused) return; // An effect can unload this cell or open a modal menu.
+        if (!StillAdmitted(tree)) return; // An effect can unload this cell or open a modal menu.
+        _scriptRan = true;
         if (needsAbilities && _world.IsEnabled(binding.Reference.FormKey) &&
             _abilityActors.Add(binding.Reference.FormKey)) StartAbilityScripts(binding);
         if (!hasPackageEvents && !hasHitEvents && !hasGrabEvents && binding.Instance.Script is null && binding.PendingActivation is null && binding.Trigger is null) return;

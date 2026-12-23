@@ -476,8 +476,11 @@ internal sealed partial class RuntimeNativeCreature
         return node;
     }
 
+    private double _unhurried;
+
     public override void _PhysicsProcess(double delta)
     {
+        if (!NativeActorPace.Due(this, Combat, ref _unhurried, ref delta)) return;
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreaturePackages);
         Combat?.StopPackageMotion();
         _waitingForTarget = null;

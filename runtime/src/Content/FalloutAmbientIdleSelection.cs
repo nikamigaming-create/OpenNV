@@ -21,6 +21,13 @@ internal sealed class FalloutAmbientIdleState
 {
     internal float WaitSeconds { get; private set; } = 1;
     internal FalloutIdleReplayState Replay { get; } = new();
+    private float _size; private double _sizeKept;
+    /// <summary>How large the one who idles stands in the world. Measuring it walks every bone, and it hardly changes, so once a second is enough.</summary>
+    internal float Size(double seconds, Func<float> measure)
+    {
+        if ((_sizeKept -= seconds) <= 0) { _size = measure(); _sizeKept = 1; }
+        return _size;
+    }
     private readonly Dictionary<FalloutFormKey, string> _hashes = [];
     internal void Started(FalloutPluginRecord record, ushort seconds)
     { _hashes[record.FormKey] = FalloutActorFurnitureContinuation.RecordHash(record); Replay.Started(record.FormKey, seconds); }

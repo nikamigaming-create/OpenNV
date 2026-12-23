@@ -117,8 +117,8 @@ internal sealed partial class ClassicPresentationControls : CanvasLayer
             if (key == Key.F4) ToggleModels();
             if (key == Key.F7 && _world.Contours is { } ink)
             {
-                ink.Visible = !ink.Visible;
-                GD.Print($"OPENNV_CONTOURS enabled={ink.Visible}");
+                ClassicWorldCamera.Ink = !ClassicWorldCamera.Ink; ink.Visible = ClassicWorldCamera.Ink && !_world.Camera.FirstPerson;
+                GD.Print($"OPENNV_CONTOURS enabled={ClassicWorldCamera.Ink}");
             }
         }
         if (!_split.Visible) return;

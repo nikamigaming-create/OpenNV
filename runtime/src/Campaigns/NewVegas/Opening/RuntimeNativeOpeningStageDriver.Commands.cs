@@ -303,6 +303,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             DroppedItems = _scripts.References.CaptureDroppedItems(),
             DynamicMines = _scripts.References.CaptureDynamicMines(),
             RuntimeReferences = _scripts.References.RuntimeReferences.Capture(),
+            PlacedAtRuntime = _scripts.References.CapturePlacedAtRuntime(),
             PlayerProjectileLaunch = _player.CaptureProjectileLaunch(),
             PlayerAdvancement = _advancement?.CaptureSettled(),
             EncounterZones = _scripts.References.CaptureEncounterZones(),

@@ -12,12 +12,15 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void BindPlayerAppearance(Func<FalloutActorAppearanceState> read) => _playerAppearance = read;
 
+    private readonly Dictionary<FalloutFormKey, (FalloutPluginRecord Source, FalloutActorTemplateSelection? Selection, FalloutPluginRecord Traits)> _appearanceSources = [];
+
     private (FalloutPluginRecord Base, FalloutPluginRecord Traits) NpcAppearanceSource(FalloutFormKey reference)
     {
         var source = records.GetEffective(ActorBase(reference));
         if (source.Signature != "NPC_") throw new InvalidDataException("Race changes require an NPC actor.");
         var selection = reference == records.RuntimeFormKey(0x14) ? null : Actor(reference).Templates;
-        return (source, FalloutActorTemplateOwner.Resolve(records, source, 1, selection));
+        if (_appearanceSources.TryGetValue(reference, out var known) && known.Source == source && Equals(known.Selection, selection)) return (source, known.Traits);
+        var traits = FalloutActorTemplateOwner.Resolve(records, source, 1, selection); _appearanceSources[reference] = (source, selection, traits); return (source, traits);
     }
 
     internal FalloutActorAppearanceState? ActorAppearanceOverride(FalloutFormKey reference)

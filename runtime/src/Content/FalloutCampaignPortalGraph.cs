@@ -48,6 +48,8 @@ internal sealed class FalloutCampaignPortalGraph
     private readonly IReadOnlyDictionary<FalloutFormKey, FalloutFormKey?> _worldspaces;
     private readonly IReadOnlyDictionary<FalloutFormKey, Failure> _cellFailures;
     private readonly IReadOnlyDictionary<Region, IReadOnlyList<Link>> _defaultLinks;
+    // The doors parted by a caller's own regions. The same caller asks again and again, and the source never changes.
+    private (Func<FalloutFormKey, FalloutFormKey> By, IReadOnlyDictionary<Region, IReadOnlyList<Link>> Links, IReadOnlyDictionary<Region, IReadOnlyList<Failure>> Issues)? _parted;
     private readonly IReadOnlyDictionary<Region, IReadOnlyList<Failure>> _defaultIssues;
     internal IReadOnlyList<FalloutCampaignPortalIssue> Issues { get; }
 
@@ -213,6 +215,7 @@ internal sealed class FalloutCampaignPortalGraph
             var source = _sourceScopes[cell];
             return new(source, region?.Invoke(cell) ?? source);
         }
+        if (region is not null && _parted is { } parted && parted.By == region) return Walk(parted.Links, parted.Issues);
         var links = region is null ? _defaultLinks : _links.Values.SelectMany(value => value)
             .GroupBy(link => Scope(link.Source.Cell), RegionComparer.Instance).ToDictionary(group => group.Key,
                 group => (IReadOnlyList<Link>)group.ToArray(), RegionComparer.Instance);
@@ -220,78 +223,84 @@ internal sealed class FalloutCampaignPortalGraph
             .Where(failure => _sourceScopes.ContainsKey(failure.Issue.Cell!.Value))
             .GroupBy(failure => Scope(failure.Issue.Cell!.Value), RegionComparer.Instance).ToDictionary(group => group.Key,
                 group => (IReadOnlyList<Failure>)group.ToArray(), RegionComparer.Instance);
-        var fromRegion = Scope(fromCell); var targetRegion = Scope(targetCell);
-        if (RegionComparer.Instance.Equals(fromRegion, targetRegion)) return [];
-        var visited = new HashSet<Region>(RegionComparer.Instance) { fromRegion };
-        var previous = new Dictionary<Region, Link>(RegionComparer.Instance);
-        var pending = new Queue<Region>();
-        var blocked = new List<string>();
-        var reachedFailures = new List<Failure>();
-        Exception? eligibilityFailure = null;
-        pending.Enqueue(fromRegion);
-        while (pending.TryDequeue(out var cell))
-        {
-            if (issues.TryGetValue(cell, out var failures))
-            {
-                // These source edges were excluded at construction. Retain
-                // their diagnostics without poisoning other admitted edges in
-                // the same exterior region. Never traverse an unknown edge.
-                reachedFailures.AddRange(failures);
-            }
-            if (!links.TryGetValue(cell, out var outgoing)) continue;
-            foreach (var link in outgoing)
-            {
-                var destinationCell = Scope(link.Destination.Cell);
-                if (visited.Contains(destinationCell)) continue;
-                if (!Admitted(link.Source, link) || !Admitted(link.Destination, link)) continue;
-                previous.Add(destinationCell, link);
-                if (RegionComparer.Instance.Equals(destinationCell, targetRegion))
-                {
-                    var route = new List<Link>();
-                    var current = targetRegion;
-                    while (!RegionComparer.Instance.Equals(current, fromRegion))
-                    {
-                        var step = previous[current];
-                        route.Add(step);
-                        current = Scope(step.Source.Cell);
-                    }
-                    route.Reverse();
-                    return route.AsReadOnly();
-                }
-                visited.Add(destinationCell);
-                pending.Enqueue(destinationCell);
-            }
-        }
-        var detail =
-            $"No usable directed source XTEL route from {Context(from)} to {Context(target)}; " +
-            $"explored CELLs=[{string.Join(", ", visited)}]; rejected doors=[{string.Join("; ", blocked)}]. " +
-            $"Retained source graph Issues={Issues.Count}; reached excluded source edges=[" +
-            string.Join("; ", reachedFailures.Select(failure => failure.Issue.Error)) + "]. " +
-            "Exterior itinerary intent does not prove physical traversal. No reverse link, lock bypass or state change is inferred.";
-        if (reachedFailures.FirstOrDefault() is { } sourceFailure)
-        {
-            if (sourceFailure.Cause is NotSupportedException)
-                throw new NotSupportedException(detail, sourceFailure.Cause);
-            throw new InvalidDataException(detail, sourceFailure.Cause);
-        }
-        if (eligibilityFailure is not null) throw new NotSupportedException(detail, eligibilityFailure);
-        throw new FalloutCampaignPortalUnavailableException(detail);
+        if (region is not null) _parted = (region, links, issues);
+        return Walk(links, issues);
 
-        bool Admitted(Door door, Link link)
+        IReadOnlyList<Link> Walk(IReadOnlyDictionary<Region, IReadOnlyList<Link>> links, IReadOnlyDictionary<Region, IReadOnlyList<Failure>> issues)
         {
-            try
+            var fromRegion = Scope(fromCell); var targetRegion = Scope(targetCell);
+            if (RegionComparer.Instance.Equals(fromRegion, targetRegion)) return [];
+            var visited = new HashSet<Region>(RegionComparer.Instance) { fromRegion };
+            var previous = new Dictionary<Region, Link>(RegionComparer.Instance);
+            var pending = new Queue<Region>();
+            var blocked = new List<string>();
+            var reachedFailures = new List<Failure>();
+            Exception? eligibilityFailure = null;
+            pending.Enqueue(fromRegion);
+            while (pending.TryDequeue(out var cell))
             {
-                if (canUse(door.Source.FormKey)) return true;
+                if (issues.TryGetValue(cell, out var failures))
+                {
+                    // These source edges were excluded at construction. Retain
+                    // their diagnostics without poisoning other admitted edges in
+                    // the same exterior region. Never traverse an unknown edge.
+                    reachedFailures.AddRange(failures);
+                }
+                if (!links.TryGetValue(cell, out var outgoing)) continue;
+                foreach (var link in outgoing)
+                {
+                    var destinationCell = Scope(link.Destination.Cell);
+                    if (visited.Contains(destinationCell)) continue;
+                    if (!Admitted(link.Source, link) || !Admitted(link.Destination, link)) continue;
+                    previous.Add(destinationCell, link);
+                    if (RegionComparer.Instance.Equals(destinationCell, targetRegion))
+                    {
+                        var route = new List<Link>();
+                        var current = targetRegion;
+                        while (!RegionComparer.Instance.Equals(current, fromRegion))
+                        {
+                            var step = previous[current];
+                            route.Add(step);
+                            current = Scope(step.Source.Cell);
+                        }
+                        route.Reverse();
+                        return route.AsReadOnly();
+                    }
+                    visited.Add(destinationCell);
+                    pending.Enqueue(destinationCell);
+                }
             }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+            var detail =
+                $"No usable directed source XTEL route from {Context(from)} to {Context(target)}; " +
+                $"explored CELLs=[{string.Join(", ", visited)}]; rejected doors=[{string.Join("; ", blocked)}]. " +
+                $"Retained source graph Issues={Issues.Count}; reached excluded source edges=[" +
+                string.Join("; ", reachedFailures.Select(failure => failure.Issue.Error)) + "]. " +
+                "Exterior itinerary intent does not prove physical traversal. No reverse link, lock bypass or state change is inferred.";
+            if (reachedFailures.FirstOrDefault() is { } sourceFailure)
             {
-                eligibilityFailure ??= error;
-                blocked.Add($"Source XTEL eligibility is unavailable for {Context(door.Source)} on " +
-                    $"{link.Source.Source.FormKey} -> {link.Destination.Source.FormKey}: {error.Message}");
+                if (sourceFailure.Cause is NotSupportedException)
+                    throw new NotSupportedException(detail, sourceFailure.Cause);
+                throw new InvalidDataException(detail, sourceFailure.Cause);
+            }
+            if (eligibilityFailure is not null) throw new NotSupportedException(detail, eligibilityFailure);
+            throw new FalloutCampaignPortalUnavailableException(detail);
+
+            bool Admitted(Door door, Link link)
+            {
+                try
+                {
+                    if (canUse(door.Source.FormKey)) return true;
+                }
+                catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+                {
+                    eligibilityFailure ??= error;
+                    blocked.Add($"Source XTEL eligibility is unavailable for {Context(door.Source)} on " +
+                        $"{link.Source.Source.FormKey} -> {link.Destination.Source.FormKey}: {error.Message}");
+                    return false;
+                }
+                blocked.Add(Context(door.Source) + " on " + link.Source.Source.FormKey + " -> " + link.Destination.Source.FormKey);
                 return false;
             }
-            blocked.Add(Context(door.Source) + " on " + link.Source.Source.FormKey + " -> " + link.Destination.Source.FormKey);
-            return false;
         }
     }
 

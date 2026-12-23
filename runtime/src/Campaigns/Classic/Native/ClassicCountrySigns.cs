@@ -57,9 +57,15 @@ internal sealed partial class ClassicCountrySigns : Node3D
             // Right of somebody who goes this way is +1. The face looks at the road and back at whoever comes along it.
             var right = new Vector2(-way.Y, way.X); var spot = road + right * side * aside;
             for (var move = 0; move < 6 && _stand.Any(other => other.DistanceTo(spot) < 4.5f); move++) spot += way * 5;
+            // Not into the side of a bank: the other side of the road, or a little further on, is flatter.
+            for (var move = 0; move < 10 && map.Slope(ClassicCountryMap.Map(spot)) > .22f; move++) spot = move % 2 == 0 ? spot - right * side * aside * 2 : spot + right * side * aside * 2 + way * 6;
+            if ((spot - road).Dot(right) * side < 0) side = -side;
             var at = ClassicCountryMap.Map(spot); if (at.X < 3 || at.Y < 3 || at.X > map.Width - 4 || at.Y > map.Height - 4 || !map.Dry(at)) return; _stand.Add(spot);
             var face = (-right * side * (above is null ? .82f : .3f) - way * (above is null ? .57f : .95f)).Normalized();
-            var post = assets.OwnStation("own:" + model)!; post.Position = new(spot.X, map.HeightAt(at) - .08f, spot.Y); post.Rotation = new(0, Mathf.Atan2(face.X, face.Y), 0); AddChild(post);
+            var post = assets.OwnStation("own:" + model)!;
+            // Both posts stand in the ground, also where it falls away under one of them.
+            var across = new Vector2(face.Y, -face.X); var foot = Enumerable.Range(-2, 5).Min(step => map.HeightAt(ClassicCountryMap.Map(spot + across * step * (above is null ? .3f : .95f))));
+            post.Position = new(spot.X, foot - .06f, spot.Y); post.Rotation = new(0, Mathf.Atan2(face.X, face.Y), 0); AddChild(post);
             Write(words, above is null ? .30f : .36f, above is null ? 1.72f : 3.5f, above is null ? new(-.06f, 2.08f, .006f) : new(0, 1.80f, .006f)); if (above is not null) Write(above, .17f, 2.4f, new(0, 2.14f, .006f));
             foreach (var part in post.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>()) { part.Layers = ClassicWorldPreview.PresentationLayer; part.VisibilityRangeEnd = Seen; }
 

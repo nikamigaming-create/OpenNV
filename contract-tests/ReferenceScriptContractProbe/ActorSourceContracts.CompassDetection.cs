@@ -78,5 +78,18 @@ internal static partial class ActorSourceContracts
         var unproved = Read();
         Check(!unproved.Markers.Any(marker => marker.Kind == "actor") && unproved.Unbound.Any(value => value.Contains("light/noise/history", StringComparison.Ordinal)),
             "A failed minimum score fabricated visual detection or a hostile marker.");
+        // Between two readings of who is noticed, the mark still follows where that person stands.
+        perception = 5; moving = false; var held = new FalloutCompassActors(); float[] stands = [0, 10, 0];
+        actor.QuerySpatialPlacement = () => new(cell, stands, [0, 0, 0]);
+        FalloutCompassFrame ReadHeld() => world.Compass(new(cell, [0, 0, 0], [0, 0, 0]), 1, 300,
+            new FalloutQuestState(records), (_, _) => throw new InvalidOperationException("No source objectives."), heldActors: held);
+        var noticed = ReadHeld().Markers.Single(marker => marker.Kind == "actor");
+        perception = 0; stands = [4, 10, 0];
+        var followed = ReadHeld();
+        if (held.Fresh(world))
+            Check(followed.Markers.Single(marker => marker.Kind == "actor") is { Hostile: true } moved && moved.Heading != noticed.Heading &&
+                moved.Distance > noticed.Distance, "A held compass mark did not follow the person it stands for.");
+        Thread.Sleep(150);
+        Check(!ReadHeld().Markers.Any(marker => marker.Kind == "actor"), "A held compass mark outlived its reading.");
     }
 }

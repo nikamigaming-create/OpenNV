@@ -25,7 +25,7 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     private IReadOnlyDictionary<int, Node3D> _nodes = null!;
     private readonly Dictionary<int, Transform3D> _stepTransforms = [];
     private readonly Random _random = new();
-    private FastNoiseLite? _turbulence;
+    private ParticleTurbulence? _turbulence;
     private Particle[] _particles = [];
     private float[] _drawBuffer = [];
     private NativeParticleDrawOrder[] _drawOrder = [];
@@ -248,7 +248,7 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
                     RequireNode(gravity.Object);
                     if (gravity.ForceType > 1 || gravity.Decay < 0 || gravity.Turbulence < 0 || gravity.TurbulenceScale < 0)
                         throw new NotSupportedException("Particle gravity has an invalid force, decay or turbulence declaration.");
-                    if (gravity.Turbulence > 0) _turbulence ??= CreateParticleTurbulence();
+                    if (gravity.Turbulence > 0) _turbulence ??= new(_random.Next());
                     break;
                 case FalloutNifParticleDrag drag:
                     RequireNode(drag.Object);
@@ -461,9 +461,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
                     {
                         var position = _particles[i].Position / _units;
                         var time = (float)SimulatedSeconds;
-                        var noise = new Vector3(_turbulence!.GetNoise3D(position.X + time, position.Y, position.Z),
-                            _turbulence.GetNoise3D(position.Y + time, position.Z + 137, position.X),
-                            _turbulence.GetNoise3D(position.Z + time, position.X + 271, position.Y));
+                        var noise = new Vector3(_turbulence!.At(position.X + time, position.Y, position.Z),
+                            _turbulence.At(position.Y + time, position.Z + 137, position.X),
+                            _turbulence.At(position.Z + time, position.X + 271, position.Y));
                         acceleration += noise * (strength * gravity.Turbulence * gravity.TurbulenceScale);
                     }
                     _particles[i].Velocity += acceleration * (decay * _units * delta);

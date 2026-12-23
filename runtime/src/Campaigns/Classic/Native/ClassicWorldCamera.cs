@@ -42,6 +42,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         StopShot();
         _followHex = false;
         FirstPerson = true;
+        Contour(false);
         Fov = 70;
         Pitch = 0;
         _yaw = Mathf.Atan2(-facing.X, -facing.Z);
@@ -52,12 +53,17 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     {
         StopShot();
         FirstPerson = false;
+        Contour(true);
         Fov = settings.CameraFieldOfView;
         Distance = settings.CameraDistance;
         Pitch = settings.CameraPitch;
         _yaw = -Mathf.Pi / 7;
         UpdateCamera();
     }
+
+    // The drawn lines round things belong to the board. At eye level the world looks as it is.
+    internal static bool Ink { get; set; } = OS.GetEnvironment("OPENNV_CONTOURS") != "off";
+    internal void Contour(bool shown) { if (GetNodeOrNull<MeshInstance3D>("SurfaceContours") is { } lines) lines.Visible = shown && Ink; }
 
     internal void FollowPlayer(Vector3 feet)
     {
@@ -90,6 +96,7 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     public override void _Process(double delta)
     {
+        Contour(!FirstPerson && !Presentation.FreeFlight.Active);
         if (FirstPerson || Presentation.FreeFlight.Active) return;
         if (_shotSeconds >= 0 && _savedView is { } view)
         {

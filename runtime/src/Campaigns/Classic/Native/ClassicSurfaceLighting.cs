@@ -18,6 +18,8 @@ internal static class ClassicSurfaceLighting
         if (material.HasMeta("classic_physical_surface")) return true;
         var pass = NativeSurfacePass.For(material.Shader);
         if (pass is null) return false;
+        if (material.HasMeta("classic_doubled")) pass = pass with { RasterModes = pass.RasterModes.Replace("cull_disabled", "cull_back") };
+        else if (material.HasMeta("classic_open_shell")) pass = pass with { RasterModes = pass.RasterModes.Replace("cull_back", "cull_disabled") };
         if (material.HasMeta("classic_opaque_coverage")) pass = pass with { Blend = FalloutNifBlendMode.Opaque };
         Shader? program;
         lock (Programs) if (!Programs.TryGetValue((pass, plant), out program))

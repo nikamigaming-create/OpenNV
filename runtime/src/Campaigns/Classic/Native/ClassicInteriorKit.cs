@@ -320,7 +320,10 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             }
             try
             {
-                mount.Position += TableOffset(support, ClassicSceneryPlacement.Bounds(anchor));
+                // Goods made for a longer table stand a little closer together on a short one.
+                var goods = ClassicSceneryPlacement.Bounds(anchor); var room = Math.Min(support.Size.X / Math.Max(.01f, goods.Size.X), support.Size.Z / Math.Max(.01f, goods.Size.Z));
+                if (room is < 1 and > .55f) { mount.Scale *= room * .985f; goods = ClassicSceneryPlacement.Bounds(anchor); }
+                mount.Position += TableOffset(support, goods);
                 anchor.SetMeta("support_top", support.End.Y);
                 placed++;
             }

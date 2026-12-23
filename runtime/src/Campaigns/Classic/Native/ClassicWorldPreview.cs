@@ -514,7 +514,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         foreach (var layer in GetChildren().OfType<CanvasLayer>()) layer.Visible = !resting;
         if (_air is not null) { if (resting && _air.GetParent() == this) RemoveChild(_air); else if (!resting && _air.GetParent() is null) AddChild(_air); }
         if (_sun is not null) _sun.Visible = !resting;
-        Camera.ProcessMode = resting ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit; Camera.SetProcessUnhandledInput(!resting);
+        Camera.ProcessMode = resting ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit; Camera.SetProcessUnhandledInput(!resting); if (resting) Camera.Contour(false);
         if (!resting) Camera.MakeCurrent();
     }
 
@@ -1018,6 +1018,13 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var loose = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType is 0 or 2 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 ClassicPropClearance.Clear(result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_serial") && loose.Contains(node.GetMeta("source_serial").AsInt32())), standing);
             }
+            // Neighbouring pieces of one wall overlap in the same plane. A hair's breadth apart they no longer fight over it.
+            foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_tile") && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase))))
+            {
+                var tile = wall.GetMeta("source_tile").AsInt32(); var turn = (tile % 200 + tile / 200 * 2) % 5; wall.Position += new Vector3((turn - 2) * .0022f, turn * -.002f, (turn - 2) * .0022f);
+                // Pieces painted all black only fill the back of the wall before them, and keep behind it.
+                if (Path.GetFileName(wall.GetMeta("source_art", "").AsString().Replace('\\', '/')).StartsWith("black", StringComparison.OrdinalIgnoreCase)) wall.Position += new Vector3(.03f, -.03f, -.03f);
+            }
             var shadows = new ClassicTownShadows(); result.AddChild(shadows);
             shadows.Join([.. result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase)))], ModelLayer);
             result.SetMeta("joined_shadows", shadows.Joined);
@@ -1046,6 +1053,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 GlowBloom = .02f,
                 GlowHdrThreshold = 1.2f,
                 TonemapWhite = 3.25f,
+                AdjustmentEnabled = !caveGround,
+                AdjustmentSaturation = .84f,
+                AdjustmentContrast = 1.03f,
                 SsilEnabled = desktopLighting && (hasRooms || masonry),
                 SsilRadius = 2.15f,
                 SsilIntensity = .83f,
@@ -1093,7 +1103,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var sun = new DirectionalLight3D
             {
                 RotationDegrees = caveGround ? new(-32, -56, 0) : new(-36, -62, 0),
-                LightColor = new Color(caveGround ? "c9daf3" : "ffe0b2"),
+                LightColor = new Color(caveGround ? "c9daf3" : "ffe9cb"),
                 LightEnergy = masonry ? .29f : caveGround ? .71f : 1.52f,
                 ShadowEnabled = true,
                 DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
@@ -1105,6 +1115,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
             };
             result.AddChild(sun); result._sun = sun;
             result.Outdoors = assets is not null && !caveGround && stone is not null && groundPalette is not null;
+            if (assets is not null && !result.Outdoors)
+                result.SetMeta("ways_out", ClassicWayOut.Build(result, [.. graph.TopLevelObjects.Where(row => row.Elevation == elevation && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype))],
+                    levelWalls.Select(row => row.Tile).ToHashSet(), caveGround, WallMaterial(assets.Material(caveGround ? assets.Recipe.CaveWall : assets.Recipe.VaultWall)), WallMaterial(assets.Material(caveGround ? assets.Recipe.CaveFloor : assets.Recipe.VaultWall))));
             if (result.Outdoors) result._soil = ClassicHorizon.Soil(groundPalette!);
             gorge?.Build(result, assets!, assets!.Recipe.Gorge!, result._soil == default ? new(.12f, .09f, .06f) : result._soil);
             if (groundPalette is not null && !caveGround && stone is not null && DisplayServer.GetName() != "headless")

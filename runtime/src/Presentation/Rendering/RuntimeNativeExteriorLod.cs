@@ -15,7 +15,38 @@ internal partial class RuntimeNativeExteriorLod : Node3D
         int MissingOrdinaryWaterGeometries, int MissingReflectiveWaterGeometries)
     {
         internal ulong LastUse;
+        internal readonly Fade Land = new(Terrain, Of(Terrain, Materials)), Things = new(Objects, Of(Objects, Materials));
+        private static ShaderMaterial[] Of(Node3D? part, ShaderMaterial[] all)
+        {
+            if (part is null) return [];
+            var used = part.FindChildren("*", "", true, false).OfType<MeshInstance3D>().SelectMany(mesh =>
+                Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial)).OfType<ShaderMaterial>().ToHashSet();
+            return [.. all.Where(used.Contains)];
+        }
     }
+    // One tile taking over from another draws exactly the grains the other has already given up.
+    private sealed class Fade(Node3D? node, ShaderMaterial[] materials)
+    {
+        private float _share; private bool _wanted;
+        internal bool Moving => node is not null && _share != (_wanted ? 1 : 0);
+        internal void Want(bool wanted, bool atOnce)
+        {
+            if (node is null) return;
+            _wanted = wanted; if (atOnce) { _share = wanted ? 1 : 0; Draw(); } else if (wanted && !node.Visible) Draw();
+        }
+        internal void Advance(float step) { if (!Moving) return; _share = Math.Clamp(_share + (_wanted ? step : -step), 0, 1); Draw(); }
+        private void Draw()
+        {
+            node!.Visible = _share > 0 || _wanted;
+            var shown = _wanted ? new Vector2(0, _share) : new Vector2(1 - _share, 1);
+            foreach (var material in materials) material.SetShaderParameter("shown", shown);
+        }
+    }
+    private const float FadeSeconds = .7f;
+    private bool _loading;
+    private readonly NativeExteriorDetailBlend.Reach _reach = new();
+    private RuntimeNativeExteriorStandIns? _standIns;
+    private bool _farObjects;
     private FalloutExteriorLod _catalog = null!;
     private RuntimeLiveContentSource _source = null!;
     private float _units;
@@ -74,6 +105,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             boundMaterials = _detailBoundMaterials,
             textureReused = _detailTextureReused
         },
+        standIns = _standIns?.State,
         residentBytes = _residentBytes,
         cacheBudgetBytes = CacheBudgetBytes,
         loading = _read is not null || _uploads is not null,
@@ -96,7 +128,8 @@ internal partial class RuntimeNativeExteriorLod : Node3D
     };
     private readonly NativePublicationTiming _uploadTiming = new();
 
-    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units)
+    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
+        Func<FalloutPlacedReference, bool>? enabled = null)
     {
         _source = source; _units = units; _records = records; _world = grid.Scene.Cell.Worldspace ?? default;
         var worldName = FalloutExteriorLod.WorldName(records, grid.Scene.Cell.Worldspace ??
@@ -108,7 +141,10 @@ internal partial class RuntimeNativeExteriorLod : Node3D
         Name = "OwnedExteriorLod";
         SetMeta("opennv_source_lod_world", worldName);
         SetMeta("opennv_lod_parity", "unverified-ordinary-transitions-texture-blends-and-pixels");
+        _farObjects = _catalog.Blocks.Any(block => block.Objects is not null);
         SetDetailGrid(grid);
+        if (enabled is null) return;
+        _standIns = new(); _standIns.Configure(records, source, _world, grid.PersistentCell, units, grid.Radius, _farObjects, enabled); AddChild(_standIns);
     }
 
     internal void SetDetailGrid(FalloutExteriorGridScene grid)
@@ -144,19 +180,24 @@ internal partial class RuntimeNativeExteriorLod : Node3D
         // The ordinary process owner is paused with gameplay. Pump that same
         // bounded queue between loading frames before releasing player input.
         _updateTime = .05f;
-        ProcessAt(viewPosition, 0);
-        while (_read is not null || _uploads is not null)
+        _loading = NativePublicationBudget.Loading = true;
+        try
         {
-            _readCancellation.Token.ThrowIfCancellationRequested();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            ProcessAt(viewPosition, 0);
+            while (_read is not null || _uploads is not null || _standIns is { Busy: true })
+            {
+                _readCancellation.Token.ThrowIfCancellationRequested();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                ProcessAt(viewPosition, 0);
+            }
             ProcessAt(viewPosition, 0);
         }
-        ProcessAt(viewPosition, 0);
+        finally { _loading = NativePublicationBudget.Loading = false; }
         if (_selected.Count != 0 && _cache.Count == 0)
             throw new InvalidDataException("The selected distant world has no admitted geometry; see its source failures.");
         GD.Print($"OPENNV_NATIVE_LOD_PREPARED selected={_selected.Count} resident={_cache.Count} " +
             $"failed={_failed.Count} terrainCover={_completeTerrainCover} objectCover={_completeObjectCover} " +
-            $"sourceFailures={_errors.Count} parity=unverified");
+            $"sourceFailures={_errors.Count} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns?.State)}");
     }
 
     public override void _Process(double delta)
@@ -171,7 +212,13 @@ internal partial class RuntimeNativeExteriorLod : Node3D
 
     private void ProcessAt(Vector3 position, double delta)
     {
-        NativeExteriorDetailBlend.SetRegion(position, 4096 * _units, _detailRadius, _completeTerrainCover, _completeObjectCover);
+        var edge = Math.Min(Math.Min(position.X - _detailBounds.X, _detailBounds.Z - position.X), Math.Min(position.Z - _detailBounds.Y, _detailBounds.W - position.Z));
+        _reach.Publish(position, 4096 * _units, _detailRadius, edge, _completeTerrainCover, _completeObjectCover, _farObjects, (float)delta, _loading);
+        var moving = false;
+        foreach (var resident in _cache.Values)
+            foreach (var fade in new[] { resident.Land, resident.Things })
+                if (fade.Moving) { fade.Advance((float)delta / FadeSeconds); moving = true; }
+        if (moving && !Fading) Commit();
         RenderingServer.GlobalShaderParameterSet("opennv_lod_camera_xz", new Vector2(position.X, position.Z));
         _updateTime += (float)delta;
         if (_updateTime >= .05f)
@@ -199,7 +246,8 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             try { read.GetAwaiter().GetResult(); }
             catch (Exception error) { Report("source-read", error); }
         }
-        NativePublicationBudget.SetPending(true, _upload is not null || (_uploads?.Count ?? 0) != 0);
+        NativePublicationBudget.SetPending(true, _upload is not null || (_uploads?.Count ?? 0) != 0 || _standIns is { Uploading: true });
+        if (_uploads is null || _uploads.Count == 0 && _upload is null || (Engine.GetProcessFrames() & 2) != 0) _standIns?.Advance(position, (float)delta, _loading);
         if (_uploads is { } uploads)
         {
             var started = Stopwatch.GetTimestamp();
@@ -302,7 +350,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
     {
         NativePublicationBudget.SetPending(true, false);
         SetProcess(false);
-        _readCancellation.Cancel();
+        _readCancellation.Cancel(); _standIns?.Stop();
         _upload?.Dispose(); _upload = null;
         return _read ?? Task.CompletedTask;
     }
@@ -371,7 +419,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             BindDetail(materials);
             AddChild(root);
             GetParent().GetChildren().OfType<RuntimeNativeExteriorEnvironment>().SingleOrDefault()?.Register(root);
-            _cache.Add(payload.Block, new(root, terrain.Root, objects.Root, materials, bytes, terrain.Complete, objects.Complete,
+            _cache.Add(payload.Block, new(root, terrain.Root, objects.Root, materials, bytes, terrain.Complete, objects.Complete || payload.Block.Objects is null,
                 terrain.Root is not null && terrainCoverage is { OrdinaryWaterComplete: true },
                 terrain.Root is not null && terrainCoverage is { ReflectiveWaterComplete: true },
                 terrainCoverage?.MissingOrdinaryWaterGeometries ?? 0, terrainCoverage?.MissingReflectiveWaterGeometries ?? 0));
@@ -412,8 +460,12 @@ internal partial class RuntimeNativeExteriorLod : Node3D
         }
     }
 
+    private bool Fading => _cache.Values.Any(resident => resident.Land.Moving || resident.Things.Moving);
+
     private void Commit()
     {
+        // One change of tiles is finished before the next begins; what is shown stays whole all the while.
+        if (Fading) return;
         ++_generation;
         var completeTerrain = _cache.Where(pair => pair.Value.TerrainComplete).Select(pair => pair.Key).ToHashSet();
         var completeObjects = _cache.Where(pair => pair.Value.ObjectsComplete).Select(pair => pair.Key).ToHashSet();
@@ -423,7 +475,7 @@ internal partial class RuntimeNativeExteriorLod : Node3D
         var terrainCover = _catalog.ResidentCover(_selected, _cache.Where(pair => pair.Value.Terrain is not null &&
             (pair.Value.TerrainComplete || !completeTerrain.Any(parent => parent.Contains(pair.Key))))
             .Select(pair => pair.Key).ToHashSet()).ToHashSet();
-        var objectCover = _catalog.ResidentCover(_selected, _cache.Where(pair => pair.Value.Objects is not null &&
+        var objectCover = _catalog.ResidentCover(_selected, _cache.Where(pair => (pair.Value.Objects is not null || pair.Key.Objects is null) &&
             (pair.Value.ObjectsComplete || !completeObjects.Any(parent => parent.Contains(pair.Key))))
             .Select(pair => pair.Key).ToHashSet()).ToHashSet();
         _completeTerrainCover = _catalog.HasCompleteCover(_selected, completeTerrain);
@@ -437,9 +489,9 @@ internal partial class RuntimeNativeExteriorLod : Node3D
             terrainCover.Where(block => _cache[block].ReflectiveWaterComplete).ToHashSet());
         foreach (var (block, resident) in _cache)
         {
-            if (resident.Terrain is { } terrain) terrain.Visible = terrainCover.Contains(block);
-            if (resident.Objects is { } objects) objects.Visible = objectCover.Contains(block);
-            resident.Root.Visible = terrainCover.Contains(block) || objectCover.Contains(block);
+            resident.Land.Want(terrainCover.Contains(block), _loading);
+            resident.Things.Want(objectCover.Contains(block), _loading);
+            resident.Root.Visible = resident.Land.Moving || resident.Things.Moving || terrainCover.Contains(block) || objectCover.Contains(block);
             if (resident.Root.Visible) resident.LastUse = _generation;
         }
         // A selected child is staged behind its coarse parent until every

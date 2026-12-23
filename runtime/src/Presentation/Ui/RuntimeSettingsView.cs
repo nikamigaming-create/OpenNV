@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using OpenNV.Runtime.Gameplay.Settings;
+using OpenNV.Runtime.Gameplay.State;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -51,6 +52,8 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
             _scale.Text = RuntimeSettingsState.NeutralMouseSensitivityScale.ToString("R", CultureInfo.InvariantCulture);
             Apply();
         }));
+        Button met = null!; string Met() => "Encounters on the road   " + settings.Encounters switch { RoadEncounterChoice.Always => "Always", RoadEncounterChoice.Never => "Never", _ => "In hex view" };
+        page.Rows.AddChild(met = style.Choice("RoadEncounters", Met(), () => { settings.SetEncounters((RoadEncounterChoice)(((int)settings.Encounters + 1) % 3)); met.Text = Met(); }));
         if (preferences is not null)
         {
             _vr = style.Choice("VRSettings", "VR Settings", () => OpenVr(style, page, preferences));

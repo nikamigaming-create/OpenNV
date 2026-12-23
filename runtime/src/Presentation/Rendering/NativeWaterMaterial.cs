@@ -66,6 +66,7 @@ internal static class NativeWaterMaterial
         uniform bool detail_mask_enabled = false;
         uniform sampler2D detail_mask : filter_nearest, repeat_disable;
         uniform vec4 detail_bounds;
+        uniform vec2 shown = vec2(0.0, 1.0);
         """ : "")}}
         {{NativeNifMaterialEnvironment.ShaderSource}}
         {{RetailVertexFog.ShaderSource}}
@@ -99,9 +100,10 @@ internal static class NativeWaterMaterial
         }
         void fragment() {
             {{(far ? """
+            float grain = opennv_detail_threshold(FRAGCOORD.xy); if (grain < shown.x || grain >= shown.y) discard;
             vec2 detail_uv = (place.xz - detail_bounds.xy) / max(detail_bounds.zw - detail_bounds.xy, vec2(0.001));
             if (detail_mask_enabled && all(greaterThanEqual(detail_uv, vec2(0.0))) && all(lessThan(detail_uv, vec2(1.0))) &&
-                texture(detail_mask, detail_uv).r > 0.5 && opennv_detail_coverage(place.xz, true) > opennv_detail_threshold(FRAGCOORD.xy)) discard;
+                texture(detail_mask, detail_uv).r > 0.5 && opennv_detail_coverage(place.xz, true) > grain) discard;
             """ : NativeExteriorDetailBlend.NearFragment)}}
             float away = length(VERTEX); bool above = FRONT_FACING;
             float step_size = tile / 256.0 + away * 0.0016; vec2 at = place.xz;

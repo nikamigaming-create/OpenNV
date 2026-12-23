@@ -65,7 +65,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_playerArrival is not null) return _playerArrival;
         if (PackagePlayer is not { } player || PackagePlayerCell is not { } cell) return null;
         var position = player.GlobalPosition / _skeleton.UnitsToMetres;
-        return new(cell, [position.X, -position.Z, position.Y], [0, 0, 0]);
+        return new(cell, [position.X, -position.Z, position.Y], [0, 0, Formats.Gamebryo.GamebryoCoordinate.ReferenceEuler(player.GlobalBasis.Orthonormalized()).Z]);
     }
 
     internal bool PackagePlayerInSameCell() => _world.InSameCell(_state.Reference, _records.RuntimeFormKey(0x14),

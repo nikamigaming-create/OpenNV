@@ -15,7 +15,7 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 public sealed partial class ClassicWorldAudit
 {
-    private enum Solid { Ground, Wall, Prop, Door }
+    private enum Solid { Ground, Wall, Prop, Door, Other }
     private sealed record Thing(Solid Kind, int Serial, int Tile, string Art)
     {
         internal List<Vector3> Points { get; } = [];
@@ -27,26 +27,30 @@ public sealed partial class ClassicWorldAudit
     {
         private const float Cell = 1;
         private readonly List<(Vector3 A, Vector3 E, Vector3 F, int Owner)> _faces = [];
+        private readonly List<bool> _bothSides = [];
         private readonly Dictionary<(int, int), List<int>> _cells = [];
         internal List<Thing> Things { get; } = [];
 
-        internal void Add(Thing thing, Mesh mesh, Transform3D placed)
+        internal void Add(Thing thing, Mesh mesh, Transform3D placed, Material? cover = null, MeshInstance3D? shown = null)
         {
             var owner = Things.IndexOf(thing);
             if (owner < 0) { owner = Things.Count; Things.Add(thing); }
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh is ArrayMesh drawn && drawn.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) continue;
+                var stuff = cover ?? shown?.GetSurfaceOverrideMaterial(surface) ?? mesh.SurfaceGetMaterial(surface);
+                var both = stuff is BaseMaterial3D { CullMode: BaseMaterial3D.CullModeEnum.Disabled } or BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Alpha } || stuff is ShaderMaterial { Shader: { } program } && program.Code.Contains("cull_disabled"); var mirrored = placed.Basis.Determinant() < 0;
                 using var arrays = mesh.SurfaceGetArrays(surface);
                 var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 for (var index = 0; index < points.Length; index++) points[index] = placed * points[index];
-                if (thing.Kind is not Solid.Ground) thing.Points.AddRange(points);
+                if (thing.Kind is not (Solid.Ground or Solid.Other)) thing.Points.AddRange(points);
                 if (order.Length == 0) order = [.. Enumerable.Range(0, points.Length)];
                 for (var index = 0; index + 2 < order.Length; index += 3)
                 {
                     Vector3 a = points[order[index]], b = points[order[index + 1]], c = points[order[index + 2]];
-                    var face = _faces.Count; _faces.Add((a, b - a, c - a, owner));
-                    if (thing.Kind != Solid.Ground)
+                    if (mirrored) (b, c) = (c, b);
+                    var face = _faces.Count; _faces.Add((a, b - a, c - a, owner)); _bothSides.Add(both);
+                    if (thing.Kind is not (Solid.Ground or Solid.Other))
                         foreach (var height in new[] { .7f, 1.1f })
                         {
                             Vector2? first = null;
@@ -104,6 +108,31 @@ public sealed partial class ClassicWorldAudit
             image.SavePng(output);
         }
 
+        /// <summary>What a camera sees along the ray: the nearest face, whether it is the back of one, and another face lying in the same plane.</summary>
+        internal (float Far, Thing? Thing, bool Back, Thing? Twin, float Apart) See(Vector3 from, Vector3 way, float reach)
+        {
+            var hits = new List<(float Far, int Owner, bool Back, Vector3 Way, bool Inner, int Face)>(); var best = reach; int x = (int)MathF.Floor(from.X / Cell), z = (int)MathF.Floor(from.Z / Cell); int stepX = way.X > 0 ? 1 : -1, stepZ = way.Z > 0 ? 1 : -1;
+            float Next(float at, float along, int cell, int step) => Math.Abs(along) < 1e-6f ? float.PositiveInfinity : ((cell + (step > 0 ? 1 : 0)) * Cell - at) / along;
+            var nextX = Next(from.X, way.X, x, stepX); var nextZ = Next(from.Z, way.Z, z, stepZ); var entered = 0f; var seen = new HashSet<int>();
+            while (entered <= best + .01f)
+            {
+                if (_cells.TryGetValue((x, z), out var list))
+                    foreach (var face in list)
+                    {
+                        var (a, e, f, owner) = _faces[face]; var p = way.Cross(f); var volume = e.Dot(p); if (Math.Abs(volume) < 1e-9f) continue;
+                        var t = from - a; var u = t.Dot(p) / volume; if (u is < 0 or > 1) continue; var q = t.Cross(e); var v = way.Dot(q) / volume; if (v < 0 || u + v > 1) continue;
+                        var far = f.Dot(q) / volume; if (far < .02f || far > best + .01f || !seen.Add(face)) continue;
+                        best = Math.Min(best, far); hits.Add((far, owner, volume > 0 && !_bothSides[face], e.Cross(f).Normalized(), Math.Min(Math.Min(u, v), 1 - u - v) > .02f, face));
+                    }
+                if (float.IsPositiveInfinity(nextX) && float.IsPositiveInfinity(nextZ)) break;
+                if (nextX < nextZ) { entered = nextX; x += stepX; nextX += Cell / Math.Abs(way.X); } else { entered = nextZ; z += stepZ; nextZ += Cell / Math.Abs(way.Z); }
+            }
+            if (hits.Count == 0) return (reach, null, false, null, 0); hits.Sort((one, other) => one.Far.CompareTo(other.Far)); var first = hits[0]; var front = hits.FirstOrDefault(hit => !hit.Back); if (front.Way == Vector3.Zero) return (first.Far, Things[first.Owner], first.Back, null, 0);
+            foreach (var hit in hits)
+                if (!hit.Back && hit.Face != front.Face && !(hit.Owner == front.Owner && hit.Way.Dot(front.Way) > 0 && Things[hit.Owner].Kind is not (Solid.Wall or Solid.Ground)) && hit.Inner && front.Inner && Math.Abs(hit.Way.Dot(front.Way)) > .995f && (hit.Far - front.Far) * Math.Abs(way.Dot(front.Way)) < .0016f) return (front.Far, Things[front.Owner], first.Back, Things[hit.Owner], (hit.Far - front.Far) * 1000);
+            return (first.Far, Things[first.Owner], first.Back, null, 0);
+        }
+
         /// <summary>The nearest face along the ray, as distance and owner.</summary>
         internal (float Far, Thing? Thing) Cast(Vector3 from, Vector3 way, float reach, Func<Thing, bool> counts)
         {
@@ -147,6 +176,7 @@ public sealed partial class ClassicWorldAudit
         var scale = world.Policy.PixelsPerMeter; var findings = new ConcurrentBag<Finding>();
         var cloud = new Cloud(); var things = new Dictionary<string, Thing>();
 
+        static string name_of(Node node) => node.Name.ToString();
         void Visit(Node node, Transform3D placed, Thing? thing)
         {
             if (node is Node3D { Visible: false }) return;
@@ -164,26 +194,26 @@ public sealed partial class ClassicWorldAudit
                     things.Add(name, thing = new(Solid.Wall, -2, node.GetMeta("closes_wall").AsInt32(), "closure"));
                 else if (thing is null)
                 {
-                    if (name.StartsWith("Roof") || name.Contains("Ceiling") || name.Contains("Detail") || node is ClassicRoofPresentation) return;
+                    var loose = name.StartsWith("Roof") || name.Contains("Ceiling") || name.Contains("Detail") || node is ClassicRoofPresentation;
                     var ground = name.StartsWith("Floor_") || name.StartsWith("Recess_") || name == "GroundBeyond" || node.HasMeta("source_marker");
                     var wall = node.HasMeta("source_wall_hexes") || node.HasMeta("source_cave_walls") || name.Contains("Wall") || name.Contains("Join") || name.Contains("Seam") || name.Contains("Masonry");
-                    if (ground || wall) things.TryAdd(name, new(ground ? Solid.Ground : Solid.Wall, -1, -1, name));
-                    thing = ground || wall ? things[name] : null;
+                    things.TryAdd(name, new(loose ? Solid.Other : ground ? Solid.Ground : wall ? Solid.Wall : Solid.Other, -1, -1, name));
+                    thing = things[name];
                 }
             }
             const uint drawn = ClassicWorldPreview.SharedLayer | ClassicWorldPreview.ModelLayer | ClassicWorldPreview.PresentationLayer;
             if (node is Sprite3D card && (card.Layers & drawn) != 0 && card.Texture is not null && node.HasMeta("source_serial"))
                 findings.Add(new("flat-card", node.HasMeta("source_art") ? node.GetMeta("source_art").AsString() : card.Name, node.GetMeta("source_serial").AsInt32(), -1, 0));
-            if (thing is not null && node is GeometryInstance3D shown && (shown.Layers & drawn) != 0)
+            if (thing is not null && node is GeometryInstance3D { CastShadow: not GeometryInstance3D.ShadowCastingSetting.ShadowsOnly } shown && (shown.Layers & drawn) != 0)
             {
-                if (node is MeshInstance3D { Mesh: { } mesh, Skin: null }) cloud.Add(thing, mesh, placed);
+                if (node is MeshInstance3D { Mesh: { } mesh, Skin: null } single && !name_of(node).Contains("Contours")) cloud.Add(thing, mesh, placed, single.MaterialOverride, single);
                 if (node is MultiMeshInstance3D { Multimesh: { Mesh: { } patch } many })
                 {
                     // Without a display the engine keeps no instance transforms, so floors also say which squares they cover.
                     if (node.HasMeta("source_squares"))
-                        foreach (var square in node.GetMeta("source_squares").AsInt32Array()) cloud.Add(thing, patch, placed * new Transform3D(Basis.Identity, Fo1HexMath.FloorPatchCenter(square)));
+                        foreach (var square in node.GetMeta("source_squares").AsInt32Array()) cloud.Add(thing, patch, placed * new Transform3D(Basis.Identity, Fo1HexMath.FloorPatchCenter(square)), shown.MaterialOverride);
                     else if (DisplayServer.GetName() != "headless")
-                        for (var index = 0; index < many.InstanceCount; index++) cloud.Add(thing, patch, placed * many.GetInstanceTransform(index));
+                        for (var index = 0; index < many.InstanceCount; index++) cloud.Add(thing, patch, placed * many.GetInstanceTransform(index), shown.MaterialOverride);
                 }
             }
             foreach (var child in node.GetChildren()) Visit(child, placed, thing);
@@ -239,17 +269,31 @@ public sealed partial class ClassicWorldAudit
         var barred = here.Where(row => row.Prototype.ObjectType == 3).Select(row => row.Tile).ToHashSet(); Directory.CreateDirectory(output);
         foreach (var tile in (System.Environment.GetEnvironmentVariable("SCAN_PLAN") ?? "").Split(',').Where(row => row.Length > 0).Select(int.Parse).Where(barred.Contains))
             cloud.Plan(Fo1HexMath.Center(tile), 1, barred, reached, Path.Combine(output, $"plan-{tile}.png"));
-        static bool Stands(Thing thing) => thing.Kind is not Solid.Ground;
+        static bool Stands(Thing thing) => thing.Kind is not (Solid.Ground or Solid.Other);
         var within = closed.Keys.ToHashSet(); var rim = within.ToArray();
         for (var ring = 0; ring < 9; ring++) rim = [.. rim.SelectMany(Fo1HexMath.Neighbors).Where(within.Add)];
         var rays = stood.Count(within.Contains) * 72L + stood.Length * 9L;
-        var leaks = new ConcurrentDictionary<int, int>();
+        var leaks = new ConcurrentDictionary<int, int>(); var shimmer = new ConcurrentDictionary<(string, string), (int Count, int Tile, float Far)>(); var hollow = new ConcurrentDictionary<(string, int), (int Count, int Tile)>(); long looks = 0;
+        static string Label(Thing thing) => thing.Art.Split('\\')[^1];
+        // What somebody standing there sees: two faces in one plane flicker, and the inside of a thing must not show.
+        void Look(int tile, Vector3 eye)
+        {
+            for (var turn = 0; turn < 40; turn++)
+                foreach (var rise in new[] { -.42f, -.12f, .06f, .5f })
+                {
+                    var way = new Vector3(MathF.Cos((turn + rise) * MathF.Tau / 40), rise, MathF.Sin((turn + rise) * MathF.Tau / 40)).Normalized(); var (far, thing, back, twin, _) = cloud.See(eye, way, 26); if (thing is null) continue;
+                    if (twin is not null) { var pair = (Label(thing), Label(twin)); if (string.CompareOrdinal(pair.Item1, pair.Item2) > 0) pair = (pair.Item2, pair.Item1); shimmer.AddOrUpdate(pair, (1, tile, far), (_, old) => (old.Count + 1, old.Tile, old.Far)); }
+                    // Whoever stands in the middle of a doorway stands inside its leaf.
+                    if (back && thing.Tile != tile && far > .5f) hollow.AddOrUpdate((Label(thing), thing.Serial), (1, tile), (_, old) => (old.Count + 1, old.Tile));
+                }
+            Interlocked.Add(ref looks, 160);
+        }
         Parallel.ForEach(stood, tile =>
         {
             var foot = Fo1HexMath.Center(tile);
             var (down, ground) = cloud.Cast(foot + Vector3.Up * 3, Vector3.Down, 6, thing => thing.Kind == Solid.Ground);
             if (ground is null) { findings.Add(new("no-ground", world.StepMaterial(tile), -1, tile, 0)); return; }
-            foot.Y = 3 - down;
+            foot.Y = 3 - down; if (tile % 3 == 0) Look(tile, foot + Vector3.Up * 1.62f);
             // Whatever is inside the space a body takes up.
             if (!doors.Contains(tile))
                 foreach (var height in new[] { .45f, .9f, 1.4f })
@@ -281,6 +325,8 @@ public sealed partial class ClassicWorldAudit
             }
         });
         Directory.CreateDirectory(output);
+        foreach (var (pair, (count, tile, far)) in shimmer) if (count > 1) findings.Add(new("z-fight", pair.Item1 + "+" + pair.Item2, -1, tile, count, $"far={far:0.0}"));
+        foreach (var ((name, serial), (count, tile)) in hollow) if (count > 2) findings.Add(new("hollow", name, serial, tile, count));
         foreach (var (tile, count) in leaks) if (count >= 2)
         {
             findings.Add(new("wall-gap", walls[tile].Art, walls[tile].Serial, tile, count));

@@ -201,6 +201,8 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             if (candidate.Activity is FalloutSandboxActivity.Furniture or FalloutSandboxActivity.Sleep)
             {
+                // Chairs and beds are made for people; no creature of either game has a way to sit on one.
+                if (_records.GetEffective(_state.Base).Signature == "CREA") continue;
                 if (!_world.ActorMayUseFurniture(_state.Reference, candidate.Reference ??
                         throw new InvalidDataException("Furniture candidate has no source reference."))) continue;
                 admitted.Add(candidate); continue;

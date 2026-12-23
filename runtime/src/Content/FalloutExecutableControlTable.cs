@@ -23,7 +23,15 @@ internal static partial class FalloutExecutableStringTable
         return ReadFaceControls(code, descriptors, address => BitConverter.Int32BitsToSingle(unchecked((int)U32(image.Read(address, 4), 0))));
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Dictionary<uint, string>> Descriptors = [];
+
     private static Dictionary<uint, string> ControlDescriptors(byte[] code, Image image)
+    {
+        if (Descriptors.TryGetValue(code, out var held)) return held;
+        return Descriptors.GetValue(code, key => ReadControlDescriptors(key, image));
+    }
+
+    private static Dictionary<uint, string> ReadControlDescriptors(byte[] code, Image image)
     {
         var descriptors = new Dictionary<uint, string>();
         for (var at = 0; at <= code.Length - 28; at++)

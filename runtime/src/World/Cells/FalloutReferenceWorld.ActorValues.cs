@@ -180,7 +180,7 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void AdvanceActorFatigue(double seconds)
     {
-        foreach (var actor in _instances.Values)
+        foreach (var actor in _actorInstances)
         {
             if (actor.Injury?.Dead == true || !actor.ActorValues.TryGetValue("fatigue", out var previous)) continue;
             previous = previous with { Base = SourceActorValue(actor, "fatigue") };

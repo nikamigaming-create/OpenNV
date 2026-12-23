@@ -738,8 +738,8 @@ internal sealed partial class FalloutQuestScripts
             }
             if (parts.Length <= 2 && operation == "placeatme")
                 return (References ?? throw new NotSupportedException("PlaceAtMe has no reference world."))
-                    .TransientExplosions.Function(() => caller?.FormKey(_records) ??
-                        (parts.Length == 1 ? instance.Quest.FormKey : instance.Bindings.Reference(parts[0])));
+                    .PlaceAtMe(() => caller?.FormKey(_records) ??
+                        (parts.Length == 1 ? instance.Quest.FormKey : instance.Bindings.Reference(parts[0])), () => Conditions(host).PlayerPlacement?.Invoke(), () => Conditions(host).UnitsToMetres());
             if (parts.Length == 1 && FalloutSoundCommands.Function(_records, operation) is { } soundFunction)
                 return soundFunction;
             if (parts.Length == 1 && operation == "menumode")

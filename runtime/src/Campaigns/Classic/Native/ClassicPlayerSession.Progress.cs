@@ -598,6 +598,8 @@ internal sealed partial class ClassicPlayerSession
         {
             var use = _uses.Dequeue();
             if (use.Map != MapPath) continue;
+            // What was taken away in the meantime is not used any more.
+            if (use.Item != 0 && Inventory.ScriptEquipment().Find(use.Item) is null && !_level.Objects.TopLevelObjects.Any(row => row.Serial == use.Item - 1)) continue;
             try { UseItemOn(use.Item, use.Pid, use.Target, use.Source); }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)
             { Doors.Notify(error.Message); }

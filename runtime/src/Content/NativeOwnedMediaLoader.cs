@@ -19,6 +19,21 @@ internal static class NativeOwnedMediaLoader
         return NativeDdsTexture.LoadCached(RuntimeLiveContentSource.Current!, payload, source, logicalPath: logicalPath);
     }
 
+    /// <summary>
+    /// A ground picture. The games name a few they never shipped (burnt ground); there the installation's own default ground lies instead.
+    /// </summary>
+    internal static Texture2D LoadGround(string logicalPath)
+    {
+        var owned = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Live media loading requires a selected retail Data folder.");
+        if (!owned.TryRead(logicalPath, null, out _, out _))
+        {
+            var settings = FalloutInstallationSettings.Read(owned); var normal = Path.GetFileNameWithoutExtension(logicalPath).EndsWith("_n", StringComparison.OrdinalIgnoreCase);
+            var instead = normal ? FalloutLandscapeTransportResolver.ReadDefaultTexture(settings).NormalPath! : FalloutLandscapeTransportResolver.ReadDefaultTexture(settings).DiffusePath;
+            GD.PushWarning($"OPENNV_GROUND_PICTURE_MISSING {logicalPath} instead={instead}"); return LoadTexture(instead);
+        }
+        return LoadTexture(logicalPath);
+    }
+
     internal static AudioStream LoadAudio(
         string logicalPath,
         string? preferredArchive = null)

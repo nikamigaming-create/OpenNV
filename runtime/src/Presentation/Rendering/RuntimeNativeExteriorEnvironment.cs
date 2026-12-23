@@ -78,6 +78,9 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     {
         if (node is not GeometryInstance3D mesh || !_scene.IsAncestorOf(mesh) || mesh.GetViewport() != _scene.GetViewport() || !_meshes.Add(mesh)) return;
         NativeNifMaterialEnvironment.BindExterior(mesh);
+        // Whatever has no place in the far land still dissolves in at the edge of the full world.
+        if (mesh is MeshInstance3D && mesh.GetInstanceShaderParameter(NativeExteriorDetailBlend.Kind) is { VariantType: Variant.Type.Int } kind && kind.AsInt32() == 0)
+            mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
     }
 
     private void RemoveSurface(Node node) { if (node is GeometryInstance3D mesh) _meshes.Remove(mesh); }

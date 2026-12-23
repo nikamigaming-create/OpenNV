@@ -21,8 +21,11 @@ internal partial class RuntimeNativeNpc
         GD.Print($"OPENNV_NATIVE_PATROL_READY reference={Appearance.Reference} package={package.FormKey} points={route.Points.Count} circular={route.Circular} repeat={route.Repeatable}");
     }
 
+    private double _unhurried;
+
     public override void _PhysicsProcess(double delta)
     {
+        if (!NativeActorPace.Due(this, Combat, ref _unhurried, ref delta)) return;
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.NpcPackages);
         Combat?.StopPackageMotion();
         if (Combat?.Dead == true || Combat?.OwnsPose == true || Combat?.Restrained == true)

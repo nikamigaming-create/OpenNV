@@ -8,7 +8,7 @@ internal static class ClassicWallCutaway
     // opening changes fragments only, never the source collision/hex field.
     private static readonly Shader Surface = new() { Code = """
         shader_type spatial;
-        render_mode diffuse_burley;
+        render_mode diffuse_burley, cull_disabled;
         uniform sampler2D albedo_map : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform vec4 tint : source_color = vec4(1.0);
@@ -37,7 +37,7 @@ internal static class ClassicWallCutaway
             float along = dot(world_position - player_world, segment) / max(dot(segment, segment), 0.0001);
             float distance_to_view = length(world_position - (player_world + clamp(along, 0.0, 1.0) * segment));
             if (reveal_player && along > 0.0 && along < 0.98 && distance_to_view < reveal_radius) discard;
-            vec3 n = normalize(world_normal);
+            vec3 n = normalize(world_normal); if (!FRONT_FACING) n = -n;
             vec3 weights = pow(abs(n), vec3(3.5)); weights /= max(dot(weights, vec3(1.0)), 0.0001);
             vec3 p = world_position * texture_scale;
             vec3 color = texture(albedo_map, p.zy).rgb * weights.x + texture(albedo_map, p.xz).rgb * weights.y + texture(albedo_map, p.xy).rgb * weights.z;
@@ -50,7 +50,7 @@ internal static class ClassicWallCutaway
                 color = panel.rgb;
             }
             ALBEDO = color * tint.rgb;
-            ROUGHNESS = roughness_value;
+            ROUGHNESS = roughness_value; if (roughness_value >= .999) SPECULAR = .05;
             if (finished) {
                 // The real material carries the grain, the old picture its colours, joints, dirt and markings.
                 vec3 q = world_position * finish_scale;

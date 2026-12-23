@@ -633,7 +633,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     (host.InventoryContainer ?? throw new NotSupportedException("GetContainer has no inventory-instance owner."))(Target()) is { } container
                         ? records.RuntimeFormId(container) : 0), readOnly: true);
             if (parts.Length <= 2 && operation == "placeatme")
-                return world.TransientExplosions.Function(Target);
+                return world.PlaceAtMe(Target, () => Conditions.PlayerPlacement?.Invoke(), () => Conditions.UnitsToMetres());
             if (parts.Length <= 2 && operation == "playsound3d")
                 return new([FalloutScriptArgumentKind.Value], arguments =>
                 {

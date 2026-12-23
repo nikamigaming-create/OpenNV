@@ -186,7 +186,7 @@ internal sealed class FalloutTransientExplosions(FalloutPluginStack records, Fal
     {
         var value = FalloutScriptValue.Form(raw);
         var id = (uint)value.Number;
-        if (id is 0 or 0x14) return;
+        if (id is 0 or 0x14 || records.HasPlaced(id)) return;
         if (UsesTransientNamespace(id) && records.Plugins.Count < 256)
         {
             _ = _runtimeReferences.Require(id);

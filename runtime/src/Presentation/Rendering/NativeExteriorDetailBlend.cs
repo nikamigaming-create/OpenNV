@@ -18,19 +18,36 @@ internal static class NativeExteriorDetailBlend
             float distance_xz = length(world_xz - region.xy);
             return 1.0 - smoothstep(region.z, region.w, distance_xz);
         }
-        float opennv_bayer2(vec2 p) { return 2.0 * p.x + 3.0 * p.y - 4.0 * p.x * p.y; }
+        // Fine uneven grain: a regular grid of dots shows, this does not.
         float opennv_detail_threshold(vec2 pixel) {
-            vec2 p = mod(floor(pixel), 4.0);
-            return (4.0 * opennv_bayer2(mod(p, 2.0)) + opennv_bayer2(floor(p / 2.0)) + 0.5) / 16.0;
+            return clamp(fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))), 0.002, 0.998);
         }
         """;
+    // 1 land, 2 what the shipped far land also holds, 3 a stand-in seen from afar, 4 everything else near by.
+    internal const int StandIn = 3, NearOnly = 4;
+    internal const string Kind = "opennv_detail_kind", Arrive = "opennv_detail_arrive";
     internal const string NearDeclarations = ShaderSource + """
 
+        global uniform vec4 opennv_stand_region;
         instance uniform int opennv_detail_kind : instance_index(6) = 0;
+        instance uniform float opennv_detail_arrive : instance_index(9) = 1.0;
         varying vec2 opennv_detail_world;
+        varying float opennv_detail_far;
+        bool opennv_detail_hidden(vec2 pixel) {
+            if (opennv_detail_kind == 0) return false;
+            float grain = opennv_detail_threshold(pixel);
+            if (opennv_detail_kind < 3) return opennv_detail_coverage(opennv_detail_world, opennv_detail_kind == 1) <= grain;
+            float near = opennv_stand_region.w <= 0.0 ? 1.0 :
+                1.0 - smoothstep(opennv_stand_region.z, opennv_stand_region.w, length(opennv_detail_world - opennv_stand_region.xy));
+            return opennv_detail_kind == 4 ? near <= grain : near > grain || 1.0 - opennv_detail_far * opennv_detail_arrive > grain;
+        }
         """;
-    internal const string NearVertex = "opennv_detail_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;";
-    internal const string NearFragment = "if (opennv_detail_kind != 0 && opennv_detail_coverage(opennv_detail_world, opennv_detail_kind == 1) <= opennv_detail_threshold(FRAGCOORD.xy)) discard;";
+    // A stand-in dissolves as one piece, at the distance its own size asks for.
+    internal const string NearVertex = """
+        opennv_detail_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+        opennv_detail_far = opennv_detail_kind != 3 ? 1.0 : 1.0 - smoothstep(INSTANCE_CUSTOM.x * 0.82, INSTANCE_CUSTOM.x, length(MODEL_MATRIX[3].xz - opennv_stand_region.xy));
+        """;
+    internal const string NearFragment = "if (opennv_detail_hidden(FRAGCOORD.xy)) discard;";
 
     internal static void Bind(Node root, bool terrain)
     {
@@ -39,6 +56,29 @@ internal static class NativeExteriorDetailBlend
             if (Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).All(index => mesh.GetActiveMaterial(index)?.ResourceName is
                 NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity))
                 mesh.SetInstanceShaderParameter("opennv_detail_kind", terrain ? 1 : 2);
+        }
+    }
+
+    /// <summary>
+    /// How far out the full world is drawn. It never reaches past the edge of what has loaded, and when more loads it grows
+    /// outward at a steady pace, so land, buildings and things always dissolve and never switch.
+    /// </summary>
+    internal sealed class Reach
+    {
+        private const float Pace = 60;
+        private float _land = -1, _objects = -1, _things = -1;
+        private Vector3 _eye;
+
+        internal void Publish(Vector3 eye, float cell, int radius, float edge, bool landCovered, bool objectsCovered, bool farObjects, float delta, bool atOnce)
+        {
+            float outer = Math.Clamp(Math.Min(radius * cell, edge), 1, radius * cell), all = (radius + 1) * cell * 1.5f + cell;
+            var step = Pace * Math.Clamp(delta, 0, .1f); var back = step + new Vector2(eye.X - _eye.X, eye.Z - _eye.Z).Length(); _eye = eye;
+            void Ease(ref float now, float goal) => now = atOnce || now < 0 ? goal : Math.Clamp(goal, now - back, now + step);
+            Ease(ref _land, landCovered ? outer : all); Ease(ref _things, outer); Ease(ref _objects, objectsCovered ? outer : all);
+            Vector4 Region(float reach) => new(eye.X, eye.Z, Math.Max(0, reach - cell * .3f), reach);
+            RenderingServer.GlobalShaderParameterSet("opennv_detail_region", Region(_land));
+            RenderingServer.GlobalShaderParameterSet("opennv_object_detail_region", Region(farObjects ? _objects : _things));
+            RenderingServer.GlobalShaderParameterSet("opennv_stand_region", Region(_things));
         }
     }
 

@@ -114,7 +114,7 @@ internal static class FalloutCellSceneReader
 
     internal static bool IsReferenceType(string signature) => ReferenceTypes.Contains(signature);
 
-    internal static FalloutCellScene Read(FalloutPluginStack stack, FalloutFormKey cellKey)
+    internal static FalloutCellScene Read(FalloutPluginStack stack, FalloutFormKey cellKey, IReadOnlyList<FalloutPluginRecord>? only = null)
     {
         ArgumentNullException.ThrowIfNull(stack);
         var cellRecord = stack.GetEffective(cellKey);
@@ -153,7 +153,7 @@ internal static class FalloutCellSceneReader
         var cell = cellDefinition with { Lighting = lighting };
 
         var references = new List<FalloutPlacedReference>();
-        foreach (var record in stack.EffectiveCellChildren(cellKey, ReferenceTypes))
+        foreach (var record in only ?? stack.EffectiveCellChildren(cellKey, ReferenceTypes))
         {
             var parent = ParentCell(record);
             if (parent is null || parent.Value != cellKey)

@@ -27,7 +27,7 @@ public partial class NativeNifInstanceAudit
             var cache = (IDictionary)type.GetField("_cache", flags)!.GetValue(owner)!;
             var residentType = type.GetNestedType("Resident", BindingFlags.NonPublic)!;
             var resident = Activator.CreateInstance(residentType, flags | BindingFlags.Public, null,
-                [root, null, null, new[] { material }, 0L, true, true], null)!;
+                [root, null, null, new[] { material }, 0L, true, true, true, true, 0, 0], null)!;
             cache.Add(new FalloutLodBlock(1, 0, 0, "fixture", null), resident);
             type.GetMethod("BindDetail", flags)!.Invoke(owner, [new[] { material }, true]);
             owner.SetDetailGrid(Grid(Cell(2, 0), Cell(3, 0), Cell(2, 1)));

@@ -10,6 +10,10 @@ namespace OpenNV.Runtime;
 public partial class RuntimeCoordinator
 {
     private FalloutFormKey? _nativePendingFastTravel;
+    private FalloutRoadEncounters? _roadEncounters;
+    private FalloutReferenceWorld? _roadEncounterWorld;
+    /// <summary>For tools: the next journey over the map is interrupted for certain.</summary>
+    internal bool MeetSomeone { get; set; }
     private double _nativeMapDiscoverySeconds;
 
     private (FalloutFormKey? World, Vector3 Position) NativePipBoyMapContext(RuntimeNativePlayer player)
@@ -81,10 +85,22 @@ public partial class RuntimeCoordinator
         try
         {
             var placement = NativeFastTravelPlacement(target);
-            if (_nativeActiveCell!.Cell.Worldspace is not { } world || FalloutCellSceneReader.ReadDefinition(_nativePluginStack!, placement.Cell).Worldspace != world)
-                throw new NotSupportedException("Fast travel between disconnected coordinate spaces requires source portal-route distance.");
-            var departure = NativePipBoyMapPosition(player);
-            var destination = new Vector3(placement.Position[0], placement.Position[1], placement.Position[2]);
+            // Some places on the map lie in a small land of their own, as Megaton does. The way is then measured on the land the map
+            // shows: from where the traveller is on it to the marker, not to the spot behind the gate.
+            if (_nativeActiveCell!.Cell.Worldspace is not { } here) throw new NotSupportedException("Fast travel starts under the open sky.");
+            var (shows, departure) = NativePipBoyMapContext(player); var marked = _nativeReferences!.Placement(target);
+            var world = shows ?? here; var lies = FalloutPipBoyMapSource.Resolve(_nativePluginStack!, _nativeReferences!, marked.Cell, new(marked.Position[0], marked.Position[1], marked.Position[2]));
+            marked = marked with { Position = [lies.Position.X, lies.Position.Y, lies.Position.Z] };
+            if (lies.World is { } other && other != world)
+                throw new NotSupportedException($"The place {target} is on the map of another land.");
+            var starts = new FalloutReferencePlacement(_nativeActiveCell!.Cell.FormKey, [departure.X, departure.Y, departure.Z], [0, 0, 0]); FalloutRoadEncounter? met = null;
+            if (MeetSomeone || FalloutRoadEncounters.Wanted(_settings.Encounters, player.HexWorldView))
+            {
+                if (_roadEncounters is null || _roadEncounterWorld != _nativeReferences) { _roadEncounters = new(_nativePluginStack!, _nativeReferences!); _roadEncounterWorld = _nativeReferences; }
+                met = _roadEncounters.Meet(world, starts, marked, Random.Shared, MeetSomeone); MeetSomeone = false; if (met is not null) placement = met.Stop;
+            }
+            if (met is not null) marked = met.Stop;
+            var destination = new Vector3(marked.Position[0], marked.Position[1], marked.Position[2]);
             var clock = _nativeGameTime ?? throw new InvalidOperationException("Fast travel has no game clock owner.");
             var hours = FalloutFastTravel.ElapsedHours(departure.DistanceTo(destination), player.CalculateRunSpeed(), clock.TimeScale);
             clock.ValidateFastTravel(hours);
@@ -96,6 +112,12 @@ public partial class RuntimeCoordinator
             else await StreamNativePlayerMove(placement, transform, transferFollowers: true);
             _nativeOpeningStageDriver!.FastTravel.CompleteRelocation();
             clock.AdvanceFastTravel(hours);
+            if (met is not null)
+            {
+                var there = _roadEncounters!.Appear(met); var who = _nativePluginStack!.GetEffective(met.Who);
+                _nativeInventory!.Notifications.Publish([new(FalloutHudEventKind.RoadEncounter, met.Who, 0, Text: "Something is on the road ahead.")]);
+                GD.Print($"OPENNV_ROAD_ENCOUNTER who={who.FormKey} count={there.Count} done={met.Done:f2} cell={met.Stop.Cell} goingTo={target}");
+            }
             SaveNativeInteraction();
             GD.Print($"OPENNV_FAST_TRAVEL destination={target} cell={_nativeActiveCell!.Cell.FormKey} elapsedHours={hours:R}");
         }

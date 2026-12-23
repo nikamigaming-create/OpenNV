@@ -37,6 +37,8 @@ internal sealed class RuntimeNativeSaveProducerPause : IDisposable
         {
             if (!GodotObject.IsInstanceValid(node))
                 throw new FalloutFiniteSoundSaveDrainInvalidatedException("A source producer was replaced during save preparation.");
+            // What is already on its way out runs no more and has nothing to hold still.
+            if (node.IsQueuedForDeletion() && !_roots.Contains(node)) continue;
             yield return node;
             foreach (var child in node.GetChildren().AsEnumerable().Reverse()) pending.Push(child);
         }

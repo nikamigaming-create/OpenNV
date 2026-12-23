@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Godot;
 
+using OpenNV.Runtime.Gameplay.State;
+
 namespace OpenNV.Runtime.Gameplay.Settings;
 
 public sealed class RuntimeSettingsState
@@ -9,14 +11,21 @@ public sealed class RuntimeSettingsState
     public const float NeutralMouseSensitivityScale = 1.0f;
     private readonly string _path;
 
-    private RuntimeSettingsState(string path, float mouseSensitivityScale)
+    private RuntimeSettingsState(string path, float mouseSensitivityScale, bool connectedLand = true, RoadEncounterChoice encounters = RoadEncounterChoice.InHexView)
     {
+        ConnectedLand = connectedLand; Encounters = encounters;
         _path = path;
         MouseSensitivityScale = RequireScale(mouseSensitivityScale);
     }
 
     public float MouseSensitivityScale { get; private set; }
     public string Path => _path;
+
+    /// <summary>The classic campaigns lie in one land that is crossed on foot or by car. Without it their towns are joined by the travel map alone.</summary>
+    public bool ConnectedLand { get; private set; }
+
+    /// <summary>Whether travelling over the map in Fallout 3 and New Vegas can be interrupted on the way.</summary>
+    internal RoadEncounterChoice Encounters { get; private set; }
 
     public static RuntimeSettingsState Load(string? configuredPath = null)
     {
@@ -29,15 +38,20 @@ public sealed class RuntimeSettingsState
             throw new InvalidOperationException("OpenNV settings use an unsupported schema.");
         return new RuntimeSettingsState(
             path,
-            root.GetProperty("mouseSensitivityScale").GetSingle());
+            root.GetProperty("mouseSensitivityScale").GetSingle(),
+            !root.TryGetProperty("connectedLand", out var land) || land.GetBoolean(),
+            root.TryGetProperty("roadEncounters", out var met) && Enum.TryParse<RoadEncounterChoice>(met.GetString(), out var choice) ? choice : RoadEncounterChoice.InHexView);
     }
 
     public void SetMouseSensitivityScale(float value)
     {
         var validated = RequireScale(value);
-        Save(validated);
+        Save(validated, ConnectedLand, Encounters);
         MouseSensitivityScale = validated;
     }
+
+    public void SetConnectedLand(bool value) { Save(MouseSensitivityScale, value, Encounters); ConnectedLand = value; }
+    internal void SetEncounters(RoadEncounterChoice value) { Save(MouseSensitivityScale, ConnectedLand, value); Encounters = value; }
 
     public void RestoreMouseSensitivityDefault() =>
         SetMouseSensitivityScale(NeutralMouseSensitivityScale);
@@ -52,7 +66,7 @@ public sealed class RuntimeSettingsState
         return float.IsFinite(result) ? result : throw new InvalidOperationException("Effective mouse sensitivity is too large.");
     }
 
-    private void Save(float value)
+    private void Save(float value, bool connectedLand, RoadEncounterChoice encounters)
     {
         var directory = System.IO.Path.GetDirectoryName(_path) ?? throw new InvalidOperationException(
             "OpenNV settings path has no parent directory.");
@@ -67,6 +81,8 @@ public sealed class RuntimeSettingsState
                     {
                         schema = Schema,
                         mouseSensitivityScale = value,
+                        connectedLand,
+                        roadEncounters = encounters.ToString(),
                     },
                     new JsonSerializerOptions { WriteIndented = true }) + System.Environment.NewLine);
             File.Move(temporary, _path, overwrite: true);

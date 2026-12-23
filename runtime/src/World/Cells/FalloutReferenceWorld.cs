@@ -701,6 +701,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private FalloutScreenBlood? _screenBlood;
     internal FalloutScreenBlood ScreenBlood => _screenBlood ??= new(records);
     private readonly Dictionary<FalloutFormKey, FalloutReferenceInstance> _instances = [];
+    // People and creatures among them: what advances every frame asks these and not every rock in the land.
+    private readonly List<FalloutReferenceInstance> _actorInstances = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition> _definitions = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition?> _baseScriptDefinitions = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutReferenceInstance>> _residentCells = [];
@@ -795,6 +797,9 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         _residentSnapshot = null;
     }
 
+    /// <summary>Whether play has already touched this reference; asking does not bring it to life.</summary>
+    internal bool Holds(FalloutFormKey key) => _instances.ContainsKey(key);
+
     internal FalloutReferenceInstance Get(FalloutFormKey key)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -828,6 +833,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             instance.LastIdleRequest = FalloutActorLastIdleRequest.NeverCreated;
         instance.TerminalHackState = InitialTerminalHackState(instance);
         _instances.Add(key, instance);
+        if (record.Signature is "ACHR" or "ACRE") _actorInstances.Add(instance);
         instance.BindStateChanges(_instances.Count, TrackReferenceWork);
         return instance;
     }
@@ -1491,6 +1497,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             if (instance.SandboxRescan is { } rescan)
                 instance.SandboxRescan = new(rescan.Capture(), _sandboxProcessClock);
             _instances.Add(key, instance);
+            if (records.GetEffective(key).Signature is "ACHR" or "ACRE") _actorInstances.Add(instance);
             instance.BindStateChanges(_instances.Count, TrackReferenceWork);
             BindInventoryRemoval(instance);
         }
@@ -1523,6 +1530,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         _droppedCaptures.Clear();
         _droppedItems.Clear();
         _instances.Clear();
+        _actorInstances.Clear();
         _enableWork.Clear();
         _activationWork.Clear();
         _definitions.Clear();

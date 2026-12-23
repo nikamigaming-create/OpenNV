@@ -70,6 +70,7 @@ internal partial class RuntimeNativeNpc
             source.Validate(_aiStack!, _aiWorld!, Appearance.Reference!.Value, progress);
             if (!_aiWorld!.SameTravelRegion(_aiWorld.Placement(Appearance.Reference!.Value).Cell, progress.Cell))
             {
+                if (_nativeMarkerTravel is null && !_aiWorld.TravelPrepared(Appearance.Reference!.Value, progress.Cell)) return;
                 if (_nativeMarkerTravel is null)
                     BeginMarkerTravel(_aiPackage!, initializing: Combat.PackageMotion?.Package == source.Form && Combat.PackageMotion.Travel is not null,
                         FalloutPackageTravelGoal.Read(_aiStack!, _aiWorld, Appearance.Reference!.Value, _aiPackage!, eat: progress));

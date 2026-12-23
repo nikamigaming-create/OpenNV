@@ -32,6 +32,19 @@ public sealed partial class ClassicWorldAudit
             foreach (var place in there.OrderByDescending(place => there.Where(other => other.At.DistanceTo(place.At) < 6).Sum(other => other.Weight)).ThenBy(place => place.Tile))
                 if (chosen.Count < wanted && chosen.All(at => at.DistanceTo(place.At) > 14)) { chosen.Add(place.At); yield return place.Tile; }
         }
+        // "ways" stands inside at eye height and looks out through every way out.
+        if (spots == "ways")
+        {
+            world.ShowPresentationChrome(false); foreach (var layer in world.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>()) layer.Visible = false; Directory.CreateDirectory(output);
+            if (!world.ShowModels) world.ToggleRepresentation(); var eye = new Camera3D { Fov = 65, Near = .05f }; world.AddChild(eye); eye.MakeCurrent(); eye.CullMask = world.EyeMask | ClassicWorldPreview.CaveCeilingLayer; var count = 0;
+            foreach (var pane in world.FindChildren("WayOutLight*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                var end = pane.GlobalPosition with { Y = 1.6f }; var inward = pane.GlobalBasis.Z with { Y = 0 }; inward = inward.Normalized(); eye.Position = end + inward * 17; eye.LookAt(end);
+                for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var picture = GetViewport().GetTexture().GetImage(); if (picture.SavePng(Path.Combine(output, $"{Path.GetFileNameWithoutExtension(map.Replace('\\', '/'))}-{elevation}-way{count++}.png")) != Error.Ok) throw new IOException("Could not save a way out.");
+            }
+            GD.Print($"WAYS {map} {elevation} {count}"); eye.Free(); world.ShowPresentationChrome(true); return;
+        }
         var tiles = spots.StartsWith("busy~", StringComparison.Ordinal) ? Busy(int.Parse(spots[5..])).ToArray() : spots.Split(',').Select(Find).OfType<int>().Distinct().ToArray();
         if (tiles.Length == 0) return;
         world.ShowPresentationChrome(false); foreach (var layer in world.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>()) layer.Visible = false; Directory.CreateDirectory(output);

@@ -25,6 +25,40 @@ public sealed partial class FlightAudit : Node
             if (float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_HOUR"), CultureInfo.InvariantCulture, out var hour)) _game.SetHour(hour);
             _game.StandAt(stops[0].Marker); await Until(() => _game.UnderOpenSky, 120, "The player was not moved");
             await Until(() => _game.GroundSettled, 60, "The ground did not settle"); var clear = 0; await Until(() => { if (GetTree().Paused) clear = 0; else if (Shown()) clear++; return clear >= 16; }, 180, "The screen stays empty or paused"); GD.Print("OPENNV_FLIGHT_STANDS " + _game.FlightState); await Shot(plan[0], "stands");
+            if (OS.GetEnvironment("OPENNV_PLACE") is { Length: > 0 } asks)
+            {
+                var ask = _game.PlaceBeside(asks.Split(',')); await Frames(20); await Until(() => ask().All(one => one.Stands), 60, "What was placed does not stand there: " + string.Join("; ", ask().Where(one => !one.Stands).Select(one => one.Name + " " + one.State)));
+                await Frames(120); foreach (var one in ask()) GD.Print($"OPENNV_FLIGHT_PLACED {one.Name} {one.State}"); await Shot(plan[0], "placed");
+            }
+            if (OS.GetEnvironment("OPENNV_EVERYWHERE").Split('/') is { Length: 2 } share)
+            {
+                // Every place on the map of this land, one after another, as the Pip-Boy travels.
+                int mine = int.Parse(share[0], CultureInfo.InvariantCulture), of = int.Parse(share[1], CultureInfo.InvariantCulture), failed = 0; var world = stops[0].World; var all = places.Where(row => row.World == world).OrderBy(row => row.Marker.ObjectId).ToArray(); var done = 0;
+                for (var index = mine; index < all.Length; index += of)
+                {
+                    var from = Time.GetTicksMsec(); _game.Travel(all[index].Marker); string arrived;
+                    try
+                    {
+                        await Frames(4); await Until(() => { _game.Refresh(); return !_game.Travelling && _game.GroundSettled; }, 120, "The journey did not end"); for (var frame = 0; frame < 60; frame++) { _game.Refresh(); await Frames(1); }
+                        // A marker may hang in the air and a message may stop the world; both end by themselves.
+                        for (var since = Time.GetTicksMsec(); (arrived = _game.Arrival(all[index].Marker)).Contains("no ground") && Time.GetTicksMsec() - since < 8000;) { Answer(); await Frames(1); }
+                    }
+                    catch (TimeoutException error) { arrived = "FAILED " + error.Message; }
+                    var met = _game.SeenPeople(); done++; if (arrived != "ok") failed++;
+                    GD.Print($"OPENNV_FLIGHT_VISIT {all[index].Name} {all[index].Marker} {arrived} seconds={(Time.GetTicksMsec() - from) / 1000f:f1} people={met.Count(row => row.Person)} creatures={met.Count(row => !row.Person)}");
+                }
+                GD.Print($"OPENNV_FLIGHT_{(failed == 0 ? "PASS" : "FAULTS")} everywhere places={done} failed={failed}"); GetTree().Quit(); return;
+            }
+            if (int.TryParse(OS.GetEnvironment("OPENNV_ROAD"), out var journeys))
+            {
+                for (var journey = 0; journey < journeys; journey++)
+                {
+                    var before = _game.PlacedAround().Length; if (journey % 2 == 0) _game.TravelAndMeet(stops[1 + journey % (stops.Length - 1)].Marker); else _game.Travel(stops[1 + journey % (stops.Length - 1)].Marker); await Frames(5); await Until(() => !_game.Travelling && _game.GroundSettled, 90, "The journey did not end"); await Frames(90);
+                    var around = _game.PlacedAround(); GD.Print($"OPENNV_FLIGHT_ROAD journey={journey} {_game.FlightState} met={string.Join(' ', around.Select(one => $"{one.What}@{one.Away:f0}m"))}"); await Shot(plan[0], "road");
+                    if (around.Length == 0 && journey % 2 == 0) throw new InvalidOperationException("Nobody was met on the road.");
+                }
+                GD.Print("OPENNV_FLIGHT_PASS road"); GetTree().Quit(); return;
+            }
             var stood = GetViewport().GetCamera3D().GlobalPosition; if (!_game.Flight.TakeOff()) throw new InvalidOperationException("The camera did not take off: " + _game.FlightState);
             GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}");
             var line = new List<Vector2> { new(stood.X, stood.Z) }; foreach (var stop in stops.Skip(1)) line.Add(new(stop.Place.X, stop.Place.Z));
@@ -49,9 +83,24 @@ public sealed partial class FlightAudit : Node
                 var wished = ground + (along < near ? 30 : 38); high = Mathf.Lerp(high, wished, 1 - MathF.Exp(-delta * (wished > high ? 2.4f : .5f))); var ahead2 = Smooth(along + 70);
                 look = along < near ? new Vector3(ahead2.X, ground + 4, ahead2.Y).Lerp(new(line[^1].X, ground + 3, line[^1].Y), Mathf.SmoothStep(near - 160, near, along)) : new(line[^1].X, ground + 3, line[^1].Y);
                 toward = toward is { } old ? old.Lerp(look, 1 - MathF.Exp(-delta * 2.2f)) : look; _game.Flight.Place(new(at.X, high, at.Y), toward.Value);
-                if (seconds >= shot) { shot += 7; await Shot(plan[0], "fly"); GD.Print($"OPENNV_FLIGHT_OVER {seconds:f0}s fps={Engine.GetFramesPerSecond():f0} along={along:f0}/{total:f0} round={round:f1} {_game.FlightState}"); }
+                if (seconds >= shot) { shot += 7; await Shot(plan[0], "fly"); GD.Print($"OPENNV_FLIGHT_OVER {seconds:f0}s {Cost()} fps={Engine.GetFramesPerSecond():f0} along={along:f0}/{total:f0} round={round:f1} {_game.FlightState}"); }
             }
+            GD.Print("OPENNV_FLIGHT_FAR " + _game.FarLand);
             if (OS.HasEnvironment("OPENNV_STREET")) await Street(plan[0]);
+            if (OS.HasEnvironment("OPENNV_POP"))
+                foreach (var (name, speed, over, length) in new[] { ("walk", 5f, 1.7f, 90f), ("drive", 25f, 2.2f, 420f), ("fly", 60f, 32f, 900f) })
+                {
+                    // Back along the way it came, at the pace and height of someone on foot, in a car and in the air.
+                    var from = Math.Max(0, total - 60); var reach = Math.Min(length, from); var height = float.NaN; if (reach < 20) continue;
+                    _game.Flight.Place(new(Smooth(from).X, Ground(Smooth(from)) is var first && float.IsFinite(first) ? first + over : ground + over, Smooth(from).Y), new(Smooth(from - 40).X, ground + over, Smooth(from - 40).Y));
+                    await Frames(5); await Until(() => _game.GroundSettled, 60, "The way did not settle"); await Frames(90);
+                    await new PopWatch(this, plan[0], name).Follow(gone =>
+                    {
+                        var at = Smooth(from - gone); var next = Smooth(from - gone - 40); var under = Ground(at); if (float.IsFinite(under)) height = float.IsNaN(height) ? under : Mathf.Lerp(height, under, .12f);
+                        return (new(at.X, height + over, at.Y), new(next.X, height + over * .8f, next.Y));
+                    }, reach, speed, _game.Flight.Place, Answer);
+                    GD.Print("OPENNV_FLIGHT_FAR " + _game.FarLand);
+                }
             GD.Print($"OPENNV_FILM_TO {Engine.GetProcessFrames()}");
             _game.Flight.Land(); await Until(() => !FreeFlight.Settling || _game.GroundSettled, 60, "The ground was not loaded again"); await Frames(60); await Shot(plan[0], "landed");
             var off = GetViewport().GetCamera3D().GlobalPosition.DistanceTo(stood); GD.Print($"OPENNV_FLIGHT_LANDED off={off:f2} {_game.FlightState}"); if (off > 2) throw new InvalidOperationException($"The player is {off:f1} m from where the camera left them.");
@@ -70,17 +119,30 @@ public sealed partial class FlightAudit : Node
         var all = _game.SeenPeople(); GD.Print($"OPENNV_FLIGHT_STREET people={all.Count(row => row.Person)} creatures={all.Count(row => !row.Person)}");
         for (var stop = 0; stop < 7; stop++)
         {
+            // Close up and lit by a lamp at the eye: a face in the shade tells nothing.
+            var close = System.Environment.GetEnvironmentVariable("OPENNV_FACES") == "1"; var reach = close ? 1.3f : 3.4f;
             var next = _game.SeenPeople().Where(row => row.Person && met.All(old => old.DistanceTo(row.Feet) > 7)).OrderBy(row => row.Feet.DistanceTo(eye)).Take(12)
-                .SelectMany(row => Enumerable.Range(0, 12).Select(turn => (row.Name, Face: row.Feet + Vector3.Up * 1.5f, From: row.Feet + Vector3.Up * 1.8f + new Vector3(MathF.Cos(turn * Mathf.Tau / 12), 0, MathF.Sin(turn * Mathf.Tau / 12)) * 3.4f)))
+                .SelectMany(row => Enumerable.Range(0, 12).Select(turn => (row.Name, Face: row.Feet + Vector3.Up * 1.5f, From: row.Feet + Vector3.Up * 1.8f + new Vector3(MathF.Cos(turn * Mathf.Tau / 12), 0, MathF.Sin(turn * Mathf.Tau / 12)) * reach)))
                 .Where(row => Clear(row.From, row.Face) && Clear(row.From + Vector3.Up * 12, row.From)).OrderBy(row => row.From.DistanceTo(eye)).FirstOrDefault();
             if (next.Name is null) { GD.Print("OPENNV_FLIGHT_STREET nobody else can be seen from the street"); break; }
             met.Add(next.Face); var start = eye; var far = start.DistanceTo(next.From); var over = Math.Min(14, far * .25f); Vector3 Face() => _game.SeenPeople().FirstOrDefault(row => row.Name == next.Name) is { Name: not null } still ? still.Feet + Vector3.Up * 1.5f : next.Face;
-            await Go(share => { var at = Mathf.SmoothStep(0, 1, share); return start.Lerp(next.From, at) + Vector3.Up * over * MathF.Sin(at * MathF.PI); }, Math.Clamp(far / 11, 2.5, 9), Face); await Go(_ => next.From, 2.5, Face); await Shot(folder, "face");
-            GD.Print($"OPENNV_FLIGHT_FACE {next.Name} fps={Engine.GetFramesPerSecond():f0}");
+            await Go(share => { var at = Mathf.SmoothStep(0, 1, share); return start.Lerp(next.From, at) + Vector3.Up * over * MathF.Sin(at * MathF.PI); }, Math.Clamp(far / 11, 2.5, 9), Face); await Go(_ => next.From, 2.5, Face);
+            if (close) { var eyes = GetViewport().GetCamera3D(); using var lamp = new OmniLight3D { OmniRange = 6, LightEnergy = 1.2f, Position = new(.5f, .4f, 0) }; eyes.AddChild(lamp); await Frames(3); await Shot(folder, "face"); lamp.QueueFree(); }
+            else await Shot(folder, "face");
+            GD.Print($"OPENNV_FLIGHT_FACE {next.Name} fps={Engine.GetFramesPerSecond():f0} {_game.Pieces(next.Name)}");
         }
     }
 
     /// <summary>A message of the game waits for its button, exactly as it would for a player.</summary>
+    /// <summary>Where the time of a frame goes, in milliseconds.</summary>
+    private (double, int, int, int, double) _memory;
+    private string Cost()
+    {
+        var seen = GetViewport().GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(seen, true);
+        // What tidying memory cost since the last line: how long everything stood still for it, how often, and how much was used up.
+        var now = (GC.GetTotalPauseDuration().TotalMilliseconds, GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalAllocatedBytes() / 1048576.0); var was = _memory; _memory = now;
+        return $"stood={now.Item1 - was.Item1:f0}ms tidied={now.Item2 - was.Item2}/{now.Item3 - was.Item3}/{now.Item4 - was.Item4} used={now.Item5 - was.Item5:f0}MB kept={GC.GetTotalMemory(false) / 1048576}MB process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:f1} setup={RenderingServer.GetFrameSetupTimeCpu():f1} cpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(seen):f1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(seen):f1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} corners={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:f1}M objects={Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):f0} nodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):f0} bodies={Performance.GetMonitor(Performance.Monitor.Physics3DActiveObjects):f0}";
+    }
     private void Answer()
     {
         if (GetTree().Root.FindChildren("*", "Control", true, false).OfType<BaseButton>().FirstOrDefault(row => row.IsVisibleInTree() && !row.IsQueuedForDeletion() && row.GetMeta("opennv_source_choice_kind", "").AsString() == "message") is { } answer) answer.EmitSignal(BaseButton.SignalName.Pressed);

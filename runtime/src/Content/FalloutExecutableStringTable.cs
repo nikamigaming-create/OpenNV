@@ -106,8 +106,15 @@ internal static partial class FalloutExecutableStringTable
         return result;
     }
 
+    // The game's own program never changes while it is read: every table comes from one copy.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, long, DateTime), Lazy<(byte[] Code, Image Image)>> Loaded = new();
+
     private static (byte[] Code, Image Image) Load(string path)
-        => Load(File.ReadAllBytes(path));
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists) return Load(File.ReadAllBytes(path));
+        return Loaded.GetOrAdd((file.FullName, file.Length, file.LastWriteTimeUtc), _ => new(() => Load(File.ReadAllBytes(path)))).Value;
+    }
 
     private static (byte[] Code, Image Image) Load(byte[] bytes)
     {
