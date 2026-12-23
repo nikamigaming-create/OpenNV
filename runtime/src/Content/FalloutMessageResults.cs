@@ -1,6 +1,6 @@
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutMessageRequest(FalloutFormKey Form, FalloutFormKey Caller, ulong Sequence);
+internal sealed record FalloutMessageRequest(FalloutFormKey Form, FalloutFormKey Caller, ulong Sequence, string? Words = null);
 internal sealed record FalloutMessageResultsSnapshot(ulong Sequence, FalloutFormKey? Caller, int Button, ulong? OwnerSequence = null);
 
 // ShowMessage and GetButtonPressed share one consumptive result slot. Object

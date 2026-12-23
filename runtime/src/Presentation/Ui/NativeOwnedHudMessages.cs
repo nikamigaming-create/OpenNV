@@ -302,7 +302,7 @@ internal sealed partial class NativeOwnedHudMessages : Control
                 if (iconRecord.Signature != "MICN") throw new InvalidDataException("Message icon is not MICN.");
                 icon = FalloutDialogueTopic.Text(iconRecord.ReadSubrecords().Single(field => field.Signature == "ICON").Data.Span);
             }
-            result = (FalloutMessageControlTokens.Resolve(message.Text, ControlLabel), icon, message.DisplaySeconds.Value);
+            result = (FalloutMessageControlTokens.Resolve(value.Text ?? message.Text, ControlLabel), icon, message.DisplaySeconds.Value);
         }
         else if (value.Kind == FalloutHudEventKind.LocationDiscovered)
         {

@@ -152,6 +152,9 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         try { _session.Select(ordinal, generation); _offset = 0; Refresh(); }
         catch (Exception error) { Fail(error); }
     }
+    /// <summary>A script sends the reader back a page.</summary>
+    internal void ForceBack() => Back();
+
     private void Back()
     {
         if (_closed) return;

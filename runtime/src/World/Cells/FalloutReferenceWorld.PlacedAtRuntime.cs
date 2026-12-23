@@ -40,12 +40,12 @@ internal sealed partial class FalloutReferenceWorld
     }
 
     /// <summary>Puts one of a form into the world and returns its runtime identity. It stands there from the next frame on.</summary>
-    internal uint Place(FalloutFormKey basis, FalloutReferencePlacement at)
+    internal uint Place(FalloutFormKey basis, FalloutReferencePlacement at, int? difficulty = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this); at.Validate(); uint id;
         // Drawn at random, so that two playthroughs in one session never mean different things by the same number.
         do id = FalloutPlacedAtRuntime.First | (uint)RandomNumberGenerator.GetInt32(1, 0x7fffff); while (records.HasPlaced(id));
-        var placed = new FalloutPlacedAtRuntime(id, basis, at.Cell, at.Position, at.RotationRadians); var key = records.AddPlaced(placed); _placedAtRuntime.Add(id, placed);
+        var placed = new FalloutPlacedAtRuntime(id, basis, at.Cell, at.Position, at.RotationRadians, difficulty); var key = records.AddPlaced(placed); _placedAtRuntime.Add(id, placed);
         var instance = Get(key); FalloutReferencePlacement stands;
         // Where nobody can walk, as in the air, it stands exactly where it was put.
         try { stands = ProjectMovedActor(instance, at); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { stands = at; }

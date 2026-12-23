@@ -16,13 +16,17 @@ internal static class FalloutAnatomicalActorValues
             throw new InvalidDataException("Anatomical mutation requires finite health and a nonnegative amount.");
         var parts = anatomy.Parts.Where(part => part.ActorValue == actorValue && part.HealthPercent > 0).ToArray();
         if (parts.Length == 0) return damage;
-        if (parts.Length != 1) throw new NotSupportedException("Anatomical mutation has ambiguous source regions.");
-        var part = parts[0];
-        var previous = damage?.GetValueOrDefault(part.Type) ?? 0;
-        var delta = amount * maximumHealth * part.HealthPercent / 10000;
-        var next = operation == FalloutActorValueOperation.Restore ? Math.Max(0, previous - delta) : previous + delta;
-        if (!float.IsFinite(previous) || previous < 0 || !float.IsFinite(next))
-            throw new InvalidDataException("Anatomical mutation exceeds finite injury storage.");
-        return new Dictionary<byte, float>(damage ?? new Dictionary<byte, float>()) { [part.Type] = next };
+        // Two parts of a body may share one condition, as the two halves of an arm do; both are hurt and mended together.
+        var result = new Dictionary<byte, float>(damage ?? new Dictionary<byte, float>());
+        foreach (var part in parts)
+        {
+            var previous = result.GetValueOrDefault(part.Type);
+            var delta = amount * maximumHealth * part.HealthPercent / 10000;
+            var next = operation == FalloutActorValueOperation.Restore ? Math.Max(0, previous - delta) : previous + delta;
+            if (!float.IsFinite(previous) || previous < 0 || !float.IsFinite(next))
+                throw new InvalidDataException("Anatomical mutation exceeds finite injury storage.");
+            result[part.Type] = next;
+        }
+        return result;
     }
 }

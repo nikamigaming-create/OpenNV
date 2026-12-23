@@ -59,6 +59,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         }
     }
 
+    internal float Mass => _bodies.Sum(body => body.Node.Mass);
+
     internal void ApplyBlast(Vector3 center, float impulse)
     {
         if (!_active || !float.IsFinite(impulse) || impulse < 0) throw new InvalidOperationException("Blast requires an active source ragdoll.");

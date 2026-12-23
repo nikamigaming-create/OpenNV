@@ -12,14 +12,17 @@ internal sealed class FalloutScriptEffectLocalStorage
     private readonly Dictionary<uint, int> _first = [];
     internal FalloutFormKey Script { get; }
 
-    internal FalloutScriptEffectLocalStorage(FalloutPluginRecord script,
-        IReadOnlyList<FalloutScriptEffectLocalCell>? restore = null)
+    internal FalloutScriptEffectLocalStorage(FalloutPluginRecord script, IReadOnlyList<FalloutScriptEffectLocalCell>? restore = null)
+        : this(script.FormKey, FalloutScriptLocals.ReadDeclarations(script), [.. script.ReadSubrecords()], restore) { }
+
+    internal FalloutScriptEffectLocalStorage(FalloutFormKey script, IReadOnlyDictionary<string, FalloutScriptLocalDeclaration> declarations,
+        IReadOnlyList<FalloutPluginSubrecord> fields, IReadOnlyList<FalloutScriptEffectLocalCell>? restore = null)
     {
-        Script = script.FormKey;
-        _declarations = FalloutScriptLocals.ReadDeclarations(script);
+        Script = script;
+        _declarations = declarations;
         if (_declarations.Values.Any(value => value.Kind is not (FalloutScriptLocalKind.Number or FalloutScriptLocalKind.Form)))
             throw new NotSupportedException("Active-effect string/array local retention requires its value lifetime owner.");
-        foreach (var field in script.ReadSubrecords().Where(field => field.Signature == "SLSD"))
+        foreach (var field in fields.Where(field => field.Signature == "SLSD"))
         {
             if (field.Data.Length != 24) throw new InvalidDataException("Active-effect SLSD extent is invalid.");
             var index = BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span);

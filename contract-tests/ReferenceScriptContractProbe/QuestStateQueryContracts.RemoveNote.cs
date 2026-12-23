@@ -56,7 +56,7 @@ internal static partial class QuestStateQueryContracts
             Require(unknown.Error?.Contains("no authoritative collected-note membership", StringComparison.Ordinal) == true &&
                 unknown.Value(1) == 1 && unknown.Value(3) == 0 && !unknown.World.PlayerNotes.Known,
                 "Removal guessed legacy history or ran its suffix.");
-            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "", "CollectedNote 1" })
+            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "" })
             {
                 using var invalid = new Fixture("set prefix to 1\nRemoveNote " + target + "\nset suffix to 1", shared, allowNoteEffects: true);
                 invalid.World.PlayerNotes.AddMembership(invalid.Note); invalid.Tick();

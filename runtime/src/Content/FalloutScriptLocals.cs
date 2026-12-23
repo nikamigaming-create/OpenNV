@@ -43,11 +43,18 @@ internal static class FalloutScriptLocals
         FalloutPluginRecord script)
     {
         if (script.Signature != "SCPT") throw new InvalidDataException("Variable declaration owner is not SCPT.");
+        return ReadDeclarations(script.FormKey, [.. script.ReadSubrecords()]);
+    }
+
+    /// <summary>The variables a piece of script declares for itself: a whole SCPT, or the result of one line of talk, a stage or a terminal's choice.</summary>
+    internal static IReadOnlyDictionary<string, FalloutScriptLocalDeclaration> ReadDeclarations(
+        FalloutFormKey script, IReadOnlyList<FalloutPluginSubrecord> fields)
+    {
         var variables = new Dictionary<string, (uint Index, byte Flags)>(StringComparer.OrdinalIgnoreCase);
         var declarations = new Dictionary<uint, (byte Flags, string Name)>();
         uint? index = null;
         byte flags = 0;
-        foreach (var field in script.ReadSubrecords())
+        foreach (var field in fields)
         {
             if (field.Signature == "SLSD")
             {
@@ -66,7 +73,7 @@ internal static class FalloutScriptLocals
                 // cell owners must preserve that payload and source entry order.
                 // Declaration equality does not certify runtime-cell equality.
                 if (previous.Name != name || previous.Flags != flags)
-                    throw new InvalidDataException($"Conflicting duplicate script variable slot {index} in {script.FormKey}.");
+                    throw new InvalidDataException($"Conflicting duplicate script variable slot {index} in {script}.");
             }
             else
             {
@@ -78,7 +85,7 @@ internal static class FalloutScriptLocals
         }
         if (index is not null) throw new InvalidDataException("Script variable has no source name.");
 
-        var sourceKinds = ReadSourceKinds(script, declarations);
+        var sourceKinds = ReadSourceKinds(script, fields, declarations);
         if (sourceKinds.Keys.Any(name => !variables.ContainsKey(name)))
             throw new InvalidDataException("Script source declares a variable without a compiled slot.");
         return variables.ToDictionary(pair => pair.Key,
@@ -93,13 +100,13 @@ internal static class FalloutScriptLocals
         ReadDeclarations(script).Values.ToDictionary(declaration => declaration.Index);
 
     private static IReadOnlyDictionary<string, FalloutScriptLocalKind> ReadSourceKinds(
-        FalloutPluginRecord script, IReadOnlyDictionary<uint, (byte Flags, string Name)> declarations)
+        FalloutFormKey script, IReadOnlyList<FalloutPluginSubrecord> fields, IReadOnlyDictionary<uint, (byte Flags, string Name)> declarations)
     {
-        var source = script.ReadSubrecords().Where(field => field.Signature == "SCTX").ToArray();
+        var source = fields.Where(field => field.Signature == "SCTX").ToArray();
         if (source.Length == 0)
         {
             var compiledResult = new Dictionary<string, FalloutScriptLocalKind>(StringComparer.OrdinalIgnoreCase);
-            foreach (var field in script.ReadSubrecords())
+            foreach (var field in fields)
             {
                 if (field.Signature == "SCRV" && field.Data.Length == 4)
                 {
@@ -150,7 +157,7 @@ internal static class FalloutScriptLocals
             var declaration = Regex.Match(line, @"^[A-Za-z_][A-Za-z0-9_]*\s+([A-Za-z0-9_]+)", RegexOptions.CultureInvariant);
             var name = declaration.Groups[1].Value;
             if (!declaration.Success || result.TryGetValue(name, out var previous) && previous != localKind)
-                throw new InvalidDataException($"Script {script.FormKey} source variable declaration is ambiguous: {line}");
+                throw new InvalidDataException($"Script {script} source variable declaration is ambiguous: {line}");
             result[name] = localKind;
         }
         return result;

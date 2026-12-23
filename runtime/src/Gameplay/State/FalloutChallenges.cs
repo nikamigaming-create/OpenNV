@@ -37,7 +37,7 @@ internal sealed record FalloutChallengeDefinition(FalloutPluginRecord Record, ui
 }
 
 internal sealed record FalloutChallengeSnapshot(FalloutFormKey Form, string SourceSha256, bool Unlocked,
-    int Progress, bool Completed, bool EverCompleted, string? Error = null);
+    int Progress, bool Completed, bool EverCompleted, string? Error = null, bool Recurs = true);
 internal sealed record FalloutChallengesSnapshot(IReadOnlyList<FalloutChallengeSnapshot> Entries, int ChallengesCompleted)
 {
     internal void Validate()
@@ -70,8 +70,11 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         var definition = Definition(form);
         return _state.GetValueOrDefault(form) ?? new(form, definition.Sha256, false, 0, false, false);
     }
+    internal bool Completed(FalloutFormKey form) => State(form) is { Completed: true } or { EverCompleted: true };
     internal bool Locked(FalloutFormKey form) => Definition(form).StartDisabled && !State(form).Unlocked;
     internal void Unlock(FalloutFormKey form) => _state[form] = State(form) with { Unlocked = true };
+    private bool Recurring(FalloutChallengeDefinition definition) => definition.Recurring && State(definition.Record.FormKey).Recurs;
+    internal void StopRecurring(FalloutFormKey form) => _state[form] = State(form) with { Recurs = false };
     internal void IncrementScripted(FalloutFormKey form)
     {
         var definition = Definition(form);
@@ -91,7 +94,7 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         {
             var state = State(definition.Record.FormKey);
             if (state.Error is not null) throw new NotSupportedException("Statistic challenge retains its completion failure.");
-            if (Locked(definition.Record.FormKey) || state.Completed && !definition.Recurring) continue;
+            if (Locked(definition.Record.FormKey) || state.Completed && !Recurring(definition)) continue;
             if (state.Progress == int.MaxValue) throw new OverflowException("Challenge progress is exhausted.");
             if (state.Progress + 1 >= definition.Threshold)
             {
@@ -115,7 +118,7 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         var form = definition.Record.FormKey;
         var previous = State(form);
         if (previous.Error is not null) throw new NotSupportedException($"Challenge {form} retains its completion failure: {previous.Error}");
-        if (Locked(form) || previous.Completed && !definition.Recurring) return;
+        if (Locked(form) || previous.Completed && !Recurring(definition)) return;
         var next = previous with { Progress = checked(previous.Progress + 1) };
         _state[form] = next;
         try
@@ -136,8 +139,8 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
                 Publish(definition, definition.Threshold, completed: true);
                 next = next with
                 {
-                    Progress = definition.Recurring ? next.Progress - definition.Threshold : next.Progress,
-                    Completed = !definition.Recurring,
+                    Progress = Recurring(definition) ? next.Progress - definition.Threshold : next.Progress,
+                    Completed = !Recurring(definition),
                     EverCompleted = true
                 };
                 _state[form] = next;
@@ -167,7 +170,7 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         {
             var definition = Definition(entry.Form);
             if (!definition.Sha256.Equals(entry.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
-                entry.Completed && definition.Recurring || entry.Completed && entry.Progress < definition.Threshold ||
+                entry.Completed && Recurring(definition) || entry.Completed && entry.Progress < definition.Threshold ||
                 entry.Error is null && !entry.Completed && entry.Progress >= definition.Threshold ||
                 definition.StartDisabled && !entry.Unlocked && (entry.Progress != 0 || entry.EverCompleted))
                 throw new InvalidDataException("Saved challenge progress differs from its winning source definition.");

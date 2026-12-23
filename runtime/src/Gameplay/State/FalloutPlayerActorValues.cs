@@ -165,6 +165,7 @@ internal sealed class FalloutPlayerActorValues
 
     internal void Change(string name, string operation, double argument)
     {
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
         var value = (float)FalloutActorValueCommands.Argument(operation, argument);
         var actorValue = PoolValue(name);
         var kind = FalloutActorValueCommands.Operation(operation) ?? throw new NotSupportedException($"Player value command {operation} is unbound.");

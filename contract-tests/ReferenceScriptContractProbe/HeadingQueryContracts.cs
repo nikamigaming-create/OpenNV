@@ -79,7 +79,7 @@ internal static class HeadingQueryContracts
                 var firstQuery = callers.Count;
                 questScripts.Advance(0);
                 Check(quests.Variable(new("Headings.esm", 0x60), 1) == 0 &&
-                    callers.Skip(firstQuery).SequenceEqual(new[] { player, new FalloutFormKey("Headings.esm", 0x60) }),
+                    callers.Skip(firstQuery).SequenceEqual(shared ? new[] { player } : new[] { player, new FalloutFormKey("Headings.esm", 0x60) }),
                     $"Typed reference heading differs in the {(shared ? "shared" : "fallback")} quest owner.");
             }
             pose = pose with { RotationRadians = [0, 0, MathF.PI / 2] };

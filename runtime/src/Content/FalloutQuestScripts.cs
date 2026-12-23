@@ -19,7 +19,9 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             if (matches.Length > 1 || required && matches.Length != 1) throw new InvalidDataException($"MESG {name} is ambiguous or missing.");
             return matches.Length == 0 ? "" : FalloutDialogueTopic.Text(matches[0].Data.Span);
         }
-        var flags = fields.Single(field => field.Signature == "DNAM").Data;
+        // A few messages say nothing of how they are shown; those come up as a box, as the editor makes them.
+        var flags = fields.SingleOrDefault(field => field.Signature == "DNAM").Data;
+        if (flags.IsEmpty) flags = new byte[] { 1, 0, 0, 0 };
         if (flags.Length != 4) throw new InvalidDataException("MESG flag extent is invalid.");
         var bits = BinaryPrimitives.ReadUInt32LittleEndian(flags.Span);
         if ((bits & ~3u) != 0)
@@ -354,13 +356,18 @@ internal sealed partial class FalloutQuestScripts
         _presentedMessage = null;
     }
 
-    internal void ShowMessage(FalloutFormKey form, FalloutFormKey? script = null, FalloutFormKey? caller = null)
+    internal void ShowMessage(FalloutFormKey form, FalloutFormKey? script = null, FalloutFormKey? caller = null, string? words = null)
     {
         var message = FalloutSourceMessage.Read(_records.GetEffective(form));
         var owner = MessageCaller(script, caller);
-        message = message with { Request = MessageResults.Begin(form, owner) };
+        message = message with { Request = MessageResults.Begin(form, owner) with { Words = words }, Text = words ?? message.Text };
         if (message.Modal) _messages.Enqueue(message);
-        else _inventory.Notifications.Publish([new(FalloutHudEventKind.Message, message.Form, 0, Script: script)]);
+        else _inventory.Notifications.Publish([new(FalloutHudEventKind.Message, message.Form, 0, Script: script, Text: words)]);
+    }
+
+    internal void SetDelay(FalloutFormKey quest, double seconds)
+    {
+        foreach (var instance in _instances.Where(instance => instance.Quest.FormKey == quest)) instance.Clock.SetDelay((float)seconds);
     }
 
     internal FalloutQuestScriptsSnapshot Capture(FalloutSourceMessage? displayed = null)
@@ -409,7 +416,7 @@ internal sealed partial class FalloutQuestScripts
             if (state.PendingCommand is { } pending && pending.SourceSha256 != ScriptHash(instance))
                 throw new InvalidDataException("Saved command continuation differs from its winning script source.");
         }
-        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)) with { Request = request }).ToArray();
+        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)) is var read ? read with { Request = request, Text = request.Words ?? read.Text } : read).ToArray();
         if (messages.Any(message => !message.Modal)) throw new NotSupportedException("Saved message needs a timed HUD owner.");
         if (snapshot.Notifications is { } notifications) _inventory.Notifications.Restore(notifications);
         if (snapshot.MessageResults is { } results) MessageResults.Restore(results);

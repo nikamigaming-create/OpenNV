@@ -87,9 +87,9 @@ internal static class GameTimeCommandContracts
     {
         foreach (var command in new[]
         {
-            "SetGameHour", "SetGameHour 1 2", "SetGameHour -1", "SetGameHour \"wrong\"",
+            "SetGameHour", "SetGameHour -1", "SetGameHour \"wrong\"",
             "set suffix to GetGameDaysPassed 2281 0 13", "set suffix to GetGameDaysPassed 2281 13 13",
-            "set suffix to GetGameDaysPassed 2281 10 13 1", "set suffix to GetGameDaysPassed 1e20",
+            "set suffix to GetGameDaysPassed 1e20",
             "Player.SetGameHour 8"
         })
             Refused(command, clockPresent: true, new FalloutScriptSession(), queryPresent: true, expected: null);

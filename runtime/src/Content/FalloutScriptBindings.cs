@@ -107,7 +107,22 @@ internal sealed class FalloutScriptBindings
         return (owner.FormKey, declaration.Index, declaration.Kind, isInteger);
     }
 
-    internal FalloutPluginRecord? TryForm(string name) => _forms.GetValueOrDefault(name);
+    internal FalloutPluginRecord? TryForm(string name) => _forms.GetValueOrDefault(name) ??
+        (name.Length > 2 && name[0] == '"' && name[^1] == '"' ? _forms.GetValueOrDefault(name[1..^1]) :
+            // A form written out by its number, which stands beside the text like any other.
+            name.Length is 6 or 8 && uint.TryParse(name, System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                ? Numbered(id) : null);
+
+    // The number counts the files that this script's own file was made with, not the ones that are loaded.
+    private FalloutPluginRecord? Numbered(uint id)
+    {
+        if ((id & 0xffffff) == 0) return null;
+        FalloutFormKey key;
+        try { key = _records.GetEffective(Source).Plugin.AdjustFormId(id); }
+        catch (Exception error) when (error is InvalidDataException or KeyNotFoundException) { return null; }
+        return _records.TryGetEffective(key, out var record) ? record : null;
+    }
+
     internal FalloutPluginRecord Form(string name) => TryForm(name) ??
         throw new NotSupportedException($"Script reference {name} has no compiled binding.");
 

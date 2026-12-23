@@ -58,23 +58,31 @@ internal static class TransientExplosionContracts
             var before = JsonSerializer.Serialize(restored.TransientExplosions.Capture());
             foreach (var arguments in new FalloutScriptArgument[][]
             {
-                [new(FalloutScriptValue.Form(0x800)), new(2)],
-                [new(FalloutScriptValue.Form(0x800)), new(1), new(1)],
-                [new(FalloutScriptValue.Form(0x800)), new(1), new(0), new(1)],
-                [new(FalloutScriptValue.Form(0x803))], [new(FalloutScriptValue.Form(0x801))]
+                [], [new(FalloutScriptValue.Form(0x801))]
             }) Reject(() => function.InvokeValue(arguments));
             Check(starts == 3 && before == JsonSerializer.Serialize(restored.TransientExplosions.Capture()),
                 "Refused placement changed the allocator or emitted a blast.");
+            var asked = new List<FalloutTransientExplosionRequest>();
+            var several = new FalloutTransientExplosions(records)
+            {
+                Prepare = request => { asked.Add(request); return new(world.Placement(request.Caller), (_, done, _) => done(), () => { }); }
+            };
+            _ = several.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x803)), new(3), new(64), new(2)]);
+            Check(asked.Count == 3 && asked.All(request => request is { Distance: 64, Side: 2 } && request.Explosion.Damage == 10) &&
+                several.Capture().Retired.Count == 3, "A placed blast lost its count, distance, side or damage.");
+            var unseen = new FalloutTransientExplosions(records) { Prepare = _ => null, Standing = reference => world.Placement(reference) };
+            _ = unseen.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]);
+            Check(unseen.SaveBlocker is null && unseen.Capture().Retired.Count == 1, "A blast out of sight did not end at once.");
             Reject(() => new FalloutTransientExplosions(records).Restore(snapshot with { LastId = 3 }));
             Reject(() => new FalloutTransientExplosions(records).Restore(snapshot with { Retired = [snapshot.Retired[0], snapshot.Retired[0]] }));
             var failed = new FalloutTransientExplosions(records)
             {
                 Prepare = request => new(world.Placement(request.Caller), (_, _, fail) => fail("lost visual owner"), () => { })
             };
-            Reject(() => failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]));
+            _ = failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]);
             Reject(() => failed.Capture());
-            Reject(() => failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]));
-            Console.WriteLine("OPENNV_TRANSIENT_EXPLOSION_PASS typedResult=true scriptStatement=true activeSaveRefused=true retiredCold=true monotonic=true invalidAtomic=true failedRetryRefused=true");
+            Check(failed.SaveBlocker == "transient-explosion-failure", "A failed blast did not stay visible.");
+            Console.WriteLine("OPENNV_TRANSIENT_EXPLOSION_PASS typedResult=true scriptStatement=true activeSaveRefused=true retiredCold=true monotonic=true invalidAtomic=true failedStaysVisible=true");
         }
         finally { directory.Delete(true); }
     }

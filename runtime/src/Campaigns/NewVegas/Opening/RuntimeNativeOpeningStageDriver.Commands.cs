@@ -293,6 +293,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             ActorOverrides = _scripts.References!.CaptureActorOverrides(),
             FactionRelations = _scripts.References.CaptureFactionRelations(),
             Reputations = _scripts.References.CaptureReputations(),
+            ScriptFacts = _scripts.References.CaptureScriptFacts(),
             FormLists = _scripts.References.FormLists.Capture(),
             LeveledItems = _scripts.References.LeveledItems.Capture(),
             PipBoyLight = _player.CapturePipBoyLight(),
@@ -411,10 +412,11 @@ internal partial class RuntimeNativeOpeningStageDriver
         var actor = _pluginStack.GetEffective(actorReference);
         if (actor.Signature != "ACHR")
             throw new InvalidDataException($"ShowBarterMenu target {actorReference} is not an actor reference.");
+        var lent = _scripts.References!.ScriptFact(FalloutScriptFactKind.MerchantContainer, actorReference)?.Form;
         var merchantLinks = actor.ReadSubrecords().Where(field => field.Signature == "XMRC").ToArray();
-        if (merchantLinks.Length != 1 || merchantLinks[0].Data.Length != sizeof(uint))
+        if (lent is null && (merchantLinks.Length != 1 || merchantLinks[0].Data.Length != sizeof(uint)))
             throw new NotSupportedException($"Actor {actorReference} has no supported merchant-container reference.");
-        var merchantContainer = actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span))
+        var merchantContainer = lent ?? actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span))
             ?? throw new InvalidDataException($"Actor {actorReference} has an empty merchant-container reference.");
         var merchantReference = _pluginStack.GetEffective(merchantContainer);
         if (merchantReference.Signature != "REFR" ||
@@ -428,12 +430,12 @@ internal partial class RuntimeNativeOpeningStageDriver
         var editorId = baseActor.ReadSubrecords().Where(field => field.Signature == "EDID").ToArray();
         if (fullName.Length > 1 || editorId.Length != 1)
             throw new InvalidDataException($"Merchant actor {baseActor.FormKey} has ambiguous display identity.");
-        var merchantName = fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
+        var merchantName = _scripts.References!.ActorDisplayName(actorReference) is { Length: > 0 } called ? called : fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
             FalloutDialogueTopic.Text(editorId[0].Data.Span);
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey;
         var merchantInventory = (_scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."))
             .Inventory(merchantContainer, SourcePlayerLevel, _globals).Contents;
-        var pricing = new FalloutBarterPricing(_pluginStack);
+        var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue);
         var layer = new CanvasLayer { Layer = 96 };
         var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, merchantInventory, caps, merchantName, discount,
             pricing, () => _playerSkills.Value("Barter"), transfers => _inventory.Exchange(merchantInventory, transfers),

@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed record FalloutActorInjury(bool Dead, FalloutFormKey? Killer,
     IReadOnlyDictionary<byte, float> LimbDamage, bool DeathInventoryGranted = false, IReadOnlyList<byte>? SeveredParts = null,
-    bool DeathEventPending = false, double DeathEventElapsed = 0);
+    bool DeathEventPending = false, double DeathEventElapsed = 0, byte? LastPart = null);
 
 internal sealed record FalloutActorHit(FalloutFormKey Reference, byte Part, float HealthBefore, float HealthAfter,
     float HealthDamage, float LimbDamage, bool Died, bool Dead, uint ImpactMaterial);
@@ -120,7 +120,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!healthOnly) limbs[partType] = limbs.GetValueOrDefault(partType) + limbDamage;
         if (!changed.IsFinite || !float.IsFinite(limbs.GetValueOrDefault(partType))) throw new InvalidDataException("Actor damage exceeds finite storage.");
         var died = !injury.Dead && changed.Current <= 0;
-        injury = injury with { LimbDamage = limbs };
+        injury = injury with { LimbDamage = limbs, LastPart = partType };
         if (died && EssentialProtection(reference))
         {
             changed = EssentialSuppressedDeath(actor, changed, ref injury);
@@ -155,6 +155,26 @@ internal sealed partial class FalloutReferenceWorld
         injury = BeginActorDeath(actor, source, injury, killer, level, globals);
         actor.ActorValues["health"] = changed;
         actor.Injury = injury;
+        return true;
+    }
+
+    /// <summary>Takes a limb off a body whose build lets it come off.</summary>
+    internal void Sever(FalloutFormKey reference, byte limb)
+    {
+        var actor = Actor(reference); if (actor.Injury is not { Dead: true } injury || actor.CaptureRagdoll is not null) return;
+        if (injury.SeveredParts?.Contains(limb) == true || !BodyParts(reference).Parts.Any(part => part.Type == limb && (part.Flags & 1) != 0)) return;
+        actor.Injury = injury with { SeveredParts = [.. injury.SeveredParts ?? [], limb] };
+    }
+
+    /// <summary>Brings somebody back whole, where they lie. False when they were alive all along.</summary>
+    internal bool Resurrect(FalloutFormKey reference)
+    {
+        var actor = Actor(reference); if (actor.Injury?.Dead != true) return false;
+        actor.CaptureRagdoll = null; actor.Ragdoll = null; actor.Engagement = null; actor.AggroWarning = null; actor.EssentialKnockout = null;
+        actor.FatigueKnockout = null; actor.HitReaction = null; actor.HitKnockback = null; actor.KnockedDown = false; actor.CorpseEquipment = null;
+        actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
+        actor.Injury = new(false, null, new Dictionary<byte, float>());
+        actor.PlacementRevision = ++PlacementRevision;
         return true;
     }
 

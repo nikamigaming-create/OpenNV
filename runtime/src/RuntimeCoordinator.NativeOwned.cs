@@ -760,6 +760,7 @@ public partial class RuntimeCoordinator
             _nativeReferences.RestoreDetection(restore.State.DetectionEvents);
             _nativeReferences.RestoreFactionRelations(restore.State.FactionRelations);
             _nativeReferences.RestoreReputations(restore.State.Reputations);
+            _nativeReferences.RestoreScriptFacts(restore.State.ScriptFacts);
             _nativeReferences.PlayerNotes.Restore(restore.State.PlayerNotes);
             _nativeReferences.PlayerCaravanCards.Restore(restore.State.PlayerCaravanCards);
             _nativeReferences.RestoreDroppedItems(restore.State.DroppedItems);
@@ -1695,6 +1696,7 @@ public partial class RuntimeCoordinator
         _nativeOpeningStageDriver = new RuntimeNativeOpeningStageDriver
         {
             PrepareSubtitle = _nativeSubtitles.Prepare,
+            ScriptEngine = this,
             SourceManualSaveWriter = CreateNativeCheckpoint,
             SourceManualSaveBlocker = NativeSourceManualSaveBlocker,
             ReferencePresentation = () => _nativeReferencePresentation ??
@@ -1777,7 +1779,7 @@ public partial class RuntimeCoordinator
             Name = $"NativeEnvironment_{cell.Cell.FormKey}",
             Environment = environment,
         };
-        world.Compositor = AddNativeImageSpace(root, FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey));
+        world.Compositor = AddNativeImageSpace(root, NativeScriptedImageSpace(cell.Cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey));
         root.AddChild(world);
         var surfaceToLight = RetailLighting.SurfaceToLightFromXcllDegrees(
             lighting.DirectionalXDegrees,

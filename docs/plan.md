@@ -37,6 +37,8 @@ has moved.
 | Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
 | Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
 | Arrive at every place the Fallout 3 and New Vegas maps name | Pass: 188 of 188 and 158 of 158. Five more Fallout 3 markers are switched off by the game itself and are no longer shown |
+| Script lines run one by one against the real records, New Vegas | 71,016 lines, 269 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
+| Same, Fallout 3 | 69,046 lines, 213 refused |
 | Things put into the world by a script in play | Pass in both later games for every kind of record tried; what was placed is saved |
 | Meetings on the road in Fallout 3 and New Vegas | Pass: an option, on in the hex view and off elsewhere. Chance and kinds are our own |
 | Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |

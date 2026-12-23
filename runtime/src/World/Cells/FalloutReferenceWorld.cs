@@ -856,7 +856,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private void BindTemplateScript(FalloutReferenceInstance instance)
     {
         if (instance.Templates is null || instance.Templates.Absent) return;
-        var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 512, instance.Templates);
+        var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 512, Settled(instance));
         var script = FalloutScriptLocals.AttachedScript(records, owner);
         FalloutReferenceScriptDefinition? definition = null;
         if (script is not null && !_definitions.TryGetValue(script.FormKey, out definition))
@@ -1277,7 +1277,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 {
                     var basis = records.GetEffective(instance.Base);
                     var sourceOwner = basis.Signature is "NPC_" or "CREA"
-                        ? FalloutActorTemplateOwner.Resolve(records, basis, 256, instance.Templates) : basis;
+                        ? FalloutActorTemplateOwner.Resolve(records, basis, 256, Settled(instance)) : basis;
                     if (traversal.SourceOwner != sourceOwner.FormKey)
                         throw new InvalidDataException("Saved inventory traversal belongs to another source container.");
                 }
@@ -1313,7 +1313,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 _ = validated.Actor(snapshot.Reference);
                 var basis = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base),
-                    (ushort)OpenNV.Runtime.Content.Definitions.FalloutActorTemplateGroup.BaseData, instance.Templates);
+                    (ushort)OpenNV.Runtime.Content.Definitions.FalloutActorTemplateGroup.BaseData, Settled(instance));
                 if (snapshot.Injury?.Dead == true || FalloutHitKnockback.NotPushable(basis))
                     throw new InvalidDataException("A dead or non-pushable actor has saved hit knockback.");
             }

@@ -65,9 +65,8 @@ internal sealed record FalloutSoundRecord(
         ValidateAttenuationCurve();
         var minimum = MinimumDistanceGameUnits;
         var maximum = MaximumDistanceGameUnits;
-        if (maximum <= minimum)
-            throw new NotSupportedException(
-                $"SOUN {FormKey} attenuation range is empty or reversed: {minimum}/{maximum}.");
+        // A few sounds name no distance over which they fade: all there up to that distance, and beyond it as faint as they get.
+        if (maximum <= minimum) maximum = MathF.BitIncrement(minimum);
         float gainPercent;
         if (distance <= minimum)
             gainPercent = AttenuationCurve[0];

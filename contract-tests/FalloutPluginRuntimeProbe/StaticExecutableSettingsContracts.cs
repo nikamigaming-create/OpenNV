@@ -17,7 +17,7 @@ internal static class StaticExecutableSettingsContracts
                 Require(rows.Count == 8 && rows.Single(row => row.Name == "iSynthetic").Payload == unchecked((uint)-47),
                     "Static descriptors lost their relocated integer payloads.");
                 var path = Path.Combine(directory, "synthetic.exe");
-                File.WriteAllBytes(path, image.Bytes);
+                Put(path, image.Bytes);
                 Require(FalloutExecutableStringTable.Read(path)["sSynthetic"] == "Synthetic\nvalue" &&
                     FalloutExecutableStringTable.ReadFloatDefaults(path, gameSettingsOnly: true)["fSynthetic"] == 2.5f &&
                     FalloutExecutableStringTable.ReadIntegerDefaults(path, gameSettingsOnly: true)["iSynthetic"] == unchecked((uint)-47) &&
@@ -56,7 +56,7 @@ internal static class StaticExecutableSettingsContracts
                 Require(FalloutExecutableStringTable.ReadStaticSettings(virtualOnly.Bytes).Count == 0,
                     "A partial descriptor escaped its virtual extent.");
                 var badString = new Fixture(origin); badString.Write(0xc04, origin + 0x3100);
-                File.WriteAllBytes(path, badString.Bytes);
+                Put(path, badString.Bytes);
                 Reject(() => FalloutExecutableStringTable.Read(path));
                 var truncated = image.Bytes[..0xc08];
                 Reject(() => FalloutExecutableStringTable.ReadStaticSettings(truncated));
@@ -66,7 +66,7 @@ internal static class StaticExecutableSettingsContracts
                 // A constructor-owned default remains authoritative even if
                 // its pre-construction storage contains a different value.
                 image.EmitFloatConstructor("fConstructed", 7.5f);
-                File.WriteAllBytes(path, image.Bytes);
+                Put(path, image.Bytes);
                 var floats = FalloutExecutableStringTable.ReadFloatDefaults(path);
                 Require(floats.Count == 1 && floats["fConstructed"] == 7.5f,
                     "Static storage replaced an admitted constructor default.");
@@ -74,20 +74,20 @@ internal static class StaticExecutableSettingsContracts
                 foreach (var receiver in new[] { 3, 6, 7 })
                 {
                     var inline = new Fixture(origin); inline.EmitInlineString("sInline", "Owned inline value", receiver);
-                    File.WriteAllBytes(path, inline.Bytes);
+                    Put(path, inline.Bytes);
                     var strings = FalloutExecutableStringTable.Read(path);
                     Require(strings.Count == 2 && strings["sInline"] == "Owned inline value" && strings["sSynthetic"] == "Synthetic\nvalue",
                         "An inline allocation lost its receiver/value or unrelated static defaults.");
                 }
                 var first = new Fixture(origin); first.EmitInlineString("sFirst", "First allocation", first: true);
-                File.WriteAllBytes(path, first.Bytes);
+                Put(path, first.Bytes);
                 Require(FalloutExecutableStringTable.Read(path)["sFirst"] == "First allocation",
                     "The first inline allocation lost its exception-frame owner.");
-                first.Bytes[0x240 - 36 + 30] = 0x65; File.WriteAllBytes(path, first.Bytes);
+                first.Bytes[0x240 - 36 + 30] = 0x65; Put(path, first.Bytes);
                 Require(!FalloutExecutableStringTable.Read(path).ContainsKey("sFirst"),
                     "A foreign exception frame admitted an unowned first allocation.");
                 first = new Fixture(origin); first.EmitInlineString("sFirst", "First allocation", first: true);
-                first.Bytes[0x240 - 18] = 0x53; File.WriteAllBytes(path, first.Bytes);
+                first.Bytes[0x240 - 18] = 0x53; Put(path, first.Bytes);
                 Require(!FalloutExecutableStringTable.Read(path).ContainsKey("sFirst"),
                     "An unrelated saved receiver became the first constructor owner.");
                 foreach (var (offset, replacement) in new (int, byte)[]
@@ -97,25 +97,25 @@ internal static class StaticExecutableSettingsContracts
                 })
                 {
                     var malformed = new Fixture(origin); malformed.EmitInlineString("sInline", "Ignored");
-                    malformed.Bytes[0x240 + offset] = replacement; File.WriteAllBytes(path, malformed.Bytes);
+                    malformed.Bytes[0x240 + offset] = replacement; Put(path, malformed.Bytes);
                     Require(!FalloutExecutableStringTable.Read(path).ContainsKey("sInline"),
                         "A foreign receiver, extent, branch or registration became an inline setting.");
                 }
                 var foreignCollection = new Fixture(origin); foreignCollection.EmitInlineString("sInline", "Ignored");
-                foreignCollection.Write(0x240 + 61, foreignCollection.Address(0x450)); File.WriteAllBytes(path, foreignCollection.Bytes);
+                foreignCollection.Write(0x240 + 61, foreignCollection.Address(0x450)); Put(path, foreignCollection.Bytes);
                 Require(!FalloutExecutableStringTable.Read(path).ContainsKey("sInline"), "An INI descriptor became a game string.");
                 var unownedCall = new Fixture(origin); unownedCall.EmitInlineString("sInline", "Ignored");
-                unownedCall.Write(0x240 + 21, 0x2000); File.WriteAllBytes(path, unownedCall.Bytes);
+                unownedCall.Write(0x240 + 21, 0x2000); Put(path, unownedCall.Bytes);
                 Require(!FalloutExecutableStringTable.Read(path).ContainsKey("sInline"), "A non-code allocation target became a constructor.");
                 var duplicateInline = new Fixture(origin); duplicateInline.EmitInlineString("sInline", "First");
-                duplicateInline.EmitInlineString("sInline", "Second", at: 0x2c0); File.WriteAllBytes(path, duplicateInline.Bytes);
+                duplicateInline.EmitInlineString("sInline", "Second", at: 0x2c0); Put(path, duplicateInline.Bytes);
                 Reject(() => FalloutExecutableStringTable.Read(path));
                 var initialized = new Fixture(origin); initialized.Write(0xc04, origin + 0x3100);
-                initialized.EmitInlineString("sSynthetic", "Constructed value"); File.WriteAllBytes(path, initialized.Bytes);
+                initialized.EmitInlineString("sSynthetic", "Constructed value"); Put(path, initialized.Bytes);
                 Require(FalloutExecutableStringTable.Read(path)["sSynthetic"] == "Constructed value",
                     "Pre-construction static storage replaced the actual inline default.");
                 var missingInline = new Fixture(origin); missingInline.EmitInlineString("sInline", "Source value");
-                missingInline.Write(0x240 + 51, origin + 0x3100); File.WriteAllBytes(path, missingInline.Bytes);
+                missingInline.Write(0x240 + 51, origin + 0x3100); Put(path, missingInline.Bytes);
                 Reject(() => FalloutExecutableStringTable.Read(path));
             }
         }
@@ -212,6 +212,14 @@ internal static class StaticExecutableSettingsContracts
         }
         internal void Write(int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(Bytes.AsSpan(at), value);
         internal void Short(int at, ushort value) => BinaryPrimitives.WriteUInt16LittleEndian(Bytes.AsSpan(at), value);
+    }
+
+    // An owned executable never changes under the reader, which knows it by its name, size and time. Each one written here gets a time of its own.
+    private static int _written;
+    private static void Put(string path, byte[] bytes)
+    {
+        File.WriteAllBytes(path, bytes);
+        File.SetLastWriteTimeUtc(path, DateTime.UnixEpoch.AddMinutes(++_written));
     }
 
     private static void Reject(Action action)

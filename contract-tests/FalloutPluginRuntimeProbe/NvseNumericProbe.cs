@@ -60,12 +60,15 @@ internal static class NvseNumericProbe
             !FalloutGameModeProgram.WasRejectedByParser("other = 0b1 << 2", 6) &&
             !FalloutGameModeProgram.WasRejectedByParser("other %= 2", 7), "Integer migration admitted an unrelated missing owner.");
         writes.Clear(); calls = 0;
-        foreach (var invalid in new[] { "result := Tick 3", "result := 1 +", "2 := Tick", "result := (3 + 4",
-            "result := 1 / 0", "result := 1e308 * 1e308 < 1", "result := Invalid", "result := \"text\"", "result := unknown",
+        foreach (var invalid in new[] { "result := 1 +", "2 := Tick", "result := (3 + 4",
+            "result := 1e308 * 1e308 < 1", "result := Invalid", "result := \"text\"", "result := unknown",
             "result := 1 % 0.9", "result := 1 << 64", "result := 1 >> -1", "result := 1e100 & 1",
             "result := 0b102", "result := 0x100000000", "result := 0b", "result := \"3\" & 1" })
             Reject(() => Evaluate(invalid));
         Require(writes.Count == 0 && calls == 0, "An invalid expression committed state or ran a function before syntax validation.");
+        try { _ = Evaluate("result := 1 / 0"); throw new InvalidOperationException("Division by nothing gave a number."); }
+        catch (FalloutScriptNoReferenceException) { }
+        Require(writes.Count == 0, "Division by nothing wrote a value before its run ended.");
         foreach (var source in new[] { "charge = 1", "let charge := 1", "charge += 1", "charge /= 2" })
             Require(FalloutGameModeProgram.WasRejectedByParser(source, 1), "Legacy migration lost newly supported assignment syntax.");
         Require(!FalloutGameModeProgram.WasRejectedByParser("Notify \"a=b\" ; charge += 1", 1) &&

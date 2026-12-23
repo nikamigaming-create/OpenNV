@@ -132,8 +132,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                 MiscStatistic: name => _scripts.MiscStatistics.Read(FalloutMiscStatisticNames.Index(
                     RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Statistic declarations have no owned source."), name)),
                 IsSneaking: actor => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.Activity.Sneaking :
-                    throw new NotSupportedException("NPC sneaking query has no retained actor activity owner.")));
+                    _scripts.References!.ForcedSneak(actor), Engine: ScriptEngine, CountStatistic: name => _scripts.MiscStatistics.Increment(FalloutMiscStatisticNames.Index(
+                    RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Statistic declarations have no owned source."), name)),
+                PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters));
         _resultScripts = results;
+        _scripts.References!.Selecting = (() => Vitals.Level, _globals);
         _stageResults = new(_pluginStack, _quests, results.StageSteps,
             EvaluateMessageCondition, () => !_moviePlaying, evaluateRunOn: true);
         RestoreStageResults();
@@ -410,7 +413,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 var script = messageOwner.Signature == "QUST" ? FalloutScriptLocals.AttachedScript(_pluginStack, messageOwner)?.FormKey :
                     _scripts.References?.Get(effect.Source).Script?.Record.FormKey;
                 _scripts.ShowMessage(effect.Target ?? throw new InvalidDataException("ShowMessage target is absent."), script,
-                    messageOwner.Signature == "QUST" ? null : effect.Source);
+                    messageOwner.Signature == "QUST" ? null : effect.Source, effect.Words);
                 break;
             case FalloutReferenceEffectKind.SpecialMenu:
                 OpenVigorMenu(effect.Value);

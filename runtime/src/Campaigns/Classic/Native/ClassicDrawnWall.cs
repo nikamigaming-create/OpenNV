@@ -70,7 +70,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     /// <summary>Takes on one wall. It is built once every wall of the floor is known.</summary>
     internal bool Add(string key, Fallout1NativeFrmFrame frame, Texture2D picture, Vector3 anchor, Action<Node3D> place)
     {
-        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(frame, picture));
+        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(frame, picture, fence: ClassicWireFence.Is(key[..key.IndexOf(':')])));
         if (drawing is null) return false;
         _walls.Add(new Wall { Drawing = drawing, Key = key, Frame = frame, Picture = picture, Anchor = anchor, Place = place });
         return true;
@@ -89,7 +89,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var slope = beside == past ? run.Slope : beside ? Steep : Shallow;
             if (slope == run.Slope) continue;
             wall.Key += ">" + slope;
-            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(wall.Frame, wall.Picture, slope));
+            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(wall.Frame, wall.Picture, slope, ClassicWireFence.Is(wall.Key[..wall.Key.IndexOf(':')])));
             wall.Drawing = other ?? wall.Drawing;
         }
     }
@@ -202,7 +202,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         return new((float)ground.X, height / policy.PixelsPerMeter, (float)ground.Z);
     }
 
-    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null)
+    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null, bool fence = false)
     {
         int width = frame.Width, height = frame.Height;
         using var image = picture.GetImage();
@@ -246,9 +246,9 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             if (feet.Count == 0) continue;
             feet.Sort();
             // Rails carry their painted shadow along; the light throws a real one. Wire is as dark as a shadow all over.
-            var open = filled < .62f * (part.To - part.From) * (low - top); var bright = 0;
+            var open = fence || filled < .62f * (part.To - part.From) * (low - top); var bright = 0;
             for (var x = part.From; open && x < part.To; x++) for (var y = 0; y < height; y++) if (pixels[x, y].A != 0 && pixels[x, y].Luminance >= Shade) bright++;
-            var wire = open && bright < filled * .5f;
+            var wire = open && (fence || bright < filled * .5f);
             int first = (int)MathF.Floor(top) - 1, rows = (int)MathF.Ceiling(low) - first + 2;
             var straight = new Color[part.To - part.From, rows];
             for (var x = part.From; x < part.To; x++)

@@ -71,7 +71,8 @@ internal sealed record FalloutNativeCampaignState(
     IReadOnlyList<FalloutInventoryScriptInitialization>? PlayerInventoryScriptInitializations = null,
     FalloutPlayerFatigueKnockout? PlayerFatigueKnockout = null,
     FalloutRuntimeReferencesSnapshot? RuntimeReferences = null, IReadOnlyList<FalloutDynamicMineSnapshot>? DynamicMines = null,
-    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null);
+    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null,
+    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null);
 
 internal sealed record FalloutNativeCampaignRestore(
     FalloutNativeCampaignState State,
@@ -440,6 +441,7 @@ internal static class FalloutNativeCampaignSave
             references.RestoreActorOverrides(state.ActorOverrides);
             references.RestoreFactionRelations(state.FactionRelations);
             references.RestoreReputations(state.Reputations);
+            references.RestoreScriptFacts(state.ScriptFacts);
             references.PlayerNotes.Restore(state.PlayerNotes);
             references.PlayerCaravanCards.Restore(state.PlayerCaravanCards);
             references.RestoreDroppedItems(state.DroppedItems);

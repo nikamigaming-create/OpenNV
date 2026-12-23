@@ -312,6 +312,13 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         Revision++;
         ProgressRevision++;
     }
+    /// <summary>Puts a quest back to how the game's file begins it: its stages, objectives and variables, and whether it runs.</summary>
+    internal void Reset(FalloutFormKey quest)
+    {
+        _ = Require(quest); _states.Remove(quest); _ = Require(quest);
+        Revision++; ProgressRevision++;
+    }
+
     internal bool StageDone(FalloutFormKey quest, short stage) => Require(quest).Stages.Contains(stage);
 
     internal object VariableState => _states.Where(pair => pair.Value.Variables.Count != 0).Select(pair => new

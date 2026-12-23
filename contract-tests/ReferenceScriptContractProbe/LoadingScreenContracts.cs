@@ -90,7 +90,7 @@ internal static class LoadingScreenContracts
             FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
         Run("SetLocationSpecificLoadScreensOnly 0\nset sample to GetLocationSpecificLoadScreensOnly");
         Require(!scripts.Session.LocationSpecificLoadScreensOnly && quests.Variable(Key(0x601), 1) == 0, "Reference result did not share the session.");
-        Reject(() => Run("SetLocationSpecificLoadScreensOnly 2\nset sample to 99"));
+        Reject(() => Run("SetLocationSpecificLoadScreensOnly .5\nset sample to 99"));
         Require(!scripts.Session.LocationSpecificLoadScreensOnly && quests.Variable(Key(0x601), 1) == 0,
             "Rejected policy mutated shared state or executed its suffix.");
         var bootstrap = new FalloutNewGameBootstrap(records,

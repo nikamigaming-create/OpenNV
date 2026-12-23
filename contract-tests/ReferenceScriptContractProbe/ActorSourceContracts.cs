@@ -485,8 +485,12 @@ internal static partial class ActorSourceContracts
             }
             Reject(() => world.MoveTo(Key(0x901), Key(0x908), float.NaN));
             Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "Rejected movement mutated placement.");
-            Reject(() => world.MoveTo(Key(0x901), Key(0x903)));
-            Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "Missing navigation partially moved an actor.");
+            // Where there is no ground to walk on, somebody stands on the very spot that the script names.
+            world.MoveTo(Key(0x901), Key(0x903));
+            Check(world.Placement(Key(0x901)).Position.SequenceEqual(world.Placement(Key(0x903)).Position) &&
+                world.Placement(Key(0x901)).Cell == world.Placement(Key(0x903)).Cell, "Missing navigation did not leave an actor on the named spot.");
+            world.MoveTo(Key(0x901), Key(0x908), 2, 3, 4);
+            Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "An actor did not find the ground again.");
             world.MoveTo(Key(0x903), Key(0x908), 2, 3, 4);
             Check(world.Placement(Key(0x903)).Position.SequenceEqual(new float[] { 12, 23, 34 }), "A non-actor MoveTo lost its exact offset.");
             world.MoveTo(Key(0x909), Key(0x908), 2, 3, 4);

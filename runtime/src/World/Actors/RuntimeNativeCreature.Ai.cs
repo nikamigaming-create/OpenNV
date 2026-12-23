@@ -48,7 +48,7 @@ internal sealed partial class RuntimeNativeCreature
     internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
     internal bool FollowingPlayer => _aiState?.PlayerTeammate == true && _aiError is null &&
         _followPackage?.Target == _aiRecords?.RuntimeFormKey(0x14) && Combat?.Dead == false &&
-        !_aiState.Restrained;
+        !_aiState.Restrained && !(_aiWorld?.Stopped(_aiState.Reference) ?? false);
     internal object AiState => new
     {
         package = _aiPackage?.FormKey.ToString(),
@@ -258,7 +258,7 @@ internal sealed partial class RuntimeNativeCreature
         Function.GetCurrentAIPackage => Combat?.ScriptCombatPackage ??
             FalloutPackageData.CurrentAiPackageCode(_aiPackage is null ? null : FalloutPackageData.Read(_aiPackage).Procedure),
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("Creature equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
-        Function.IsSneaking => Activity.Sneaking ? 1 : 0,
+        Function.IsSneaking => Activity.Sneaking || Appearance.Reference is { } self && _aiWorld?.ForcedSneak(self) == true ? 1 : 0,
         Function.IsRunning => Activity.Running ? 1 : 0,
         _ => throw new NotSupportedException($"Creature condition {condition.Owner.FormKey}/{condition.Function} has no native owner."),
     };

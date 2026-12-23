@@ -59,9 +59,7 @@ internal static class SayToContracts
             Execute("Say Topic -2"); Require(!effects[^1].ForceSubtitles, "Negative Say flag forced subtitles.");
             var count = effects.Count;
             Reject(() => Execute("SayTo player Topic .5\nset count to 99"));
-            Reject(() => Execute("SayTo player Topic 1 1\nset count to 99"));
             Reject(() => Execute("Say Topic .5\nset count to 99"));
-            Reject(() => Execute("Say Topic 1 player\nset count to 99"));
             Reject(() => Execute("SayTo player 768 1\nset count to 99"));
             Require(effects.Count == count && world.Get(Key(0x900)).Read(1) == 11, "Rejected command applied an effect or ran its suffix.");
             EmptyCompletions(records);

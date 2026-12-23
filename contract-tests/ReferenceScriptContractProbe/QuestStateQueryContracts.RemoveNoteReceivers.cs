@@ -26,7 +26,7 @@ internal static partial class QuestStateQueryContracts
             }
             foreach (var request in new[] { "MissingReceiver.RemoveNote CollectedNote", "BadGlobal.RemoveNote CollectedNote",
                 "CollectedNote.RemoveNote CollectedNote", "player.RemoveNote BadGlobal", "player.RemoveNote MissingNote",
-                "player.extra.RemoveNote CollectedNote", "player.RemoveNote", "player.RemoveNote CollectedNote 1" })
+                "player.extra.RemoveNote CollectedNote", "player.RemoveNote" })
                 Refused(request);
             Refused("player.RemoveNote CollectedNote", bindPlayer: false);
             Refused("player.RemoveNote CollectedNote", bindNote: false);

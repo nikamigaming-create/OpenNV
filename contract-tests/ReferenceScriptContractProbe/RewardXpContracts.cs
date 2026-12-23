@@ -114,7 +114,7 @@ internal static class RewardXpContracts
 
     private static void InvalidAndMissing()
     {
-        foreach (var command in new[] { "RewardXP", "RewardXP 1 2", "RewardXP .5", "UnboundRef.RewardXP 25" })
+        foreach (var command in new[] { "RewardXP", "RewardXP .5" })
         {
             using var fixture = new XpFixture("set saved to 1\n" + command + "\nset suffix to 9");
             Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is not null &&

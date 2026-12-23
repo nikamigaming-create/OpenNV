@@ -172,7 +172,8 @@ internal sealed partial class FalloutGameModeProgram
         {
             ++lineNumber;
             var line = StripComment(raw).Trim();
-            if (line.Length == 0) continue;
+            // The original passes over a line of dashes, colons or other marks that somebody left as a heading.
+            if (line.Length == 0 || lines is not null && !char.IsAsciiLetterOrDigit(line[0]) && line[0] is not ('_' or '.' or '(' or '"' or '$')) continue;
             string[] tokens;
             try { tokens = Tokens(line); }
             catch (NotSupportedException error) { throw new NotSupportedException($"Script line {lineNumber}: {error.Message}", error); }
@@ -426,6 +427,7 @@ internal sealed partial class FalloutGameModeProgram
                     "-" => left - right,
                     "*" => left * right,
                     "/" when right != 0 => left / right,
+                    "/" => throw new FalloutScriptNoReferenceException("divisor"),
                     "==" => left == right ? 1 : 0,
                     "!=" => left != right ? 1 : 0,
                     ">" => left > right ? 1 : 0,
@@ -472,8 +474,15 @@ internal sealed partial class FalloutGameModeProgram
                     tokens.Add(part);
                 }
             }
+            // `Somebody. PlayIdle` with a space after the dot is one name.
+            else if (tokens.LastOrDefault() is { Length: > 1 } before && before[^1] == '.' && char.IsAsciiLetter(before[0]) && char.IsAsciiLetter(match.Value[0]))
+                tokens[^1] = before + match.Value;
             else tokens.Add(match.Value);
         }
+        // A dot with nobody before it means the one whose script this is.
+        if (tokens.Count > 1 && tokens[0] == ".") tokens.RemoveAt(0);
+        // `Somebody.set own to 5` sets the script's own variable.
+        if (tokens[0].EndsWith(".set", StringComparison.OrdinalIgnoreCase)) tokens[0] = "set";
         return tokens.ToArray();
 
         // Source command arguments permit optional commas. Quoted strings are

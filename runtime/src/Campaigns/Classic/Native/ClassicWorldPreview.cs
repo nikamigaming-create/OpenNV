@@ -1013,6 +1013,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     .Select(node => (node, node.GetMeta("source_tile").AsInt32())).ToArray();
                 standing = ClassicWallClosure.Close(result, upright, ModelLayer, [.. (result.GetNodeOrNull("SourceMasonryJoints")?.GetChildren() ?? []).OfType<Node3D>().Select(node => (node, node.GetMeta("from_tile").AsInt32()))]);
                 if (hall is not null) standing = [.. standing, .. ClassicWallClosure.Finish(result, standing, hall, ModelLayer)];
+                standing = [.. standing, .. ClassicWallClosure.Back(result, standing, ClassicOpenBacks.Of(map, graph, elevation).Sides, ModelLayer)];
             }
             ClassicSourceLighting.BindFixtures(result);
             result._interior?.MountEquipment(result, tile => floorProfiles.GetValueOrDefault(floorIds[Fo1HexMath.FloorIndex(tile)]),

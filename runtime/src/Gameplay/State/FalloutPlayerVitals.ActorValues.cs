@@ -14,6 +14,7 @@ internal sealed partial class FalloutPlayerVitals
         var limb = FalloutBodyPartData.LimbActorValue(name);
         var health = name.Equals("health", StringComparison.OrdinalIgnoreCase);
         if (!health && limb is null) return false;
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
         var kind = FalloutActorValueCommands.Operation(operation) ??
             throw new NotSupportedException($"Actor-value command {operation} is unbound.");
         var amount = (float)FalloutActorValueCommands.Argument(operation, argument);

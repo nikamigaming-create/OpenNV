@@ -183,7 +183,8 @@ internal sealed partial class FalloutReferenceWorld
         for (var offset = 4; offset < 28; offset += sizeof(float))
             if (!float.IsFinite(BinaryPrimitives.ReadSingleLittleEndian(field.Span[offset..])))
                 throw new InvalidDataException("XTEL access link has a non-finite transform.");
-        if (BinaryPrimitives.ReadUInt32LittleEndian(field.Span[28..]) != 0)
+        // The first bit keeps an alarm from following through the door; it changes nothing about its lock.
+        if ((BinaryPrimitives.ReadUInt32LittleEndian(field.Span[28..]) & ~1u) != 0)
             throw new NotSupportedException("XTEL access flags require their transition owner.");
         return source.Record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Span)) ??
             throw new InvalidDataException("XTEL access link has a null destination.");
@@ -306,6 +307,11 @@ internal sealed partial class FalloutReferenceWorld
     private FalloutReferenceOwnership LocalOwnership(AccessSource source)
     {
         var owner = OptionalAccessForm(source, "XOWN");
+        if (_scriptFacts.Count != 0)
+        {
+            if (ScriptFact(FalloutScriptFactKind.CellOwner, source.Record.FormKey)?.Form is { } given) return new(given, null, null);
+            if (ScriptFact(FalloutScriptFactKind.OwnerCleared, source.Record.FormKey) is not null) return new(null, null, null);
+        }
         if (owner is { } declared && records.GetEffective(declared).Signature is not ("NPC_" or "FACT" or "ACHR" or "CREA"))
             throw new InvalidDataException("Reference source ownership has an invalid owner type.");
         var rank = AccessField(source, "XRNK");
@@ -329,6 +335,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         var selected = owner ?? records.RuntimeFormKey(7); // Engine player base, not PlayerRef.
         RequireCommandOwner(selected);
+        ForgetScriptFact(FalloutScriptFactKind.OwnerCleared, reference);
         _ = Ownership(reference);
         Get(reference).OwnershipOverride = new(Access(reference).Sha256, selected);
     }

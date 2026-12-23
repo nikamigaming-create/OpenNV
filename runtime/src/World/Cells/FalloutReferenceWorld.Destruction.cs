@@ -1,9 +1,26 @@
+using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
 
 internal sealed partial class FalloutReferenceWorld
 {
+    /// <summary>Hurts something that can be broken while nobody is there to see it break.</summary>
+    internal void DamageObject(FalloutFormKey reference, float amount)
+    {
+        var instance = Get(reference); if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
+        var (next, _) = (instance.Destruction ?? FalloutDestructionState.Initial(source)).Damage(source, amount, null, false);
+        instance.Destruction = next; instance.ObjectHealthPresent = true; instance.Destroyed |= next.Destroyed;
+        if (next.Disabled) instance.Enabled = false;
+    }
+
+    /// <summary>Makes something whole again.</summary>
+    internal void ClearDestruction(FalloutFormKey reference)
+    {
+        var instance = Get(reference); if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
+        instance.Destruction = FalloutDestructionState.Initial(source); instance.Destroyed = false;
+    }
+
     internal int DestructionStage(FalloutFormKey? reference)
     {
         if (reference is not { } target) return -1;

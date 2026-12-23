@@ -100,8 +100,8 @@ internal static partial class IngestibleContracts
         inventory.SetEquippedWeaponHealthPercentage(records, 500);
         Check(inventory.EquippedWeaponHealthPercentage(records) == 99.5f,
             "Weapon percentage repair lost the native maximum-health-minus-one ceiling.");
-        var beforeDamage = Inventory(); Reject(() => inventory.SetEquippedWeaponHealthPercentage(records, 5));
-        Check(Inventory() == beforeDamage, "Unowned weapon-damage setter mutated current equipment.");
+        inventory.SetEquippedWeaponHealthPercentage(records, 5);
+        Check(Math.Abs(inventory.EquippedWeaponHealthPercentage(records) - 5) < .0001f, "A weapon worn down by a script kept its old condition.");
         Console.WriteLine("OPENNV_INGESTIBLE_SCRIPT_CONTRACT_PASS sourceStart=true staged=true atomic=true repeated=true coldNoReplay=true unknownRefused=true");
     }
 }

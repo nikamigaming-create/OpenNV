@@ -87,17 +87,30 @@ internal partial class RuntimeNativeReferencePresentation : Node
         }
         previous = actors.Where(value => value.Resident)
             .Select(value => (value.Key, value.Node.GlobalTransform, value.Node.Velocity)).ToArray();
-        foreach (var (key, node, _) in actors)
-        {
-            _nodes.Remove(key); _warmNodes.Remove(key);
-            UnbindObjectAnimation(key);
-            _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
-            // Free synchronously: QueueFree leaves source callbacks alive
-            // until the next frame, after the replacement factory has run.
-            RuntimeCoordinator.ReleaseNativeActorBindings(node);
-            NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
-            node.Free();
-        }
+        foreach (var (key, node, _) in actors) Forget(key, node);
+    }
+
+    private void Forget(FalloutFormKey key, Node3D node)
+    {
+        _nodes.Remove(key); _warmNodes.Remove(key);
+        UnbindObjectAnimation(key);
+        _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
+        // Free synchronously: QueueFree leaves source callbacks alive
+        // until the next frame, after the replacement factory has run.
+        RuntimeCoordinator.ReleaseNativeActorBindings(node);
+        NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
+        node.Free();
+    }
+
+    /// <summary>Makes something as large as a script says, whatever size its record gave it.</summary>
+    internal static void Resize(Node3D node, double scale) => node.Scale = Vector3.One * (float)Math.Clamp(scale, .01, 10);
+
+    /// <summary>Builds something anew from the state it is in now, where it stands.</summary>
+    internal void Redraw(FalloutFormKey key)
+    {
+        if (!_nodes.TryGetValue(key, out var node)) return;
+        var pose = node.GlobalTransform; Forget(key, node);
+        if (Resolve(key) is { } fresh) fresh.GlobalTransform = pose;
     }
 
     internal void RestoreRetiredActors(IReadOnlyList<(FalloutFormKey Reference, Transform3D Pose, Vector3 Velocity)> previous)
@@ -243,6 +256,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         _publishedAppearanceRevision = -1;
         if (_nodes.ContainsKey(key)) throw new InvalidOperationException($"Reference {key} is already registered.");
         RefreshGeometry(key, node);
+        if (_world.ScriptFact(FalloutScriptFactKind.Scale, key) is { } sized) Resize(node, sized.Number);
         _nodes.Add(key, node);
         if (node is OpenNV.Runtime.World.Actors.RuntimeNativeNpc actor)
             actor.AppearanceChanged = () => RefreshGeometry(key, node);

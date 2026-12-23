@@ -6,7 +6,8 @@ namespace OpenNV.Runtime.Gameplay.State;
 internal enum FalloutInventoryCommandKind { RemoveAll, Equip, Reset, Add, Remove, Unequip }
 internal sealed record FalloutInventoryCommand(FalloutInventoryCommandKind Kind, FalloutFormKey Target,
     FalloutFormKey? Item = null, FalloutFormKey? Destination = null, bool RetainOwnership = false,
-    bool NoUnequip = false, bool Silent = true, int Count = 1, bool NoEquip = false);
+    bool NoUnequip = false, bool Silent = true, int Count = 1, bool NoEquip = false,
+    float? Condition = null, Func<FalloutPluginRecord, bool>? Only = null);
 
 // Shared state owner for result/object/quest commands and both player views.
 internal sealed class FalloutInventoryCommands(FalloutPluginStack records, FalloutReferenceWorld world,
@@ -35,6 +36,9 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
 
     internal double ItemCount(FalloutFormKey target, FalloutFormKey item) =>
         FalloutInventoryItemCounts.Count(records, Inventory(target), item, world.FormLists);
+
+    /// <summary>How many things somebody or something holds, every one of a stack counted.</summary>
+    internal double Total(FalloutFormKey target) => Inventory(target).Items.Sum(item => (double)item.Count);
 
     internal FalloutFormKey? EquippedObject(FalloutFormKey target, uint slot) => IsPlayer(target)
         ? player.EquippedObject(records, slot) : world.EquippedObject(target, slot, level(), globals);
@@ -81,6 +85,10 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
             : world.IsEquipped(target, item, level(), globals);
     }
 
+    // Condition belongs to weapons and armour; ammunition or food given with one simply has none.
+    private FalloutItemVariant? Worn(FalloutInventoryCommand command) => command.Condition is { } condition &&
+        records.GetEffective(command.Item!.Value).Signature is "WEAP" or "ARMO" or "LVLI" ? new(command.Count, condition) : null;
+
     internal void Execute(FalloutInventoryCommand command)
     {
         if (command.Kind == FalloutInventoryCommandKind.Add && command.Count == 0 && IsPlayer(command.Target) &&
@@ -115,13 +123,13 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
                     }
                     if (world.InventoryAcquisition is { } acquisition)
                     {
-                        acquisition.Add(changedItem, command.Count, command.Silent); return;
+                        acquisition.Add(changedItem, command.Count, command.Silent, Worn(command)); return;
                     }
                     FalloutReferenceWorld.RequirePlayerItemAcquisition(records, source, command.Target);
                 }
                 var revision = inventory.Revision;
                 if (command.Kind == FalloutInventoryCommandKind.Add)
-                    inventory.Add(records, changedItem, command.Count, level(), command.Silent || !isPlayer, globals,
+                    inventory.Add(records, changedItem, command.Count, level(), command.Silent || !isPlayer, globals, Worn(command),
                         validateAddition: isPlayer ? selected => FalloutReferenceWorld.RequirePlayerItemAcquisition(
                             records, records.GetEffective(selected), command.Target) : null, leveledItems: world.LeveledItems);
                 else
@@ -139,11 +147,11 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
             case FalloutInventoryCommandKind.RemoveAll:
                 var destination = command.Destination is { } target ? Inventory(target) : null;
                 if (command.Destination is { } noteReceiver && IsPlayer(noteReceiver))
-                    foreach (var transferred in inventory.Items)
+                    foreach (var transferred in inventory.Items.Where(item => command.Only?.Invoke(records.GetEffective(item.FormKey)) != false))
                         FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(transferred.FormKey), noteReceiver);
                 if (!isPlayer && world.Get(command.Target).Injury?.Dead != true) prepareActorChange?.Invoke(command.Target);
                 inventory.RemoveAll(records, isPlayer, destination, command.RetainOwnership,
-                    command.Destination is { } receiver && IsPlayer(receiver) && !command.Silent);
+                    command.Destination is { } receiver && IsPlayer(receiver) && !command.Silent, command.Only);
                 if (!isPlayer) world.InventoryChanged(command.Target);
                 if (command.Destination is { } recipient && !IsPlayer(recipient)) world.InventoryChanged(recipient);
                 break;
@@ -159,7 +167,7 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
                     return;
                 }
                 if (records.GetEffective(item).Signature is not ("ARMO" or "WEAP"))
-                    throw new NotSupportedException("EquipItem consumption requires its book/ammo/ingestible owner.");
+                    return; // Nobody wears or wields such a thing.
                 if (inventory.Item(item) is null) return;
                 var wasEquipped = inventory.Equipped.Contains(records.RuntimeFormId(item));
                 var equipNotice = PrepareEquipmentNotice(item, isPlayer && !command.Silent && !wasEquipped, equipped: true);
@@ -179,11 +187,7 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
                 var removedEquipment = command.Item ?? throw new InvalidDataException("UnequipItem has no item.");
                 if (records.GetEffective(removedEquipment).Signature is not ("ARMO" or "WEAP"))
                     throw new InvalidDataException("UnequipItem requires armor or a weapon.");
-                // The direct resident source procedure accepts this argument
-                // but never reads it. It does not create a CannotWear ban.
-                if (command.NoEquip && !isPlayer && (!world.IsResident(command.Target) ||
-                    world.Get(command.Target).QuerySpatialPlacement is null || world.Get(command.Target).QueryNativeCondition is null))
-                    throw new NotSupportedException("UnequipItem NoEquip queued-process continuation is unbound.");
+                // The source accepts an argument that they are not to put it on again and never reads it.
                 if (!inventory.Equipped.Contains(records.RuntimeFormId(removedEquipment))) return;
                 var unequipNotice = PrepareEquipmentNotice(removedEquipment, isPlayer && !command.Silent, equipped: false);
                 if (isPlayer)

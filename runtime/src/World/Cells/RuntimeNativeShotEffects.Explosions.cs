@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -69,6 +70,24 @@ internal sealed partial class RuntimeNativeShotEffects
         public void Dispose() { if (!_started) root.Free(); }
     }
 
+    // The light a blast throws: whole at first, and gone within its first half second.
+    private void AddFlash(Node3D root, FalloutFormKey lamp)
+    {
+        var light = FalloutCellSceneReader.ReadLight(_records.GetEffective(lamp));
+        var rgb = FalloutPlacedLightResolver.NormalizeLightColor(light.ColorRgb);
+        var flash = new OmniLight3D
+        {
+            Name = "ExplosionLight",
+            LightColor = RetailLighting.GodotLightColor(new(rgb[0], rgb[1], rgb[2])),
+            LightEnergy = light.Intensity,
+            OmniRange = light.RadiusGameUnits * _units,
+            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
+            ShadowEnabled = false,
+        };
+        root.AddChild(flash);
+        flash.TreeEntered += () => flash.CreateTween().TweenProperty(flash, "light_energy", 0f, .5).SetTrans(Tween.TransitionType.Quad);
+    }
+
     internal PreparedExplosion PrepareExplosion(FalloutExplosion source, Transform3D transform)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -84,6 +103,7 @@ internal sealed partial class RuntimeNativeShotEffects
             if (source.SecondSound is { } second) _sounds.PrepareSound(second);
             if (source.Model is { } path)
                 root.AddChild(RuntimeNativeNifMeshBuilder.Build(ReadModel(path), _units, contentSource: _content).Root);
+            if (source.Light is { } lamp) AddFlash(root, lamp);
             var built = System.Diagnostics.Stopwatch.GetTimestamp();
             var controllers = root.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().ToArray();
             var duration = controllers.Select(controller => controller.FiniteEffectDuration).DefaultIfEmpty(0).Max();

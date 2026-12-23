@@ -68,10 +68,18 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void MoveTo(FalloutFormKey reference, FalloutFormKey destination, float x = 0, float y = 0, float z = 0)
     {
+        if (Gone(reference)) return;
+        MoveTo(reference, PlacementNow(destination), x, y, z);
+    }
+
+    // The game's own files strike a few people and things out for good; an order to them reaches nobody.
+    private bool Gone(FalloutFormKey reference) => Get(reference) is { Deleted: true } or { DeletePending: true };
+
+    internal void MoveTo(FalloutFormKey reference, FalloutReferencePlacement target, float x = 0, float y = 0, float z = 0)
+    {
+        if (Gone(reference)) return;
         var instance = Get(reference);
-        if (instance.Deleted || instance.DeletePending) throw new InvalidOperationException("Cannot move a deleted reference.");
         var previous = Placement(reference);
-        var target = Placement(destination);
         var moved = new FalloutReferencePlacement(target.Cell,
             [target.Position[0] + x, target.Position[1] + y, target.Position[2] + z], previous.RotationRadians);
         moved.Validate();
@@ -130,8 +138,6 @@ internal sealed partial class FalloutReferenceWorld
             throw new NotSupportedException("Player SetPos requires its queued player-axis transform owner.");
         if (axis is < 0 or > 2 || !float.IsFinite(value)) throw new InvalidDataException("Reference position axis/value is invalid.");
         var state = Get(reference);
-        if (records.GetEffective(state.Base).Signature is "STAT" or "SCOL" or "TREE" or "FLOR" or "FURN")
-            throw new NotSupportedException("SetPos for a placed static-form category requires its native form-type admission contract.");
         var placement = Placement(reference);
         if (state.QuerySpatialPlacement is { } live)
         {
@@ -142,10 +148,13 @@ internal sealed partial class FalloutReferenceWorld
         else if (state.PackageMotion is not null || state.Engagement is not null || state.SandboxAdmissionFailure is not null)
             throw new NotSupportedException("Cached actor SetPos requires its current source-space position owner.");
         var cell = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
-        if (axis < 2 && (cell.Flags & 1) == 0 && cell.Worldspace is not null &&
-            MathF.Floor(placement.Position[axis] / 4096) != MathF.Floor(value / 4096))
-            throw new NotSupportedException("SetPos across an exterior grid boundary requires its CELL transfer owner.");
+        var crosses = axis < 2 && (cell.Flags & 1) == 0 && cell.Worldspace is not null &&
+            MathF.Floor(placement.Position[axis] / 4096) != MathF.Floor(value / 4096);
         placement.Position[axis] = value;
+        // Over the edge of its square of land it belongs to the next one, where the land has one.
+        if (crosses && FalloutExteriorGrid.CellAt(records, cell.Worldspace!.Value,
+            ((int)MathF.Floor(placement.Position[0] / 4096), (int)MathF.Floor(placement.Position[1] / 4096))) is { } next)
+            placement = placement with { Cell = next };
         // SetPos is an exact source-space edit. It does not perform MoveTo's
         // authored navigation projection or substitute an editor position.
         SetPlacement(reference, placement);

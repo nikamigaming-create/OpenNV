@@ -12,11 +12,12 @@ internal sealed partial class FalloutReferenceWorld
         if (target == reference) throw new InvalidDataException("An actor cannot start combat against itself.");
         if (records.RuntimeFormId(target) != 0x14) _ = Actor(target);
         if (!IsEnabled(reference) || actor.Injury?.Dead == true || actor.Unconscious)
-            throw new NotSupportedException("Scripted combat for a disabled, dead or unconscious actor is unbound.");
+            return; // Nobody who is gone, dead or out cold takes up a fight.
         if (actor.Engagement is { } current)
         {
             if (current.Target == target) return;
-            throw new NotSupportedException("Scripted combat target replacement is unbound.");
+            // Told to turn on somebody else: the old fight ends and the new one starts.
+            actor.Engagement = null; actor.StopCombat?.Invoke();
         }
         actor.AggroWarning = null;
         actor.Engagement = new(target);

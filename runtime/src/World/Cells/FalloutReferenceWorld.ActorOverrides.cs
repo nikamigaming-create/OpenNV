@@ -152,7 +152,7 @@ internal sealed partial class FalloutReferenceWorld
         AcquiredPerks(reference).SelectMany(perk => _perkAbilities.Perk(perk).Entries);
 
     internal IEnumerable<FalloutAbilityModifier> PerkModifiers(FalloutFormKey reference) =>
-        AcquiredPerks(reference).SelectMany(perk => _perkAbilities.Perk(perk).Spells).Distinct().SelectMany(_perkAbilities.Spell);
+        WithGrantedSpells(reference, AcquiredPerks(reference).SelectMany(perk => _perkAbilities.Perk(perk).Spells).Distinct()).SelectMany(_perkAbilities.Spell);
 
     internal void ChangeFaction(FalloutFormKey reference, FalloutFormKey faction, int rank, bool changeBase)
     {
@@ -176,7 +176,7 @@ internal sealed partial class FalloutReferenceWorld
         return result;
     }
 
-    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) =>
+    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) => HoldsPlayerEnemy(actor, target) ? 1 :
         FalloutActorThreat.Relation(records, ActorFactions(actor), ActorFactions(target), FactionCombatReaction);
 
     internal void SetActorFlag(FalloutFormKey reference, bool value, bool friendlyHits)
@@ -200,7 +200,7 @@ internal sealed partial class FalloutReferenceWorld
         if (_actorOverrides.GetValueOrDefault(reference)?.CombatStyle is { } changed)
             return FalloutCombatStyle.Read(records.GetEffective(changed.Form));
         var instance = Actor(reference);
-        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 16, instance.Templates);
+        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 16, Settled(instance));
         var links = source.ReadSubrecords().Where(field => field.Signature == "ZNAM").ToArray();
         if (links.Length == 0) return null;
         if (links.Length != 1 || links[0].Data.Length != 4) throw new InvalidDataException("Actor combat-style link is invalid.");

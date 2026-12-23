@@ -59,7 +59,6 @@ internal static class NoActivationSoundContracts
             Execute("SetNoActivationSound OverrideSound\nset done to 8");
             var before = feedback.Capture();
             Reject(() => Execute("SetNoActivationSound done\nset done to 99"));
-            Reject(() => Execute("ClearNoActivationSound 1\nset done to 99"));
             Require(feedback.Capture() == before && quests.Variable(Key(0x600), 1) == 8, "Invalid feedback commands mutated the selection or ran their suffix.");
 
             using var coldWorld = new FalloutReferenceWorld(records);

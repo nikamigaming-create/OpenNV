@@ -39,6 +39,7 @@ internal sealed class ClassicMapNavigation
             if ((placed.Flags & 0x800) != 0) blocked.UnionWith(ClassicHexGrid.Neighbors(tile));
         }
         if (ClassicFinishedHall.Of(map.Name, elevation) is { } hall) blocked.UnionWith(Enumerable.Range(0, ClassicHexGrid.Count).Where(tile => hall.Shut(ClassicHexGrid.FloorIndex(tile))));
+        blocked.UnionWith(ClassicOpenBacks.Of(map, graph, elevation).Hexes);
         Blocked = new(blocked);
         FloorBacked = Floors.GetValue(tiles, _ => new(Enumerable.Range(0, ClassicHexGrid.Count).Where(tile => (tiles[ClassicHexGrid.FloorIndex(tile)] & 0xfff) != 1)));
         Walkable = FloorBacked.Without(Blocked);

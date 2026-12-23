@@ -68,6 +68,24 @@ internal sealed partial class FalloutReferenceWorld
         return (float)Menus.Query(condition.Argument1);
     }
 
+    // Somebody or something in another place has no body here: it stands still with its hands empty, a door is as it was left, and a routine is
+    // the one that the hour gives.
+    private float? Unseen(FalloutFormKey subject, FalloutConditionQuery condition)
+    {
+        if (subject == records.RuntimeFormKey(0x14) || Get(subject).QuerySpatialPlacement is not null) return null;
+        return condition.Kind switch
+        {
+            Function.GetCurrentAIPackage => UnloadedPackages?.Due(subject) is { } package &&
+                package.ReadSubrecords().FirstOrDefault(field => field.Signature == "PKDT").Data is { Length: >= 5 } declared ? FalloutPackageData.CurrentAiPackageCode(declared.Span[4]) : 0,
+            Function.GetIsCurrentPackage => UnloadedPackages?.Due(subject)?.FormKey == condition.FormArgument1 ? 1 : 0,
+            Function.GetOpenState => Get(subject).DoorOpen ? 1 : 3,
+            Function.IsMoving or Function.IsRunning or Function.IsSneaking or Function.IsWeaponOut or Function.IsInCombat or
+                Function.IsCurrentFurnitureRef or Function.IsCurrentFurnitureObj or Function.GetKnockedState or Function.GetWeaponAnimType or
+                Function.GetSitting or Function.GetSleeping or Function.GetAttacked or Function.GetHitLocation or Function.IsSwimming => 0,
+            _ => null,
+        };
+    }
+
     internal float QueryNativeCondition(FalloutFormKey subject, FalloutConditionQuery condition)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -79,6 +97,7 @@ internal sealed partial class FalloutReferenceWorld
             Function.GetInCell or Function.GetInCellParam or Function.GetInWorldspace => "live cell",
             _ => "authoritative native process",
         };
+        if (query is null && Unseen(subject, condition) is { } unseen) return unseen;
         return (query ?? throw new NotSupportedException(
             $"Condition {condition.Function} has no {owner} owner for {subject}."))(condition with
             { Declaration = condition.Declaration with { RunOn = 0, Reference = 0, Flags = (byte)(condition.Declaration.Flags & ~2) } });

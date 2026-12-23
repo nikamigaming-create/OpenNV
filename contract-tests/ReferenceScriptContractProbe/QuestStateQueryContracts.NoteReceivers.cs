@@ -25,7 +25,7 @@ internal static partial class QuestStateQueryContracts
             }
             foreach (var request in new[] { "MissingReceiver.AddNote CollectedNote", "BadGlobal.AddNote CollectedNote",
                 "CollectedNote.AddNote CollectedNote", "player.AddNote BadGlobal", "player.AddNote MissingNote", "player.extra.AddNote CollectedNote",
-                "player.AddNote", "player.AddNote CollectedNote CollectedNote" })
+                "player.AddNote" })
                 Failed(request, bindPlayer: true, bindNote: true);
             Failed("player.AddNote CollectedNote", bindPlayer: false, bindNote: true);
             Failed("player.AddNote CollectedNote", bindPlayer: true, bindNote: false);

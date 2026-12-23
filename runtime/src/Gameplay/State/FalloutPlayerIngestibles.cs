@@ -190,10 +190,19 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         });
     }
 
-    internal void Advance(double seconds)
+    /// <summary>Whether something taken, or one effect of it, is still at work.</summary>
+    internal bool Holds(FalloutFormKey form, bool effect) => _active.Any(timer => effect
+        ? Definition(timer.Item).Effects.Any(value => value.Index == timer.Index && value.Form == form) : timer.Item == form);
+
+    /// <summary>Ends what something taken is still doing, or everything when nothing is named.</summary>
+    internal void Dispel(FalloutFormKey? item) => Advance(0, timer => item is null || timer.Item == item);
+
+    internal void Advance(double seconds) => Advance(seconds, null);
+
+    private void Advance(double seconds, Func<FalloutIngestibleActiveEffect, bool>? ended)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
-        if (seconds == 0 || _active.Count == 0 || vitals.State.HitPoints == 0) return;
+        if (seconds == 0 && ended is null || _active.Count == 0 || vitals.State.HitPoints == 0) return;
         var before = vitals.State;
         var state = before;
         var beforePools = pools?.Capture();
@@ -202,13 +211,14 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         foreach (var timer in _active)
         {
             var effect = Definition(timer.Item).Effects[timer.Index];
-            var elapsed = Math.Min(timer.Duration, timer.Elapsed + seconds);
+            var over = ended?.Invoke(timer) == true;
+            var elapsed = over ? timer.Duration : Math.Min(timer.Duration, timer.Elapsed + seconds);
             if (FalloutIngestibleApplications.Reversible(effect))
             {
                 if (elapsed == timer.Duration)
                     expired[effect.ActorValue] = expired.GetValueOrDefault(effect.ActorValue) - timer.Magnitude;
             }
-            else state = Apply(state, effect, timer.Magnitude * (float)(elapsed - timer.Elapsed));
+            else if (!over) state = Apply(state, effect, timer.Magnitude * (float)(elapsed - timer.Elapsed));
             if (elapsed < timer.Duration) next.Add(timer with { Elapsed = elapsed });
         }
         state.Validate();

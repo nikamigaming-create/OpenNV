@@ -99,7 +99,7 @@ internal static partial class ScriptDeathContracts
             { Dead: true, DeathEventPending: false, DeathInventoryGranted: false }, "Kill invented a new death for an authored corpse.");
             Reject(() => cold.KillActor(Key(0x92), null, 0));
             Reject(() => cold.KillActor(Key(0x92), Key(0x30), 1));
-            foreach (var command in new[] { "KillActor player 1", "KillActor player 1 2", "player.Kill", "KillActor player 1 2 3" })
+            foreach (var command in new[] { "player.Kill", "KillActor WrongKiller" })
             {
                 Reject(() => coldScripts.ExecuteProgram(records.GetEffective(Key(0x92)), records.GetEffective(Key(0x52)),
                     FalloutGameModeProgram.Read("begin GameMode\n" + command + "\nend"), 0));

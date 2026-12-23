@@ -8,10 +8,11 @@ internal sealed class FalloutBarterPricing
     private readonly float _buyBase, _buyMultiplier, _sellBase, _sellMultiplier;
     private readonly float _conditionBase, _conditionMultiplier, _conditionExponent;
 
-    internal FalloutBarterPricing(FalloutPluginStack records)
+    internal FalloutBarterPricing(FalloutPluginStack records, Func<FalloutFormKey, int?>? scripted = null)
     {
         _buyBase = Setting(records, "fBarterBuyBase");
         _buyMultiplier = Setting(records, "fBarterBuyMult");
+        _scripted = scripted;
         _sellBase = Setting(records, "fBarterSellBase");
         _sellMultiplier = Setting(records, "fBarterSellMult");
         _conditionBase = Setting(records, "fItemConditionValueBase");
@@ -19,13 +20,15 @@ internal sealed class FalloutBarterPricing
         _conditionExponent = Setting(records, "fItemConditionValueExp");
     }
 
+    private readonly Func<FalloutFormKey, int?>? _scripted;
+
     internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount)
     {
         if (count <= 0 || count > item.Count) throw new ArgumentOutOfRangeException(nameof(count));
         if (discount is < -100 or > 100) throw new ArgumentOutOfRangeException(nameof(discount));
         if (!float.IsFinite(barterSkill) || barterSkill is < 0 or > 100)
             throw new InvalidDataException("Player Barter skill is outside runtime bounds.");
-        var value = item.Value ?? throw new NotSupportedException($"Item {item.FormKey} has no source-owned trade value.");
+        var value = _scripted?.Invoke(item.FormKey) ?? item.Value ?? throw new NotSupportedException($"Item {item.FormKey} has no source-owned trade value.");
         var baseFactor = vendorSells
             ? _buyBase + _buyMultiplier * (barterSkill / 100)
             : _sellBase + _sellMultiplier * (barterSkill / 100);

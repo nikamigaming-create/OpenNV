@@ -7,6 +7,7 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLifecycle
 {
+    internal bool ScriptIdlePlaying => _scriptIdleAnimation is not null;
     private RuntimeNativeNifAnimation? _scriptIdleAnimation;
     private FalloutIdleAnimationPlayback? _scriptIdleClock;
     private FalloutIdleTransition? _scriptIdleTransition;

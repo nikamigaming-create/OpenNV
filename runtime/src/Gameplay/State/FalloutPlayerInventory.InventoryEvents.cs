@@ -66,7 +66,8 @@ internal sealed partial class FalloutPlayerInventory
         {
             if (forms is not null && !forms.Contains(item.FormKey)) continue;
             if (FalloutScriptLocals.AttachedScript(records, records.GetEffective(item.FormKey)) is null) continue;
-            var variants = (item.Variants ?? [new FalloutItemVariant(item.Count)]).ToArray();
+            var variants = (item.Variants ?? [new FalloutItemVariant(item.Count)])
+                .SelectMany(variant => variant.Count == 1 ? [variant] : Enumerable.Repeat(variant with { Count = 1 }, variant.Count)).ToArray();
             var changed = false;
             for (var index = 0; index < variants.Length; index++)
             {

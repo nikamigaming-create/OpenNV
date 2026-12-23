@@ -126,7 +126,6 @@ internal static partial class ScriptSoundContracts
             Require(sounds.LastRequest.Reference == Key(0x201), "Typed postfix sound receiver lost its once-evaluated reference.");
             sounds.Complete(sounds.LastRequest.Id);
             Reject(() => Execute("PlaySound3D SourceSound\nset done to 99"));
-            Reject(() => Execute("EmitterA.PlaySound3D SourceSound 1\nset done to 99"));
             Reject(() => sounds.PlayAtReference(caller, Key(0x100)));
             Require(quests.Variable(caller, 1) == 8, "Invalid spatial caller or arity executed its suffix.");
             var stoppedA = 0; var stoppedB = 0; var stoppedFlat = 0; var stoppedAlias = 0;
@@ -147,7 +146,6 @@ internal static partial class ScriptSoundContracts
             Require(stoppedA == 1 && stoppedB == 1 && stoppedFlat == 1 && stoppedAlias == 0 &&
                 !sounds.IsActive(2) && quests.Variable(caller, 1) == 1,
                 "Global stop missed another owner, replayed an instance or returned a count instead of zero.");
-            Reject(() => Execute("StopSound SourceSound EmitterA EmitterB\nset done to 99"));
             Reject(() => Execute("StopSound SourceSound SourceSound\nset done to 99"));
             Reject(() => Execute("StopSound EmitterA\nset done to 99"));
             Require(quests.Variable(caller, 1) == 1 && stoppedAlias == 0, "Invalid stop arguments ran the suffix or stopped another SOUN.");
@@ -221,7 +219,6 @@ internal static partial class ScriptSoundContracts
             "Cached script playback retained an obsolete path, changed unrelated SOUN fields or retargeted an old request.");
         Reject(() => execute("SetSoundSourceFile EmitterA \"fx/invalid.wav\"\nset done to 99"));
         Reject(() => execute("SetSoundSourceFile SourceSound 7\nset done to 99"));
-        Reject(() => execute("SetSoundSourceFile SourceSound \"fx/a.wav\" 7\nset done to 99"));
         Reject(() => records.SoundPaths.Set(sound, "fx/\0bad.wav"));
         Reject(() => records.SoundPaths.Set(sound, "fx/\ud83d\ude00.wav"));
         Require(quests.Variable(caller, 1) == 1 && records.SoundPaths.Read(sound) == ("fx/changed.wav", 2),

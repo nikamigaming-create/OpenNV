@@ -59,6 +59,7 @@ internal partial class RuntimeNativeNpc
     private readonly List<OutgoingIdle> _outgoingIdles = [];
     private FalloutIdleDeactivation? _idleEaseIn;
     private FalloutIdleDeactivation? _currentIdleEaseOut;
+    internal bool ScriptIdlePlaying => _currentIdleRequest is not null;
     private bool _idleNaturalEndPending;
     private bool _idleRetirementPending;
     private Func<bool>? _idleRequestsReady;

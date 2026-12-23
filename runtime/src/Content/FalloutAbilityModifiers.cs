@@ -138,6 +138,15 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
         return modifiers;
     }
 
+    /// <summary>The quest stages that a perk sets when somebody is given it.</summary>
+    internal static IEnumerable<(FalloutFormKey Quest, short Stage)> PerkStages(FalloutPluginRecord perk)
+    {
+        var fields = perk.ReadSubrecords().ToArray();
+        for (var index = 0; index + 1 < fields.Length; index++)
+            if (fields[index].Signature == "PRKE" && fields[index].Data.Span[0] == 0 && fields[index + 1] is { Signature: "DATA", Data.Length: 8 } entry)
+                yield return (perk.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(entry.Data.Span)), entry.Data.Span[4]);
+    }
+
     internal (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Perk(FalloutFormKey form)
     {
         if (_perks.TryGetValue(form, out var cached)) return Project(cached);
@@ -168,8 +177,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 spells.Add(source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)));
             else if (header[0] == 2 && data.Length == 3)
             {
-                var type = group.Single(field => field.Signature == "EPFT").Data.Span;
-                var parameter = group.Single(field => field.Signature == "EPFD").Data.Span;
+                var type = group.SingleOrDefault(field => field.Signature == "EPFT").Data.Span;
+                var parameter = group.SingleOrDefault(field => field.Signature == "EPFD").Data.Span;
                 if (type.Length != 1 || type[0] != 1 || parameter.Length != 4 || data[2] == 0 ||
                     group.Any(field => field.Signature is not ("DATA" or "EPFT" or "EPFD" or "CTDA" or "PRKC")))
                     throw new NotSupportedException($"Perk {form} entry {data[0]} requires its condition/parameter owner.");
@@ -195,6 +204,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 entries.Add(new(data[0], data[1], value, conditions.GetValueOrDefault((byte)0) ?? [],
                     conditions.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<FalloutCondition>)pair.Value.ToArray()), sourceIndex));
             }
+            // The first kind sets a quest going when the perk is given; that is done where it is given.
+            else if (header[0] == 0 && data.Length == 8) { }
             else throw new NotSupportedException($"Perk {form} entry type {header[0]} is unbound.");
             ++sourceIndex;
             index = end;

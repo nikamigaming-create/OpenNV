@@ -742,7 +742,7 @@ public partial class RuntimeCoordinator
     private void AddExteriorEnvironment(Node3D root, FalloutCellDefinition cell)
     {
         var sky = new RuntimeNativeExteriorEnvironment { Name = "ExteriorSkyOwner" };
-        var imageSpace = FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.FormKey) ??
+        var imageSpace = NativeScriptedImageSpace(cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.FormKey) ??
             FalloutImageSpaceReader.ForWorld(_nativePluginStack!, cell.Worldspace ??
                 throw new InvalidDataException("Exterior environment has no worldspace."));
         sky.Compositor = AddNativeImageSpace(root, imageSpace,

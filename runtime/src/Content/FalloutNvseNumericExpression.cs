@@ -153,6 +153,9 @@ internal static class FalloutNvseNumericExpression
             {
                 var arguments = Arguments(token, command);
                 left = FunctionValue(command, arguments);
+                // Whatever stands behind the last argument of a question is passed over, as the game's compiler does.
+                if (precedence < 13 && command.Variadic is null)
+                    while (at < tokens.Count && (TryLiteral(tokens[at], out _) || Identifier(tokens[at]) && Priority(tokens[at]) < 0)) ++at;
             }
             else
             {
@@ -384,6 +387,8 @@ internal static class FalloutNvseNumericExpression
             "-" => Finite(first - second),
             "*" => Finite(first * second),
             "/" when second != 0 => Finite(first / second),
+            // As in the plain expressions: the run ends there, and nothing worse comes of it.
+            "/" => throw new FalloutScriptNoReferenceException("divisor"),
             _ => throw new NotSupportedException($"NVSE operator {op} is invalid or unbound."),
         };
     }

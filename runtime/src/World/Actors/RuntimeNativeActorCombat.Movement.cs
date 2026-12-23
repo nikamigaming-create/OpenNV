@@ -221,7 +221,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private Vector3? TacticalLanding(RuntimeNativePlayer? player, Func<Vector3, bool> allowed)
     {
         if (player is not { HexViewActive: true, HexBoard: { } board } || _mover is not { } mover ||
-            !mover.IsOnFloor() || _routeDoor is not null || _state.Restrained || _state.KnockedDown ||
+            !mover.IsOnFloor() || _routeDoor is not null || HeldStill || _state.KnockedDown ||
             _state.Unconscious || _context!.DialogueBusy?.Invoke(_state.Reference) == true) return null;
         _movementEdge ??= new(mover, _context.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
         return board.ClaimActorPad(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0, _movementEdge, allowed);

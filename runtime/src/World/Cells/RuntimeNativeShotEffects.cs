@@ -213,6 +213,13 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
         }
     }
 
+    /// <summary>A sound from a spot nothing stands on.</summary>
+    internal void Sound(FalloutFormKey sound, Vector3 from)
+    {
+        var spot = new Node3D(); AddChild(spot); spot.GlobalPosition = from;
+        _sounds.DispatchSound(sound, spot, () => { if (IsInstanceValid(spot)) spot.QueueFree(); });
+    }
+
     internal void LaunchProjectile(RuntimeNativeProjectileFlight projectile)
     {
         if (!IsInsideTree() || projectile.IsFinished || _projectiles.Contains(projectile))

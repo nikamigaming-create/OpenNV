@@ -26,7 +26,7 @@ internal static partial class QuestStateQueryContracts
             {
                 ShortCircuit(shared);
                 foreach (var running in new[] { false, true }) CompleteQuest(shared, running);
-                foreach (var target in new[] { "BadGlobal", "MissingQuest", "", "TargetQuest TargetQuest" })
+                foreach (var target in new[] { "BadGlobal", "MissingQuest", "" })
                     CompleteQuestRefusal(target, shared);
                 CompleteQuestRefusal("TargetQuest", shared, bindTarget: false);
                 foreach (var query in new[] { "GetQuestRunning", "GetQuestCompleted" })
@@ -84,7 +84,7 @@ internal static partial class QuestStateQueryContracts
             unselected.Tick();
             Require(unselected.Error is null && unselected.Value(2) == 7 && unselected.Value(3) == 1,
                 "Unselected objective query resolved a target or validated an unselected argument.");
-            foreach (var target in new[] { "BadGlobal 10", "MissingQuest 10", "TargetQuest -1", "TargetQuest .5", "TargetQuest 4294967296", "TargetQuest 1e309", "TargetQuest", "TargetQuest 10 11" })
+            foreach (var target in new[] { "BadGlobal 10", "MissingQuest 10", "TargetQuest -1", "TargetQuest .5", "TargetQuest 4294967296", "TargetQuest 1e309", "TargetQuest" })
                 Refusal("GetObjectiveCompleted", target, shared);
             Refusal("GetObjectiveCompleted", "TargetQuest 10", shared, bindTarget: false);
         }

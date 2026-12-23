@@ -58,10 +58,10 @@ internal static class VampireQueryContracts
                     !FalloutCondition.AllPass([condition with { Comparison = 1 }], conditions.Evaluate, true),
                     "Vampire query skipped authored comparison semantics.");
                 Reject(() => conditions.Evaluate(condition with { RunOn = 3 }));
-                Reject(() => Execute("set done to 6\nset result to player.GetVampire 1\nset done to 99"));
+                Reject(() => Execute("set done to 6\nset result to player.GetVampire *\nset done to 99"));
                 Check(quests.Variable(Key(0x600), 1) == 6, "Invalid query ran its script suffix or discarded the prefix.");
                 binding.Dispose();
-                Reject(() => Execute("set done to 7\nset result to GetVampire\nset done to 99"));
+                Reject(() => Execute("set done to 7\nset result to player.GetVampire\nset done to 99"));
                 Check(quests.Variable(Key(0x600), 1) == 7, "Missing query declaration hid failure or ran its suffix.");
                 Reject(() => conditions.Evaluate(condition));
             }

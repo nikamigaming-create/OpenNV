@@ -15,7 +15,7 @@ internal sealed record FalloutReferenceScriptEffect(FalloutReferenceEffectKind K
     FalloutFormKey? Target = null, FalloutFormKey? Argument = null, IReadOnlyList<bool>? Controls = null,
     bool Enable = false, short Stage = 0, int Value = 0, FalloutFormKey? Topic = null,
     bool Fade = false, string? NodeName = null, string? TexturePath = null, bool ForceSubtitles = false, float Scale = 1,
-    string? PackageEvent = null);
+    string? PackageEvent = null, string? Words = null);
 internal sealed record FalloutReferenceScriptHost(Func<FalloutFormKey, FalloutFormKey, bool> IsCurrentFurniture,
     Action<FalloutReferenceScriptEffect> Apply, Func<FalloutFormKey, int>? GetButtonPressed = null,
     Func<FalloutFormKey, bool>? IsTalking = null, Func<FalloutFormKey, string, double>? ActorValue = null,
@@ -41,7 +41,9 @@ internal sealed record FalloutReferenceScriptHost(Func<FalloutFormKey, FalloutFo
     Func<FalloutFormKey, float>? HealthPercentage = null,
     Func<string, int>? MiscStatistic = null, Func<FalloutFormKey, bool>? IsSneaking = null,
     Func<FalloutFormKey, FalloutFormKey?>? InventoryContainer = null,
-    Action<FalloutFormKey, FalloutFormKey?>? RemoveInventoryInstance = null, Action<double>? RewardKarma = null);
+    Action<FalloutFormKey, FalloutFormKey?>? RemoveInventoryInstance = null, Action<double>? RewardKarma = null,
+    IFalloutScriptEngine? Engine = null, Action<string>? CountStatistic = null,
+    Func<FalloutReferencePlacement?>? PlayerPlacement = null, Func<float>? UnitsToMetres = null);
 internal sealed record FalloutReferenceScriptEventResult(FalloutFormKey Reference, string Event, int Blocks, string? Error,
     string? RecoveredError = null);
 internal sealed record FalloutReferenceScriptEvent(string Name, FalloutFormKey? ActionReference = null,
@@ -286,13 +288,18 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         if (FalloutDialogueTopic.CodeLines(source).Any())
         {
             var program = FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result");
-            Execute(speaker, bindings, program, null, 0);
+            Execute(speaker, bindings, program, null, 0, own: FalloutScriptEffectLocals.OfResult(info.Record.FormKey, selected));
         }
         else
         {
-            ExecuteCompiled(speaker, bindings, new FalloutCompiledScriptVm(compiled.Span), null, 0);
+            ExecuteCompiled(speaker, bindings, new FalloutCompiledScriptVm(compiled.Span), null, 0, FalloutScriptEffectLocals.OfResult(info.Record.FormKey, selected));
         }
     }
+
+    /// <summary>Runs a piece of a script's own text by itself, for a check that must reach what no single playthrough does.</summary>
+    internal void ExecutePiece(FalloutPluginRecord owner, FalloutPluginRecord script, IReadOnlyList<FalloutPluginSubrecord> fields, string source) =>
+        Execute(owner.FormKey, Bindings(owner, script, fields), FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, .1,
+            own: script.Signature == "SCPT" ? null : FalloutScriptEffectLocals.OfResult(script.FormKey, fields));
 
     internal void ExecuteProgram(FalloutPluginRecord owner, FalloutPluginRecord script, FalloutGameModeProgram program, double seconds)
     {
@@ -336,15 +343,15 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         var reference = records.GetEffective(actor);
         if (reference.Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException("Package results require a placed actor as their calling reference.");
-        var bindings = Bindings(reference, program.Package, program.Fields);
+        var bindings = Bindings(reference, program.Package, program.Fields); var own = FalloutScriptEffectLocals.OfResult(program.Package.FormKey, program.Fields);
         if (FalloutDialogueTopic.CodeLines(program.Source).Any())
         {
             Execute(actor, bindings,
-                FalloutGameModeProgram.Read("begin Result\n" + program.Source + "\nend", "Result"), null, 0);
+                FalloutGameModeProgram.Read("begin Result\n" + program.Source + "\nend", "Result"), null, 0, own: own);
         }
         else if (!program.Compiled.IsEmpty)
         {
-            ExecuteCompiled(actor, bindings, new FalloutCompiledScriptVm(program.Compiled.Span), null, 0);
+            ExecuteCompiled(actor, bindings, new FalloutCompiledScriptVm(program.Compiled.Span), null, 0, own);
         }
         // Topic selection observes the committed script result. Native speech
         // owns its voice/results; the following event IDLE stays with the actor.
@@ -371,12 +378,12 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
 
     internal IEnumerable<bool> StageSteps(FalloutPluginRecord quest, IReadOnlyList<FalloutPluginSubrecord> fields, string source)
     {
-        var bindings = Bindings(quest, quest, fields);
+        var bindings = Bindings(quest, quest, fields); var own = FalloutScriptEffectLocals.OfResult(quest.FormKey, fields);
         if (FalloutDialogueTopic.CodeLines(source).Any())
             return Steps(quest.FormKey, bindings,
-                FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, 0);
+                FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, 0, effectLocals: own);
         var compiled = fields.SingleOrDefault(field => field.Signature == "SCDA").Data;
-        return compiled.IsEmpty ? [] : CompiledSteps(quest.FormKey, bindings, new FalloutCompiledScriptVm(compiled.Span), null, 0);
+        return compiled.IsEmpty ? [] : CompiledSteps(quest.FormKey, bindings, new FalloutCompiledScriptVm(compiled.Span), null, 0, own: own);
     }
 
     internal IReadOnlyList<FalloutScriptStatementInspection> Inspect(FalloutPluginRecord owner,
@@ -396,21 +403,21 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             FalloutScriptLocals.AttachedScript(records, target));
 
     private void Execute(FalloutFormKey source, FalloutScriptBindings bindings, FalloutGameModeProgram program,
-        FalloutFormKey? actor, double seconds, Func<FalloutSourceMessage, bool>? admitPrompt = null)
+        FalloutFormKey? actor, double seconds, Func<FalloutSourceMessage, bool>? admitPrompt = null, FalloutScriptEffectLocals? own = null)
     {
-        foreach (var _ in Steps(source, bindings, program, actor, seconds, admitPrompt: admitPrompt)) { }
+        foreach (var _ in Steps(source, bindings, program, actor, seconds, admitPrompt: admitPrompt, effectLocals: own)) { }
     }
 
     internal void ExecuteCompiled(FalloutFormKey source, FalloutScriptBindings bindings, FalloutCompiledScriptVm compiledProgram,
-        FalloutFormKey? actor, double seconds)
+        FalloutFormKey? actor, double seconds, FalloutScriptEffectLocals? own = null)
     {
-        foreach (var _ in CompiledSteps(source, bindings, compiledProgram, actor, seconds)) { }
+        foreach (var _ in CompiledSteps(source, bindings, compiledProgram, actor, seconds, own: own)) { }
     }
 
     internal IEnumerable<bool> CompiledSteps(FalloutFormKey source, FalloutScriptBindings bindings,
         FalloutCompiledScriptVm compiledProgram, FalloutFormKey? actor, double seconds,
-        FalloutScriptExecutionBudget? budget = null) =>
-        Steps(source, bindings, null!, actor, seconds, budget: budget, compiledProgram: compiledProgram);
+        FalloutScriptExecutionBudget? budget = null, FalloutScriptEffectLocals? own = null) =>
+        Steps(source, bindings, null!, actor, seconds, budget: budget, compiledProgram: compiledProgram, effectLocals: own);
 
     private IEnumerable<bool> Steps(FalloutFormKey source, FalloutScriptBindings bindings, FalloutGameModeProgram program,
         FalloutFormKey? actor, double seconds, FalloutUserFunctionFrame? frame = null, FalloutScriptExecutionBudget? budget = null,
@@ -500,6 +507,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         {
             if (FalloutScriptBindings.IsPlayer(name) || bindings.TryForm(name) is not null) return bindings.Reference(name);
             var value = Read(name);
+            if (value == 0) throw new FalloutScriptNoReferenceException(name);
             if (value <= 0 || value > uint.MaxValue || value != Math.Truncate(value))
                 throw new InvalidDataException("Script reference variable has no valid form identity.");
             var key = records.RuntimeFormKey((uint)value);
@@ -524,7 +532,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         }
         FalloutFormKey Quest(string name)
         {
-            var record = bindings.Form(name);
+            // A quest may be held in a variable, like anybody else.
+            var record = bindings.TryForm(name) ?? records.GetEffective(FormOf(name, argument => Read(argument), bindings));
             return record.Signature == "QUST" ? record.FormKey : throw new InvalidDataException("Script quest argument is not QUST.");
         }
         uint Index(double value) => value >= 0 && value <= uint.MaxValue && value == Math.Truncate(value) ?
@@ -537,6 +546,32 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         }
         FalloutScriptFunction? Function(string name) => FunctionFor(name, null);
         FalloutScriptFunction? FunctionFor(string name, FalloutScriptValue? caller)
+        {
+            name = Spoken(FalloutCompiledScriptCommands.FullName(name));
+            var asked = name[(name.LastIndexOf('.') + 1)..];
+            if (FunctionOf(name, caller) is not { } question) return null;
+            var actors = ActorQuestions.Contains(asked);
+            if (!actors && (caller is not null || name.Contains('.') || inventoryContext is not null)) return question;
+            // Asked of a thing that is nobody, or of no one at all, such a question answers nothing.
+            return FalloutScriptFunction.Typed(question.Arguments, arguments =>
+            {
+                if (caller is null && !name.Contains('.') && Signature(source) == "QUST" && !WorldWords.Contains(asked) && FalloutCompiledScriptCommands.NeedsReference(asked))
+                {
+                    Diverges(source, asked, "is asked of nobody and answers nothing"); return 0d;
+                }
+                if (actors && inventoryContext is null)
+                {
+                    var whom = caller?.FormKey(records) ?? (name.Contains('.') ? Reference(name[..name.LastIndexOf('.')]) : source);
+                    if (!IsPlacedActor(whom) && Signature(whom) is "REFR") return 0d;
+                }
+                return question.InvokeValue(arguments);
+            }, question.ReadOnly, question.Variadic);
+        }
+
+        // Said of the world and not of whoever stands before the dot.
+        static string Spoken(string name) => name.IndexOf('.') is var dot && dot > 0 && WorldWords.Contains(name[(dot + 1)..]) ? name[(dot + 1)..] : name;
+
+        FalloutScriptFunction? FunctionOf(string name, FalloutScriptValue? caller)
         {
             var parts = name.Split('.');
             var operation = parts[^1].ToLowerInvariant();
@@ -630,7 +665,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 return FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(itemContext.Container is { } itemContainer ? records.RuntimeFormId(itemContainer) : 0), readOnly: true);
             if (parts.Length <= 2 && operation == "getcontainer")
                 return FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
-                    (host.InventoryContainer ?? throw new NotSupportedException("GetContainer has no inventory-instance owner."))(Target()) is { } container
+                    (host.InventoryContainer ?? (_ => null))(Target()) is { } container
                         ? records.RuntimeFormId(container) : 0), readOnly: true);
             if (parts.Length <= 2 && operation == "placeatme")
                 return world.PlaceAtMe(Target, () => Conditions.PlayerPlacement?.Invoke(), () => Conditions.UnitsToMetres());
@@ -769,7 +804,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         .Contains(bindings.Form(args[0].Identifier!).FormKey) ? 1 : 0;
                 })
                 { Variadic = FalloutScriptArgumentKind.Number, ReadOnly = true };
-            if (parts.Length == 2 && parts[1].Equals("IsCurrentFurnitureRef", StringComparison.OrdinalIgnoreCase))
+            if (parts.Length <= 2 && parts[^1].Equals("IsCurrentFurnitureRef", StringComparison.OrdinalIgnoreCase))
                 return new([FalloutScriptArgumentKind.Identifier], arguments =>
                     host.IsCurrentFurniture(Target(), Reference(arguments[0].Identifier!)) ? 1 : 0);
             if (parts.Length <= 2 && parts[^1].Equals("GetPlayerTeammate", StringComparison.OrdinalIgnoreCase))
@@ -790,6 +825,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 return FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
                     world.Get(Target()).Injury?.Killer is { } killer ? records.RuntimeFormId(killer) : 0));
             if (parts.Length == 1 && FalloutInputQueries.Resolve(operation, host.Events, world.Controls) is { } inputQuery) return inputQuery;
+            if (parts.Length <= 2 && EngineFunction(operation, Target, bindings) is { } engineFunction) return engineFunction;
             return name.ToLowerInvariant() switch
             {
                 "getgameloaded" => new([], _ => Events().GetGameLoaded(bindings.Source) ? 1 : 0),
@@ -805,7 +841,12 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     (host.TagSkills?.IsTagged(arguments[0].Identifier!) ??
                         (host.IsPlayerTagSkill ?? throw new NotSupportedException("Player tag skills have no owner."))(arguments[0].Identifier!)) ? 1 : 0)
                 { ReadOnly = true },
-                "isactionref" => new([FalloutScriptArgumentKind.Identifier], arguments => actor == bindings.Reference(arguments[0].Identifier!) ? 1 : 0),
+                "isactionref" => new([FalloutScriptArgumentKind.Identifier], arguments =>
+                {
+                    // Nobody is not the one who did it.
+                    try { return actor == (arguments[0].Identifier!.Equals("self", StringComparison.OrdinalIgnoreCase) ? source : Reference(arguments[0].Identifier!)) ? 1 : 0; }
+                    catch (FalloutScriptNoReferenceException) when (!RefuseNobody) { return 0; }
+                }),
                 "getactionref" => FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(
                     actor is { } activator ? records.RuntimeFormId(activator) : 0)),
                 "abs" => new([FalloutScriptArgumentKind.Number], arguments => Math.Abs(arguments[0].Number)),
@@ -821,11 +862,13 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
         bool Boolean(string argument) => Number(argument) switch
         {
             0 => false,
-            1 => true,
+            // Any other whole number is as good as one.
+            var other when double.IsFinite(other) && other == Math.Truncate(other) => true,
             _ => throw new InvalidDataException("Script boolean argument is invalid."),
         };
         void Call(string command, IReadOnlyList<string> arguments)
         {
+            command = Spoken(FalloutCompiledScriptCommands.FullName(command)); arguments = FalloutCompiledScriptCommands.Taken(command, arguments);
             var parts = command.Split('.');
             var operation = parts[^1].ToLowerInvariant();
             if (parts.Length <= 2 && FalloutActorValueCommands.Operation(operation) is not null ||
@@ -840,6 +883,13 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             var target = parts.Length == 1 ? source : parts.Length == 2 ?
                 operation is "addnote" or "removenote" ? bindings.Reference(parts[0]) : Reference(parts[0]) :
                 throw new NotSupportedException("Script command target path is unbound.");
+            if (parts.Length == 1 && inventoryContext is null && !WorldWords.Contains(operation) && FalloutCompiledScriptCommands.NeedsReference(operation) && operation != "placeatme" && Signature(source) == "QUST")
+            {
+                Diverges(source, operation, "is told to nobody and does nothing"); return;
+            }
+            if (inventoryContext is null && ActorCommands.Contains(operation) && !IsPlacedActor(target) && Signature(target) is "REFR") return; // A thing can do no such thing.
+            if (inventoryContext is null && operation is "additem" or "removeitem" or "removeallitems" && records.RuntimeFormId(target) != 0x14 &&
+                records.GetEffective(target).Signature == "REFR" && records.GetEffective(world.Get(target).Base).Signature != "CONT") return; // It holds nothing.
             if (operation == "detonateplacedexplosives")
             {
                 if (arguments.Count != 0) throw new InvalidDataException("DetonatePlacedExplosives has no arguments.");
@@ -1075,16 +1125,21 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     break;
                 case "kill" or "killactor":
                     if (arguments.Count > 3) throw new InvalidDataException("KillActor has an invalid argument count.");
-                    if (arguments.Count > 1) throw new NotSupportedException("Script death limb/cause parameters have no source owner.");
-                    if (records.RuntimeFormId(target) == 0x14) throw new NotSupportedException("Script player death requires the player vitals owner.");
+                    if (records.RuntimeFormId(target) == 0x14)
+                    {
+                        if (host.Engine?.Do("killplayer", target, [], []) != true) throw new NotSupportedException("Script player death requires the player vitals owner.");
+                        break;
+                    }
                     var killer = arguments.Count == 0 || Number(arguments[0]) == 0 ? (FalloutFormKey?)null : Reference(arguments[0]);
-                    _ = world.KillActor(target, killer,
+                    var died = world.KillActor(target, killer,
                         (host.PlayerLevel ?? throw new NotSupportedException("Script death has no player-level owner."))(), host.Globals);
+                    // Which limb goes with them. What killed them only chooses the words for it, and none are shown here.
+                    if (died && arguments.Count > 1 && Number(arguments[1]) is >= 0 and <= 14 and var limb && limb == Math.Truncate(limb)) world.Sever(target, (byte)limb);
                     break;
                 case "playgroup" when arguments.Count == 2:
                     var initialization = Number(arguments[1]);
-                    if (initialization != Math.Truncate(initialization) || initialization is < 0 or > 2)
-                        throw new InvalidDataException("PlayGroup initialization must be 0, 1 or 2.");
+                    // Anything but the two ways of cutting in lets the group before it finish.
+                    if (initialization is not (1 or 2)) initialization = 0;
                     (host.PlayGroup ?? throw new NotSupportedException("PlayGroup has no animation owner."))
                         (target, arguments[0].Trim('"'), (int)initialization);
                     break;
@@ -1156,8 +1211,11 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     world.SetActorFlag(target, Boolean(arguments[0]), true);
                     break;
                 case "addperk" or "removeperk" when arguments.Count is 1 or 2:
-                    world.ChangePerk(target, bindings.Form(arguments[0]).FormKey, operation == "addperk",
-                        arguments.Count == 2 && Number(arguments[1]) != 0);
+                    var perk = bindings.Form(arguments[0]);
+                    world.ChangePerk(target, perk.FormKey, operation == "addperk", arguments.Count == 2 && Number(arguments[1]) != 0);
+                    if (operation == "addperk" && records.RuntimeFormId(target) == 0x14)
+                        foreach (var (stageQuest, stageIndex) in FalloutAbilityModifiers.PerkStages(perk))
+                            host.Apply(new(FalloutReferenceEffectKind.SetStage, source, stageQuest, Stage: stageIndex));
                     break;
                 case "setcs" or "setcombatstyle" when arguments.Count == 1:
                     world.SetCombatStyle(target, bindings.Form(arguments[0]).FormKey);
@@ -1174,7 +1232,9 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     world.SetUnconscious(target, Boolean(arguments[0]));
                     break;
                 case "setrestrained" when arguments.Count == 1:
-                    world.SetRestrained(target, Boolean(arguments[0]));
+                    if (records.RuntimeFormId(target) == 0x14)
+                        host.Apply(new(FalloutReferenceEffectKind.PlayerControls, source, Controls: [true, false, false, false, false, false, false], Enable: !Boolean(arguments[0])));
+                    else world.SetRestrained(target, Boolean(arguments[0]));
                     break;
                 case "setplayerteammate" when arguments.Count == 1:
                     world.SetPlayerTeammate(target, Boolean(arguments[0]));
@@ -1186,6 +1246,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     var moveZ = arguments.Count > 3 ? (float)Number(arguments[3]) : 0;
                     if (records.RuntimeFormId(target) == 0x14)
                         world.QueuePlayerMoveTo(source, moveDestination, moveX, moveY, moveZ);
+                    else if (records.RuntimeFormId(moveDestination) == 0x14)
+                        world.MoveTo(target, Conditions.PlayerPlacement?.Invoke() ?? throw new NotSupportedException("MoveTo player has no player placement."), moveX, moveY, moveZ);
                     else world.MoveTo(target, moveDestination, moveX, moveY, moveZ);
                     break;
                 case "short" or "int" or "long" or "float" or "ref" when parts.Length == 1 && arguments.Count == 1:
@@ -1258,7 +1320,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     break;
                 case "removeitem" when arguments.Count is 2 or 3:
                     var removed = Number(arguments[1]);
-                    if (removed <= 0 || removed > int.MaxValue || removed != Math.Truncate(removed)) throw new InvalidDataException("RemoveItem count must be a positive integer.");
+                    if (removed <= 0 && removed == Math.Truncate(removed)) break; // Nothing to take.
+                    if (removed > int.MaxValue || removed != Math.Truncate(removed)) throw new InvalidDataException("RemoveItem count must be a positive integer.");
                     var removedItem = bindings.Form(arguments[0]).FormKey;
                     var hideRemoval = arguments.Count == 3 && Boolean(arguments[2]);
                     if (host.Inventory is { } removalOwner)
@@ -1270,7 +1333,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     var quantity = Number(arguments[1]);
                     var addition = bindings.Form(arguments[0]);
                     if (quantity == 0 && addition.Signature == "NOTE" && target == records.RuntimeFormKey(0x14)) break;
-                    if (quantity <= 0 || quantity > int.MaxValue || quantity != Math.Truncate(quantity)) throw new InvalidDataException("AddItem count must be a positive integer.");
+                    if (quantity <= 0 && quantity == Math.Truncate(quantity)) break; // Nothing to give.
+                    if (quantity > int.MaxValue || quantity != Math.Truncate(quantity)) throw new InvalidDataException("AddItem count must be a positive integer.");
                     var addedItem = addition.FormKey;
                     var hideAddition = arguments.Count == 3 && Boolean(arguments[2]);
                     if (host.Inventory is { } additionOwner)
@@ -1317,21 +1381,22 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     if (removedNote.Signature != "NOTE") throw new InvalidDataException("RemoveNote target is not NOTE.");
                     host.Apply(new(FalloutReferenceEffectKind.RemoveNote, source, removedNote.FormKey));
                     break;
-                case "sayto" when arguments.Count is 2 or 3:
+                case "sayto" when arguments.Count is >= 2 and <= 4:
                     var sayTopic = bindings.Form(arguments[1]);
                     if (sayTopic.Signature != "DIAL") throw new InvalidDataException("SayTo topic is not DIAL.");
-                    host.Apply(new(FalloutReferenceEffectKind.SayTo, source, target, bindings.Reference(arguments[0]), Topic: sayTopic.FormKey,
-                        ForceSubtitles: arguments.Count == 3 && FalloutSayToCommand.SubtitleFlag(Number(arguments[2]))));
+                    host.Apply(new(FalloutReferenceEffectKind.SayTo, source, target, Reference(arguments[0]), Topic: sayTopic.FormKey,
+                        ForceSubtitles: arguments.Count >= 3 && FalloutSayToCommand.SubtitleFlag(Number(arguments[2]))));
                     break;
-                case "say" when arguments.Count is 1 or 2:
+                case "say" when arguments.Count is >= 1 and <= 5:
                     var speechTopic = bindings.Form(arguments[0]);
                     if (speechTopic.Signature != "DIAL") throw new InvalidDataException("Say topic is not DIAL.");
                     host.Apply(new(FalloutReferenceEffectKind.Say, source, target, Topic: speechTopic.FormKey,
-                        ForceSubtitles: arguments.Count == 2 && FalloutSayToCommand.SubtitleFlag(Number(arguments[1]))));
+                        ForceSubtitles: arguments.Count >= 2 && FalloutSayToCommand.SubtitleFlag(Number(arguments[1]))));
                     break;
                 case "look" when arguments.Count is 1 or 2:
-                    if (arguments.Count == 2 && Number(arguments[1]) != 0) throw new NotSupportedException("Whole-body Look is unbound.");
-                    host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target, bindings.Reference(arguments[0])));
+                    // Turning the whole body and not only the head is not drawn yet; the head turns, and this line says so.
+                    if (arguments.Count == 2 && Number(arguments[1]) != 0) Diverges(source, "Look", "turns the head and not the body");
+                    host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target, Reference(arguments[0])));
                     break;
                 case "stoplook" when arguments.Count <= 1:
                     host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target));
@@ -1366,11 +1431,11 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         host.Apply(new(FalloutReferenceEffectKind.ReferenceEnable, source, target, Enable: enable, Fade: fade));
                     break;
                 case "swaptexture" or "swaptextureonref" when parts.Length == 1 && arguments.Count == 3:
-                    host.Apply(new(FalloutReferenceEffectKind.Texture, source, bindings.Reference(arguments[0]),
+                    host.Apply(new(FalloutReferenceEffectKind.Texture, source, Reference(arguments[0]),
                         NodeName: StringArgument(arguments[1]), TexturePath: StringArgument(arguments[2])));
                     break;
                 case "showmap" when parts.Length == 1 && arguments.Count is 1 or 2:
-                    world.ShowMap(bindings.Reference(arguments[0]), arguments.Count == 2 && Boolean(arguments[1]));
+                    world.ShowMap(Reference(arguments[0]), arguments.Count == 2 && Boolean(arguments[1]));
                     break;
                 case "setobjectivedisplayed" or "setobjectivecompleted" when parts.Length == 1 && arguments.Count == 3:
                     quests.ApplyObjective(Quest(arguments[0]), Index(Number(arguments[1])),
@@ -1390,24 +1455,23 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 case "killquestupdates" or "kqu" when parts.Length == 1 && arguments.Count == 0:
                     quests.KillQuestUpdates();
                     break;
-                case "startconversation" when arguments.Count is 1 or 2:
-                    var topic = arguments.Count == 2 ? bindings.Form(arguments[1]) : null;
+                case "startconversation" when arguments.Count is >= 1 and <= 6:
+                    var topic = arguments.Count >= 2 ? bindings.Form(arguments[1]) : null;
                     if (topic is not null && topic.Signature != "DIAL") throw new InvalidDataException("StartConversation topic is not DIAL.");
                     host.Apply(new(FalloutReferenceEffectKind.Conversation, source, target,
-                        bindings.Reference(arguments[0]), Topic: topic?.FormKey));
+                        Reference(arguments[0]), Topic: topic?.FormKey));
                     break;
                 case "enableplayercontrols" or "disableplayercontrols" when parts.Length == 1 && arguments.Count <= 7:
                     host.Apply(new(FalloutReferenceEffectKind.PlayerControls, source,
                         Controls: arguments.Select(Boolean).ToArray(), Enable: operation == "enableplayercontrols"));
                     break;
-                case "showmessage" when parts.Length == 1 && arguments.Count is 1 or 2:
+                case "showmessage" when arguments.Count is >= 1 and <= 10:
                     var message = bindings.Form(arguments[0]);
                     if (message.Signature != "MESG") throw new InvalidDataException("ShowMessage target is not MESG.");
-                    if (arguments.Count == 2) _ = Number(arguments[1]); // Formatting argument is unused when the source has no substitution.
                     var prompt = FalloutSourceMessage.Read(message);
-                    if (prompt.Text.Contains('%')) throw new NotSupportedException("ShowMessage formatting is unbound.");
+                    var worded = FalloutMessageWords.Contains(prompt.Text) ? FalloutMessageWords.Fill(prompt.Text, [.. arguments.Skip(1).Select(Number)]) : null;
                     if (admitPrompt?.Invoke(prompt) != false)
-                        host.Apply(new(FalloutReferenceEffectKind.Message, source, message.FormKey));
+                        host.Apply(new(FalloutReferenceEffectKind.Message, source, message.FormKey, Words: worded));
                     break;
                 case "showlovetestermenuparams" when parts.Length == 1 && arguments.Count == 1:
                     var total = checked((int)Index(Number(arguments[0])));
@@ -1440,8 +1504,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     break;
                 case "removeme" when arguments.Count <= 1:
                     var removeMeDestination = arguments.Count == 0 || arguments[0] == "0" ? (FalloutFormKey?)null : Reference(arguments[0]);
-                    (host.RemoveInventoryInstance ?? throw new NotSupportedException("RemoveMe has no inventory-instance owner."))
-                        (target, removeMeDestination);
+                    // Something that lies in the world is in nobody's bag to be taken out of.
+                    host.RemoveInventoryInstance?.Invoke(target, removeMeDestination);
                     break;
                 case "activate" when arguments.Count == 0:
                     host.Apply(new(FalloutReferenceEffectKind.DefaultActivate, source, target, actor));
@@ -1457,6 +1521,12 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     host.Apply(new(FalloutReferenceEffectKind.SetStage, source, Quest(arguments[0]), Stage: (short)stage));
                     break;
                 default:
+                    if (EngineCommand(operation, target, arguments, new(source, bindings, Number, Reference))) break;
+                    // A question that stands by itself is asked and its answer dropped.
+                    if (Function(command) is { } dropped)
+                    {
+                        _ = FalloutNvseNumericExpression.EvaluateValue([command, .. arguments], values, Function, UserFunction); break;
+                    }
                     if (host.Command is null) throw new NotSupportedException($"Reached object-script command {command} ({arguments.Count} arguments) has no owner.");
                     host.Command(source, bindings, command, arguments);
                     break;
@@ -1481,11 +1551,53 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 Function,
                 values,
                 index => records.GetEffective(source).Signature == "QUST" ? quests.Variable(source, index) : world.Get(source).Read(index));
-            return world.ScriptManualSaves.Execute(source, records.GetEffective(bindings.Source),
-                compiledProgram.ProgramSha256, compiledProgram.Steps(env, budget), inventoryContext?.Caller);
+            return UntilNobody(source, world.ScriptManualSaves.Execute(source, records.GetEffective(bindings.Source),
+                compiledProgram.ProgramSha256, compiledProgram.Steps(env, budget), inventoryContext?.Caller));
         }
-        return world.ScriptManualSaves.Execute(source, records.GetEffective(bindings.Source), program,
-            program.Steps(Read, Write, Call, Function, UserFunction, budget, values), inventoryContext?.Caller);
+        return UntilNobody(source, world.ScriptManualSaves.Execute(source, records.GetEffective(bindings.Source), program,
+            program.Steps(Read, Write, Call, Function, UserFunction, budget, values), inventoryContext?.Caller));
+    }
+
+    private static readonly HashSet<string> WorldWords = new(StringComparer.OrdinalIgnoreCase)
+    { "PlaySound", "ShowMap", "IsHardcore", "SetPlayerTagSkill", "RewardXP", "RewardKarma", "WakeUpPC", "SetPCSleepHours", "GetGlobalValue", "GetSecondsPassed" };
+    private static readonly HashSet<string> ActorCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Kill", "KillActor", "StartCombat", "StopCombat", "SetAV", "SetActorValue", "ModAV", "ModActorValue", "ForceAV", "ForceActorValue", "DamageAV", "DamageActorValue", "RestoreAV",
+        "RestoreActorValue", "RemoveFromFaction", "AddToFaction", "SetFactionRank", "ModFactionRank", "EquipItem", "UnequipItem", "EvaluatePackage", "EVP", "AddScriptPackage", "RemoveScriptPackage",
+        "PushActorAway", "SetUnconscious", "SetRestrained", "SetActorsAI", "SetActorFullName", "SetGhost", "SetAlert", "ResurrectActor", "Resurrect", "SetEssential", "ForceFlee", "ResetHealth",
+        "AddPerk", "RemovePerk", "AddSpell", "RemoveSpell", "SetPlayerTeammate", "SetForceSneak", "SetCombatStyle", "SetCS", "SendAssaultAlarm", "SendTrespassAlarm", "ResetInventory",
+    };
+    private static readonly HashSet<string> ActorQuestions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "GetInFaction", "GetFactionRank", "HasMagicEffect", "IsWeaponOut", "GetActorValue", "GetAV", "GetBaseActorValue", "GetBaseAV", "GetPermanentActorValue", "GetPermAV", "GetDead", "GetIsCurrentPackage",
+        "GetCurrentAIPackage", "GetCurrentAIProcedure", "IsInCombat", "GetIsSex", "GetIsRace", "GetEquipped", "GetHealthPercentage", "GetUnconscious", "GetRestrained", "IsSneaking", "GetSitting",
+        "GetSleeping", "IsTalking", "GetTalkedToPC", "GetDisposition", "GetLevel", "HasPerk", "GetIsCreature", "GetIsCreatureType", "GetWeaponAnimType", "GetKnockedState", "IsMoving", "IsRunning",
+        "GetDetected", "GetPlayerTeammate", "GetAlarmed", "GetCombatTarget", "IsKiller", "GetIsClass", "GetIsVoiceType", "IsSpellTarget", "GetIsPlayableRace", "GetIsAlignment",
+    };
+
+    // The player stands in no file, and is somebody all the same.
+    private string Signature(FalloutFormKey key) => records.RuntimeFormId(key) == 0x14 ? "ACHR" : records.GetEffective(key).Signature;
+
+    /// <summary>Set by a check that must know when a run ended because a variable held nobody.</summary>
+    internal bool RefuseNobody { get; init; }
+
+    // The game's own scripts end their run where a variable holds nobody, and begin afresh the next time.
+    private IEnumerable<bool> UntilNobody(FalloutFormKey source, IEnumerable<bool> steps)
+    {
+        using var step = steps.GetEnumerator();
+        while (true)
+        {
+            try { if (!step.MoveNext()) yield break; }
+            catch (FalloutScriptNoReferenceException error) when (!RefuseNobody) { Diverges(source, "reference", error.Message); yield break; }
+            yield return step.Current;
+        }
+    }
+
+    // Said once for each script and thing, so that what is not done yet can be read in the log and never fills it.
+    private readonly HashSet<(FalloutFormKey, string)> _said = [];
+    private void Diverges(FalloutFormKey source, string command, string how)
+    {
+        if (_said.Count < 4096 && _said.Add((source, command))) Console.WriteLine($"OPENNV_SCRIPT_DIVERGES source={source} command={command} {how}");
     }
 
     private static string StringArgument(string token) => token.Length >= 2 && token[0] == '"' && token[^1] == '"' &&

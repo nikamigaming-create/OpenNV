@@ -80,8 +80,11 @@ internal static partial class ScriptSourceStringProbe
         Reject(() => Evaluate("Query MissingOwner.name"));
         Require(!calls.Any(value => value.StartsWith("query:", StringComparison.Ordinal)),
             "The source-string contract leaked into ordinary strings, arithmetic or unknown qualified names.");
+        calls.Clear();
+        Require(Evaluate("Query fValue extra 5").Number == 11 && calls.SequenceEqual(["query:fValue"]),
+            "A spare operand behind a question's last argument was read or refused.");
         calls.Clear(); metadata = 0;
-        foreach (var expression in new[] { "Query fValue extra", "Store fValue", "Query fValue +", "Query (Text))" })
+        foreach (var expression in new[] { "Store fValue", "Query fValue +", "Query (Text))" })
             Reject(() => Evaluate(expression));
         Require(calls.Count == 0 && metadata == 0, "Malformed syntax invoked a source-string read before parsing completed.");
         var noOwner = new FalloutScriptValueContext(_ => throw new InvalidDataException("Unexpected read."), (_, _) => { });
@@ -185,7 +188,6 @@ internal static partial class ScriptSourceStringProbe
         foreach (var statement in new[]
         {
             "SetNumericGameSetting prefix (GetGameLoaded)",
-            "SetNumericGameSetting fSourceNumber (GetGameLoaded) trailing",
             "SetNumericGameSetting fSourceNumber (GetGameLoaded) (1 +)",
         })
         {

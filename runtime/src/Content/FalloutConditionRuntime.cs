@@ -85,6 +85,7 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 SecondUnused(condition); return Required(world, "used-item IDLE selection").QueryUsedItem(condition);
             case Function.GetPCEnemyofFaction:
                 SecondUnused(condition);
+                if (world is not null) return world.PlayerEnemy(Form(condition, "FACT")) ? 1 : 0;
                 var faction = records.GetEffective(Form(condition, "FACT"));
                 var factionFlags = faction.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span;
                 if (factionFlags.Length is not (1 or 4)) throw new InvalidDataException("Faction flags require one or four source bytes.");
@@ -149,7 +150,8 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 SecondUnused(condition);
                 // Native requires both actor references; a null target leaves
                 // its initialized zero, before any disposition calculation.
-                return condition.IsNullFormArgument1(records) ? 0 : NativeValue(subject, condition);
+                return condition.IsNullFormArgument1(records) ? 0 : world is not null && subject != records.RuntimeFormKey(0x14)
+                    ? world.Disposition(subject, condition.FormArgument1) : NativeValue(subject, condition);
             case Function.IsTrespassing:
                 NoArguments(condition);
                 return Required(world, "cell ownership").HasUnownedCell(subject, PlayerPlacement?.Invoke(), UnitsToMetres())

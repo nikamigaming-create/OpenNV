@@ -20,7 +20,9 @@ internal sealed partial class FalloutReferenceWorld
             if (flags.Length != 24) throw new InvalidDataException("Moved actor model flags have an invalid extent.");
             if ((BinaryPrimitives.ReadUInt32LittleEndian(flags) & 0x00800000) != 0) return placement;
         }
-        return Walkable(placement);
+        // Where the game knows of nowhere to walk, they stand exactly where they were sent.
+        try { return Walkable(placement); }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return placement; }
     }
 
     /// <summary>The nearest place to walk on that the owned game knows, up to one cell away.</summary>

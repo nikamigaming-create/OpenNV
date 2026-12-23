@@ -13,8 +13,26 @@ internal sealed partial class FalloutReferenceWorld
         var instance = Get(reference);
         if (records.GetEffective(instance.Base).Signature is not ("NPC_" or "CREA"))
             throw new InvalidDataException($"Actor value target {reference} is not an actor.");
+        // A script may name somebody whom no cell has shown yet. Who they are out of their list is settled then, once, and kept.
+        if (instance.Templates is null && Selecting is { } level && !_selecting)
+        {
+            _selecting = true;
+            try { InitializeActorTemplates(reference, level.Level(), level.Globals); }
+            finally { _selecting = false; }
+        }
         return instance;
     }
+
+    private bool _selecting;
+    // Who somebody out of a list is, settled now where it was not yet.
+    private FalloutActorTemplateSelection? Settled(FalloutReferenceInstance instance)
+    {
+        if (instance.Templates is null && Selecting is not null && !_selecting) _ = Actor(instance.Reference);
+        return instance.Templates;
+    }
+
+    /// <summary>What settles who somebody from a levelled list is: how far the player has come, and the numbers that weigh the lists.</summary>
+    internal (Func<int> Level, FalloutGlobalState? Globals)? Selecting { get; set; }
 
     internal float ActorValue(FalloutFormKey reference, string name) => ActorValue(reference, name, FalloutActorValueRead.Current);
 
@@ -85,7 +103,7 @@ internal sealed partial class FalloutReferenceWorld
         return source with
         {
             Aggression = Value(FalloutActorValueId.Aggression, source.Aggression, 3),
-            Confidence = Value(FalloutActorValueId.Confidence, source.Confidence, 4),
+            Confidence = ScriptFact(FalloutScriptFactKind.ForceFlee, reference) is not null ? (byte)0 : Value(FalloutActorValueId.Confidence, source.Confidence, 4),
             Energy = Value(FalloutActorValueId.Energy, source.Energy, byte.MaxValue),
             Assistance = Value(FalloutActorValueId.Assistance, source.Assistance, 2),
         };
@@ -144,6 +162,7 @@ internal sealed partial class FalloutReferenceWorld
     internal void ChangeActorValue(FalloutFormKey reference, string name, string operation, double argument)
     {
         var instance = Actor(reference);
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
         var value = (float)FalloutActorValueCommands.Argument(operation, argument);
         var kind = FalloutActorValueCommands.Operation(operation) ?? throw new NotSupportedException($"Actor value operation {operation} is unbound.");
         if (name.Equals("karma", StringComparison.OrdinalIgnoreCase)) return;

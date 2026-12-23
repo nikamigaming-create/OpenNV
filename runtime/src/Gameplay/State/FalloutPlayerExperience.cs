@@ -17,6 +17,16 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
         _perkConditions = evaluate;
     }
 
+    /// <summary>Puts the player at the start of a level, up or down, as the test scripts do.</summary>
+    internal void SetLevel(int level)
+    {
+        var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
+        var before = vitals.State; var points = vitals.ExperienceThreshold(Math.Clamp(level, 1, cap));
+        if (points <= before.ExperiencePoints) { vitals.Publish(before with { ExperiencePoints = points }); return; }
+        vitals.Publish(before with { ExperiencePoints = points });
+        ExperienceChanged?.Invoke(before.ExperiencePoints, points);
+    }
+
     internal int Reward(double operand)
     {
         if (!double.IsFinite(operand) || operand != Math.Truncate(operand) || operand < int.MinValue || operand > int.MaxValue)

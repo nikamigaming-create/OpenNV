@@ -56,7 +56,7 @@ internal sealed partial class CellNavigationGraph
             source.Edges.Select(value => new NavigationExternalConnection(value.Mesh.ToString(), value.Triangle, value.Type)).ToArray());
         }).ToArray();
         foreach (var mesh in meshes) mesh.ValidateAdjacency(cancellation);
-        var graph = new CellNavigationGraph(meshes);
+        var graph = new CellNavigationGraph(meshes) { Closed = stack.NavigationClosed };
         graph.DoorAssociations = sources.SelectMany(source => source.Doors.Select(door =>
             new NavigationDoorAssociation(source.Form, door, source.Triangles.Length))).ToArray();
         graph.DoorAssociationErrors = graph.DoorAssociations.Where(value => !value.Resolvable)

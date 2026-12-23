@@ -41,6 +41,7 @@ internal static class ReputationContracts
                         "if GetReputationPct FirstRep 0 != 2.5\nUnownedBadCommand\nendif\n" +
                         "if 0 && GetReputationPct FirstRep 2\nUnownedBadCommand\nendif\n" +
                         "SetReputation FirstRep 0 -8.5\nend"))),
+                Record("GMST", 16, Field("EDID", Text("fReputationBumpVeryMajor")), Field("DATA", BitConverter.GetBytes(12f))),
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80,
                     Record("REFR", 0x90, Field("NAME", BitConverter.GetBytes(7u)), Field("DATA", new byte[24])),
                     Record("REFR", 0x91, Field("NAME", BitConverter.GetBytes(10u)), Field("DATA", new byte[24])),
@@ -64,12 +65,17 @@ internal static class ReputationContracts
             foreach (var form in new uint[] { 3, 4, 5, 6, 15 })
                 Reject(() => world.ReputationPercentage(Key(form), 0));
             var capture = RoundTrip(world.CaptureReputations());
-            foreach (var (reference, command) in new[] { (0x91u, "AddReputation"), (0x92u, "RemoveReputation") })
+            using (var stepped = new FalloutReferenceWorld(records))
             {
-                var result = scripts.Activate(Key(reference), records.RuntimeFormKey(0x14));
-                Require(result.Error?.Contains(command, StringComparison.OrdinalIgnoreCase) == true &&
-                    JsonSerializer.Serialize(world.CaptureReputations()) == JsonSerializer.Serialize(capture),
-                    "Unbound reputation effect was hidden by the independent setter or partly changed reputation.");
+                stepped.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+                stepped.SetReputation(Key(1), 0, 50); stepped.SetReputation(Key(1), 1, 20);
+                var steps = new FalloutReferenceScripts(records, stepped, new(records), new((_, _) => false, _ => { }));
+                Require(steps.Activate(Key(0x91), records.RuntimeFormKey(0x14)).Error is null &&
+                    stepped.Reputation(Key(1), 1) == 32 && stepped.Reputation(Key(1), 0) == 50,
+                    "The fifth step of fame did not rise by the size that the game settings give.");
+                Require(steps.Activate(Key(0x92), records.RuntimeFormKey(0x14)).Error is null &&
+                    stepped.Reputation(Key(1), 0) == 38 && stepped.Reputation(Key(1), 1) == 32,
+                    "The fifth step taken from the other side did not fall by the same size.");
             }
             using var precision = new FalloutReferenceWorld(records);
             precision.SetReputation(Key(2), 1, 1.1);
@@ -82,7 +88,8 @@ internal static class ReputationContracts
             foreach (var form in new uint[] { 3, 4, 5, 6 }) Reject(() => world.SetReputation(Key(form), 1, 5));
             foreach (var amount in new[] { double.NaN, double.PositiveInfinity, double.MaxValue })
                 Reject(() => world.SetReputation(Key(1), 1, amount));
-            foreach (var axis in new[] { -1d, .5, 2, double.NaN }) Reject(() => world.SetReputation(Key(1), axis, 1));
+            foreach (var axis in new[] { -1d, .5, 3, double.NaN }) Reject(() => world.SetReputation(Key(1), axis, 1));
+            world.SetReputation(Key(1), 2, 1); // There is no third side, and nothing comes of naming it.
             Require(JsonSerializer.Serialize(world.CaptureReputations()) == JsonSerializer.Serialize(capture), "Rejected write mutated reputation.");
             foreach (var invalid in new[]
             {

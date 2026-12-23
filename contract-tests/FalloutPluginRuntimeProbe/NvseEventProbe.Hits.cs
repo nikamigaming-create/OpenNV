@@ -40,7 +40,7 @@ internal static partial class NvseEventProbe
             world.BeforeActorHit(player);
             Require(Value(2) == 3 && Value(3) == 0x14 && Value(10) == .125 &&
                 Count(first) == 1 && Count(second) == 1 && Count(player) == 1,
-                "Hit callback lost its actual typed caller or failed to publish source-owned state.");
+                $"Hit callback lost its actual typed caller or failed to publish source-owned state. calls={Value(2)} target={Value(3)} elapsed={Value(10)} counts={Count(first)}/{Count(second)}/{Count(player)} {JsonSerializer.Serialize(events.Hits.State)}");
             HitReject(() => executor.DispatchHitCallbacks(first, double.NaN));
             HitReject(() => executor.DispatchHitCallbacks(first, -1));
             Require(Value(2) == 3, "Invalid hit frame time ran source callbacks.");
@@ -77,18 +77,19 @@ internal static partial class NvseEventProbe
             foreach (var command in new[]
             {
                 "SetOnHitEventHandler GlobalHit",
-                "SetOnHitEventHandler GlobalHit 1 ActorOne ActorTwo",
                 "SetOnHitEventHandler ActorOne 1",
-                "SetOnHitEventHandler \"GlobalHit\" 1",
                 "SetOnHitEventHandler GlobalHit ActorOne",
                 "SetOnHitEventHandler GlobalHit 0.5",
-                "SetOnHitEventHandler GlobalHit 1 \"ActorOne\"",
                 "SetOnHitEventHandler GlobalHit 1 1296",
                 "SetOnHitEventHandler GlobalHit 1 WrongFilter",
                 "SetOnHitEventHandler GlobalHit 1 MalformedFilters",
                 "SetOnHitEventHandler BrokenHit 1",
                 "SetOnHitEventHandler UnboundHit 1",
-            }) HitReject(() => Run(command));
+            })
+            {
+                try { HitReject(() => Run(command)); }
+                catch (InvalidOperationException error) { throw new InvalidOperationException(command + ": " + error.Message, error); }
+            }
             Require(JsonSerializer.Serialize(events.Hits.State) == before,
                 "An invalid source argument, filter or function partially changed existing registrations.");
             Run("SetOnHitEventHandler BrokenHit 0");

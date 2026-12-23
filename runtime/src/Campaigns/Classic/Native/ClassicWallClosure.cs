@@ -195,6 +195,31 @@ internal static class ClassicWallClosure
         return made;
     }
 
+    /// <summary>Walls under the edge of a roof that the picture's own edge cut through, made of the plainest wall that stands near.</summary>
+    internal static IReadOnlyList<Leg> Back(Node3D parent, IReadOnlyList<Leg> standing, IReadOnlyList<ClassicOpenBacks.Side> sides, uint layers)
+    {
+        const float Drawn = 2.4f, Set = .1f; var made = new List<Leg>();
+        var plain = standing.Where(leg => !leg.Blob && leg.Top is > 2 and < 2.8f && leg.To - leg.From is > .7f and < 3 && leg.Root.HasMeta("source_art")).ToArray(); if (plain.Length == 0) return [];
+        var common = plain.GroupBy(leg => leg.Root.GetMeta("source_art").AsString()).ToDictionary(row => row.Key, row => row.Count());
+        foreach (var side in sides)
+        {
+            float across = side.At + side.Inside * Set, from = side.From - Set, to = side.To + Set; var (x, z) = side.AlongX ? ((from + to) / 2, across) : (across, (from + to) / 2);
+            // Whatever of it has a wall of its own is left alone.
+            var open = new List<(float From, float To)> { (from, to) };
+            foreach (var leg in standing.Where(leg => !leg.Blob && leg.AlongX == side.AlongX && leg.Top > 1.2f && Math.Abs(leg.Across - side.At) < Drawn))
+                open = [.. open.SelectMany(row => new[] { (row.From, To: Math.Min(row.To, leg.From)), (From: Math.Max(row.From, leg.To), row.To) }).Where(row => row.Item2 - row.Item1 > .5f)];
+            // What is left beside a wall of its own is only the roof's overhang at a corner.
+            open.RemoveAll(row => row.To - row.From < 2.4f && row.To - row.From < to - from - .1f); if (open.Count == 0) continue;
+            float Far(Leg leg) { var (a, b) = leg.AlongX ? ((leg.From + leg.To) / 2, leg.Across) : (leg.Across, (leg.From + leg.To) / 2); return new Vector2(a - x, b - z).Length(); }
+            var near = plain.Where(leg => Far(leg) < 40).ToArray(); if (near.Length == 0) continue;
+            var kind = near.GroupBy(leg => leg.Root.GetMeta("source_art").AsString()).OrderByDescending(row => row.Sum(leg => 1 / (2 + Far(leg)))).ThenByDescending(row => common[row.Key]).First();
+            var pattern = kind.OrderBy(leg => leg.AlongX == side.AlongX ? 0 : 1).ThenBy(Far).First();
+            foreach (var (start, end) in open) made.Add(pattern.AlongX == side.AlongX ? Carry(parent, pattern, start, end, null, 0, layers, across) : Carry(parent, pattern, start, end, across, 0, layers));
+        }
+        if (made.Count > 0) GD.Print($"OPENNV_CLASSIC_BACKS walls={made.Count} length={made.Sum(leg => leg.To - leg.From):f0}");
+        return made;
+    }
+
     // The same wall once more, squeezed or repeated to fill the stretch.
     private static Leg Carry(Node3D parent, Leg leg, float from, float to, float? turned, int tile, uint layers, float? opposite = null)
     {

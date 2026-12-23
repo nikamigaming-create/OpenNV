@@ -24,8 +24,8 @@ internal static class HardcoreQueryContracts
         foreach (var bad in new[] { "player.IsHardcore", "IsHardcore 1" })
         {
             using var fixture = new ScriptSaveFixture($"set saved to 1\nset suffix to {bad}", hardcore: () => true);
-            ScriptManualSaveContracts.Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is not null &&
-                fixture.Value(1) == 1 && fixture.Value(2) == 0, "Invalid IsHardcore context/arity consumed its failed write.");
+            ScriptManualSaveContracts.Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null &&
+                fixture.Value(1) == 1 && fixture.Value(2) == 1, "Somebody before the dot, or a spare word behind it, changed what IsHardcore answers.");
         }
         using (var missing = new ScriptSaveFixture("set saved to 1\nset suffix to IsHardcore"))
         {

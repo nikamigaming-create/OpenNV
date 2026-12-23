@@ -177,7 +177,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool TryAssist(FalloutReferenceInstance victim, Vector3 origin, FalloutFormKey attacker,
         RuntimeNativePlayer? player, RuntimeNativeActorCombat? opponent, bool attacked, bool factionAssistance)
     {
-        if (attacker == _state.Reference || Dead || !EffectiveEnabled || _state.Unconscious || _state.Restrained || _state.Engagement is not null ||
+        if (attacker == _state.Reference || Dead || !EffectiveEnabled || _state.Unconscious || HeldStill || _state.Engagement is not null ||
             _engagementError is not null || !_context!.Resident(_actor.GlobalPosition)) return false;
         var passiveCombat = PackageAllowsUnprovokedCombat();
         if (!PackageAllowsUnprovokedCombat(attacked ? victim.Reference : null)) return false;
@@ -228,6 +228,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 return;
             }
         }
+        ShowCriticalStage();
         if (Dead) { RestoreDeath(); return; }
         if (_context is null || !EffectiveEnabled || _state.Unconscious && _state.FatigueKnockout is null) return;
         RefreshProcessEquipment();
@@ -260,7 +261,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _launchRefusalOwnsError = false;
             }
         }
-        if (AdvanceEssentialKnockdown(delta) || AdvanceKnockdown() || AdvanceHitReaction(delta) || _state.Restrained || _engagementError is not null) return;
+        if (AdvanceEssentialKnockdown(delta) || AdvanceKnockdown() || AdvanceHitReaction(delta) || HeldStill || _engagementError is not null) return;
         try
         {
             if (_state.Engagement is null && !TryCompanionCombat())

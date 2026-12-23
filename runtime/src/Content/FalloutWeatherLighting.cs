@@ -62,6 +62,8 @@ internal readonly record struct FalloutWeatherTimeWeights(int First, int Second,
 internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] SunlightRgba, string SourceSha256)
 {
     internal byte[] Colors { get; init; } = [];
+    /// <summary>Whether this is weather that the game counts as rain.</summary>
+    internal bool Rains { get; init; }
     internal int TimeSamples => SunlightRgba.Length / 4;
     internal static FalloutWeatherLighting Read(FalloutPluginRecord record)
     {
@@ -73,7 +75,10 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
         var stride = data.Length / 10;
         return new(record.FormKey, data.Slice(4 * stride, stride).ToArray(),
             Convert.ToHexString(SHA256.HashData(data.Span)).ToLowerInvariant())
-        { Colors = data.ToArray() };
+        {
+            Colors = data.ToArray(),
+            Rains = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: >= 12 } kind && (kind.Span[11] & 4) != 0
+        };
     }
 
     internal float[] Sample(FalloutWeatherTimeWeights weights)

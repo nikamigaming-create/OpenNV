@@ -178,7 +178,9 @@ internal sealed partial class FalloutReferenceWorld
             if (bytes.Length != 8) throw new InvalidDataException("Actor inventory entry extent is invalid.");
             var item = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(bytes));
             var count = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
-            if (count <= 0) throw new NotSupportedException("Actor inventory count needs its leveled-count owner.");
+            // A merchant's stock is written below nothing where it is filled up again; the number is how many.
+            count = Math.Abs(count);
+            if (count == 0) { if (index + 1 < fields.Length && fields[index + 1].Signature == "COED") ++index; continue; }
             FalloutItemVariant? extra = null;
             if (index + 1 < fields.Length && fields[index + 1].Signature == "COED")
             {

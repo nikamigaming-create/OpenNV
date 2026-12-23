@@ -90,6 +90,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 foreach (var material in _surfaces.Values)
                     if (!cuts.Contains(material)) cuts.Add(material);
                 Stagger(prototype);
+                ClassicTwinFaces.Part(prototype);
                 _parts.Add(name, prototype);
             }
             catch { prototype.Free(); throw; }

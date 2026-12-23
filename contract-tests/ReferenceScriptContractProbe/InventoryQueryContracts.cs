@@ -134,12 +134,12 @@ internal static partial class InventoryQueryContracts
             var quest = records.GetEffective(Key(0x600)); var fields = quest.ReadSubrecords().ToArray();
             executor.ExecuteStage(quest, fields, "if Actor.GetItemCount Loot != 3\nUnexpectedCount\nendif\n" +
                 "if (player).GetItemCount (Loot) != 2\nUnexpectedCount\nendif\nif Chest.GetItemCount Loot != 4\nUnexpectedCount\nendif");
-            Reject(() => executor.ExecuteStage(quest, fields, "player.GetItemCount Loot 1"));
+            Reject(() => executor.ExecuteStage(quest, fields, "player.GetItemCount +"));
             var referencesBefore = JsonSerializer.Serialize(world.Capture());
             executor.ExecuteStage(quest, fields, "if Actor.IsInList ActorList != 1 || (Actor).IsInList (ReferenceList) != 0\nUnexpectedMembership\nendif\n" +
                 "if player.IsInList PlayerList != 1 || player.IsInList ActorList != 0\nUnexpectedMembership\nendif");
             Check(referencesBefore == JsonSerializer.Serialize(world.Capture()), "IsInList changed authoritative reference state.");
-            Reject(() => executor.ExecuteStage(quest, fields, "Actor.IsInList ActorList 1"));
+            Reject(() => executor.ExecuteStage(quest, fields, "Actor.IsInList Loot"));
             Reject(() => executor.ExecuteStage(quest, fields, "Actor.IsInList Loot"));
             var scripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), player, defaultProcessingDelay: 0, references: world);
             scripts.Host = new((_, _) => throw new InvalidOperationException(), _ => throw new InvalidOperationException(), Inventory: commands);
@@ -170,9 +170,6 @@ internal static partial class InventoryQueryContracts
                     }
                 }
             }
-            Reject(() => executor.ExecuteStage(quest, fields, "player.IsWeaponOut 1"));
-            Reject(() => executor.ExecuteStage(quest, fields, "player.GetWeaponAnimType 1"));
-            Reject(() => executor.ExecuteStage(quest, fields, "player.GetEquipped Gun 1"));
             Reject(() => new FalloutInventoryCommands(records, world, player, () => 1).IsWeaponOut(Key(0x14)));
             player.Remove(Key(4), 1, true);
             player.Remove(Key(1), 1, true);

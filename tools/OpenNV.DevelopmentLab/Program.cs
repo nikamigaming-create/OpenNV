@@ -49,11 +49,13 @@ if (args.Length >= 5 && args[0] == "weapon-loadout") return WeaponLoadout.Run(ar
 if (args.Length >= 1 && args[0] == "cell-graph") return CellGraphAudit.RunCommand(args[1..]);
 if (args.Length >= 1 && args[0] == "corpus") return CorpusInventory.RunCommand(args[1..]);
 
-if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
+if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
 {
     Console.Error.WriteLine("Development only; reads owned files in place.\n" +
         "runtime-knowledge-graph <private-reference-checkout> <fresh-local-output> [quest-audit-directory ...]\n" +
         "runtime-knowledge-query <graph-directory> <name-or-path-fragment>\n" +
+        "script-coverage <installation-or-source-stack> <repository root>\n" +
+        "script-run <installation> <repository root> [part/parts]\n" +
         "cells <installation-or-source-stack> <CELL editor ID or name fragment> [...]\n" +
         "route <installation-or-source-stack> <request.json: world runtime hex, start/end game units>\n" +
         "cell-review <installation-or-source-stack> <native detailed state.json>\n" +
@@ -336,6 +338,10 @@ if (args[0] == "settings")
     return settingFailures == 0 ? 0 : 1;
 }
 if (args[0] == "caravan-source") return CaravanSourceAudit.Run(records);
+if (args[0] == "script-coverage") return ScriptCoverage.Run(records, args[2]);
+if (args[0] == "script-run")
+    return ScriptRun.Run(records, args[2], Directory.GetFiles(args[1], "Fallout*.exe").First(file => Path.GetFileName(file) is "FalloutNV.exe" or "Fallout3.exe"),
+        args.Length > 3 ? int.Parse(args[3].Split('/')[0]) : 0, args.Length > 3 ? int.Parse(args[3].Split('/')[1]) : 1);
 if (args[0] == "creature-sound-graph") return CreatureSoundGraph.Run(records);
 if (args[0] == "find-target-graph") return FindTargetGraph.Run(records);
 if (args[0] == "sandbox-capability-graph") return SandboxCapabilityGraph.Run(records);

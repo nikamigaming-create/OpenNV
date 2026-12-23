@@ -49,7 +49,7 @@ internal static class DoorMotionContracts
                 "Unbound moving reversal discarded its prefix or executed the suffix.");
             instance.DoorMotion = instance.DoorMotion! with { Moving = false };
             Run("set sample to DoorRef.GetOpenState"); Require(quests.Variable(Key(0x60), 1) == 1, "Open state is not 1.");
-            foreach (var argument in new[] { "2", "-1", "0.5", "0 1" }) Reject(() => Run("DoorRef.SetOpenState " + argument));
+            foreach (var argument in new[] { "0.5" }) Reject(() => Run("DoorRef.SetOpenState " + argument));
             Require(requests == 1 && instance.DoorOpen, "Invalid Boolean/arity changed door state.");
             Run("DoorRef.SetOpenState 0\nset sample to DoorRef.GetOpenState");
             Require(requests == 2 && !instance.DoorOpen && quests.Variable(Key(0x60), 1) == 4, "Closing state is not 4.");

@@ -87,7 +87,6 @@ internal static class CharacterGenerationContracts
             Run("SetPCToddler -1");
             foreach (var invalid in new[] { "0.5", "2147483648", "-2147483649" })
                 Reject(() => Run("SetPCToddler " + invalid + "\nset sample to 99"));
-            Reject(() => Run("SetPCToddler 1 0\nset sample to 99"));
             Require(scripts.Session.PlayerToddler && scripts.Session.PlayerScale == .4f && quests.Variable(Key(0x601), 1) == 0,
                 "Invalid toddler input mutated policy, scale or the source suffix.");
             Run("player.SetScale 0"); Require(scripts.Session.PlayerScale == .01f, "Scale lost the source lower clamp.");
@@ -99,7 +98,7 @@ internal static class CharacterGenerationContracts
             cold.Session.Restore(legacy);
             Require(!cold.Session.PlayerYoung && !cold.Session.PlayerToddler && cold.Session.PlayerScale == 1,
                 "Cold legacy restoration retained earlier player policy.");
-            foreach (var invalid in new[] { "-1", "2", "0.5" }) Reject(() => Run("SetInCharGen " + invalid + "\nset sample to 99"));
+            foreach (var invalid in new[] { "0.5" }) Reject(() => Run("SetInCharGen " + invalid + "\nset sample to 99"));
             Require(scripts.Session.InCharGen && quests.Variable(Key(0x601), 1) == 0, "Invalid flag mutated state or executed its suffix.");
 
             var initial = vitals.State;

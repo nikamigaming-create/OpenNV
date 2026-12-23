@@ -126,7 +126,7 @@ internal static class QuestUpdateContracts
             new((_, _) => false, _ => throw new InvalidDataException("Unexpected objective effect.")));
         void Run(string body) => executor.ExecuteProgram(records.GetEffective(Key(0x100)), records.GetEffective(Key(0x200)),
             FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
-        foreach (var invalid in new[] { "CompleteAllObjectives", "CompleteAllObjectives UpdatesQuest 1", "CompleteAllObjectives WrongType", "KQU 1", "UpdatesQuest.KQU" })
+        foreach (var invalid in new[] { "CompleteAllObjectives", "CompleteAllObjectives WrongType", "UpdatesQuest.KQU" })
             Reject(() => Run(invalid + "\nset trace to 99"));
         Require(quests.Variable(Key(0x100), 1) == 0 && !inventory.Notifications.Capture().QuestUpdateCancellationRequested,
             "Invalid command changed a local or requested HUD cancellation.");

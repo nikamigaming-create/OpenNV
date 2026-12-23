@@ -257,6 +257,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _playerSkills = new(pluginStack, () => Special, IsPlayerTagSkill, () => _traits, globals, inventory,
             raceSexContract.Player, () => _scripts.References!.ActorRace(pluginStack.RuntimeFormKey(0x14)), () => _scripts.Session.Hardcore,
             () => _scripts.References!.AcquiredPerks(pluginStack.RuntimeFormKey(0x14)), _playerActorValues);
+        inventory.PowerArmorTrained = () => _scripts.References!.PowerArmorTrained;
+        _playerSkills.Granted = own => _scripts.References!.WithGrantedSpells(pluginStack.RuntimeFormKey(0x14), own);
         BindPlayerAbilityState(restore, gameTime);
         _playerActorValues.BindConstantModifiers(_playerSkills.Modifiers);
         _playerAbilities.Synchronize();
@@ -350,6 +352,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         try
         {
             _playerAbilities.Synchronize();
+            AdvancePackageEnds(delta);
             DrainSourceManualSaves();
             if (BlockingExecutionError is not null) return;
             RefreshRadioStations();

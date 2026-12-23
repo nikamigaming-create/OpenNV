@@ -275,12 +275,23 @@ public partial class RuntimeCoordinator
             OpenNativeTerminal(reference);
             return;
         }
-        if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey))
+        if (type == "ACTI" && world.ScriptFact(FalloutScriptFactKind.AshPile, reference.FormKey)?.Form is { } burnt) { OpenNativeInventory(burnt); return; }
+        if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey)) { OpenNativeInventory(reference.FormKey); return; }
+        world.Take(reference.FormKey, _nativeInventory, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals);
+        SaveNativeInteraction();
+        GD.Print($"OPENNV_NATIVE_ITEM_TAKEN reference={reference.FormKey} base={reference.Base} retained=true");
+    }
+
+    /// <summary>Opens what a chest, a body or a companion carries.</summary>
+    private void OpenNativeInventory(FalloutFormKey holder)
+    {
+        var world = _nativeReferences!;
         {
             if (_nativeContainerLayer is not null) return;
-            var inventory = world.Inventory(reference.FormKey, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals).Contents;
-            var record = _nativePluginStack!.GetEffective(reference.Base);
-            var title = FalloutDialogueTopic.Text(record.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
+            var inventory = world.Inventory(holder, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals).Contents;
+            var record = _nativePluginStack!.GetEffective(world.Get(holder).Base);
+            var title = record.Signature is "NPC_" or "CREA" && world.ActorDisplayName(holder) is { Length: > 0 } called ? called :
+                FalloutDialogueTopic.Text(record.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
             var wasPaused = GetTree().Paused;
             var menu = new NativeOwnedContainerMenu(_nativePluginStack, _nativeInventory, inventory,
                 title, () =>
@@ -294,13 +305,13 @@ public partial class RuntimeCoordinator
                     var playerReference = _nativePluginStack!.RuntimeFormKey(0x14);
                     _nativeOpeningStageDriver!.InventoryAcquisition.Transfer(
                         side == 1 ? inventory : _nativeInventory, side == 1 ? _nativeInventory : inventory,
-                        side == 1 ? reference.FormKey : playerReference, side == 1 ? playerReference : reference.FormKey, transfers);
+                        side == 1 ? holder : playerReference, side == 1 ? playerReference : holder, transfers);
                 });
             _nativePlayer!.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
             _nativeContainerLayer = new CanvasLayer { Name = "NativeContainerLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
             AddChild(_nativeContainerLayer);
             _nativeContainerLayer.AddChild(menu);
-            _nativeContainerReference = reference.FormKey;
+            _nativeContainerReference = holder;
             if (menu.Error is { } failure)
             {
                 _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;
@@ -310,11 +321,7 @@ public partial class RuntimeCoordinator
                 throw new NotSupportedException(failure);
             }
             GetTree().Paused = _nativeXr is null;
-            GD.Print($"OPENNV_NATIVE_CONTAINER_OPEN reference={reference.FormKey} items={inventory.Items.Count} source=winning-CNTO-LVLI");
-            return;
+            GD.Print($"OPENNV_NATIVE_CONTAINER_OPEN reference={holder} items={inventory.Items.Count} source=winning-CNTO-LVLI");
         }
-        world.Take(reference.FormKey, _nativeInventory, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals);
-        SaveNativeInteraction();
-        GD.Print($"OPENNV_NATIVE_ITEM_TAKEN reference={reference.FormKey} base={reference.Base} retained=true");
     }
 }

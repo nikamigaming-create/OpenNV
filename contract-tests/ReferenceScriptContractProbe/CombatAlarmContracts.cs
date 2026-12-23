@@ -81,8 +81,14 @@ internal static class CombatAlarmContracts
         Start("BoundCreature.StartCombat player");
         if (!ReferenceEquals(started, initiated.Get(first.Reference).Engagement))
             throw new InvalidDataException("Repeated combat initiation restarted an existing engagement.");
-        try { initiated.StartCombat(first.Reference, target.Reference); throw new InvalidOperationException("Unowned target replacement was accepted."); }
-        catch (NotSupportedException) { }
+        var ended = 0;
+        initiated.Get(first.Reference).StopCombat = () => ended++;
+        initiated.StartCombat(first.Reference, target.Reference);
+        if (ended != 1 || initiated.Get(first.Reference).Engagement?.Target != target.Reference)
+            throw new InvalidDataException("Turning on somebody else did not end the old fight once and start the new one.");
+        initiated.Get(first.Reference).StopCombat = null;
+        initiated.StartCombat(first.Reference, player);
+        started = initiated.Get(first.Reference).Engagement;
         try { initiated.StartCombat(second.Reference, second.Reference); throw new InvalidOperationException("Self combat was accepted."); }
         catch (InvalidDataException) { }
         if (!ReferenceEquals(started, initiated.Get(first.Reference).Engagement) || initiated.Get(second.Reference).Engagement is not null)

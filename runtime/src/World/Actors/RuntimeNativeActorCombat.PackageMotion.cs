@@ -40,7 +40,7 @@ internal sealed partial class RuntimeNativeActorCombat
     internal Vector3? PackageDestination => PackageOwnsPose && _packageDestinationActive ? _packageDestination : null;
     internal bool PackageMovementReady => _context is not null &&
         _context.Resident(_actor.GlobalPosition) && _world.IsEnabled(_state.Reference) &&
-        !Dead && !_state.Unconscious && !_state.Restrained;
+        !Dead && !_state.Unconscious && !HeldStill;
     internal bool PackageRouteRestorable => _routeSearch is null && _pursuitPath.Length > 0;
     internal bool PackageRoutePending => _routeSearch is not null;
     internal FalloutTravelRouteFailure? PackageRouteFailure => _routeSearch is null && _routeDoor is null &&

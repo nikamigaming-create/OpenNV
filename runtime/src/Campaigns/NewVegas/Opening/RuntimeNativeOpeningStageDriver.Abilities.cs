@@ -33,7 +33,8 @@ internal partial class RuntimeNativeOpeningStageDriver
                 CurrentPackage: CurrentActorPackage, Sitting: ActorSitting, TagSkills: _tagSkills, IsInCell: IsInCell,
                 IsHardcore: () => _scripts.Session.Hardcore,
                 RewardXp: value => (_experience ?? throw new NotSupportedException("Ability XP command requires initialized experience.")).Reward(value),
-                GameTime: gameTime, RewardKarma: RewardPlayerKarma));
+                GameTime: gameTime, RewardKarma: RewardPlayerKarma, Engine: ScriptEngine,
+                PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters));
         _playerAbilities.BindExecutor(executor.ExecuteActiveEffect);
         _deliveredEffects = new(_pluginStack, executor.ExecuteActiveEffect, restore?.State.DeliveredEffects);
         _playerSkills.BindAbilityScripts(_playerAbilities);

@@ -130,7 +130,12 @@ internal sealed partial class FalloutPlayerSkills
         return Perks.Contains(form);
     }
 
-    private IEnumerable<FalloutFormKey> ConstantEffects() =>
+    /// <summary>What scripts have given or taken from the effects somebody always has.</summary>
+    internal Func<IEnumerable<FalloutFormKey>, IEnumerable<FalloutFormKey>>? Granted { get; set; }
+
+    private IEnumerable<FalloutFormKey> ConstantEffects() => Granted?.Invoke(OwnConstantEffects()) ?? OwnConstantEffects();
+
+    private IEnumerable<FalloutFormKey> OwnConstantEffects() =>
         Links(_actor, "SPLO").Concat(Links(_race(), "SPLO"))
             .Concat(Perks.SelectMany(perk => _abilities.Perk(perk).Spells)).Distinct()
             .Concat(_inventory.Equipped.Select(_records.RuntimeFormKey).Where(form => _records.GetEffective(form).Signature == "ARMO")

@@ -112,9 +112,9 @@ internal sealed partial class FalloutPlayerInventory
         if (!countRemoved && removed.Length == 0) return;
         if (removed.Length != 0 && _equipped.Contains(previous.RuntimeFormId))
             throw new NotSupportedException("Retiring worn scripted equipment needs its native event-list handoff owner.");
-        if (removed.Any(value => value.ScriptState!.Identity != _runningInventoryScript &&
-            _scriptInitializations.Any(call => call.Identity == value.ScriptState.Identity)))
-            throw new NotSupportedException("Retiring an inventory instance still owns its source initialization continuation.");
+        // What is taken away before its script ever ran has nothing left to begin.
+        if (removed.Length != 0 && _scriptInitializations.Count != 0)
+            _scriptInitializations = [.. _scriptInitializations.Where(call => call.Identity == _runningInventoryScript || !removed.Any(value => value.ScriptState!.Identity == call.Identity))];
         if (_scriptOrder is null) return; // Retained missing history stays unknown; quantities still have their own owner.
         var entry = _scriptOrder.SingleOrDefault(value => value.Item == previous.FormKey);
         if (entry is null)
@@ -214,12 +214,12 @@ internal sealed partial class FalloutPlayerInventory
                 calls.AddRange(existing.Select(identity => new FalloutInventoryScriptInitialization(identity, gameMode)));
                 continue;
             }
-            if (item.Count != 1 || (item.Variants ?? []).Count > 1)
-                throw new NotSupportedException("Initial changed scripted stack needs its native existing-XDL allocation/count owner.");
-            var variant = (item.Variants ?? [new FalloutItemVariant(1)])[0];
-            var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(entry.Item), variant)!;
-            Publish([item with { Variants = [variant with { ScriptState = state }] }]);
-            calls.Add(new(state.Identity, gameMode)); initialized.Add(entry.Item, [state.Identity]);
+            // Each of several has a script of its own.
+            var each = (item.Variants ?? [new FalloutItemVariant(item.Count)]).SelectMany(variant => Enumerable.Repeat(variant with { Count = 1 }, variant.Count))
+                .Select(variant => variant with { ScriptState = FalloutInventoryScriptState.Prepare(records, records.GetEffective(entry.Item), variant)! }).ToArray();
+            Publish([item with { Variants = each }]);
+            calls.AddRange(each.Select(variant => new FalloutInventoryScriptInitialization(variant.ScriptState!.Identity, gameMode)));
+            initialized.Add(entry.Item, [.. each.Select(variant => variant.ScriptState!.Identity).Reverse()]);
         }
         if (_items.Values.Any(item => FalloutScriptLocals.AttachedScript(records, records.GetEffective(item.FormKey)) is not null &&
             !initialized.ContainsKey(item.FormKey)))

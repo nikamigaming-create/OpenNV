@@ -115,7 +115,12 @@ internal static partial class SharedConditionContracts
         Require(restored.ReadCurrent(confidence) == 6 && restored.ReadBase(confidence) == 3,
             "Cold player restore changed the force/damage/restore result.");
         Reject(() => new FalloutPlayerActorValues(records, playerSaved with { AiSha256 = new string('0', 64) }));
-        Reject(() => player.Change("Mood", "damageav", -1));
+        player.Change("Confidence", "damageav", 3);
+        var hurt = player.ReadCurrent(confidence);
+        player.Change("Confidence", "damageav", -1);
+        Require(player.ReadCurrent(confidence) == hurt + 1, "Damage below nothing did not mend by as much.");
+        player.Change("Confidence", "damageav", -100);
+        Require(player.ReadCurrent(confidence) == player.ReadPermanent(confidence), "Damage below nothing raised a value past its own height.");
         Reject(() => world.ChangeActorValue(Key(0x200), "Mood", "setav", float.NaN));
         Console.WriteLine("OPENNV_MUTABLE_SCRIPT_STATE_PASS nativeListOrder=true duplicateNoOp=true sourceImmutable=true " +
             "retainedConsumerView=true coldLists=true aiSourceCache=true aiDecisionEffects=true referencePools=true playerPools=true coldPools=true");

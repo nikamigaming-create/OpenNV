@@ -4,7 +4,7 @@ using System.Collections.Concurrent;
 namespace OpenNV.Runtime.Content;
 
 /// <summary>What a script put into the world while it was running: which form, and the cell and pose it was put at.</summary>
-internal sealed record FalloutPlacedAtRuntime(uint Id, FalloutFormKey Base, FalloutFormKey Cell, float[] Position, float[] RotationRadians)
+internal sealed record FalloutPlacedAtRuntime(uint Id, FalloutFormKey Base, FalloutFormKey Cell, float[] Position, float[] RotationRadians, int? Difficulty = null)
 {
     internal const uint First = 0xff800000;
 
@@ -25,6 +25,15 @@ internal sealed partial class FalloutPluginStack
     private FalloutPlugin? _placedPlugin;
     private FalloutPlugin PlacedPlugin => _placedPlugin ??= FalloutPlugin.InMemory(PlacedOwner, [.. _plugins.Select(context => context.Plugin.Name)]);
 
+    // Pieces of walkable ground a script has shut. Every map of the ground reads this, so a door blown shut stops everybody.
+    private readonly ConcurrentDictionary<string, bool> _closedNavigation = new(StringComparer.OrdinalIgnoreCase);
+    internal bool NavigationClosed(string mesh) => !_closedNavigation.IsEmpty && _closedNavigation.ContainsKey(mesh);
+    internal void CloseNavigation(FalloutFormKey mesh, bool closed)
+    {
+        if (closed) _closedNavigation[mesh.ToString()] = true;
+        else _closedNavigation.TryRemove(mesh.ToString(), out _);
+    }
+
     internal bool HasPlaced(uint runtimeFormId) => _placed.ContainsKey(runtimeFormId);
     internal static bool IsPlaced(FalloutFormKey key) => key.OwnerPlugin == PlacedOwner;
 
@@ -34,11 +43,16 @@ internal sealed partial class FalloutPluginStack
         placed.Validate(); if (_plugins.Count > 255) throw new NotSupportedException("Runtime reference namespace FF is occupied by a loaded plugin.");
         var basis = GetEffective(placed.Base); if (GetEffective(placed.Cell).Signature != "CELL") throw new InvalidDataException("A reference was placed outside every cell.");
         var signature = basis.Signature switch { "NPC_" => "ACHR", "CREA" => "ACRE", "PROJ" => "PGRE", _ => "REFR" };
-        var data = new byte[6 + 4 + 6 + 24]; "NAME"u8.CopyTo(data); BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), 4);
+        var data = new byte[6 + 4 + 6 + 24 + (placed.Difficulty is null ? 0 : 10)]; "NAME"u8.CopyTo(data); BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), 4);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(6), RuntimeFormId(placed.Base)); "DATA"u8.CopyTo(data.AsSpan(10)); BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(14), 24);
         for (var axis = 0; axis < 3; axis++)
         {
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(16 + axis * 4), placed.Position[axis]); BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(28 + axis * 4), placed.RotationRadians[axis]);
+        }
+        // How hard a levelled actor is, which its placed record would say.
+        if (placed.Difficulty is { } difficulty)
+        {
+            "XLCM"u8.CopyTo(data.AsSpan(40)); BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(44), 4); BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(46), difficulty);
         }
         var groups = new List<FalloutPluginGroup>(); if (FalloutCellSceneReader.ParentWorldspace(GetEffective(placed.Cell)) is { } world) groups.Add(new(Label(world), 1)); groups.Add(new(Label(placed.Cell), 6));
         var record = new FalloutPluginRecord(PlacedPlugin, signature, placed.Id, 0, 15, 0, 0, data.Length, groups) { Made = data };

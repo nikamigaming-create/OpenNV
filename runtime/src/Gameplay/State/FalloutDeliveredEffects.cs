@@ -134,6 +134,22 @@ internal sealed class FalloutDeliveredEffects
         };
     }
 
+    internal bool Holds(FalloutFormKey target, FalloutFormKey form, bool effect) =>
+        _active.Any(active => active.State.Target == target && (effect ? active.State.Effect : active.State.Source) == form);
+
+    /// <summary>Ends what something is still doing to somebody, with the last words its script has, or everything when nothing is named.</summary>
+    internal void Dispel(FalloutFormKey target, FalloutFormKey? source)
+    {
+        RequireAvailable();
+        var ended = _active.Where(active => active.State.Target == target && (source is null || active.State.Source == source)).ToArray();
+        if (ended.Length == 0) return;
+        var last = new List<FalloutDeliveredEffectInvocation>();
+        foreach (var active in ended) AddInvocation(last, active, active.Definition.Finish, FalloutDeliveredEffectPhase.Finish);
+        Preflight(last);
+        Invoke(last);
+        foreach (var active in ended) _active.Remove(active);
+    }
+
     internal void Advance(double seconds)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));

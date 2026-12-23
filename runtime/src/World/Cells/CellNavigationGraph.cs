@@ -318,6 +318,9 @@ internal sealed partial class CellNavigationGraph
         internal HashSet<NavigationNode> Closed { get; } = [];
     }
 
+    // Ground a script has shut. Whoever already stands on it can still walk off.
+    private Func<string, bool>? Closed { get; init; }
+
     private NavigationNeighbors Neighbors(NavigationNode node) => new(this, node);
 
     // Source neighbors are bounded by the three authored triangle edges.
@@ -347,6 +350,7 @@ internal sealed partial class CellNavigationGraph
                         return true;
                     }
                     if (adjacent >= node.NavMesh.ExternalConnections.Count) continue;
+                    if (owner.Closed?.Invoke(node.NavMesh.ExternalConnections[adjacent].NavMeshFormId) == true) continue;
                     var external = node.NavMesh.ExternalConnections[adjacent];
                     if (!owner._navmeshesByFormId.TryGetValue(external.NavMeshFormId, out var target)) continue;
                     if (external.TriangleIndex < 0 || external.TriangleIndex >= target.Triangles.Count ||

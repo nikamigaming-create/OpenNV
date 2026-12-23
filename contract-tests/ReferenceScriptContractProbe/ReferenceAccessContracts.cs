@@ -117,8 +117,8 @@ internal static partial class ReferenceAccessContracts
             Require(world.Get(Key(0x9a)).Read(1) == 75 && world.GetLocked(Key(0x9a)) == 1,
                 "Calling ACHR lost its actual per-reference lock owner.");
             Run("if 0\nset sample to TerminalRef.GetLocked\nendif");
-            foreach (var invalid in new[] { "DoorA.Lock 0.5", "DoorA.Lock 100 1", "DoorA.Unlock 1",
-                "DoorA.Lock 1 0 0", "DoorA.Unlock 0 0", "TerminalRef.Lock 100", "LinkedDoor.Lock 100",
+            foreach (var invalid in new[] { "DoorA.Lock 0.5",
+                "TerminalRef.Lock 100", "LinkedDoor.Lock 100",
                 "set sample to LeveledDoor.GetLockLevel", "BadExtent.Lock 100", "BadKey.Lock 100", "AccessQuest.Lock 100" })
             {
                 var before = world.Get(Key(0x90)).LockState;
@@ -140,8 +140,7 @@ internal static partial class ReferenceAccessContracts
             Run("ItemB.SetOwnership PatchFaction"); Require(world.Ownership(Key(0x94)).Owner == PatchKey(0x121),
                 "Typed ESP-local FACT owner did not resolve through compiled slots.");
             foreach (var invalid in new[] { "ItemA.SetOwnership ActualActor", "ItemA.SetOwnership CreatureBase",
-                "ItemA.SetOwnership DoorBase", "ItemA.SetOwnership player", "ItemA.SetOwnership 0.5",
-                "ItemA.SetOwnership OtherNpc PatchFaction" })
+                "ItemA.SetOwnership DoorBase", "ItemA.SetOwnership player", "ItemA.SetOwnership 0.5" })
             {
                 var before = world.Get(Key(0x93)).OwnershipOverride;
                 Reject(() => Run(invalid));

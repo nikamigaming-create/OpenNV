@@ -131,7 +131,7 @@ internal static class ScriptManualSaveContracts
 
     private static void InvalidSites()
     {
-        foreach (var command in new[] { "ForceSave 1", "player.ForceSave" })
+        foreach (var command in new[] { "player.ForceSave" })
         {
             using var fixture = new ScriptSaveFixture($"set saved to 1\n{command}\nset suffix to 9");
             fixture.Owner.Bind(fixture.Write, _ => { });

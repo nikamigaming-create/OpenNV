@@ -137,7 +137,7 @@ internal static partial class QuestStateQueryContracts
             skipped.Tick();
             Require(skipped.Error is null && skipped.Value(2) == 7 && skipped.Value(3) == 1,
                 "An unselected note query resolved unknown history or an unbound NOTE.");
-            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "", "CollectedNote 1" })
+            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "" })
                 Refusal("GetHasNote", target, shared);
             Refusal("GetHasNote", "CollectedNote", shared, bindNote: false);
             using var objective = new Fixture("set prefix to 1\nSetObjectiveDisplayed TargetQuest 10 1\n" +
@@ -147,7 +147,7 @@ internal static partial class QuestStateQueryContracts
                 objective.Quests.ObjectiveCompleted(objective.Target, 10) && objective.Value(3) == 1,
                 "Objective commands did not use the existing shared state.");
             foreach (var command in new[] { "SetObjectiveCompleted TargetQuest -1 1", "SetObjectiveDisplayed TargetQuest .5 1",
-                "SetObjectiveCompleted TargetQuest 4294967296 1", "SetObjectiveDisplayed TargetQuest 10 2", "SetObjectiveCompleted BadGlobal 10 1" })
+                "SetObjectiveCompleted TargetQuest 4294967296 1", "SetObjectiveDisplayed TargetQuest 10 .5", "SetObjectiveCompleted BadGlobal 10 1" })
             {
                 using var invalid = new Fixture("set prefix to 1\n" + command + "\nset suffix to 1", shared);
                 invalid.Tick();

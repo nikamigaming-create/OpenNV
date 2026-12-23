@@ -186,6 +186,9 @@ internal sealed partial class FalloutPlayerInventory
         if (!nativeContainerOrder)
         {
             var leveledOrigin = records.GetEffective(form).Signature == "LVLI";
+            // Several of a thing that has a script are so many single things.
+            additions = additions.SelectMany(addition => addition.Variant.Count > 1 && FalloutScriptLocals.AttachedScript(records, records.GetEffective(addition.Form)) is not null
+                ? Enumerable.Repeat(addition with { Variant = addition.Variant with { Count = 1 } }, addition.Variant.Count) : [addition]).ToArray();
             additions = additions.Select(addition =>
             {
                 var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(addition.Form), addition.Variant);
@@ -234,7 +237,21 @@ internal sealed partial class FalloutPlayerInventory
         return additions;
     }
 
-    internal void Equip(FalloutPluginStack records, FalloutFormKey form, bool? noUnequip = null) =>
+    /// <summary>Whether its owner has learnt to wear power armour. Unset for everybody but the player.</summary>
+    internal Func<bool>? PowerArmorTrained { get; set; }
+
+    internal void Equip(FalloutPluginStack records, FalloutFormKey form, bool? noUnequip = null)
+    {
+        if (PowerArmorTrained?.Invoke() == false && records.GetEffective(form) is { Signature: "ARMO" } armor &&
+            armor.ReadSubrecords().Single(field => field.Signature == "BMDT").Data is { Length: 8 } worn && (worn.Span[4] & 0x20) != 0)
+        {
+            Notifications.Publish([new(FalloutHudEventKind.ItemEquipped, form, 0, Text: FalloutGameSettingStrings.Read(records, "sCantEquipPowerArmor"))]);
+            return;
+        }
+        EquipOwned(records, form, noUnequip);
+    }
+
+    private void EquipOwned(FalloutPluginStack records, FalloutFormKey form, bool? noUnequip) =>
         ApplyRemovalTransaction(null, (staged, _) => staged.EquipCore(records, form, noUnequip));
 
     private void EquipCore(FalloutPluginStack records, FalloutFormKey form, bool? noUnequip)

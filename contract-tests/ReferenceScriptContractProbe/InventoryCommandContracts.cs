@@ -304,8 +304,9 @@ internal static partial class InventoryCommandContracts
         Reject(() => Script("Actor.RemoveItem Gun 1 1"));
         Require(before == JsonSerializer.Serialize(world.Capture()) && retirementCalls == 2,
             "Rejected native weapon retirement published an inventory prefix.");
-        Reject(() => Script("Actor.AddItem Loot 0 1")); Reject(() => Script("Creature.RemoveItem Loot 1.5"));
-        Reject(() => Script("Actor.AddItem Loot 1 2")); Reject(() => Script("Activator.AddItem Loot 1"));
+        Script("Actor.AddItem Loot 0 1"); Script("Actor.RemoveItem Loot 0 1"); Script("Activator.AddItem Loot 1");
+        Require(before == JsonSerializer.Serialize(world.Capture()), "Nothing given or taken, or given to what holds nothing, changed an inventory.");
+        Reject(() => Script("Creature.RemoveItem Loot 1.5"));
         Reject(() => commands.Execute(new(FalloutInventoryCommandKind.Remove, Key(0x900), Item: Key(2), Count: -1)));
         Require(before == JsonSerializer.Serialize(world.Capture()), "Rejected count or target arguments changed reference state.");
         using var cold = new FalloutReferenceWorld(records);
