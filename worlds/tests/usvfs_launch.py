@@ -18,7 +18,7 @@ LINKFLAG_RECURSIVE = 0x00000008
 BLACKLIST = (
     'Chrome.exe', 'Firefox.exe', 'TSVNCache.exe', 'TGitCache.exe',
     'Steam.exe', 'GameOverlayUI.exe', 'Discord.exe', 'GalaxyClient.exe',
-    'Spotify.exe', 'Brave.exe',
+    'Spotify.exe', 'Brave.exe', 'vrmonitor.exe', 'vrserver.exe', 'vrwebhelper.exe',
 )
 
 
@@ -64,6 +64,10 @@ def job_forbids_breakaway():
 def bind_usvfs(mo_dir: Path):
     os.add_dll_directory(str(mo_dir))
     dll = c.WinDLL(str(mo_dir / 'usvfs_x64.dll'), use_last_error=True)
+    dll.usvfsInitLogging.argtypes = [c.c_bool]
+    dll.usvfsInitLogging.restype = None
+    dll.usvfsGetLogMessages.argtypes = [c.c_char_p, c.c_size_t, c.c_bool]
+    dll.usvfsGetLogMessages.restype = c.c_bool
     dll.usvfsCreateParameters.restype = c.c_void_p
     dll.usvfsFreeParameters.argtypes = [c.c_void_p]
     dll.usvfsSetInstanceName.argtypes = [c.c_void_p, c.c_char_p]
@@ -94,6 +98,16 @@ def active_mods(profile_dir: Path):
     """Return enabled mod names in lowest-to-highest priority order (reverse of modlist.txt)."""
     lines = (profile_dir / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
     mods = [line[1:].strip() for line in lines if line.startswith('+')]
+    if os.environ.get('FC_TTR_VERSION')=='1.3' and profile_dir.name=='FC Private Playtest':
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+        import ttr_release
+        # Only substitute the mounted host for the isolated fixture. The
+        # on-disk MO2 selection and all headset profiles stay unchanged.
+        if (os.environ.get('FC_QA_PRIVATE_VFS')!='1' or
+            not (profile_dir/'.fc-private-fixture').is_file() or
+            mods.count('TTWVR 1.2')!=1 or any(p[0] in mods for p in ttr_release.PATCHES.values())):
+            raise RuntimeError('Unexpected QA host selection')
+        mods[mods.index('TTWVR 1.2')]=ttr_release.HOST
     mods.reverse()
     return mods
 
@@ -130,6 +144,7 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
     docs.mkdir(parents=True, exist_ok=True)
 
     dll = bind_usvfs(mo_dir)
+    dll.usvfsInitLogging(False)
     params = dll.usvfsCreateParameters()
     instance = f'fc_usvfs_{os.getpid()}'.encode('ascii')
     dll.usvfsSetInstanceName(params, instance)
@@ -167,9 +182,10 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
         if 'LocalSaves=true' in settings_text:
             saves_dir = profile_dir / 'saves'
             saves_dir.mkdir(parents=True, exist_ok=True)
-            dll.usvfsVirtualLinkDirectoryStatic(
+            if not dll.usvfsVirtualLinkDirectoryStatic(
                 str(saves_dir), str(docs / '__MO_Saves'), LINKFLAG_CREATETARGET | LINKFLAG_RECURSIVE
-            )
+            ):
+                raise RuntimeError('Could not map the private saves')
 
         for txt in ('plugins.txt', 'loadorder.txt'):
             src_txt = profile_dir / txt
@@ -178,17 +194,34 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
 
         os.environ['SteamAppId'] = '22380'
         exe_path = game_dir / exe_name
+        peers = os.environ.get('FC_QA_PEERS') == '2'
+        if peers:
+            if profile_name != 'FC Private Playtest' or not (profile_dir/'.fc-private-fixture').is_file():
+                raise RuntimeError('Use the private profile for simulated peers')
+            exe_path = Path(sys.executable)
         si = STARTUPINFOW()
         si.cb = c.sizeof(si)
         if desktop:
             si.lpDesktop = desktop
         pi = PROCESS_INFORMATION()
-        cmd = c.create_unicode_buffer(f'"{exe_path}"')
+        args = f'"{exe_path}"'
+        if peers:
+            args += f' -B -u "{Path(__file__).with_name("qa-peers.py")}"'
+        cmd = c.create_unicode_buffer(args)
         CREATE_NO_WINDOW = 0x08000000
         if not dll.usvfsCreateProcessHooked(
             str(exe_path), cmd, None, None, False, CREATE_NO_WINDOW, None, str(game_dir), c.byref(si), c.byref(pi)
         ):
-            raise c.WinError(c.get_last_error())
+            error = c.WinError(c.get_last_error())
+            line = c.create_string_buffer(2048)
+            problems = []
+            for _ in range(8192):
+                if not dll.usvfsGetLogMessages(line, len(line), False):
+                    break
+                if any(w in line.value.lower() for w in (b'proxy', b'failed', b'error', b'failure', b'exception')):
+                    problems.append(line.value[:260])
+            print('USVFS startup',problems[-8:],flush=True)
+            raise error
 
         print(f'USVFS direct launch PID {pi.dwProcessId} profile={profile_name}', flush=True)
         k32 = c.WinDLL('kernel32', use_last_error=True)
@@ -197,7 +230,7 @@ def run_profile(mo_dir: Path, game_dir: Path, profile_name: str, desktop: str | 
         k32.WaitForSingleObject.restype = w.DWORD
         k32.CloseHandle(pi.hThread)
         # Wait for nvse_loader.exe to finish spawning FalloutNV.exe
-        k32.WaitForSingleObject(pi.hProcess, 30000)
+        k32.WaitForSingleObject(pi.hProcess, 500 if peers else 30000)
         k32.CloseHandle(pi.hProcess)
 
         # Keep VFS alive while any hooked game process remains in the VFS process list
