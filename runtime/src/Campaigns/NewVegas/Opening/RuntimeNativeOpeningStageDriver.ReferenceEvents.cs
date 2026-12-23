@@ -12,6 +12,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     private RuntimeNativeConversation? _conversation;
     private FalloutBodyPartData? _dialoguePlayerBodyParts;
     private FalloutReferenceScripts? _resultScripts;
+    /// <summary>Everything that a script can ask of the running game or have it do.</summary>
+    internal FalloutReferenceScriptHost? GameplayHost { get; private set; }
     private FalloutQuestStages? _stageResults;
     private OpenNV.Runtime.Gameplay.State.FalloutPipBoyState? _pipBoy;
     internal Func<RuntimeNativeReferencePresentation> ReferencePresentation { get; set; } =
@@ -114,8 +116,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             _scripts.Sounds.Play(_pluginStack.RuntimeFormKey(0x14),
                 FalloutDialogueTopic.Find(_pluginStack, "SOUN", _radioHudDeclaration.SoundEditorId).FormKey);
         };
-        var results = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests,
-            new((actor, furniture) => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.CurrentFurniture == furniture :
+        var host = new FalloutReferenceScriptHost((actor, furniture) => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.CurrentFurniture == furniture :
                 GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
                     .Single(npc => npc.Appearance.Reference == actor).CurrentFurniture == furniture, ApplyReferenceEffect,
                 _scripts.MessageResults.Take, actor => _speech!.IsTalking(actor), ActorValue, IsPlayerTagSkill, _globals,
@@ -134,7 +135,9 @@ internal partial class RuntimeNativeOpeningStageDriver
                 IsSneaking: actor => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.Activity.Sneaking :
                     _scripts.References!.ForcedSneak(actor), Engine: ScriptEngine, CountStatistic: name => _scripts.MiscStatistics.Increment(FalloutMiscStatisticNames.Index(
                     RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Statistic declarations have no owned source."), name)),
-                PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters));
+                PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters);
+        GameplayHost = host;
+        var results = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests, host);
         _resultScripts = results;
         _scripts.References!.Selecting = (() => Vitals.Level, _globals);
         _stageResults = new(_pluginStack, _quests, results.StageSteps,

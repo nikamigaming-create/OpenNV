@@ -132,6 +132,9 @@ internal sealed partial class FalloutReferenceWorld
         return new(reference, partType, health.Current, changed.Current, healthDamage, limbDamage, died, actor.Injury.Dead, source.ImpactMaterial);
     }
 
+    /// <summary>What the perks of whoever killed somebody leave on the body besides what was there.</summary>
+    internal Func<FalloutFormKey, FalloutFormKey, IEnumerable<FalloutFormKey>>? LeftOnTheDead { get; set; }
+
     internal bool KillActor(FalloutFormKey reference, FalloutFormKey? killer, int level, FalloutGlobalState? globals = null)
     {
         if (level < 1) throw new ArgumentOutOfRangeException(nameof(level));
@@ -186,6 +189,8 @@ internal sealed partial class FalloutReferenceWorld
         // and uses the same retained leveled-list stream as weapon deaths.
         if (!injury.DeathInventoryGranted && source.DeathItem is { } item)
             Inventory(actor.Reference, level, globals).Contents.Add(records, item, 1, level, true, globals);
+        if (!injury.DeathInventoryGranted && killer is { } by)
+            foreach (var list in LeftOnTheDead?.Invoke(by, actor.Reference) ?? []) Inventory(actor.Reference, level, globals).Contents.Add(records, list, 1, level, true, globals);
         actor.DeathCount = deathCount;
         actor.EssentialKnockout = null;
         actor.KnockedDown = false;

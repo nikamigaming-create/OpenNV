@@ -41,6 +41,7 @@ public partial class NativeReferenceEventsAudit
         byte[] Setting(uint id, string name, byte[] value) => Record("GMST", id,
             Field("EDID", Encoding.ASCII.GetBytes(name + "\0")), Field("DATA", value));
         File.WriteAllBytes(path, Record("TES4", 0, Field("HEDR", header)).Concat(Record("ACTI", 0x700))
+            .Concat(Record("RACE", 0x19))
             .Concat(Record("NPC_", 7, Field("ACBS", playerStats), Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5])))
             .Concat(Setting(0x710, "fAVDHealthEnduranceMult", BitConverter.GetBytes(20f)))
             .Concat(Setting(0x711, "fAVDHealthLevelMult", BitConverter.GetBytes(0f)))
@@ -72,6 +73,7 @@ public partial class NativeReferenceEventsAudit
                 _ => throw new InvalidOperationException("Unexpected ability condition in save-deferral fixture."));
             abilities.BindExecutor((_, _, _, _) => throw new InvalidOperationException("Unexpected active effect in save-deferral fixture."));
             Bind("_playerAbilities", abilities);
+            Bind("_playerSkills", new FalloutPlayerSkills(records, () => new(5, 5, 5, 5, 5, 5, 5), _ => false, () => [], null, inventory, Key(7), () => Key(0x19), () => false));
             Bind("_deliveredEffects", new FalloutDeliveredEffects(records,
                 (_, _, _, _) => throw new InvalidOperationException("Unexpected delivered effect in save-deferral fixture."), null));
             Bind("_activeCell", Key(0x800));

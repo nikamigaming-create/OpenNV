@@ -20,7 +20,7 @@ internal static class FalloutWeaponTouchEffects
         return form is { } source ? FalloutIngestible.ReadWeaponEnchantment(records, source) : null;
     }
 
-    internal static FalloutIngestible Select(FalloutIngestible source, Func<FalloutCondition, float> condition, bool areaDelivered = false)
+    internal static FalloutIngestible Select(FalloutIngestible source, Func<FalloutCondition, float> condition)
     {
         var effects = source.Effects.Where(effect => (effect.Flags & 0x2000) == 0 &&
             FalloutCondition.AllPass(effect.Conditions, condition)).ToArray();
@@ -28,27 +28,22 @@ internal static class FalloutWeaponTouchEffects
         // on a creature. Admit the complete active set before any AV mutation.
         foreach (var effect in effects)
         {
-            if (effect.Archetype != 0 || effect.Range != 1 || effect.Area != 0 && !areaDelivered ||
-                (effect.Flags & 0x20) == 0 || (effect.Flags & ~0x1f5u) != 0 ||
-                effect.EffectiveDuration != 0 || effect.AdditionalPresentation ||
-                effect.Script is not null || effect.Resistance != -1 ||
-                effect.ActorValue is not (>= 5 and <= 11 or 16 or 22))
-                throw new NotSupportedException($"Weapon touch effect {effect.Form} needs its active duration, area, value, script, resistance or presentation owner.");
+            if (effect.Archetype != 1) FalloutIngestibleApplications.Validate(effect);
             if (!float.IsFinite(effect.Magnitude) || effect.Magnitude < 0)
                 throw new InvalidDataException("Weapon touch effect magnitude is invalid.");
-            if (effect.Area != 0 && ((source.EnchantmentFlags.GetValueOrDefault() & 2) == 0 || effect.Conditions.Count != 0))
-                throw new NotSupportedException("Touch health area needs its stacking or conditional delivery owner.");
-            if (effect.ActorValue == 16 && (effect.Flags & 4) == 0)
-                throw new NotSupportedException("Weapon health restoration needs its separate delivery owner.");
         }
         return source with { Effects = effects.Select(effect => effect with { Conditions = [] }).ToArray() };
     }
 
+    /// <summary>Harm that is done at once and that nothing weakens. It goes the way of any other wound; everything else is received as an effect.</summary>
+    internal static bool Wound(FalloutIngestibleEffect effect) => effect is { Archetype: 0, ActorValue: 16, EffectiveDuration: 0, Resistance: -1 } && (effect.Flags & 6) == 4;
+
     internal static float HealthDamage(FalloutIngestible selected)
     {
-        var amount = selected.Effects.Where(effect => effect.ActorValue == 16)
-            .Sum(effect => (effect.Flags & 0x100) == 0 ? effect.Magnitude : 0);
+        var amount = selected.Effects.Where(Wound).Sum(effect => (effect.Flags & 0x100) == 0 ? effect.Magnitude : 0);
         return float.IsFinite(amount) && amount >= 0 ? amount :
             throw new InvalidDataException("Weapon effect health damage exceeds finite storage.");
     }
+
+    internal static FalloutIngestible Rest(FalloutIngestible selected) => selected with { Effects = selected.Effects.Where(effect => !Wound(effect)).ToArray() };
 }

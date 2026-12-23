@@ -28,6 +28,7 @@ internal partial class RuntimeNativePlayer
     private Vector3 _furnitureVelocity;
     private readonly FalloutSoundRandomState _furnitureRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     internal Func<RuntimeNativeNpc>? CreateFurnitureBody { get; set; }
+    internal Action<FalloutFormKey>? OpenBed { get; set; }
     internal FalloutFormKey? CurrentFurniture => _furniturePhase >= 2 ? _furnitureReference : null;
     internal bool FurnitureActive => _furniturePhase != 0;
     internal int FurniturePhase => _furniturePhase;
@@ -75,7 +76,7 @@ internal partial class RuntimeNativePlayer
             .ThenBy(value => value.Seat.Index)
             .FirstOrDefault();
         if (chosen.Seat is not { } seat) { RejectActivation(); return; }
-        if (seat.Sleeping) throw new NotSupportedException("Player bed activation requires its rest-menu owner.");
+        if (seat.Sleeping) { (OpenBed ?? throw new NotSupportedException("Player bed activation requires its rest-menu owner."))(reference.FormKey); return; }
         var body = CreateFurnitureBody?.Invoke() ?? throw new NotSupportedException("Player furniture requires the current owned player body.");
         try
         {

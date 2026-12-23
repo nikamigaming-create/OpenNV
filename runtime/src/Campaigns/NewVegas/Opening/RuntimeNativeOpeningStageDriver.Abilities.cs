@@ -36,7 +36,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                 GameTime: gameTime, RewardKarma: RewardPlayerKarma, Engine: ScriptEngine,
                 PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters));
         _playerAbilities.BindExecutor(executor.ExecuteActiveEffect);
-        _deliveredEffects = new(_pluginStack, executor.ExecuteActiveEffect, restore?.State.DeliveredEffects);
+        _deliveredEffects = new(_pluginStack, executor.ExecuteActiveEffect, restore?.State.DeliveredEffects)
+        {
+            Exists = actor => _pluginStack.RuntimeFormId(actor) == 0x14 || _scripts.References!.StillThere(actor),
+            Failed = (state, error) => Godot.GD.PushError($"OPENNV_EFFECT_SCRIPT_UNBOUND target={state.Target} source={state.Source} effect={state.Effect} {error.Message}"),
+        };
         _playerSkills.BindAbilityScripts(_playerAbilities);
         _playerActorValues.BindAbilityLifecycle(_playerAbilities.Synchronize);
     }
@@ -53,6 +57,15 @@ internal partial class RuntimeNativeOpeningStageDriver
         {
             (_vitals ?? throw new NotSupportedException("Player health/anatomy write requires initialized vitals."))
                 .TryChangeActorValue(name, operation, value);
+            return;
+        }
+        if (OpenNV.Runtime.Content.Definitions.FalloutActorValueNames.TryParse(name, out var id) && (int)id is 73 or 74 or 75)
+        {
+            (operation, value) = FalloutActorValueCommands.Directed(operation, value);
+            var change = (float)FalloutActorValueCommands.Argument(operation, value); var now = (float)_ingestibles.Need((int)id);
+            // Being made better is having less of it.
+            _ingestibles.SetNeed((int)id, FalloutActorValueCommands.Operation(operation) switch
+            { FalloutActorValueOperation.Damage => now - change, FalloutActorValueOperation.Restore => now + change, FalloutActorValueOperation.SetBase or FalloutActorValueOperation.ForceCurrent => change, _ => now + change });
             return;
         }
         if (_playerSkills.IsSkill(name)) _playerSkills.ChangeSkill(name, operation, value);

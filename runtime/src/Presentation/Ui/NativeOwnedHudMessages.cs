@@ -244,6 +244,8 @@ internal sealed partial class NativeOwnedHudMessages : Control
 
     private (string Text, string? Icon, double Seconds) Resolve(FalloutHudEvent value)
     {
+        // Plain words are about nothing that a file declares.
+        if (value.Kind == FalloutHudEventKind.Words) return (value.Text!, null, 5);
         if (_resolved.TryGetValue(value, out var result)) return result;
         var record = _records.GetEffective(value.Source);
         if (FalloutKarma.IsNotice(value.Kind))
@@ -324,15 +326,13 @@ internal sealed partial class NativeOwnedHudMessages : Control
             _quickSaveNotice ??= FalloutExecutableStringTable.ReadQuickSaveNotice(source.FalloutExecutablePath);
             result = (FalloutGameSettingStrings.Read(_records, _quickSaveNotice.Setting), _quickSaveNotice.Icon, _quickSaveNotice.Seconds);
         }
-        else if (value.Kind == FalloutHudEventKind.RoadEncounter)
-            result = (value.Text!, null, 5);
         else if (value.Kind == FalloutHudEventKind.ExecutableNotice)
         {
             var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Executable notice source is absent.");
             _caravanMinimumNotice ??= FalloutExecutableStringTable.ReadCaravanMinimumNotice(source.FalloutExecutablePath);
-            if (value.Text != _caravanMinimumNotice.Setting)
-                throw new NotSupportedException($"Executable notice {value.Text} has no declaration owner.");
-            result = (FalloutMessageControlTokens.Resolve(FalloutGameSettingStrings.Read(_records, value.Text), ControlLabel),
+            // Why nobody can sleep or wait here is said plainly, without a picture.
+            if (value.Text != _caravanMinimumNotice.Setting) result = (FalloutGameSettingStrings.Read(_records, value.Text!), null, 4);
+            else result = (FalloutMessageControlTokens.Resolve(FalloutGameSettingStrings.Read(_records, value.Text), ControlLabel),
                 _caravanMinimumNotice.Icon, _caravanMinimumNotice.Seconds);
         }
         else if (IsObjective(value))

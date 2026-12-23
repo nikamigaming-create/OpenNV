@@ -436,6 +436,11 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (!_modalInput && _furniturePhase == 0 && (_inputControls is not null ? inputEvent.IsActionPressed(RuntimeNativeInputControls.Action(15), allowEcho: false) :
+            inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.T } waitKey && !SourceOwnsKey(waitKey)))
+        {
+            OpenWait?.Invoke(); GetViewport().SetInputAsHandled(); return;
+        }
         // A modal owns Cancel itself. Consuming it here while modal blocks
         // later unhandled-input owners, including the source recipe menu.
         if (!_modalInput && inputEvent.IsActionPressed(input.Cancel.Action))
@@ -493,6 +498,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal event Action<OpenNV.Runtime.Gameplay.State.FalloutPipBoyPage>? OpenPipBoyPage;
     internal event Action<bool>? OpenCombatWheel;
     internal event Action? OpenPauseMenu;
+    internal event Action? OpenWait;
 
     public override void _PhysicsProcess(double delta)
     {

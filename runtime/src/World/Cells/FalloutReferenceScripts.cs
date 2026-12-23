@@ -204,6 +204,10 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         if (topic.Signature != "DIAL") throw new InvalidDataException("SayToDone source filter is not a DIAL form.");
                         if (!(item.Topics?.Contains(topic.FormKey) ?? topic.FormKey == item.Topic)) continue;
                     }
+                    else if (name.Equals("MenuMode", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (world.Menus.Query(double.Parse(block.Filter, System.Globalization.CultureInfo.InvariantCulture)) == 0) continue;
+                    }
                     else
                     {
                         var filter = program!.Bindings.Reference(block.Filter);
@@ -251,6 +255,10 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
     internal IReadOnlyList<FalloutReferenceScriptEventResult> Advance(double seconds) =>
         world.ResidentInstances.Where(instance => instance.Script is not null)
             .Select(instance => Dispatch(instance.Reference, "GameMode", elapsedSeconds: seconds)).ToArray();
+
+    /// <summary>Whether what stands here has something to do while a menu is open.</summary>
+    internal bool WatchesMenus(FalloutReferenceInstance instance) => instance.Script is not null && instance.ScriptError is null &&
+        Program(instance).Events.Any(block => block.Event.Equals("MenuMode", StringComparison.OrdinalIgnoreCase));
 
     internal void UnloadCell(FalloutFormKey cell)
     {
@@ -1190,7 +1198,11 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                     world.StopCombatAlarmOnActor(target);
                     break;
                 case "startcombat" when arguments.Count == 1:
-                    world.StartCombat(target, Reference(arguments[0]));
+                    var foe = Reference(arguments[0]);
+                    // Some of the games' own scripts set somebody on a marker, or on themselves; nobody fights then.
+                    if (foe == target || !(records.RuntimeFormId(foe) == 0x14 || world.IsPerson(foe)) || !(records.RuntimeFormId(target) == 0x14 || world.IsPerson(target)))
+                        Console.WriteLine($"OPENNV_SCRIPT_DIVERGES source={source} command=StartCombat {target} on {foe}, with whom nobody can fight");
+                    else world.StartCombat(target, foe);
                     break;
                 case "matchrace" when arguments.Count == 1:
                     world.MatchRace(target, Reference(arguments[0]));

@@ -62,7 +62,10 @@ Require(field is { Play: true, Source: { HasStereoRadius: true, IsTwoDimensional
 Reject(() => FalloutAnimationSound.Select(ambient with { Flags = ambient.Flags | FalloutSoundFlags.TwoDimensional },
     variants, first, ownsLoopStop: true, supportsRadiusLoop: true));
 Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Loop }, variants, first));
-Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.PlayAtRandom }, variants, first));
+Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.PlayAtRandom | FalloutSoundFlags.RandomLocation }, variants, first).Play,
+    "A sound asked for by name waited for the world to choose its moment.");
+Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Radius2D }, variants, first).Unbound.Contains("source-radius-of-a-single-sound"),
+    "A single sound's missing radius was hidden.");
 var envelope = source with { Flags = FalloutSoundFlags.EnvelopeFast, LoopStartSample = 1200, LoopEndSample = 4800 };
 Reject(() => FalloutAnimationSound.Select(envelope, variants, first));
 Require(FalloutAnimationSound.Select(envelope, variants, first, ownsLoopStop: true).Play &&

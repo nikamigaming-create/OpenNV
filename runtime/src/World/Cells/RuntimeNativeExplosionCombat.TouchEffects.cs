@@ -68,10 +68,10 @@ internal static partial class RuntimeNativeExplosionCombat
         var result = new List<Action>();
         foreach (var (reference, effects) in selected)
         {
-            var delivered = player.SelectDeliveredTouchEffects(reference, attacker, source with { Effects = effects }, areaDelivered: true);
+            var delivered = player.SelectDeliveredTouchEffects(reference, attacker, source with { Effects = effects });
             if (delivered.Effects.Count == 0) continue;
             var amount = FalloutWeaponTouchEffects.HealthDamage(delivered);
-            var values = delivered with { Effects = delivered.Effects.Where(effect => effect.ActorValue != 16).ToArray() };
+            var values = FalloutWeaponTouchEffects.Rest(delivered);
             var apply = values.Effects.Count == 0 ? null : player.PrepareTouchEnchantment(reference, attacker, values);
             var combat = bodies[reference].Combat;
             var health = combat is null ? player.PrepareTouchHealthDamage(amount) : combat.PrepareTouchHealthDamage(amount, attacker, level, globals);

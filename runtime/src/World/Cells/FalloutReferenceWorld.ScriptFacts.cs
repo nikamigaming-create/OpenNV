@@ -272,6 +272,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (reference == records.RuntimeFormKey(0x14)) throw new NotSupportedException("The player's own heading belongs to the camera and cannot be set.");
         if (axis is < 0 or > 2 || !double.IsFinite(degrees)) throw new InvalidDataException("Reference angle axis or value is invalid.");
+        if (Gone(reference)) return;
         var placement = PlacementNow(reference); placement.RotationRadians[axis] = (float)(degrees % 360 * Math.PI / 180); SetPlacement(reference, placement);
     }
 

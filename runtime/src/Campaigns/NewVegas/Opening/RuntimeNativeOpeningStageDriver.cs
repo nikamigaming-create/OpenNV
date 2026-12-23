@@ -111,6 +111,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     {
         _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
         var defense = ReadSharedPlayerDefense();
+        if (damage.Amount > 0) Look(HitLook);
         _vitals.Damage(defense.Absorb(_pluginStack, damage.Amount, damage.AmmoEffects),
             part, damage.LimbMultiplier);
     }
@@ -137,6 +138,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_recipeMenu?.QuantityOpen == true) yield return 1016;
         if (_barterMenu is not null) yield return 1053;
         if (_caravanMenu is not null) yield return _caravanMenu.MenuId;
+        if (_serviceMenu is not null) yield return _serviceMenu.MenuId;
         if (_player.VatsMenuActive) yield return NativeVatsMenu.MenuId;
         if (_terminalMenus.Values.Any(menu => menu.Active)) yield return FalloutTerminal.MenuId;
     }
@@ -265,22 +267,11 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _vitals = FalloutPlayerVitals.FromActorValues(pluginStack, _playerActorValues, restore?.State.Vitals);
         _playerActorValues.BindFatigueLevel(() => _vitals.State.Level);
         _player.ConfigureFatigueKnockout(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player),
-            () => _playerActorValues.ReadCurrent(22), () =>
-            {
-                _playerSkills.RequireFatigueKnockoutEffects();
-                _ingestibles.RequireFatigueKnockoutEffects();
-            }, restore?.State.PlayerFatigueKnockout);
+            // Somebody who cannot move lies there for as long as it lasts, just like somebody worn out.
+            () => _playerSkills.Value(47) > 0 ? -1 : _playerActorValues.ReadCurrent(22), () => { }, restore?.State.PlayerFatigueKnockout);
         _player.ConfigureWeaponTouchEffects((target, caster, condition) => SharedConditions.Evaluate(condition,
             new(target, caster, _scripts.References!.GetLinkedRef)), amount => _vitals.Damage(amount));
-        _player.ConfigureTouchEnchantments((target, caster, source) =>
-        {
-            float Condition(FalloutCondition condition) => SharedConditions.Evaluate(condition,
-                new(target, caster, _scripts.References!.GetLinkedRef));
-            if (target != _pluginStack.RuntimeFormKey(0x14))
-                return _scripts.References!.PrepareActorTouchEnchantment(target, source, Condition, areaDelivered: true);
-            var apply = _playerActorValues.PrepareTouchEnchantment(source, Condition, areaDelivered: true);
-            return () => { if (_vitals.State.ExactHitPoints > 0) apply(); };
-        });
+        _player.ConfigureTouchEnchantments(PrepareReceivedEffects);
         _player.ConfigureVats(_vitals, EvaluateTargetCondition, restore?.State.PlayerProjectileLaunch);
         _playerSkills.HealthPercentage = () => _vitals.State.MaximumHitPoints <= 0 ? 1f :
             Math.Clamp((float)(_vitals.State.ExactHitPoints / _vitals.State.MaximumHitPoints), 0f, 1f);
@@ -294,8 +285,9 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
                 (before, derived) => before.WithDerivedMaximums(derived), restore?.State.PlayerAdvancement);
         _ingestibles = new(pluginStack, inventory, _vitals,
             FalloutBodyPartData.Read(pluginStack.GetEffective(pluginStack.RuntimeFormKey(0x1d))),
-            _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues);
+            _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues, PlayerEffects());
         if (restore?.State.Ingestibles is { } ingestibles) _ingestibles.Restore(ingestibles);
+        BindPlayerEffects();
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {
@@ -356,14 +348,12 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             DrainSourceManualSaves();
             if (BlockingExecutionError is not null) return;
             RefreshRadioStations();
-            _ingestibles.Advance(delta);
             if (!GetTree().Paused)
             {
+                AdvanceEffects(delta, false);
                 _playerActorValues.AdvanceFatigue(delta);
                 _scripts.References?.AdvanceActorFatigue(delta);
-                _deliveredEffects.Advance(delta);
             }
-            _scripts.References?.AdvanceActorIngestibles(delta);
             _stageResults?.Continue();
             AdvancePlayerAdvancement();
             if (_saveRequested && Vitals.HitPoints > 0)
@@ -382,7 +372,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         }
         if (_machine is not null && !_moviePlaying && _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
-            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _caravanMenu is null && _levelUpMenu is null)
+            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _caravanMenu is null && _serviceMenu is null && _levelUpMenu is null)
         {
             try { _scripts.AdvanceClaimed(_controls.Stage(QuestEditorId, Stage).Quest, delta, _scriptHost); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)

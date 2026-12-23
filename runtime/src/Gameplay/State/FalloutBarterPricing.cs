@@ -61,6 +61,10 @@ internal sealed class FalloutBarterPricing
         return total;
     }
 
+    /// <summary>What a thing is worth more when it is in this state instead of that.</summary>
+    internal double ConditionGain(FalloutCampaignItem item, float from, float to) => (double)(_scripted?.Invoke(item.FormKey) ?? item.Value ?? 0) *
+        (ConditionValueMultiplier(item.RecordType, to) - ConditionValueMultiplier(item.RecordType, from));
+
     private float ConditionValueMultiplier(string signature, float? condition)
     {
         if (signature is not ("ARMO" or "WEAP")) return 1;

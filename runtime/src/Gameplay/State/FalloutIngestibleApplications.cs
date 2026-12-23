@@ -2,54 +2,40 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
 
-// Effect declarations distinguish an integrated value change from a reversible
-// modifier. The latter is applied once and removed once, not multiplied by time.
+// Effect declarations distinguish a change that stays from one that is there for as long as the effect works. The latter is added once and
+// taken away once, not multiplied by time.
 internal static class FalloutIngestibleApplications
 {
-    internal static bool Reversible(FalloutIngestibleEffect effect) => (effect.Flags & 2) != 0;
+    // Being unseen, being held and being quick are states: they too end with their effect.
+    internal static bool Lasting(FalloutIngestibleEffect effect) => (effect.Flags & 2) != 0 || effect.Archetype is 11 or 12 or 13 or 24 or 36;
+    /// <summary>An effect that only tells the player something.</summary>
+    internal static bool OnlyWords(FalloutIngestibleEffect effect) => effect.Archetype == 1 && effect.Script is null || effect.Archetype == 0 && effect.ActorValue is < 0 or > 76;
 
-    internal static void Validate(FalloutIngestibleEffect effect, Func<int, bool> temporaryPool)
+    internal static void Validate(FalloutIngestibleEffect effect)
     {
-        ValidateResistance(effect);
-        if (effect.Archetype is not (0 or 34) || effect.Area != 0 || effect.Range != 0 ||
-            (effect.Flags & 0x10) == 0 || (effect.Flags & ~0x11803f7u) != 0 ||
-            effect.AdditionalPresentation || effect.Conditions.Any(condition => condition.Function is not (449 or 586)))
-            throw new NotSupportedException($"Ingestible effect {effect.Form} requires its archetype, condition or presentation owner.");
-        if (Reversible(effect))
-        {
-            if (effect.Archetype != 0 || effect.EffectiveDuration == 0 || !temporaryPool(effect.ActorValue))
-                throw new NotSupportedException($"Ingestible effect {effect.Form} requires its reversible actor-value pool.");
-        }
-        else if (effect.ActorValue is not (16 or 54))
-            throw new NotSupportedException($"Ingestible effect {effect.Form} requires its actor-value damage/restore owner.");
-    }
-
-    internal static void ValidateResistance(FalloutIngestibleEffect effect)
-    {
-        if (effect.Resistance != -1 && (effect.ActorValue != 54 || effect.Resistance != 20))
-            throw new NotSupportedException($"Ingestible {effect.Form} has an unbound resistance actor value.");
-        // Hostile health effects need pain/hit delivery in addition to the value
-        // transaction. The Painless declaration is an actual presentation rule.
-        if ((effect.Flags & 1) != 0 && (effect.Flags & 0x1000000) == 0)
-            throw new NotSupportedException("Hostile ingestion requires its hit/pain presentation owner.");
+        if (effect.Archetype is not (0 or 11 or 12 or 13 or 24 or 33 or 34 or 35 or 36))
+            throw new NotSupportedException($"Effect {effect.Form} is of kind {effect.Archetype}, which nobody carries out.");
+        if (!float.IsFinite(effect.Magnitude)) throw new InvalidDataException("Effect magnitude is not finite.");
     }
 
     internal static float Magnitude(FalloutPluginStack records, FalloutIngestible source,
         FalloutIngestibleEffect effect, Func<int, float> actorValue, bool player = true)
     {
-        ValidateResistance(effect);
         var result = (effect.Flags & 0x100) != 0 ? 0 : effect.Magnitude;
+        // A state is there or it is not.
+        if (result == 0 && effect.Archetype is 11 or 24 or 36) result = 1;
         if ((effect.Flags & 5) == 0)
         {
-            if ((source.Flags & 2) != 0) result *= Scale("Survival", 44);
+            // Nobody in the older game knows how to live off the land.
+            if ((source.Flags & 2) != 0 && !FalloutNativeTagSkillResolver.UsesFallout3Skills(records)) result *= Scale("Survival", 44);
             if ((source.Flags & 4) != 0) result *= Scale("Medicine", 37);
         }
-        if (effect.Resistance == 20)
+        if (effect.Resistance is 18 or 19 or 20 or 52 or 58 or 59 or 60 or 61)
         {
-            var resistance = actorValue(20);
+            var resistance = actorValue(effect.Resistance);
             var cap = player ? FalloutGameSettingFloats.Read(records, "fPlayerMaxResistance") : 100;
             if (!float.IsFinite(resistance) || !float.IsFinite(cap) || cap is < 0 or > 100)
-                throw new InvalidDataException("Ingestible radiation resistance is invalid.");
+                throw new InvalidDataException("Effect resistance is invalid.");
             result *= 1 - Math.Clamp(resistance, 0, cap) / 100;
         }
         result *= (effect.Flags & 4) == 0 ? 1 : -1;

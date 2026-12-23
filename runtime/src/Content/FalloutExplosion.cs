@@ -108,7 +108,6 @@ internal sealed record FalloutExplosion(FalloutFormKey Form, float Force, float 
                 throw new NotSupportedException($"Explosion {Form} requires its zero-radius direct enchantment contact owner.");
             if (TouchEnchantment is not { } enchantment || enchantment.Form != effect)
                 throw new NotSupportedException($"Explosion {Form} needs its declared object-effect delivery owner.");
-            OpenNV.Runtime.Gameplay.State.FalloutInstantTouchEffects.RequireSourceOwner(enchantment, areaDelivered: true, healthDelivered: true);
         }
     }
 }

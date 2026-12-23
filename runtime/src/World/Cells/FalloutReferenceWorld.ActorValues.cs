@@ -23,6 +23,9 @@ internal sealed partial class FalloutReferenceWorld
         return instance;
     }
 
+    /// <summary>Whether something placed in the world is somebody, person or creature.</summary>
+    internal bool IsPerson(FalloutFormKey reference) => records.TryGetEffective(Get(reference).Base, out var source) && source.Signature is "NPC_" or "CREA";
+
     private bool _selecting;
     // Who somebody out of a list is, settled now where it was not yet.
     private FalloutActorTemplateSelection? Settled(FalloutReferenceInstance instance)
@@ -68,6 +71,8 @@ internal sealed partial class FalloutReferenceWorld
         if (index == 54) return 0; // Accumulated radiation starts in an empty engine value pool.
         if (index == 22) return FalloutActorFatigueSource.Actor(records, actor.Base, actor.Templates,
             ActorValue(actor.Reference, "endurance", FalloutActorValueRead.Permanent));
+        // How many action points a body has whole comes of its agility, as with the player.
+        if (index == 12) return records.NumericSettings.Float("fAVDActionPointsBase") + ActorValue(actor.Reference, "agility", FalloutActorValueRead.Permanent) * records.NumericSettings.Float("fAVDActionPointsMult");
         if (index < 0) return 0; // Declared user slots have zero initial pools.
         var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 2, actor.Templates);
         if (index == (int)FalloutActorValueId.SpeedMult)
@@ -208,7 +213,7 @@ internal sealed partial class FalloutReferenceWorld
     }
 
     internal Action PrepareActorTouchEnchantment(FalloutFormKey reference, FalloutIngestible source,
-        Func<FalloutCondition, float> condition, bool areaDelivered = false)
+        Func<FalloutCondition, float> condition)
     {
         var actor = Actor(reference);
         if (!IsEnabled(reference) || IsDead(reference)) throw new InvalidOperationException("Enchantment target is not a living enabled actor.");
@@ -219,7 +224,7 @@ internal sealed partial class FalloutReferenceWorld
             before.TryAdd(slot, actor.ActorValues.GetValueOrDefault(slot));
             var basis = SourceActorValue(actor, slot);
             return actor.ActorValues.GetValueOrDefault(slot, new(basis)) with { Base = basis };
-        }, condition, areaDelivered: areaDelivered);
+        }, condition);
         return () =>
         {
             if (IsDead(reference) || !IsEnabled(reference)) return;

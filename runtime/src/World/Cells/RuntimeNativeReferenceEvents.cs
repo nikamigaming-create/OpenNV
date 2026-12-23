@@ -96,6 +96,10 @@ internal partial class RuntimeNativeReferenceEvents : Node
         AddChild(new RuntimeNativeInventoryEventDriver(this));
     }
 
+    /// <summary>What scripts here could ask for and nobody would answer. Only the holder of an item belongs to the scripts of items alone.</summary>
+    internal string HostGaps => string.Join(',', typeof(FalloutReferenceScriptHost).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+        .Where(member => !member.Name.Contains("Inventory", StringComparison.Ordinal) && member.GetValue(_host) is null).Select(member => member.Name)) is { Length: > 0 } gaps ? gaps : "nothing";
+
     internal void ActivateHitCallbacks()
     {
         _hitDispatcher?.Dispose();
@@ -391,6 +395,26 @@ internal partial class RuntimeNativeReferenceEvents : Node
     }
 
     private bool _scriptRan;
+
+    /// <summary>Has somebody carry out one line of script, for tools.</summary>
+    internal void Say(FalloutFormKey who, string line)
+    {
+        var record = _records.GetEffective(who);
+        // Any script with a player of its own lends its names.
+        var program = _records.EffectiveRecords("SCPT").First(row => row.ReadSubrecords().Any(field => field.Signature == "SCRO" && field.Data.Length == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span) == 0x14));
+        _scripts.ExecutePiece(record, program, [.. program.ReadSubrecords()], line);
+    }
+
+    /// <summary>A frame with a menu open: the world stands still, and only what its scripts say about menus is carried out.</summary>
+    internal void AdvanceMenu(double delta)
+    {
+        foreach (var binding in _bindings.Values.ToArray())
+        {
+            if (binding.Instance.Script is null || !_world.IsResident(binding.Reference.FormKey) || !_world.IsEnabled(binding.Reference.FormKey)) continue;
+            bool watches; try { watches = _scripts.WatchesMenus(binding.Instance); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { continue; }
+            if (watches) Report(binding, _scripts.DispatchFrame(binding.Reference.FormKey, [new("MenuMode")], delta));
+        }
+    }
 
     private bool StillAdmitted(SceneTree tree)
     {

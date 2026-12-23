@@ -66,7 +66,8 @@ internal sealed partial class FalloutPlayerSkills
         var attribute = FalloutNativeVigorResolver.AttributeNames.ToList().FindIndex(value => value.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (attribute >= 0) return Value(attribute + 5);
         var skill = _skills.SingleOrDefault(skill => skill.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        return skill.Name is not null ? Value(skill.Value) : throw new NotSupportedException($"Player value {name} is unbound.");
+        if (skill.Name is not null) return Value(skill.Value);
+        return OpenNV.Runtime.Content.Definitions.FalloutActorValueNames.TryParse(name, out var other) ? Value((int)other) : throw new NotSupportedException($"Player value {name} is unbound.");
     }
 
     internal float Value(int value)
@@ -102,27 +103,57 @@ internal sealed partial class FalloutPlayerSkills
                     Modifiers(value, FalloutActorValuePool.Damage).Sum(effect => effect.Amount));
                 return float.IsFinite(amount) ? amount : throw new InvalidDataException("Player derived value is not finite.");
             }
-            float initial;
-            if (value is >= 5 and <= 11) initial = _special().Values[value - 5];
-            else if (value == 20) initial = (Value(7) + Setting("fAVDRadResistEnduranceOffset")) * Setting("fAVDRadResistEnduranceMult");
-            else
+            // What nothing else keeps is made of the body it belongs to, and of all that works on it.
+            double made = value switch
             {
-                throw new NotSupportedException($"Player value {value} is unbound.");
-            }
-            foreach (var form in ConstantEffects())
-                foreach (var effect in OwnedModifiers(form))
-                    if (effect.ActorValue == value && FalloutCondition.AllPass(effect.Conditions, Condition)) initial += effect.Amount;
-            return Math.Clamp(initial, value is >= 5 and <= 11 ? 1 : 0, value is >= 5 and <= 11 ? 10 : 100);
+                >= 5 and <= 11 => _special().Values[value - 5],
+                14 => Setting("fAVDCritLuckBase") + (double)Value(11) * Setting("fAVDCritLuckMult"),
+                17 => Setting("fAVDMeleeDamageStrengthOffset") + (double)Value(5) * Setting("fAVDMeleeDamageStrengthMult"),
+                19 => (Value(7) + (double)Setting("fAVDPoisonResistEnduranceOffset")) * Setting("fAVDPoisonResistEnduranceMult"),
+                20 => (Value(7) + (double)Setting("fAVDRadResistEnduranceOffset")) * Setting("fAVDRadResistEnduranceMult"),
+                >= 25 and <= 31 => Limbs?.Invoke(value) ?? 100,
+                73 or 74 or 75 => Needs?.Invoke(value) ?? 0,
+                12 or 15 or 16 or 18 or >= 47 and <= 53 or 55 or >= 57 and <= 71 or 76 => 0,
+                _ => throw new NotSupportedException($"Player value {value} is unbound."),
+            };
+            foreach (var pool in new[] { FalloutActorValuePool.Permanent, FalloutActorValuePool.Temporary, FalloutActorValuePool.Damage })
+                foreach (var effect in Modifiers(value, pool)) made += effect.Amount;
+            return value switch { >= 5 and <= 11 => (float)Math.Clamp(made, 1, 10), 19 or 20 => (float)Math.Clamp(made, 0, 100), _ => (float)made };
         }
         finally { _evaluating.Remove(value); }
     }
 
     internal IReadOnlyList<FalloutAbilityModifier> Modifiers(int actorValue, FalloutActorValuePool pool) => ConstantEffects()
         .SelectMany(form => OwnedModifiers(form)).Where(effect => effect.ActorValue == actorValue && effect.Pool == pool &&
-            FalloutCondition.AllPass(effect.Conditions, Condition)).ToArray();
+            Applies(effect.Conditions))
+        .Concat(pool == FalloutActorValuePool.Temporary ? TimedNow(actorValue) : []).ToArray();
+
+    private IEnumerable<FalloutAbilityModifier> TimedNow(int actorValue) => (Timed?.Invoke(actorValue) ?? []).Where(effect => Applies(effect.Conditions));
+
+    /// <summary>All that works on a value at once, whichever way it does.</summary>
+    internal float Extra(int actorValue) => ConstantEffects().SelectMany(OwnedModifiers).Where(effect => effect.ActorValue == actorValue && Applies(effect.Conditions))
+        .Concat(TimedNow(actorValue)).Sum(effect => effect.Amount);
+
+    /// <summary>What has been taken or received and still works on a value.</summary>
+    internal Func<int, IEnumerable<FalloutAbilityModifier>>? Timed { get; set; }
+    /// <summary>The lasting states of the body: thirst, hunger, tiredness, radiation, doing without something.</summary>
+    internal Func<IEnumerable<FalloutFormKey>>? States { get; set; }
+    /// <summary>How whole a part of the body is, out of a hundred.</summary>
+    internal Func<int, float>? Limbs { get; set; }
+    /// <summary>How thirsty, hungry or tired the player is.</summary>
+    internal Func<int, float>? Needs { get; set; }
+    /// <summary>Answers the questions about the world on which an ability may depend.</summary>
+    internal Func<FalloutCondition, float>? World { get; set; }
+
+    /// <summary>What everything lasting gives the player every second, or takes.</summary>
+    internal IReadOnlyList<FalloutAbilityModifier> SteadyChanges() => ConstantEffects().SelectMany(_abilities.Steady).Where(effect => Applies(effect.Conditions)).ToArray();
+
+    private bool Applies(IReadOnlyList<FalloutCondition> conditions) => conditions.Count == 0 || FalloutCondition.AllPass(conditions, Condition, evaluateRunOn: World is not null);
 
     private IEnumerable<FalloutFormKey> Perks => _traits().Select(trait => _records.RuntimeFormKey(trait.RuntimeFormId)).Concat(_acquiredPerks()).Distinct();
     internal IReadOnlyList<FalloutPerkEntry> PerkEntries => Perks.SelectMany(perk => _abilities.Perk(perk).Entries).ToArray();
+
+    internal IReadOnlyList<FalloutPerkAction> PerkActions => Perks.SelectMany(_abilities.PerkActions).ToArray();
 
     internal bool HasPerk(FalloutFormKey form)
     {
@@ -133,7 +164,7 @@ internal sealed partial class FalloutPlayerSkills
     /// <summary>What scripts have given or taken from the effects somebody always has.</summary>
     internal Func<IEnumerable<FalloutFormKey>, IEnumerable<FalloutFormKey>>? Granted { get; set; }
 
-    private IEnumerable<FalloutFormKey> ConstantEffects() => Granted?.Invoke(OwnConstantEffects()) ?? OwnConstantEffects();
+    private IEnumerable<FalloutFormKey> ConstantEffects() => (Granted?.Invoke(OwnConstantEffects()) ?? OwnConstantEffects()).Concat(States?.Invoke() ?? []);
 
     private IEnumerable<FalloutFormKey> OwnConstantEffects() =>
         Links(_actor, "SPLO").Concat(Links(_race(), "SPLO"))
@@ -168,13 +199,13 @@ internal sealed partial class FalloutPlayerSkills
     }
 
     private float Condition(FalloutCondition condition) => condition.RunOn != 0
-        ? throw new NotSupportedException($"Ability condition run-on {condition.RunOn} is unbound.") : condition.Function switch
+        ? World?.Invoke(condition) ?? throw new NotSupportedException($"Ability condition run-on {condition.RunOn} is unbound.") : condition.Function switch
         {
             74 => (_globals ?? throw new InvalidOperationException("Ability has no global state owner.")).Get(condition.FormArgument1),
             14 => FalloutPlayerActorValues.HasPool(checked((int)condition.Argument1)) && _actorValues is not null
                 ? _actorValues.ReadCurrent(checked((int)condition.Argument1)) : Value(checked((int)condition.Argument1)),
             431 => HealthPercentage?.Invoke() ?? 1.0f,
-            _ => throw new NotSupportedException($"Ability condition {condition.Owner.FormKey}/{condition.Function} is unbound.")
+            _ => World?.Invoke(condition) ?? throw new NotSupportedException($"Ability condition {condition.Owner.FormKey}/{condition.Function} is unbound.")
         };
     private float Setting(string name) => FalloutGameSettingFloats.Read(_records, name);
 }

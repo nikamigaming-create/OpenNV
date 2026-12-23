@@ -51,6 +51,16 @@ internal sealed partial class FalloutReferenceWorld
     internal bool OwnsFurnitureSeat(FalloutFormKey furniture, int index, FalloutFormKey actor) =>
         _furnitureSeats.TryGetValue((furniture, index), out var occupant) && occupant == actor;
 
+    /// <summary>Whether this is nobody's, the player's own, or of a group that they are high enough in.</summary>
+    internal bool PlayerMayUse(FalloutFormKey reference)
+    {
+        var ownership = Ownership(reference); var player = records.RuntimeFormKey(0x14);
+        // Rented for as long as a global variable says so.
+        if (ownership.Global is { } rented && Selecting?.Globals?.Get(rented) is not (null or 0)) return true;
+        return ownership.Owner is not { } owner || owner == records.RuntimeFormKey(0x7) || owner == player ||
+            records.GetEffective(owner).Signature == "FACT" && ActorFactions(player).GetValueOrDefault(owner, (sbyte)-1) >= Math.Max(0, ownership.FactionRank ?? 0);
+    }
+
     internal bool ActorMayUseFurniture(FalloutFormKey actor, FalloutFormKey furniture)
     {
         var actorState = Actor(actor);

@@ -146,6 +146,19 @@ internal sealed partial class FalloutPlayerInventory
         });
     }
 
+    /// <summary>Somebody else mends one of these, and is paid for it in the same breath.</summary>
+    internal void RepairForMoney(FalloutFormKey target, int variant, float condition, FalloutFormKey money, int price, long revision)
+    {
+        RequireRevision(revision);
+        var selected = Instances(target)[variant].Extra; if (!(condition > (selected.Condition ?? 1)) || condition > 1) throw new InvalidOperationException("This repair would not improve the selected item.");
+        if (price < 0 || (Item(money)?.Count ?? 0) < price) throw new InvalidOperationException("The player cannot pay for this repair.");
+        ApplyRemovalTransaction(null, (staged, _) =>
+        {
+            if (price > 0) staged.ReplaceInstances(money, [(0, price)], []);
+            staged.ReplaceInstances(target, [(variant, 1)], [selected with { Count = 1, Condition = condition }]);
+        });
+    }
+
     internal void InstallWeaponMod(FalloutPluginStack records, FalloutFormKey weapon, int variant,
         int slot, long revision, IFalloutFormLists? formLists = null)
     {

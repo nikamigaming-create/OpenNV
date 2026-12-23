@@ -24,6 +24,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
 {
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityModifier>> _spells = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityMarker>> _markers = [];
+    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityModifier>> _steady = [];
+    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutPerkAction>> _actions = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutAbilityScript>> _scripts = [];
     private readonly Dictionary<FalloutFormKey, (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries)> _perks = [];
 
@@ -40,6 +42,12 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
 
     internal IReadOnlyList<FalloutAbilityMarker> Markers(FalloutFormKey form) { _ = ConstantModifiers(form); return _markers[form]; }
 
+    /// <summary>What an effect that is always there gives a value every second, or takes from it.</summary>
+    internal IReadOnlyList<FalloutAbilityModifier> Steady(FalloutFormKey form) { _ = ConstantModifiers(form); return _steady[form]; }
+
+    /// <summary>What a perk lets one do to things and people, or what it leaves on the dead.</summary>
+    internal IReadOnlyList<FalloutPerkAction> PerkActions(FalloutFormKey form) { _ = Perk(form); return _actions[form]; }
+
     internal IReadOnlyList<FalloutAbilityScript> Scripts(FalloutFormKey form) { _ = ConstantModifiers(form); return _scripts[form]; }
 
     internal bool TryGetConstantModifiers(FalloutFormKey form, out IReadOnlyList<FalloutAbilityModifier> modifiers)
@@ -52,8 +60,10 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
         var declarationFields = fields.Where(field => field.Signature == (source.Signature == "SPEL" ? "SPIT" : "ENIT")).ToArray();
         if (declarationFields.Length != 1 || declarationFields[0].Data.Length != 16) return false;
         var declaration = declarationFields[0].Data.Span;
-        if (BinaryPrimitives.ReadUInt32LittleEndian(declaration) != (source.Signature == "SPEL" ? 4u : 3u))
-            return false;
+        // Abilities, illnesses and what comes of doing without something: all of them last until they are taken away.
+        var type = BinaryPrimitives.ReadUInt32LittleEndian(declaration);
+        if (source.Signature == "SPEL" ? type is not (1 or 4 or 10) : type != 3) return false;
+        var steady = new List<FalloutAbilityModifier>();
         var result = new List<FalloutAbilityModifier>();
         var scripts = new List<FalloutAbilityScript>();
         var markers = new List<FalloutAbilityMarker>();
@@ -77,9 +87,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             var definition = defFields[0].Data.Span;
             var flags = BinaryPrimitives.ReadUInt32LittleEndian(definition);
             var archetype = BinaryPrimitives.ReadUInt32LittleEndian(definition[64..]);
-            if (archetype == 1 && group.All(field => field.Signature is "EFIT" or "CTDA") &&
-                BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) == 0 && BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == 0 &&
-                BinaryPrimitives.ReadUInt32LittleEndian(data[12..]) == 0)
+            if (archetype == 1 && group.All(field => field.Signature is "EFIT" or "CTDA"))
             {
                 var scriptId = effect.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(definition[8..]));
                 if (scriptId is not null && records.TryGetEffective(scriptId.Value, out var scpt) && scpt.Signature == "SCPT")
@@ -90,32 +98,34 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 // A zero self effect with an explicitly empty script slot
                 // has an effect identity but no SCPT to schedule. Keep it
                 // distinct from a missing nonzero link or an empty ability.
-                else if (source.Signature == "SPEL" && BinaryPrimitives.ReadUInt32LittleEndian(definition[8..]) == 0 &&
-                    (flags & 0x380) == 0x380 && group.Length == 1 && BinaryPrimitives.ReadUInt32LittleEndian(data) == 0 &&
-                    BinaryPrimitives.ReadInt32LittleEndian(data[16..]) == -1)
+                else if (BinaryPrimitives.ReadUInt32LittleEndian(definition[8..]) == 0)
                     markers.Add(new(form, effect.FormKey, ordinal));
                 else return false;
                 index = end - 1;
                 continue;
             }
-            if (archetype == 0 && (flags & 2) != 0 && group.All(field => field.Signature is "EFIT" or "CTDA") &&
-                BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) == 0 && BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == 0 &&
-                BinaryPrimitives.ReadUInt32LittleEndian(data[12..]) == 0)
+            if (archetype is 0 or 11 or 12 or 13 or 24 or 34 or 35 or 36 && group.All(field => field.Signature is "EFIT" or "CTDA"))
             {
-                var value = BinaryPrimitives.ReadInt32LittleEndian((flags & 0x180000) != 0 ? data[16..] : definition[68..]);
-                var magnitude = BinaryPrimitives.ReadUInt32LittleEndian(data);
+                // How long is written on some, and means nothing on what does not end.
+                var value = archetype switch { 11 => 48, 12 => 49, 13 => 50, 24 => 47, 36 => 51, _ => BinaryPrimitives.ReadInt32LittleEndian((flags & 0x180000) != 0 ? data[16..] : definition[68..]) };
+                var magnitude = (flags & 0x100) != 0 ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(data);
+                if (magnitude == 0 && archetype is 11 or 24 or 36) magnitude = 1;
                 var conditions = group.Where(field => field.Signature == "CTDA").Select(field => FalloutCondition.Read(source, field.Data.Span)).ToArray();
+                var amount = (flags & 4) == 0 ? magnitude : -(float)magnitude;
                 // For the player, an unconditional Recover ability changes the
-                // permanent pool. Conditional abilities and apparel change the
-                // temporary pool. Non-Recover lifecycle effects remain unbound.
-                result.Add(new(form, effect.FormKey, value, (flags & 4) == 0 ? magnitude : -(float)magnitude, conditions,
-                    source.Signature == "SPEL" && conditions.Length == 0 ? FalloutActorValuePool.Permanent : FalloutActorValuePool.Temporary));
+                // permanent pool. Conditional abilities, apparel and illnesses change the
+                // temporary pool. Without Recover the change goes on every second.
+                if (value < 0 && archetype == 0) markers.Add(new(form, effect.FormKey, ordinal));
+                else if (archetype is 0 or 34 or 35 && (flags & 2) == 0) steady.Add(new(form, effect.FormKey, value, amount, conditions));
+                else result.Add(new(form, effect.FormKey, value, amount, conditions,
+                    source.Signature == "SPEL" && type == 4 && conditions.Length == 0 ? FalloutActorValuePool.Permanent : FalloutActorValuePool.Temporary));
             }
             else return false;
             index = end - 1;
         }
         _markers.Add(form, markers);
         _scripts.Add(form, scripts);
+        _steady.Add(form, steady);
         _spells.Add(form, result);
         modifiers = result;
         return true;
@@ -123,13 +133,13 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
 
     internal IReadOnlyList<FalloutAbilityModifier> ConstantModifiers(FalloutFormKey form)
     {
-        if (TryGetConstantModifiers(form, out var modifiers) && (modifiers.Count > 0 || _scripts[form].Count > 0 || _markers[form].Count > 0))
+        if (TryGetConstantModifiers(form, out var modifiers) && (modifiers.Count > 0 || _scripts[form].Count > 0 || _markers[form].Count > 0 || _steady[form].Count > 0))
             return modifiers;
         var source = records.GetEffective(form);
         if (source.Signature is not ("SPEL" or "ENCH")) throw new InvalidDataException("Constant actor effect is neither SPEL nor ENCH.");
         var fields = source.ReadSubrecords().ToArray();
         var declaration = fields.Single(field => field.Signature == (source.Signature == "SPEL" ? "SPIT" : "ENIT")).Data.Span;
-        if (declaration.Length != 16 || BinaryPrimitives.ReadUInt32LittleEndian(declaration) != (source.Signature == "SPEL" ? 4 : 3))
+        if (declaration.Length != 16 || (source.Signature == "SPEL" ? BinaryPrimitives.ReadUInt32LittleEndian(declaration) is not (1 or 4 or 10) : BinaryPrimitives.ReadUInt32LittleEndian(declaration) != 3))
             throw new NotSupportedException($"Actor effect {form} requires a timed/scripted effect owner.");
         if (!_scripts.ContainsKey(form))
             throw new NotSupportedException($"Ability {form} contains an effect without its source/runtime owner.");
@@ -153,7 +163,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
         var source = records.GetEffective(form);
         if (source.Signature != "PERK") throw new InvalidDataException("Acquired perk is not PERK.");
         var fields = source.ReadSubrecords().ToArray();
-        var spells = new List<FalloutFormKey>(); var entries = new List<FalloutPerkEntry>();
+        var spells = new List<FalloutFormKey>(); var entries = new List<FalloutPerkEntry>(); var actions = new List<FalloutPerkAction>();
         var sourceIndex = 0;
         for (var index = 0; index < fields.Length; index++)
         {
@@ -172,6 +182,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 continue;
             }
             var group = fields[(index + 1)..end];
+            // One shipped perk has an entry with nothing written in it.
+            if (group.Length == 0) { ++sourceIndex; index = end; continue; }
             var data = group.Single(field => field.Signature == "DATA").Data.Span;
             if (header[0] == 1 && data.Length == 4 && group.Length == 1)
                 spells.Add(source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)));
@@ -179,6 +191,11 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             {
                 var type = group.SingleOrDefault(field => field.Signature == "EPFT").Data.Span;
                 var parameter = group.SingleOrDefault(field => field.Signature == "EPFD").Data.Span;
+                // Two kinds of entry are not a number: something left on the dead, and something to do with a thing or a body.
+                if (type.Length == 1 && type[0] is 3 or 4)
+                {
+                    actions.Add(FalloutPerkAction.Read(source, data[0], group, sourceIndex)); ++sourceIndex; index = end; continue;
+                }
                 if (type.Length != 1 || type[0] != 1 || parameter.Length != 4 || data[2] == 0 ||
                     group.Any(field => field.Signature is not ("DATA" or "EPFT" or "EPFD" or "CTDA" or "PRKC")))
                     throw new NotSupportedException($"Perk {form} entry {data[0]} requires its condition/parameter owner.");
@@ -211,7 +228,7 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             index = end;
         }
         var result = (spells.ToArray(), entries.ToArray());
-        _perks.Add(form, result);
+        _perks.Add(form, result); _actions.Add(form, actions);
         return Project(result);
 
         (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Project((FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) source) =>

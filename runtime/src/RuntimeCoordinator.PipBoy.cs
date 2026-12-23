@@ -111,11 +111,11 @@ public partial class RuntimeCoordinator
             if (placement.Cell == _nativeActiveCell!.Cell.FormKey) await MoveNativePlayerWithFollowers(placement, transform);
             else await StreamNativePlayerMove(placement, transform, transferFollowers: true);
             _nativeOpeningStageDriver!.FastTravel.CompleteRelocation();
-            clock.AdvanceFastTravel(hours);
+            clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
             if (met is not null)
             {
                 var there = _roadEncounters!.Appear(met); var who = _nativePluginStack!.GetEffective(met.Who);
-                _nativeInventory!.Notifications.Publish([new(FalloutHudEventKind.RoadEncounter, met.Who, 0, Text: "Something is on the road ahead.")]);
+                _nativeInventory!.Notifications.Publish([new(FalloutHudEventKind.Words, met.Who, 0, Text: "Something is on the road ahead.")]);
                 GD.Print($"OPENNV_ROAD_ENCOUNTER who={who.FormKey} count={there.Count} done={met.Done:f2} cell={met.Stop.Cell} goingTo={target}");
             }
             SaveNativeInteraction();

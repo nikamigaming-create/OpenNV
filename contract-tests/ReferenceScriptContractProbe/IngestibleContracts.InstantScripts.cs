@@ -39,69 +39,36 @@ internal static partial class IngestibleContracts
         inventory.Add(records, Key(0x300), 1, 1, true, extra: new(1, Condition: .2f, Instance: Guid.NewGuid()));
         inventory.Equip(records, Key(0x300));
         foreach (var id in new[] { 0x301u, 0x302u, 0x303u }) inventory.Add(records, Key(id), 3, 1, true);
-        var health = vitals();
-        float repair = 15;
-        FalloutPlayerIngestibles Owner(FalloutPlayerInventory items, FalloutPlayerVitals hp) =>
-            new(records, items, hp, bodyParts, value => value == 39 ? repair : throw new NotSupportedException("fixture AV"),
-                _ => false, () => false);
-        var owner = Owner(inventory, health);
+        var health = vitals(); var said = new List<string>(); var player = records.RuntimeFormKey(0x14);
+        var scripts = new FalloutDeliveredEffects(records, (actor, script, program, locals) =>
+        {
+            Check(actor == player && locals.Script == script.FormKey, "An effect's script lost whom it works on, or its own values.");
+            said.Add(script.FormKey.ObjectId.ToString("x") + ":" + locals.Elapsed);
+        }, null);
+        FalloutPlayerIngestibles Owner(FalloutPlayerInventory items, FalloutPlayerVitals hp, FalloutPlayerEffectHost? host) =>
+            new(records, items, hp, bodyParts, _ => 15, _ => false, () => false, host: host);
+        var host = new FalloutPlayerEffectHost(Scripts: (source, effects) => scripts.Prepare(player, player, source, effects));
+        var owner = Owner(inventory, health, host);
         string Inventory() => JsonSerializer.Serialize(inventory.Capture());
-        string Effects() => JsonSerializer.Serialize(owner.Capture());
-        var before = Inventory(); var effects = Effects(); var revision = inventory.Revision;
-        Reject(() => owner.Prepare(Key(0x303)));
-        Reject(() => owner.Prepare(Key(0x302)).Commit());
-        Check(Inventory() == before && Effects() == effects && inventory.Revision == revision,
-            "Unowned script command/timeline retained consumed item, staged condition, locals, receipt or RNG.");
+        var before = Inventory(); var revision = inventory.Revision;
+        Reject(() => Owner(inventory, health, null).Prepare(Key(0x301)));
+        Check(Inventory() == before && inventory.Revision == revision, "Without anybody to run its script an item was used up.");
         inventory.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("fixture publication refusal"), () => { });
         Reject(() => owner.Prepare(Key(0x301)).Commit());
-        Check(Inventory() == before && Effects() == effects && inventory.Revision == revision,
-            "Refused instant script retained inventory/effect publication.");
+        Check(Inventory() == before && inventory.Revision == revision && said.Count == 0, "A refused item was used up or its script ran.");
         inventory.PrepareChange = null;
-        var originalVitals = health.State;
-        var independentVitals = originalVitals with { HitPoints = originalVitals.HitPoints - 1 };
-        inventory.PrepareChange = (_, _) => { health.Publish(independentVitals); return null; };
-        Reject(() => owner.Prepare(Key(0x301)).Commit());
-        Check(Inventory() == before && Effects() == effects && inventory.Revision == revision &&
-            ReferenceEquals(health.State, independentVitals),
-            "Prepare callback invalidation was overwritten by stale Aid state or retained a scripted consumption.");
-        health.Publish(originalVitals);
-        inventory.PrepareChange = (_, _) => new(() => { health.Publish(independentVitals); repair = 30; },
-            () => { health.Publish(originalVitals); repair = 15; });
-        Reject(() => owner.Prepare(Key(0x301)).Commit());
-        Check(Inventory() == before && Effects() == effects && inventory.Revision == revision &&
-            ReferenceEquals(health.State, originalVitals) && repair == 15,
-            "External lease mutation bypassed effect-boundary validation or lost its own rollback ownership.");
-        inventory.PrepareChange = null;
-        owner.Prepare(Key(0x301)).Commit();
-        Check(inventory.Item(Key(0x301))!.Count == 2 && inventory.Revision == revision + 1 &&
-            Math.Abs(inventory.EquippedWeaponHealthPercentage(records) - 30) < .0001f &&
-            owner.Capture().ScriptReceipts is { Count: 1 },
-            "Source Start script did not atomically consume one item, use actual AV branch or persist completed local state.");
-        var saved = JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(Effects())!;
-        var grant = inventory.Capture(); var coldItems = new FalloutPlayerInventory();
-        coldItems.Restore(grant.Inventory, grant.EquippedRuntimeFormIds.ToArray(), grant.InventoryRandomState);
-        var cold = Owner(coldItems, vitals()); cold.Restore(saved);
-        Check(Math.Abs(coldItems.EquippedWeaponHealthPercentage(records) - 30) < .0001f &&
-            JsonSerializer.Serialize(cold.Capture()) == Effects(), "Cold restore replayed completed Start or dropped its source/local receipt.");
-        var receipt = saved.ScriptReceipts!.Single();
-        Reject(() => Owner(coldItems, vitals()).Restore(saved with
-            { ScriptReceipts = [receipt with { ScriptHash = new string('0', 64) }] }));
-        owner.Prepare(Key(0x301)).Commit();
-        Check(inventory.Item(Key(0x301))!.Count == 1 && owner.Capture().ScriptReceipts!.Count == 2 &&
-            Math.Abs(inventory.EquippedWeaponHealthPercentage(records) - 40) < .0001f,
-            "A second consumption reused first-instance locals or failed to invoke a new Start generation.");
-        var staleInput = owner.Prepare(Key(0x301)); var inputBefore = Inventory(); var inputEffects = Effects();
-        repair = 30; Reject(() => staleInput.Commit()); repair = 15;
-        Check(Inventory() == inputBefore && Effects() == inputEffects, "Changed source AV input retained script effects.");
-        var stale = owner.Prepare(Key(0x301)); inventory.Add(records, Key(1), 1, 1, true);
-        var afterAdd = Inventory(); var afterEffects = Effects();
+        var stale = owner.Prepare(Key(0x301)); inventory.Add(records, Key(1), 1, 1, true); var afterAdd = Inventory();
         Reject(() => stale.Commit());
-        Check(Inventory() == afterAdd && Effects() == afterEffects, "Stale script consumption published effects.");
+        Check(Inventory() == afterAdd && said.Count == 0, "A stale use of an item ran its script.");
+        owner.Prepare(Key(0x301)).Commit(); owner.Prepare(Key(0x301)).Commit();
+        Check(inventory.Item(Key(0x301))!.Count == 1 && said.SequenceEqual(["321:0", "321:0"]), "An item was not used up once for each time that its script started.");
+        said.Clear(); owner.Prepare(Key(0x303)).Commit();
+        Check(said.SequenceEqual(["323:0", "323:0"]) && scripts.Capture()!.Active.Count == 0, "An effect that takes no time did not do all of its script at once.");
         inventory.SetEquippedWeaponHealthPercentage(records, 500);
         Check(inventory.EquippedWeaponHealthPercentage(records) == 99.5f,
             "Weapon percentage repair lost the native maximum-health-minus-one ceiling.");
         inventory.SetEquippedWeaponHealthPercentage(records, 5);
         Check(Math.Abs(inventory.EquippedWeaponHealthPercentage(records) - 5) < .0001f, "A weapon worn down by a script kept its old condition.");
-        Console.WriteLine("OPENNV_INGESTIBLE_SCRIPT_CONTRACT_PASS sourceStart=true staged=true atomic=true repeated=true coldNoReplay=true unknownRefused=true");
+        Console.WriteLine("OPENNV_INGESTIBLE_SCRIPT_CONTRACT_PASS sourceStart=true atomic=true repeated=true update=true withoutHostRefused=true");
     }
 }

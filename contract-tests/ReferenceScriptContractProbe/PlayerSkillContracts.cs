@@ -68,7 +68,10 @@ internal static class PlayerSkillContracts
             Check(testModifiers.Spell(Key(72)).Count == 0 && testModifiers.Scripts(Key(72)).Count == 0 &&
                 testModifiers.Markers(Key(72)).Single() == new FalloutAbilityMarker(Key(72), Key(70), 0),
                 "An empty script slot lost its effect identity or created a script or actor value.");
-            foreach (var id in new[] { 73u, 74u, 75u }) Reject(() => testModifiers.Spell(Key(id)));
+            // One that names no script has none to run, whatever else is written beside it.
+            Reject(() => testModifiers.Spell(Key(73)));
+            foreach (var id in new[] { 74u, 75u })
+                Check(testModifiers.Spell(Key(id)).Count == 0 && testModifiers.Scripts(Key(id)).Count == 0 && testModifiers.Markers(Key(id)).Count == 1, "An effect without a script became something else.");
             Check(!testModifiers.TryGetConstantModifiers(Key(49), out _), "Non-constant spell was unexpectedly admitted as constant ability.");
             Check(testModifiers.TryGetConstantModifiers(Key(31), out var constantMods) && constantMods.Count == 1, "Constant ability was not returned by TryGetConstantModifiers.");
             Console.WriteLine("OPENNV_PLAYER_SKILL_CONTRACT_PASS sourceSettings=true liveTrait=true equipment=true hardcoreWeight=true ingestible=true invalid=true");

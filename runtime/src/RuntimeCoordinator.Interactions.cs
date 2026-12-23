@@ -61,6 +61,8 @@ public partial class RuntimeCoordinator
         _nativePlayer!.StackPicker = stack;
         if (_nativeXr is not null) _nativeXr.StackSelectionVisible = () => stack.Visible;
         _nativePlayer.OpenPipBoy += OpenNativePipBoy;
+        _nativePlayer.OpenWait += OpenNativeWait;
+        _nativePlayer.OpenBed = bed => OpenNativeRest(bed);
         _nativePlayer.OpenPipBoyPage += page =>
         {
             var state = _nativeOpeningStageDriver!.PipBoy;

@@ -27,8 +27,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         {
             "isimagespaceactive" => _imageSpaceState.Active.Any(active => active.Source.Form == form) ? 1 : 0,
             "getxpfornextlevel" => Math.Max(0, _vitals.State.NextLevelExperiencePoints - _vitals.State.ExperiencePoints),
-            "hasmagiceffect" => player && _ingestibles.Holds(form!.Value, effect: true) || _deliveredEffects.Holds(target, form!.Value, effect: true) ? 1 : 0,
-            "isspelltarget" => player && _ingestibles.Holds(form!.Value, effect: false) || _deliveredEffects.Holds(target, form!.Value, effect: false) ? 1 : 0,
+            "hasmagiceffect" => player && _ingestibles.Holds(form!.Value, effect: true) || !player && _scripts.References!.ActorHolds(target, form!.Value, effect: true) || _deliveredEffects.Holds(target, form!.Value, effect: true) ? 1 : 0,
+            "isspelltarget" => player && _ingestibles.Holds(form!.Value, effect: false) || !player && _scripts.References!.ActorHolds(target, form!.Value, effect: false) || _deliveredEffects.Holds(target, form!.Value, effect: false) ? 1 : 0,
             "getiscurrentweather" => _skyLighting?.ActiveWeather.Form == form ? 1 : 0,
             "israining" => _skyLighting?.ActiveWeather.Rains == true ? 1 : 0,
             _ => null,
@@ -53,6 +53,9 @@ internal partial class RuntimeNativeOpeningStageDriver
             // The chair's menu is the race menu with everything but the hair, or the face, left alone. Nothing here narrows it yet.
             case "showbarbermenu" or "showplasticsurgeonmenu":
                 SynchronizeRaceSexEntry(sourceRequested: true, sourceCommand: "showracemenu"); return true;
+            case "showrepairmenu": OpenRepairServices(target); return true;
+            // Only the player sees it.
+            case "triggerhitshader": if (player) Look(HitLook); return true;
             case "modweaponhealthperc" or "setweaponhealthperc" when player:
                 _inventory.SetEquippedWeaponHealthPercentage(_pluginStack, operation == "setweaponhealthperc" ? numbers[0] :
                     Math.Clamp(_inventory.EquippedWeaponHealthPercentage(_pluginStack) + numbers[0], 0, 100));
@@ -61,7 +64,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 try
                 {
                     if (player) _ = _ingestibles.PrepareActorEffect(forms[0]).Commit();
-                    else _deliveredEffects.Prepare(target, target, FalloutIngestible.ReadActorEffect(_pluginStack, forms[0]))();
+                    else PrepareReceivedEffects(target, target, FalloutIngestible.ReadActorEffect(_pluginStack, forms[0]))();
                 }
                 catch (NotSupportedException error)
                 {

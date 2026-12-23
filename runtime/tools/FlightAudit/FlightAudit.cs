@@ -30,6 +30,20 @@ public sealed partial class FlightAudit : Node
                 var ask = _game.PlaceBeside(asks.Split(',')); await Frames(20); await Until(() => ask().All(one => one.Stands), 60, "What was placed does not stand there: " + string.Join("; ", ask().Where(one => !one.Stands).Select(one => one.Name + " " + one.State)));
                 await Frames(120); foreach (var one in ask()) GD.Print($"OPENNV_FLIGHT_PLACED {one.Name} {one.State}"); await Shot(plan[0], "placed");
             }
+            if (OS.GetEnvironment("OPENNV_SAY") is { Length: > 0 } said)
+            {
+                // Lines of script, keys and uses, one after another, each with a picture.
+                foreach (var spoken in said.Split('|', StringSplitOptions.TrimEntries))
+                {
+                    var parts = spoken.Split(' ', 2); string answer = "";
+                    if (parts[0] == "key") foreach (var down in new[] { true, false }) { var key = Enum.Parse<Key>(parts[1]); Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await Frames(2); }
+                    else if (parts[0] == "use") answer = _game.UseNearest(parts[1]);
+                    else if (parts[0] == "seconds") for (var until = Time.GetTicksMsec() + (ulong)(1000 * double.Parse(parts[1], CultureInfo.InvariantCulture)); Time.GetTicksMsec() < until;) await Frames(1);
+                    else answer = _game.Say(spoken);
+                    await Frames(20); GD.Print($"OPENNV_FLIGHT_SAID {spoken} -> {answer} now {_game.MenuState}"); await Shot(plan[0], "said");
+                }
+                GD.Print("OPENNV_FLIGHT_PASS said"); GetTree().Quit(); return;
+            }
             if (OS.GetEnvironment("OPENNV_EVERYWHERE").Split('/') is { Length: 2 } share)
             {
                 // Every place on the map of this land, one after another, as the Pip-Boy travels.

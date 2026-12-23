@@ -16,10 +16,10 @@ internal static class PlayerActorValueContracts
         {
             File.WriteAllBytes(Path.Combine(directory, "Values.esm"), Fixture());
             using var records = FalloutPluginStack.Load(directory, ["Values.esm"]);
-            Require(FalloutRadiationStage.MenuMaximum(records) == 1001 && FalloutRadiationStage.Read(records)[0].Threshold == 1001 &&
-                FalloutRadiationStage.DisplayRads(.1f) == 1 && FalloutRadiationStage.DisplayRads(1.49f) == 1 && FalloutRadiationStage.DisplayRads(1.4999999f) == 1 &&
-                FalloutRadiationStage.DisplayRads(1.5f) == 2 && FalloutRadiationStage.DisplayRads(2.5f) == 3 &&
-                FalloutRadiationStage.DisplayRads(-1) == 0,
+            Require(FalloutBodilyStage.MenuMaximum(records) == 1001 && FalloutBodilyStage.Read(records, "RADS")[0].Threshold == 1001 &&
+                FalloutBodilyStage.DisplayRads(.1f) == 1 && FalloutBodilyStage.DisplayRads(1.49f) == 1 && FalloutBodilyStage.DisplayRads(1.4999999f) == 1 &&
+                FalloutBodilyStage.DisplayRads(1.5f) == 2 && FalloutBodilyStage.DisplayRads(2.5f) == 3 &&
+                FalloutBodilyStage.DisplayRads(-1) == 0,
                 "RAD display used a fixed scale, lost winning threshold order or used text rounding for displayed rads.");
             var globals = new FalloutGlobalState([new(Key(19), "Switch", (byte)'f', 0, "synthetic")]);
             var inventory = new FalloutPlayerInventory();
@@ -282,9 +282,12 @@ internal static class PlayerActorValueContracts
         Command("restoreav", "PerceptionCondition", 15, referenceHost: true);
         Require(Math.Abs(anatomy.LimbCondition(25, vitals.State.MaximumHitPoints, vitals.State.LimbDamage) - 75) < .001f,
             "Reference-host anatomical restoration missed the actual injury owner.");
+        // Giving back less than nothing takes away.
+        var whole = vitals.State.ExactHitPoints; Command("restoreav", "Health", -1);
+        Require(Math.Abs(vitals.State.ExactHitPoints - (whole - 1)) < .001f, "A negative restoration did not harm.");
+        Command("restoreav", "Health", 1);
         var beforeFailure = JsonSerializer.Serialize(vitals.State);
         Reject(() => Command("setav", "PerceptionCondition", 100));
-        Reject(() => Command("restoreav", "Health", -1));
         var absent = FalloutScriptActorValues.Function("restoreav", () => player, player,
             () => throw new InvalidDataException("Missing player owner fabricated a reference world."), (_, _, _) => 0)!;
         Reject(() => absent.Invoke([new(0, "Health"), new(1)]));
@@ -378,13 +381,9 @@ internal static class PlayerActorValueContracts
         Require(owner.ReadCurrent(22) == 190, "Touch preparation applied damage before commit.");
         prepared();
         Require(owner.ReadCurrent(22) == 178, "Delivered touch effect did not reach the actual fatigue pool.");
-        var reads = 0;
-        var unsupported = source with { Effects = [source.Effects[0], source.Effects[0] with { Duration = 2 }] };
-        Reject(() => FalloutInstantTouchEffects.Prepare(records, unsupported, _ => { reads++; return new(190); }, _ => 1));
-        Require(reads == 0 && owner.ReadCurrent(22) == 178,
-            "An unsupported trailing effect partially applied the enchantment or entered its value stage.");
-        Reject(() => FalloutInstantTouchEffects.RequireSourceOwner(source with { Effects = [source.Effects[0] with { Area = 15 }] }));
-        Reject(() => FalloutInstantTouchEffects.RequireSourceOwner(source with { Effects = [source.Effects[0] with { AdditionalPresentation = true }] }));
+        // What lasts, or works on something else, has another owner, which is asked for the rest.
+        Require(FalloutInstantTouchEffects.Owns(source.Effects[0]) && !FalloutInstantTouchEffects.Owns(source.Effects[0] with { Duration = 2 }),
+            "The owner of what a touch does at once claimed what lasts, or did not claim its own.");
         Reject(() => FalloutIngestible.ReadWeaponEnchantment(records, Key(22)));
         var area = source with { Effects = [source.Effects[0] with { Area = 1 }] };
         var contacts = new[]
@@ -401,9 +400,8 @@ internal static class PlayerActorValueContracts
         var duplicates = area with { Effects = [area.Effects[0], area.Effects[0] with { Index = 1 }] };
         Require(FalloutTouchEffectContacts.Select(records, duplicates, contacts, new HashSet<FalloutFormKey> { Key(0x700), Key(0x701) },
             (_, _) => true).Values.All(effects => effects.Count == 1), "Equivalent source effect entries bypassed the caster-local duplicate rule.");
-        Reject(() => FalloutInstantTouchEffects.RequireSourceOwner(area with { EnchantmentFlags = 0 }, areaDelivered: true));
-        var secondBlast = owner.PrepareTouchEnchantment(area, _ => 1, areaDelivered: true); secondBlast();
-        var thirdBlast = owner.PrepareTouchEnchantment(area, _ => 1, areaDelivered: true); thirdBlast();
+        var secondBlast = owner.PrepareTouchEnchantment(area, _ => 1); secondBlast();
+        var thirdBlast = owner.PrepareTouchEnchantment(area, _ => 1); thirdBlast();
         Require(owner.ReadCurrent(22) == 154, "Independent blast identities suppressed a fresh instantaneous fatigue application.");
     }
 

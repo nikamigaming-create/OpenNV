@@ -19,9 +19,16 @@ internal sealed partial class FalloutPlayerVitals
     {
         get
         {
-            if (_actorValues is not null) SetDerived(GameplayVitals.Derive(_baseHealth, _state.Level,
-                _actorValues.ReadPermanent(7), _actorValues.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
-                _apBase, _apAgility, _state.ExperiencePoints, _xpBase, _xpBump));
+            // What a body is whole may hang on how it is now; asked from inside that question, it is as it was.
+            if (_deriving) return _state;
+            _deriving = true;
+            try
+            {
+                if (_actorValues is not null) SetDerived(GameplayVitals.Derive(Whole(16, _baseHealth), _state.Level,
+                    _actorValues.ReadPermanent(7), _actorValues.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
+                    Whole(12, _apBase), _apAgility, _state.ExperiencePoints, _xpBase, _xpBump));
+            }
+            finally { _deriving = false; }
             return _state;
         }
     }
@@ -34,6 +41,12 @@ internal sealed partial class FalloutPlayerVitals
             throw new NotSupportedException("ResetHealth cannot substitute for the player resurrection owner.");
         Publish(current with { HitPoints = current.MaximumHitPoints, HitPointFraction = 0, LimbDamage = null });
     }
+    private bool _deriving;
+    internal float RadiationRads => _state.RadiationRads;
+    /// <summary>What everything at work on the player adds to health or action points when whole.</summary>
+    internal Func<int, float>? Extra { get; set; }
+    private double Whole(int value, double basis) => Math.Max(1, basis + Math.Truncate(Extra?.Invoke(value) ?? 0));
+
     internal void Publish(GameplayVitals state) { state.Validate(); _state = state; }
     internal void RequireLevelUpOwner()
     {
@@ -65,9 +78,9 @@ internal sealed partial class FalloutPlayerVitals
         if (cap is < 1 or > ushort.MaxValue || level != checked(before.Level + 1) || level > cap ||
             before.ExperiencePoints < ExperienceThreshold(level))
             throw new InvalidOperationException("Player level advancement has no earned single-level transition.");
-        var derived = _actorValues is { } values ? GameplayVitals.Derive(_baseHealth, level,
+        var derived = _actorValues is { } values ? GameplayVitals.Derive(Whole(16, _baseHealth), level,
             values.ReadPermanent(7), values.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
-            _apBase, _apAgility, before.ExperiencePoints, _xpBase, _xpBump) :
+            Whole(12, _apBase), _apAgility, before.ExperiencePoints, _xpBase, _xpBump) :
             Derive(_lastSpecial ?? throw new InvalidOperationException("Player SPECIAL is absent."), level, before.ExperiencePoints);
         _advancing = true;
         try

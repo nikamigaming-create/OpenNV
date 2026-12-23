@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
 
 internal static partial class IngestibleContracts
@@ -254,8 +255,10 @@ internal static partial class IngestibleContracts
                 vitals.State.LimbDamage![1] == 40, "Source medicine magnitude or health/limb transaction failed.");
             Reject(() => use.Commit());
             var before = vitals.State; var count = inventory.Item(Key(3))!.Count;
-            Reject(() => owner.Prepare(Key(3)));
-            Check(vitals.State == before && inventory.Item(Key(3))!.Count == count, "Unsupported later effect partially consumed/healed.");
+            // An effect that is a script, but names none, does nothing and keeps nothing else from working.
+            owner.Prepare(Key(3)).Commit();
+            Check(vitals.State.ExactHitPoints == before.ExactHitPoints + 40 && inventory.Item(Key(3))!.Count == count - 1, "An effect without its script kept the others from working.");
+            vitals.Publish(before);
             owner.Prepare(Key(5)).Commit();
             Check(vitals.State.RadiationRads == 25 && vitals.State.ExactHitPoints == before.ExactHitPoints &&
                 inventory.Item(Key(5))!.Count == 2, "Radiation lost source resistance, changed health, or consumed twice.");
@@ -295,12 +298,6 @@ internal static partial class IngestibleContracts
             spellOwner.Advance(3); spellCold.Advance(3);
             Check(spellVitals.State.ExactHitPoints == 110 && spellColdVitals.State.ExactHitPoints == 110 &&
                 spellOwner.Capture().Effects.Count == 0, "Actor effect lost its source timing or cold remainder.");
-            hardcore = true;
-            var spellBefore = spellVitals.State;
-            Reject(() => spellOwner.PrepareActorEffect(Key(0x40)));
-            Check(spellVitals.State == spellBefore && spellOwner.Capture().Effects.Count == 0,
-                "Unsupported selected actor effect partially applied its preceding effect.");
-            hardcore = false;
             var staleSpell = spellOwner.PrepareActorEffect(Key(0x40));
             spellOwner.PrepareActorEffect(Key(0x40)).Commit();
             Reject(() => staleSpell.Commit());
@@ -314,9 +311,10 @@ internal static partial class IngestibleContracts
             // health component integrates only the remaining source duration.
             inventory.Add(records, Key(6), 2, 1, true);
             var pools = new FalloutPlayerActorValues(records);
-            pools.BindConstantModifiers((_, _) => []);
+            FalloutPlayerIngestibles? foodOwner = null;
+            pools.BindConstantModifiers((value, pool) => pool == FalloutActorValuePool.Temporary && foodOwner is not null ? foodOwner.Modifiers(value).ToArray() : []);
             var foodVitals = Vitals(initial);
-            var foodOwner = new FalloutPlayerIngestibles(records, inventory, foodVitals, parts,
+            foodOwner = new FalloutPlayerIngestibles(records, inventory, foodVitals, parts,
                 _ => 50, _ => false, () => false, pools);
             foodOwner.Prepare(Key(6)).Commit();
             Check(pools.ReadCurrent(7) == 4 && foodVitals.State.ExactHitPoints == 100,
@@ -325,9 +323,10 @@ internal static partial class IngestibleContracts
             Check(pools.ReadCurrent(7) == 4 && foodVitals.State.ExactHitPoints == 124,
                 "Timed food reapplied its temporary modifier.");
             var foodColdPools = new FalloutPlayerActorValues(records, pools.Capture());
-            foodColdPools.BindConstantModifiers((_, _) => []);
+            FalloutPlayerIngestibles? foodCold = null;
+            foodColdPools.BindConstantModifiers((value, pool) => pool == FalloutActorValuePool.Temporary && foodCold is not null ? foodCold.Modifiers(value).ToArray() : []);
             var foodColdVitals = Vitals(foodVitals.State);
-            var foodCold = new FalloutPlayerIngestibles(records, inventory, foodColdVitals, parts,
+            foodCold = new FalloutPlayerIngestibles(records, inventory, foodColdVitals, parts,
                 _ => 50, _ => false, () => false, foodColdPools);
             foodCold.Restore(foodOwner.Capture());
             foodOwner.Advance(100); foodCold.Advance(100);
@@ -335,21 +334,18 @@ internal static partial class IngestibleContracts
                 foodVitals.State.ExactHitPoints == 140 && foodColdVitals.State.ExactHitPoints == 140,
                 "Cold food expiry duplicated healing or failed to remove its retained modifier.");
 
-            var failModifier = true;
-            void RefuseModifier() { if (failModifier) { failModifier = false; throw new InvalidOperationException("native publication refused"); } }
-            pools.Changed += RefuseModifier;
-            var rollbackCount = inventory.Item(Key(6))!.Count;
+            // Taken again while it works, food starts over: it does not do twice as much.
+            foodOwner.Prepare(Key(6)).Commit(); foodOwner.Advance(3);
+            foodOwner.PrepareActorEffect(Key(0x41)).Commit(); foodOwner.PrepareActorEffect(Key(0x41)).Commit();
+            Check(pools.ReadCurrent(7) == 3 && foodOwner.Capture().Effects.Count(timer => timer.Item == Key(0x41)) == 1, "The same effect twice did twice as much.");
+            foodOwner.Advance(100);
+            inventory.Add(records, Key(6), 1, 1, true); var rollbackCount = inventory.Item(Key(6))!.Count; var rollbackHealth = foodVitals.State.ExactHitPoints;
+            inventory.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("native publication refused"), () => { });
             Reject(() => foodOwner.Prepare(Key(6)).Commit());
-            pools.Changed -= RefuseModifier;
+            inventory.PrepareChange = null;
             Check(pools.ReadCurrent(7) == 5 && inventory.Item(Key(6))!.Count == rollbackCount &&
-                foodOwner.Capture().Effects.Count == 0 && foodVitals.State.ExactHitPoints == 140,
-                "Failed native modifier publication partially consumed or retained effects.");
-            failModifier = true;
-            pools.Changed += RefuseModifier;
-            Reject(() => foodOwner.PrepareActorEffect(Key(0x41)).Commit());
-            pools.Changed -= RefuseModifier;
-            Check(pools.ReadCurrent(7) == 5 && foodOwner.Capture().Effects.Count == 0 && foodVitals.State.ExactHitPoints == 140,
-                "Failed actor-effect publication retained a modifier or timer.");
+                foodOwner.Capture().Effects.Count == 0 && foodVitals.State.ExactHitPoints == rollbackHealth,
+                "Failed native publication partially consumed or retained effects.");
 
             var world = new FalloutReferenceWorld(records);
             var consumer = world.Get(Key(0x91));

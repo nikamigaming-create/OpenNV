@@ -35,6 +35,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             // Friendly fire is not counted here.
             "getfriendhit" => 0,
             "getkillingblowlimb" => _nativeReferences?.Get(target).Injury is { Dead: true, LastPart: { } limb } ? limb : -1,
+            "ispcsleeping" => NativeSleeping ? 1 : 0,
+            "getpcsleephours" => NativeSleepHours,
             "getlastplayeraction" => _nativePlayer?.ScriptAnimationAction == 2 ? 3 : 0,
             // Nobody here gambles yet, so nobody has won anything.
             "getcasinowinningslevel" => 0,
@@ -48,6 +50,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
         var units = _configuration.World.GameUnitsToMeters; var player = target == NativePlayerReference;
         switch (operation)
         {
+            case "setpcsleephours": SleepNativeByScript((int)numbers[0]); return true;
+            case "wakeuppc": WakeNativePlayer(); return true;
             case "forceterminalback": _nativeTerminalMenu?.ForceBack(); return true;
             case "openteammatecontainer": OpenNativeInventory(target); return true;
             case "fireweapon":

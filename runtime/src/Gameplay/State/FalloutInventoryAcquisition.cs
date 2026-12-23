@@ -257,6 +257,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             {
                 if (locals?.Contains(name) == true) return locals.Read(name);
                 if (FalloutScriptBindings.IsPlayer(name) && bindings.HasPlayerReference) return FalloutScriptValue.Form(_records.RuntimeFormId(bindings.Reference(name)));
+                if (bindings.TryForm(name) is { Signature: "GLOB" }) throw new FalloutInventoryUnstagedException("Inventory event reads a number of the whole game: " + name);
                 if (bindings.HasVariable(name))
                 {
                     var variable = bindings.Variable(name);
@@ -270,6 +271,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             void Write(string name, FalloutScriptValue value)
             {
                 if (locals?.Contains(name) == true) { locals.Write(name, value); return; }
+                if (bindings.TryForm(name) is { Signature: "GLOB" }) throw new FalloutInventoryUnstagedException("Inventory event writes a number of the whole game: " + name);
                 var variable = bindings.Variable(name);
                 if (_records.GetEffective(variable.Owner).Signature != "QUST" || value.Kind != FalloutScriptValueKind.Number)
                     throw new FalloutInventoryUnstagedException("Inventory event write has no staged quest numeric owner.");

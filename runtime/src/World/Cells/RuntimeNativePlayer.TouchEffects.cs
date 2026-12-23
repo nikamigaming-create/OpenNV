@@ -18,6 +18,11 @@ internal partial class RuntimeNativePlayer
         _weaponTouchHealthDamage = healthDamage;
     }
 
+    /// <summary>The poison on the player's weapon, which goes over to whoever is hit with it, once.</summary>
+    internal Func<FalloutFormKey, FalloutIngestible?>? TakeWeaponPoison { get; set; }
+    /// <summary>Over how much of the way at which somebody would be seen the player is still seen.</summary>
+    internal Func<float>? Visibility { get; set; }
+
     internal FalloutIngestible? SelectWeaponTouchEffects(FalloutFormKey target, FalloutFormKey caster, FalloutFormKey weapon)
     {
         if (!_weaponTouchSources.TryGetValue(weapon, out var source))
@@ -26,8 +31,8 @@ internal partial class RuntimeNativePlayer
     }
 
     internal FalloutIngestible SelectDeliveredTouchEffects(FalloutFormKey target, FalloutFormKey caster,
-        FalloutIngestible source, bool areaDelivered = false) => FalloutWeaponTouchEffects.Select(source, condition =>
-            (_weaponTouchCondition ?? throw new NotSupportedException("Weapon touch conditions have no authoritative host."))(target, caster, condition), areaDelivered);
+        FalloutIngestible source) => FalloutWeaponTouchEffects.Select(source, condition =>
+            (_weaponTouchCondition ?? throw new NotSupportedException("Weapon touch conditions have no authoritative host."))(target, caster, condition));
 
     internal Action PrepareTouchHealthDamage(float amount)
     {
@@ -52,7 +57,7 @@ internal partial class RuntimeNativePlayer
             { _shotEffectErrors.Remove("received-weapon-touch"); return; }
             var amount = FalloutWeaponTouchEffects.HealthDamage(selected);
             var health = PrepareTouchHealthDamage(amount);
-            var values = selected with { Effects = selected.Effects.Where(effect => effect.ActorValue != 16).ToArray() };
+            var values = FalloutWeaponTouchEffects.Rest(selected);
             var apply = values.Effects.Count == 0 ? null : PrepareTouchEnchantment(target, caster, values);
             health();
             if (IsDefeated?.Invoke() != true) apply?.Invoke();

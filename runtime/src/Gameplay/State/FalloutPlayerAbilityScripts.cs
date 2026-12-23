@@ -6,24 +6,23 @@ namespace OpenNV.Runtime.Gameplay.State;
 internal sealed record FalloutPlayerAbilityScriptState(FalloutFormKey Spell, int EffectOrdinal,
     FalloutFormKey Effect, FalloutFormKey Script, string SpellWinner, string SpellSha256,
     string EffectWinner, string EffectSha256, string ScriptWinner, string ScriptSha256,
-    long Generation, bool Active, bool Started, string? Error, IReadOnlyList<FalloutScriptEffectLocalCell> Locals);
+    long Generation, bool Active, bool Started, string? Error, IReadOnlyList<FalloutScriptEffectLocalCell> Locals, double Elapsed = 0);
 internal sealed record FalloutPlayerAbilityScriptsSnapshot(string Schema, uint Reference,
     FalloutFormKey Player, string PlayerWinner, string PlayerSha256, long LastGeneration,
     IReadOnlyList<FalloutPlayerAbilityScriptState> Effects);
 
-// The bounded constant-ability Start lifecycle. Update/timing and Finish event
-// sources remain refused, rather than being silently treated as Start-only.
+// The scripts of effects that are always there: a start when the effect comes, something all the while, and an end when it goes.
 internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetime
 {
     internal const string Schema = "opennv-player-ability-scripts/v1";
     private sealed class Entry(FalloutAbilityScript definition, FalloutPlayerAbilityScriptState state,
-        FalloutPluginRecord script, FalloutScriptEffectLocals locals, IReadOnlyList<FalloutScriptEventProgram> blocks)
+        FalloutPluginRecord script, FalloutScriptEffectLocals locals, IReadOnlyDictionary<string, FalloutGameModeProgram> blocks)
     {
         internal FalloutAbilityScript Definition { get; } = definition;
         internal FalloutPlayerAbilityScriptState State { get; set; } = state;
         internal FalloutPluginRecord Script { get; } = script;
         internal FalloutScriptEffectLocals Locals { get; } = locals;
-        internal IReadOnlyList<FalloutScriptEventProgram> Blocks { get; } = blocks;
+        internal IReadOnlyDictionary<string, FalloutGameModeProgram> Blocks { get; } = blocks;
     }
     private readonly FalloutPluginStack _records;
     private readonly Func<IReadOnlyList<FalloutFormKey>> _selection;
@@ -97,7 +96,10 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                 .Select(effect => (effect.Spell, effect.EffectOrdinal)).ToHashSet();
             foreach (var entry in _entries.Values)
                 if (entry.State.Active && !active.Contains((entry.State.Spell, entry.State.EffectOrdinal)))
+                {
                     entry.State = entry.State with { Active = false };
+                    if (entry.State.Started) Run(entry, "ScriptEffectFinish");
+                }
             foreach (var definition in candidates)
             {
                 var key = (definition.Spell, definition.EffectOrdinal);
@@ -114,8 +116,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                 if (entry.State.Started) continue;
                 try
                 {
-                    foreach (var block in entry.Blocks)
-                        execute(_records.RuntimeFormKey(FalloutPlayerActorValues.PlayerReference), entry.Script, block.Program, entry.Locals);
+                    if (entry.Blocks.TryGetValue("ScriptEffectStart", out var start))
+                        execute(_records.RuntimeFormKey(FalloutPlayerActorValues.PlayerReference), entry.Script, start, entry.Locals);
                     entry.State = entry.State with { Started = true, Locals = entry.Locals.Capture() };
                 }
                 catch (Exception error)
@@ -130,6 +132,23 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
             }
         }
         finally { _synchronizingSelection = []; _synchronizing = false; }
+    }
+
+    /// <summary>Lets the scripts of effects that are there do what they do all the while.</summary>
+    internal void Advance(double seconds)
+    {
+        if (seconds <= 0 || _synchronizing) return;
+        foreach (var entry in _entries.Values.Where(entry => entry.State is { Active: true, Started: true, Error: null } && entry.Blocks.ContainsKey("ScriptEffectUpdate")).ToArray())
+        {
+            entry.Locals.Elapsed = entry.State.Elapsed + seconds; entry.State = entry.State with { Elapsed = entry.Locals.Elapsed };
+            Run(entry, "ScriptEffectUpdate");
+        }
+    }
+
+    private void Run(Entry entry, string block)
+    {
+        if (entry.Blocks.TryGetValue(block, out var program))
+            _execute!(_records.RuntimeFormKey(FalloutPlayerActorValues.PlayerReference), entry.Script, program, entry.Locals);
     }
 
     public void RequireStarted(FalloutFormKey spell, IReadOnlyList<FalloutAbilityScript> scripts)
@@ -163,14 +182,11 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
         if (headers.Length != 1 || headers[0].Data.Length != 20 || compiled.Length != 1 ||
             FalloutScriptHeader.Read(headers[0].Data.Span).CompiledBytes != compiled[0].Data.Length || sources.Length != 1)
             throw new NotSupportedException("Active-effect execution requires complete compiled identity and the shipped source-program owner.");
-        var blocks = FalloutGameModeProgram.ReadEvents(FalloutDialogueTopic.ScriptText(sources[0].Data.Span));
-        if (blocks.Any(block => !block.Event.Equals("ScriptEffectStart", StringComparison.OrdinalIgnoreCase) ||
-                block.Filter is not null || block.Parameters is not null))
-            throw new NotSupportedException($"Active effect {definition.Spell}/{definition.EffectOrdinal} requires its non-Start event/timeline owner.");
+        var blocks = FalloutDeliveredEffects.ReadBlocks(script);
         var state = new FalloutPlayerAbilityScriptState(definition.Spell, definition.EffectOrdinal, definition.Effect, definition.Script,
             spell.Plugin.Name, Hash(spell), effect.Plugin.Name, Hash(effect), script.Plugin.Name, Hash(script),
             generation, false, false, null, []);
-        var savedSource = saved is null ? null : saved with { Active = false, Started = false, Error = null, Locals = state.Locals };
+        var savedSource = saved is null ? null : saved with { Active = false, Started = false, Error = null, Locals = state.Locals, Elapsed = 0 };
         if (savedSource is not null && savedSource != state)
             throw new InvalidDataException("Saved active-effect sources/order differ from winning owned bytes.");
         var locals = new FalloutScriptEffectLocals(script, saved?.Locals);

@@ -30,7 +30,8 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var player = _context.Player() ?? throw new NotSupportedException("Detection has no published player.");
             if (!player.CollisionResident) throw new NotSupportedException("Player detection needs resident collision.");
-            return _context.Vitals().HitPoints > 0 &&
+            range *= player.Visibility?.Invoke() ?? 1;
+            return _context.Vitals().HitPoints > 0 && range > 0 &&
                 _actor.GlobalPosition.DistanceSquaredTo(player.GlobalPosition) <= range * range &&
                 CanSeePoint(player.CombatTargetPoint, null);
         }
@@ -59,7 +60,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (player is { CollisionResident: true } && _context!.Vitals().HitPoints > 0)
         {
             var distance = _actor.GlobalPosition.DistanceSquaredTo(player.GlobalPosition);
-            if (distance <= maximumDistanceSquared) candidates.Add((_records.RuntimeFormKey(0x14), null, distance));
+            var seen = player.Visibility?.Invoke() ?? 1;
+            if (seen > 0 && distance <= maximumDistanceSquared * seen * seen) candidates.Add((_records.RuntimeFormKey(0x14), null, distance));
         }
         // Eligibility comes from the winning actor and faction state, including
         // script changes. Nearest visible eligibility is a deterministic initial

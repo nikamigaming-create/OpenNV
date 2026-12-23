@@ -8,8 +8,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
 {
     private void BindRadiationPanel(GameplayVitals vitals)
     {
-        Bind("StatsMenu", "user1", FalloutRadiationStage.DisplayRads(vitals.RadiationRads));
-        Bind("StatsMenu", "user2", FalloutRadiationStage.MenuMaximum(_records));
+        Bind("StatsMenu", "user1", FalloutBodilyStage.DisplayRads(vitals.RadiationRads));
+        Bind("StatsMenu", "user2", FalloutBodilyStage.MenuMaximum(_records));
         _tiles.BindText(_tiles.Root, "_rads", Setting("sHUDRads").ToUpperInvariant());
         var resistance = (_actorValue ?? throw new NotSupportedException("RAD panel has no actual RadResist owner."))("RadResist");
         var maximum = _records.NumericSettings.Float("fPlayerMaxResistance");

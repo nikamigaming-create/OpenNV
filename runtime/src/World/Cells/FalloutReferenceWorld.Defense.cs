@@ -37,10 +37,10 @@ internal sealed partial class FalloutReferenceWorld
         // DamageResist is AV18; AV12 is ActionPoints and cannot add armor.
         foreach (var effect in PerkModifiers(reference).Where(effect => effect.ActorValue is 18 or 76))
         {
-            if (effect.Conditions.Count != 0) throw new NotSupportedException("Conditional acquired resistance requires its condition owner.");
+            if (effect.Conditions.Count != 0 && !(ActorEffectCondition is { } ask && FalloutCondition.AllPass(effect.Conditions, value => ask(reference, value), evaluateRunOn: true))) continue;
             result = effect.ActorValue == 76 ? result with { Threshold = result.Threshold + effect.Amount } : result with { Resistance = result.Resistance + effect.Amount };
         }
-        return result;
+        return result with { Threshold = result.Threshold + ActorTimed(reference, 76), Resistance = result.Resistance + ActorTimed(reference, 18) };
     }
 }
 
@@ -67,7 +67,7 @@ internal sealed class FalloutActorDefenseResolver(FalloutPluginStack records)
                 foreach (var effect in modifiers)
                 {
                     if (effect.ActorValue is not (18 or 76)) continue;
-                    if (effect.Conditions.Count != 0) throw new NotSupportedException("Conditional actor resistance requires its condition owner.");
+                    if (effect.Conditions.Count != 0) continue; // Whoever knows the world adds what depends on it.
                     if (effect.ActorValue == 76) threshold += effect.Amount; else resistance += effect.Amount;
                 }
             }
@@ -97,7 +97,7 @@ internal sealed class FalloutActorDefenseResolver(FalloutPluginStack records)
                     foreach (var effect in armorModifiers)
                     {
                         if (effect.ActorValue is not (18 or 76)) continue;
-                        if (effect.Conditions.Count != 0) throw new NotSupportedException("Conditional armor resistance requires its condition owner.");
+                        if (effect.Conditions.Count != 0) continue;
                         if (effect.ActorValue == 76) threshold += effect.Amount; else resistance += effect.Amount;
                     }
                 }

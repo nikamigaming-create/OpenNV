@@ -912,6 +912,7 @@ public partial class RuntimeCoordinator
         scripts.EvaluateMessageCondition = condition => (_nativeOpeningStageDriver ??
             throw new InvalidOperationException("Message conditions have no player gameplay owner.")).EvaluateMessageCondition(condition);
         scripts.ActiveMenus = NativeActiveMenus;
+        scripts.MenuFrame = seconds => _nativeReferenceEvents?.AdvanceMenu(seconds);
         scripts.SoundUnitsToMetres = _configuration.World.GameUnitsToMeters;
         scripts.SoundReference = reference => _nativePluginStack!.RuntimeFormId(reference) == 0x14 ? _nativePlayer :
             (_nativeReferencePresentation ?? throw new NotSupportedException("Script sound world presentation is not resident."))

@@ -145,7 +145,7 @@ public partial class RuntimeCoordinator
         foreach (var reference in events.BoundTriggers)
             _parityObservations.Observe("world/active-cell", $"{cell.Cell.FormKey}/{reference.FormKey}",
                 NativeReferenceState(reference, cell.BaseObjects[reference.Base], "source-primitive-contact-owner"));
-        GD.Print($"OPENNV_NATIVE_REFERENCE_EVENTS_READY cell={cell.Cell.FormKey} source=winning-reference-scripts");
+        GD.Print($"OPENNV_NATIVE_REFERENCE_EVENTS_READY cell={cell.Cell.FormKey} source=winning-reference-scripts without={events.HostGaps}");
     }
 
     // Reference/world/clock/presentation owners do not require a player. Reached
@@ -182,6 +182,24 @@ public partial class RuntimeCoordinator
             Challenges = driver is null ? null : challenges,
             HeadingAngle = (caller, target) => Gameplay().ReferenceHeadingAngle(caller, target),
             TagSkills = driver?.PlayerTagSkills,
+            // What stands in the world has the same game to turn to as a quest or a conversation.
+            ResetPlayerHealth = driver?.GameplayHost?.ResetPlayerHealth,
+            CurrentPackage = driver?.GameplayHost?.CurrentPackage,
+            IsInCell = driver?.GameplayHost?.IsInCell,
+            IsHardcore = driver?.GameplayHost?.IsHardcore,
+            RewardXp = driver?.GameplayHost?.RewardXp,
+            RewardKarma = driver?.GameplayHost?.RewardKarma,
+            IsDead = driver?.GameplayHost?.IsDead,
+            HealthPercentage = driver?.GameplayHost?.HealthPercentage,
+            MiscStatistic = driver?.GameplayHost?.MiscStatistic,
+            CountStatistic = driver?.GameplayHost?.CountStatistic,
+            IsSneaking = driver?.GameplayHost?.IsSneaking,
+            GetOpenState = driver?.GameplayHost?.GetOpenState,
+            LocationSpecificLoadScreensOnly = driver?.GameplayHost?.LocationSpecificLoadScreensOnly,
+            InCharGen = driver?.GameplayHost?.InCharGen,
+            PlayerPlacement = driver?.GameplayHost?.PlayerPlacement,
+            UnitsToMetres = driver?.GameplayHost?.UnitsToMetres,
+            Engine = driver?.GameplayHost?.Engine,
         };
     }
 

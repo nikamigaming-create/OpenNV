@@ -23,7 +23,7 @@ internal static class PlayerAbilityScriptContracts
             CheckOriginalAdmissionStart(directory);
             CheckCompiledExtentMismatch(directory);
             CheckPrefixFailure(directory);
-            CheckUnsupportedEvent(directory);
+            CheckUpdate(directory);
             CheckDeliveredLifecycle(directory);
             CheckEffectShaderLayout(directory);
             Console.WriteLine("OPENNV_PLAYER_ABILITY_SCRIPT_START_PASS sourceReader=true unequalHeaderCounts=true compiledExtentRefused=true effectLocals=true genuinePlayer=true independentEffects=true prefixFailure=true cold=true nonStartRefused=true compiledExecution=unverified parity=unverified");
@@ -151,16 +151,18 @@ internal static class PlayerAbilityScriptContracts
             "Original admission reapplied its completed effect prefix.");
     }
 
-    private static void CheckUnsupportedEvent(string directory)
+    private static void CheckUpdate(string directory)
     {
         File.WriteAllBytes(Path.Combine(directory, Plugin), Fixture(false, update: true));
         using var records = FalloutPluginStack.Load(directory, [Plugin]);
         using var world = new FalloutReferenceWorld(records);
         var actor = new FalloutPlayerActorValues(records); var skills = Skills(records, actor);
         var effects = Bind(records, world, actor, skills);
-        Reject(effects.Synchronize);
-        Require(skills.CaptureValues().Pools.Count == 0 && world.InstanceCount == 0,
-            "Unowned Update was skipped after a successful-looking Start.");
+        effects.Synchronize();
+        var before = skills.CaptureValues().Pools[32].Permanent;
+        effects.Advance(.5); effects.Advance(.25);
+        Require(effects.Capture().Effects.Single() is { Started: true, Error: null, Elapsed: .75 } && skills.CaptureValues().Pools[32].Permanent != before,
+            "What an ability's script does all the while was not done, or its time was not kept.");
     }
 
     private static FalloutPlayerSkills Skills(FalloutPluginStack records, FalloutPlayerActorValues actor) => new(records,
@@ -195,7 +197,6 @@ internal static class PlayerAbilityScriptContracts
         var source = FalloutIngestible.ReadWeaponEnchantment(records, Key(0x31));
         var target = Key(0x14);
         var events = 0;
-        var order = new List<long>();
         void Execute(FalloutFormKey actor, FalloutPluginRecord script, FalloutGameModeProgram program,
             FalloutScriptEffectLocals locals)
         {
@@ -204,43 +205,27 @@ internal static class PlayerAbilityScriptContracts
             events++;
         }
         var owner = new FalloutDeliveredEffects(records, Execute, null);
-        Reject(() => owner.Prepare(target, target, source));
-        var refuseFinish = true;
-        owner.BindPreflight(batch =>
-        {
-            Require(batch.All(call => call.State.Target == target && call.Script.FormKey == Key(0x30)), "Delivered preflight lost source context.");
-            if (refuseFinish && batch.Any(call => call.Phase == FalloutDeliveredEffectPhase.Finish))
-                throw new NotSupportedException("Unowned Finish command.");
-        }, _ => FalloutDeliveredTargetStatus.Resident, _ => throw new InvalidOperationException("Fresh delivery required restore."));
-        Reject(() => owner.Prepare(target, target, source));
-        Require(events == 0 && owner.Capture() is null, "Unowned Finish admitted a Start prefix.");
-        refuseFinish = false;
         var apply = owner.Prepare(target, target, source with { Effects = source.Effects.Reverse().ToArray() });
-        Require(events == 0, "Preparation invoked Start before contact commit.");
+        Require(events == 0 && owner.Capture() is null, "Preparation invoked Start before contact commit.");
         apply();
-        Reject(() => owner.Prepare(target, target, source));
         owner.Advance(1.25);
         var saved = JsonSerializer.Deserialize<FalloutDeliveredEffectsSnapshot>(JsonSerializer.Serialize(owner.Capture()))!;
         Require(events == 3 && saved.Active.All(active => active.Elapsed == 1.25) && saved.Active.Select(active => active.Ordinal).SequenceEqual(new[] { 0, 1, 2 }),
             "Start or source ordinal order differed from the retained activation.");
         var cold = new FalloutDeliveredEffects(records, Execute, saved);
-        var status = FalloutDeliveredTargetStatus.Unloaded;
-        var restored = false;
-        cold.BindPreflight(batch =>
-        {
-            Require(batch.All(call => call.Phase == FalloutDeliveredEffectPhase.Finish), "Cold restore repeated Start.");
-            order.AddRange(batch.Select(call => call.State.Generation));
-        }, _ => status, active => restored = active.Count == 3);
-        Require(restored && events == 3, "Cold bind failed to revalidate presentation or replayed Start.");
-        order.Clear();
-        status = FalloutDeliveredTargetStatus.Retired;
-        Reject(() => cold.Advance(10));
-        Require(cold.Capture()!.Active.All(active => active.Elapsed == 1.25), "Unqualified target retirement consumed elapsed state.");
-        status = FalloutDeliveredTargetStatus.Unloaded;
-        cold.Advance(10);
-        cold.Advance(10);
-        Require(events == 6 && order.SequenceEqual(new[] { 2L, 3L, 1L }) && cold.Capture()!.Active.Count == 0,
-            "Cold unloaded activation lost Finish chronology, a stable tie or exactly-once dispatch.");
+        Require(events == 3, "Cold restore repeated Start.");
+        cold.Advance(10); cold.Advance(10);
+        Require(events == 6 && cold.Capture()!.Active.Count == 0, "Cold activation lost its Finish or had it twice.");
+        // The same effect on the same one again: the first has its end, and the second starts over.
+        owner.Prepare(target, target, source)();
+        Require(events == 12 && owner.Capture()!.Active.All(active => active.Elapsed == 0) && owner.Capture()!.Active.Count == 3, "An effect received again did not start over.");
+        // Whoever is gone for good takes along what was at work on them.
+        var gone = new FalloutDeliveredEffects(records, Execute, saved) { Exists = _ => false };
+        gone.Advance(10); Require(events == 12 && gone.Capture()!.Active.Count == 0, "An effect went on at work on somebody who is gone.");
+        // One script that cannot be carried out is told of and ends; the others go on.
+        var told = 0; var some = 0;
+        var failing = new FalloutDeliveredEffects(records, (_, _, _, _) => { if (some++ == 0) throw new NotSupportedException("fixture command"); }, saved) { Failed = (_, _) => told++ };
+        failing.Advance(10); Require(told == 1 && some == 3 && failing.Capture()!.Active.Count == 0, "One script that failed kept the others from their end.");
         Reject(() => new FalloutDeliveredEffects(records, Execute, saved with
         { Active = [saved.Active[0] with { ScriptHash = new string('0', 64) }] }));
     }

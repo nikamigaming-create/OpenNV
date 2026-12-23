@@ -15,7 +15,7 @@ internal sealed partial class FalloutReferenceWorld
         if (source.Signature is not ("NPC_" or "CREA")) return placement;
         if (source.Signature == "CREA")
         {
-            var model = FalloutActorTemplateOwner.Resolve(records, source, 64, instance.Templates);
+            var model = FalloutActorTemplateOwner.Resolve(records, source, 64, Settled(instance));
             var flags = model.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span;
             if (flags.Length != 24) throw new InvalidDataException("Moved actor model flags have an invalid extent.");
             if ((BinaryPrimitives.ReadUInt32LittleEndian(flags) & 0x00800000) != 0) return placement;

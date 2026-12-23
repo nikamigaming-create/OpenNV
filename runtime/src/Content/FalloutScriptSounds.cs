@@ -93,7 +93,7 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
             // environmental, submersion and stereo/LFE presentation gaps.
             var random = new FalloutSoundRandomState(_random.State);
             var selection = FalloutAnimationSound.Select(reference is null ? source with { Flags = source.Flags | FalloutSoundFlags.TwoDimensional } : source,
-                binding.Variants(source), random, ownsLoopStop: true, stereoOutput: binding.Stereo);
+                binding.Variants(source), random, ownsLoopStop: true, stereoOutput: binding.Stereo, supportsRadiusLoop: reference is not null);
             if (selection.Play && !Path.GetExtension(selection.Path!).Equals(".wav", StringComparison.OrdinalIgnoreCase))
                 throw FalloutSoundPlaybackContract.Unsupported(source, "PlaySound for a non-WAV ambient effect");
             var request = new FalloutScriptSoundRequest(checked(_requests + 1), caller, source, selection, systemSound, reference);

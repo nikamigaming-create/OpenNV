@@ -29,10 +29,10 @@ internal static class ReferenceIdentityQueryContracts
         Query(world, "GetIsReference player", false);
         Query(world, "( GetSelf ).GetIsReference player", false);
         Query(world, "GetIsReference player == 0 || ( SourceMapMarker.GetIsReference OtherMapMarker == 1 && GetIsReference player )", true);
-        foreach (var (condition, caller) in new[] { ("GetIsReference CreatureLoot", 0x904u),
-            ("GetIsReference UncompiledMarker", 0x904u) })
+        // A kind of thing is no one either.
+        Query(world, "GetIsReference CreatureLoot", false, 0x904u);
         {
-            try { Query(world, condition, false, caller); throw new InvalidDataException("Reference query accepted a missing calling/compiled reference."); }
+            try { Query(world, "GetIsReference UncompiledMarker", false, 0x904u); throw new InvalidDataException("Reference query accepted a missing calling/compiled reference."); }
             catch (Exception error) when (error is NotSupportedException ||
                 error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.") { }
         }

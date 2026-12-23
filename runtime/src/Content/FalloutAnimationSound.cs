@@ -86,7 +86,11 @@ internal static class FalloutAnimationSound
             FalloutSoundFlags.EnvelopeSlow : 0) | (stereoOutput ? FalloutSoundFlags.Lfe360 : 0);
         if (supportsRadiusLoop && ownsLoopStop && source.IsLooping && !source.IsTwoDimensional)
             supported |= FalloutSoundFlags.Radius2D;
-        var unsupported = source.Flags & ~supported;
+        // Asked for by name, a sound that the world would play at any time or anywhere is played now and here. Where in it it starts is not chosen.
+        // A sound that surrounds its place is only made to surround it while it goes round and round; a single one comes from its place.
+        var single = (source.Flags & FalloutSoundFlags.Radius2D) != 0 && !source.IsLooping;
+        if (single) source = source with { Flags = source.Flags & ~FalloutSoundFlags.Radius2D };
+        var unsupported = source.Flags & ~(supported | FalloutSoundFlags.PlayAtRandom | FalloutSoundFlags.RandomLocation | FalloutSoundFlags.StartAtRandomPosition);
         if (unsupported != 0)
             throw FalloutSoundPlaybackContract.Unsupported(source, $"KF sound flags 0x{(ushort)unsupported:x4}, including any loop stop/envelope owner");
         if (source.StopTime != source.StartTime)
@@ -100,7 +104,7 @@ internal static class FalloutAnimationSound
             source.ValidateAttenuationCurve();
             _ = source.AttenuationDbAtDistanceGameUnits(source.MinimumDistanceGameUnits);
         }
-        var unbound = PartialLanes(source, stereoOutput);
+        IReadOnlyList<string> unbound = [.. PartialLanes(source, stereoOutput), .. single ? new[] { "source-radius-of-a-single-sound" } : []];
         var before = random.State;
         if (!FalloutSoundPlaybackContract.PassesRandomChance(source, random))
             return new(source, false, null, 1, before, random.State, unbound);

@@ -111,9 +111,10 @@ internal sealed partial class FalloutReferenceScripts
                 return true;
             // A note to the people who made the game, shown in their editor and never in play.
             case "showwarning" or "showwarn": Console.WriteLine($"OPENNV_SCRIPT_WARNING source={call.Source} text={string.Join(' ', arguments)}"); return true;
-            case "forceterminalback" or "dropme" or "dispelallspells" or "showbarbermenu" or "showplasticsurgeonmenu" or "systemsave" when arguments.Count == 0:
+            case "forceterminalback" or "dropme" or "dispelallspells" or "showbarbermenu" or "showplasticsurgeonmenu" or "systemsave" or "showrepairmenu" or "wakeuppc" when arguments.Count == 0:
                 return Do([], operation == "dropme" ? [world.Get(target).Base] : []);
             case "openteammatecontainer" or "attachashpile" when arguments.Count <= 1: return Do(arguments);
+            case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
             case "setrumble" when arguments.Count == 3: return Do(arguments);
             case "modweaponhealthperc" or "setweaponhealthperc" when arguments.Count == 1: return Do(arguments);
             case "setquestdelay" or "drop" when arguments.Count == 2: return Do(arguments.Skip(1), [Form(0)]);
@@ -155,7 +156,7 @@ internal sealed partial class FalloutReferenceScripts
                     (host.CountStatistic ?? throw new NotSupportedException("ModPCMiscStat has no statistics owner."))(StringArgument(arguments[0]));
                 return true;
             case "castimmediateonself" when arguments.Count == 1: return Do([], [Form(0)]);
-            case "playmagicshadervisuals" or "triggerhitshader" when arguments.Count is 1 or 2:
+            case "playmagicshadervisuals" or "triggerhitshader" when arguments.Count <= 2:
                 return operation == "triggerhitshader" ? Do(arguments) : Do(arguments.Skip(1), [Form(0)]);
             case "stopmagicshadervisuals" when arguments.Count == 1: return Do([], [Form(0)]);
             case "setactoralpha" or "setpackduration" when arguments.Count == 1: return Do(arguments);
@@ -291,7 +292,7 @@ internal sealed partial class FalloutReferenceScripts
             "cos" => Turn(Math.Cos, Math.Acos),
             "tan" => Turn(Math.Tan, Math.Atan),
             // An effect's own clock: the seconds its script has run for.
-            "scripteffectelapsedseconds" => Asks([], _ => Ask(bindings.Source)),
+            "scripteffectelapsedseconds" => Asks([], _ => _effectElapsed),
             // These two are settings of the player's own machine; the game here always shows everything.
             "isgoredisabled" => Asks([], _ => 0),
             "getpcisrace" => Asks([Value], arguments => world.ActorRace(player) == Key(arguments[0]) ? 1 : 0),

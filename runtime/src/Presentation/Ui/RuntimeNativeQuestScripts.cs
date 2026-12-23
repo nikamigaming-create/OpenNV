@@ -22,6 +22,8 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
     private IDisposable? _vampireQueryDefault;
     internal Func<FalloutCondition, float>? EvaluateMessageCondition { get; set; }
     internal Func<IEnumerable<uint>?>? ActiveMenus { get; set; }
+    /// <summary>What else runs while a menu is open.</summary>
+    internal Action<double>? MenuFrame { get; set; }
     internal Func<FalloutFormKey, Node3D?> SoundReference { get; set; } =
         _ => throw new NotSupportedException("Script sound reference presentation has no world owner.");
     internal float SoundUnitsToMetres { get; set; }
@@ -142,6 +144,7 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
             // absent identity provider; keep source clocks stopped in that case.
             if (menus is { Count: 0 }) { Scripts.Menus.Publish(true); return; }
             Scripts.Advance(delta, gameMode: false, menus: menus);
+            if (menus is not null) MenuFrame?.Invoke(delta);
             return;
         }
         if (Scripts.TryTakeMessage(out var restored)) { Show(restored!); return; }

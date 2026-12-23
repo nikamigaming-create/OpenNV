@@ -70,6 +70,25 @@ public partial class RuntimeCoordinator
     internal (string What, float Away)[] PlacedAround() => _nativeReferencePresentation is not { } shown ? [] :
         [.. shown.Nodes.Where(pair => FalloutPluginStack.IsPlaced(pair.Key) && IsInstanceValid(pair.Value) && pair.Value.IsVisibleInTree()).Select(pair => ($"{_nativeReferences!.Get(pair.Key).Base}", pair.Value.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition)))];
 
+    /// <summary>Has the nearest person carry out one line of script and says what became of it, for tools.</summary>
+    internal string Say(string line)
+    {
+        var who = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree())
+            .OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).Select(pair => pair.Key).FirstOrDefault(NativePlayerReference);
+        try { _nativeReferenceEvents!.Say(who, line); return $"{who} ok {MenuState}"; }
+        catch (Exception error) { return $"{who} REFUSED {error.Message}"; }
+    }
+    internal string MenuState => $"menu={_nativeOpeningStageDriver?.ServiceMenu?.Name} error={_nativeOpeningStageDriver?.ServiceMenuError} time={(_nativeGameTime is null ? "" : NativeRestTime())} " +
+        $"{_nativeOpeningStageDriver?.EffectState} health={_nativeOpeningStageDriver?.Vitals.ExactHitPoints:f0}/{_nativeOpeningStageDriver?.Vitals.MaximumHitPoints} sleeping={_nativeSleeping} notice={_nativeInventory.Notifications.Current?.Event.Text}";
+    /// <summary>Uses the nearest thing of this kind as the player would, for tools.</summary>
+    internal string UseNearest(string kind)
+    {
+        var near = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value.IsVisibleInTree()).Select(pair => (pair.Key, pair.Value, Base: _nativePluginStack!.GetEffective(_nativeReferences!.Get(pair.Key).Base)))
+            .Where(row => row.Base.Signature == "FURN" && FalloutDialogueTopic.Text(row.Base.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span).Contains(kind, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).ToArray();
+        if (near.Length == 0) return "nothing of the kind"; _nativeReferenceEvents!.ScriptActivate(near[0].Key, NativePlayerReference, true); return $"{near[0].Key} {MenuState}";
+    }
+
     /// <summary>Sets the clock as a script's SetGameHour would; the sky, the lights and everyone's day follow it.</summary>
     internal void SetHour(float hour) { _nativeGameTime!.SetHour(hour); _nativeGameTime.AdvanceSimulation(0); }
 

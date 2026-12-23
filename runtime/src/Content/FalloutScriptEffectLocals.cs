@@ -17,6 +17,9 @@ internal sealed class FalloutScriptEffectLocals
         return own.Any(field => field.Signature == "SLSD") ? new(new FalloutScriptEffectLocalStorage(owner, FalloutScriptLocals.ReadDeclarations(owner, own), own)) : null;
     }
 
+    /// <summary>For how many seconds the effect has worked. It belongs to the effect, which keeps it.</summary>
+    internal double Elapsed { get; set; }
+
     internal bool Contains(string name) => _storage.Contains(name);
     internal FalloutScriptLocalKind Kind(string name) => _storage.Kind(name);
     internal FalloutScriptValue Read(string name) => _storage.Read(name);

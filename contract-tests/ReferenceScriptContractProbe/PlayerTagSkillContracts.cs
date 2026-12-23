@@ -105,7 +105,7 @@ internal static class PlayerTagSkillContracts
                 skills.Value("BigGuns") == skills.Value(33), "FO3 skill aliases or source tag bonuses were replaced.");
             Reject(() => tags.Set("Survival", 0));
             Reject(() => tags.Set("Throwing", 0));
-            Reject(() => skills.Value("Guns"));
+            Require(skills.Value("Guns") == skills.Value(41), "The later name of a skill read another one.");
             Reject(() => tags.AcceptMenu(catalog.Take(3).ToArray()));
             tags.AcceptMenu(catalog.Take(2).ToArray(), 2);
             var cold = new FalloutPlayerTagSkills(records, catalog, snapshot: tags.Capture());
