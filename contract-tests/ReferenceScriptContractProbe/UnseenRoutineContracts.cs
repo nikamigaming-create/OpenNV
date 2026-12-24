@@ -20,6 +20,7 @@ internal static class UnseenRoutineContracts
         internal FalloutQuestState Quests { get; }
         internal FalloutUnloadedActorPackages Packages { get; }
         internal double Hours { get; private set; }
+        internal FalloutGameTime Clock { get; }
 
         internal Trial(FalloutPluginStack records, double hours = 24, FalloutReferenceSnapshot[]? saved = null, short stage = 0)
         {
@@ -27,14 +28,14 @@ internal static class UnseenRoutineContracts
             if (stage != 0) Quests.EnterStage(Key(Errand), stage);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
-            clock.InitializeNewGame();
+            clock.InitializeNewGame(); Clock = clock;
             var scripts = new FalloutReferenceScripts(records, World, Quests, new((_, _) => false, effect =>
             {
                 if (effect.Kind != FalloutReferenceEffectKind.SetStage) throw new InvalidOperationException("Unexpected effect of a routine.");
                 Quests.EnterStage(effect.Target!.Value, effect.Stage);
             }));
             World.UnloadedPackages = Packages = new(records, World, Quests, clock, globals, (stop, actor) => scripts.ExecuteUnloadedPackageEvent(stop, actor), () => 1)
-            { Heard = scripts.HearUnseen, Use = scripts.UseUnseen };
+            { Heard = scripts.HearUnseen, Use = scripts.UseUnseen, Thinks = scripts.ThinkUnseen };
             if (saved is not null) World.Restore(saved);
             _elsewhere = FalloutCellSceneReader.Read(records, Key(Elsewhere));
             SpinWait.SpinUntil(() => World.PortalsRead, 10000);
@@ -45,6 +46,11 @@ internal static class UnseenRoutineContracts
         {
             Hours += hours;
             for (var turn = 0; turn < 10; turn++) World.AdvanceRoutines(_elsewhere, null, [0, 0, 0], _ticks += 20000);
+        }
+        internal void Strike(float hour)
+        {
+            Clock.SetHour(hour); World.ReadRoutinesAhead(); Require(SpinWait.SpinUntil(() => World.RoutinesRead, 10000), "The routines were never read.");
+            for (var turn = 0; turn < 3; turn++) World.AdvanceRoutines(_elsewhere, null, [0, 0, 0], _ticks += 20);
         }
         internal FalloutReferencePlacement At(uint actor) => World.Placement(Key(actor));
         internal int Stage => Quests.Stage(Key(Errand));
@@ -58,8 +64,8 @@ internal static class UnseenRoutineContracts
         {
             File.WriteAllBytes(Path.Combine(directory.FullName, "Errand.esm"), Fixture());
             using var records = FalloutPluginStack.Load(directory.FullName, ["Errand.esm"]);
-            Endings(); Ways(); Chain(records); Halfway(records); Escort(records); Stays(records); Follows(records); Takes(records); Seat(records); Doors(records); Weapons(records); Fights(records); Aims(records);
-            Console.WriteLine("OPENNV_UNSEEN_ROUTINE_CONTRACT_PASS endScript=stage chain=3 escort=true halfway=true saved=true sandbox=never follow=never takes=true seat=true doors=true volleys=true fights=end aims=saved");
+            Endings(); Ways(); Chain(records); Halfway(records); Escort(records); Stays(records); Follows(records); Takes(records); Seat(records); Doors(records); Weapons(records); Fights(records); Aims(records); Thinks(records);
+            Console.WriteLine("OPENNV_UNSEEN_ROUTINE_CONTRACT_PASS endScript=stage chain=3 escort=true halfway=true saved=true sandbox=never follow=never takes=true seat=true doors=true volleys=true fights=end aims=saved thinks=hourly");
         }
         finally { directory.Delete(true); }
     }
@@ -108,6 +114,15 @@ internal static class UnseenRoutineContracts
         Require(later.At(0xa1).Cell == Key(Home) && MathF.Abs(later.At(0xa1).Position[0] - 15000) < 200 && later.Stage == 0, "A traveller did not walk on after loading.");
         later.Pass(whole / 4 + .1);
         Require(later.At(0xa1).Cell == Key(Shop) && later.Stage == 50, "A traveller never arrived after loading.");
+    }
+
+    private static void Thinks(FalloutPluginStack records)
+    {
+        // Every full hour, once, wherever they are; whoever has no lasting place, or is switched off, does not.
+        using var trial = new Trial(records); double Thought(uint actor) => trial.World.Get(Key(actor)).Read(1);
+        trial.Strike(12.1f); trial.Strike(12.9f); Require(Thought(0xb0) == 0, "Somebody far away thought before the hour was full.");
+        trial.Strike(13.01f); trial.Strike(13.5f); Require(Thought(0xb0) == 1 && Thought(0xb1) == 0 && Thought(0xb2) == 0, "On the full hour everybody far away thinks once, if they last and are there.");
+        trial.Strike(18.4f); trial.Strike(0.2f); Require(Thought(0xb0) == 3, "A clock put forward, or past midnight, is a new hour, too.");
     }
 
     private static void Escort(FalloutPluginStack records)
@@ -236,6 +251,7 @@ internal static class UnseenRoutineContracts
             Record("QUST", Errand, Field("EDID", Text("Errand"))),
             Record("SCPT", 0x50, Local(1, "heard"), Field("SCTX", Text("short heard\n" + string.Concat(new[] { 0x40, 0x41, 0x42 }.Select(routine => $"begin OnPackageDone Routine{routine}\nset heard to heard + 1\nend\n")))),
                 Field("SCRO", BitConverter.GetBytes(0x40)), Field("SCRO", BitConverter.GetBytes(0x41)), Field("SCRO", BitConverter.GetBytes(0x42))),
+            Record("SCPT", 0x51, Local(1, "thought"), Field("SCTX", Text("short thought\nbegin GameMode\nset thought to thought + 1\nend\n"))), Person(0x79, 0x51),
             Record("STAT", 0x20), Record("FURN", 0x21), Record("DOOR", 0x22), Record("MISC", 0x24, Field("EDID", Text("Thing")), Field("DATA", new byte[8])), Record("WEAP", 0x25),
             Package(0x40, 6, Location(0, 0x90), Stage(10)), Package(0x41, 6, Location(0, 0x92), AtLeast(10), Stage(20)), Package(0x42, 6, Location(0, 0x90), AtLeast(20), Stage(30)),
             Package(0x43, 6, Location(0, 0x92), Stage(50)), Package(0x44, 2, Location(0, 0x92), Target("PTDT", 0, 0xa3, 64), Stage(60)),
@@ -249,7 +265,8 @@ internal static class UnseenRoutineContracts
                 Placed("ACHR", 0xa0, 0x70, 0), Placed("ACHR", 0xa1, 0x71, 0), Placed("ACHR", 0xa2, 0x72, 0), Placed("ACHR", 0xa3, 0x73, 0), Placed("ACHR", 0xa4, 0x74, 0),
                 Placed("ACHR", 0xa5, 0x75, 0), Placed("ACHR", 0xa6, 0x76, 0), Placed("ACHR", 0xa7, 0x77, 0), Placed("ACHR", 0xab, 0x78, 0)),
             Record("CELL", Shop, Field("DATA", [1])), Group(Shop, Placed("REFR", 0x92, 0x20, 5000), Placed("REFR", 0x96, 0x21, 5100), Placed("REFR", 0x97, 0x24, 5200),
-                Placed("REFR", 0xc1, 0x22, 0, Teleport(0xc0)), Placed("ACHR", 0xaa, 0x73, 5000)),
+                Placed("REFR", 0xc1, 0x22, 0, Teleport(0xc0)), Placed("ACHR", 0xaa, 0x73, 5000),
+                Flagged(Placed("ACHR", 0xb0, 0x79, 0), 0x400), Placed("ACHR", 0xb1, 0x79, 0), Flagged(Placed("ACHR", 0xb2, 0x79, 0), 0xc00)),
             Record("CELL", Elsewhere, Field("DATA", [1])),
             Record("CELL", 0x83, Field("DATA", [1]), Field("XOWN", BitConverter.GetBytes(0x71u))), Group(0x83, Placed("ACHR", 0xa8, 0x71, 0), Placed("ACHR", 0xa9, 0x72, 0),
                 Placed("REFR", 0xc2, 0x22, 100, Teleport(0xc4), Field("XLOC", [50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])), Placed("REFR", 0xc3, 0x22, 200, Teleport(0xc5))),
@@ -283,6 +300,7 @@ internal static class UnseenRoutineContracts
         script == 0 ? [] : Field("SCRI", BitConverter.GetBytes(script)), .. packages.Select(package => Field("PKID", BitConverter.GetBytes(package)))]);
     private static byte[] Placed(string signature, uint id, uint form, float x, params byte[][] fields) =>
         Record(signature, id, [Field("NAME", BitConverter.GetBytes(form)), .. fields, Field("DATA", [.. BitConverter.GetBytes(x), .. new byte[20]])]);
+    private static byte[] Flagged(byte[] record, uint flags) { UInt(record, 8, flags); return record; }
     private static byte[] Group(uint cell, params byte[][] records)
     {
         var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);

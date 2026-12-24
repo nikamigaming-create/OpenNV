@@ -21,6 +21,14 @@ internal sealed partial class FalloutReferenceScripts
         }
     }
 
+    /// <summary>Somebody out of sight has their hourly turn. What cannot be done from afar stops this turn only, never the script for good.</summary>
+    internal void ThinkUnseen(FalloutFormKey actor, double seconds)
+    {
+        if (world.IsResident(actor) || world.Get(actor) is not { Script: not null, ScriptError: null } instance) return;
+        if (DispatchFrameCore(instance, [new("GameMode")], seconds).FirstOrDefault(result => result.Error is not null)?.Error is not { } error) return;
+        Console.WriteLine($"OPENNV_UNSEEN_THOUGHT_DIVERGENCE reference={actor} {error}"); instance.ScriptError = null; instance.ScriptStoppedFrame = null;
+    }
+
     /// <summary>Somebody out of sight uses a thing: its own script says what becomes of that. False when it could not be carried out.</summary>
     internal bool UseUnseen(FalloutFormKey actor, FalloutFormKey thing)
     {

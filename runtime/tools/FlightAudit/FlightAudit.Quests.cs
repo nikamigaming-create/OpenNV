@@ -27,6 +27,16 @@ public sealed partial class FlightAudit
     private readonly HashSet<uint> _told = [];
     private readonly Dictionary<FalloutFormKey, Need[]> _hears = [];
 
+    private bool _going;
+    // A playthrough may take many sittings: it stops in time, is saved, and goes on from there.
+    private readonly ulong _sitting = double.TryParse(OS.GetEnvironment("OPENNV_QUEST_SITTING"), CultureInfo.InvariantCulture, out var sitting) ? (ulong)(1000 * sitting) : ulong.MaxValue;
+    private async Task Save()
+    {
+        await EndTalk(); _game.PlaySaved(true); var since = Time.GetTicksMsec();
+        while (!_game.PlaySaved(false) && Time.GetTicksMsec() - since < 40000) { Answer(); await Wait(.5); }
+        Report($"OPENNV_QUEST_{(_game.PlaySaved(false) ? "SAVED" : "UNSAVED")} after {(Time.GetTicksMsec() - since) / 1000f:f1} s");
+    }
+
     private async Task PlayQuests(string asked)
     {
         OpenNV.Runtime.World.Cells.NativeNavigationWorkSchedule.BudgetMilliseconds = 10; // Finding the way sooner changes nothing about the way.
@@ -45,26 +55,27 @@ public sealed partial class FlightAudit
         OpenNotes(); _game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage"); _game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols");
         // A traveller has a pistol by the time these quests are met.
         // And they know their trades: what only a skilled hand can do is what is tried here, too.
-        foreach (var skill in new[] { "Barter", "BigGuns", "EnergyWeapons", "Explosives", "Lockpick", "Medicine", "MeleeWeapons", "Repair", "Science", "SmallGuns", "Sneak", "Speech", "Throwing", "Unarmed" }) _game.PlaySay(_game.PlayKey(0x14), $"player.setav {skill} 100");
-        _game.PlayUnfelled(); _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200");
+        if (!_going) foreach (var skill in new[] { "Barter", "BigGuns", "EnergyWeapons", "Explosives", "Lockpick", "Medicine", "MeleeWeapons", "Repair", "Science", "SmallGuns", "Sneak", "Speech", "Throwing", "Unarmed" }) _game.PlaySay(_game.PlayKey(0x14), $"player.setav {skill} 100");
+        _game.PlayUnfelled(); if (!_going) { _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200"); }
         var wanted = parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries); var ended = 0; var open = wanted.ToList(); var moved = true; _open.UnionWith(wanted.Where(_quests.ContainsKey).Select(name => _quests[name]));
         // Somebody may want one thing finished before they talk about another: whatever is left is gone back to for as long as anything moves.
-        for (var round = 0; open.Count > 0 && moved && round < 6; round++)
+        for (var round = 0; open.Count > 0 && moved && round < 6 && Time.GetTicksMsec() < _sitting; round++)
         {
             moved = false;
             foreach (var name in open.ToArray())
             {
                 // Some have goals to show but no step and no end of their own.
                 if (!_quests.ContainsKey(name)) { GD.Print($"OPENNV_QUEST {name} no steps"); open.Remove(name); continue; }
+                if (Time.GetTicksMsec() > _sitting) break;
                 var began = Time.GetTicksMsec(); var stood = Standing(_quests.GetValueOrDefault(name)); var over = false;
                 try { over = await PlayQuest(name, _quests[name]); }
                 catch (Exception error) when (error is TimeoutException or InvalidOperationException or KeyNotFoundException or NotSupportedException or InvalidDataException) { Report($"OPENNV_QUEST_STOPPED {name} {error.GetType().Name} {error.Message}"); }
                 GD.Print($"OPENNV_QUEST {name} {Standing(_quests.GetValueOrDefault(name))} seconds={(Time.GetTicksMsec() - began) / 1000} round={round}");
                 if (over) { ended++; open.Remove(name); _open.Remove(_quests[name]); }
-                if (over || Standing(_quests.GetValueOrDefault(name)) != stood) moved = true;
+                if (over || Standing(_quests.GetValueOrDefault(name)) != stood) { moved = true; await Save(); }
             }
         }
-        GD.Print($"OPENNV_FLIGHT_PASS quests={wanted.Length} ended={ended}"); GetTree().Quit();
+        await Save(); GD.Print($"OPENNV_FLIGHT_PASS quests={wanted.Length} ended={ended}"); GetTree().Quit();
         static uint Hex(string text) => uint.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         static int Whole(string text) => int.Parse(text, CultureInfo.InvariantCulture);
         static (uint, uint)[] Bodies(string text) => [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(body => body.Split(':')).Select(body => (Hex(body[0]), Hex(body[1])))];
@@ -81,7 +92,7 @@ public sealed partial class FlightAudit
     private int _depth, _cut, _reach; private ulong _until; private readonly Dictionary<string, long> _vain = [];
     private async Task<bool> PlayQuest(string name, uint quest)
     {
-        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _until = Time.GetTicksMsec() + 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture);
+        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _until = Time.GetTicksMsec() + 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture); _until = Math.Min(_until, _sitting);
         bool Ended() => state.IsCompleted(key) || state.IsFailed(key); var tried = new HashSet<string>();
         // From the first step on; steps that spoil the quest come last.
         // What can be done straight away comes before what takes a long chain of errands.
@@ -227,7 +238,7 @@ public sealed partial class FlightAudit
     private async Task<bool> Fetch(Need need)
     {
         var bodies = need.Kind == "dead" ? [(need.Form, 0u)] : _placed.GetValueOrDefault(need.Form) ?? [];
-        foreach (var (form, thing) in bodies.OrderByDescending(body => need.Kind == "thing" && _game.PlayExists(body.Item1) && _game.PlaySamePlace(_game.PlayKey(body.Item1))).Take(need.Kind == "thing" ? 8 : 24))
+        foreach (var (form, thing) in bodies.OrderByDescending(body => need.Kind == "thing" && _game.PlayExists(body.Item1) && _game.PlaySamePlace(_game.PlayKey(body.Item1))).Where(body => !Empty(need, body)).Take(need.Kind == "thing" ? 8 : 24))
         {
             if (So(need) == true) return true; if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) continue;
             var body = _game.PlayKind(reference) is "NPC_" or "CREA"; if (need.Kind == "thing" && body && !_game.PlayDead(reference)) continue;
@@ -237,6 +248,13 @@ public sealed partial class FlightAudit
             catch (Exception error) when (error is TimeoutException or InvalidOperationException) { Report($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} FAILED {error.Message.Split(" says=")[0]}"); }
         }
         return So(need) == true;
+    }
+
+    // What chance left out of a chest is not looked for there.
+    private bool Empty(Need need, (uint Reference, uint Thing) body)
+    {
+        if (need.Kind != "thing" || body.Thing == 0) return false; if (!_game.PlayExists(body.Reference)) return true; var key = _game.PlayKey(body.Reference);
+        try { return _game.PlayKind(key) == "CONT" && !(_game.PlayLaid(key, _game.PlayKey(need.Form)) > 0); } catch (Exception error) when (error is InvalidOperationException or NotSupportedException or InvalidDataException or KeyNotFoundException) { return true; }
     }
 
     // Something from the pack goes into a chest, by the row that a player clicks.
@@ -312,8 +330,46 @@ public sealed partial class FlightAudit
     }
 
     // Some lines are only said on the way, or once somebody has got where they are going: then the player keeps them company.
+    private static string Spoken(Way way) => System.Text.RegularExpressions.Regex.Match(way.Text, @"\b(?:(?:sayto|startconversation)\s+\w+[\s,]+(\w+)|say\s+(\w+))", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } said ? said.Groups[1].Value + said.Groups[2].Value : "";
+    // What sets a talk going that scripts carry on among themselves: the way back from this line to where it began.
+    private Way[] Openings(uint topic)
+    {
+        var seen = new HashSet<uint> { topic }; var open = new Queue<uint>(); open.Enqueue(topic); var found = new List<Way>(); var alone = true;
+        while (open.TryDequeue(out var next))
+            foreach (var way in _ways.GetValueOrDefault(("said", next, 0)) ?? [])
+                if (way.Cause == "INFO" && _where.TryGetValue(way.Source, out var at) && _ways.ContainsKey(("said", at.Topic, 0))) { if (seen.Add(at.Topic)) open.Enqueue(at.Topic); }
+                else if (way.When == "saytodone") alone = false; else found.Add(way);
+        if (found.Count > 0 || alone) return [.. found];
+        // One line follows on another; the first of them is named alike.
+        var name = _ways[("said", topic, 0)].Select(Spoken).FirstOrDefault(said => said.Length > 4) ?? ""; if (name.Length == 0) return [];
+        return [.. _ways.Where(pair => pair.Key.Kind == "said").SelectMany(pair => pair.Value).Where(way => way.Cause != "INFO" && way.When != "saytodone" && Alike(Spoken(way), name) >= name.Length * 2 / 3).OrderByDescending(way => Alike(Spoken(way), name))];
+    }
+    private static int Alike(string one, string other) { var same = 0; while (same < one.Length && same < other.Length && char.ToLowerInvariant(one[same]) == char.ToLowerInvariant(other[same])) same++; return same; }
+    private async Task<string> Prompt(uint topic, HashSet<string> trail, HashSet<string> tried, Func<bool> come)
+    {
+        var came = new List<string>(); var reach = _reach; _reach = Math.Max(reach, _depth + 4);
+        try
+        {
+            foreach (var way in Openings(topic).Take(4))
+            {
+                foreach (var first in way.Needs.Where(first => !first.Either && So(first) == false).ToArray()) if (!await Achieve(first, trail, tried)) break;
+                if (come()) return "said on the way"; if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false) is { } lacking) { came.Add($"{Spoken(way)} waits for {Told(lacking)}"); continue; }
+                came.Add($"{Spoken(way)} set going: {await Carry(way, new("said", topic, 0, "==", 1, false), trail, tried)}");
+                for (var since = Time.GetTicksMsec(); !come() && Time.GetTicksMsec() - since < 90000 && Time.GetTicksMsec() < _until;) { Answer(); await Wait(1); }
+                if (come()) return "said; " + string.Join("; ", came);
+            }
+        }
+        finally { _reach = reach; }
+        return string.Join("; ", came);
+    }
+
     private async Task<string> Hear(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried, Func<bool> come)
     {
+        // Nobody can bring up what only a script lets somebody say.
+        if (_ways.ContainsKey(("said", topic, 0)) && !_leadsTo.ContainsKey(topic) && !tried.Contains($"prompt {line}"))
+        {
+            tried.Add($"prompt {line}"); var prompted = await Prompt(topic, trail, tried, come); if (come()) return prompted; if (_game.PlayAbsent(reference) is not null) return prompted; await Reach(reference); return prompted + "; " + await Follow(reference, 60, come);
+        }
         var came = await TalkTo(reference, topic, line, trail, tried); _company = reference; if (come() || came.StartsWith("said", StringComparison.Ordinal)) return came;
         // Whoever sits behind a locked door asks to be let out before anything else.
         if (_game.PlayBars(reference, 7) is { Length: > 0 } bars)

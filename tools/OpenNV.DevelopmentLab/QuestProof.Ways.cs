@@ -190,7 +190,7 @@ internal sealed partial class QuestProof
         foreach (var (reference, stands) in _refs.Where(pair => pair.Value.Parent != 0).OrderBy(pair => pair.Key)) Console.WriteLine($"PARENT\t{reference:x8}\t{stands.Parent:x8}\t{(stands.Opposite ? 1 : 0)}");
         foreach (var script in _ways.Keys.Where(way => way.Kind == "var").Select(way => way.Form).Distinct().Order())
             Console.WriteLine($"BEARER\t{script:x8}\t{(_forms[script].Kind == "GLOB" ? "GLOB" : string.Join(' ', (_scopes[script].Bearers.Where(bearer => _forms[bearer].Kind == "QUST").Concat(_scopes[script].Selves)).Take(4).Select(form => form.ToString("x8"))))}");
-        var wanted = _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("thing,", StringComparison.Ordinal) || need.StartsWith("fallen,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order();
+        var wanted = _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("thing,", StringComparison.Ordinal) || need.StartsWith("laid,", StringComparison.Ordinal) || need.StartsWith("fallen,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order();
         // A door is the way into a place; without one, whatever stands there marks it.
         foreach (var place in _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("place,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order())
         {
@@ -198,7 +198,15 @@ internal sealed partial class QuestProof
             var inside = _records.EffectiveCellChildren(where.Record.FormKey, new HashSet<string> { "REFR", "ACHR", "ACRE" }).Where(record => _refs.TryGetValue(Id(record.FormKey), out var stands) && !stands.Off && stands.Parent == 0).ToArray();
             if ((inside.FirstOrDefault(record => record.ReadSubrecords().Any(field => field.Signature == "XTEL")) ?? inside.FirstOrDefault()) is { } mark) Console.WriteLine($"IN\t{place:x8}\t{Id(mark.FormKey):x8}");
         }
-        foreach (var form in wanted) Console.WriteLine($"PLACED\t{form:x8}\t{string.Join(' ', Stands(form).Distinct().OrderBy(stands => stands.Item2 != 0).Take(24).Select(body => $"{body.Item1:x8}:{body.Item2:x8}"))}");
+        foreach (var form in wanted) Console.WriteLine($"PLACED\t{form:x8}\t{string.Join(' ', Stands(form).Concat(Chanced(form)).Distinct().OrderBy(stands => stands.Item2 != 0).Take(60).Select(body => $"{body.Item1:x8}:{body.Item2:x8}"))}");
+    }
+
+    // What chests may hold by chance, through one list in another.
+    private IEnumerable<(uint, uint)> Chanced(uint thing)
+    {
+        var lists = new HashSet<uint>(); var open = new Queue<uint>([thing]);
+        while (open.TryDequeue(out var inside)) foreach (var (list, held) in _holds) if (held.Contains(inside) && _forms.TryGetValue(list, out var form) && form.Kind == "LVLI" && lists.Add(list)) open.Enqueue(list);
+        foreach (var (holder, held) in _holds) if (_forms.TryGetValue(holder, out var form) && form.Kind == "CONT" && held.Any(lists.Contains)) foreach (var stands in _refsOf.GetValueOrDefault(holder) ?? []) yield return (stands, thing);
     }
 
     private IEnumerable<(uint, uint)> Stands(uint thing)

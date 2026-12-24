@@ -8,15 +8,18 @@ internal readonly record struct FalloutRoutineSquare(FalloutFormKey Region, int 
 
 /// <summary>
 /// Whom each stretch of the world may see come, by all the routines of everybody the game places by name, and whose day moves something on
-/// wherever they are: a script waits for one of their routines to end, or one of them brings them to the player.
+/// wherever they are: a script waits for one of their routines to end, or one of them brings them to the player. Thinkers are those whose
+/// script has something to do from time to time.
 /// </summary>
-internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSquare, FalloutFormKey[]> Comers, IReadOnlyList<FalloutFormKey> Movers) : IFalloutSourceIndex
+internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSquare, FalloutFormKey[]> Comers, IReadOnlyList<FalloutFormKey> Movers,
+    IReadOnlyList<FalloutFormKey> Thinkers) : IFalloutSourceIndex
 {
     internal static FalloutRoutineIndex Read(FalloutPluginStack records, CancellationToken cancellation)
     {
         var comers = new Dictionary<FalloutRoutineSquare, List<FalloutFormKey>>();
         var goals = new Dictionary<FalloutFormKey, FalloutRoutineSquare?>();
         var movers = new List<FalloutFormKey>(); var moving = new Dictionary<FalloutFormKey, bool>(); var listens = new Dictionary<FalloutFormKey, bool>();
+        var thinkers = new List<FalloutFormKey>(); var thinking = new Dictionary<FalloutFormKey, bool>();
         foreach (var kind in new[] { "ACHR", "ACRE" })
             foreach (var actor in records.EffectiveRecords(kind))
             {
@@ -28,7 +31,11 @@ internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSqu
                     // Only those the game always keeps in mind are followed everywhere.
                     var lasting = (actor.Flags & 0x400) != 0; var moves = false;
                     if (lasting && FalloutScriptLocals.AttachedScript(records, records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"))) is { } script)
+                    {
                         moves = FalloutReferenceWorld.Listens(records, script, listens);
+                        if (!thinking.TryGetValue(script.FormKey, out var thinks)) thinking.Add(script.FormKey, thinks = Thinks(script));
+                        if (thinks) thinkers.Add(actor.FormKey);
+                    }
                     foreach (var field in owner.ReadSubrecords().Where(field => field.Signature == "PKID" && field.Data.Length == 4))
                     {
                         var package = owner.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
@@ -46,7 +53,15 @@ internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSqu
                 }
                 catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { }
             }
-        return new(comers.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()), movers);
+        return new(comers.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()), movers, thinkers);
+    }
+
+    private static bool Thinks(FalloutPluginRecord script)
+    {
+        var source = script.ReadSubrecords().FirstOrDefault(field => field.Signature == "SCTX").Data;
+        return !source.IsEmpty && FalloutDialogueTopic.ScriptText(source.Span).Split('\n').Any(line =>
+            line.Trim().Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries) is [var begin, var what, ..] &&
+            begin.Equals("begin", StringComparison.OrdinalIgnoreCase) && what.Split(';')[0].Equals("gamemode", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool Moves(FalloutPluginStack records, FalloutFormKey package)
@@ -198,6 +213,26 @@ internal sealed partial class FalloutReferenceWorld
         return (cells ?? [scene.Cell]).Any(cell => cell.Coordinates == square);
     }
 
+    private int? _hourThought; private long _thoughtAt;
+    private readonly Queue<FalloutFormKey> _thinking = new();
+
+    /// <summary>The game keeps everybody with a lasting place in mind: on every full hour each of them who is out of sight runs their own script once.</summary>
+    private void ThinkAfar(long milliseconds)
+    {
+        // A turn lasts no longer than one picture, however rarely it comes.
+        var seconds = Math.Clamp((milliseconds - _thoughtAt) / 1000d, 0, 1 / 30d); _thoughtAt = milliseconds;
+        if (UnloadedPackages is not { Hour: { } clock, Thinks: { } think } || !RoutinesRead) return;
+        var hour = (int)clock;
+        if (_hourThought is { } before && before != hour) { _thinking.Clear(); foreach (var actor in _routines!.Result.Thinkers) _thinking.Enqueue(actor); }
+        _hourThought = hour;
+        for (var began = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(began).TotalMilliseconds < 3 && _thinking.TryDequeue(out var actor);)
+        {
+            if (IsResident(actor) || Dormant(actor)) continue;
+            try { if (IsEnabled(actor) && !IsDead(actor) && Get(actor) is { Deleted: false, DeletePending: false }) think(actor, seconds); }
+            catch (Exception error) when (RoutineFault(error)) { }
+        }
+    }
+
     /// <summary>
     /// While the player is there: everyone out of sight walks on, some are looked at for what is due next, and whoever is due here comes in
     /// by the door. Returns somebody who came.
@@ -206,7 +241,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (UnloadedPackages is null || !PortalsRead) return null;
         var around = new Around(scene, cells, player); var began = Stopwatch.GetTimestamp();
-        var came = MoveTravellers(around);
+        var came = MoveTravellers(around); ThinkAfar(milliseconds);
         foreach (var actor in _called.ToArray()) if (Look(actor, around)) came ??= actor;
         if (_routineTurn.Count == 0 && milliseconds - _routineFilled >= 1000)
         {

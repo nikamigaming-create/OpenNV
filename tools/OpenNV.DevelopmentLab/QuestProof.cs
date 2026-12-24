@@ -268,7 +268,7 @@ internal sealed partial class QuestProof
             case "failquest": foreach (var quest in Each(At(0), "QUST")) Fact("failed", quest); return Worth.Any;
             case "setobjectivedisplayed" or "setobjectivecompleted":
                 if (arguments.Length > 2 && !At(2).MayHold) return Worth.Any;
-                foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) if (At(1).Values?.Contains(goal) ?? true) Fact(command == "setobjectivedisplayed" ? "shown" : "met", quest, goal);
+                foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) if (At(1).Values?.Contains(goal) ?? true) { Fact(command == "setobjectivedisplayed" ? "shown" : "met", quest, goal); if (command == "setobjectivedisplayed") Fact("runs", quest); }
                 return Worth.Any;
             case "completeallobjectives": foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) Fact("met", quest, goal); return Worth.Any;
             case "activate": if (target?.Values is not { } touched || touched.Any(one => scope?.Selves.Contains((uint)one) == true)) Opens(); if (arguments.Length > 1 && At(1).MayHold) foreach (var reference in Whom()) Fact("worked", reference); return Worth.Any;
@@ -282,7 +282,7 @@ internal sealed partial class QuestProof
                 return Worth.Any;
         }
         foreach (var argument in arguments)
-            foreach (var form in Each(argument)) if (_topics.ContainsKey(form)) Fact("topic", form); else if (_forms.TryGetValue(form, out var kind) && kind.Kind == "PACK") Fact("routine", form);
+            foreach (var form in Each(argument)) if (_topics.ContainsKey(form)) { Way("said", form, 0); Fact("topic", form); } else if (_forms.TryGetValue(form, out var kind) && kind.Kind == "PACK") Fact("routine", form);
         return Worth.Any;
     }
 

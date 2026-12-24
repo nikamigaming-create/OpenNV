@@ -100,6 +100,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         }
         _saveRequested = true;
     }
+    internal bool WorldSaveRequested => _saveRequested;
     internal bool HasCampaignSave => File.Exists(_savePath);
     internal string PlayerName => _playerName;
     internal int PlayerLevel => SourcePlayerLevel;
@@ -420,7 +421,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _scripts.References!.UnloadedPackages = new(_pluginStack, _scripts.References, _quests, _gameTime,
             _globals, ExecuteUnloadedPackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
             () => SharedConditions.PlayerPlacement?.Invoke())
-        { Heard = actor => _resultScripts?.HearUnseen(actor), Use = (actor, thing) => _resultScripts?.UseUnseen(actor, thing) == true };
+        { Heard = actor => _resultScripts?.HearUnseen(actor), Thinks = (actor, seconds) => _resultScripts?.ThinkUnseen(actor, seconds), Use = (actor, thing) => _resultScripts?.UseUnseen(actor, thing) == true };
         _speech = new RuntimeNativeSpeech();
         _speech.PrepareSubtitle = subtitle => (PrepareSubtitle ??
             throw new NotSupportedException("Source subtitle presentation is absent."))(subtitle);

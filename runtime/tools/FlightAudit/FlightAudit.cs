@@ -19,8 +19,9 @@ public sealed partial class FlightAudit : Node
         try
         {
             var plan = OS.GetEnvironment("OPENNV_FLIGHT").Split(';', StringSplitOptions.TrimEntries); if (plan.Length < 3) throw new ArgumentException("OPENNV_FLIGHT needs a folder, a place to start and a place to fly to.");
-            Directory.CreateDirectory(plan[0]); AddChild(_game); var pace = float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_PACE"), CultureInfo.InvariantCulture, out var asked) ? asked : 20;
+            Directory.CreateDirectory(plan[0]); var goesOn = OS.GetEnvironment("OPENNV_CONTINUE") == "1"; if (goesOn) _game.PlayContinue(); AddChild(_game); var pace = float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_PACE"), CultureInfo.InvariantCulture, out var asked) ? asked : 20;
             await Until(() => _game.FlightReady, 200, "The game did not begin"); GD.Print("OPENNV_FLIGHT_BEGAN " + _game.FlightState); await Shot(plan[0], "began");
+            if (goesOn && OS.GetEnvironment("OPENNV_QUESTS") is { Length: > 0 } left) { _game.ClearEyes(); _going = true; await PlayQuests(left); return; }
             var places = _game.NamedPlaces(); var stops = plan[1..].Select(name => places.FirstOrDefault(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Name: not null } found ? found : throw new ArgumentException($"No place is called {name}. There are: {string.Join(", ", places.Select(row => row.Name).Distinct().Order())}")).ToArray();
             if (float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_HOUR"), CultureInfo.InvariantCulture, out var hour)) _game.SetHour(hour);
             _game.ClearEyes(); _game.StandAt(stops[0].Marker); await Until(() => _game.UnderOpenSky, 120, "The player was not moved");

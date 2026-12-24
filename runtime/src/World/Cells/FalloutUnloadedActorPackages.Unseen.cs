@@ -10,6 +10,8 @@ internal sealed partial class FalloutUnloadedActorPackages
 
     /// <summary>Lets the script of somebody out of sight hear which routines began, ended or changed.</summary>
     internal Action<FalloutFormKey>? Heard { get; init; }
+    /// <summary>Has somebody's own script take its hourly turn, given the seconds that count for it.</summary>
+    internal Action<FalloutFormKey, double>? Thinks { get; init; }
     /// <summary>Has somebody out of sight use a thing. False when nothing of it can be carried out.</summary>
     internal Func<FalloutFormKey, FalloutFormKey, bool>? Use { get; init; }
 

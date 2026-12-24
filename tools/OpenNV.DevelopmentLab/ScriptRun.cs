@@ -96,6 +96,19 @@ internal static class ScriptRun
                     Sneaking = _ => false, WeaponOut = _ => false, WeaponAnimationType = _ => 0, OpenState = _ => 0, InZone = (_, _) => false, PlayerPlacement = () => here, UnitsToMetres = () => 1f / 70, Vampire = () => 0, PlayerFemale = () => false,
                 }, world, somebody.Value, foe);
                 world.Get(somebody.Value).Engagement = null;
+                // Everybody with a lasting place takes their hourly turn twice, all in one world.
+                if (part == 0)
+                {
+                    var thinkers = FalloutRoutineIndex.Read(records, default).Thinkers; int turns = 0, lost = 0; var clockwork = System.Diagnostics.Stopwatch.StartNew(); double longest = 0;
+                    foreach (var actor in thinkers.Concat(thinkers))
+                    {
+                        var before = clockwork.Elapsed.TotalMilliseconds;
+                        try { if (world.IsEnabled(actor)) { turns++; executor.ThinkUnseen(actor, 1 / 60d); } } catch (FalloutScriptNoReferenceException) { /* in the game such a turn simply ends */ } catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { lost++; Console.WriteLine($"FAR LOST {actor} {error.Message}"); }
+                        longest = Math.Max(longest, clockwork.Elapsed.TotalMilliseconds - before);
+                    }
+                    Console.WriteLine($"FAR thinkers={thinkers.Count} turns={turns} lost={lost} milliseconds={clockwork.Elapsed.TotalMilliseconds:f0} longest={longest:f1}");
+                    if (Environment.GetEnvironmentVariable("OPENNV_ONLY_FAR") == "1") return 0;
+                }
             }
             FalloutScriptEffectLocals? locals = null;
             // A script that nothing in the game bears keeps its variables to itself here.

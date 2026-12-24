@@ -1575,6 +1575,9 @@ try
         GameTime = null,
         SkyLighting = null,
     };
+    foreach (var kept in new[] { centeredState, syntheticCampaignState })
+        Require(JsonSerializer.Serialize(JsonSerializer.Deserialize<FalloutNativeCampaignState>(JsonSerializer.Serialize(kept, FalloutNativeCampaignSave.SaveJson))) == JsonSerializer.Serialize(kept),
+            "Leaving unset fields out of a save lost something it held.");
     FalloutNativeCampaignSave.Write(syntheticSavePath, centeredState);
     var centeredRestore = FalloutNativeCampaignSave.Read(syntheticSavePath,
         syntheticSaveCompatibilityId, cellStack, syntheticVigor, syntheticTagSkills,

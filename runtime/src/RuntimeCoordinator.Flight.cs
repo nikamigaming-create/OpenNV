@@ -190,6 +190,10 @@ public partial class RuntimeCoordinator
 
     /// <summary>Sets the clock as a script's SetGameHour would; the sky, the lights and everyone's day follow it.</summary>
     /// <summary>The scene a new game opens with lays its own haze over the eyes and takes it away at its end. A flight skips the scene.</summary>
+    /// <summary>Goes on from the save this player has, as "Continue" does, instead of beginning anew.</summary>
+    internal void PlayContinue() => _launcherEntry = Presentation.Ui.NativeGodotLauncherEntry.Continue;
+    /// <summary>Asks for a save; true once it is written.</summary>
+    internal bool PlaySaved(bool ask) { if (ask) _nativeOpeningStageDriver!.RequestWorldSave(); return !_nativeOpeningStageDriver!.WorldSaveRequested; }
     internal void ClearEyes()
     {
         // Fallout 3's birth goes on by its own clock and would lay the haze down again, and Doc Mitchell asks for a name in the middle of anything.

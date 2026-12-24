@@ -269,7 +269,25 @@ internal static class FalloutNativeCampaignSave
         RuntimeAtomicSaveFile.Write(path, bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length)));
     }
 
-    private static readonly JsonSerializerOptions SaveJson = new() { WriteIndented = true };
+    // What a field holds when it is not in the file at all is left out: with everything in the world written down, that is most of a save.
+    internal static readonly JsonSerializerOptions SaveJson = new()
+    {
+        TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutUnset } },
+    };
+
+    private static void LeaveOutUnset(System.Text.Json.Serialization.Metadata.JsonTypeInfo type)
+    {
+        foreach (var property in type.Properties)
+        {
+            if (property.AssociatedParameter is not { } parameter || property.IsRequired) continue;
+            var plain = Nullable.GetUnderlyingType(property.PropertyType) is null && property.PropertyType.IsValueType;
+            if (plain && !property.PropertyType.IsPrimitive && !property.PropertyType.IsEnum) continue;
+            var unset = parameter.HasDefaultValue ? parameter.DefaultValue : plain ? Activator.CreateInstance(property.PropertyType) : null;
+            // Nought and minus nought are equal but not the same, so fractions are always written.
+            if (unset is null) property.ShouldSerialize = static (_, value) => value is not null;
+            else if (unset is not (float or double)) property.ShouldSerialize = (_, value) => !unset.Equals(value);
+        }
+    }
 
     internal static FalloutNativeCampaignRestore Read(
         string path,
@@ -285,8 +303,8 @@ internal static class FalloutNativeCampaignSave
         ArgumentNullException.ThrowIfNull(stack);
         cancellation.ThrowIfCancellationRequested();
         var fullPath = Path.GetFullPath(path);
-        var state = JsonSerializer.Deserialize<FalloutNativeCampaignState>(
-                File.ReadAllText(fullPath)) ??
+        FalloutNativeCampaignState? read; using (var file = File.OpenRead(fullPath)) read = JsonSerializer.Deserialize<FalloutNativeCampaignState>(file);
+        var state = read ??
             throw new InvalidDataException($"Native campaign save is empty: {fullPath}");
         state = AdmitPreviousOwnerSchema(state);
         var originalAbilityAdmission = FalloutPlayerAbilitySaveAdmission.FromOriginalHeader(state);
