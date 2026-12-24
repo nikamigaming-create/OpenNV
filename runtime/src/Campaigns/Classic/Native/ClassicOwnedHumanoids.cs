@@ -9,12 +9,16 @@ internal sealed record ClassicHumanBinding(string[] ArtBases, bool Female, strin
     string? Idle = null, string? Station = null, string? Helmet = null, bool VaryResidents = false,
     string? Cast = null, string[]? Races = null, string[]? Outfits = null, float Scale = 1, int? Rest = null);
 internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceDonor);
-internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string Pose, string Socket, string? Grip = null);
+/// <summary>What is worn on the fist or kept in the palm has no Pose: the body stands as the empty-handed do. At (millimetres) and Turn (degrees)
+/// lay the model in the hand, whose X runs to the knuckles, Y to the thumb side and Z out of its back. Curl closes the fingers, 1 being a fist, and Size fits the model to them.
+/// Other is the model on the left hand. Covers is for what is worn over the hand and hides it.</summary>
+internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string? Pose, string Socket, string? Grip = null,
+    float[]? At = null, float[]? Turn = null, float Curl = 1, string? Other = null, float Size = 1, bool Covers = false);
 internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null,
     Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
-internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source) : IDisposable
+internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null) : IDisposable
 {
     private readonly FalloutPluginStack _records = FalloutPluginStack.Load(source.PluginSources);
     private readonly ClassicHumanRecipe _recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(
@@ -33,7 +37,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         return (from item in items orderby (item.Flags & 0x03000000) != 0 descending select HeldRow(item.Pid, hold, true)).FirstOrDefault(row => row is not null) ?? HeldRow(-1, hold, false);
     }
     private ClassicHeldItem? HeldRow(int pid, int hold, bool exact) =>
-        _recipe.HeldItems?.FirstOrDefault(row => row.Pid == pid && row.WeaponAnimation == hold) ?? (exact ? null : _recipe.HeldItems?.FirstOrDefault(row => row.WeaponAnimation == hold));
+        _recipe.HeldItems?.FirstOrDefault(row => row.Pid == pid && row.WeaponAnimation == hold) ?? (exact || hold == 0 ? null : _recipe.HeldItems?.FirstOrDefault(row => row.WeaponAnimation == hold));
 
     internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null)
     {
@@ -44,7 +48,14 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         // The dead lie as their picture says and have let go of what they held.
         var rest = binding.Rest ?? (placed is null ? 0 : (int)((placed.Fid >> 16) & 0xff));
         ClassicHeldItem? held = null;
-        if (!name.EndsWith("aa", StringComparison.OrdinalIgnoreCase) && rest < 20 && binding.Station is null)
+        var emptyHanded = name.EndsWith("aa", StringComparison.OrdinalIgnoreCase);
+        if (emptyHanded && rest < 20 && binding.Station is null)
+        {
+            // The original draws gloves, knuckledusters and things to throw as empty hands. The item in use says what is in them.
+            var inUse = equipped is { Definition.Weapon.Animation: 0 } ? equipped.Object.Pid : placed?.Inventory.FirstOrDefault(item => (item.Flags & 0x03000000) != 0 && item.Prototype is { ObjectType: 0, Subtype: 3 })?.Pid;
+            if (inUse is { } pid) held = HeldRow(pid, 0, true);
+        }
+        else if (!emptyHanded && rest < 20 && binding.Station is null)
         {
             if (equipped is { Definition.Weapon: { } weapon }) held = HeldRow(equipped.Object.Pid, (int)weapon.Animation, false);
             else if (placed is null) return null;
@@ -93,7 +104,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
                 body.SetMeta("station_model", binding.Station);
             }
             if (choice?.Appearance is null) body.ConfigureShape(look?.Shoulders ?? binding.ShoulderWidth, look?.Waist ?? binding.WaistWidth);
-            if (held is not null) body.BindHeldItem(source, held);
+            if (held is not null) body.BindHeldItem(source, held, own);
             body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest);
             body.Scale = Vector3.One * binding.Scale * (look?.Height ?? 1); body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
             body.SetMeta("donor_face", faceKey.ToString()); body.SetMeta("donor_outfit", outfit.ToString());

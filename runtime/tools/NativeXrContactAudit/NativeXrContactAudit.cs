@@ -123,6 +123,7 @@ public partial class NativeXrContactAudit : Node3D
                 using var left = new NativeXrHandContact(GetWorld3D().Space, [], 1);
                 using var right = new NativeXrHandContact(GetWorld3D().Space, [], 1);
                 first.BindHandContact(left, body, true); first.BindHandContact(right, body, false);
+                if (weapon is null) NativeXrJointCheck.Run(first);
                 if (first.XrSupportGrip is { } socket) { CheckSourceReach(first, socket); CheckPronation(first, socket); }
                 if (first.Weapon is { AmmoUse: > 0, ClipSize: > 0, Ammunition.Count: > 0, ReloadAnimation: not 255 }) CheckActionGrip(first);
                 for (var frame = 0; frame < 12; frame++) first.Advance(1.0 / 90, Vector3.Zero, true, false);
@@ -201,12 +202,15 @@ public partial class NativeXrContactAudit : Node3D
         var twist = skeleton.GetBoneGlobalPose(helper);
         var axis = (left.Origin - (skeleton.GlobalTransform * elbow).Origin).Normalized();
         left.Basis = new Basis(axis, 1) * left.Basis;
-        Publish();
-        if (!skeleton.GetBoneGlobalPose(forearm).IsEqualApprox(elbow))
-            throw new InvalidOperationException("Wrist pronation rotated the elbow skin's primary bone.");
+        // A hand turns at a hand's pace.
+        for (var frame = 0; frame < 45; frame++) Publish();
+        // The elbow may help, but what the hand turns has to arrive in the forearm's own helper and never go past a person's reach.
         var roll = twist.Basis.GetRotationQuaternion().AngleTo(skeleton.GetBoneGlobalPose(helper).Basis.GetRotationQuaternion());
-        if (MathF.Abs(roll - 1) > .002f || actor.XrLeftArm.WristErrorMeters > .001f)
-            throw new InvalidOperationException("Source forearm twist helper lost the tracked wrist roll.");
+        var joints = actor.XrLeftArm.Joints;
+        GD.Print($"OPENNV_XR_PRONATION helperRoll={roll:0.00} twist={joints.Twist:0} flex={joints.Flex:0} lean={joints.Lean:0} refused={joints.Refused:0}");
+        var ended = MathF.Abs(joints.Twist) > NativeXrArm.MostTwist - 1 || MathF.Pow(joints.Flex / NativeXrArm.MostFlex, 2) + MathF.Pow(joints.Lean / (joints.Lean > 0 ? NativeXrArm.MostThumbward : NativeXrArm.MostLittleward), 2) > .97f;
+        if (roll < .2f || joints.Refused > 2 && !ended || MathF.Abs(actor.XrLeftArm.Joints.Twist) > NativeXrArm.MostTwist + .1f || actor.XrLeftArm.WristErrorMeters > .001f)
+            throw new InvalidOperationException($"Source forearm twist helper lost the tracked wrist roll: {roll:0.000}.");
     }
 
     private static void CheckActionGrip(RuntimeNativePlayerActor actor)

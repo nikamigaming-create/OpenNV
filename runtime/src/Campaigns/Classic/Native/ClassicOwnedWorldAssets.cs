@@ -11,7 +11,7 @@ internal sealed record ClassicSurfaceProfile(string Albedo, string Normal, strin
 internal sealed record ClassicWallShape(int SmoothPasses, float SmoothStrength, int Layers, float BulgeMeters, float HeightNoiseMeters, float NoiseWavelength);
 internal sealed record ClassicPropBinding(string ArtPattern, string Model, int Count = 1, float YawDegrees = 0, string? SourceGame = null,
     float PitchDegrees = 0, float RollDegrees = 0, ClassicPropPalette[]? Palette = null, int[]? Pids = null, bool FitSourceArt = true,
-    string[]? Campaigns = null, bool AnimatedOverlay = false, bool Vegetation = false, float[]? Dye = null);
+    string[]? Campaigns = null, bool AnimatedOverlay = false, bool Vegetation = false, float[]? Dye = null, bool Exact = false);
 internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPattern, string VaultWallPattern, string RockPattern, string StalagmitePattern,
     string RockModel, string StalagmiteModel, float GroundSinkFraction, ClassicSurfaceProfile CaveWall, ClassicSurfaceProfile VaultWall,
     ClassicSurfaceProfile CaveFloor, ClassicWallShape WallShape, ClassicPropBinding[]? Props = null,
@@ -44,9 +44,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             _appearanceSource ??= RuntimeLiveContentSource.Open(source.ContentRoot, source.Game);
             if (_appearanceSource.StackId != approved.AppearanceStackId)
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
-            return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource)).Create(path, Remains, choice, placed, equipped, taken);
+            return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source)).Create(path, Remains, choice, placed, equipped, taken);
+        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -58,7 +58,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private Node3D PosedBody(string text)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
-        var body = (_humanoids ??= new ClassicOwnedHumanoids(source)).Posed(text, MatchedRecipe.Value.Poses ?? []);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Posed(text, MatchedRecipe.Value.Poses ?? []);
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
     }
 
@@ -106,18 +106,26 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal bool IsVaultFrame(string path) => Matches(path, Recipe.VaultFramePattern);
 
     internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy) =>
-        _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel);
+        _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon);
     private Node3D OwnCreature(string name)
     {
         var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb"); Finish(model); return model;
     }
     private string? WeaponModel(Fallout1NativeMapObject placed, int weapon) => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) is { } source
-        ? (_humanoids ??= new ClassicOwnedHumanoids(source)).Weapon(placed, weapon)?.Model : null;
+        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Weapon(placed, weapon)?.Model : null;
+    /// <summary>One of our own weapons, turned the way the later games' weapon models lie in the hand.</summary>
+    internal Node3D? OwnWeapon(string name)
+    {
+        // Launchers point straight out of the fist where every other weapon lies along it: "own:name@degrees" tips them so.
+        var turned = name.Split('@');
+        if (OwnStation(turned[0]) is not { } model) return null;
+        var held = new Node3D { Name = "OwnWeapon" }; model.Basis = new Basis(Vector3.Right, -Mathf.Pi / 2) * new Basis(Vector3.Back, turned.Length > 1 ? Mathf.DegToRad(float.Parse(turned[1], System.Globalization.CultureInfo.InvariantCulture)) : 0); held.AddChild(model); return held;
+    }
     /// <summary>The chair, desk or other seat that belongs to one person's picture.</summary>
     internal Node3D? OwnStation(string name)
     {
         if (!name.StartsWith("own:", StringComparison.Ordinal)) return null;
-        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{name[4..]}.glb"); Finish(model); return model;
+        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{name[4..]}.glb"); Finish(model); Portray(name[4..], model); return model;
     }
 
     internal StandardMaterial3D Material(ClassicSurfaceProfile profile)
@@ -255,22 +263,28 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
 
     internal Node3D? Prop(string artPath, Fallout1NativeFrmFrame frame, float pixelsPerMeter, int sourceRotation = 0, int? sourcePid = null, string? campaign = null)
     {
-        if (Matched(artPath, frame) is { } matched) return matched;
         var name = Filename(artPath);
         var binding = Recipe.Props?.FirstOrDefault(row => (row.Campaigns is null || campaign is not null && row.Campaigns.Contains(campaign, StringComparer.Ordinal)) &&
             (row.Pids is null || sourcePid is { } pid && row.Pids.Contains(pid)) &&
             Regex.IsMatch(name, row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        // Many weapons lie on the ground as one picture. Those marked so are told apart by what they are.
+        if (binding is not { Exact: true } && Matched(artPath, frame) is { } matched) return matched;
         var model = binding?.Model ?? (Regex.IsMatch(name, Recipe.StalagmitePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.StalagmiteModel :
             Regex.IsMatch(name, Recipe.RockPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.RockModel : null);
         if (model is null) return null;
-        var library = Source(model, binding?.SourceGame);
-        var key = library.Game + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.Vegetation, binding?.Dye });
+        var made = model.StartsWith("own:", StringComparison.Ordinal); var library = made ? null : Source(model, binding?.SourceGame);
+        var key = (library?.Game ?? "own") + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.Vegetation, binding?.Dye });
         (Node3D Root, Aabb Bounds, bool Live) BuildPrototype()
         {
             var root = new Node3D { RotationDegrees = new(binding?.PitchDegrees ?? 0, 0, binding?.RollDegrees ?? 0) };
             try
             {
                 var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
+                if (library is null)
+                {
+                    root.AddChild(OwnStation(model)!);
+                    return (root, ClassicSceneryPlacement.Bounds(root), false);
+                }
                 if (!library.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
                 var source = FalloutNifFile.Read(bytes);
                 var built = RuntimeNativeNifMeshBuilder.Build(source, units, contentSource: library, visualDonor: true);
@@ -343,7 +357,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         }
         result.SetMeta("owned_model", model); result.SetMeta("source_art", artPath);
         if (binding?.AnimatedOverlay == true) result.SetMeta("source_animated_overlay", true);
-        result.SetMeta("owned_game", library.Game); result.SetMeta("owned_stack", library.StackId);
+        result.SetMeta("owned_game", (library?.Game ?? "own")); result.SetMeta("owned_stack", (library?.StackId ?? "own"));
         result.SetMeta("source_assembly_parts", count);
         result.SetMeta("live_item_model", prototype.Live);
         result.SetMeta("physical_item_anchor", binding is { FitSourceArt: false });

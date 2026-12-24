@@ -44,7 +44,7 @@ internal sealed class ClassicOwnedCreatures
     }
 
     internal ClassicCreatureBody? Create(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed,
-        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf)
+        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf, Func<string, Node3D?> ownWeapon)
     {
         var name = Path.GetFileNameWithoutExtension(artPath);
         var binding = _recipe.Bindings.SingleOrDefault(row => name.Length == row.ArtBase.Length + 2 &&
@@ -88,7 +88,7 @@ internal sealed class ClassicOwnedCreatures
             var reference = art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0);
             var frame = art.Frame(artPath, placed.Rotation, placed.Frame).Frame;
             body.Configure(binding, model.Library, model.Skeleton, model.Model, model.Clips,
-                placed, role, frame, reference, policy, model.Parts, weapon == 0 ? null : weaponOf(placed, weapon));
+                placed, role, frame, reference, policy, model.Parts, weapon == 0 ? null : weaponOf(placed, weapon), ownWeapon);
             return body;
         }
         catch { body.Free(); throw; }

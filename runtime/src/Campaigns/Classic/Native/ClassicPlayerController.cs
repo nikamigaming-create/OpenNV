@@ -579,6 +579,7 @@ internal sealed partial class ClassicPlayerController : Node3D
         {
             if (attack)
             {
+                if (GunRefuses()) return;
                 var actor = ClassicWorldPicking.Actor(_world, Player, origin, direction);
                 Hud.Message(actor?.Serial is { } serial ? Player.Combat.RequestPlayerAttack(serial) : "No unobstructed living source actor selected.");
                 return;

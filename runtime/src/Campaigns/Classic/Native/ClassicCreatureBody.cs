@@ -26,7 +26,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> clips,
         Fallout1NativeMapObject placed, string role, Fallout1NativeFrmFrame frame,
         (ImageTexture Texture, Fallout1NativeFrmFrame Frame) reference, ClassicBlockoutPolicy policy,
-        IReadOnlyList<byte[]>? others = null, string? weapon = null)
+        IReadOnlyList<byte[]>? others = null, string? weapon = null, Func<string, Node3D?>? ownWeapon = null)
     {
         _skeleton = NativeNifMeshBuilder.BuildActorSkeleton(skeletonBytes, RuntimeConfiguration.Load().World.GameUnitsToMeters);
         AddChild(_skeleton.Node);
@@ -80,7 +80,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
             ClassicPropMaterials.Tone(piece, reference.Texture, picture);
             ClassicDonorPresentation.BindEnvironment(piece, new Vector3(0.22f, 0.23f, 0.20f));
         }
-        if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon").Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
+        if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
         _restState = (int)((placed.Fid >> 16) & 0xff);
         _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);

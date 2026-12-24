@@ -59,9 +59,9 @@ internal sealed partial class ClassicWorldBrowser : Node
             _xr.ClassicPose = seconds => PlayerController?.PublishTrackedArms(_xr, seconds);
             _xr.ClassicPanel = visible => PlayerController?.Hud.ShowControls(visible);
             _xr.GridLocomotionActive = () => PlayerController is not null && !_menuOpen && !_error.Visible && !GetTree().Paused;
-            _xr.MenuRequested = () => SetMenuOpen(!_menuOpen);
+            _xr.MenuRequested = () => { if (_menuOpen || PlayerController?.TapMenu(() => SetMenuOpen(true)) != true) SetMenuOpen(!_menuOpen); };
             _xr.GridPoint = (aim, attack) => PlayerController?.Point(aim.Origin, -aim.Basis.Z, attack);
-            _xr.GridCommand = key => PlayerController?.Command(key);
+            _xr.GridCommand = key => { if (key != Key.R || PlayerController?.WorkGun() != true) PlayerController?.Command(key); };
         }
         _campaign = campaign; _source = new ClassicMapCatalog(source, campaign);
         var policy = campaign switch

@@ -53,7 +53,80 @@ internal sealed partial class RuntimeNativePlayerActor
         devices = Actor.Appearance.Models.Count(part => (part.BipedSlots & 64) != 0)
     };
 
-    internal void EnableTrackedArms(RuntimeNativePlayerActor? firstPersonSource = null)
+    /// <summary>What tracked hands hold that is not a record of these games.</summary>
+    internal Node3D? TrackedItem { get; private set; }
+
+    /// <summary>
+    /// Closes the right hand round a model of ours the way the named first-person clips hold such a weapon, or as a fist.
+    /// The model points along its own X with Y up.
+    /// </summary>
+    internal void EnableTrackedArms(Node3D item, string? hold, string? grip, string socket, Node3D? other = null, bool covers = false,
+        Vector3 seat = default, Vector3? trigger = null)
+    {
+        if (TrackedItem is not null || Weapon is not null) throw new InvalidOperationException("The tracked hand is already full.");
+        var bone = Skeleton.BoneIndex(socket);
+        var pose = Clip(hold ?? "h2haim"); pose.ApplySourceTime(pose.Sequence.StartTime);
+        if (grip is not null && ClipExists(grip)) { var fingers = Clip(grip); fingers.ApplySourceTime(fingers.Sequence.StartTime); }
+        void Attach(string name, int at, Node3D model)
+        {
+            var hand = new BoneAttachment3D { Name = name, BoneIdx = at }; Skeleton.Node.AddChild(hand); hand.AddChild(model);
+        }
+        Attach("TrackedItemSocket", bone, item); TrackedItem = item;
+        if (other is not null) Attach("TrackedOtherSocket", Skeleton.BoneIndex("Bip01 L Hand"), other);
+        if (covers) foreach (var part in FindChildren("*", "", true, false).OfType<Node3D>().Where(node => node.HasMeta("opennv_source_part")))
+            if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left" && other is not null)) part.Visible = false;
+        if (hold is null) { EnableTrackedArms(); return; }
+        var lies = Skeleton.Node.GetBoneGlobalPose(bone).Basis * item.Basis;
+        if (item.GetChildCount() > 0 && item.GetChild(0) is Node3D inner) lies *= inner.Basis;
+        lies = lies.Orthonormalized(); var ahead = -lies.X; var up = lies.Y;
+        EnableTrackedArms(null, new Basis(up.Cross(ahead), up, ahead), socket == "Weapon" ? bone : null);
+        // The authored hold fits another gun. This one is moved into the palm by its own measure, and the fingers close on it.
+        var within = item.GetChildCount() > 0 && item.GetChild(0) is Node3D first ? first.Transform : Transform3D.Identity;
+        item.Position += (item.Basis * within.Basis).Orthonormalized() * seat;
+        _xrRightArm!.Grasp = _xrRightArm.Close(new(MeshesIn(item).Select(row => (row.Mesh, HeldInHand() * row.Place))), true, trigger: trigger is { } pull ? HeldInHand() * within * pull : null,
+            ahead: (HeldInHand() * within).Basis.X.Normalized());
+    }
+
+    private Transform3D HeldInHand() => Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex("Bip01 R Hand")).AffineInverse() *
+        Skeleton.Node.GetBoneGlobalPose(TrackedItem!.GetParent<BoneAttachment3D>().BoneIdx) * TrackedItem.Transform;
+
+    /// <summary>How far the held gun has to move, along its own axes, for the palm to lie against it, the fingers to reach round it and the
+    /// forefinger to find the trigger. Slow: it is worked out once for each gun and kept with the gun's handling.</summary>
+    internal Vector3 BestSeat(Vector3 trigger)
+    {
+        var inside = TrackedItem!.GetChildCount() > 0 && TrackedItem.GetChild(0) is Node3D first ? first.Transform : Transform3D.Identity;
+        var now = HeldInHand(); var axes = (now * inside).Basis.Orthonormalized(); var meshes = MeshesIn(TrackedItem).ToArray(); var best = float.MinValue; var result = Vector3.Zero;
+        for (var x = -.036f; x <= .009f; x += .006f)
+            for (var y = -.01f; y <= .06f; y += .005f)
+            {
+                // The trigger has to come to the height of the finger that pulls it.
+                if (MathF.Abs((new Transform3D(axes, axes * new Vector3(x, y, 0)) * Vector3.Zero + now * inside * trigger).Y - .044f) > .0061f) continue;
+                for (var z = -.008f; z <= .009f; z += .004f)
+                {
+                    var solid = new NativeXrSolid(meshes.Select(row => (row.Mesh, new Transform3D(Basis.Identity, axes * new Vector3(x, y, z)) * now * row.Place)));
+                    var score = _xrRightArm!.Fits(solid); if (score > best) (best, result) = (score, new(x, y, z));
+                }
+            }
+        return result;
+    }
+
+    /// <summary>Every mesh of a model with its place in it.</summary>
+    internal static IEnumerable<(Mesh Mesh, Transform3D Place)> MeshesIn(Node3D model)
+    {
+        foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Concat(model is MeshInstance3D own ? [own] : []))
+        {
+            var place = Transform3D.Identity;
+            for (Node? node = mesh; node != model; node = node!.GetParent()) if (node is Node3D step) place = step.Transform * place;
+            if (mesh.Mesh is { } shape) yield return (shape, place);
+        }
+    }
+
+    internal NativeXrArm? LeftTrackedArm => _xrLeftArm;
+    internal bool XrArmsReady => _xrLeftArm is not null && _xrRightArm is not null;
+
+    internal void EnableTrackedArms(RuntimeNativePlayerActor? firstPersonSource = null) => EnableTrackedArms(firstPersonSource, null, null);
+
+    private void EnableTrackedArms(RuntimeNativePlayerActor? firstPersonSource, Basis? itemAim, int? itemBone)
     {
         if (_xrLeftArm is not null) throw new InvalidOperationException("Tracked arms already have an owner.");
         var node = Skeleton.Node;
@@ -77,7 +150,8 @@ internal sealed partial class RuntimeNativePlayerActor
         _xrLeftArm = new(Skeleton, true, fingers);
         var hasMuzzle = _weaponNodes.Any(node => node.GetMeta("opennv_nif_source_name", "").AsString()
             .Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase));
-        _xrRightArm = new(Skeleton, false, fingers, hasMuzzle ? ProjectileTransformInSkeleton().Basis : null);
+        _xrRightArm = new(Skeleton, false, fingers, hasMuzzle ? ProjectileTransformInSkeleton().Basis : itemAim);
+        if (itemBone is { } held) _xrWeaponHold = (held, node.GetBonePose(held));
         if (Weapon is not null)
         {
             var bone = Skeleton.BoneIndex("Weapon");
@@ -102,6 +176,8 @@ internal sealed partial class RuntimeNativePlayerActor
         // and finger grip, while the source clip still animates internal model
         // parts and supplies gameplay timing/sound events.
         if (weaponHeld && _xrWeaponHold is { } hold) Skeleton.Node.SetBonePose(hold.Bone, hold.Pose);
+        // Two hands never share a place. The free one gives way, as far as it takes for them to lie side by side.
+        if (leftContact is null && !supporting && rightTracked) left.Origin = Apart(left.Origin, rightContact is { } contact ? _xrRightArm.GripFromHand(contact, weaponHeld && rightAim is not null) : right);
         _xrLeftArm.Publish(left, leftTracked, delta, leftGrip, leftTrigger, leftThumb, supporting, contactHand: leftContact);
         _xrRightArm.Publish(right, rightTracked, delta, rightGrip, rightTrigger, rightThumb, weaponHeld, rightAim, rightContact);
         if (_xrSpine is null && _xrHeadFromEye is { } headFromEye)
@@ -111,6 +187,13 @@ internal sealed partial class RuntimeNativePlayerActor
             var parent = Skeleton.Node.GetBoneParent(index);
             Skeleton.Node.SetBonePose(index, Skeleton.Node.GetBoneGlobalPose(parent).AffineInverse() * target);
         }
+    }
+
+    private static Vector3 Apart(Vector3 left, Transform3D right)
+    {
+        const float Hands = .085f; var along = right.Basis.Orthonormalized().Y;
+        var near = Geometry3D.GetClosestPointToSegment(left, right.Origin + along * .07f, right.Origin - along * .06f); var away = left - near; var distance = away.Length();
+        return distance >= Hands ? left : near + (distance < .001f ? -right.Basis.Orthonormalized().X : away / distance) * Hands;
     }
 
     internal void PrepareTrackedBody(Transform3D head)

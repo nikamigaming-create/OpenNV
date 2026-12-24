@@ -126,7 +126,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         if (moving) _idleSeconds = 0;
         else if (IsInsideTree()) _idleSeconds += talkDelta ?? GetProcessDeltaTime();
         var seconds = animation.Sequence.StartTime + (moving ? (float)(phase % 1) * duration : (float)(_idleSeconds % duration));
-        if (_heldPose is null) animation.ApplySourceTime(seconds);
+        if (_heldPose is null) { animation.ApplySourceTime(seconds); foreach (var (bone, pose) in _curled) _actor.Skeleton.Node.SetBonePose(bone, pose); }
         else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime));
         else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
         _shape?.Apply(); Pose();
@@ -163,29 +163,49 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("classic_pose_seconds", seconds);
     }
 
-    internal void BindHeldItem(RuntimeLiveContentSource source, ClassicHeldItem item)
+    internal ClassicHeldItem? HeldItem { get; private set; }
+    private Func<string, Node3D?>? _ownModels;
+    /// <summary>The held thing once more, laid as it lies in this hand, for the hands seen in a headset.</summary>
+    internal (ClassicHeldItem Item, Node3D Model, Node3D? Other)? HeldCopy()
     {
+        if (HeldItem is not { } item || _ownModels?.Invoke(item.Model) is not { } model) return null;
+        if (item.Pose is null) model.Transform = InPalm(item, false);
+        var other = item.Other is { } second ? _ownModels(second) : null; if (other is not null) other.Transform = InPalm(item, true);
+        return (item, model, other);
+    }
+    private static Transform3D InPalm(ClassicHeldItem item, bool left)
+    {
+        static Vector3 Three(float[]? row) => row is null ? Vector3.Zero : row.Length == 3 ? new(row[0], row[1], row[2]) : throw new InvalidDataException("A place in the hand has three numbers.");
+        var at = Three(item.At) / 1000; var turn = Three(item.Turn);
+        // Held weapons are turned on their side for the later games' weapon bone. The hand needs them as they were made.
+        var basis = Basis.FromEuler(new(Mathf.DegToRad(turn.X), Mathf.DegToRad(turn.Y), Mathf.DegToRad(turn.Z))) * new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.FromScale(Vector3.One * item.Size);
+        return new(basis, left ? new(at.X, -at.Y, at.Z) : at);
+    }
+
+    internal void BindHeldItem(RuntimeLiveContentSource source, ClassicHeldItem item, Func<string, Node3D?>? own = null)
+    {
+        HeldItem = item; _ownModels = own;
         byte[] Read(string path) => source.TryRead(path, null, out var bytes, out _) ? bytes : throw new FileNotFoundException(path);
+        if (item.Pose is null) { BindInPalm(item, Read, own ?? throw new InvalidDataException("Fist items need our own models.")); return; }
         _ = _actor.Skeleton.BoneIndex(item.Socket);
         var file = FalloutNifFile.Read(Read(item.Pose));
         var sequence = file.Roots.Select(file.ReadControllerSequence).Single();
-        var nif = FalloutNifFile.Read(Read(item.Model));
+        var made = own?.Invoke(item.Model); var nif = made is null ? FalloutNifFile.Read(Read(item.Model)) : null;
         var skeleton = _actor.Skeleton;
-        var declared = nif.Blocks.Where(block => block.TypeName is "NiNode" or "NiTriShape" or "NiTriStrips")
+        var declared = nif?.Blocks.Where(block => block.TypeName is "NiNode" or "NiTriShape" or "NiTriStrips")
             .Select(block => nif.ReadObject(block.Index) is FalloutNifNode node ? node.Name : nif.ReadGeometry(block.Index).Name)
             .ToHashSet(StringComparer.Ordinal);
-        var model = RuntimeNativeNifMeshBuilder.Build(nif, skeleton.UnitsToMetres,
+        var model = made ?? RuntimeNativeNifMeshBuilder.Build(nif!, skeleton.UnitsToMetres,
             externalTransformTargets: declared, contentSource: source).Root;
         var committed = false;
         List<BoneAttachment3D> attachments = [];
         try
         {
-            ClassicDonorPresentation.Prepare(model);
-            ClassicDonorPresentation.BindEnvironment(model, new Vector3(.22f, .24f, .22f));
+            if (nif is not null) { ClassicDonorPresentation.Prepare(model); ClassicDonorPresentation.BindEnvironment(model, new Vector3(.22f, .24f, .22f)); }
             var objects = model.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(model)
                 .Where(node => node.HasMeta("opennv_nif_source_name")).ToArray();
             var targets = objects.Select(node => node.GetMeta("opennv_nif_source_name").AsString()).ToHashSet(StringComparer.Ordinal);
-            foreach (var mesh in objects.OfType<MeshInstance3D>())
+            if (nif is not null) foreach (var mesh in objects.OfType<MeshInstance3D>())
             {
                 if (!mesh.HasMeta("opennv_nif_geometry_block")) continue;
                 var geometry = nif.ReadGeometry(mesh.GetMeta("opennv_nif_geometry_block").AsInt32());
@@ -193,7 +213,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
                 foreach (var property in geometry.Properties.Where(index => index >= 0).Select(nif.ReadObject))
                     skeleton.MaterialChannels.Add(geometry.Name, nif, property, materials, owner: model);
             }
-            NativeActorWeaponAttachment.BindBodyAttachments(nif, skeleton, objects, attachments);
+            if (nif is not null) NativeActorWeaponAttachment.BindBodyAttachments(nif, skeleton, objects, attachments);
             RuntimeNativeNifAnimation Clip(FalloutNifFile owner, FalloutNifControllerSequence clip) =>
                 new(owner, clip, skeleton, link => NativeActorWeaponAttachment.BindModelChannel(owner, link, objects, skeleton.UnitsToMetres),
                     externalObjectTargets: targets);
@@ -224,6 +244,36 @@ internal sealed partial class ClassicPlayerBody : Node3D
                 model.Free();
             }
         }
+    }
+
+    private readonly Dictionary<int, Transform3D> _curled = [];
+
+    // Worn or palmed: laid in the hand itself. Only the fingers close, as in the later games' own fist, so the arms stay with walking and blows.
+    private void BindInPalm(ClassicHeldItem item, Func<string, byte[]> read, Func<string, Node3D?> own)
+    {
+        const string Fist = "meshes/characters/_male/h2haim.kf";
+        var skeleton = _actor.Skeleton; var hand = skeleton.BoneIndex(item.Socket); _ = skeleton.BoneIndex("Bip01 L Hand");
+        var file = FalloutNifFile.Read(read(Fist)); var sequence = file.Roots.Select(file.ReadControllerSequence).Single();
+        var before = Enumerable.Range(0, skeleton.Node.GetBoneCount()).Select(skeleton.Node.GetBonePose).ToArray();
+        // The same clip also moves the parts of the later games' own power fists, which are not here.
+        new RuntimeNativeNifAnimation(file, sequence, skeleton, externalObjectTargets: new HashSet<string>()).ApplySourceTime(sequence.StopTime);
+        for (var bone = 0; bone < before.Length; bone++)
+        {
+            var name = skeleton.Node.GetBoneName(bone); var finger = name.Contains("Finger", StringComparison.Ordinal) || name.Contains("Thumb", StringComparison.Ordinal);
+            if (finger && (name.StartsWith("Bip01 R", StringComparison.Ordinal) || item.Other is not null)) _curled[bone] = before[bone].InterpolateWith(skeleton.Node.GetBonePose(bone), item.Curl);
+            skeleton.Node.SetBonePose(bone, before[bone]);
+        }
+        void Lay(string name, string path, int bone, bool left)
+        {
+            var model = own(path) ?? throw new FileNotFoundException(path); model.Transform = InPalm(item, left);
+            var socket = new BoneAttachment3D { Name = name, BoneIdx = bone }; skeleton.Node.AddChild(socket); socket.AddChild(model);
+        }
+        Lay("ClassicHeldItemSocket", item.Model, hand, false);
+        if (item.Other is { } other) Lay("ClassicOtherHandSocket", other, skeleton.BoneIndex("Bip01 L Hand"), true);
+        if (item.Covers) foreach (var part in _actor.FindChildren("*", "", true, false).OfType<Node3D>().Where(node => node.HasMeta("opennv_source_part")))
+            if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left" && item.Other is not null)) part.Visible = false;
+        SetMeta("held_body_attachments", System.Array.Empty<string>()); SetMeta("held_source_targets", System.Array.Empty<string>()); SetMeta("held_absent_source_targets", System.Array.Empty<string>());
+        SetMeta("classic_held_item", item.Pid); SetMeta("held_model", item.Model);
     }
 
     public override void _ExitTree() { _records?.Dispose(); _ownedSource?.Dispose(); }

@@ -45,8 +45,16 @@ internal sealed class ClassicPlayerAnimation
     internal ClassicPlayerAnimation(Func<string, byte[]> read, bool female, string campaign = "fallout-1", ClassicInventory? inventory = null)
     {
         _read = read;
-        var (prefix, weapon, _) = SourceArt(read, female, campaign, inventory);
+        var (prefix, weapon, index) = SourceArt(read, female, campaign, inventory);
         const string weapons = "adefghijklm";
+        // Tribal dress was never drawn with guns. The installed list names the body the original shows instead.
+        try { _ = read($"art/critters/{prefix}{weapons[weapon]}a.frm"); }
+        catch (FileNotFoundException) when (weapon != 0)
+        {
+            var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst")).Replace("\r", "", StringComparison.Ordinal).Split('\n'); var fields = entries[index].Split(',');
+            if (fields.Length < 2 || !int.TryParse(fields[1], out var other) || other < 0 || other >= entries.Length || other == index) throw;
+            prefix = entries[other].Split(',')[0].Trim();
+        }
         IdlePath = $"art/critters/{prefix}{weapons[weapon]}a.frm"; WalkPath = $"art/critters/{prefix}{weapons[weapon]}b.frm";
         Fallout1NativeFrmFrame[][] Load(string path)
         {

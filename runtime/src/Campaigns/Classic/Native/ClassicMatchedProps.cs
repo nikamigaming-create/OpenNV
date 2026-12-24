@@ -18,13 +18,13 @@ internal sealed record ClassicMatchedProp(string Art, string? Model = null, floa
     float[]? Dye = null, float Match = 0, bool Hidden = false, string? With = null, string? InSecond = null, bool Wall = false,
     float[]? Hole = null, float Below = 0, float[]? High = null);
 internal sealed record ClassicMatchedRecipe(string Schema, ClassicMatchedProp[] Props, Dictionary<string, ClassicFinishBinding>? Finishes = null,
-    Dictionary<string, ClassicBodyPose>? Poses = null);
+    Dictionary<string, ClassicBodyPose>? Poses = null, Dictionary<string, string>? Portraits = null);
 /// <summary>
 /// What a prop's surface is made of. <c>Part</c> is the clean piece of the texture to use, <c>Colour</c> the true colour of the stuff,
 /// <c>Across</c> the size of the piece across the grain, and <c>Grain</c> says the pattern follows each board.
 /// </summary>
 internal sealed record ClassicFinishBinding(string Texture, float[] Colour, string? Normal = null, float Meters = 1, float Across = 0, float[]? Part = null,
-    float Roughness = .85f, float Metallic = 0, float Hue = .35f, float Contrast = 1, float Relief = 1, float Wear = .5f, float Patches = .35f, bool Grain = false, bool Turned = false);
+    float Roughness = .85f, float Metallic = 0, float Hue = .35f, float Contrast = 1, float Relief = 1, float Wear = .5f, float Patches = .35f, bool Grain = false, bool Turned = false, int Stuff = 0);
 
 internal sealed partial class ClassicOwnedWorldAssets
 {
@@ -90,7 +90,7 @@ internal sealed partial class ClassicOwnedWorldAssets
         material.SetShaderParameter("mean", MeanLight(finish)); material.SetShaderParameter("tint", new Vector3(colour.R, colour.G, colour.B)); material.SetShaderParameter("base_factor", Vector4.One);
         material.SetShaderParameter("hue", finish.Hue); material.SetShaderParameter("contrast", finish.Contrast); material.SetShaderParameter("relief", finish.Normal is null ? 0 : finish.Relief);
         material.SetShaderParameter("wear", finish.Wear); material.SetShaderParameter("patches", finish.Patches); material.SetShaderParameter("roughness_value", finish.Roughness);
-        material.SetShaderParameter("metallic_value", finish.Metallic); material.SetShaderParameter("grain", finish.Grain); material.SetShaderParameter("turned", finish.Turned);
+        material.SetShaderParameter("metallic_value", finish.Metallic); material.SetShaderParameter("grain", finish.Grain); material.SetShaderParameter("turned", finish.Turned); material.SetShaderParameter("stuff", finish.Stuff);
         return _finishes[name] = material;
     }
     // The same surface, drawn from behind as well.
@@ -138,6 +138,45 @@ internal sealed partial class ClassicOwnedWorldAssets
             _assemblies.Add(model, (whole, live)); return (whole, live);
         }
         catch { whole.Free(); throw; }
+    }
+
+    /// <summary>Reads a picture of the game being played. Without it our weapons keep their plain surfaces.</summary>
+    internal Func<string, Image?>? Picture { get; set; }
+    private readonly Dictionary<string, Texture2D> _portraits = [];
+    private readonly Dictionary<(string Name, Material Plain), Material> _likenesses = [];
+    private static readonly Lazy<Shader> WeaponSurface = new(() => GD.Load<Shader>("res://assets/classic/materials/weapon-surface.gdshader"));
+    // The original's own picture of a weapon gives our model of it its colours and shading.
+    private void Portray(string name, Node3D root, string? path = null)
+    {
+        path ??= MatchedRecipe.Value.Portraits?.GetValueOrDefault(name); if (path is null) return;
+        if (!_portraits.TryGetValue(name, out var portrait) && path.Length > 0 && Picture?.Invoke(path) is { } image)
+        {
+            image.Convert(Image.Format.Rgba8); Spread(image); image.Resize(image.GetWidth() * 4, image.GetHeight() * 4, Image.Interpolation.Cubic); image.GenerateMipmaps();
+            _portraits.Add(name, portrait = ImageTexture.CreateFromImage(image)); image.Dispose();
+        }
+        foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
+            {
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial plain) continue;
+                if (!_likenesses.TryGetValue((name, plain), out var alike))
+                {
+                    var made = (ShaderMaterial)plain.Duplicate(); made.Shader = WeaponSurface.Value; made.SetShaderParameter("stuff", plain.GetShaderParameter("stuff")); made.SetShaderParameter("upright", mesh.GetAabb().Size is { } size && size.Y > size.X); if (portrait is not null) made.SetShaderParameter("portrait", portrait); made.SetShaderParameter("likeness", portrait is null ? 0 : .85f);
+                    _likenesses.Add((name, plain), alike = made);
+                }
+                mesh.SetSurfaceOverrideMaterial(surface, alike);
+            }
+    }
+
+    // Carries the colours at the outline outwards, so that an edge never picks up the empty ground of the picture.
+    private static void Spread(Image image)
+    {
+        int width = image.GetWidth(), height = image.GetHeight(); var from = Enumerable.Range(0, width * height).Where(at => image.GetPixel(at % width, at / width).A > .5f).ToList(); var seen = from.ToHashSet();
+        for (var next = 0; next < from.Count; next++)
+        {
+            int x = from[next] % width, y = from[next] / width; var colour = image.GetPixel(x, y);
+            foreach (var (across, down) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                if (x + across >= 0 && x + across < width && y + down >= 0 && y + down < height && seen.Add((y + down) * width + x + across)) { image.SetPixel(x + across, y + down, colour); from.Add((y + down) * width + x + across); }
+        }
     }
 
     // Our own models name the surface each face is made of. The surfaces come from the owned installation.

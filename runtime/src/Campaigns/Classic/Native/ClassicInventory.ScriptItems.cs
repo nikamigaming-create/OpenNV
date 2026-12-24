@@ -194,6 +194,16 @@ internal sealed partial class ClassicInventory
         catch { RestoreUnchecked(before); throw; }
     }
 
+    /// <summary>Puts a new thing into the bag, for trials. Ammunition is counted in rounds and a gun comes empty.</summary>
+    internal string Give(int pid, int amount)
+    {
+        var definition = Definition(pid); var pack = definition.Ammo?.PackSize ?? 1; var boxes = (amount + pack - 1) / pack;
+        int[] values = definition.Subtype switch { 3 => [0, definition.Weapon!.AmmoPid], 4 => [amount - (boxes - 1) * pack], 5 or 6 => [0], _ => [] };
+        var origin = new ClassicItemOrigin(player.Level.Path, player.Level.Sha256, NextGrant, pid);
+        Admit(new(origin, ClassicItemLocation.Player, boxes, 0, values)); Changed?.Invoke();
+        return Carried.Single(row => row.Origin == origin).Id;
+    }
+
     private void Admit(ClassicGrantedItem grant)
     {
         var level = player.Residents.Load(grant.Origin.Map);

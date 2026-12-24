@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Campaigns.Fallout2.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 
@@ -13,7 +14,7 @@ public sealed partial class ClassicHeldItemAudit : Node
     {
         // Recreate the presentation owner and change the live location and
         // order of a source resident. These are appearance tests only.
-        var placed = catalog.Load("maps/vault13.map").Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1);
+        var placed = catalog.Load("maps/arvillag.map").Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1);
         var count = 0;
         var previous = new Dictionary<(string, int), string>();
         for (var pass = 0; pass < 2; ++pass)
@@ -76,11 +77,12 @@ public sealed partial class ClassicHeldItemAudit : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length != 2) throw new ArgumentException("Expected owned FO1 installation and FNV Data directory.");
-            using var classic = Fallout1OwnedContentSource.LoadInstall(args[0]);
-            using var catalog = new ClassicMapCatalog(classic, "fallout-1");
+            if (args.Length != 2) throw new ArgumentException("Expected owned FO2 installation and FNV Data directory.");
+            // Fallout 2 has every weapon of the first game under the same number.
+            using IFalloutClassicOwnedSource classic = Fo2NativeOwnedSource.LoadInstall(args[0]);
+            using var catalog = new ClassicMapCatalog(classic, "fallout-2");
             using var source = RuntimeLiveContentSource.Open(args[1], RuntimeLiveContentSource.FalloutNewVegasGame);
-            using var humans = new ClassicOwnedHumanoids(source);
+            using var library = new ClassicOwnedWorldAssets(args[1]); using var humans = new ClassicOwnedHumanoids(source, library.OwnWeapon);
             var recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-humanoids-v1.json"))!;
             var count = 0;
             if (OS.GetEnvironment("OPENNV_DONOR_REVIEW") == "1") { InspectDonors(recipe, source); GetTree().Quit(); return; }
@@ -99,13 +101,20 @@ public sealed partial class ClassicHeldItemAudit : Node
                     var body = humans.Create(art, _ => new Node3D(), choice) ?? throw new InvalidDataException("Source humanoid was not admitted.");
                     try
                     {
-                        AddChild(body); body.BindHeldItem(source, held);
+                        AddChild(body); body.BindHeldItem(source, held, library.OwnWeapon);
                         var socket = body.Actor.Skeleton.Node.GetChildren().OfType<BoneAttachment3D>()
                             .Single(row => row.Name == "ClassicHeldItemSocket");
                         if (socket.BoneIdx != body.Actor.Skeleton.BoneIndex(held.Socket) || socket.GetChildCount() != 1)
                             throw new InvalidDataException("Held geometry left its authored hand socket.");
                         if (socket.FindChildren("*", "", true, false).OfType<CollisionObject3D>().Any())
                             throw new InvalidDataException("Dropped-item donor physics entered the held socket.");
+                        var others = body.Actor.Skeleton.Node.GetChildren().OfType<BoneAttachment3D>().Where(row => row.Name == "ClassicOtherHandSocket").ToArray();
+                        if (others.Length != (held.Other is null ? 0 : 1) || others.Any(row => row.BoneIdx != body.Actor.Skeleton.BoneIndex("Bip01 L Hand") || row.GetChildCount() != 1))
+                            throw new InvalidDataException("The left hand does not hold exactly its own model.");
+                        foreach (var part in body.Actor.FindChildren("*", "", true, false).OfType<Node3D>().Where(node => node.HasMeta("opennv_source_part")))
+                            if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left") &&
+                                part.Visible == (held.Covers && (role == "hand-right" || held.Other is not null)))
+                                throw new InvalidDataException("A bare hand shows through what is worn on it, or is missing beside it.");
                         var skeleton = body.Actor.Skeleton.Node;
                         ClassicWorldPreview.Layer(body, ClassicWorldPreview.ModelLayer);
                         var parts = socket.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
@@ -125,7 +134,7 @@ public sealed partial class ClassicHeldItemAudit : Node
                             throw new InvalidDataException("Held actor lost stop/direction publication.");
                         var targets = body.GetMeta("held_source_targets").AsStringArray();
                         var absent = body.GetMeta("held_absent_source_targets").AsStringArray();
-                        if (targets.Length == 0 || targets.Intersect(absent, StringComparer.Ordinal).Any())
+                        if (targets.Length == 0 && !held.Model.StartsWith("own:", StringComparison.Ordinal) || targets.Intersect(absent, StringComparer.Ordinal).Any())
                             throw new InvalidDataException("A selected model target was classified as absent.");
                         GD.Print(JsonSerializer.Serialize(new
                         {
@@ -146,6 +155,19 @@ public sealed partial class ClassicHeldItemAudit : Node
                         }));
                         count++;
                     }
+                    finally { body.Free(); }
+                }
+            }
+            // The original draws these as empty hands: only the very item in use may fill them, and nothing else may stand in for it.
+            var bystander = catalog.Load("maps/arvillag.map").Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1);
+            var bareArt = "art/critters/" + recipe.Bindings.First(row => row.VaryResidents).ArtBases[0] + "aa.frm";
+            foreach (var held in recipe.HeldItems!.Where(row => row.WeaponAnimation == 0))
+            {
+                var item = new Fallout1NativeMapObject[] { bystander with { Pid = held.Pid, Fid = 0, Flags = 0x02000000, Inventory = [], Prototype = bystander.Prototype with { ObjectType = 0, Subtype = 3 } } };
+                foreach (var (carried, full) in new[] { (item, true), ([item[0] with { Flags = 0 }], false), ([item[0] with { Pid = 999 }], false) })
+                {
+                    var body = humans.Create(bareArt, _ => new Node3D(), placed: bystander with { Inventory = carried }) ?? throw new InvalidDataException("Missing resident body.");
+                    try { if (body.HasMeta("classic_held_item") != full) throw new InvalidDataException($"Empty-handed art and item {held.Pid} disagree."); }
                     finally { body.Free(); }
                 }
             }
