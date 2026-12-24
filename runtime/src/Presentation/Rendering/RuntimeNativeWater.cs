@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// <summary>The water of the cells that are loaded: one level sheet for each, where any of it could show above the ground.</summary>
 internal sealed partial class RuntimeNativeWater : Node3D
 {
-    private sealed record Sheet(MeshInstance3D? Mesh, Aabb Reach, FalloutWaterLook? Look, bool WithLand);
+    private sealed record Sheet(MeshInstance3D? Mesh, Aabb Reach, FalloutWaterLook? Look, bool WithLand, FalloutFormKey? Kind = null);
     private readonly Dictionary<FalloutFormKey, Sheet> _sheets = [];
     private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource _content = null!;
@@ -50,7 +50,7 @@ internal sealed partial class RuntimeNativeWater : Node3D
                 MaterialOverride = NativeWaterMaterial.For(_records, _content, kind, _units, false)
             };
             AddChild(mesh); if (cell.Worldspace is not null) mesh.SetInstanceShaderParameter("opennv_detail_kind", 1);
-            return new(mesh, reach, FalloutWaterLook.Read(_records, kind), land is not null);
+            return new(mesh, reach, FalloutWaterLook.Read(_records, kind), land is not null, kind);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
         {
@@ -61,7 +61,7 @@ internal sealed partial class RuntimeNativeWater : Node3D
     /// <summary>A placed pool: the shapes of its own model, filled with its own water.</summary>
     internal static Node3D Pool(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey pool, FalloutNifFile model, float units)
     {
-        var result = new Node3D { Name = "Pool" }; var material = NativeWaterMaterial.For(records, content, FalloutWaterLook.Placed(records, pool), units, false);
+        var kind = FalloutWaterLook.Placed(records, pool); var result = new RuntimeNativePool { Name = "Pool", Kind = kind }; var material = NativeWaterMaterial.For(records, content, kind, units, false);
         void Walk(int block, Transform3D at)
         {
             if (block < 0) return;
@@ -100,12 +100,18 @@ internal sealed partial class RuntimeNativeWater : Node3D
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
     }
 
-    /// <summary>How high the water stands over this spot, or null.</summary>
-    internal static float? LevelAt(Vector3 at)
+    /// <summary>How high the water stands over this spot and what kind it is, or null where there is none. The highest of several counts.</summary>
+    internal static (float Level, FalloutFormKey Kind)? Over(Node3D who, Vector3 at, uint solid)
     {
-        foreach (var water in All) foreach (var sheet in water._sheets.Values)
-            if (sheet.Mesh is not null && at.X >= sheet.Reach.Position.X && at.X < sheet.Reach.End.X && at.Z >= sheet.Reach.Position.Z && at.Z < sheet.Reach.End.Z) return sheet.Reach.End.Y;
-        return null;
+        (float Level, FalloutFormKey Kind)? found = null; var here = who.GetWorld3D();
+        foreach (var water in All)
+        {
+            if (!water.IsVisibleInTree() || water.GetWorld3D() != here) continue;
+            foreach (var sheet in water._sheets.Values)
+                if (sheet is { Mesh: not null, Kind: { } kind } && at.X >= sheet.Reach.Position.X && at.X < sheet.Reach.End.X && at.Z >= sheet.Reach.Position.Z && at.Z < sheet.Reach.End.Z &&
+                    !(found?.Level >= sheet.Reach.End.Y)) found = (sheet.Reach.End.Y, kind);
+        }
+        return RuntimeNativePool.Over(who, at, solid, found);
     }
 
     public override void _EnterTree() { All.Add(this); ProcessMode = ProcessModeEnum.Always; }

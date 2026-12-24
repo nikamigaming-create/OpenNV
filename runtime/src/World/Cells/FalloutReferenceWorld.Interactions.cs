@@ -71,17 +71,7 @@ internal sealed partial class FalloutReferenceWorld
         var instance = Get(reference);
         if (!CanActivate(reference)) throw new InvalidOperationException("Item is no longer available.");
         if (!IsInventoryItem(records.GetEffective(instance.Base).Signature)) throw new InvalidDataException("Reference is not an inventory item.");
-        var source = records.GetEffective(reference);
-        var fields = source.ReadSubrecords().ToArray();
-        var countField = fields.SingleOrDefault(field => field.Signature == "XCNT").Data;
-        if (!countField.IsEmpty && countField.Length != 4) throw new InvalidDataException("Item count has an invalid extent.");
-        var count = countField.IsEmpty ? 1 : BinaryPrimitives.ReadInt32LittleEndian(countField.Span);
-        var conditionField = fields.SingleOrDefault(field => field.Signature == "XHLP").Data;
-        if (!conditionField.IsEmpty && conditionField.Length != 4) throw new InvalidDataException("Item health has an invalid extent.");
-        float? condition = conditionField.IsEmpty ? null : BinaryPrimitives.ReadSingleLittleEndian(conditionField.Span) / 100;
-        var ownership = Ownership(reference);
-        var variant = new FalloutItemVariant(count, condition, ownership.Owner, ownership.Global, ownership.FactionRank);
-        if (count == 1) variant = variant with { ScriptState = Remembered(instance) };
+        var variant = PlacedStack(reference); var count = variant.Count; var ownership = Ownership(reference);
         if (TakeWithInventoryEvent(reference, instance, player, level, globals, variant)) return;
         if (records.GetEffective(instance.Base).Signature == "NOTE") RequirePlayerItemAcquisition(records, records.GetEffective(instance.Base), records.RuntimeFormKey(0x14));
         var changed = false;

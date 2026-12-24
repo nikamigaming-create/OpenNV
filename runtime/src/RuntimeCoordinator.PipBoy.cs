@@ -31,11 +31,13 @@ public partial class RuntimeCoordinator
         var driver = _nativeOpeningStageDriver!;
         var marker = FalloutMapMarker.Read(records.GetEffective(reference));
         string? reason = !_nativeReferences!.MapMarkerState(marker).CanTravel ? "sNoFastTravelUndiscovered" :
-            _nativeActiveCell!.Cell.Worldspace is null ? "sNoFastTravelCell" :
+            _nativeActiveCell!.Cell.Worldspace is not { } land || !FalloutFastTravel.AllowedFrom(records, land) ? "sNoFastTravelCell" :
             !driver.FastTravel.State.CanTravel || !player.SourceControls.Movement || player.FurnitureActive ? "sNoFastTravelScriptBlock" :
             driver.IsInCombat(records.RuntimeFormKey(0x14)) ? "sNoFastTravelCombat" :
+            NativeFoesNear() ? "sNoFastTravelHostileActorsNear" :
             !player.IsOnFloor() ? "sNoFastTravelInAir" : null;
         if (player.Overencumbered && player.PerkValue(FalloutPerkPoint.AlwaysFastTravel, 0) <= 0) reason = "sNoFastTravelOverencumbered";
+        else if (reason is null && driver.Hardcore && !driver.Outlives(NativeJourneyHours(reference), false)) reason = "sFastTravelNoTravelHealthDamage";
         if (reason is not null) return FalloutGameSettingStrings.Read(records, reason);
         if (driver.Vitals.HitPoints <= 0 || _nativeDoorLoading || _nativePendingFastTravel is not null || _nativeReferences.PlayerMoves.Pending)
             return "Travel is already in progress or unavailable.";
@@ -43,6 +45,14 @@ public partial class RuntimeCoordinator
         _nativePendingFastTravel = reference;
         _nativePipBoy!.RequestClose();
         return null;
+    }
+
+    // How long the way to a marker takes on foot, in hours of the game.
+    private float NativeJourneyHours(FalloutFormKey target)
+    {
+        var player = _nativePlayer!; var marked = _nativeReferences!.Placement(target);
+        var lies = FalloutPipBoyMapSource.Resolve(_nativePluginStack!, _nativeReferences!, marked.Cell, new(marked.Position[0], marked.Position[1], marked.Position[2])).Position;
+        return FalloutFastTravel.ElapsedHours(NativePipBoyMapContext(player).Position.DistanceTo(new Vector3(lies.X, lies.Y, lies.Z)), player.CalculateRunSpeed(), _nativeGameTime!.TimeScale);
     }
 
     private void AdvanceNativePipBoyWorld(double delta)
@@ -111,7 +121,6 @@ public partial class RuntimeCoordinator
             await ShowNativeLoadingScreens(placement.Cell); _nativeReferences!.HoursOnTheWay = hours;
             if (placement.Cell == _nativeActiveCell!.Cell.FormKey) await MoveNativePlayerWithFollowers(placement, transform);
             else await StreamNativePlayerMove(placement, transform, transferFollowers: true);
-            _nativeOpeningStageDriver!.FastTravel.CompleteRelocation();
             _nativeReferences!.HoursOnTheWay = 0; clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
             if (met is not null)
             {

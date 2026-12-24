@@ -53,7 +53,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void BindDeeds()
     {
         var world = _scripts.References!;
-        _deedsBound = true; world.Struck = Struck; world.Slain = Slain; world.Tally = (name, amount) => Tally(name, amount);
+        _deedsBound = true; world.Struck = Struck; world.Slain = Slain; world.Tally = (name, amount) => Tally(name, amount); world.ClaimEnded = ClaimEnded;
         _inventory.Tally = (name, amount) => { Tally(name, amount); if (name == "Items Repaired") Achieve(new(FalloutDeedKind.UseSkill) { Skill = 39 }); };
         // The script of a finished challenge runs on the player a moment later, when whatever finished it is over and done with.
         _scripts.Challenges.Reward = (challenge, script) => _rewards.Enqueue((challenge, script));
@@ -147,19 +147,22 @@ internal partial class RuntimeNativeOpeningStageDriver
         var creature = person ? 0 : record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: 17 } data ? data.Span[0] + 1 : 0;
         foreach (var deed in new[] { FalloutDeedKind.Kill, FalloutDeedKind.KillOne, FalloutDeedKind.KillKind })
             Achieve(new(deed, 1, state.Base, weapon) { WeaponKind = kind, Skill = skill, Creature = creature });
+        if (wound.Unprovoked) world.RememberMurder(victim, Onlookers(victim).Any());
         Judge(victim, state, person, wound.Unprovoked);
     }
 
-    // To rid the world of somebody wicked is a good deed. To kill somebody who had done nothing is not, unless they were nobody in particular.
+    // To rid the world of a wicked person is a good deed; a beast is only a beast. Killing somebody good is a bad one, whoever began it, and killing
+    // anybody else is one only if they had done nothing.
     private void Judge(FalloutFormKey victim, FalloutReferenceInstance state, bool person, bool unprovoked)
     {
         var karma = FalloutKarmaSource.Read(_pluginStack, state.Base, state.Templates).Initial; var alignment = FalloutKarma.Alignment(_pluginStack, karma);
         var older = _pluginStack.IsStandaloneFallout3;
         var setting = alignment switch
         {
+            FalloutKarmaAlignment.VeryEvil or FalloutKarmaAlignment.Evil when !person => null,
             FalloutKarmaAlignment.VeryEvil when !older => "fKarmaModKillingVeryEvilActor",
             FalloutKarmaAlignment.VeryEvil or FalloutKarmaAlignment.Evil => "fKarmaModKillingEvilActor",
-            _ when !unprovoked => null,
+            _ when !unprovoked && !(person && alignment is FalloutKarmaAlignment.Good or FalloutKarmaAlignment.VeryGood) => null,
             _ when !person => "fKarmaModMurderingNonEvilCreature",
             FalloutKarmaAlignment.VeryGood when !older => "fKarmaModMurderingVeryGoodNPC",
             FalloutKarmaAlignment.Good when !older => "fKarmaModMurderingGoodNPC",
@@ -215,34 +218,73 @@ internal partial class RuntimeNativeOpeningStageDriver
     }
 
     /// <summary>What comes of taking things that belong to somebody else.</summary>
-    internal void Steal(FalloutFormKey owner, int things)
+    internal void Steal(FalloutFormKey owner, IReadOnlyList<(FalloutFormKey Form, int Count)> things)
     {
-        ChangeName(_pluginStack.NumericSettings.Float("fKarmaModStealing") * things);
-        Caught(owner, "stealing");
+        var world = _scripts.References!; var group = _pluginStack.GetEffective(owner).Signature == "FACT";
+        // Nobody thinks the worse of whoever robs robbers.
+        if (!group || !world.WickedFaction(owner)) ChangeName(_pluginStack.NumericSettings.Float("fKarmaModStealing") * things.Count);
+        var witnesses = Caught(owner, "stealing", out var before); if (witnesses.Count == 0) return;
+        if (!_stolen.TryGetValue(owner, out var goods)) _stolen.Add(owner, goods = []);
+        goods.AddRange(things);
+        // At first they only want it back. Who has had to ask too often does not ask any more.
+        if (before < FalloutGameSettingIntegers.Read(_pluginStack, "iStealWarnings") && witnesses.Any(who => RuntimeNativeActorCombat.SendAfterThief(GetTree(), who, owner))) return;
+        TurnAgainst(owner, witnesses, "Steal");
+    }
+
+    // What was taken from whom, for as long as somebody might come to ask for it.
+    private readonly Dictionary<FalloutFormKey, List<(FalloutFormKey Form, int Count)>> _stolen = [];
+
+    private void ClaimEnded(FalloutFormKey who, FalloutFormKey owner, bool reached)
+    {
+        try
+        {
+            var world = _scripts.References!; var back = 0;
+            if (reached && _stolen.Remove(owner, out var goods))
+            {
+                var theirs = world.Inventory(who, PlayerLevel, _globals).Contents;
+                foreach (var thing in goods.GroupBy(row => row.Form))
+                    if (Math.Min(thing.Sum(row => row.Count), _inventory.Item(thing.Key)?.Count ?? 0) is > 0 and var count) { _inventory.TransferTo(theirs, thing.Key, count, force: true); back += count; }
+            }
+            GD.Print($"OPENNV_CLAIM who={who} owner={owner} reached={reached} back={back}");
+            if (back == 0) { TurnAgainst(owner, [who], "Steal"); return; }
+            _ = world.Shout?.Invoke(who, "Steal", PlayerKey, 3);
+            SayPlainly($"{world.ActorDisplayName(who)} has taken back what you stole.");
+        }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException) { Unanswered("claim", error); }
+    }
+
+    private void TurnAgainst(FalloutFormKey owner, IReadOnlyList<FalloutFormKey> witnesses, string line)
+    {
+        var world = _scripts.References!; _ = _stolen.Remove(owner);
+        _ = world.Shout?.Invoke(witnesses[0], line, PlayerKey, 3);
+        Disgrace(witnesses[0], "fReputationMinorCrimeNeg");
+        foreach (var witness in witnesses) world.RaiseAlarm(witness, PlayerKey, _pluginStack.GetEffective(owner).Signature == "FACT" ? owner : null, false);
     }
 
     /// <summary>Told when a lock that is somebody else's has been picked.</summary>
     internal void Picked(FalloutFormKey reference)
     {
-        Tally("Locks Picked"); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 36 });
-        if (StolenFrom(reference) is { } owner) Caught(owner, "breaking in");
+        Tally("Locks Picked"); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 36 }); BrokeInto(reference);
     }
 
-    // Whoever it belongs to, or one of their own, says so a few times and then stops talking.
-    private void Caught(FalloutFormKey owner, string how)
+    // Nobody who sees their own lock or computer being opened stops to talk about it.
+    private void BrokeInto(FalloutFormKey reference)
+    {
+        if (StolenFrom(reference) is { } owner && Caught(owner, "breaking in", out _) is { Count: > 0 } witnesses) TurnAgainst(owner, witnesses, "Steal");
+    }
+
+    // Whoever it belongs to, or one of their own, and saw it. Remembers how often that has happened.
+    private IReadOnlyList<FalloutFormKey> Caught(FalloutFormKey owner, string how, out int before)
     {
         var world = _scripts.References!; var faction = _pluginStack.GetEffective(owner).Signature == "FACT";
         var witnesses = Onlookers(null).Where(actor => !world.IgnoresCrime(actor) && (faction ? world.ActorFactions(actor).TryGetValue(owner, out var rank) && rank >= 0 :
             actor == owner || world.Get(actor).Base == owner)).ToArray();
-        if (witnesses.Length == 0) return;
-        var before = world.ScriptFact(FalloutScriptFactKind.CaughtStealing, owner)?.Number ?? 0; var warnings = (int)FalloutGameSettingIntegers.Read(_pluginStack, "iStealWarnings");
+        before = (int)(world.ScriptFact(FalloutScriptFactKind.CaughtStealing, owner)?.Number ?? 0);
+        if (witnesses.Length == 0) return witnesses;
         world.SetScriptFact(FalloutScriptFactKind.CaughtStealing, owner, before + 1); world.CountCrime(witnesses[0], false);
         GD.Print($"OPENNV_CAUGHT how={how} owner={owner} by={witnesses[0]} times={before + 1}");
-        _ = world.Shout?.Invoke(witnesses[0], "Steal", PlayerKey, 3);
         SayPlainly($"{world.ActorDisplayName(witnesses[0])} has seen you {how}.");
-        if (before < warnings) return;
-        Disgrace(witnesses[0], "fReputationMinorCrimeNeg");
-        foreach (var witness in witnesses) world.RaiseAlarm(witness, PlayerKey, faction ? owner : null, false);
+        return witnesses;
     }
 
     internal void Say(string words) => SayPlainly(words);

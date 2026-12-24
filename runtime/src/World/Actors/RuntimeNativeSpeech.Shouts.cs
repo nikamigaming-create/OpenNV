@@ -29,7 +29,7 @@ internal partial class RuntimeNativeSpeech
     // The topics that the games keep for each occasion.
     private static readonly string[] Occasions =
     [
-        "HELLO", "IdleChatter", "ObserveCombat", "Corpse", "GuardTrespass", "Attack", "PowerAttack", "Hit", "Flee", "Death", "DeathResponse", "Assault", "Murder", "Steal", "Pickpocket", "FireExplosive",
+        "HELLO", "IdleChatter", "ObserveCombat", "Corpse", "GuardTrespass", "TrespassNoCrime", "Attack", "PowerAttack", "Hit", "Flee", "Death", "DeathResponse", "Assault", "Murder", "Steal", "Pickpocket", "FireExplosive",
         "NormalToCombat", "AlertToCombat", "NormalToAlert", "AlertToNormal", "CombatToNormal", "CombatToLost", "LostToNormal", "LostToCombat", "AlertIdle", "LostIdle", "StartCombatResponse",
         "HealthHalf", "HealthQuarter", "Crippled", "KnockedBack", "NoAmmo", "WeaponBroke"
     ];

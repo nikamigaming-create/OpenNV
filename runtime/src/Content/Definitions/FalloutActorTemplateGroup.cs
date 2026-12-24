@@ -4,6 +4,7 @@ namespace OpenNV.Runtime.Content.Definitions;
 // wbTemplateFlags / wbActorTemplateUseAIData.
 internal enum FalloutActorTemplateGroup : ushort
 {
+    Traits = 1 << 0,
     AiData = 1 << 4,
     BaseData = 1 << 7,
 }

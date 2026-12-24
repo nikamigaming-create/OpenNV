@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.World.Actors;
 
 namespace OpenNV.Runtime;
 
@@ -31,7 +32,11 @@ public partial class RuntimeCoordinator
             if (sleep && slept) driver.WakeRested();
             GD.Print($"OPENNV_REST sleep={sleep} finished={slept} days={clock.DaysPassed - start:f3}");
             if (clock.DaysPassed != start) Callable.From(SaveNativeInteraction).CallDeferred();
-        }, close));
+        }, close)
+        {
+            // Nobody waits themselves to death.
+            Refusal = hours => driver.Outlives(hours, sleep) ? null : FalloutGameSettingStrings.Read(_nativePluginStack!, sleep ? "sNoSleepTakingHealthDamage" : "sNoWaitTakingHealthDamage")
+        });
         // The script of the bed asks each frame whether the player sleeps.
         _nativeRestMenu = menu;
     }
@@ -70,11 +75,22 @@ public partial class RuntimeCoordinator
         var world = _nativeReferences!; var player = _nativePlayer!; var sleep = bed is not null;
         if (_nativeOpeningStageDriver!.Vitals.HitPoints <= 0) return "sNoWaitTakingHealthDamage";
         if (bed is { } place && !world.PlayerMayUse(place)) return "sNoSleepInOwnedBed";
-        if (world.PlayerInCombat()) return sleep ? "sNoSleepHostileActorsNear" : "sNoWaitHostilActorsNear";
+        if (world.PlayerInCombat() || NativeFoesNear()) return sleep ? "sNoSleepHostileActorsNear" : "sNoWaitHostilActorsNear";
         if (!sleep && player.Activity.Swimming) return "sNoWaitUnderWater";
         if (!sleep && !player.IsOnFloor() && !player.HexWorldView) return "sNoWaitInAir";
         var cell = _nativeActiveCell!.Cell; var land = _nativePluginStack!.GetEffective(cell.Worldspace ?? cell.FormKey);
-        return (land.Flags & NoWaitingFlag) != 0 ? "sNoWaitInCell" : null;
+        // A script can forbid waiting, but nobody is kept from a bed.
+        return (land.Flags & NoWaitingFlag) != 0 || !sleep && !_nativeOpeningStageDriver.FastTravel.State.CanWait ? "sNoWaitInCell" : null;
+    }
+
+    // Somebody close by who is after the player, or who would be and has just noticed them. Whoever sleeps or looks the other way troubles nobody.
+    private bool NativeFoesNear()
+    {
+        var world = _nativeReferences!; var player = _nativePlayer!; var self = NativePlayerReference;
+        var reach = _nativePluginStack!.NumericSettings.Float(_nativeActiveCell!.Cell.Worldspace is null ? "fHostileActorInteriorDistance" : "fHostileActorExteriorDistance") * player.UnitsToMeters;
+        bool Near(FalloutFormKey who) => _nativeReferencePresentation?.Nodes.GetValueOrDefault(who) is { } body && IsInstanceValid(body) && body.GlobalPosition.DistanceTo(player.GlobalPosition) <= reach;
+        return RuntimeNativeActorCombat.PlayerMeleeTargets(player).Any(foe => !foe.Dead && foe.FightsPlayer && Near(foe.Who)) ||
+            RuntimeNativeActorCombat.Onlookers(GetTree(), self).Any(foe => !world.Get(foe.Who).PlayerTeammate && Near(foe.Who) && world.WouldAttack(foe.Who, self));
     }
 
     private string NativeRestTime()

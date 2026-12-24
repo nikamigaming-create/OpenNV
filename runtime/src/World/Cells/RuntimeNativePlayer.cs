@@ -516,6 +516,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             Velocity = Vector3.Zero; Running = false; Activity.SetMovement(false, Activity.Sneaking);
             return;
         }
+        AdvanceWater(delta);
         AdvanceExplosionExposure(delta);
         if (_furniturePhase != 0) { _ = AdvanceHitKnockback(delta); AdvanceFurniture(delta); return; }
         var input = _configuration.Player.DesktopInput;
@@ -550,11 +551,14 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         if (_hexTarget is { } target && delta > 0)
             speed = Math.Min(speed, HorizontalDistance(target) / (float)delta);
         var velocity = direction * speed;
-        velocity.Y = IsOnFloor()
+        if (Activity.Swimming)
+            velocity = SwimVelocity(direction, movement, inputBasis, speed, (float)delta,
+                alive && _movementEnabled && !_modalInput && !VatsExecuting && _xr is null && Input.IsActionPressed(input.Jump.Action));
+        else velocity.Y = IsOnFloor()
             ? MathF.Min(Velocity.Y, 0.0f)
             : NativeCharacterGravity.AirVelocity(Velocity.Y - _previousKnockbackVertical,
                 _configuration.Simulation.GravityMetersPerSecondSquared, (float)delta);
-        if (alive && _movementEnabled && !_modalInput && !VatsExecuting && IsOnFloor() && _jumpHeightMeters > 0 &&
+        if (alive && _movementEnabled && !_modalInput && !VatsExecuting && !Activity.Swimming && IsOnFloor() && _jumpHeightMeters > 0 &&
             (_xr?.ConsumeJump() ?? Input.IsActionJustPressed(input.Jump.Action)))
         {
             velocity.Y = MathF.Sqrt(2 * _configuration.Simulation.GravityMetersPerSecondSquared * _jumpHeightMeters);

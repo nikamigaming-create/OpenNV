@@ -28,7 +28,6 @@ public partial class RuntimeCoordinator
             if (destination != active.Cell.FormKey) await ShowNativeLoadingScreens(destination);
             await RuntimeNativePlayerMoves.ApplyNextAsync(references, player, active.Cell.FormKey, StreamNativePlayerMove);
             CompleteDiagnosticPlayerMove(references, move, null);
-            driver.FastTravel.CompleteRelocation();
             GD.Print($"OPENNV_NATIVE_PLAYER_MOVETO source={move.Source} target={move.Destination} " +
                 $"from={active.Cell.FormKey} to={driver.ActiveCell} owner=queued-source-command parity=unverified");
         }
@@ -144,7 +143,7 @@ public partial class RuntimeCoordinator
             player.Teleport(transform);
             driver.EnterWorldCell(scene.Cell.FormKey);
             SetNativeActiveCell(root, scene);
-            driver.FastTravel.CompleteRelocation();
+            driver.FastTravel.CompleteRelocation(intoTheOpen: active.Cell.Worldspace is null && scene.Cell.Worldspace is not null);
         }
         catch
         {

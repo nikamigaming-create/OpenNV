@@ -39,7 +39,7 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "getpcsleephours" => NativeSleepHours,
             "getlastplayeraction" => _nativePlayer?.ScriptAnimationAction == 2 ? 3 : 0,
             "getcasinowinningslevel" or "getcasinowinningstage" => form is { } casino ? _nativeOpeningStageDriver!.CasinoWinningsLevel(casino) : 0,
-            "getradiationlevel" => player ? _nativePlayer?.RadiationLevel ?? 0 : 0,
+            "getradiationlevel" => player && _nativePlayer is { } exposed ? _nativeOpeningStageDriver!.RadiationFelt(exposed.RadiationLevel) : 0,
             "istimepassing" => NativeSleeping ? 1 : 0,
             "whichservicemenu" => _nativeOpeningStageDriver?.LastService ?? 0,
             "getvatsrightareafree" or "getvatsrighttargetvisible" => NativeRoomBeside(target, Vector3.Right),

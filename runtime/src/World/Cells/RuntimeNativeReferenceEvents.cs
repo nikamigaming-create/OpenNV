@@ -329,6 +329,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         }
         if (type == "ACTI")
         {
+            if (actor == _records.RuntimeFormKey(0x14) && FalloutWaterDrink.From(_records, binding.Reference.Base) is not null) Interact?.Invoke(binding.Reference, binding.Node, type, actor);
             DefaultActivateAnimatedActivator(binding, actor);
             return;
         }

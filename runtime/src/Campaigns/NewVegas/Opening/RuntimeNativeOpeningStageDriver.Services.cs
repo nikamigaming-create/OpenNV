@@ -69,7 +69,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             var (title, now, then) = item.RecordType == "WEAP" ? ("DAM", Damage(condition), Damage(mended)) : (_pluginStack.IsStandaloneFallout3 ? "DR" : "DT", Armor(condition), Armor(mended));
             return new(item.FormKey, instance.Variant, Field("FULL") ?? Field("EDID") ?? item.FormKey.ToString(), condition, mended,
                 mended > condition ? Math.Max(1, (int)Math.Round(pricing.ConditionGain(item, condition, mended) * factor, MidpointRounding.AwayFromZero)) : 0,
-                instance.Variant == 0 && _inventory.Equipped.Contains(item.RuntimeFormId), title, now, then, Field("ICON"));
+                instance.Variant == 0 && _inventory.Equipped.Contains(item.RuntimeFormId), title, now, then, Field("ICON"), Math.Max(1, instance.Extra.Count));
             string Damage(float at) { try { return _player.InventoryDamageText(item.FormKey, instance.Extra with { Condition = at }); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return "--"; } }
             string Armor(float at)
             {
@@ -85,6 +85,9 @@ internal partial class RuntimeNativeOpeningStageDriver
     }
 
     internal bool Hardcore => _scripts.Session.Hardcore;
+
+    /// <summary>Whether the player would live through so many hours of the game without food, water or sleep.</summary>
+    internal bool Outlives(double hours, bool asleep) => _gameTime is not { } clock || _ingestibles.Outlives(hours, asleep, clock.TimeScale);
 
     /// <summary>What an hour does to the player: what they have taken goes on working or wears off.</summary>
     internal void PassHour(float seconds, bool asleep)

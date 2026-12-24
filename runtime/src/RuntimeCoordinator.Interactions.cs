@@ -26,7 +26,8 @@ public partial class RuntimeCoordinator
             NativeAimedTarget, () => _nativeXr is null && _nativePlayer is { ModalInput: false, HexWorldView: false } &&
                 !_nativeDoorLoading && !GetTree().Paused, () => _nativeOpeningStageDriver!.Vitals,
             () => _nativePlayer?.AmmunitionHud, () => _nativePlayer?.WeaponActionNotice, _nativeUi,
-            () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud, status: NativeHudStatus);
+            () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud, status: NativeHudStatus)
+        { Breath = () => _nativePlayer?.BreathLeft };
         layer.AddChild(_nativeGameplayHud);
         _nativePlayer!.HexAction = ResolveTacticalAction;
         _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;
@@ -217,6 +218,7 @@ public partial class RuntimeCoordinator
             "DOOR" => _nativeReferences!.Get(reference.FormKey).DoorOpen ? "sCloseButton" : "sTargetTypeOpenDoor",
             "CONT" => "sSearch",
             "FURN" => "sTargetTypeSit",
+            "ACTI" when FalloutWaterDrink.From(_nativePluginStack, reference.Base) is not null => "sTargetTypeDrink",
             "NPC_" or "CREA" when _nativeReferences!.IsDead(reference.FormKey) => "sSearch",
             "NPC_" or "CREA" when FalloutDialogueSpeaker.AllowsPlayerDialogue(_nativePluginStack, reference.Base, _nativeReferences!.Get(reference.FormKey).Templates) => "sTargetTypeTalk",
             _ when FalloutReferenceWorld.IsInventoryItem(source.Signature) => "sTargetTypeTake",
@@ -284,10 +286,12 @@ public partial class RuntimeCoordinator
             return;
         }
         if (type == "ACTI" && world.ScriptFact(FalloutScriptFactKind.AshPile, reference.FormKey)?.Form is { } burnt) { OpenNativeInventory(burnt); return; }
+        if (type == "ACTI") { if (player) { _nativeOpeningStageDriver!.Drink(reference.Base); SaveNativeInteraction(); } return; }
         if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey)) { OpenNativeInventory(reference.FormKey); return; }
         var wronged = _nativeOpeningStageDriver!.StolenFrom(reference.FormKey);
+        var taken = (reference.Base, world.PlacedStack(reference.FormKey).Count);
         world.Take(reference.FormKey, _nativeInventory, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals);
-        if (wronged is { } owner) _nativeOpeningStageDriver.Steal(owner, 1);
+        if (wronged is { } owner) _nativeOpeningStageDriver.Steal(owner, [taken]);
         SaveNativeInteraction();
         GD.Print($"OPENNV_NATIVE_ITEM_TAKEN reference={reference.FormKey} base={reference.Base} retained=true");
     }
@@ -333,7 +337,7 @@ public partial class RuntimeCoordinator
             var menu = new NativeOwnedContainerMenu(_nativePluginStack, _nativeInventory, inventory, title, () => shut(), () => { }, () => _nativePlayer!.InventoryBurden,
                 transferWithEvents: (side, transfers) =>
                 {
-                    if (!pocket) { Move(side, transfers); if (side == 1 && wronged is { } owner) deeds.Steal(owner, transfers.Count); return; }
+                    if (!pocket) { Move(side, transfers); if (side == 1 && wronged is { } owner) deeds.Steal(owner, [.. transfers.Select(transfer => (transfer.Item, transfer.Count))]); return; }
                     // One thing at a time, until somebody notices.
                     foreach (var transfer in transfers)
                     {

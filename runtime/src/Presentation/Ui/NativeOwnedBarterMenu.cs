@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -8,7 +9,8 @@ namespace OpenNV.Runtime.Presentation.Ui;
 internal sealed partial class NativeOwnedBarterMenu : Control
 {
     private readonly FalloutPluginStack _records;
-    private readonly FalloutPlayerInventory _playerInventory, _merchantInventory;
+    private readonly FalloutPlayerInventory _playerInventory;
+    private readonly FalloutShop _shop;
     private readonly FalloutFormKey _caps;
     private readonly FalloutBarterPricing _pricing;
     private readonly Func<float> _barterSkill;
@@ -21,16 +23,16 @@ internal sealed partial class NativeOwnedBarterMenu : Control
     private readonly Dictionary<(bool FromPlayer, FalloutFormKey Form), int> _offers = [];
     private FalloutCampaignItem? _selected;
     private int _selectedSide, _quantity = 1;
-    private bool _closed;
+    private bool _closed, _forLess;
 
     internal NativeOwnedBarterMenu(FalloutPluginStack records, FalloutPlayerInventory playerInventory,
-        FalloutPlayerInventory merchantInventory, FalloutFormKey caps, string merchantName, int discount,
+        FalloutShop shop, FalloutFormKey caps, string merchantName, int discount,
         FalloutBarterPricing pricing, Func<float> barterSkill,
         Action<IReadOnlyList<FalloutTradeTransfer>> exchange, Action close)
     {
         if (discount is < -100 or > 100) throw new ArgumentOutOfRangeException(nameof(discount));
         Name = "OwnedBarterMenu"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Stop;
-        _records = records; _playerInventory = playerInventory; _merchantInventory = merchantInventory;
+        _records = records; _playerInventory = playerInventory; _shop = shop;
         _caps = caps; _discount = discount; _pricing = pricing; _barterSkill = barterSkill;
         _exchange = exchange; _close = close;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -118,17 +120,17 @@ internal sealed partial class NativeOwnedBarterMenu : Control
 
     private void Refresh()
     {
-        RefreshRows(0, _playerInventory);
-        RefreshRows(1, _merchantInventory);
+        RefreshRows(0, _playerInventory.Items);
+        RefreshRows(1, _shop.Items);
         UpdateSelection();
         UpdateOffersAndTotals();
     }
 
-    private void RefreshRows(int side, FalloutPlayerInventory inventory)
+    private void RefreshRows(int side, IReadOnlyList<FalloutCampaignItem> items)
     {
         foreach (var child in _rows[side].GetChildren()) { _rows[side].RemoveChild(child); child.QueueFree(); }
         var fromPlayer = side == 0;
-        foreach (var item in inventory.Items.Where(item => item.FormKey != _caps)
+        foreach (var item in items.Where(item => item.FormKey != _caps)
                      .OrderBy(item => NameOf(item.FormKey), StringComparer.CurrentCultureIgnoreCase))
         {
             var offered = _offers.GetValueOrDefault((fromPlayer, item.FormKey));
@@ -221,23 +223,22 @@ internal sealed partial class NativeOwnedBarterMenu : Control
                 var fromPlayer = pair.Key.FromPlayer;
                 var form = pair.Key.Form;
                 var count = pair.Value;
-                var inventory = fromPlayer ? _playerInventory : _merchantInventory;
-                var item = inventory.Item(form) ?? throw new InvalidOperationException($"Offered item {form} left its inventory.");
-                var price = _pricing.Total(item, count, vendorSells: !fromPlayer, _barterSkill(), _discount, inventory.Equipped.Contains(item.RuntimeFormId));
+                var item = Offered(form, fromPlayer) ?? throw new InvalidOperationException($"Offered item {form} left its inventory.");
+                var price = Price(item, count, fromPlayer);
                 if (fromPlayer) sell = checked(sell + price); else buy = checked(buy + price);
                 lines.Add($"{(fromPlayer ? "You give" : "You take")}: {NameOf(form)} ×{count}  —  {price} caps");
             }
             _offerLabel.Text = lines.Count == 0 ? "No items offered." : string.Join('\n', lines);
             var difference = checked(buy - sell);
             var playerCaps = _playerInventory.Item(_caps)?.Count ?? 0;
-            var merchantCaps = _merchantInventory.Item(_caps)?.Count ?? 0;
-            var fundsAvailable = difference >= 0 ? playerCaps >= difference : merchantCaps >= -difference;
+            var merchantCaps = _shop.Money;
+            var tooPoor = difference > playerCaps; var forLess = -(long)difference > merchantCaps;
             var balance = difference > 0 ? $"You pay {difference} caps" : difference < 0 ? $"Merchant pays {-difference} caps" : "No caps change";
             _totalsLabel.Text = $"Goods you give: {sell} caps\nGoods you take: {buy} caps\n{balance}\nYour caps: {playerCaps}\nMerchant caps: {merchantCaps}";
-            if (_message.Text.StartsWith("You do not have enough caps.", StringComparison.Ordinal) ||
-                _message.Text.StartsWith("Merchant does not have enough caps.", StringComparison.Ordinal)) _message.Text = "";
-            if (!fundsAvailable) _message.Text = difference >= 0 ? "You do not have enough caps." : "Merchant does not have enough caps.";
-            _acceptButton.Disabled = _offers.Count == 0 || !fundsAvailable;
+            _forLess = false; _acceptButton.Text = "Accept";
+            if (_message.Text == Poor || _message.Text == Short) _message.Text = "";
+            if (tooPoor || forLess) _message.Text = tooPoor ? Poor : Short;
+            _acceptButton.Disabled = _offers.Count == 0 || tooPoor;
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException or OverflowException)
         {
@@ -254,14 +255,19 @@ internal sealed partial class NativeOwnedBarterMenu : Control
             var sell = 0; var buy = 0;
             foreach (var (key, count) in _offers)
             {
-                var inventory = key.FromPlayer ? _playerInventory : _merchantInventory;
-                var item = inventory.Item(key.Form) ?? throw new InvalidOperationException($"Offered item {key.Form} is no longer available.");
-                var value = _pricing.Total(item, count, vendorSells: !key.FromPlayer, _barterSkill(), _discount, inventory.Equipped.Contains(item.RuntimeFormId));
+                var item = Offered(key.Form, key.FromPlayer) ?? throw new InvalidOperationException($"Offered item {key.Form} is no longer available.");
+                var value = Price(item, count, key.FromPlayer);
                 if (key.FromPlayer) sell = checked(sell + value); else buy = checked(buy + value);
             }
             var difference = checked(buy - sell);
             if (difference > 0) transfers.Add(new(_caps, difference, FromThisInventory: true));
-            else if (difference < 0) transfers.Add(new(_caps, -difference, FromThisInventory: false));
+            else if (difference < 0)
+            {
+                // Who cannot pay it all pays what there is, once the seller has been told and still wants to.
+                var paid = Math.Min(-difference, _shop.Money);
+                if (paid < -difference && !_forLess) { _forLess = true; _message.Text = Short; _acceptButton.Text = $"Sell for {paid}"; return; }
+                if (paid > 0) transfers.Add(new(_caps, paid, FromThisInventory: false));
+            }
             _exchange(transfers);
             _offers.Clear(); _selected = null; _message.Text = "Trade complete."; Refresh();
             _message.Text = "Trade complete.";
@@ -272,11 +278,17 @@ internal sealed partial class NativeOwnedBarterMenu : Control
         }
     }
 
+    private string Poor => FalloutGameSettingStrings.Read(_records, "sNotEnoughCaps");
+    private string Short => FalloutGameSettingStrings.Read(_records, "sMerchantNoGold");
+    private FalloutCampaignItem? Offered(FalloutFormKey form, bool fromPlayer) => fromPlayer ? _playerInventory.Item(form) : _shop.Item(form);
+    private int Price(FalloutCampaignItem item, int count, bool fromPlayer) =>
+        _pricing.Total(item, count, vendorSells: !fromPlayer, _barterSkill(), _discount, fromPlayer && _playerInventory.Equipped.Contains(item.RuntimeFormId));
+
     private string NameOf(FalloutFormKey form)
     {
         var record = _records.GetEffective(form);
         var full = record.ReadSubrecords().SingleOrDefault(field => field.Signature == "FULL").Data;
-        return full.IsEmpty ? _playerInventory.Item(form)?.EditorId ?? _merchantInventory.Item(form)?.EditorId ?? form.ToString() : FalloutDialogueTopic.Text(full.Span);
+        return full.IsEmpty ? _playerInventory.Item(form)?.EditorId ?? _shop.Item(form)?.EditorId ?? form.ToString() : FalloutDialogueTopic.Text(full.Span);
     }
 
     private void Close()

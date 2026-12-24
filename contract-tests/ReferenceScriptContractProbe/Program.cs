@@ -2042,6 +2042,7 @@ Each(() => NumericGameSettingContracts.Run());
 Each(() => ActorAppearanceContracts.Run());
 Each(() => ChallengeContracts.Run());
 Each(() => CasinoContracts.Run());
+Each(() => WorldRulesContracts.Run());
 Each(() => MeleeContracts.Run());
 Each(() => EncounterZoneContracts.RunResets());
 Each(() => AgeRaceContracts.Run());
