@@ -151,8 +151,11 @@ internal sealed partial class RuntimeNativeActorCombat
     private int SightBone()
     {
         if (_actor is RuntimeNativeNpc) return _skeleton.BoneIndex("Bip01 Head");
+        // A machine may name the parts of some other body: then its own head or neck looks, and without either the whole of it.
         var parts = _world.BodyParts(_state.Reference).Parts;
-        return _skeleton.BoneIndex((parts.SingleOrDefault(part => part.Type == 1) ?? parts.Single(part => part.Type == 0)).Node);
+        foreach (var name in new[] { parts.SingleOrDefault(part => part.Type == 1)?.Node, parts.SingleOrDefault(part => part.Type == 0)?.Node, "Bip01 Head", "Bip01 Neck" })
+            if (name is not null && _skeleton.TryBoneIndex(name, out var bone)) return bone;
+        return 0;
     }
 
     internal Vector3 DialogueTargetPoint
@@ -160,7 +163,6 @@ internal sealed partial class RuntimeNativeActorCombat
         get
         {
             var bone = SightBone();
-            if (bone < 0) throw new NotSupportedException("Dialogue actor has no source sight bone.");
             var position = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(bone)).Origin;
             // A body-part node can be the accumulation root at the floor.
             // In that case frame the posed meshes attached to the part.
@@ -178,7 +180,6 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool CanSeePoint(Vector3 target, RuntimeNativeActorCombat? actor)
     {
         var head = SightBone();
-        if (head < 0) throw new NotSupportedException("Actor sight requires its source head bone.");
         var eye = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
         using var query = PhysicsRayQueryParameters3D.Create(eye, target, _mask, new(CollisionRids));
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
@@ -198,7 +199,6 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_actor is RuntimeNativeNpc npc)
                 return npc.HeadTargetPoint ?? throw new NotSupportedException("NPC portal activation has no source head pose.");
             var head = SightBone();
-            if (head < 0) throw new NotSupportedException("Actor sight requires its source head bone.");
             return (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
         }
     }

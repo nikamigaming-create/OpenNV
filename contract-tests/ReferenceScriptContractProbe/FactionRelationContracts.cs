@@ -94,7 +94,8 @@ internal static class FactionRelationContracts
                 Query(world, value with { RunOn = 1 }) == 9 &&
                 Query(world, value with { RunOn = 2, Reference = 0x92 }) == 9,
                 "Actor-value scope did not resolve actual self, package target and explicit reference.");
-            Reject(() => Query(world, value with { Argument1 = 47 }));
+            Require(Query(world, value with { Argument1 = 47 }) == 0, "A value nobody has touched is not nothing.");
+            Reject(() => Query(world, value with { Argument1 = 46 }));
             ConditionOfNobody.NotTrue(() => Query(world, value with { RunOn = 3 }));
             var distance = value with { Function = 1, Argument1 = 0x14 };
             world.Get(Key(0x91)).QuerySpatialPlacement = () => new(Key(0x80), [3, 4, 12], [0, 0, 0]);

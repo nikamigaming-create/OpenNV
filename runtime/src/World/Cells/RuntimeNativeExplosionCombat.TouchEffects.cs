@@ -13,7 +13,7 @@ internal static partial class RuntimeNativeExplosionCombat
         FalloutIngestible source, Vector3 point, uint mask, float units, IReadOnlyList<RuntimeNativeActorCombat> actors,
         RuntimeNativePlayer? player, bool playerContact, FalloutFormKey attacker, int level, FalloutGlobalState globals)
     {
-        if (player is null) throw new NotSupportedException("Explosion enchantment has no shared value/condition host.");
+        if (player is null) { GD.Print($"OPENNV_EXPLOSION_TOUCH_SKIPPED attacker={attacker} effect={source.Form} reason=player-between-places"); return []; }
         var bodies = new Dictionary<FalloutFormKey, TouchBody>();
         foreach (var actor in actors) bodies.Add(actor.TouchEffectTarget, new(actor.TouchEffectBody, actor));
         var playerReference = records.RuntimeFormKey(0x14);

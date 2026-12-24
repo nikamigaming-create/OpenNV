@@ -43,7 +43,7 @@ public partial class RuntimeCoordinator
             stealth = _hudStealth;
         }
         var body = _hudBody ??= FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
-        var crippled = Enumerable.Range(25, 6).Where(limb => body.LimbCondition(limb, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0).ToHashSet();
+        var crippled = Enumerable.Range(25, 6).Where(limb => vitals.LimbCondition(body, limb) <= 0).ToHashSet();
         var eye = player.Camera.GlobalTransform;
         float Around(Vector3 point)
         {

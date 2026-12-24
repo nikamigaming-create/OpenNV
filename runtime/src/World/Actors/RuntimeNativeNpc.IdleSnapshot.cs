@@ -19,6 +19,7 @@ internal partial class RuntimeNativeNpc
     private bool BeginIdleSnapshot(RuntimeNativeNifAnimation incoming, FalloutIdleAnimationData timing)
     {
         if (IdleSnapshotActive) throw new InvalidOperationException("An idle snapshot transition already owns the selected slot.");
+        if (!incoming.CanStartFromSnapshot(_baseAnimation)) return false;
         var keys = FalloutIdleGroupTextKeys.Read(incoming.Sequence.Name, incoming.TextKeys);
         var settings = IdleTransitionSettings();
         if (!float.IsFinite(settings.DefaultBlendSeconds) || !float.IsFinite(settings.AnimationMultiplier) || settings.AnimationMultiplier <= 0)
@@ -46,8 +47,6 @@ internal partial class RuntimeNativeNpc
     private FalloutIdleTransition PrepareIdleSnapshot(RuntimeNativeNifAnimation incoming, FalloutIdleAnimationData timing,
         FalloutIdleGroupTextKeys keys, FalloutIdleTransition.Settings settings, FalloutIdleTransition.Snapshot? saved = null)
     {
-        if (!keys.Group.Equals("SpecialIdle", StringComparison.OrdinalIgnoreCase) || incoming.Sequence.StartTime != 0)
-            throw new NotSupportedException("Idle snapshot transition requires its qualified zero-start SpecialIdle source group.");
         incoming.RequireSnapshotTransitionOver(_baseAnimation);
         var admission = new FalloutIdleTransition.Admission(timing.Group, false, keys.HasSynchronization, false, false, false);
         return saved is null ? FalloutIdleTransition.CreateSnapshot(admission, keys.Blend, null, settings) :

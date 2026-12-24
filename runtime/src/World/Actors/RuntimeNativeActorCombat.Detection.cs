@@ -57,23 +57,22 @@ internal sealed partial class RuntimeNativeActorCombat
         return rules.Notices(sample) && (rules.Notices(sample with { ClearLine = false }) || CanSeePoint(other?.BodyTargetPoint() ?? player!.CombatTargetPoint, other));
     }
 
-    // Detection is independent of hostility and never starts combat.
+    // Detection is independent of hostility and never starts combat. Whoever is somewhere else neither notices nor is noticed.
     internal bool Detects(FalloutFormKey target)
     {
         if (Dead || !EffectiveEnabled || _state.Unconscious) return false;
-        if (_context is null || !_actor.IsInsideTree() || !_context.Resident(_actor.GlobalPosition))
-            throw new DetectionNotResidentException();
+        return _actor.IsInsideTree() ? Sees(target) == true : throw new DetectionNotResidentException();
+    }
+
+    // Nothing when one of the two is not here to be asked about.
+    private bool? Sees(FalloutFormKey target)
+    {
+        if (_context is null || !_actor.IsInsideTree() || !_context.Resident(_actor.GlobalPosition)) return null;
         if (target == _records.RuntimeFormKey(0x14))
-        {
-            var player = _context.Player() ?? throw new NotSupportedException("Detection has no published player.");
-            if (!player.CollisionResident) throw new NotSupportedException("Player detection needs resident collision.");
-            return _context.Vitals().HitPoints > 0 && Perceives(null, player);
-        }
-        var seen = CombatActors.SingleOrDefault(actor => actor._state.Reference == target) ??
-            throw new NotSupportedException($"No resident detection target for {target}.");
+            return _context.Player() is not { CollisionResident: true } player ? null : _context.Vitals().HitPoints > 0 && Perceives(null, player);
+        if (CombatActors.SingleOrDefault(actor => actor._state.Reference == target) is not { } seen) return null;
         if (seen == this || seen.Dead || !seen.EffectiveEnabled) return false;
-        if (!_context.Resident(seen._actor.GlobalPosition)) throw new NotSupportedException("Detection target needs resident collision.");
-        return Perceives(seen, _context.Player());
+        return _context.Resident(seen._actor.GlobalPosition) ? Perceives(seen, _context.Player()) : null;
     }
 
     internal FalloutFormKey Who => _state.Reference;
@@ -100,7 +99,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool Unaware(FalloutFormKey attacker)
     {
         if (Dead || _state.Engagement is not null) return false;
-        try { return !Detects(attacker); }
+        try { return !EffectiveEnabled || _state.Unconscious || Sees(attacker) == false; }
         catch (NotSupportedException) { return false; }
     }
 }

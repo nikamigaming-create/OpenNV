@@ -47,7 +47,7 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         var replacing = ScriptIdleSequenceActive || _outgoingScriptIdles.Count != 0;
         if (replacing && GroupKeys(source.Animation).HasSynchronization)
             throw new NotSupportedException("Creature synchronized idle replacement requires its source transition owner.");
-        var transition = replacing ? null : PrepareScriptIdleTransition(source.Animation, timing);
+        var transition = replacing || !source.Animation.CanStartFromSnapshot(_animation) ? null : PrepareScriptIdleTransition(source.Animation, timing);
         var snapshotPose = CaptureScriptIdlePose();
         var snapshotSamples = transition is null ? null : ReadScriptIdleSnapshot(snapshotPose);
         var snapshotScalars = transition is null ? null : source.Animation.CaptureSnapshotScalars();
@@ -165,8 +165,6 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         FalloutIdleAnimationData timing, FalloutActorIdleSnapshotTransition? restore = null)
     {
         var keys = GroupKeys(animation);
-        if (!keys.Group.Equals("SpecialIdle", StringComparison.OrdinalIgnoreCase) || animation.Sequence.StartTime != 0)
-            throw new NotSupportedException("Creature snapshot transition requires its admitted zero-start SpecialIdle source group.");
         animation.RequireSnapshotTransitionOver(_animation);
         var slot = FalloutIdleTransition.ExecutionSlot.FromRecord(timing.Group);
         // The only other admitted native animation owner here is the base

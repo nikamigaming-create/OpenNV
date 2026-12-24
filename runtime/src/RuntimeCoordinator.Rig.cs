@@ -28,7 +28,7 @@ public partial class RuntimeCoordinator
         var world = _nativeReferences ?? throw new InvalidOperationException("No authoritative rig world.");
         if (!world.IsResident(reference) || !world.IsEnabled(reference) || world.Get(reference) is { DeletePending: true } or { Deleted: true })
             throw new NotSupportedException($"Rig reference {reference} is not enabled and resident.");
-        var node = _nativeReferencePresentation?.TryResolve(reference);
+        var node = _nativeReferencePresentation?.Resolve(reference);
         return node is not null && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion()
             ? node : throw new NotSupportedException($"Rig reference {reference} has no actual resident presentation.");
     }

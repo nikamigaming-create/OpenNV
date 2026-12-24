@@ -88,8 +88,8 @@ internal sealed class FalloutPlayerActorValues
     };
     internal static bool HasPool(int value) => value is >= 5 and <= 11 or 15 or 21 or 22 or 23 or >= 62 and <= 72 || FalloutActorAiData.Contains((FalloutActorValueId)value);
 
-    /// <summary>Values made of others on the spot, such as what one can carry; what scripts add to them is kept here.</summary>
-    internal static bool IsMade(int value) => value is 13 or 14 or 17 or 18 or 19 or 20 or >= 47 and <= 53 or >= 55 and <= 61 or 76;
+    /// <summary>Values made of others on the spot; what scripts add to them is kept here.</summary>
+    internal static bool IsMade(int value) => FalloutActorValue.IsMade(value);
 
     internal float Added(int value) => _values.TryGetValue(value, out var added) ? added.Current : 0;
 

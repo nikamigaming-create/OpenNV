@@ -32,7 +32,7 @@ public partial class RuntimeCoordinator
         (actor, target) => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Ambient dialogue has no gameplay owner."))
             .TryAmbientConversation(actor, target),
         (actor, thing) => (_nativeReferenceEvents ?? throw new NotSupportedException("Using a thing has no resident event owner.")).ScriptActivate(thing, actor, true),
-        volley => FireNativeVolley(volley));
+        volley => FireNativeVolley(volley), () => _nativeOpeningStageDriver is null ? null : _nativePlayer);
 
     // From the body of whoever shoots to the mark, wherever both are when each shot goes off.
     private void FireNativeVolley(NativeActorVolley volley)

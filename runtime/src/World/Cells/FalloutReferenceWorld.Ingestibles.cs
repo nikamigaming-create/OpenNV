@@ -147,8 +147,9 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>What lasting effects now add to a value of somebody that has no store of its own.</summary>
     internal float ActorTimed(FalloutFormKey reference, int value)
     {
-        if (Actor(reference).Ingestibles is not { Effects.Count: > 0 } active) return 0;
-        return active.Effects.Sum(timer => ActorIngestible(timer.Item).Effects[timer.Index] is { } effect && effect.Value == value && FalloutIngestibleApplications.Lasting(effect) && !Stored(value) ? timer.Magnitude : 0);
+        var scripted = FalloutActorValue.IsMade(value) ? Scripted(reference, value) : 0;
+        if (Actor(reference).Ingestibles is not { Effects.Count: > 0 } active) return scripted;
+        return scripted + active.Effects.Sum(timer => ActorIngestible(timer.Item).Effects[timer.Index] is { } effect && effect.Value == value && FalloutIngestibleApplications.Lasting(effect) && !Stored(value) ? timer.Magnitude : 0);
     }
 
     /// <summary>Whether somebody placed in the world has not been taken out of it for good.</summary>

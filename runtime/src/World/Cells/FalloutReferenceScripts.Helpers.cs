@@ -311,12 +311,26 @@ internal sealed partial class FalloutReferenceScripts
                     records.ChangeField(item, "EITM", Key(arguments, 1) is { } effect ? FormBytes(records.OwnFormId(item, effect)) : null);
                 });
             case "setexplosiontraitform":
-                return Does([Value, Number, Value], arguments =>
+                return Does([Value, Number, MaybeValue], arguments =>
                 {
                     var blast = Need(arguments, 0); if (records.GetEffective(blast).Signature != "EXPL") throw new InvalidDataException("SetExplosionTraitForm needs an explosion.");
-                    // Its effect is the one that has a field to itself; its light, sounds and look are left as they are.
-                    if (arguments[1].Number != 5) { Diverges(call.Source, operation, $"leaves trait {arguments[1].Number} of the explosion as it is"); return; }
-                    records.ChangeField(blast, "EITM", Key(arguments, 2) is { } effect ? FormBytes(records.OwnFormId(blast, effect)) : null);
+                    // Its two sounds, the marks it leaves, its effect and what it does to the picture. Its light and the thing it leaves behind stay.
+                    (string Field, int At, string[] Kinds)? trait = arguments[1].Number switch
+                    {
+                        1 => ("DATA", 16, ["SOUN"]),
+                        2 => ("DATA", 32, ["SOUN"]),
+                        3 => ("DATA", 28, ["IPDS"]),
+                        5 => ("EITM", 0, ["ENCH", "SPEL"]),
+                        6 => ("MNAM", 0, ["IMAD"]),
+                        _ => null,
+                    };
+                    if (trait is not var (field, at, kinds)) { Diverges(call.Source, operation, $"leaves trait {arguments[1].Number} of the explosion as it is"); return; }
+                    // Naming nothing, or a thing of another kind, takes it away. A name that stands for nothing changes nothing.
+                    var form = Key(arguments, 2); if (form is null && arguments.Count > 2) return;
+                    if (form is { } named && !kinds.Contains(records.GetEffective(Basis(named)).Signature)) form = null;
+                    var id = form is { } kept ? FormBytes(records.OwnFormId(blast, Basis(kept))) : null;
+                    if (field == "DATA") { var data = Field(blast, "DATA").ToArray(); (id ?? new byte[4]).CopyTo(data, at); id = data; }
+                    records.ChangeField(blast, field, id);
                 });
             case "setpackagetargetreference":
                 return Does([Value, Value], arguments =>

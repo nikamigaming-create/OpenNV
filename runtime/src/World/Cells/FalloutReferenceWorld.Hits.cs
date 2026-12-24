@@ -124,7 +124,7 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>What somebody other than the player has to strike with: what strength gives (17), what fists do (56) and how whole the weapon arm is (28).</summary>
     internal float StrikingValue(FalloutFormKey reference, int value)
     {
-        if (value == FalloutHitRules.WeaponArm) return BodyParts(reference).LimbCondition(value, Math.Max(1, Health(reference).Base), Actor(reference).Injury?.LimbDamage);
+        if (value == FalloutHitRules.WeaponArm) return LimbCondition(reference, value);
         var settings = records.NumericSettings;
         var made = value switch
         {

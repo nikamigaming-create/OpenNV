@@ -188,7 +188,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             var body = _world.BodyParts(_state.Reference); var bodyPart = body.Parts.Single(value => value.Type == part);
             var unprovoked = !Dead && !EngagedWith(attacker) && _world.ActorRelation(_state.Reference, attacker) != 1;
             bool Crippled(FalloutBodyPart limb) => limb.ActorValue is >= 25 and <= 31 && limb.HealthPercent > 0 &&
-                body.LimbCondition(limb.ActorValue, Math.Max(1, health.Base + health.Permanent + health.Temporary), _state.Injury?.LimbDamage) <= 0;
+                _world.LimbCondition(_state.Reference, limb.ActorValue) <= 0;
             var useless = body.Parts.Where(Crippled).Select(limb => limb.Type).ToHashSet();
             bool Cripples() => body.Parts.Any(limb => !useless.Contains(limb.Type) && Crippled(limb));
             var losable = body.Parts.Single(value => value.Type == nearest);

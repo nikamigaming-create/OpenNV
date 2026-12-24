@@ -282,14 +282,11 @@ internal partial class RuntimeNativeReferencePresentation : Node
         PublishOpacity(key);
     }
 
-    internal Node3D? TryResolve(FalloutFormKey key) => _enabled.ContainsKey(key) ? Resolve(key) : null;
-
+    /// <summary>What stands in the world for something placed, or nothing for what has no model or is in a place that is not loaded.</summary>
     internal Node3D? Resolve(FalloutFormKey key)
     {
         if (_nodes.TryGetValue(key, out var node)) return node;
-        if (_unresolvable.Contains(key)) return null;
-        if (!_referencesByKey.TryGetValue(key, out var source))
-            throw new NotSupportedException($"Reference {key} is outside this resident presentation.");
+        if (_unresolvable.Contains(key) || !_referencesByKey.TryGetValue(key, out var source)) return null;
         node = _materialize(source);
         if (node is null)
         {
@@ -306,16 +303,16 @@ internal partial class RuntimeNativeReferencePresentation : Node
         var key = effect.Target ?? throw new InvalidDataException("Reference presentation effect has no target.");
         if (effect.Kind == FalloutReferenceEffectKind.Texture)
         {
-            if (OutOfSight(key)) return; // Seen by nobody; what it looks like is read again when it is put up.
-            var node = Resolve(key) ?? throw new NotSupportedException($"Texture target {key} has no loaded model.");
+            // Seen by nobody; what it looks like is read again when it is put up.
+            if (Resolve(key) is not { } node) return;
             SwapTexture(node, effect.NodeName ?? throw new InvalidDataException("Texture node is absent."),
                 effect.TexturePath ?? throw new InvalidDataException("Texture path is absent."));
             return;
         }
         if (effect.Kind == FalloutReferenceEffectKind.DoorOpenState)
         {
-            if (TryResolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
-            else if (!_world.SwingUnseen(key, effect.Enable)) throw new NotSupportedException($"Reference {key} has no source Open/Close motion owner.");
+            if (Resolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
+            else if (!_world.SwingUnseen(key, effect.Enable)) _world.Get(key).DoorOpen = effect.Enable; // It moves in other ways, but not to open.
             return;
         }
         if (effect.Kind != FalloutReferenceEffectKind.ReferenceEnable) throw new NotSupportedException("Reference presentation effect is unbound.");

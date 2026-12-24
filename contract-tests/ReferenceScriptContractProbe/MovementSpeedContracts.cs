@@ -40,6 +40,8 @@ internal static class MovementSpeedContracts
             values[46] = 250.9f; Check(!Speed().Overencumbered, "Carried weight skipped source integer conversion."); values[46] = 0; values[72] = 0;
             vitals = vitals with { LimbDamage = new Dictionary<byte, float> { [7] = 50, [8] = 50 } }; Near(Speed().Speed, 120);
             vitals = vitals with { LimbDamage = null };
+            vitals = vitals with { LimbValues = new Dictionary<int, OpenNV.Runtime.World.Actors.FalloutActorValue> { [29] = new(0) } };
+            Check(Speed().CrippledLegs == 1, "A leg that a script took away still carries."); vitals = vitals with { LimbValues = null };
             inventory.Equip(records, Key(20)); Near(Speed().Speed, 160);
             inventory.Equip(records, Key(21)); Near(Speed().Speed, 180);
             inventory.Equip(records, Key(22)); Near(Speed().Speed, 200);

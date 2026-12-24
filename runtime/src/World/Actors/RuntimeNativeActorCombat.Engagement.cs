@@ -35,7 +35,8 @@ internal sealed record NativeActorCombatContext(Func<RuntimeNativePlayer?> Playe
     Func<Vector3, Vector3, float, NativeActorNavigationRoute>? RouteRegion = null,
     Func<FalloutFormKey, bool>? DialogueBusy = null,
     Func<FalloutFormKey, FalloutFormKey, bool>? TryAmbientConversation = null,
-    Action<FalloutFormKey, FalloutFormKey>? RequestUse = null, Action<NativeActorVolley>? FireAt = null);
+    Action<FalloutFormKey, FalloutFormKey>? RequestUse = null, Action<NativeActorVolley>? FireAt = null,
+    Func<RuntimeNativePlayer?>? Effects = null);
 
 internal sealed partial class RuntimeNativeActorCombat
 {

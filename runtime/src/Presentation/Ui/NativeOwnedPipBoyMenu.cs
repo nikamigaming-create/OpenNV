@@ -323,9 +323,9 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                 var crippleThreshold = vitals.MaximumHitPoints * bodyPart.HealthPercent / 100.0f;
                 if (!float.IsFinite(crippleThreshold) || crippleThreshold <= 0) continue;
                 var damage = vitals.LimbDamage?.GetValueOrDefault(bodyPart.Type) ?? 0;
-                var remaining = Math.Clamp((crippleThreshold - damage) / crippleThreshold, 0, 1);
+                var remaining = Math.Clamp(vitals.LimbCondition(PlayerBodyParts, bodyPart.ActorValue) / 100, 0, 1);
                 Bind("stats_player_" + part + "_pct_meter", "_Value", remaining);
-                Bind("stats_player_" + part + "_crippled", "visible", damage >= crippleThreshold ? 1 : 0);
+                Bind("stats_player_" + part + "_crippled", "visible", remaining <= 0 ? 1 : 0);
                 if (_statusMode == 0 && damage > 0 && TreatLimb is { } treat)
                 {
                     Bind("stats_player_" + part, "target", 1);
@@ -388,7 +388,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             {
                 var threshold = vitals.MaximumHitPoints * part.HealthPercent / 100.0f;
                 var damage = vitals.LimbDamage?.GetValueOrDefault(part.Type) ?? 0;
-                var crippled = threshold > 0 && damage >= threshold;
+                var condition = threshold > 0 ? vitals.LimbCondition(PlayerBodyParts, part.ActorValue) : (float?)null;
                 return new
                 {
                     part.Type,
@@ -396,8 +396,8 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                     part.HealthPercent,
                     threshold,
                     damage,
-                    remainingPercent = threshold > 0 ? Math.Clamp((threshold - damage) / threshold, 0, 1) * 100 : (float?)null,
-                    crippled
+                    remainingPercent = condition,
+                    crippled = condition <= 0
                 };
             }).ToArray();
         }

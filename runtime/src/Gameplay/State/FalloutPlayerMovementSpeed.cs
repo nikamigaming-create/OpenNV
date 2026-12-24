@@ -70,8 +70,8 @@ internal sealed class FalloutPlayerMovementSpeed
         var ignore = Finite(actorValue(72), "IgnoreCrippledLimbs");
         if (ignore < int.MinValue || (double)ignore > int.MaxValue)
             throw new NotSupportedException("IgnoreCrippledLimbs exceeds its source integer query.");
-        var crippled = (_body.LimbCondition(29, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0 ? 1 : 0) +
-            (_body.LimbCondition(30, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0 ? 1 : 0);
+        var crippled = (vitals.LimbCondition(_body, 29) <= 0 ? 1 : 0) +
+            (vitals.LimbCondition(_body, 30) <= 0 ? 1 : 0);
         var overencumbered = Overencumbered(actorValue, perks, condition);
         var limbMultiplier = !overencumbered && (int)ignore != 0 ? 1 :
             crippled == 2 ? _twoLeg : crippled == 1 ? _oneLeg : 1;

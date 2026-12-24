@@ -45,13 +45,42 @@ internal sealed partial class FalloutReferenceWorld
         var actor = Actor(reference);
         if (LimbActorValue(name) is { } limb)
         {
-            if (read != FalloutActorValueRead.Current) throw new NotSupportedException("Limb base/permanent queries require their anatomy value contract.");
-            return BodyParts(reference).LimbCondition(limb, Health(reference).Base, actor.Injury?.LimbDamage);
+            return read == FalloutActorValueRead.Current ? LimbCondition(reference, limb) : Select(LimbValue(reference, limb) ?? FalloutAnatomicalActorValues.Whole, read);
         }
         var slot = FalloutActorValue.SourceSlot(name);
+        if (read == FalloutActorValueRead.Current && FalloutActorValue.SourceIndex(slot) is var made && FalloutActorValue.IsMade(made)) return MadeValue(reference, made);
         if (slot == "fatigue" && actor.ActorValues.TryGetValue(slot, out var fatigue))
             actor.ActorValues[slot] = fatigue with { Base = SourceActorValue(actor, slot) };
         return Select(actor.ActorValues.GetValueOrDefault(slot, new(SourceActorValue(actor, slot))), read);
+    }
+
+    /// <summary>What scripts have made of a limb for good, or nothing while it is as it was born.</summary>
+    internal FalloutActorValue? LimbValue(FalloutFormKey reference, int limb) => Actor(reference).ActorValues.GetValueOrDefault(FalloutActorValueNames.Name((FalloutActorValueId)limb));
+
+    /// <summary>The health that a body's limbs have their shares of.</summary>
+    private float LimbHealth(FalloutFormKey reference) => Health(reference) is var health ? Math.Max(1, health.Base + health.Permanent + health.Temporary) : 1;
+
+    /// <summary>How whole a limb is, out of a hundred.</summary>
+    internal float LimbCondition(FalloutFormKey reference, int limb) =>
+        BodyParts(reference).LimbCondition(limb, LimbHealth(reference), Actor(reference).Injury?.LimbDamage, LimbValue(reference, limb));
+
+    internal int CrippledLegs(FalloutFormKey reference) =>
+        BodyParts(reference).CrippledMobilityCount(LimbHealth(reference), Actor(reference).Injury?.LimbDamage, limb => LimbValue(reference, limb));
+
+    // What a script has added to a value that is made of others.
+    private float Scripted(FalloutFormKey reference, int value) => Actor(reference).ActorValues.GetValueOrDefault(FalloutActorValueNames.Name((FalloutActorValueId)value))?.Current ?? 0;
+
+    private float MadeValue(FalloutFormKey reference, int value)
+    {
+        var level = Selecting?.Level() ?? 1; var globals = Selecting?.Globals;
+        return value switch
+        {
+            13 => records.NumericSettings.Float("fAVDCarryWeightsBase") + ActorValue(reference, "strength") * records.NumericSettings.Float("fAVDCarryWeightMult") + ActorResistance(reference, value, level, globals),
+            14 => ActorCriticalChance(reference),
+            17 or 56 => StrikingValue(reference, value),
+            76 => Defense(reference, level, globals ?? throw new NotSupportedException("Protection has no global state.")).Threshold,
+            _ => ActorResistance(reference, value, level, globals),
+        };
     }
 
     private static float Select(FalloutActorValue value, FalloutActorValueRead read) => read switch
@@ -145,9 +174,9 @@ internal sealed partial class FalloutReferenceWorld
         }
         else if (LimbActorValue(name) is { } limb)
         {
-            var health = Health(reference);
+            var whole = LimbHealth(reference);
             var injury = actor.Injury!;
-            var damage = FalloutAnatomicalActorValues.Change(BodyParts(reference), limb, health.Base,
+            var damage = FalloutAnatomicalActorValues.Change(BodyParts(reference), limb, whole,
                 injury.LimbDamage, FalloutActorValueOperation.Restore, value);
             actor.Injury = injury with { LimbDamage = damage ?? injury.LimbDamage };
         }
@@ -182,9 +211,14 @@ internal sealed partial class FalloutReferenceWorld
         }
         if (LimbActorValue(name) is { } limb)
         {
-            var health = Health(reference);
+            if (kind != FalloutActorValueOperation.Damage)
+            {
+                instance.ActorValues[FalloutActorValue.SourceSlot(limb)] = FalloutAnatomicalActorValues.Set(LimbValue(reference, limb), kind, value, LimbCondition(reference, limb));
+                return;
+            }
+            var whole = LimbHealth(reference);
             var injury = instance.Injury!;
-            var damage = FalloutAnatomicalActorValues.Change(BodyParts(reference), limb, health.Base,
+            var damage = FalloutAnatomicalActorValues.Change(BodyParts(reference), limb, whole,
                 injury.LimbDamage, kind, value);
             instance.Injury = injury with { LimbDamage = damage ?? injury.LimbDamage };
             return;
@@ -196,7 +230,8 @@ internal sealed partial class FalloutReferenceWorld
         if (slot == "fatigue") previous = previous with { Base = SourceActorValue(instance, slot) };
         var changed = slot == "fatigue" && kind == FalloutActorValueOperation.Damage
             ? FalloutFatigue.Damage(records, previous, value)
-            : FalloutActorValueCommands.Apply(previous, kind, value, previous.Current);
+            // A value made of others has no level of its own to force; it is given the difference.
+            : FalloutActorValueCommands.Apply(previous, kind, value, kind == FalloutActorValueOperation.ForceCurrent && FalloutActorValue.IsMade((int)FalloutActorValueNames.Parse(slot)) ? ActorValue(reference, slot) : previous.Current);
         if (slot == "health" && instance.Injury?.Dead == true) return; // the dead stay as they are
         if (slot == "health" && changed.Current <= 0) { KillActor(reference, null, 1); return; }
         instance.ActorValues[slot] = changed;

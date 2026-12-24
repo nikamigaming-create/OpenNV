@@ -38,7 +38,8 @@ internal sealed partial class RuntimeNativeActorCombat
         try
         {
             if (Dead) return;
-            var player = _context?.Player() ?? throw new NotSupportedException("Weapon touch has no shared condition host.");
+            // People fight on while the player is between two places. Nobody can weigh an effect before the game is up.
+            if ((_context?.Effects?.Invoke() ?? _context?.Player()) is not { } player) return;
             Receive(player.SelectWeaponTouchEffects(_state.Reference, attacker, weapon));
             if (!Dead && _records.RuntimeFormId(attacker) == 0x14 && player.TakeWeaponPoison?.Invoke(weapon) is { } poison)
                 Receive(player.SelectDeliveredTouchEffects(_state.Reference, attacker, poison));

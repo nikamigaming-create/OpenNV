@@ -135,6 +135,8 @@ internal static class ActorDamageContracts
                 limbTable.LimbCondition(29, 200, new Dictionary<byte, float> { [7] = 12.5f }) == 75 &&
                 limbTable.LimbCondition(29, 200, new Dictionary<byte, float> { [7] = 60 }) == 0,
                 "Limb actor values ignored source identity, fractional damage or cripple clamping.");
+            Check(Math.Abs(limbTable.LimbCondition(29, 200, new Dictionary<byte, float> { [7] = 12.5f }, new(100, -40)) - 35) < .001f &&
+                limbTable.CrippledMobilityCount(200, null, _ => new(0)) == 1, "What a script made of a limb did not count with its wounds.");
             Check(limbTable.LimbCondition(25, 200, null) == 100, "A limb the body does not have was hurt.");
             Reject(() => limbTable.LimbCondition(29, 0, null));
             Check(limbTable.CrippledMobilityCount(200, new Dictionary<byte, float> { [7] = 50 }) == 1,
@@ -206,6 +208,20 @@ internal static class ActorDamageContracts
                 "Script health damage used the skill DNAM owner or invented a death.");
             world.ChangeActorValue(Key(0x92), "health", "restoreav", 2.5);
             Check(world.Health(Key(0x92)) == healthBeforeScript, "Script restoration lost the authoritative health pool.");
+            using (var scripted = new FalloutReferenceWorld(records))
+            {
+                scripted.LoadCell(cell); var who = Key(0x92);
+                float Limb(FalloutReferenceWorld of) => of.ActorValue(who, "PerceptionCondition");
+                void Tell(string operation, double value) => scripted.ChangeActorValue(who, "PerceptionCondition", operation, value);
+                Tell("modav", -40); Check(Math.Abs(Limb(scripted) - 60) < .001f, "A script could not weaken a limb for good.");
+                Tell("damageav", 10); Check(Math.Abs(Limb(scripted) - 50) < .001f, "A weakened limb did not feel a wound.");
+                Tell("restoreav", 100); Check(Math.Abs(Limb(scripted) - 60) < .001f, "Healing a wound gave back what a script had taken for good.");
+                Tell("setav", 0); Check(Limb(scripted) == 0 && Limb(world) == 100, "A limb was not set to nothing, or somebody else's was.");
+                scripted.ChangeActorValue(who, "DamageResist", "modav", 85);
+                using var reloaded = new FalloutReferenceWorld(records);
+                reloaded.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(scripted.Capture()))!); reloaded.LoadCell(cell);
+                Check(Limb(reloaded) == 0 && reloaded.ActorValue(who, "DamageResist", FalloutActorValueRead.Permanent) == 85, "A saved game forgot what a script had made of a limb or a resistance.");
+            }
             var first = world.DamageActor(Key(0x91), Key(0x92), 0, 10, 1.5f, 1);
             Check(first is { HealthBefore: 50, HealthAfter: 40, LimbDamage: 15, Died: false } && world.Health(Key(0x92)).Current == 50,
                 "Damage pools, limb multiplier or per-reference isolation failed.");
@@ -289,7 +305,7 @@ internal static class ActorDamageContracts
 
     private static byte[] Part(byte type, float multiplier, string node)
     {
-        var data = new byte[84]; Float(data, 0, multiplier); data[4] = 1; data[5] = type; data[6] = 25;
+        var data = new byte[84]; Float(data, 0, multiplier); data[4] = 1; data[5] = type; data[6] = 25; data[7] = type == 1 ? (byte)25 : byte.MaxValue;
         Float(data, 24, 1); Float(data, 40, 1); Float(data, 80, 1);
         return Join(Field("BPNN", Text(node)), Field("BPNT", Text(node)), Field("BPND", data),
             Field("NAM1", Text(type == 1 ? "Gore/source-head.nif" : "")), Field("NAM4", Text(node)));

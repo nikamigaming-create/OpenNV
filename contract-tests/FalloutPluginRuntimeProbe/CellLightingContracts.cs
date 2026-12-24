@@ -49,6 +49,9 @@ internal static class CellLightingContracts
                 FalloutGrassVisibility.HasSampleMargin((2, -1), (0, 0), 3) &&
                 !FalloutGrassVisibility.HasSampleMargin((-3, 0), (0, 0), 3),
                 "Grass issued a cross-edge query before the source terrain was resident.");
+            var asked = new List<(int, int)>();
+            Require(!new FalloutGrassLandscape((x, y) => { asked.Add((x, y)); return null; }).HasGround(-1, 4096) && asked is [(-1, 1)],
+                "Grass found ground beyond the last cell of a world.");
             Console.WriteLine("OPENNV_CELL_LIGHTING_CONTRACTS_PASS scope=legacy-prefix-presence-inheritance-and-fail-closed-use");
         }
         finally { Directory.Delete(directory, true); }

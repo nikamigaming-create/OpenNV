@@ -97,8 +97,9 @@ internal sealed partial class NativeActorWeaponAttachment
     internal Action<float>? Bind(FalloutNifFile source, FalloutNifControllerLink link) =>
         BindModelChannel(source, link, Nodes, _units);
 
-    internal static Action<float>? BindModelChannel(FalloutNifFile source, FalloutNifControllerLink link,
-        IEnumerable<Node3D> objects, float units)
+    internal Node3D? Target(FalloutNifControllerLink link) => ModelNode(link, Nodes);
+
+    private static Node3D? ModelNode(FalloutNifControllerLink link, IEnumerable<Node3D> objects)
     {
         var nodes = objects.Where(node => node.GetMeta("opennv_nif_source_name", "").AsString() == link.NodeName).ToArray();
         if (nodes.Length > 1)
@@ -106,13 +107,19 @@ internal sealed partial class NativeActorWeaponAttachment
             var rendered = nodes.Where(node => node is MeshInstance3D || node.FindChildren("*", "MeshInstance3D", true, false).Count != 0).ToArray();
             if (rendered.Length == 1) nodes = rendered;
         }
-        if (nodes.Length != 1) return null;
+        return nodes.Length == 1 ? nodes[0] : null;
+    }
+
+    internal static Action<float>? BindModelChannel(FalloutNifFile source, FalloutNifControllerLink link,
+        IEnumerable<Node3D> objects, float units)
+    {
+        if (ModelNode(link, objects) is not { } node) return null;
         if (link.ControllerType == "NiVisController")
         {
             var visibility = new FalloutNifBoolAnimation(source, link.Interpolator);
-            return time => nodes[0].Visible = visibility.Sample(time);
+            return time => node.Visible = visibility.Sample(time);
         }
-        if (link.PropertyType.Length == 0 && nodes[0] is RuntimeNifParticleSystem particle &&
+        if (link.PropertyType.Length == 0 && node is RuntimeNifParticleSystem particle &&
             link.ControllerType is "NiPSysEmitterCtlr" or "NiPSysEmitterSpeedCtlr" or "NiPSysEmitterLifeSpanCtlr" or
                 "NiPSysEmitterInitialRadiusCtlr" or "NiPSysModifierActiveCtlr")
             return particle.Bind(source, link).Apply;
@@ -121,9 +128,9 @@ internal sealed partial class NativeActorWeaponAttachment
         return time =>
         {
             var sample = sampler.Sample(time);
-            if (sample.Translation is { } position) nodes[0].Position = GamebryoCoordinate.ConvertVector(new(position.X, position.Y, position.Z)) * units;
-            if (sample.Rotation is { } rotation) nodes[0].Quaternion = new Quaternion(rotation.X, rotation.Z, -rotation.Y, rotation.W).Normalized();
-            if (sample.Scale is { } scale) nodes[0].Scale = Vector3.One * scale;
+            if (sample.Translation is { } position) node.Position = GamebryoCoordinate.ConvertVector(new(position.X, position.Y, position.Z)) * units;
+            if (sample.Rotation is { } rotation) node.Quaternion = new Quaternion(rotation.X, rotation.Z, -rotation.Y, rotation.W).Normalized();
+            if (sample.Scale is { } scale) node.Scale = Vector3.One * scale;
         };
     }
 

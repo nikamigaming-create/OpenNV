@@ -39,6 +39,7 @@ internal sealed class FalloutGrassPopulation(FalloutGrassSettings settings, Fall
                 py += FalloutGrassInstanceMath.SignedPlacementDraw(random) * grass.PositionRange;
                 px = MathF.Floor(px);
                 py = MathF.Floor(py);
+                if (!terrain.HasGround(px, py)) continue;
                 var height = terrain.Height(px, py);
                 if (!FalloutGrassSource.WaterAdmits(grass.WaterMode, height, sourceCellWater, grass.WaterDistance)) continue;
                 var normal = terrain.Normal(land, px, py, grass.Flags);

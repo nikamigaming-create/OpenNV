@@ -104,9 +104,9 @@ internal partial class RuntimeNativePlayer
         var health = world.Health(attack.Target.Reference); var body = world.BodyParts(attack.Target.Reference); var part = body.Parts.Single(value => value.Type == attack.Target.Part);
         amount = world.Defense(attack.Target.Reference, _combatLevel!(), _combatGlobals!).Absorb(records, amount, effects);
         var most = Math.Max(1, health.Base + health.Permanent + health.Temporary); var injured = world.Get(attack.Target.Reference).Injury?.LimbDamage;
-        var before = body.LimbCondition(part.ActorValue, most, injured); var after = new Dictionary<byte, float>(injured ?? new Dictionary<byte, float>());
+        var limbed = part.ActorValue is >= 25 and <= 31; var whole = limbed ? world.LimbValue(attack.Target.Reference, part.ActorValue) : null; var after = new Dictionary<byte, float>(injured ?? new Dictionary<byte, float>());
         after[part.Type] = after.GetValueOrDefault(part.Type) + amount * limb;
-        return (amount * part.DamageMultiplier >= health.Current, part.ActorValue is >= 25 and <= 31 && before > 0 && body.LimbCondition(part.ActorValue, most, after) <= 0);
+        return (amount * part.DamageMultiplier >= health.Current, limbed && body.LimbCondition(part.ActorValue, most, injured, whole) > 0 && body.LimbCondition(part.ActorValue, most, after, whole) <= 0);
     }
 
     private bool IsDeadNow(FalloutFormKey reference) => _vatsActors.TryGetValue(reference, out var actor) && IsInstanceValid(actor.Node) && actor.Combat.Dead;

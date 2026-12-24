@@ -98,7 +98,8 @@ internal sealed partial class RuntimeNativeCreature
         _aiItemCount = itemCount;
         _aiState = world.Get(Appearance.Reference!.Value);
         _sharedConditions = null;
-        _aiState.QueryNativeCondition = _nativeConditionQuery = EvaluateNativeCondition;
+        // Others may ask before the body stands in the world: then it has noticed nobody yet.
+        _aiState.QueryNativeCondition = _nativeConditionQuery = condition => condition.Kind == Function.GetDetected && !IsInsideTree() ? 0 : EvaluateNativeCondition(condition);
         world.BindActorAlert(Appearance.Reference!.Value, Activity);
         _aiState.QueryCurrentPackage = _currentPackageQuery = () => _aiPackage?.FormKey;
         _aiState.QueryLastIdleRequest = _lastIdleRequestQuery = () => _aiState.LastIdleRequest;
@@ -232,8 +233,7 @@ internal sealed partial class RuntimeNativeCreature
     private float EvaluateNativeCondition(FalloutConditionQuery condition) => condition.Kind switch
     {
         Function.GetArmorRating => (Combat ?? throw new NotSupportedException("Armor rating has no live equipment owner.")).ScriptArmorRating,
-        Function.GetDetected => (Combat ?? throw new NotSupportedException("Detection has no live observer."))
-            .Detects(condition.FormArgument1) ? 1 : 0,
+        Function.GetDetected => Combat?.Detects(condition.FormArgument1) == true ? 1 : 0,
         Function.IsSwimming => Activity.Swimming ? 1 : 0,
         Function.GetForceHitReaction => Activity.ForceHitReaction ? 1 : 0,
         Function.GetDialogueEmotion => !_dialogueRequested &&

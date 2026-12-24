@@ -6,8 +6,8 @@ using OpenNV.Runtime.World.Cells;
 /// <summary>The commands that script extensions brought: what records say, counters and switches, carried things, changed records, and functions told of what happens.</summary>
 internal static class HelperCommandContracts
 {
-    private const uint Gun = 0x10, Scope = 0x11, List = 0x12, Flame = 0x13, Trait = 0x16, Blast = 0x17, Name = 0x18, Hat = 0x19, One = 0x90, Two = 0x91, Mine = 0x92, Told = 0x60, First = 0x400;
-    private static readonly uint[] Forms = [Gun, Scope, List, Flame, Trait, Blast, Name, Hat, One, Two, Mine, Told, 0x14];
+    private const uint Gun = 0x10, Scope = 0x11, List = 0x12, Flame = 0x13, Trait = 0x16, Blast = 0x17, Name = 0x18, Hat = 0x19, Bang = 0x1a, Marks = 0x1b, One = 0x90, Two = 0x91, Mine = 0x92, Told = 0x60, First = 0x400;
+    private static readonly uint[] Forms = [Gun, Scope, List, Flame, Trait, Blast, Name, Hat, Bang, Marks, One, Two, Mine, Told, 0x14];
 
     private static FalloutFormKey Key(uint id) => ReferenceHitContracts.Key(id);
     private static byte[] Record(string kind, uint id, params byte[][] fields) => ReferenceHitContracts.Record(kind, id, fields);
@@ -34,6 +34,8 @@ internal static class HelperCommandContracts
         ("ToggleCraftingMessages 1", "ToggleCraftingMessages", 1), ("", "IsPluginInstalled ttw_nvse", 1), ("", "IsDLLLoaded \"client\"", 0), ("", "GetPluginVersion \"JIP NVSE Plugin\" > 57.2", 1),
         ("", "(GetNVSEVersion * 100 + GetNVSERevision * 10 + GetNVSEBeta) >= 635", 1), ("", "\"000010\".GetType", 40), ("", "One.GetCreatureType", 4), ("", "One.ActorHasBaseFlag 5", 1), ("", "One.ActorHasBaseFlag 4", 0),
         ("SetObjectEffect Gun Flame", "GetHealth Gun", 200), ("One.SetName \"Rex\"", "1", 1),
+        ("SetExplosionTraitForm Blast 1 Bang\nSetExplosionTraitForm Blast 2 Bang\nSetExplosionTraitForm Blast 2\nSetExplosionTraitForm Blast 3 Marks\nSetExplosionTraitForm Blast 3 caller\n" +
+            "SetExplosionTraitForm Blast 5 Flame\nSetExplosionTraitForm Blast 5 Bang\nSetExplosionTraitForm Blast 0 Bang", "1", 1),
         ("Player.AddItemAlt Gun 1 50 1", "Player.GetEquippedCurrentHealth 5", 100), ("", "Player.IsEquipped Gun", 1), ("set caller to Player.GetEquippedItemRef 5", "caller.IsEquipped", 1),
         ("set caller to Player.GetFirstRefForItem Gun", "caller.GetItemRefCurrentHealth * 100 / GetHealth Gun", 50), ("", "Player.GetEquippedWeaponModFlags", 0),
         ("Player.UnequipItemAlt Gun 0 1", "Player.IsEquipped Gun", 0), ("set caller to Player.GetFirstRefForItem Gun\ncaller.RemoveMeIRAlt 1", "Player.GetFirstRefForItem Gun", 0),
@@ -59,7 +61,7 @@ internal static class HelperCommandContracts
             File.WriteAllBytes(Path.Combine(directory.FullName, "Hits.esm"), Join([Record("TES4", 0, Field("HEDR", header)), Record("NPC_", 7, Field("ACBS", new byte[24])), Beast(1), Beast(2),
                 Record("WEAP", Gun, Field("EDID", Text("Gun")), Field("ETYP", U32(2)), Field("DATA", worth), Field("DNAM", weapon), Field("WMI1", U32(Scope))), Named("IMOD", Scope, "Scope"),
                 Record("FLST", List, Field("EDID", Text("List")), Field("LNAM", U32(Gun))), Named("ENCH", Flame, "Flame"), Record("PERK", Trait, Field("EDID", Text("Trait")), Field("DATA", [1, 1, 1, 0, 1])),
-                Named("EXPL", Blast, "Blast"), Named("MESG", Name, "Name"), Named("MISC", Hat, "Hat"), Script(Told, told, One, Gun), .. asked,
+                Record("EXPL", Blast, Field("EDID", Text("Blast")), Field("DATA", new byte[52])), Named("SOUN", Bang, "Bang"), Named("IPDS", Marks, "Marks"), Named("MESG", Name, "Name"), Named("MISC", Hat, "Hat"), Script(Told, told, One, Gun), .. asked,
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80, Stands(One, 0, 0), Stands(Two, 4, 3), Record("PGRE", Mine, Field("EDID", Text("Mine")), Field("NAME", U32(Blast)), Field("DATA", new byte[24])))]));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]); using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
@@ -81,6 +83,10 @@ internal static class HelperCommandContracts
             Check(FalloutRecordDisplayName.Read(records.GetEffective(Key(1))) == "Rex" && FalloutRecordDisplayName.Read(records.GetEffective(Key(2))) == "Dog", "A name was lost or given to somebody else.");
             records.ChangeField(Key(Gun), "EITM", null); Check(records.GetEffective(Key(Gun)).ReadSubrecords().All(field => field.Signature != "EITM"), "An effect could not be taken off.");
             using (var untouched = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"])) Check(FalloutRecordDisplayName.Read(untouched.GetEffective(Key(1))) == "Dog", "The file itself was changed.");
+
+            var blast = FalloutExplosion.Read(records, Key(Blast));
+            Check(blast.FirstSound == Key(Bang) && blast.ImpactDataSet == Key(Marks) && blast is { SecondSound: null, ObjectEffect: null, Light: null },
+                $"An explosion did not take, keep or lose what a script said: {blast}");
 
             // Whoever may not be used or fought with stays so in a saved game.
             Check(!world.CanActivate(Key(One)) && world.CanActivate(Key(Two)), "Somebody can be used against the script's word, or nobody can.");

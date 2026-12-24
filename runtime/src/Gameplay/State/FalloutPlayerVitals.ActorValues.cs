@@ -18,8 +18,8 @@ internal sealed partial class FalloutPlayerVitals
         var kind = FalloutActorValueCommands.Operation(operation) ??
             throw new NotSupportedException($"Actor-value command {operation} is unbound.");
         var amount = (float)FalloutActorValueCommands.Argument(operation, argument);
-        if (kind is not (FalloutActorValueOperation.Damage or FalloutActorValueOperation.Restore))
-            throw new NotSupportedException("Player health/anatomy base/permanent mutation has no retained pool owner.");
+        var harm = kind is FalloutActorValueOperation.Damage or FalloutActorValueOperation.Restore;
+        if (health && !harm) throw new NotSupportedException("Player health base/permanent mutation has no retained pool owner.");
         var current = State;
         if (health)
         {
@@ -35,6 +35,13 @@ internal sealed partial class FalloutPlayerVitals
         // The existing humanoid health and ingestible owners use this engine
         // BPTD identity. Its owned fields still supply anatomy and thresholds.
         var anatomy = _scriptAnatomy ??= FalloutBodyPartData.Read(_records.GetEffective(_records.RuntimeFormKey(0x1d)));
+        if (!harm)
+        {
+            var values = new Dictionary<int, FalloutActorValue>(current.LimbValues ?? new Dictionary<int, FalloutActorValue>());
+            values[limb!.Value] = FalloutAnatomicalActorValues.Set(values.GetValueOrDefault(limb.Value), kind, amount, current.LimbCondition(anatomy, limb.Value));
+            Publish(current with { LimbValues = values });
+            return true;
+        }
         var changed = FalloutAnatomicalActorValues.Change(anatomy, limb!.Value, current.MaximumHitPoints,
             current.LimbDamage, kind, amount);
         Publish(current with { LimbDamage = changed });

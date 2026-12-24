@@ -146,6 +146,17 @@ internal static partial class ReferenceAccessContracts
                 Reject(() => Run(invalid));
                 Require(world.Get(Key(0x93)).OwnershipOverride == before, "Rejected owner changed the live reference.");
             }
+            File.WriteAllBytes(Path.Combine(directory, "Notes.esp"), Join(Header("Access.esm"), Record("GMST", 0x01000125, Field("EDID", Text("sComputersAddedNote")), Field("DATA", Text("Read %s"))),
+                Item("NOTE", 0x01000122, "Letter"), Group(0x80, Reference("REFR", 0x01000123, 0x01000122, "PlacedNote", Field("XOWN", BitConverter.GetBytes(8u))), Reference("REFR", 0x01000124, 0x01000122, "SameNote"))));
+            using (var shelf = FalloutPluginStack.Load(directory, ["Access.esm", "Notes.esp"]))
+            using (var library = new FalloutReferenceWorld(shelf))
+            {
+                static FalloutFormKey PatchKey(uint id) => new("Notes.esp", id);
+                library.LoadCell(FalloutCellSceneReader.Read(shelf, Key(0x80))); var reader = new FalloutPlayerInventory();
+                library.Take(PatchKey(0x123), reader, 1, null); library.Take(PatchKey(0x124), reader, 1, null);
+                Require(library.PlayerNotes.Notes.SequenceEqual([PatchKey(0x122)]) && library.Get(PatchKey(0x123)).Taken && library.Get(PatchKey(0x124)).Taken &&
+                    reader.Item(PatchKey(0x122)) is null && reader.Notifications.Capture().Pending.Count == 1, "A note was not picked up, was known twice or went into the bag.");
+            }
             using (var rejectedPickup = new FalloutReferenceWorld(records))
             {
                 var inventory = new FalloutPlayerInventory();

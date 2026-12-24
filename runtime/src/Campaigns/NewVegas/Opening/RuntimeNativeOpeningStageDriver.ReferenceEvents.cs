@@ -206,14 +206,14 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (FalloutActorValueNames.IsLimb(id))
             {
                 _dialoguePlayerBodyParts ??= FalloutBodyPartData.Read(_pluginStack.GetEffective(_pluginStack.RuntimeFormKey(0x1d)));
-                return _dialoguePlayerBodyParts.LimbCondition(value, Vitals.MaximumHitPoints, Vitals.LimbDamage);
+                return Vitals.LimbCondition(_dialoguePlayerBodyParts, value);
             }
             return FalloutPlayerActorValues.HasPool(value) ? _playerActorValues.ReadCurrent(value) : _playerSkills.Value(value);
         }
         var world = _scripts.References!;
         if (id == FalloutActorValueId.Health) return world.Health(actor).Current;
         if (FalloutActorValueNames.IsLimb(id))
-            return world.BodyParts(actor).LimbCondition(value, world.HealthSource(actor).Health, world.Get(actor).Injury?.LimbDamage);
+            return world.LimbCondition(actor, value);
         return world.ActorValue(actor, FalloutActorValueNames.Name(id));
     }
     private FalloutActorAppearanceState PlayerCreationState =>

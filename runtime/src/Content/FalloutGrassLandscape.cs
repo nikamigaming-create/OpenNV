@@ -83,13 +83,17 @@ internal sealed class FalloutGrassLandscape(Func<int, int, FalloutLandscapeTrans
         }
     }
 
-    private FalloutLandscapeTransport World(float x, float y)
+    /// <summary>Whether there is ground at all. Small worlds end where their last cell does, and nothing grows beyond.</summary>
+    internal bool HasGround(float x, float y) => Find(x, y) is not null;
+
+    private FalloutLandscapeTransport? Find(float x, float y)
     {
         if (!float.IsFinite(x) || !float.IsFinite(y)) throw new InvalidDataException("Grass surface coordinate is non-finite.");
-        var cellX = checked((int)MathF.Floor(x / 4096f));
-        var cellY = checked((int)MathF.Floor(y / 4096f));
-        return cachedLand(cellX, cellY) ?? throw new NotSupportedException($"Grass requires missing cached LAND at ({cellX},{cellY}).");
+        return cachedLand(checked((int)MathF.Floor(x / 4096f)), checked((int)MathF.Floor(y / 4096f)));
     }
+
+    private FalloutLandscapeTransport World(float x, float y) =>
+        Find(x, y) ?? throw new NotSupportedException($"Grass was asked for where there is no ground, at {x},{y}.");
 
     private static bool Contains(FalloutLandscapeTransport land, float x, float y)
     {

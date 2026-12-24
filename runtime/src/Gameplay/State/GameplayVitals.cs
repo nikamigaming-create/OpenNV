@@ -1,3 +1,6 @@
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.World.Actors;
+
 namespace OpenNV.Runtime.Gameplay.State;
 
 internal sealed record GameplayVitals(
@@ -8,8 +11,13 @@ internal sealed record GameplayVitals(
     int MaximumActionPoints,
     int ExperiencePoints,
     int NextLevelExperiencePoints, float HitPointFraction = 0,
-    IReadOnlyDictionary<byte, float>? LimbDamage = null, float RadiationRads = 0, float ActionPointFraction = 0)
+    IReadOnlyDictionary<byte, float>? LimbDamage = null, float RadiationRads = 0, float ActionPointFraction = 0,
+    IReadOnlyDictionary<int, FalloutActorValue>? LimbValues = null)
 {
+    /// <summary>How whole a limb is, out of a hundred: what scripts have made of it for good, less its wounds.</summary>
+    internal float LimbCondition(FalloutBodyPartData body, int limb) =>
+        body.LimbCondition(limb, MaximumHitPoints, LimbDamage, LimbValues?.GetValueOrDefault(limb));
+
     internal float ExactHitPoints => HitPoints - HitPointFraction;
     internal float ExactActionPoints => ActionPoints - ActionPointFraction;
 
@@ -30,7 +38,8 @@ internal sealed record GameplayVitals(
             ActionPoints = displayedActionPoints,
             ActionPointFraction = displayedActionPoints - actionPoints,
             LimbDamage = LimbDamage is null ? null : new Dictionary<byte, float>(LimbDamage),
-            RadiationRads = RadiationRads
+            RadiationRads = RadiationRads,
+            LimbValues = LimbValues
         };
         result.Validate();
         return result;
@@ -84,6 +93,7 @@ internal sealed record GameplayVitals(
             ExperiencePoints < 0 || NextLevelExperiencePoints <= 0 ||
             !float.IsFinite(HitPointFraction) || HitPointFraction is < 0 or >= 1 || ExactHitPoints < 0 ||
             !float.IsFinite(RadiationRads) || RadiationRads < 0 ||
+            LimbValues is { } whole && whole.Any(pair => pair.Key is < 25 or > 31 || pair.Value is not { IsFinite: true }) ||
             LimbDamage is { } limbs && limbs.Any(pair => pair.Key > 14 || !float.IsFinite(pair.Value) || pair.Value < 0))
             throw new InvalidOperationException("Saved gameplay vitals are invalid.");
     }

@@ -75,9 +75,7 @@ internal sealed partial class RuntimeNativeCreature
             Skeleton.HasSourceTarget(name) || Skeleton.MaterialChannels.HasSourceTarget(name)));
         var animation = new RuntimeNativeNifAnimation(nif, sequence, Skeleton, link => BindAttachment(nif, link, attachments),
             externalObjectTargets: targets, externalAccumulationRoot: externalAccumulationRoot);
-        if (animation.UnboundChannels.Count != 0)
-            throw new NotSupportedException("Creature event idle has unbound source channels: " +
-                string.Join("; ", animation.UnboundChannels.Select(channel => channel.Source.NodeName + "/" + channel.Reason)));
+        animation.MissUnbound();
         animation.RegisterAttachmentTransforms(attachments);
         _ = GroupKeys(animation);
         return (animation, nif.Sha256.ToUpperInvariant());

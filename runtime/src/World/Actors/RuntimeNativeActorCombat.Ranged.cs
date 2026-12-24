@@ -562,14 +562,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (shot.SkillActorValue is < 32 or > 45 || skillValues.Length != 28)
             throw new NotSupportedException("NPC weapon skill does not resolve to the source skill block.");
 
-        var health = _world.Health(_state.Reference);
-        var limbDamage = _state.Injury?.LimbDamage;
         var parts = _world.BodyParts(_state.Reference).Parts;
-        bool Crippled(IEnumerable<FalloutBodyPart> arms) => arms.Any(part =>
-        {
-            var threshold = health.Base * part.HealthPercent / 100.0f;
-            return threshold > 0 && (limbDamage?.GetValueOrDefault(part.Type) ?? 0) >= threshold;
-        });
+        bool Crippled(IEnumerable<FalloutBodyPart> arms) => arms.Any(part => part.ActorValue is >= 25 and <= 31 && _world.LimbCondition(_state.Reference, part.ActorValue) <= 0);
         var leftArms = parts.Where(part => part.Type is 3 or 4).ToArray();
         var rightArms = parts.Where(part => part.Type is 5 or 6).ToArray();
         if (_actor is RuntimeNativeNpc && (leftArms.Length == 0 || rightArms.Length == 0))

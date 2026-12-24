@@ -133,7 +133,7 @@ public partial class NativeReferencePresentationAudit : Node3D
             var failedMaterializations = 0;
             projection.SetResidency(cards, _ => { failedMaterializations++; return null; });
             for (var attempt = 0; attempt < 120; attempt++)
-                if (projection.TryResolve(cards[0].FormKey) is not null)
+                if (projection.Resolve(cards[0].FormKey) is not null)
                     throw new InvalidOperationException("Missing source geometry acquired a proxy presentation.");
             if (failedMaterializations != 1)
                 throw new InvalidOperationException("Missing source geometry was retried on every query.");
@@ -143,7 +143,7 @@ public partial class NativeReferencePresentationAudit : Node3D
                 throw new InvalidOperationException("A changed residency retained an obsolete materialization failure.");
             var registered = prototype.Instantiate(); root.AddChild(registered);
             projection.Register(cards[0].FormKey, registered);
-            if (projection.TryResolve(cards[0].FormKey) != registered || failedMaterializations != 2)
+            if (projection.Resolve(cards[0].FormKey) != registered || failedMaterializations != 2)
                 throw new InvalidOperationException("Explicit source publication did not replace its earlier negative resolution.");
             GD.Print("OPENNV_NATIVE_REFERENCE_PRESENTATION_AUDIT_PASS sharedModel=true instanceTexture=true ownedDds=true enable=true disable=true noRebuild=true fadeOpacity=true reversal=true warmBoundary=true indexedEvents=true lateMaterialization=true inactiveContactsRejected=true boundedEviction=true pixels=unverified");
             GetTree().Quit();

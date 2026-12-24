@@ -326,7 +326,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private float CrippledLegMovementSpeedMultiplier()
     {
-        if (_state.Injury?.LimbDamage is not { Count: > 0 } limbDamage)
+        if (_state.Injury?.LimbDamage is not { Count: > 0 } && _world.LimbValue(_state.Reference, 29) is null && _world.LimbValue(_state.Reference, 30) is null)
         {
             _crippledLegCount = 0;
             _crippledLegSpeedMultiplier = 1;
@@ -336,8 +336,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
         try
         {
-            var maximumHealth = _world.Health(_state.Reference).Base;
-            var count = _world.BodyParts(_state.Reference).CrippledMobilityCount(maximumHealth, limbDamage);
+            var count = _world.CrippledLegs(_state.Reference);
             _crippledLegCount = count;
             if (count == 0)
             {

@@ -288,8 +288,11 @@ internal static class PlayerActorValueContracts
         var whole = vitals.State.ExactHitPoints; Command("restoreav", "Health", -1);
         Require(Math.Abs(vitals.State.ExactHitPoints - (whole - 1)) < .001f, "A negative restoration did not harm.");
         Command("restoreav", "Health", 1);
+        Command("setav", "PerceptionCondition", 50);
+        Require(Math.Abs(vitals.State.LimbCondition(anatomy, 25) - 25) < .001f, "A script could not set what a limb is worth unhurt.");
+        Command("setav", "PerceptionCondition", 100);
         var beforeFailure = JsonSerializer.Serialize(vitals.State);
-        Reject(() => Command("setav", "PerceptionCondition", 100));
+        Reject(() => Command("setav", "Health", 100));
         var absent = FalloutScriptActorValues.Function("restoreav", () => player, player,
             () => throw new InvalidDataException("Missing player owner fabricated a reference world."), (_, _, _) => 0)!;
         Reject(() => absent.Invoke([new(0, "Health"), new(1)]));

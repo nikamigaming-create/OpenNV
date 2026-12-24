@@ -60,8 +60,7 @@ internal partial class RuntimeNativePlayer
     private float? VatsLimb(FalloutVatsSession.Target target)
     {
         if (!_vatsActors.ContainsKey(target.Reference) || target.PartActorValue is < 25 or > 31 || _hitReferences is not { } world) return null;
-        var health = world.Health(target.Reference);
-        return Math.Clamp(world.BodyParts(target.Reference).LimbCondition(target.PartActorValue, Math.Max(1, health.Base + health.Permanent + health.Temporary), world.Get(target.Reference).Injury?.LimbDamage) / 100, 0, 1);
+        return Math.Clamp(world.LimbCondition(target.Reference, target.PartActorValue) / 100, 0, 1);
     }
 
     // Why what is in the hands cannot be aimed, or nothing when it can.

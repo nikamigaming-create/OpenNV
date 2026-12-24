@@ -89,9 +89,14 @@ internal sealed partial class RuntimeNativeNifAnimation
                         continue;
                     }
                     var sampler = new FalloutNifAnimationSampler(source, link.Interpolator);
+                    // Some talking gestures carry the movement of one bone twice. The more important one moves it, the first of equals.
                     if (!targets.Add(bone))
-                        throw new NotSupportedException("Multiple transform links require a blend/priority owner.");
-                    _transformComponents.Add(bone, sampler.Sample(sequence.StartTime).Components);
+                    {
+                        var held = _transforms.FindIndex(row => row.Bone == bone);
+                        if (link.Priority <= _transforms[held].Priority) continue;
+                        _transforms.RemoveAt(held);
+                    }
+                    _transformComponents[bone] = sampler.Sample(sequence.StartTime).Components;
                     _transforms.Add((bone, link.Priority, sampler));
                 }
                 else if (link.ControllerType == "NiFloatExtraDataController")
@@ -140,9 +145,21 @@ internal sealed partial class RuntimeNativeNifAnimation
     private void Refuse(FalloutNifControllerLink link, string reason)
     {
         if (link.ControllerType != "NiVisController" && !link.ControllerType.StartsWith("NiPSys", StringComparison.Ordinal)) { _unbound.Add(new(link, reason)); return; }
+        Miss(link, reason);
+    }
+
+    private void Miss(FalloutNifControllerLink link, string reason)
+    {
         _absentTargets.Add(link);
         if (Told.TryAdd($"{Sequence.Name}/{link.NodeName}/{link.ControllerType}", 0))
             Console.WriteLine($"OPENNV_ANIMATION_EFFECT_DIVERGENCE sequence={Sequence.Name} target={link.NodeName} controller={link.ControllerType}: {reason}");
+    }
+
+    /// <summary>For a gesture: what finds nothing to move is missed, and it is said so. The rest plays.</summary>
+    internal void MissUnbound()
+    {
+        foreach (var (link, reason) in _unbound) Miss(link, reason);
+        _unbound.Clear();
     }
 
     internal FalloutNifFile Source { get; }
@@ -202,18 +219,27 @@ internal sealed partial class RuntimeNativeNifAnimation
             if (!GodotObject.IsInstanceValid(node) || node.IsQueuedForDeletion())
                 throw new InvalidOperationException("Snapshot transform target was retired.");
             var p = node.Position; var q = node.Quaternion; var s = node.Scale;
-            // Read back out of a matrix, three equal sizes differ in their last digits.
-            if (!s.IsFinite() || s.X <= 0 || Math.Abs(s.X - s.Y) > s.X * 1e-3f || Math.Abs(s.X - s.Z) > s.X * 1e-3f)
-                throw new NotSupportedException("Snapshot target requires uniform positive local scale.");
+            if (!Uniform(s)) throw new NotSupportedException("Snapshot target requires uniform positive local scale.");
             var units = _skeleton.UnitsToMetres;
             return new RuntimeNifSnapshotTransform(pair.Key, priority,
                 new(new(p.X / units, -p.Z / units, p.Y / units), new(q.W, q.X, -q.Z, q.Y), s.X));
         }).ToArray();
 
+    // Read back out of a matrix, three equal sizes differ in their last digits.
+    private static bool Uniform(Vector3 s) =>
+        s.IsFinite() && s.X > 0 && Math.Abs(s.X - s.Y) <= s.X * 1e-3f && Math.Abs(s.X - s.Z) <= s.X * 1e-3f;
+
+    private bool BlendsOver(RuntimeNativeNifAnimation? background) =>
+        (background is null || _skeleton == background._skeleton && background._unbound.Count == 0) &&
+        _unbound.Count == 0 && _otherChannels.Count == 0 && _transforms.Count + _snapshotTargets.Count + _scalars.Count != 0;
+
+    /// <summary>Whether a gesture can grow out of the stance the body has now. One that cannot starts at once.</summary>
+    internal bool CanStartFromSnapshot(RuntimeNativeNifAnimation? background) => Sequence.StartTime == 0 && BlendsOver(background) &&
+        _snapshotTargets.Values.All(target => GodotObject.IsInstanceValid(target.Node) && Uniform(target.Node.Scale));
+
     internal void RequireSnapshotTransitionOver(RuntimeNativeNifAnimation? background)
     {
-        if (background is not null && (_skeleton != background._skeleton || background._unbound.Count != 0) ||
-            _unbound.Count != 0 || _otherChannels.Count != 0 || _transforms.Count + _snapshotTargets.Count + _scalars.Count == 0)
+        if (!BlendsOver(background))
             throw new NotSupportedException($"Snapshot transition for {Sequence.Name} requires complete typed bindings on one skeleton. " +
                 $"same={background is null || _skeleton == background._skeleton} unbound={_unbound.Count}/{background?._unbound.Count} " +
                 $"transforms={_transforms.Count} objects={_snapshotTargets.Count} scalars={_scalars.Count} " +

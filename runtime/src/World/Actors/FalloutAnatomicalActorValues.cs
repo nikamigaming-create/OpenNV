@@ -11,7 +11,7 @@ internal static class FalloutAnatomicalActorValues
         FalloutActorValueOperation operation, float amount)
     {
         if (operation is not (FalloutActorValueOperation.Damage or FalloutActorValueOperation.Restore))
-            throw new NotSupportedException("Anatomical base/permanent mutations have no qualified owner.");
+            throw new ArgumentOutOfRangeException(nameof(operation));
         if (!float.IsFinite(maximumHealth) || maximumHealth <= 0 || !float.IsFinite(amount) || amount < 0)
             throw new InvalidDataException("Anatomical mutation requires finite health and a nonnegative amount.");
         var parts = anatomy.Parts.Where(part => part.ActorValue == actorValue && part.HealthPercent > 0).ToArray();
@@ -29,4 +29,11 @@ internal static class FalloutAnatomicalActorValues
         }
         return result;
     }
+
+    /// <summary>What a limb is worth unhurt. Only a script that sets or shifts it for good makes it other than a hundred; wounds are kept by the part of the body.</summary>
+    internal static readonly FalloutActorValue Whole = new(100);
+
+    internal static FalloutActorValue Set(FalloutActorValue? previous, FalloutActorValueOperation operation, float amount, float current) =>
+        operation is FalloutActorValueOperation.Damage or FalloutActorValueOperation.Restore ? throw new ArgumentOutOfRangeException(nameof(operation)) :
+            FalloutActorValueCommands.Apply(previous ?? Whole, operation, amount, current);
 }
