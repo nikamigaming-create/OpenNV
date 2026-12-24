@@ -11,6 +11,8 @@ internal partial class RuntimeNativePlayer
     internal Func<IEnumerable<CharacterBody3D>>? HexActors { get; init; }
     internal NativeHexBoard? HexBoard { get; private set; }
     internal float HexDistance => Math.Max(2.5f, _hexDistance * (.55f + .45f * _growthScale));
+    /// <summary>Where the top of the hex view points, clockwise from the world's north, in radians.</summary>
+    internal float HexBearing => -_hexYaw;
     internal Vector3 HexFocus => GlobalPosition + _hexPan;
     private Camera3D? _hexCamera;
     private AudioListener3D? _hexListener;

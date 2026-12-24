@@ -309,6 +309,8 @@ internal sealed partial class NativeOwnedRouletteMenu : NativeOwnedCasinoMenu
         _points.Pose.Visible = false; _chip.Pose.Visible = false; _eye = Part(_table, "Camera01"); _target = Part(_table, "Camera01.Target");
         _ballArm = Part(_table, "Point01"); _ball = Part(_table, "Ball"); _wheel = Part(_table, "Roulette_Wheel"); _wheelParts = [.. _wheel.GetChildren().OfType<MeshInstance3D>()];
         _spots = [.. FalloutRoulette.Spots.Keys.Select(name => (name, Part(_points, name).Position))];
+        // The shipped page starts its status line from a "_x" that nothing ever sets, which counts as the left edge.
+        Tiles.Bind(Named("ROM_MainRect"), "_x", 0);
         AddButton("ROM_PlaceBet", () => Act(Place)); AddButton("ROM_RemoveBet", () => Act(Take)); AddButton("ROM_FinishBet", () => Act(Spin));
         AddButton("ROM_DecreaseBet", () => ChangeStake(-1)); AddButton("ROM_IncreaseBet", () => ChangeStake(1)); AddButton("ROM_ExitButton", () => Act(Go));
         Mark();

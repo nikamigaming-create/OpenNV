@@ -108,7 +108,7 @@ internal sealed partial class NativeOwnedSubtitles : Control
         {
             var screen = GetViewportRect().Size;
             Position = TacticalVisible?.Invoke() == true
-                ? Vector2.Up * MathF.Round(Math.Min(screen.X / NativeTacticalConsole.PanelWidth, screen.Y / 960) * 154)
+                ? Vector2.Up * MathF.Round(Math.Min(screen.X / NativeTacticalConsole.PanelWidth, screen.Y / 960) * NativeTacticalConsole.Skyline)
                 : Vector2.Zero;
             var next = _speech();
             Vector2? anchor = null;

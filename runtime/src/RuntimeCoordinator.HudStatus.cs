@@ -70,6 +70,23 @@ public partial class RuntimeCoordinator
         return result;
     }
 
+    private (FalloutFormKey? Cell, float Turn) _tacticalNorth;
+    private float TacticalNorth(FalloutFormKey? cell)
+    {
+        if (_tacticalNorth.Cell != cell) _tacticalNorth = (cell, _nativeReferences?.NorthTurn(cell) ?? 0);
+        return _tacticalNorth.Turn;
+    }
+
+    private (ulong At, bool Danger) _tacticalDanger;
+    private Presentation.Ui.TacticalBody TacticalBodyNow()
+    {
+        var now = Time.GetTicksMsec();
+        if (now - _tacticalDanger.At >= 250) _tacticalDanger = (now, RuntimeNativeActorCombat.PlayerMeleeTargets(_nativePlayer!).Any(actor => !actor.Dead && actor.FightsPlayer));
+        if (_nativeOpeningStageDriver is not { Hardcore: true } driver) return new(0, 0, 0, _tacticalDanger.Danger);
+        static float Share(double level) => (float)Math.Round(Math.Clamp(level / 1000, 0, 1), 3);
+        return new(Share(driver.Needs.Dehydration), Share(driver.Needs.Hunger), Share(driver.Needs.SleepDeprivation), _tacticalDanger.Danger);
+    }
+
     // Hidden while nobody notices, detected once somebody does, caution once somebody on edge does, danger once somebody is after the player.
     private NativeHudStealth HowHidden(FalloutFormKey self)
     {

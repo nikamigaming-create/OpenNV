@@ -34,7 +34,7 @@ public partial class RuntimeCoordinator
         {
             _nativeTacticalConsole = new(_nativePlayer!, _nativePluginStack!, () => !_nativeDoorLoading && !GetTree().Paused,
                 () => _nativeOpeningStageDriver!.Vitals, () => _nativePlayer.HexBoard?.PointedAction?.Prompt ?? NativeAimedTarget(), () => _nativeActiveCell?.Cell.FormKey,
-                () => _nativeQuestState!);
+                () => _nativeQuestState!, TacticalNorth, TacticalBodyNow);
             layer.AddChild(_nativeTacticalConsole);
             _nativeSubtitles!.TacticalVisible = () => _nativeTacticalConsole.Visible;
             _nativeSubtitles.MapLine = key =>

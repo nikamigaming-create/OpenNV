@@ -541,16 +541,22 @@ internal sealed partial class ClassicWorldPreview : Node3D
         finally { if (!whole) { made[0]?.Discard(); own?.Dispose(); authored.Dispose(); } }
     }
 
-    private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, Node? parent, bool tracked, IFalloutClassicOwnedSource source,
-        string mapPath, int? selectedElevation, string? appearanceRoot, ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored)
+    internal static ClassicBlockoutPolicy ReadPolicy()
     {
-        var aside = parent is null;
         var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(
             Godot.FileAccess.GetFileAsString("res://config/classic-blockout-v1.json"))
             ?? throw new InvalidDataException("Classic blockout presentation policy is absent.");
         if (policy.Schema != "opennv-classic-blockout/v1" || policy.PixelsPerMeter <= 0 ||
             policy.MinimumWallHeight <= 0 || policy.MaximumWallHeight < policy.MinimumWallHeight)
             throw new InvalidDataException("Classic blockout presentation policy is invalid.");
+        return policy;
+    }
+
+    private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, Node? parent, bool tracked, IFalloutClassicOwnedSource source,
+        string mapPath, int? selectedElevation, string? appearanceRoot, ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored)
+    {
+        var aside = parent is null;
+        var policy = ReadPolicy();
         var level = source is ClassicMapCatalog catalog ? catalog.Load(mapPath) : null;
         var resource = level is null ? source.Read(mapPath, out _) : null;
         var map = level?.Map ?? Fallout1NativeMapReader.Read(resource!);
@@ -1000,7 +1006,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             }
             result._interior?.Join(result, levelWalls.Where(row => (row.Flags & 0x11) == 0).Select(row => row.Tile).ToHashSet());
             foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase) && !node.HasMeta("hangs"))))
-                if (!wall.Name.ToString().StartsWith("SourceWall_", StringComparison.Ordinal)) drawn.Stand(ClassicSceneryPlacement.Bounds(wall));
+                if (!wall.Name.ToString().StartsWith("SourceWall_", StringComparison.Ordinal) && ClassicSceneryPlacement.Extent(wall) is { } room) drawn.Stand(room);
             result._paintable = drawn;
             result._roofs!.Settle(drawn.Tops);
             foreach (var paint in result._paints) paint.Settle(drawn);

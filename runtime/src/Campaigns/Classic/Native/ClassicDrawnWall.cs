@@ -94,7 +94,13 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         }
     }
 
-    internal void Build()
+    /// <summary>One straight stretch of a finished wall, seen only as the panel it fills: its corners from the upper left on round, half its thickness, and its straightened picture.</summary>
+    internal sealed record Panel(string Key, Vector3 A, Vector3 B, Vector3 C, Vector3 D, Vector3 Half, Vector2 From, Vector2 To, Color[,] Picture, bool Ragged);
+
+    /// <summary>Where the walls would stand and what is painted on them, for whoever only sees them from afar.</summary>
+    internal List<Panel> Sketch() { var panels = new List<Panel>(); Build(panels); return panels; }
+
+    internal void Build(List<Panel>? sketch = null)
     {
         Agree();
         // Every run as its line on the ground: where along the axis it is, and how far across it stands.
@@ -186,6 +192,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 var pixels = settled[(wall, index)] * (run.Slope == Shallow ? 16 : -16 * MathF.Sqrt(3));
                 var lift = (int)MathF.Round(pixels * 16);
                 var (before, after, top) = fitted[(wall, index)];
+                if (sketch is not null) { sketch.Add(Flat($"{wall.Key}/{index}", wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, wall.Anchor)); continue; }
                 if (!_meshes.TryGetValue((wall.Key, index, lift, before, after, top), out var mesh))
                     _meshes.Add((wall.Key, index, lift, before, after, top), mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top));
                 root.AddChild(new MeshInstance3D { Mesh = mesh });
@@ -286,6 +293,16 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 }
         }
         return run.Outline = loops;
+    }
+
+    private Panel Flat(string key, Drawing drawing, Run run, float lift, float before, float after, int height, Vector3 anchor)
+    {
+        int width = run.To - run.From, rows = run.Picture.GetLength(1); var foot = run.Foot + lift; float low = run.Foot - run.Lowest, top = run.Open ? 0 : low - height;
+        Vector3 At(float x, float y) => anchor + Point(drawing, run, run.From + x - .5f, foot, low - y);
+        var normal = (At(1, 0) - At(0, 0)).Normalized().Cross(Vector3.Up).Normalized(); var painted = 0; var room = 0;
+        for (var x = 0; x < width; x++) for (var y = Math.Max(0, (int)top); y < Math.Min(rows, (int)low); y++) { room++; if (run.Picture[x, y].A != 0) painted++; }
+        return new(key, At(-before, top), At(width + after, top), At(width + after, low + 2), At(-before, low + 2), normal * ((run.Open ? Thin : policy.VaultWallThickness) / 2),
+            new(.5f / width, Math.Clamp(top / rows, .5f / rows, 1)), new(1 - .5f / width, Math.Clamp(low / rows, 0, 1 - .5f / rows)), run.Picture, run.Open || painted < room * .9f);
     }
 
     private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height)

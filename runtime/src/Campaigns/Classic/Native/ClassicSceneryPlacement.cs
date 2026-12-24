@@ -35,7 +35,10 @@ internal static class ClassicSceneryPlacement
         return bounds ?? throw new InvalidDataException("Classic skin has no posed geometry.");
     }
 
-    internal static Aabb Bounds(Node3D root)
+    internal static Aabb Bounds(Node3D root) => Extent(root) ?? throw new InvalidDataException($"Classic scenery model {root.Name} has no mesh bounds.");
+
+    /// <summary>The room a model takes up, or nothing for a slice whose neighbour's model covers it.</summary>
+    internal static Aabb? Extent(Node3D root)
     {
         Aabb? result = null;
         void Visit(Node3D node, Transform3D transform)
@@ -50,7 +53,7 @@ internal static class ClassicSceneryPlacement
             foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, transform);
         }
         Visit(root, Transform3D.Identity);
-        return result ?? throw new InvalidDataException("Classic scenery model has no mesh bounds.");
+        return result;
     }
 
     // Reading a mesh back from the graphics card is slow, and a town asks for the same few hundred again and again.

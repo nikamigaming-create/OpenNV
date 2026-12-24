@@ -361,6 +361,9 @@ internal sealed partial class FalloutReferenceWorld
     // CELL initialization derives north from its engine NorthMarker reference,
     // with the opposite sign to the placed clockwise Z angle. No marker means
     // the native extra-data getter returns zero; lighting rotation is unrelated.
+    /// <summary>How far a room's own north marker turns its compass; nothing out of doors or where no single marker says.</summary>
+    internal float NorthTurn(FalloutFormKey? cell) => cell is not { } place || FalloutCellSceneReader.ReadDefinition(records, place).Worldspace is not null ? 0 : CompassNorthRotation(place, []) ?? 0;
+
     private float? CompassNorthRotation(FalloutFormKey cell, List<string> unbound)
     {
         if (_compassNorthFailures.TryGetValue(cell, out var failure))
