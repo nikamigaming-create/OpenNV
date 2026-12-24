@@ -40,6 +40,11 @@ internal sealed partial class NativeOwnedWorldMap : Control
     }
     internal event Action<FalloutMapMarker>? Selected;
     internal event Action<string>? Hovered;
+    /// <summary>The player pointed at a spot where there is no place, or at the mark set before.</summary>
+    internal event Action<FalloutOwnMarker>? Pointed;
+    private readonly FalloutWorldMap _map;
+    private readonly FalloutReferenceWorld _references;
+    private readonly Texture2D _ownArt;
     internal object State => new
     {
         markers = _markers.Select(marker => new
@@ -77,6 +82,7 @@ internal sealed partial class NativeOwnedWorldMap : Control
                 throw new InvalidDataException("World map image has no authored system color in its source ancestry.")),
             _markerParent, _cursorTemplate));
         var map = FalloutWorldMap.Read(records, world);
+        _map = map; _references = references; _ownArt = NativeOwnedMediaLoader.LoadTexture("textures/interface/hud/glow_hud_compass_pc_marker.dds");
         _mapSize = new(map.Width, map.Height);
         _texture = NativeOwnedMediaLoader.LoadTexture(map.Texture);
         _cursor = NativeOwnedMediaLoader.LoadTexture("textures/interface/icons/misc/glow_cursor.dds");
@@ -157,6 +163,10 @@ internal sealed partial class NativeOwnedWorldMap : Control
                         var selected = _markers.Where(marker => (_offset + marker.Point * Extent).DistanceTo(mouse.Position) < 22)
                             .OrderBy(marker => (_offset + marker.Point * Extent).DistanceSquaredTo(mouse.Position)).FirstOrDefault();
                         if (selected.Marker is { } marker) Selected?.Invoke(marker);
+                        else if ((mouse.Position - _offset) / Extent is { X: >= 0 and <= 1, Y: >= 0 and <= 1 } point)
+                        {
+                            var spot = _map.Unproject(point.X, point.Y); Pointed?.Invoke(new(_map.World, spot.X, spot.Y));
+                        }
                     }
                 }
                 AcceptEvent();
@@ -188,6 +198,11 @@ internal sealed partial class NativeOwnedWorldMap : Control
             var point = _offset + marker.Point * Extent;
             if (NativeUiImage.Sample(new(point - size / 2, size), new(Vector2.Zero, marker.Art.GetSize()), zoom, crop) is { } sample)
                 DrawTextureRectRegion(marker.Art, sample.Destination, sample.Source, _markerRules.DrawingColor(_markerTemplate));
+        }
+        if (_references.OwnMarker is { } own && own.World == _map.World)
+        {
+            var spot = _map.Project(own.X, own.Y); var art = _ownArt.GetSize(); var length = size.Y / Math.Max(1, art.Y) * art;
+            DrawTextureRect(_ownArt, new(_offset + new Vector2(spot.X, spot.Y) * Extent - length / 2, length), false, _color);
         }
         var cursorMinimum = _settings.Float("fWorldfPlayerCursorMinSize");
         var cursorMaximum = _settings.Float("fWorldPlayerCursorMaxSize");

@@ -87,6 +87,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 if (!GodotObject.IsInstanceValid(layer) || !layer.IsInsideTree()) CloseCaravanMenu();
             }).CallDeferred();
             AddChild(layer); layer.AddChild(menu);
+            ShowHelpOnce(menu, "HelpCaravanBetting", "HelpCaravanDeckBuilding", "HelpCaravanStartingCaravans", "HelpCaravanContractWar");
         }
         catch
         {

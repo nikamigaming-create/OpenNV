@@ -105,7 +105,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
                 var tile = new XElement(perkTemplate);
                 tile.SetAttributeValue("name", "Perk_" + records.RuntimeFormId(perk.Form));
                 _perks.Tile.Add(tile); _tiles.BindText(tile, "string", perk.Name ?? perk.EditorId);
-                var row = CreateRow(tile, perk.Name ?? perk.EditorId, null, perk, perk.Description ?? "", perk.Icon);
+                var row = CreateRow(tile, perk.Name ?? perk.EditorId, null, perk, FalloutPerkWords.Text(records, perk), perk.Icon);
                 _perks.Rows.Add(row);
             }
             foreach (var (name, id, action) in new (string, int, Action)[]

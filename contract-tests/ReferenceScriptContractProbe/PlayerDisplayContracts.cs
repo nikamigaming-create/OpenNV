@@ -9,8 +9,8 @@ internal static partial class PlayerDisplayContracts
 
     internal static void Run()
     {
-        Talk();
-        Console.WriteLine("OPENNV_PLAYER_DISPLAY_PASS talk=true");
+        Talk(); Experience(); Condition(); Standing(); Challenges(); OwnMarker(); Perks();
+        Console.WriteLine("OPENNV_PLAYER_DISPLAY_PASS talk=true experience=true condition=true standing=true challenges=true ownMarker=true perks=true");
     }
 
     private static void Talk()

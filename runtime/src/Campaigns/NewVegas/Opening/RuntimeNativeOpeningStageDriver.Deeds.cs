@@ -137,7 +137,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             var level = world.ActorLevel(victim); var tier = 0;
             for (var index = 0; index < Tiers.Length; index++)
                 if (level >= (int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPLevelKillNPC" : "iXPLevelKillCreature") + Tiers[index])) tier = index;
-            earned = (int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPRewardKillOpponent" + Tiers[tier]);
+            earned = (int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPRewardKillNPC" : "iXPRewardKillOpponent") + Tiers[tier]);
             RewardExperience(earned);
         }
         GD.Print($"OPENNV_KILL victim={victim} base={state.Base} experience={earned} share={share:f0} mine={mine} unprovoked={wound.Unprovoked}");

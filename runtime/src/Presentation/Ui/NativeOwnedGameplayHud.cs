@@ -50,6 +50,8 @@ internal partial class NativeOwnedGameplayHud : Control
         conditionError = _conditionError,
         status = _lastStatus,
         statusError = _statusError,
+        experience = _lastExperience,
+        experienceError = _experienceError,
         statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-not-drawn",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
@@ -178,6 +180,7 @@ internal partial class NativeOwnedGameplayHud : Control
             AdvanceCompassBlink((float)delta);
             UpdateCondition();
             UpdateStatus((float)delta);
+            UpdateExperience();
             var controls = _controls();
             if (controls != _lastControls)
             {

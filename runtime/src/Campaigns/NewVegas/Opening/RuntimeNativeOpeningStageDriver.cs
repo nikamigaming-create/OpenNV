@@ -290,6 +290,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             Math.Clamp((float)(_vitals.State.ExactHitPoints / _vitals.State.MaximumHitPoints), 0f, 1f);
         _experience = new(pluginStack, _vitals, () => _playerSkills.PerkEntries);
         _experience.BindPerkConditions(PlayerExperienceCondition);
+        BindExperienceMeter();
         if (!FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack))
             ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
                 FalloutLevelUpSkillRate.NewVegas, FalloutLevelUpSkillBudget.SourceContractSha256),
@@ -368,7 +369,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
                 _scripts.References?.AdvanceActorFatigue(delta);
             }
             _stageResults?.Continue();
-            AdvancePlayerAdvancement();
+            AdvancePlayerAdvancement(AwaitsExperienceMeter(delta));
             if (_saveRequested && Vitals.HitPoints > 0)
             {
                 _saveAdmissionBlocker = ObserveAutoSaveBlocker();

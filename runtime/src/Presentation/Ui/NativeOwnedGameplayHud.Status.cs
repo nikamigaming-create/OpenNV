@@ -1,12 +1,13 @@
 using System.Xml.Linq;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
-/// <summary>Whoever the player has in their sights and is at odds with.</summary>
-internal sealed record NativeHudFoe(string Name, float Fraction, string? Numbers);
+/// <summary>Whoever the player has in their sights and is hurt. Without a fraction only the words are shown.</summary>
+internal sealed record NativeHudFoe(string Name, float? Fraction, string? Numbers, bool Hostile = false);
 
 /// <summary>How well somebody crouching goes unseen, from best to worst.</summary>
 internal enum NativeHudStealth { Hidden, Detected, Caution, Danger }
@@ -14,10 +15,11 @@ internal enum NativeHudStealth { Hidden, Detected, Caution, Danger }
 /// <summary>What the rest of the display shows. Angles are seen from above, 0 straight ahead and growing to the right.</summary>
 internal sealed record NativeHudStatus(NativeHudFoe? Foe, NativeHudStealth? Stealth, float Rads, float RadsPerSecond, IReadOnlySet<int> CrippledLimbs,
     float? HitAngle, long Hits, IReadOnlyList<float> Explosives, FalloutArmorShown OwnArmor, FalloutArmorShown FoeArmor, long FoeBlows,
-    string? AmmoKind, IReadOnlySet<string> Needs);
+    string? AmmoKind, IReadOnlySet<string> Needs, float RadiationStage = 0);
 
 internal partial class NativeOwnedGameplayHud
 {
+    private const string PlainColor = "entity_hudmain", AlertColor = "entity_hudalt";
     private const float FoeLingers = 1.5f, HitFades = .9f, RadsLinger = 2, ArmorLingers = 3;
     private static readonly (string Tile, int Limb, Vector2 At, Vector2 Size)[] Figure =
     [
@@ -28,12 +30,14 @@ internal partial class NativeOwnedGameplayHud
     ];
     private Func<NativeHudStatus?>? _status;
     private NativeHudStatus? _lastStatus;
-    private XElement? _foe, _foeName, _foeMeter, _stealth, _stealthText, _rads, _limbs, _hitLeft, _hitRight, _explosive, _ammoKind, _needs;
+    private XElement? _foe, _foeName, _foeMeter, _foeBracket, _stealth, _stealthText, _rads, _limbs, _hitLeft, _hitRight, _explosive, _ammoKind, _needs;
     private readonly XElement?[] _shields = new XElement?[4];
     private float _ownArmorShown, _foeArmorShown;
     private long _foeBlowsSeen;
     private float _foeShown, _hitShown, _radsShown, _figureClock;
+    private readonly FalloutLimbFigure _figure = new();
     private long _hitsSeen;
+    private float? _foeFraction;
     private string? _statusError;
     private Dictionary<NativeHudStealth, string> _stealthWords = [];
     private string _radsWord = "";
@@ -43,7 +47,7 @@ internal partial class NativeOwnedGameplayHud
         _status = status;
         if (status is null) return;
         _foe = branch("EnemyHealth"); _tiles.Bind(_foe, "locus", 1); _tiles.Bind(_foe, "visible", 0);
-        _ = template("template_enemy_health_bracket", _foe);
+        _foeBracket = template("template_enemy_health_bracket", _foe);
         _foeName = template("template_justify_center_text", _foe); _tiles.Bind(_foeName, "x", _tiles.Number(_foe, "width") / 2); _tiles.Bind(_foeName, "y", -32);
         _tiles.Text[_foeName] = "";
         _foeMeter = template("template_meter", _foe);
@@ -77,6 +81,7 @@ internal partial class NativeOwnedGameplayHud
 
         _hitLeft = template("template_hit_direction_indicator", menu); _hitRight = template("template_hit_direction_indicator", menu);
         _tiles.SetFilename(_hitRight, "Interface/HUD/HitGradientRight.dds");
+        _xp = branch("XPMeter"); _tiles.Bind(_xp, "visible", 0);
         _explosive = template("template_explosive_indicator", menu); _tiles.Bind(_explosive, "visible", 0); _tiles.Bind(_explosive, "alpha", 255);
     }
 
@@ -118,6 +123,10 @@ internal partial class NativeOwnedGameplayHud
             var wanted = now.Needs.Contains((string)tile.Attribute("name")!); show(tile, "visible", wanted ? 1 : 0);
             if (wanted) { show(tile, "x", x); x -= 62; }
         }
+        if (!now.Needs.Contains("Rads")) return;
+        // From the plain colour at the first stage to that of an alarm at the last.
+        var rads = Named(_needs, "Rads"); var color = _tiles.Color.Lerp(_tiles.TileColor(_rads!), now.RadiationStage);
+        show(rads, "brightness", -1); show(rads, "red", MathF.Round(color.R * 255)); show(rads, "green", MathF.Round(color.G * 255)); show(rads, "blue", MathF.Round(color.B * 255));
     }
 
     private static XElement Named(XElement parent, string name) => parent.Elements().Single(tile => (string?)tile.Attribute("name") == name);
@@ -129,8 +138,8 @@ internal partial class NativeOwnedGameplayHud
         var edge = _tiles.Number(_hp, "x") + 20;
         _tiles.Bind(_foe, "x", (int)((Size.X - _tiles.Number(_foe, "width")) / 2)); _tiles.Bind(_foe, "y", _tiles.Number(_hp, "y") + 31);
         _tiles.Bind(_stealth!, "x", (int)((Size.X - _tiles.Number(_stealth!, "width")) / 2)); _tiles.Bind(_stealth!, "y", edge);
-        _tiles.Bind(_rads!, "x", Size.X - edge - _tiles.Number(_rads!, "width")); _tiles.Bind(_rads!, "y", edge);
-        _tiles.Bind(_limbs!, "x", Size.X - edge - 130); _tiles.Bind(_limbs!, "y", edge + 110);
+        _tiles.Bind(_rads!, "x", Size.X - edge - _tiles.Number(_rads!, "width")); _tiles.Bind(_rads!, "y", edge + _cornerTaken);
+        _tiles.Bind(_limbs!, "x", Size.X - edge - 130); _tiles.Bind(_limbs!, "y", edge + _cornerTaken + 110);
         LayoutNewVegasStatus();
         foreach (var (tile, x) in new[] { (_hitLeft!, 0f), (_hitRight!, Size.X - 30) }) { _tiles.Bind(tile, "x", x); _tiles.Bind(tile, "y", Size.Y / 2 - 90); }
     }
@@ -145,28 +154,34 @@ internal partial class NativeOwnedGameplayHud
             var before = _lastStatus; _lastStatus = now; var changed = false;
             void Show(XElement tile, string trait, float value) { if (_tiles.Number(tile, trait) != value) { _tiles.Bind(tile, trait, value); changed = true; } }
             void Say(XElement tile, string text) { if (_tiles.Text[tile] != text) { _tiles.Text[tile] = text; changed = true; } }
+            void Paint(XElement tile, bool alert) { var color = alert ? AlertColor : PlainColor; if (tile.Element("systemcolor")?.Value != color) { tile.SetElementValue("systemcolor", color); changed = true; } }
 
             // Somebody lost from the sights stays on the display for a moment.
             _foeShown = now.Foe is not null ? FoeLingers : _foeShown - seconds;
             if (now.Foe is { } foe)
             {
                 Say(_foeName!, foe.Numbers is { } numbers ? $"{foe.Name}  {numbers}" : foe.Name);
-                if (before?.Foe?.Fraction != foe.Fraction) { BindMeter(_foeMeter!, foe.Fraction, false, foe.Fraction > 0 ? 1 : 0); changed = true; }
+                Paint(_foe, foe.Hostile); Show(_foeMeter!, "visible", foe.Fraction is null ? 0 : 1); Show(_foeBracket!, "visible", foe.Fraction is null ? 0 : 1);
+                if (foe.Fraction is { } left && _foeFraction != left) { _foeFraction = left; BindMeter(_foeMeter!, left, false, left > 0 ? 1 : 0); changed = true; }
             }
             Show(_foe, "visible", _foeShown > 0 ? 1 : 0);
 
             Show(_stealth!, "visible", now.Stealth is null ? 0 : 1);
-            if (now.Stealth is { } stealth) Say(_stealthText!, _stealthWords[stealth]);
+            if (now.Stealth is { } stealth) { Say(_stealthText!, _stealthWords[stealth]); Paint(_stealthText!, stealth is NativeHudStealth.Caution or NativeHudStealth.Danger); }
 
             _radsShown = now.RadsPerSecond > .05f ? RadsLinger : _radsShown - seconds;
             Show(_rads!, "visible", _radsShown > 0 ? 1 : 0);
             if (now.RadsPerSecond > .05f) Say(Named(_rads!, "radiation_text_value"), $"+{Math.Max(1, MathF.Round(now.RadsPerSecond)):0}");
 
-            Show(_limbs!, "visible", now.CrippledLimbs.Count == 0 ? 0 : 1);
-            if (now.CrippledLimbs.Count != 0)
+            var figure = _figure.Look(now.CrippledLimbs, seconds); Show(_limbs!, "visible", figure ? 1 : 0);
+            if (figure)
             {
                 _figureClock = (_figureClock + seconds) % 1.2f; var lit = _figureClock < .8f;
-                foreach (var (name, limb, _, _) in Figure) Show(Named(_limbs!, name), "alpha", !now.CrippledLimbs.Contains(limb) ? 70 : lit ? 255 : 110);
+                foreach (var (name, limb, _, _) in Figure)
+                {
+                    var part = Named(_limbs!, name); var broken = now.CrippledLimbs.Contains(limb);
+                    Paint(part, broken); Show(part, "alpha", !broken ? 110 : lit ? 255 : 150);
+                }
             }
 
             var struck = now.Hits != _hitsSeen && before is not null;

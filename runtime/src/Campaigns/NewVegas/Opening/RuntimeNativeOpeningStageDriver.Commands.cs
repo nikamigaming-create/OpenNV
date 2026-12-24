@@ -295,6 +295,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             Reputations = _scripts.References.CaptureReputations(),
             ScriptFacts = _scripts.References.CaptureScriptFacts(),
             PlacesLeft = _scripts.References.CapturePlacesLeft(),
+            OwnMarker = _scripts.References.OwnMarker,
             FormLists = _scripts.References.FormLists.Capture(),
             LeveledItems = _scripts.References.LeveledItems.Capture(),
             PipBoyLight = _player.CapturePipBoyLight(),

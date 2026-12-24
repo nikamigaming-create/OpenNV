@@ -69,7 +69,8 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
     FalloutScriptValueStoreSnapshot? Values = null, FalloutAuxiliaryStoreSnapshot? Auxiliary = null,
     FalloutChallengesSnapshot? Challenges = null, FalloutRadioStationsSnapshot? Radio = null,
     FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null,
-    FalloutCasinoWinningsSnapshot? CasinoWinnings = null, IReadOnlyList<FalloutFormKey>? HeardInfos = null)
+    FalloutCasinoWinningsSnapshot? CasinoWinnings = null, IReadOnlyList<FalloutFormKey>? HeardInfos = null,
+    IReadOnlyList<FalloutFormKey>? HelpShown = null)
 {
     internal void Validate()
     {
@@ -89,6 +90,8 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
             throw new InvalidDataException("Saved dialogue history is invalid or duplicated.");
         if (HeardInfos is { } heard && (heard.Distinct().Count() != heard.Count || heard.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue choices are invalid or duplicated.");
+        if (HelpShown is { } help && (help.Distinct().Count() != help.Count || help.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
+            throw new InvalidDataException("Saved pages of help are invalid or duplicated.");
         if (AddedTopics is { } topics && (topics.Distinct().Count() != topics.Count ||
             topics.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue topics are invalid or duplicated.");
@@ -280,6 +283,8 @@ internal sealed partial class FalloutQuestScripts
     internal HashSet<FalloutFormKey> SaidInfos { get; } = [];
     /// <summary>The lines that the player's own choices have led to, which are shown dimmed when they are offered again.</summary>
     internal HashSet<FalloutFormKey> HeardInfos { get; } = [];
+    /// <summary>The pages of help that came up by themselves, which each does once.</summary>
+    internal HashSet<FalloutFormKey> HelpShown { get; } = [];
     private long? _saidDay;
 
     /// <summary>What may be said once a day can be said again on the next. That a day begins at midnight is our own.</summary>
@@ -401,7 +406,8 @@ internal sealed partial class FalloutQuestScripts
         _inventory.Notifications.Capture(), MessageResults.Capture(), Session.Capture(), SaidInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
         FalloutGameModeProgram.ParserVersion, ScriptValues.Capture(), Auxiliary.CapturePermanent(), Challenges.Capture(), Radio?.Capture(),
         MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay, CasinoWinnings.Capture(),
-        HeardInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
+        HeardInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
+        HelpShown.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
     }
 
     internal void Restore(FalloutQuestScriptsSnapshot snapshot)
@@ -449,6 +455,11 @@ internal sealed partial class FalloutQuestScripts
         {
             if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue choices contain a non-INFO source.");
             HeardInfos.Add(info);
+        }
+        foreach (var page in snapshot.HelpShown ?? [])
+        {
+            if (_records.GetEffective(page).Signature != "MESG") throw new InvalidDataException("Saved pages of help contain something that is no message.");
+            HelpShown.Add(page);
         }
         foreach (var topic in snapshot.AddedTopics ?? [])
         {
