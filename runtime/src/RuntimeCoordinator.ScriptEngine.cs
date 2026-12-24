@@ -33,6 +33,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "isplayeractionactive" => number switch { 3 or 1 => _nativePlayer?.ScriptAnimationAction == 2 ? 1 : 0, 6 => _nativePlayer?.IsOnFloor() == false ? 1 : 0, _ => 0 },
             "getfriendhit" => _nativeReferences!.FriendlyHits.Count(target, form),
             "getislockbroken" => _nativeReferences!.LockBroken(target) ? 1 : 0,
+            "haseffectshader" => form is { } shader && NativeScriptNode(target) is { } shown && RuntimeNativeEffectShader.Shows(shown, shader) ? 1 : 0,
+            "isanimplayingex" => NativeMovementShown(target, (int)number),
             "getkillingblowlimb" => _nativeReferences?.Get(target).Injury is { Dead: true, LastPart: { } limb } ? limb : -1,
             "ispcsleeping" => NativeSleeping ? 1 : 0,
             "getpcsleephours" => NativeSleepHours,
@@ -112,6 +114,11 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             case "setglobaltimemultiplier": Engine.TimeScale = Math.Clamp(numbers[0], .05, 10); return true;
             case "exitgame": CallDeferred(Node.MethodName.SetProcess, false); GetTree().CallDeferred(SceneTree.MethodName.Quit); return true;
             case "attachashpile": AttachNativeAshPile(target, numbers.Count == 0 ? 1 : numbers[0]); return true;
+            case "attachashpileex": AttachNativeAshPile(target, 1, forms.Count == 0 ? null : forms[0]); return true;
+            case "pushobject": PushNativeObject(target, forms.Count == 0 ? null : forms[0], numbers); return true;
+            case "showsleepwaitmenu": OpenNativeRest(null, rough: numbers[0] != 0); return true;
+            case "stopidle": NativeScriptActor(target)?.StopIdle(); return true;
+            case "togglepipboylight": _nativePlayer?.SetPipBoyLight(numbers.Count == 0 ? null : numbers[0] != 0); return true;
             case "drop" or "dropme": return DropByScript(operation, target, forms, numbers);
             default: return _nativeOpeningStageDriver!.DoScriptCommand(operation, target, forms, numbers);
         }
@@ -165,10 +172,10 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
     }
 
     // What is left of somebody burnt away: the pile stands where they fell, and searching it searches them.
-    private void AttachNativeAshPile(FalloutFormKey actor, double kind)
+    private void AttachNativeAshPile(FalloutFormKey actor, double kind, FalloutFormKey? asked = null)
     {
         var world = _nativeReferences!; var records = _nativePluginStack!;
-        var pile = records.EffectiveRecords("ACTI").FirstOrDefault(record => record.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID").Data is { IsEmpty: false } id &&
+        var pile = asked is { } named ? records.GetEffective(named) : records.EffectiveRecords("ACTI").FirstOrDefault(record => record.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID").Data is { IsEmpty: false } id &&
             FalloutDialogueTopic.Text(id.Span).Equals(kind == 2 ? "DefaultAshPile2" : "DefaultAshPile1", StringComparison.OrdinalIgnoreCase)) ??
             throw new NotSupportedException("This game has no pile of ash.");
         var placed = records.RuntimeFormKey(world.Place(pile.FormKey, world.PlacementNow(actor)));

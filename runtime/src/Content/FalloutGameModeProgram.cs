@@ -458,19 +458,23 @@ internal sealed partial class FalloutGameModeProgram
     private static int Priority(string op) => op switch
     { "||" => 1, "&&" => 2, "==" or "!=" => 3, "<" or ">" or "<=" or ">=" => 4, "+" or "-" => 5, "*" or "/" => 6, _ => 0 };
 
+    private static readonly System.Buffers.SearchValues<char> NameLetters = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
+
     internal static string[] Tokens(string line)
     {
-        var matches = Regex.Matches(line, "\"[^\"]*\"|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_.])|[A-Za-z_][A-Za-z0-9_.]*|[0-9]+[A-Za-z_][A-Za-z0-9_.]*|==|!=|>=|<=|&&|\\|\\||<<|>>|:=|[+*/%&|-]=|[\\[\\]{}$=()+*/%!<>&|-]|\\.", RegexOptions.CultureInvariant);
+        var matches = Regex.Matches(line, "\"[^\"]*\"|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_.])|[A-Za-z_][A-Za-z0-9_.]*|[0-9]+[A-Za-z_][A-Za-z0-9_.]*|==|!=|>=|<=|&&|\\|\\||<<|>>|::|:=|[+*/%&|-]=|[\\[\\]{}$=()+*/%!<>&|-]|\\.", RegexOptions.CultureInvariant);
         var at = 0;
         foreach (Match match in matches)
         {
             if (!Separators(line.AsSpan(at, match.Index - at))) throw new NotSupportedException("Script contains an unbound token.");
             at = match.Index + match.Length;
         }
-        if (!Separators(line.AsSpan(at))) throw new NotSupportedException("Script contains an unbound token.");
-        var tokens = new List<string>();
+        // A colon left at the end of a line says nothing.
+        if (!Separators(line.AsSpan(at).TrimEnd().TrimEnd(':'))) throw new NotSupportedException("Script contains an unbound token.");
+        var tokens = new List<string>(); var quotedName = false;
         foreach (Match match in matches)
         {
+            if (NumberedName(tokens, match)) continue;
             // Preserve compiled qualified names such as Quest.local and
             // PlayerRef.GetAV. Only a separate postfix dot starts a method
             // chain on an expression result.
@@ -491,8 +495,24 @@ internal sealed partial class FalloutGameModeProgram
         // A dot with nobody before it means the one whose script this is.
         if (tokens.Count > 1 && tokens[0] == ".") tokens.RemoveAt(0);
         // `Somebody.set own to 5` sets the script's own variable.
-        if (tokens[0].EndsWith(".set", StringComparison.OrdinalIgnoreCase)) tokens[0] = "set";
+        if (tokens.Count > 0 && tokens[0].EndsWith(".set", StringComparison.OrdinalIgnoreCase)) tokens[0] = "set";
         return tokens.ToArray();
+
+        // `"10F57E".Activate` tells a form by the number the editor shows for it, which is a name like any other once it is written in full.
+        bool NumberedName(List<string> before, Match match)
+        {
+            if (before.Count == 0 || match.Index == 0) return false;
+            var last = before[^1];
+            if (match.Value == "." && line[match.Index - 1] == '"' && last.Length is >= 6 and <= 10 && last[0] == '"' &&
+                uint.TryParse(last.AsSpan(1, last.Length - 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var number))
+            { before[^1] = number.ToString("X8", CultureInfo.InvariantCulture) + "."; return true; }
+            // A name that begins with a digit is put in quotes: `"1EKeithREF".Disable`.
+            if (match.Value == "." && line[match.Index - 1] == '"' && last.Length > 3 && last[0] == '"' && char.IsAsciiDigit(last[1]) && last.AsSpan(1, last.Length - 2).IndexOfAnyExcept(NameLetters) < 0)
+            { before[^1] = last[1..^1] + "."; quotedName = true; return true; }
+            if (quotedName && last[^1] == '.' && char.IsAsciiLetter(match.Value[0])) { before[^1] = last + match.Value; quotedName = false; return true; }
+            if (last.Length != 9 || last[^1] != '.' || !char.IsAsciiLetter(match.Value[0])) return false;
+            before[^1] = last + match.Value; return true;
+        }
 
         // Source command arguments permit optional commas. Quoted strings are
         // complete tokens above, so their commas remain part of the argument.

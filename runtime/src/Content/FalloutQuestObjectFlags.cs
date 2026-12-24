@@ -81,9 +81,8 @@ internal sealed class FalloutQuestObjectFlags(FalloutPluginStack records)
 
     private static void RequireMutableType(string type)
     {
-        if (type is "TACT" or "NPC_" or "CREA")
-            throw new NotSupportedException("Actor quest-object changes require their process-priority and cleanup owners.");
-        if (type is not ("ARMO" or "BOOK" or "MISC" or "WEAP" or "AMMO" or "KEYM" or "ALCH" or "IMOD"))
+        // For people the mark only says that their bodies are to be kept, and none is ever cleared away here.
+        if (type is not ("TACT" or "NPC_" or "CREA" or "ARMO" or "BOOK" or "MISC" or "WEAP" or "AMMO" or "KEYM" or "ALCH" or "IMOD"))
             throw new NotSupportedException($"Quest-object mutation for {type} has no source type contract.");
     }
 }

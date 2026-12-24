@@ -22,7 +22,7 @@ internal static class RadioContracts
                     Field("SCTX", Encoding.ASCII.GetBytes("scn Reception\nbegin GameMode\nTTW_EnableRadioFix 1\nend\n\0"))),
                 Record("SCPT", 1011, 0, Field("SCHR", scriptHeader),
                     Field("SLSD", slot), Field("SCVR", Encoding.ASCII.GetBytes("first\0")),
-                    Field("SLSD", slot), Field("SCVR", Encoding.ASCII.GetBytes("other\0")),
+                    Field("SLSD", [.. slot[..16], 1, .. slot[17..]]), Field("SCVR", Encoding.ASCII.GetBytes("first\0")),
                     Field("SCTX", Encoding.ASCII.GetBytes("scn Invalid\nbegin GameMode\nend\n\0"))),
                 Record("QUST", 1020, 0, Field("DATA", [1, 0]), Field("SCRI", BitConverter.GetBytes(1010u))),
                 Record("QUST", 1021, 0, Field("DATA", [1, 0]), Field("SCRI", BitConverter.GetBytes(1011u))),

@@ -9,6 +9,7 @@ internal partial class RuntimeNativePlayer
     private Func<FalloutFormKey, FalloutFormKey, FalloutCondition, float>? _weaponTouchCondition;
     private Action<float>? _weaponTouchHealthDamage;
     private readonly Dictionary<FalloutFormKey, FalloutIngestible?> _weaponTouchSources = [];
+    private long _touchSourcesRead;
 
     internal void ConfigureWeaponTouchEffects(Func<FalloutFormKey, FalloutFormKey, FalloutCondition, float> condition,
         Action<float> healthDamage)
@@ -25,6 +26,7 @@ internal partial class RuntimeNativePlayer
 
     internal FalloutIngestible? SelectWeaponTouchEffects(FalloutFormKey target, FalloutFormKey caster, FalloutFormKey weapon)
     {
+        if (_touchSourcesRead != _presentationRecords!.ChangeRevision) { _weaponTouchSources.Clear(); _touchSourcesRead = _presentationRecords.ChangeRevision; }
         if (!_weaponTouchSources.TryGetValue(weapon, out var source))
             _weaponTouchSources.Add(weapon, source = FalloutWeaponTouchEffects.Read(_presentationRecords!, weapon));
         return source is null ? null : SelectDeliveredTouchEffects(target, caster, source);

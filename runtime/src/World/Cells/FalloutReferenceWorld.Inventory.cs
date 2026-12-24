@@ -260,7 +260,7 @@ internal sealed partial class FalloutReferenceWorld
         inventory.Contents.Equip(records, item, noUnequip);
         if (inventory.Contents.Revision == revision) return;
         inventory.Unequipped.Remove(item);
-        if (reference != records.RuntimeFormKey(0x14)) Get(reference).Happen("OnActorEquip", item: item);
+        if (reference != records.RuntimeFormKey(0x14)) { Get(reference).Happen("OnActorEquip", item: item); Worn(reference, item); }
         if (records.GetEffective(InventoryBase(reference)).Signature == "NPC_") InvalidateActorAppearance(reference);
     }
 
@@ -325,7 +325,7 @@ internal sealed partial class FalloutReferenceWorld
             foreach (var item in FalloutActorArmorSelection.Select(candidates))
             {
                 inventory.Contents.Equip(records, item);
-                if (reference != records.RuntimeFormKey(0x14)) Get(reference).Happen("OnActorEquip", item: item);
+                if (reference != records.RuntimeFormKey(0x14)) { Get(reference).Happen("OnActorEquip", item: item); Worn(reference, item); }
             }
             inventory.InitialArmorResolved = true;
         }

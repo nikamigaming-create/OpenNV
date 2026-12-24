@@ -30,6 +30,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             "hasmagiceffect" => player && _ingestibles.Holds(form!.Value, effect: true) || !player && _scripts.References!.ActorHolds(target, form!.Value, effect: true) || _deliveredEffects.Holds(target, form!.Value, effect: true) ? 1 : 0,
             "isspelltarget" => player && _ingestibles.Holds(form!.Value, effect: false) || !player && _scripts.References!.ActorHolds(target, form!.Value, effect: false) || _deliveredEffects.Holds(target, form!.Value, effect: false) ? 1 : 0,
             "getiscurrentweather" => _skyLighting?.ActiveWeather.Form == form ? 1 : 0,
+            // Held back by a script (1), heard (2) or neither.
+            "ismusicplaying" => _scriptMusic?.Held == true ? 1 : _scriptMusic?.Playing == true ? 2 : 0,
             "israining" => _skyLighting?.ActiveWeather.Rains == true ? 1 : 0,
             _ => null,
         };
@@ -63,6 +65,17 @@ internal partial class RuntimeNativeOpeningStageDriver
             case "modweaponhealthperc" or "setweaponhealthperc" when player:
                 _inventory.SetEquippedWeaponHealthPercentage(_pluginStack, operation == "setweaponhealthperc" ? numbers[0] :
                     Math.Clamp(_inventory.EquippedWeaponHealthPercentage(_pluginStack) + numbers[0], 0, 100));
+                return true;
+            case "setmusicstate":
+                if (numbers[0] is 0 or 1) _scriptMusic?.Hold(numbers[0] == 1); else _scriptMusic?.End();
+                return true;
+            case "castimmediate":
+                try
+                {
+                    PrepareReceivedEffects(target, forms.Count > 1 ? forms[1] : target, _pluginStack.GetEffective(forms[0]).Signature == "ENCH"
+                        ? FalloutIngestible.ReadWeaponEnchantment(_pluginStack, forms[0]) : FalloutIngestible.ReadActorEffect(_pluginStack, forms[0]))();
+                }
+                catch (NotSupportedException error) { GD.PushWarning($"OPENNV_SCRIPT_EFFECT_UNBOUND target={target} effect={forms[0]} reason={error.Message}"); }
                 return true;
             case "castimmediateonself":
                 try

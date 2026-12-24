@@ -22,7 +22,7 @@ internal static class TransientExplosionContracts
                 Record("SCPT", 0x802, Field("SCHR", header), Field("SLSD", local), Field("SCVR", Text("created")),
                     Field("SLSD", count), Field("SCVR", Text("count")),
                     Field("SCRO", BitConverter.GetBytes(0x800u)), Field("SCRO", BitConverter.GetBytes(0x900u)),
-                    Field("SCTX", Text("ref created\nshort count\nbegin GameMode\nif count == 0\nset created to PlaceAtMe Impulse\nMarker.PlaceAtMe Impulse\nset count to 1\nendif\nend"))),
+                    Field("SCTX", Text("ref created\nshort count\nbegin GameMode\nif count == 0\nset created to PlaceAtMe Impulse\nMarker.PlaceAtMe Impulse\ncreated.SetScale .5\ncreated.SetPos Z 40\ncreated.Disable\nset count to 1\nendif\nend"))),
                 Record("CELL", 0x810, Field("DATA", [1])), Group(0x810, reference)));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Explosion.esm"]);
             CheckSchemaAdmission(Path.Combine(directory.FullName, "invalid-save.json"));
@@ -30,15 +30,16 @@ internal static class TransientExplosionContracts
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x810)));
             var completions = new Dictionary<uint, Action>();
-            var starts = 0;
+            var starts = 0; var told = new List<(uint, int, float)>(); world.TransientExplosions.Adjust = (id, axis, value) => told.Add((id, axis, value));
             world.TransientExplosions.Prepare = request => new(world.Placement(request.Caller), (id, completed, _) =>
             { starts++; completions.Add(id, completed); }, () => { });
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => { }));
             var result = scripts.Dispatch(Key(0x900), "GameMode");
             Check(result.Error is null && starts == 2 && world.Get(Key(0x900)).Read(1) == 0xff000001 &&
                 world.Get(Key(0x900)).Read(2) == 1, "Script statement or typed PlaceAtMe result failed: " + result.Error);
+            Check(told.SequenceEqual([(0xff000001u, -1, .5f), (0xff000001u, 2, 40f)]), "A blast did not hear its size and place.");
             Reject(() => world.Capture());
-            completions[0xff000001]();
+            completions[0xff000001](); world.TransientExplosions.Change(0xff000001, -1, 2); Check(told.Count == 2, "A blast that is out was still told something.");
             Reject(() => world.TransientExplosions.Capture());
             completions[0xff000002]();
             var snapshot = Cold(world.TransientExplosions.Capture());

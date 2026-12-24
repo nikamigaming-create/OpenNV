@@ -13,6 +13,7 @@ internal enum FalloutScriptFactKind
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
     Murders, MurderGrudge, VatsTarget,
+    InteractionDisabled, CombatDisabled, NotEdible,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -68,10 +69,11 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.CellImageSpace: Is(fact.Subject, "CELL"); Is(fact.Form, "IMGS"); break;
             case FalloutScriptFactKind.CellName: Is(fact.Subject, "CELL"); Is(fact.Form, "MESG", "NPC_", "CREA", "MISC", "ACTI", "CELL"); break;
             case FalloutScriptFactKind.CellPublic: Is(fact.Subject, "CELL"); break;
+            case FalloutScriptFactKind.InteractionDisabled: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.OwnerCleared: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.MerchantContainer: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "REFR"); break;
             case FalloutScriptFactKind.ActorName or FalloutScriptFactKind.ActorStopped or FalloutScriptFactKind.ForceSneak or FalloutScriptFactKind.ForceFlee or
-                FalloutScriptFactKind.Eaten or FalloutScriptFactKind.PowerArmorTraining:
+                FalloutScriptFactKind.Eaten or FalloutScriptFactKind.PowerArmorTraining or FalloutScriptFactKind.CombatDisabled or FalloutScriptFactKind.NotEdible:
                 Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA"); break;
             case FalloutScriptFactKind.Disposition: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;
@@ -308,7 +310,12 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Puts one of a levelled actor into the world, as hard as asked (0 easy to 3 boss, 4 as the player is).</summary>
     internal uint PlaceLeveledActor(FalloutFormKey form, FalloutReferencePlacement at, double? difficulty)
     {
-        if (difficulty is { } level && level is not (0 or 1 or 2 or 3 or 4)) throw new InvalidDataException("Levelled actor difficulty is not 0 to 4.");
+        // Scripts also throw dice for it, and any other number is as good as asking for none.
+        if (difficulty is { } level)
+        {
+            if (!double.IsFinite(level)) throw new InvalidDataException("Levelled actor difficulty is not a number.");
+            if (level is not (0 or 1 or 2 or 3 or 4)) { Console.WriteLine($"OPENNV_LEVELED_DIFFICULTY_UNKNOWN form={form} value={level}"); difficulty = null; }
+        }
         if (records.GetEffective(form).Signature is not ("NPC_" or "CREA")) throw new NotSupportedException("A levelled actor to place is not NPC_ or CREA.");
         return Place(form, Beside(at, 0, 0, 0), difficulty is { } value ? (int)value : 4);
     }

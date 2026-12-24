@@ -121,7 +121,7 @@ internal static class FactionRelationContracts
                 Query(world, sameCell with { Argument1 = 0x92 }) == 0,
                 "Same-cell scope ignored current moved placement, package target or explicit source reference.");
             Reject(() => Query(world, sameCell));
-            Reject(() => Query(world, sameCell with { Argument2 = 1 }, playerHere));
+            Require(Query(world, sameCell with { Argument2 = 1 }, playerHere) == 1, "An argument without a use changed the same-cell answer.");
             ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 3 }, playerHere));
             ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 2, Reference = 0 }, playerHere));
             world.Get(Key(0x91)).QuerySpatialPlacement = () => playerElsewhere;

@@ -17,7 +17,7 @@ internal static partial class RuntimeNativeExplosionCombat
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(shooter);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        explosion.RequireRuntimeDamageOwner();
+        explosion.RequireRuntimeDamageOwner(); damage = damage with { Blast = explosion.Form };
         if (!point.IsFinite() || !float.IsFinite(unitsToMeters) || unitsToMeters <= 0 || collisionMask == 0)
             throw new InvalidDataException("Explosion query inputs are invalid.");
         var exposureDone = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -90,7 +90,7 @@ internal static partial class RuntimeNativeExplosionCombat
         }
         // Whatever part the blast went off at takes it; anybody else suffers it as a whole.
         var touched = Touching(space, parameters, point);
-        damage = damage with { Blast = true };
+        damage = damage with { Blasted = true };
         var targetsDone = System.Diagnostics.Stopwatch.GetTimestamp();
         var actorContacts = actorTargets.OrderBy(pair => pair.Value.Distance).Where(target => explosion.IgnoresLineOfSight ||
             ClearLineOfSight(space, point, ((Node3D)target.Value.Collider).GlobalPosition,

@@ -72,7 +72,8 @@ internal static class FalloutScriptLocals
                 // SLSD also carries an initial payload at bytes 8..15; runtime
                 // cell owners must preserve that payload and source entry order.
                 // Declaration equality does not certify runtime-cell equality.
-                if (previous.Name != name || previous.Flags != flags)
+                // A few scripts give one slot two names; both then mean the same variable.
+                if (previous.Name == name ? previous.Flags != flags : !variables.TryAdd(name, (index.Value, previous.Flags)))
                     throw new InvalidDataException($"Conflicting duplicate script variable slot {index} in {script}.");
             }
             else
@@ -97,7 +98,7 @@ internal static class FalloutScriptLocals
 
     internal static IReadOnlyDictionary<uint, FalloutScriptLocalDeclaration> ReadSlots(
         FalloutPluginRecord script) =>
-        ReadDeclarations(script).Values.ToDictionary(declaration => declaration.Index);
+        ReadDeclarations(script).Values.DistinctBy(declaration => declaration.Index).ToDictionary(declaration => declaration.Index);
 
     private static IReadOnlyDictionary<string, FalloutScriptLocalKind> ReadSourceKinds(
         FalloutFormKey script, IReadOnlyList<FalloutPluginSubrecord> fields, IReadOnlyDictionary<uint, (byte Flags, string Name)> declarations)

@@ -63,8 +63,7 @@ internal sealed partial class FalloutReferenceWorld
     internal float QueryMenuMode(FalloutConditionQuery condition)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (condition.Argument2 != 0)
-            throw new InvalidDataException("MenuMode condition has an unexpected second argument.");
+        if (condition.Argument2 != 0) FalloutConditionRuntime.Spare(condition);
         return (float)Menus.Query(condition.Argument1);
     }
 

@@ -63,6 +63,7 @@ internal partial class RuntimeNativeNpc
     internal bool GestureShown => _animation is not null || _responseIdleActive || IdleSnapshotActive || _queuedIdleRequest is not null || _outgoingIdles.Count != 0;
     internal string? StandingMovement => _baseResource;
     internal bool ScriptIdlePlaying => _currentIdleRequest is not null;
+    internal void EndScriptIdle() { if (ScriptIdlePlaying) CancelIdle(); }
     private bool _idleNaturalEndPending;
     private bool _idleRetirementPending;
     private Func<bool>? _idleRequestsReady;

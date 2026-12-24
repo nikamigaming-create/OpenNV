@@ -114,7 +114,8 @@ internal static class QuestObjectContracts
                 "Fallback leveled addition did not use the shared current-level owner.");
             var beforeFlag = JsonSerializer.Serialize(records.QuestObjects.Capture());
             Reject(() => Execute("SetQuestObject QuestLoot 2"));
-            Reject(() => records.QuestObjects.Set(Key(7), true));
+            records.QuestObjects.Set(Key(7), true); if (!records.QuestObjects.IsQuestObject(Key(7))) throw new InvalidDataException("A person could not be marked as needed by a quest.");
+            records.QuestObjects.Set(Key(7), false);
             Require(beforeFlag == JsonSerializer.Serialize(records.QuestObjects.Capture()), "Invalid flag/type changed shared form state.");
             inventory.RemoveAll(records, true, null, false, false);
             Require(inventory.Items.Count == 0 && item.Flags == 0x400 && sourceHash.AsSpan().SequenceEqual(SHA256.HashData(item.ReadData())),

@@ -153,6 +153,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
 
     private void Explode(Burst burst, FalloutExplosion blast, Vector3 point)
     {
+        world.Impact(burst.Armed.Shot.Projectile.Form, burst.Shooter, burst.Armed.Shot.Weapon, null, point);
         try { burst.Armed.Effects.Explosion(blast, point); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         { GD.PushError($"OPENNV_EXPLOSION_EFFECT_UNBOUND shooter={burst.Shooter} {error.Message}"); }
@@ -176,6 +177,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
     private void Strike(Burst burst, Node? collider, Godot.Collections.Dictionary collision, Vector3 point, Vector3 normal, Vector3 direction, FalloutWeaponDamage damage)
     {
         var shot = burst.Armed.Shot; var player = context.Player(); FalloutActorHit? struck = null; var flesh = false;
+        world.Impact(shot.Projectile.Form, burst.Shooter, shot.Weapon, collider is null ? null : context.CollisionReference?.Invoke(collider.GetInstanceId()), point);
         if (burst.Harmless)
         {
             if (Struck(collider) is { } touched) { flesh = touched == records.RuntimeFormKey(0x14) || FalloutReferenceHitEvents.IsActor(records, touched); Touch(burst, touched); }

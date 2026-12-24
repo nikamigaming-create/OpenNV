@@ -14,7 +14,7 @@ internal static class PlacedAtRuntimeContracts
             var header = new byte[20]; BitConverter.GetBytes(2).CopyTo(header, 12); var first = new byte[24]; first[0] = 1; first[16] = 1; var second = new byte[24]; second[0] = 2;
             var own = new byte[20]; BitConverter.GetBytes(1).CopyTo(own, 12); var beats = new byte[24]; beats[0] = 1; var pose = new byte[24]; BitConverter.GetBytes(10f).CopyTo(pose, 0); BitConverter.GetBytes(20f).CopyTo(pose, 4);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Placed.esm"), Join(Record("TES4", 0),
-                Record("ACTI", 0x801, Field("SCRI", BitConverter.GetBytes(0x802u))), Record("STAT", 0x803), Record("ACTI", 0x804, Field("EDID", Text("Thing")), Field("SCRI", BitConverter.GetBytes(0x805u))),
+                Record("ACTI", 0x801, Field("SCRI", BitConverter.GetBytes(0x802u))), Record("STAT", 0x803), Record("NPC_", 0x806, Field("ACBS", new byte[24])), Record("ACTI", 0x804, Field("EDID", Text("Thing")), Field("SCRI", BitConverter.GetBytes(0x805u))),
                 Record("SCPT", 0x802, Field("SCHR", header), Field("SLSD", first), Field("SCVR", Text("made")), Field("SLSD", second), Field("SCVR", Text("count")), Field("SCRO", BitConverter.GetBytes(0x804u)),
                     Field("SCTX", Text("ref made\nshort count\nbegin GameMode\nif count == 0\nset made to PlaceAtMe Thing 3 100 1\nmade.Disable\nset count to 1\nendif\nend\nbegin OnLoad\nset count to PlaceAtReticle Thing 1 0 500\nend"))),
                 Record("SCPT", 0x805, Field("SCHR", own), Field("SLSD", beats), Field("SCVR", Text("beats")), Field("SCTX", Text("short beats\nbegin GameMode\nset beats to beats + 1\nend"))),
@@ -44,6 +44,12 @@ internal static class PlacedAtRuntimeContracts
             var again = later.ComposeResidency(FalloutCellSceneReader.Read(cold, Key(0x810)), .0142875f); var stands = again.References.Where(one => FalloutPluginStack.IsPlaced(one.FormKey)).ToArray();
             Check(stands.Length == 3 && stands.Count(one => !later.IsEnabled(one.FormKey)) == 1 && stands.Count(one => later.Get(one.FormKey).Read(1) == 1) == 2 && later.CapturePlacedAtRuntime().Count == 3, "A save lost what was placed.");
             Reject(() => cold.AddPlaced(kept[0] with { Base = Key(0x803) })); Reject(() => later.Place(Key(0x804), new(Key(0x810), [float.NaN, 0, 0], [0, 0, 0]))); Check(later.CapturePlacedAtRuntime().Count == 3, "A refused placement left something behind.");
+            foreach (var (asked, kept4) in new[] { (2d, 2), (4d, 4), (7d, 4), (-1d, 4) })
+            {
+                var id = later.PlaceLeveledActor(Key(0x806), new(Key(0x810), [0, 0, 0], [0, 0, 0]), asked);
+                Check(later.CapturePlacedAtRuntime().Single(one => one.Id == id).Difficulty == kept4, "A thrown difficulty was not taken as none.");
+            }
+            Reject(() => later.PlaceLeveledActor(Key(0x806), new(Key(0x810), [0, 0, 0], [0, 0, 0]), double.NaN));
             Console.WriteLine("PASS placed-at-runtime scripts cell pose save");
         }
         finally { directory.Delete(true); }

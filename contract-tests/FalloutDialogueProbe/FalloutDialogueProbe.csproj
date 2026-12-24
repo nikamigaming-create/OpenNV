@@ -108,5 +108,6 @@
     <Compile Include="../../runtime/src/Content/Definitions/FalloutActorValueId.cs" Link="FalloutActorValueId.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutActorValueNames.cs" Link="FalloutActorValueNames.cs" />
     <Compile Include="../../runtime/src/Content/FalloutExecutableDiscoveryHud.cs" Link="FalloutExecutableDiscoveryHud.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

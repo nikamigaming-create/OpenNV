@@ -166,6 +166,7 @@ internal static class FalloutNvseNumericExpression
                 left = Variable(token, bareSourceName, values);
             }
 
+            var compared = false;
             while (at < tokens.Count)
             {
                 if (tokens[at] == ".")
@@ -199,6 +200,13 @@ internal static class FalloutNvseNumericExpression
                 // operators follow the documented NVSE precedence table.
                 var right = Read(op is "=" or ":=" ? priority - 1 : priority);
                 left = Combine(op, before, right, values, nvseLogical);
+                compared |= op is "==" or "!=" or "<" or ">" or "<=" or ">=" or "&&" or "||";
+            }
+            // Two comparisons side by side with no word between them, as a few of the games' own scripts have it. Both must hold.
+            if (precedence < 0 && compared && at < tokens.Count && CanStartOperand(tokens[at]))
+            {
+                if (MissingWords.TryAdd(string.Join(' ', tokens), true)) Console.WriteLine($"OPENNV_SCRIPT_MISSING_OPERATOR taken=and text={string.Join(' ', tokens)}");
+                left = Combine("&&", left, Read(precedence), values, nvseLogical);
             }
             return left;
         }
@@ -299,13 +307,14 @@ internal static class FalloutNvseNumericExpression
     // Owned editor IDs can start with digits. Keep the same complete token
     // that the lexer retained; actual numeric literals still take precedence.
     internal static bool Identifier(string token) => Regex.IsMatch(token,
-        @"^(?:[A-Za-z_$]|[0-9]+[A-Za-z_])[A-Za-z0-9_.]*$", RegexOptions.CultureInvariant) &&
+        @"^(?:[A-Za-z_$]|[0-9]+[A-Za-z_]|[0-9]{8}\.[A-Za-z_])[A-Za-z0-9_.]*$", RegexOptions.CultureInvariant) &&
         token != "$" && (!char.IsAsciiDigit(token[0]) || !TryLiteral(token, out _));
 
     // Optional command arguments are whitespace-delimited in compiled source.
     // A bare prefix operator after the last required argument is therefore an
     // expression operator, not an omitted argument. Negative optional values
     // remain expressible as a parenthesized expression, e.g. (-1).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> MissingWords = new();
     private static bool CanStartOperand(string token) => token is "(" ||
         token.Equals("ToString", StringComparison.OrdinalIgnoreCase) ||
         token.Length >= 2 && token[0] == '"' && token[^1] == '"' ||

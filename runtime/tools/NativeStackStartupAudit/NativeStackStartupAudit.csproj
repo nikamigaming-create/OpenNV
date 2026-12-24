@@ -33,5 +33,6 @@
     <Compile Include="..\..\src\Content\FalloutDoorTransition.cs" Link="FalloutDoorTransition.cs" />
     <Compile Include="..\..\src\Content\FalloutLandscapeTransport.cs" Link="FalloutLandscapeTransport.cs" />
     <Compile Include="..\..\src\Content\FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
+    <Compile Include="..\..\src\Content\FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

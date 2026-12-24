@@ -358,6 +358,7 @@ internal sealed partial class RuntimeNativeActorCombat
         FalloutActorHit? actorHit = null;
         var playerHit = part is not null;
         var hitReference = collider is null ? null : _context?.CollisionReference?.Invoke(collider.GetInstanceId());
+        if (shot.Projectile.ExplosionSource is null) _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, hitReference, point);
         try { RuntimeNativeProjectileImpulse.Apply(_records, shot.Projectile, collider, point, direction, _skeleton.UnitsToMetres); }
         catch (Exception error)
         {
@@ -589,6 +590,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (shot.Projectile.ExplosionSource is not null) return;
         var hitReference = contact.Collider is null ? null : _context?.CollisionReference?.Invoke(contact.Collider.GetInstanceId());
+        _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, hitReference, contact.Point);
         if (contact.Collider is { } objectCollider && RuntimeNativeDestructible.Find(objectCollider) is { } destructible)
             destructible.Hit(damage.Amount, _state.Reference);
         byte? part = null;
@@ -652,6 +654,7 @@ internal sealed partial class RuntimeNativeActorCombat
         FalloutWeaponDamage blastDamage, Vector3 point)
     {
         if (shot.Projectile.ExplosionSource is not { } explosion) return;
+        _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, null, point);
         try { _enemyShotEffects!.Explosion(explosion, point); }
         catch (Exception error) { GD.PushError($"OPENNV_EXPLOSION_EFFECT_UNBOUND reference={_state.Reference} {error.Message}"); }
         _lastExplosion = RuntimeNativeExplosionCombat.Detonate(_actor, _actor, _records, explosion, blastDamage,

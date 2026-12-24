@@ -94,7 +94,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         _world = world;
         _quests = quests;
         _host = host with { Sitting = host.Sitting ?? GetSitting };
-        _scripts = new(records, world, quests, _host); _scripts.AnswerConditions();
+        _scripts = new(records, world, quests, _host); _scripts.AnswerConditions(); world.BindHandlers(_host.Events?.Handlers);
         _continueInventoryGameMode = () => IsProcessing() && !GetTree().Paused;
         _continueInventoryMenuEvents = () => IsProcessing() && GetTree().Paused;
         _transform = transform; _unitsToMeters = unitsToMeters; _collisionMask = collisionMask;

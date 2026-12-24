@@ -16,16 +16,18 @@ public partial class RuntimeCoordinator
 
     private void OpenNativeWait() => OpenNativeRest(null);
 
-    private void OpenNativeRest(FalloutFormKey? bed)
+    // Whoever sleeps rough, by a perk or at a fire, has no bed and sleeps all the same.
+    private void OpenNativeRest(FalloutFormKey? bed, bool rough = false)
     {
         if (_nativeOpeningStageDriver is not { } driver || _nativeGameTime is not { } clock || _nativePlayer is not { } player || _nativeDoorLoading ||
             driver.AnotherMenuOpen || GetTree().Paused || player.FurnitureActive) return;
-        if (NativeRestRefusal(bed) is { } refusal)
+        var sleep = bed is not null || rough;
+        if (NativeRestRefusal(bed, sleep) is { } refusal)
         {
             _nativeInventory.Notifications.Publish([new(FalloutHudEventKind.ExecutableNotice, bed ?? NativePlayerReference, 0, Text: refusal)]);
             GD.Print($"OPENNV_REST_REFUSED bed={bed} reason={refusal}"); return;
         }
-        var sleep = bed is not null; NativeOwnedSleepWaitMenu menu = null!; var start = clock.DaysPassed;
+        NativeOwnedSleepWaitMenu menu = null!; var start = clock.DaysPassed;
         driver.OpenServiceMenu(close => menu = new(_nativePluginStack!, sleep, NativeRestTime, () => PassNativeHour(sleep), slept =>
         {
             _nativeSleeping = false; _nativeSleepHours = 0;
@@ -70,9 +72,9 @@ public partial class RuntimeCoordinator
         if (_nativeRestMenu is { Counting: true } menu && IsInstanceValid(menu) && _nativeOpeningStageDriver?.ServiceMenu == menu) menu.End(false);
     }
 
-    private string? NativeRestRefusal(FalloutFormKey? bed)
+    private string? NativeRestRefusal(FalloutFormKey? bed, bool sleep)
     {
-        var world = _nativeReferences!; var player = _nativePlayer!; var sleep = bed is not null;
+        var world = _nativeReferences!; var player = _nativePlayer!;
         if (_nativeOpeningStageDriver!.Vitals.HitPoints <= 0) return "sNoWaitTakingHealthDamage";
         if (bed is { } place && !world.PlayerMayUse(place)) return "sNoSleepInOwnedBed";
         if (world.PlayerInCombat() || NativeFoesNear()) return sleep ? "sNoSleepHostileActorsNear" : "sNoWaitHostilActorsNear";

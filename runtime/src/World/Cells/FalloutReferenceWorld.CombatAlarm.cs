@@ -28,7 +28,7 @@ internal sealed partial class FalloutReferenceWorld
         var actor = Actor(reference);
         if (target == reference) throw new InvalidDataException("An actor cannot start combat against itself.");
         if (records.RuntimeFormId(target) != 0x14) _ = Actor(target);
-        if (!IsEnabled(reference) || actor.Injury?.Dead == true || actor.Unconscious)
+        if (!IsEnabled(reference) || actor.Injury?.Dead == true || actor.Unconscious || ScriptFact(FalloutScriptFactKind.CombatDisabled, reference) is { Number: not 0 })
             return; // Nobody who is gone, dead or out cold takes up a fight.
         if (records.RuntimeFormId(target) != 0x14 && Actor(target).EssentialKnockout is not null || actor.EssentialKnockout is not null) return;
         if (ordered && SparesFriend(reference, target)) return;

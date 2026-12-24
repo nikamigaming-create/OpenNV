@@ -243,9 +243,7 @@ internal static class FalloutCellSceneReader
             }
             var values = Values(record);
             var model = OptionalSingle(values, "MODL", record);
-            var modelPath = model is null ? null : NormalizeModelPath(Text(model), record.Signature);
-            if (model is not null && modelPath!.Length == 0)
-                throw Error(record, "MODL has an empty model path");
+            var modelPath = model is null ? null : UsableModelPath(Text(model), record);
             var light = record.Signature == "LIGH" ? ReadLight(values, record) : null;
             bases.Add(baseKey, new FalloutBaseObjectDefinition(
                 baseKey,
@@ -471,6 +469,14 @@ internal static class FalloutCellSceneReader
             return string.Empty;
         var end = Array.IndexOf(data, (byte)0);
         return Encoding.UTF8.GetString(data, 0, end < 0 ? data.Length : end);
+    }
+
+    // A few records name no file at all, or one on the machine it was made on. Such a thing has no shape, and the place it is in is there all the same.
+    private static string? UsableModelPath(string value, FalloutPluginRecord record)
+    {
+        if (value.AsSpan().Trim().Trim('\\').Trim('/').IsEmpty) return null;
+        if (!value.Contains(':')) return NormalizeModelPath(value, record.Signature);
+        Console.WriteLine($"OPENNV_MODEL_PATH_UNUSABLE record={record.FormKey} path={value.Trim()}"); return null;
     }
 
     internal static string NormalizeModelPath(string value, string signature)

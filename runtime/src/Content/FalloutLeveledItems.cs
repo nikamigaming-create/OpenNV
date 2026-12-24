@@ -93,7 +93,6 @@ internal static class FalloutLeveledItems
                     {
                         if (bytes.Length != 12) throw new NotSupportedException("Leveled-list entry layout is unbound.");
                         var quantity = BinaryPrimitives.ReadUInt16LittleEndian(bytes[8..]);
-                        if (quantity == 0) throw new InvalidDataException("Leveled-list quantity is zero.");
                         entries.Add(new(BinaryPrimitives.ReadUInt16LittleEndian(bytes), record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..])),
                             quantity, inherited, inheritedExtraPresent));
                     }
@@ -138,7 +137,8 @@ internal static class FalloutLeveledItems
                 {
                     if (chance > 0 && random(100) < chance) continue;
                     var selected = (flags & 4) != 0 ? eligible : [eligible[checked((int)random((uint)eligible.Length))]];
-                    foreach (var entry in selected) Expand(entry.Form, checked(entry.Count * multiplier), entry.Extra, entry.ExtraPresent, local);
+                    // An entry may be chosen that gives none of its things.
+                    foreach (var entry in selected.Where(entry => entry.Count != 0)) Expand(entry.Form, checked(entry.Count * multiplier), entry.Extra, entry.ExtraPresent, local);
                 }
                 // Each native resolver level builds its own temporary
                 // container, then prepends/merges that traversal into its

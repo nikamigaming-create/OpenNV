@@ -46,12 +46,22 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
 
     public override void _Ready()
     {
-        _world.TransientExplosions.Prepare = _prepare; _world.TransientExplosions.Standing = _world.PlacementNow;
+        _world.TransientExplosions.Prepare = _prepare; _world.TransientExplosions.Adjust = Adjust; _world.TransientExplosions.Standing = _world.PlacementNow;
     }
 
     public override void _ExitTree()
     {
         if (_world.TransientExplosions.Prepare == _prepare) _world.TransientExplosions.RetirePresentation();
+    }
+
+    private readonly Dictionary<uint, Node3D> _seen = [];
+
+    private void Adjust(uint id, int axis, float value)
+    {
+        if (!_seen.TryGetValue(id, out var root) || !IsInstanceValid(root) || !root.IsInsideTree()) return;
+        if (axis < 0) { if (value > 0) root.Scale = Vector3.One * value; return; }
+        var at = root.GlobalPosition; value *= _player.UnitsToMeters;
+        root.GlobalPosition = axis switch { 0 => at with { X = value }, 1 => at with { Z = -value }, _ => at with { Y = value } };
     }
 
     private FalloutPreparedTransientExplosion? Prepare(FalloutTransientExplosionRequest request)
@@ -87,8 +97,8 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
         var prepared = _effects.PrepareExplosion(blast, new(basis, point));
         return new(placement, (id, completed, failed) =>
         {
-            var root = prepared.Start(completed, failed);
-            root.SetMeta("opennv_transient_reference", id);
+            var root = prepared.Start(() => { _seen.Remove(id); completed(); }, failed);
+            root.SetMeta("opennv_transient_reference", id); _seen[id] = root;
             _ = RuntimeNativeExplosionCombat.Detonate(root, root, _records, blast,
                 new(blast.Damage, 1, 0, 1), point, mask, units, request.Caller, _level(), _globals, _player, _damagePlayer);
             // What the blast leaves behind: a crater, a fire, a cloud.

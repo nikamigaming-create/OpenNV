@@ -9,6 +9,7 @@ internal partial class RuntimeNativePlayer
 {
     private readonly List<FalloutExplosionExposure> _explosionExposure = [];
     private readonly Dictionary<FalloutFormKey, FalloutExplosion> _exposureSources = [];
+    private long _exposureSourcesRead;
     private readonly Dictionary<FalloutFormKey, FalloutFormKey> _exposureSpaces = [];
     private Func<FalloutFormKey>? _exposureCell;
     private Action<float>? _applyRadiation;
@@ -52,6 +53,7 @@ internal partial class RuntimeNativePlayer
 
     private FalloutExplosion ExposureSource(FalloutFormKey key)
     {
+        if (_exposureSourcesRead != _presentationRecords!.ChangeRevision) { _exposureSources.Clear(); _exposureSourcesRead = _presentationRecords.ChangeRevision; }
         if (!_exposureSources.TryGetValue(key, out var source))
             _exposureSources.Add(key, source = FalloutExplosion.Read(_presentationRecords!, key));
         return source;

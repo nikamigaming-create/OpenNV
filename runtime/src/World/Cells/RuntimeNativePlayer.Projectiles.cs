@@ -214,7 +214,7 @@ internal partial class RuntimeNativePlayer
     {
         _damageError = null;
         if (shot.Projectile.ExplosionSource is not null) return;
-        var hitReference = HitReference(contact.Collider);
+        var hitReference = HitReference(contact.Collider); Impact(shot, hitReference, contact.Point);
         var destructible = contact.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         FalloutActorHit? actorHit = null;
         if (contact.Collider is { } collider && RuntimeNativeActorCombat.Find(collider) is { } combat)
@@ -257,6 +257,7 @@ internal partial class RuntimeNativePlayer
     private void ApplyProjectileFlightDetonation(FalloutWeaponShot shot, FalloutWeaponDamage blastDamage, Vector3 point)
     {
         if (shot.Projectile.ExplosionSource is not { } explosion) return;
+        Impact(shot, null, point);
         TryShotEffect("explosion", () => _shotEffects!.Explosion(explosion, point));
         _lastExplosion = RuntimeNativeExplosionCombat.Detonate(this, this, _presentationRecords!, Widened(explosion),
             blastDamage, point, CollisionMask | CollisionLayer, _configuration.World.GameUnitsToMeters,
@@ -319,7 +320,7 @@ internal partial class RuntimeNativePlayer
         FalloutWeaponDamage? damage, FalloutWeaponDamage? explosionDamage, FalloutFormKey? impactSet, FalloutPluginStack records, FalloutWeaponShot shot,
         FalloutFormKey attacker, int? level, FalloutGlobalState? globals)
     {
-        FalloutActorHit? actorHit = null;
+        FalloutActorHit? actorHit = null; if (shot.Projectile.ExplosionSource is null) Impact(shot, trace.HitReference, trace.Point);
         var destructible = trace.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         try { RuntimeNativeProjectileImpulse.Apply(records, shot.Projectile, trace.Collider, trace.Point, trace.Direction, UnitsToMeters); }
         catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_PROJECTILE_IMPULSE_UNBOUND " + error.Message); }

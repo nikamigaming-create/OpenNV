@@ -636,7 +636,13 @@ internal sealed partial class FalloutQuestScripts
             return;
         }
         FalloutPluginRecord? TryForm(string name) => instance.Bindings.TryForm(name);
-        FalloutPluginRecord Form(string name) => instance.Bindings.Form(name);
+        // A form that is written out, or that one of the script's own variables holds.
+        FalloutPluginRecord Form(string name)
+        {
+            if (TryForm(name) is not null || !instance.Bindings.HasVariable(name)) return instance.Bindings.Form(name);
+            var held = Read(name);
+            return held == 0 ? throw new FalloutScriptNoReferenceException(name) : _records.GetEffective(_records.RuntimeFormKey(checked((uint)held)));
+        }
         (FalloutFormKey Owner, uint Index) Variable(string name) => instance.Bindings.Variable(name);
         FalloutFormKey? Global(string name)
         {

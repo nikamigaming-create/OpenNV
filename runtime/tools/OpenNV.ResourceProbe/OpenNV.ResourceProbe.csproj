@@ -28,5 +28,6 @@
     <Compile Include="..\..\src\Content\FalloutCellScene.cs" Link="FalloutCellScene.cs" />
     <Compile Include="..\..\src\Content\NativeGameInstallation.cs" Link="NativeGameInstallation.cs" />
     <Compile Include="..\..\src\Content\RuntimeLiveContentSource.cs" Link="RuntimeLiveContentSource.cs" />
+    <Compile Include="..\..\src\Content\FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

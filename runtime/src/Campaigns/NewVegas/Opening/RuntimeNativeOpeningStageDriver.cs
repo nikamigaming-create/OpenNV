@@ -115,12 +115,12 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
         LastHitBy = damage.By; ++HitsTaken;
-        _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
+        _scripts.References?.PlayerStruck(damage); _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
         var defense = ReadSharedPlayerDefense(); var amount = damage.Amount; var limb = damage.LimbMultiplier;
         FalloutStrike? strike = null;
         if (damage.By is { } attacker && _scripts.References is { } world)
         {
-            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blast, false);
+            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blasted, false);
             defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
         }
         if (amount > 0) Look(HitLook);
