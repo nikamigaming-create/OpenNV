@@ -69,10 +69,9 @@ internal partial class RuntimeNativePlayer
     private IReadOnlyList<FalloutPlacedReference>? _placedAround;
     private FalloutPlacedReference[] _radiating = [];
 
-    /// <summary>The radiation in the air where the player stands, in rads a second.</summary>
+    /// <summary>The strongest radiation that reaches the player, in rads a second and before anything of their own keeps it off.</summary>
     internal float RadiationLevel { get; private set; }
 
-    // It is strongest in the middle of such a place and dies away towards its edge.
     private float RadiationInTheAir()
     {
         if (PlacedAround?.Invoke() is { } around && !ReferenceEquals(around, _placedAround))
@@ -80,26 +79,29 @@ internal partial class RuntimeNativePlayer
         var level = 0f; var at = GlobalPosition / UnitsToMeters;
         foreach (var place in _radiating)
         {
-            var away = at.DistanceTo(new(place.Position[0], place.Position[2], -place.Position[1])) / place.RadiusAdjustmentGameUnits!.Value;
-            if (away < 1 && _hitReferences?.IsEnabled(place.FormKey) != false) level += place.Radiation!.Value * (1 - away);
+            var here = FalloutRadiationAround.Place(place.Radiation!.Value, at.DistanceTo(new(place.Position[0], place.Position[2], -place.Position[1])), place.RadiusAdjustmentGameUnits!.Value);
+            if (here > level && _hitReferences?.IsEnabled(place.FormKey) != false) level = here;
         }
         return level;
     }
 
     private void AdvanceExplosionExposure(double delta)
     {
-        RadiationLevel = RadiationInTheAir();
-        if (RadiationLevel > 0 && delta > 0) _applyRadiation?.Invoke((float)(RadiationLevel * delta));
+        RadiationLevel = Math.Max(RadiationInTheAir(), RadiationInTheWater());
+        var dose = RadiationLevel * delta;
         for (var index = _explosionExposure.Count - 1; index >= 0; index--)
         {
             var exposure = _explosionExposure[index];
             var source = ExposureSource(exposure.Explosion);
             var step = Math.Min(delta, source.RadiationDissipationSeconds - exposure.ElapsedSeconds);
             if (ExposureSpace(exposure.Cell) == ExposureSpace(_exposureCell!()) && Camera.GlobalPosition.DistanceTo(new(exposure.Position[0], exposure.Position[1], exposure.Position[2])) <= source.RadiationRadius * UnitsToMeters)
-                _applyRadiation!((float)(source.RadiationLevel * step));
+            {
+                RadiationLevel = Math.Max(RadiationLevel, source.RadiationLevel); dose = Math.Max(dose, source.RadiationLevel * step);
+            }
             var elapsed = exposure.ElapsedSeconds + step;
             if (elapsed >= source.RadiationDissipationSeconds) _explosionExposure.RemoveAt(index);
             else _explosionExposure[index] = exposure with { ElapsedSeconds = elapsed };
         }
+        if (dose > 0) _applyRadiation?.Invoke((float)dose);
     }
 }

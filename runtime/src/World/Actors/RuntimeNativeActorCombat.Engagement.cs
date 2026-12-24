@@ -62,7 +62,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private object? _lastHitscanImpact;
     private object? _lastExplosion;
     private FalloutActorActivityState Activity => _actor is RuntimeNativeNpc npc ? npc.Activity : ((RuntimeNativeCreature)_actor).Activity;
-    internal bool OwnsPose => _state.KnockedDown || _fatigueKnockoutError is not null || _context is not null && (_state.Engagement is not null || _state.AggroWarning is not null || _state.Investigation is not null || ReactingToHit);
+    internal bool OwnsPose => _state.KnockedDown || _fatigueKnockoutError is not null || _context is not null && (_state.Engagement is not null || _state.AggroWarning is not null || _state.Investigation is not null || MindsProperty || ReactingToHit);
     internal bool Restrained => _state.Restrained;
     internal int? ScriptCombatProcedure => _state.Engagement is null ? null : _state.Engagement.Action == "flee" ? 16 : 13;
     internal int? ScriptCombatPackage => _state.Engagement is null ? null : _state.Engagement.Action == "flee" ? 10 : 5;
@@ -282,6 +282,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (AdvanceEssentialKnockdown(delta) || AdvanceKnockdown() || AdvanceHitReaction(delta) || Dazed(delta) || HeldStill || _engagementError is not null) return;
         try
         {
+            if (AdvanceProperty(player, delta)) return;
             if (_state.Engagement is null && !TryCompanionCombat())
             {
                 _detectionClock -= delta; _shaken = Math.Max(0, _shaken - delta); _passing = Math.Max(0, _passing - delta);

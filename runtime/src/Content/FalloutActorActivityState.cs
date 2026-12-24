@@ -35,8 +35,9 @@ internal sealed class FalloutActorActivityState
     {
         if (PlantedExplosive)
             throw new NotSupportedException("Active planted-explosive notification requires its projectile continuation owner.");
-        if (Swimming || ForceHitReaction)
-            throw new NotSupportedException("Active swimming/forced-hit process requires its exact continuation owner.");
+        // Whether somebody swims is seen again from the water around them, so it is not kept.
+        if (ForceHitReaction)
+            throw new NotSupportedException("Active forced-hit process requires its exact continuation owner.");
         return new(Alerted, Attacked, WeaponDrawn, Running, Sneaking, InCombat, Revision);
     }
 
@@ -71,8 +72,8 @@ internal sealed class FalloutActorActivityState
 
     internal void Restore(FalloutActorActivitySnapshot snapshot)
     {
-        if (Swimming || ForceHitReaction)
-            throw new NotSupportedException("Active swimming/forced-hit process must retire before activity restoration.");
+        if (ForceHitReaction)
+            throw new NotSupportedException("Active forced-hit process must retire before activity restoration.");
         snapshot.Validate();
         if (PlantedExplosive)
             throw new NotSupportedException("An active planted projectile must retire before restoring actor activity.");

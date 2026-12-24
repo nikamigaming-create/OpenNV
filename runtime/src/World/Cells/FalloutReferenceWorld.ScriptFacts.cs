@@ -12,6 +12,7 @@ internal enum FalloutScriptFactKind
     CellOwner, OwnerCleared, ActorName, CellName, CellImageSpace, MerchantContainer, ItemValue, Disposition,
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
+    Murders, MurderGrudge,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -74,9 +75,10 @@ internal sealed partial class FalloutReferenceWorld
                 Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA"); break;
             case FalloutScriptFactKind.Disposition: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;
-            case FalloutScriptFactKind.PlayerEnemy: Is(fact.Subject, "FACT"); break;
+            case FalloutScriptFactKind.PlayerEnemy or FalloutScriptFactKind.MurderGrudge: Is(fact.Subject, "FACT"); break;
             case FalloutScriptFactKind.Spell: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "SPEL"); break;
             case FalloutScriptFactKind.CaughtStealing: Is(fact.Subject, "NPC_", "CREA", "FACT", "ACHR"); break;
+            case FalloutScriptFactKind.Murders: Is(fact.Subject); break;
             case FalloutScriptFactKind.ZoneRespawns: Is(fact.Subject, "ECZN"); break;
             case FalloutScriptFactKind.CriticalStage or FalloutScriptFactKind.MinorCrimes or FalloutScriptFactKind.MajorCrimes or
                 FalloutScriptFactKind.TrespassWarnings or FalloutScriptFactKind.DeathCause or FalloutScriptFactKind.CaughtPocket:
@@ -109,13 +111,6 @@ internal sealed partial class FalloutReferenceWorld
     // Factions that hold something against the player.
     internal bool PlayerEnemy(FalloutFormKey faction) => ScriptFact(FalloutScriptFactKind.PlayerEnemy, FactionSource(faction).FormKey) is { } changed
         ? changed.Number != 0 : (FactionSource(faction).ReadSubrecords().First(field => field.Signature == "DATA").Data.Span[0] & 0x10) != 0;
-
-    private bool HoldsPlayerEnemy(FalloutFormKey actor, FalloutFormKey target)
-    {
-        var player = records.RuntimeFormKey(0x14); if (_scriptFacts.Count == 0 || actor != player && target != player || actor == target) return false;
-        return ActorFactions(actor == player ? target : actor).Any(faction => faction.Value >= 0 &&
-            ScriptFact(FalloutScriptFactKind.PlayerEnemy, faction.Key) is { Number: not 0 });
-    }
 
     // Fallout 3 keeps a like or dislike between two people on top of what their record begins with.
     internal float Disposition(FalloutFormKey actor, FalloutFormKey target)

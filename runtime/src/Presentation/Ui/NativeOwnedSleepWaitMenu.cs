@@ -17,6 +17,9 @@ internal sealed partial class NativeOwnedSleepWaitMenu : NativeOwnedServiceMenu
     private readonly bool _sleep; private double _passed; private int _hours = 1;
     internal bool Counting { get; private set; }
     internal int Hours => _hours;
+    /// <summary>Says why so many hours cannot pass, if there is a reason.</summary>
+    internal Func<int, string?>? Refusal { get; init; }
+    private string? _refused;
 
     /// <param name="hour">Lets an hour pass and says whether another may follow.</param>
     /// <param name="done">Told whether the whole time went by.</param>
@@ -37,15 +40,19 @@ internal sealed partial class NativeOwnedSleepWaitMenu : NativeOwnedServiceMenu
         AddArea(_slider, bar);
     }
 
-    internal void Choose(int hours) { if (Counting) return; _hours = Math.Clamp(hours, 1, Most); Refresh(); }
-    internal void Begin() { if (Counting) return; Counting = true; _passed = 0; Refresh(); }
+    internal void Choose(int hours) { if (Counting) return; _hours = Math.Clamp(hours, 1, Most); _refused = null; Refresh(); }
+    internal void Begin()
+    {
+        if (Counting) return;
+        _refused = Refusal?.Invoke(_hours); Counting = _refused is null; _passed = 0; Refresh();
+    }
     /// <summary>Ends it early, when the player is woken or thinks better of it.</summary>
     internal void End(bool slept) { _done(slept); Close(); }
 
     protected override void Publish()
     {
         var word = Text(_sleep ? "sSleep" : "sWait"); var question = Text("sHowManyWait");
-        Tiles.Text[Named("SWM_HowManyText")] = question.Contains("%s", StringComparison.Ordinal) ? question.Replace("%s", word, StringComparison.Ordinal) : question + " " + word + "?";
+        Tiles.Text[Named("SWM_HowManyText")] = _refused ?? (question.Contains("%s", StringComparison.Ordinal) ? question.Replace("%s", word, StringComparison.Ordinal) : question + " " + word + "?");
         Tiles.Text[Named("SWM_HoursChosen")] = _hours.ToString(CultureInfo.InvariantCulture) + " " + Text(_hours == 1 ? "sHour" : "sHours");
         Tiles.Text[Named("SWM_CurrentTime")] = _time();
         Tiles.BindText(Named("SWM_WaitButton"), "string", word);

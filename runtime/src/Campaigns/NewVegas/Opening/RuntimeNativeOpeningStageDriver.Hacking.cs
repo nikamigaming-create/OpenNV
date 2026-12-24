@@ -89,7 +89,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             {
                 _scripts.References!.SetTerminalHacked(reference, true);
                 RewardExperience(_hackingReward);
-                _scripts.MiscStatistics.Increment(5); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 });
+                _scripts.MiscStatistics.Increment(5); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 }); BrokeInto(reference);
             }
         }
         catch (Exception error) { FailTerminalHacking(reference, error); throw; }

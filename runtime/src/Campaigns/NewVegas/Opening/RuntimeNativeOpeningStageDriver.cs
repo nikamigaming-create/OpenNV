@@ -304,10 +304,10 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {
-            var resistance = Math.Min(_playerSkills.Value(20), FalloutGameSettingFloats.Read(pluginStack, "fPlayerMaxResistance"));
-            var absorbed = amount * (1 - resistance / 100f) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
+            var absorbed = RadiationFelt(amount) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
             _vitals.Publish(Vitals with { RadiationRads = Vitals.RadiationRads + absorbed });
         }, _imageSpaceState, restore?.State.ExplosionExposure);
+        _player.Drown = share => _vitals.Damage(share * Vitals.MaximumHitPoints);
         _gameTime = gameTime;
         _skyLighting = skyLighting;
         _restoringEnteredStage = restore is not null;

@@ -96,7 +96,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var reeling = _ingestibles.Concussed && ReadPlayerActorValue("perceptioncondition", FalloutActorValueRead.Current) <= 0;
         if (reeling && !_reeling) Look(ConcussedLook); else if (!reeling && _reeling) _imageSpaceState.Remove(_pluginStack.RuntimeFormKey(ConcussedLook));
         _reeling = reeling;
-        if (_gameTime is { } clock) _ingestibles.Want(seconds * clock.TimeScale / 3600, asleep);
+        if (_gameTime is { } clock) _ingestibles.Want(seconds * clock.TimeScale / 3600, asleep, clock.TimeScale);
         _deliveredEffects.Advance(seconds); AdvanceHelper(seconds); AdvanceDeeds(seconds);
         _scripts.References?.AdvanceActorIngestibles(seconds, PlayerLevel, _globals);
     }

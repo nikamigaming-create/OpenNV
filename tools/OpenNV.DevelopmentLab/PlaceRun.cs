@@ -99,8 +99,25 @@ internal static class PlaceRun
             if (type == "NOTE") Try("read a note", key, () => FalloutNote.Read(records, source.FormKey));
         }
         foreach (var note in records.EffectiveRecords("NOTE")) Try("read a note", note.FormKey, () => FalloutNote.Read(records, note.FormKey));
+        // Everybody with a shop of their own, whatever comes out of a tap or a pump, and every home a stranger can be sent out of.
+        int shops = 0, offers = 0, elsewhere = 0, springs = 0, dirty = 0, homes = 0; var caps = FalloutDialogueTopic.Find(records, "MISC", "Caps001").FormKey; var bare = new List<string>();
+        foreach (var placed in records.EffectiveRecords("ACHR").Concat(records.EffectiveRecords("ACRE")).Where(placed => (placed.Flags & 0x20) == 0))
+        {
+            if (placed.ReadSubrecords().FirstOrDefault(field => field.Signature == "XMRC").Data is not { Length: 4 } link || FalloutCellSceneReader.ParentCell(placed) is not { } cell) continue;
+            Try("keep shop", placed.FormKey, () =>
+            {
+                using var trade = new FalloutReferenceWorld(records); trade.LoadCell(FalloutCellSceneReader.Read(records, cell)); trade.InitializeActorTemplates(placed.FormKey, 5);
+                var shop = new FalloutShop(records, trade, placed.FormKey, placed.Plugin.AdjustFormId(BitConverter.ToUInt32(link.Span)), caps, 5, globals); shops++;
+                var goods = shop.Items; offers += goods.Count; if (goods.Count == 0) { bare.Add($"{trade.ActorDisplayName(placed.FormKey) ?? placed.FormKey.ToString()}({shop.Counter.Items.Count(item => item.FormKey != caps)} kept back)"); return; }
+                elsewhere += goods.Count(item => shop.Counter.Item(item.FormKey) is null); var all = goods.Select(item => new FalloutTradeTransfer(item.FormKey, item.Count, false)).ToArray();
+                shop.Fetch(all); var buyer = new FalloutPlayerInventory(1); buyer.Exchange(shop.Counter, all); if (shop.Items.Count != 0) throw new InvalidDataException("Something bought is there still.");
+            });
+        }
+        foreach (var spring in records.EffectiveRecords("ACTI")) Try("drink from a spring", spring.FormKey, () => { if (FalloutWaterDrink.From(records, spring.FormKey) is { } drink) { springs++; if (FalloutWaterDrink.Of(records, drink.Water).Rads > 0) dirty++; } });
+        foreach (var home in records.EffectiveRecords("CELL")) Try("come into a home", home.FormKey, () => { if (world.ClosedToPlayer(home.FormKey, form => globals.Get(form)) is not null) homes++; });
         foreach (var (reason, list) in refused.OrderByDescending(row => row.Value.Count)) Console.WriteLine($"{list.Count,5} {reason} | {string.Join(" ; ", list.Distinct().Take(4))}");
         Console.WriteLine($"OPENNV_PLACE_RUN {string.Join(" ", counts.Select(row => row.Key + "=" + row.Value))} pages={pages.Count} seats={seats.Count} for-others={others} deeds={tried} refused={faults} reasons={refused.Count}");
+        Console.WriteLine($"OPENNV_PLACE_RULES shops={shops} offers={offers} from-elsewhere={elsewhere} nothing-to-sell={string.Join(",", bare)} springs={springs} dirty={dirty} homes={homes}");
         return 0;
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
 
@@ -36,9 +37,17 @@ internal sealed class FalloutFastTravel
         return wholeHours > 0 ? wholeHours : hours;
     }
 
-    internal void CompleteRelocation()
+    /// <summary>What a script has forbidden is allowed again once the player comes out of a building into the open, unless it was meant to last.</summary>
+    internal void CompleteRelocation(bool intoTheOpen)
     {
-        if (!State.KeepOnCellChange) State = State with { CanTravel = true };
+        if (intoTheOpen && !State.KeepOnCellChange) State = State with { CanTravel = true };
+    }
+
+    /// <summary>Whether a land lets anybody travel away from it by the map.</summary>
+    internal static bool AllowedFrom(FalloutPluginStack records, FalloutFormKey world)
+    {
+        var source = records.GetEffective(world); if (source.Signature != "WRLD") throw new InvalidDataException("Fast travel does not start in a land.");
+        return source.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is not { Length: > 0 } flags || (flags.Span[0] & 2) == 0;
     }
 
     internal void Restore(FalloutFastTravelSnapshot state) => State = state ?? throw new InvalidDataException("Saved travel policy is absent.");

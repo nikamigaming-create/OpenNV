@@ -237,22 +237,33 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     }
 
     /// <summary>
-    /// Time makes one thirsty, hungry and tired. The games write how many of their minutes a point of each takes, and how many points an hour of sleep gives back.
+    /// Time makes one thirsty, hungry and tired. The game writes how many seconds a point of each takes while its clock runs <paramref name="timeScale"/>
+    /// times as fast as a real one, and how many points an hour of sleep gives back.
     /// </summary>
-    internal void Want(double gameHours, bool asleep)
+    internal void Want(double gameHours, bool asleep, double timeScale)
     {
         if (!hardcore() || gameHours <= 0 || vitals.State.HitPoints == 0) return;
-        float Points(string setting) => (float)(gameHours * 60 / Math.Max(1e-3, records.NumericSettings.Float(setting)));
-        var before = Needs;
-        Needs = new(before.Dehydration + Points("fHCDehydrationRate"), before.Hunger + Points("fHCStarvationRate"),
-            asleep ? Math.Max(0, before.SleepDeprivation - (float)gameHours * records.NumericSettings.Float("fHCSleepRestorationMod")) : before.SleepDeprivation + Points("fHCSleepDeprivationRate"));
+        var before = Needs; Needs = After(gameHours, asleep, timeScale);
         foreach (var (kind, was, now) in new[] { ("DEHY", before.Dehydration, Needs.Dehydration), ("HUNG", before.Hunger, Needs.Hunger), ("SLPD", before.SleepDeprivation, Needs.SleepDeprivation) })
             if (FalloutBodilyStage.At(records, kind, now) is { } stage && now > was && stage != FalloutBodilyStage.At(records, kind, was) && stage.Spell is { } spell &&
                 records.GetEffective(spell).ReadSubrecords().FirstOrDefault(field => field.Signature == "FULL").Data is { IsEmpty: false } name) _host.Notice?.Invoke(FalloutDialogueTopic.Text(name.Span));
-        // Nobody lives past the last stage.
-        if (new[] { ("DEHY", Needs.Dehydration), ("HUNG", Needs.Hunger), ("SLPD", Needs.SleepDeprivation) }.Any(row => FalloutBodilyStage.Last(records, row.Item1) is { } last && row.Item2 >= last.Threshold))
-            vitals.Damage(vitals.State.ExactHitPoints);
+        if (Kills(Needs)) vitals.Damage(vitals.State.ExactHitPoints);
     }
+
+    private FalloutPlayerNeedLevels After(double gameHours, bool asleep, double timeScale)
+    {
+        if (!(timeScale > 0) || !double.IsFinite(timeScale)) return Needs;
+        float Points(string setting) => (float)(gameHours * 3600 / timeScale / Math.Max(1e-3, records.NumericSettings.Float(setting)));
+        return new(Needs.Dehydration + Points("fHCDehydrationRate"), Needs.Hunger + Points("fHCStarvationRate"),
+            asleep ? Math.Max(0, Needs.SleepDeprivation - (float)gameHours * records.NumericSettings.Float("fHCSleepRestorationMod")) : Needs.SleepDeprivation + Points("fHCSleepDeprivationRate"));
+    }
+
+    // Nobody lives past the last stage.
+    private bool Kills(FalloutPlayerNeedLevels needs) => new[] { ("DEHY", needs.Dehydration), ("HUNG", needs.Hunger), ("SLPD", needs.SleepDeprivation) }
+        .Any(row => FalloutBodilyStage.Last(records, row.Item1) is { } last && row.Item2 >= last.Threshold);
+
+    /// <summary>Whether going without for so long would be the death of the player.</summary>
+    internal bool Outlives(double gameHours, bool asleep, double timeScale) => !hardcore() || gameHours <= 0 || !Kills(After(gameHours, asleep, timeScale));
 
     internal double Need(int value) => value switch { 73 => Needs.Dehydration, 74 => Needs.Hunger, 75 => Needs.SleepDeprivation, _ => throw new ArgumentOutOfRangeException(nameof(value)) };
     internal void SetNeed(int value, float level)

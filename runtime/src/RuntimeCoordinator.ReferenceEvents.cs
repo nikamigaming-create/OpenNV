@@ -18,8 +18,8 @@ public partial class RuntimeCoordinator
     private void SettleNativeRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells)
     {
         _nativeReferences!.HoursPassed ??= () => (_nativeGameTime?.DaysPassed ?? 0) * 24d;
-        var (places, returned, refilled) = _nativeReferences.ResetDue(cells?.Select(cell => cell.FormKey) ?? [scene.Cell.FormKey]);
-        if (places > 0) GD.Print($"OPENNV_PLACES_RESET places={places} returned={returned} refilled={refilled}");
+        var (places, returned, refilled, gone) = _nativeReferences.ResetDue(cells?.Select(cell => cell.FormKey) ?? [scene.Cell.FormKey]);
+        if (places > 0) GD.Print($"OPENNV_PLACES_RESET places={places} returned={returned} refilled={refilled} gone={gone}");
         var (came, left) = _nativeReferences!.SettleRoutines(scene, cells);
         if (came + left > 0) GD.Print($"OPENNV_ROUTINES_SETTLED cell={scene.Cell.EditorId ?? scene.Cell.FormKey.ToString()} came={came} left={left}");
     }
