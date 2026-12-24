@@ -9,9 +9,11 @@ internal partial class RuntimeNativeNpc
 {
     private Func<bool>? _furnitureCaptureReady;
     private Func<FalloutActorFurnitureContinuation?>? _furnitureCapture;
+    private Action? _seatLeaving;
+    private bool _seatLeft;
 
     private bool FurnitureProcedureActive => _findFurniture is not null || _seat is not null;
-    private bool CanCaptureFurnitureContinuation() => FurnitureProcedureActive && !_bindingInitialBase &&
+    private bool CanCaptureFurnitureContinuation() => FurnitureProcedureActive && !_seatLeft && !_bindingInitialBase &&
         !_travelActive && _requestedSelection is null && _aiError is null &&
         AnimationError is null && _packageEvents is { Active: not null, Error: null } &&
         _packageIdleSource is not null && (_animation is null || CanCaptureIdleRequestContinuation()) && !_responseIdleActive &&
@@ -24,6 +26,26 @@ internal partial class RuntimeNativeNpc
         if (_aiReferenceState is not { } state) return;
         state.CanCaptureFurniture = _furnitureCaptureReady = CanCaptureFurnitureContinuation;
         state.CaptureFurniture = _furnitureCapture = CaptureFurnitureContinuation;
+        // A script of their own may be what moves them, so the seat is given up only at their next step.
+        state.LeaveSeat = _seatLeaving = () => _seatLeft = _seat is not null;
+    }
+
+    /// <summary>Put elsewhere while seated: the seat stays behind, and the routine they had begins anew from where they are now.</summary>
+    private void LeaveSeatBehind()
+    {
+        _seatLeft = false;
+        if (_seat is null || _aiPackage is not { } package) return;
+        CancelIdle(); CancelProcedureIdle("eat");
+        Combat?.RetirePackageMotionNavigation(package.FormKey);
+        if (_aiReferenceState is { } state && state.PackageMotion?.Package == package.FormKey) state.PackageMotion = null;
+        _travelProgress?.Cancel();
+        ClearFurniture(); ClearDialoguePackage(); ClearPendingSandboxStart(clearBlocker: true);
+        _furniturePendingSelection = null; _pendingPackage = null; _findFurniture = null;
+        _sleepPackage = null; _sleepProgress = null; _sleepBeds = null; _eatPackage = null; _eatProgress = null;
+        _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
+        _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null;
+        _aiPackage = null; _packageIdleSource = null; _packageIdles = null; _baseAnimation = null; _aiQuestRevision = -1;
+        PlayLocomotion(moving: false);
     }
 
     private FalloutActorFurnitureContinuation? CaptureFurnitureContinuation()

@@ -1960,6 +1960,7 @@ SharedConditionContracts.Run();
 ActorSourceContracts.Run();
 FactionRelationContracts.Run();
 RoutineContracts.Run();
+UnseenRoutineContracts.Run();
 ReputationContracts.Run();
 ReputationConditionContracts.Run();
 ReputationConditionContracts.RunPercentage();

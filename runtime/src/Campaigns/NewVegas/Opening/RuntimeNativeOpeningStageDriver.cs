@@ -405,7 +405,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             _restorePlayerPackageAudio);
         _scripts.References!.UnloadedPackages = new(_pluginStack, _scripts.References, _quests, _gameTime,
             _globals, ExecuteUnloadedPackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
-            () => SharedConditions.PlayerPlacement?.Invoke());
+            () => SharedConditions.PlayerPlacement?.Invoke())
+        { Heard = actor => _resultScripts?.HearUnseen(actor), Use = (actor, thing) => _resultScripts?.UseUnseen(actor, thing) == true };
         _speech = new RuntimeNativeSpeech();
         _speech.PrepareSubtitle = subtitle => (PrepareSubtitle ??
             throw new NotSupportedException("Source subtitle presentation is absent."))(subtitle);

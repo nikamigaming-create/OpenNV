@@ -32,6 +32,7 @@ internal partial class RuntimeNativeNpc
         if (ReferenceEquals(state.CaptureDialogue, _dialogueCapture)) state.CaptureDialogue = null;
         if (ReferenceEquals(state.CanCaptureFurniture, _furnitureCaptureReady)) state.CanCaptureFurniture = null;
         if (ReferenceEquals(state.CaptureFurniture, _furnitureCapture)) state.CaptureFurniture = null;
+        if (ReferenceEquals(state.LeaveSeat, _seatLeaving)) state.LeaveSeat = null;
     }
 
     // A failed replacement may have temporarily acquired these callbacks. The
@@ -69,6 +70,7 @@ internal partial class RuntimeNativeNpc
         state.CaptureDialogue ??= _dialogueCapture;
         state.CanCaptureFurniture ??= _furnitureCaptureReady;
         state.CaptureFurniture ??= _furnitureCapture;
+        state.LeaveSeat ??= _seatLeaving;
         state.CaptureHeadTracking ??= _headCapture;
         Combat?.RestoreSourceBindings();
     }

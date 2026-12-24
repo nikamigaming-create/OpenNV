@@ -31,7 +31,20 @@ public partial class RuntimeCoordinator
         actor => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Actor dialogue has no gameplay owner.")).IsDialogueBusy(actor),
         (actor, target) => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Ambient dialogue has no gameplay owner."))
             .TryAmbientConversation(actor, target),
-        (actor, thing) => (_nativeReferenceEvents ?? throw new NotSupportedException("Using a thing has no resident event owner.")).ScriptActivate(thing, actor, true));
+        (actor, thing) => (_nativeReferenceEvents ?? throw new NotSupportedException("Using a thing has no resident event owner.")).ScriptActivate(thing, actor, true),
+        volley => FireNativeVolley(volley));
+
+    // From the body of whoever shoots to the mark, wherever both are when each shot goes off.
+    private void FireNativeVolley(NativeActorVolley volley)
+    {
+        if (!NativeScriptSceneHolds(volley.Shooter)) return;
+        NativeScriptShots.Fire(volley.Weapon, volley.Shooter, volley.Shots, () =>
+        {
+            var aim = NativeScriptAim(volley.Shooter); if (volley.Mark is not { } mark) return aim;
+            var body = NativeScriptActor(volley.Shooter)?.BodyPoint ?? aim.From; var way = NativeScriptPoint(mark) - body;
+            return way.LengthSquared() < .01f ? aim : (body + way.Normalized() * .6f, way.Normalized());
+        }, volley.AlwaysHits ? volley.Mark : null, volley.NoDamage);
+    }
 
     private NativeActorNavigationRoute FindNativeActorNavigationRoute(Vector3 from, Vector3 to, float radius)
     {

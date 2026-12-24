@@ -21,6 +21,9 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         internal required FalloutFormKey Shooter { get; init; }
         internal required Func<(Vector3 From, Vector3 Way)> Aim { get; init; }
         internal required float Pause { get; init; }
+        /// <summary>Whom or what every shot of it is sure to hit.</summary>
+        internal FalloutFormKey? Sure { get; init; }
+        internal bool Harmless { get; init; }
         internal int Left { get; set; }
         internal double Wait { get; set; }
     }
@@ -31,13 +34,15 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
     private readonly List<Burst> _bursts = [];
     private readonly Random _spread = new();
 
-    internal void Fire(FalloutFormKey weapon, FalloutFormKey shooter, int shots, Func<(Vector3 From, Vector3 Way)> aim)
+    /// <param name="sure">Whom or what each shot hits, whatever is in between and however the weapon scatters.</param>
+    /// <param name="harmless">The shots do no damage, yet whoever is hit is told so.</param>
+    internal void Fire(FalloutFormKey weapon, FalloutFormKey shooter, int shots, Func<(Vector3 From, Vector3 Way)> aim, FalloutFormKey? sure = null, bool harmless = false)
     {
         if (shots <= 0) return;
         var armed = Arm(weapon);
         var rate = armed.Weapon.AttackShotsPerSecond > 0 ? armed.Weapon.AttackShotsPerSecond : 1;
         _bursts.RemoveAll(burst => burst.Shooter == shooter);
-        var started = new Burst { Armed = armed, Shooter = shooter, Aim = aim, Pause = 1 / rate, Left = Math.Min(shots, MostShots) };
+        var started = new Burst { Armed = armed, Shooter = shooter, Aim = aim, Pause = 1 / rate, Left = Math.Min(shots, MostShots), Sure = sure, Harmless = harmless };
         Shoot(started);
         if (started.Left > 0) _bursts.Add(started);
     }
@@ -98,7 +103,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         var shot = burst.Armed.Shot; var each = new FalloutWeaponDamage((float)shot.BaseDamage / shot.Projectiles, burst.Armed.Limbs, 100, 1, shot.AmmoEffects);
         for (var pellet = 0; pellet < shot.Projectiles; pellet++)
         {
-            var direction = FalloutWeaponSpread.DeviateLaunch(way.Normalized(), Mathf.DegToRad(shot.MinimumSpread), () => _spread.NextSingle());
+            var direction = FalloutWeaponSpread.DeviateLaunch(way.Normalized(), burst.Sure is null ? Mathf.DegToRad(shot.MinimumSpread) : 0, () => _spread.NextSingle());
             if (shot.Projectile.IsInstantRayAttack) Ray(burst, from, direction, each);
             else
             {
@@ -120,6 +125,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         var query = PhysicsRayQueryParameters3D.Create(from, from + direction * Math.Min(source.Range * units, 2000), mask);
         query.CollideWithAreas = true;
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (burst.Sure is { } sure) hit = Through(query, hit, sure);
         var end = hit.Count == 0 ? query.To : hit["position"].AsVector3();
         if (source.Type == 4) burst.Armed.Effects.Beam(source, from, end);
         if (hit.Count == 0) return;
@@ -127,20 +133,55 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         else Strike(burst, hit["collider"].AsGodotObject() as Node, hit, end, hit["normal"].AsVector3(), direction, damage);
     }
 
+    // What a shot that cannot miss goes on to hit: the mark itself if it stands anywhere on the way, else whatever comes first.
+    private Godot.Collections.Dictionary Through(PhysicsRayQueryParameters3D query, Godot.Collections.Dictionary first, FalloutFormKey mark)
+    {
+        var hit = first; var passed = new Godot.Collections.Array<Rid>(query.Exclude);
+        for (var turn = 0; turn < 16 && hit.Count != 0; turn++)
+        {
+            if (Struck(hit["collider"].AsGodotObject() as Node) == mark) return hit;
+            passed.Add(hit["rid"].AsRid()); query.Exclude = passed;
+            hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        }
+        return first;
+    }
+
+    private FalloutFormKey? Struck(Node? collider) => collider is null ? null :
+        context.Player() is { } player && (collider == player || player.IsAncestorOf(collider)) ? records.RuntimeFormKey(0x14) :
+        RuntimeNativeActorCombat.Find(collider)?.Who ?? context.CollisionReference?.Invoke(collider.GetInstanceId());
+
     private void Explode(Burst burst, FalloutExplosion blast, Vector3 point)
     {
         try { burst.Armed.Effects.Explosion(blast, point); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         { GD.PushError($"OPENNV_EXPLOSION_EFFECT_UNBOUND shooter={burst.Shooter} {error.Message}"); }
+        if (burst.Harmless)
+        {
+            if (burst.Sure is { } mark) Touch(burst, mark);
+            return;
+        }
         _ = RuntimeNativeExplosionCombat.Detonate(this, this, records, blast, new(blast.Damage, burst.Armed.Limbs, 100, 1), point, mask, units,
             burst.Shooter, context.Level(), context.Globals, context.Player(), context.DamagePlayer, burst.Armed.Shot.OnHitBehavior, () => _spread.NextSingle());
+    }
+
+    // A shot that does no harm is felt all the same: scripts wait for it.
+    private void Touch(Burst burst, FalloutFormKey struck)
+    {
+        if (struck == records.RuntimeFormKey(0x14)) return;
+        world.RecordActorWeaponContact(struck, burst.Shooter, burst.Armed.Shot.Weapon, null);
+        world.HitEvents.Mark(struck, burst.Shooter, burst.Armed.Shot.Weapon, FalloutReferenceHitKind.Projectile);
     }
 
     private void Strike(Burst burst, Node? collider, Godot.Collections.Dictionary collision, Vector3 point, Vector3 normal, Vector3 direction, FalloutWeaponDamage damage)
     {
         var shot = burst.Armed.Shot; var player = context.Player(); FalloutActorHit? struck = null; var flesh = false;
-        if (collider is not null && RuntimeNativeDestructible.Find(collider) is { } destructible) destructible.Hit(damage.Amount, burst.Shooter);
-        if (player is not null && collider is not null && (collider == player || player.IsAncestorOf(collider)))
+        if (burst.Harmless)
+        {
+            if (Struck(collider) is { } touched) { flesh = touched == records.RuntimeFormKey(0x14) || FalloutReferenceHitEvents.IsActor(records, touched); Touch(burst, touched); }
+        }
+        else if (collider is not null && RuntimeNativeDestructible.Find(collider) is { } destructible) destructible.Hit(damage.Amount, burst.Shooter);
+        if (burst.Harmless) { }
+        else if (player is not null && collider is not null && (collider == player || player.IsAncestorOf(collider)))
         {
             flesh = true;
             context.DamagePlayer(damage with { By = burst.Shooter, With = shot.Weapon }, collider == player ? (byte)0 : player.CombatHitPart(collider));

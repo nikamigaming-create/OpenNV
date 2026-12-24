@@ -324,7 +324,7 @@ internal sealed partial class RuntimeNativeCreature
         if (_aiError is null && _followPackage is { ContinueIfPlayerNear: true } currentFollow && selected?.FormKey != currentFollow.Form &&
             currentFollow.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced)) return;
         _aiError = null;
-        if (_aiPackage?.FormKey == selected?.FormKey)
+        if (_aiPackage?.FormKey == selected?.FormKey && !(selected is not null && _followPackage is null && FalloutPackageData.Read(selected).Procedure is 1 or 7))
         {
             if (_patrol is { } route && _patrolProgress?.Complete == true && _packageEvents?.Done == true)
             {
@@ -349,7 +349,7 @@ internal sealed partial class RuntimeNativeCreature
         FalloutGuardPackage? guard = null;
         FalloutSandboxPackage? sandbox = null;
         FalloutPatrolRoute? patrol = null;
-        if (source is not null)
+        if (source is not null && !FalloutPackageEnding.EndedUnseen(_aiRecords!, _aiWorld!, _aiState!, selected!, _packageEvents))
         {
             if (source.Procedure == 0 && FalloutFindFoodPackage.Qualifies(selected!)) findFood = FalloutFindFoodPackage.Read(selected!);
             else if (source.Procedure == 1) follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value),
@@ -375,12 +375,9 @@ internal sealed partial class RuntimeNativeCreature
             }
             else throw new NotSupportedException($"Creature package {source.Form} procedure {source.Procedure} is unbound.");
         }
-        if (follow is not null)
-        {
-            NativeActorFollowTarget.ValidateReference(_aiRecords!, follow.Target);
-            if (follow.Target == Appearance.Reference!.Value)
-                throw new NotSupportedException("Self-target follower needs its native termination policy.");
-        }
+        if (follow?.Target == Appearance.Reference!.Value) follow = null;
+        if (follow is not null) NativeActorFollowTarget.ValidateReference(_aiRecords!, follow.Target);
+        else if (source?.Procedure is 1 or 7) FalloutPackageParts.Report(source.Form, "following somebody who is not there");
         var restoredDialogue = assignedMotion && dialogue?.Type == 1 && retained is { DialogueCompleted: true } motion && motion.Package == source!.Form;
         if (findFood is not null) BeginFindFood(selected!, findFood, restoreFindFood);
         else { _findFoodPackage = null; _findFoodProgress = null; }

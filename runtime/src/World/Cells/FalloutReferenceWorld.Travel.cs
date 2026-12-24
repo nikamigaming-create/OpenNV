@@ -9,7 +9,7 @@ internal sealed partial class FalloutReferenceWorld
     private FalloutCampaignPortalGraph TravelPortals => LazyInitializer.EnsureInitialized(ref _travelPortals, () => new(() => new(records))).Value;
     /// <summary>Reads every door of the game that leads elsewhere, on another thread, before anyone asks for one.</summary>
     internal void ReadPortalsAhead() => _ = Task.Run(() => { try { _ = TravelPortals; } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException or ObjectDisposedException) { } });
-    private bool PortalsRead { get { if (_travelPortals?.IsValueCreated == true) return true; ReadPortalsAhead(); return false; } }
+    internal bool PortalsRead { get { if (_travelPortals?.IsValueCreated == true) return true; ReadPortalsAhead(); return false; } }
     private readonly Dictionary<FalloutFormKey, CellNavigationGraph> _travelNavigation = [];
     private readonly Dictionary<FalloutFormKey, Task> _travelReads = [];
     private Func<FalloutFormKey, FalloutFormKey>? _travelRegionOf;

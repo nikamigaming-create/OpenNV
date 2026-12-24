@@ -121,6 +121,9 @@ internal sealed partial class FalloutReferenceWorld
             if (instance.ProcedureCaptureBlocker == FalloutActorSandboxMarkerContinuation.CaptureBlocker)
                 instance.ProcedureCaptureBlocker = null;
         }
+        // Nobody takes their chair along, but whoever is only turned round keeps it. Whoever is put elsewhere is no longer on their way.
+        if (instance is not { LeaveSeat: null, FurnitureContinuation: null } && (PlacementNow(reference) is var was && was.Cell != next.Cell || Apart(was, next) > 1)) { instance.LeaveSeat?.Invoke(); RiseFromSeat(reference); }
+        ForgetWay(reference); _lastLooked.Remove(reference); if (!IsResident(reference) && UnloadedPackages is not null) LeaveSight(reference);
         instance.Placement = next;
         instance.RegionCellAttached = false;
         instance.SandboxAdmissionFailure = relocated;

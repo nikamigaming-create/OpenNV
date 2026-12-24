@@ -276,7 +276,7 @@ internal static class TravelContracts
             Require(!FalloutScriptPackage.Read(hiddenWeaponTravel).WeaponsVisible &&
                 FalloutScriptPackage.Read(record).WeaponsVisible && FalloutTravelPackage.Read(hiddenWeaponTravel) is { Running: true, OncePerDay: true, MustReach: true },
                 "Weapon visibility selector was rejected, conflated with inventory or lost independent Travel flags.");
-            Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x402))));
+            Require(FalloutTravelPackage.Read(records.GetEffective(Key(0x402))).Flags == 0x140c, "Travel that locks a door as it begins was refused.");
             var combatTravel = FalloutTravelPackage.Read(records.GetEffective(Key(0x40c)));
             Require(combatTravel.ContinueCombat && combatTravel.NoCombatAlert && combatTravel.WeaponDrawn && combatTravel.Running,
                 "Travel conflated independent combat, weapon and movement flags.");
