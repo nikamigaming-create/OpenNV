@@ -87,7 +87,7 @@ internal partial class RuntimeNativeNpc
         packageHeadTrackingEnabled = PackageHeadTrackingEnabled,
         pose = _headPose?.State,
         error = _headError,
-        unbound = new[] { "automatic-default-acquisition", "combat-targets", "eye-aiming", "full-body-look", "matched-native-pose-and-frame" },
+        unbound = new[] { "automatic-default-acquisition", "combat-targets", "eye-aiming", "matched-native-pose-and-frame" },
     };
 
     internal void ConfigureHeadTracking(FalloutPluginStack records, RuntimeLiveContentSource source,
@@ -142,6 +142,7 @@ internal partial class RuntimeNativeNpc
         if (ResolveBindingLookActor is { } resolve && command.Target is { } target)
             bindingTarget = target == Appearance.Reference ? this : resolve(target);
         actor.ApplyHeadTrackingCommand(command.Target, bindingTarget);
+        actor.Combat?.LookWithBody(command.Body ? command.Target : null);
         GD.Print($"OPENNV_NATIVE_LOOK actor={command.Actor} target={command.Target?.ToString() ?? "none"} sourceLine={command.Line} owner=script-head-tracking");
     }
 

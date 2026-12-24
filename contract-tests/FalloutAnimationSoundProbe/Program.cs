@@ -53,11 +53,11 @@ Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Mut
 var ambient = source with { Flags = FalloutSoundFlags.Radius2D | FalloutSoundFlags.Loop };
 Reject(() => FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true));
 Reject(() => FalloutAnimationSound.Select(ambient, variants, first, supportsRadiusLoop: true));
-var field = FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true, supportsRadiusLoop: true);
-Require(field is { Play: true, Source: { HasStereoRadius: true, IsTwoDimensional: false } } &&
-    field.Source.AttenuationDbAtDistanceGameUnits(10) == 0 &&
-    MathF.Abs(field.Source.AttenuationDbAtDistanceGameUnits(205) + 13.9794f) < .001f &&
-    float.IsNegativeInfinity(field.Source.AttenuationDbAtDistanceGameUnits(400)),
+var radius = FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true, supportsRadiusLoop: true);
+Require(radius is { Play: true, Source: { HasStereoRadius: true, IsTwoDimensional: false } } &&
+    radius.Source.AttenuationDbAtDistanceGameUnits(10) == 0 &&
+    MathF.Abs(radius.Source.AttenuationDbAtDistanceGameUnits(205) + 13.9794f) < .001f &&
+    float.IsNegativeInfinity(radius.Source.AttenuationDbAtDistanceGameUnits(400)),
     "The placed stereo loop lost the original distance curve or acquired ordinary 2D routing.");
 Reject(() => FalloutAnimationSound.Select(ambient with { Flags = ambient.Flags | FalloutSoundFlags.TwoDimensional },
     variants, first, ownsLoopStop: true, supportsRadiusLoop: true));

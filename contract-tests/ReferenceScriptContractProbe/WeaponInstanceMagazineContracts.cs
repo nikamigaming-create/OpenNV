@@ -14,6 +14,7 @@ internal static class WeaponInstanceMagazineContracts
         var weapon = source with { ClipSize = 3, AmmoUse = 1 };
         var shot = sourceShot with { RecoveredItem = null, RecoveryPercent = 0 };
         SeparateMagazines(records, weapon, shot);
+        SwapKinds(records, weapon with { Ammunition = [Key(2), Key(0x961), Key(27)] });
         FreeShots(records, weapon with { FreeShotEvery = 4 }, shot);
         DropPickupAndTrade(records, weapon);
         BatchTransfer(records, weapon, reverse: false);
@@ -44,6 +45,18 @@ internal static class WeaponInstanceMagazineContracts
         var selected = inventory.Instances(Key(1)).Single(value => value.Extra.Instance == identity);
         inventory.SelectInstance(Key(1), selected.Variant, inventory.Revision);
         inventory.Equip(records, Key(1));
+    }
+
+    private static void SwapKinds(FalloutPluginStack records, FalloutWeaponPresentation weapon)
+    {
+        var inventory = Inventory(records); var handling = new FalloutWeaponHandling(inventory); handling.CompleteReload(weapon);
+        Require(handling.NextAmmunition(weapon) is null, "A kind that is not carried was offered.");
+        inventory.Add(records, Key(27), 2, 1, true);
+        Require(handling.NextAmmunition(weapon) == Key(27), "The kinds that are not carried were not passed over.");
+        handling.SwapAmmunition(weapon, Key(27));
+        Require(handling.Ammunition(weapon) == Key(27) && handling.Loaded(Key(1)) == 0 && handling.CanReload(weapon) && inventory.Item(Key(2))!.Count == 17, "Swapping lost rounds or left the old ones loaded.");
+        handling.CompleteReload(weapon);
+        Require(handling.Loaded(Key(1)) == 2 && handling.NextAmmunition(weapon) == Key(2), "The other kind was not loaded, or there was no way back.");
     }
 
     private static void SeparateMagazines(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)

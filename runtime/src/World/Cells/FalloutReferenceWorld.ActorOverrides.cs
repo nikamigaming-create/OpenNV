@@ -170,8 +170,8 @@ internal sealed partial class FalloutReferenceWorld
         return result;
     }
 
-    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) => HoldsPlayerEnemy(actor, target) ? 1 :
-        FalloutActorThreat.Relation(records, ActorFactions(actor), ActorFactions(target), FactionCombatReaction);
+    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) => actor != target && records.RuntimeFormKey(0x14) is var player && (actor == player || target == player)
+        ? StandingWithPlayer(actor == player ? target : actor, asPlayerSees: actor == player) : FalloutActorThreat.Relation(records, ActorFactions(actor), ActorFactions(target), FactionCombatReaction);
 
     internal void SetActorFlag(FalloutFormKey reference, bool value, bool friendlyHits)
     {

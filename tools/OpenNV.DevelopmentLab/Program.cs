@@ -313,9 +313,10 @@ if (args[0] == "dialogue")
 }
 if (args[0] == "settings")
 {
-    var strings = FalloutExecutableStringTable.Read(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
-    var defaults = FalloutExecutableStringTable.ReadFloatDefaults(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
-    var integers = FalloutExecutableStringTable.ReadIntegerDefaults(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
+    var program = Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, content.Game == RuntimeLiveContentSource.FalloutNewVegasGame ? "FalloutNV.exe" : "Fallout3.exe");
+    var strings = FalloutExecutableStringTable.Read(program);
+    var defaults = FalloutExecutableStringTable.ReadFloatDefaults(program);
+    var integers = FalloutExecutableStringTable.ReadIntegerDefaults(program);
     var names = defaults.Keys.Concat(integers.Keys).Concat(strings.Keys).Concat(records.EffectiveRecords("GMST").SelectMany(record => record.ReadSubrecords()
         .Where(field => field.Signature == "EDID").Select(field => FalloutDialogueTopic.Text(field.Data.Span))))
         .Where(name => (name.StartsWith('f') || name.StartsWith('i') || name.StartsWith('s')) && args[2..].Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)))

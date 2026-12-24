@@ -1,6 +1,9 @@
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutConversationChoice(FalloutFormKey Topic, FalloutFormKey Info, string Text);
+internal sealed record FalloutConversationChoice(FalloutFormKey Topic, FalloutFormKey Info, string Text, bool Used = false);
+
+/// <summary>Somebody has no line for this topic just now. That is no fault: they stay silent.</summary>
+internal sealed class FalloutNothingToSayException(FalloutFormKey topic) : NotSupportedException($"Topic {topic} has no eligible INFO.");
 
 // The dialogue owner decides which authored responses and choices are active.
 // Audio and menus report completion/input; they never choose the next INFO.
@@ -31,6 +34,8 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
     internal Action<FalloutDialogueInfo>? Chosen { get; set; }
     /// <summary>The word that says how a try at talking somebody round went, by whether it did.</summary>
     internal Func<bool, string>? Verdict { get; set; }
+    /// <summary>The lines that the player has already asked for, in this talk or an earlier one.</summary>
+    internal HashSet<FalloutFormKey> Heard { get; set; } = [];
     internal string? Outcome { get; private set; }
     internal bool IsGoodbye(FalloutFormKey topic) => FalloutDialogueTopic.IsGoodbye(records, topic);
 
@@ -41,8 +46,14 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
         Mutate(() =>
         {
             _ending = FalloutDialogueTopic.IsGoodbye(records, topic);
-            Begin(Select(topic) ?? throw new NotSupportedException($"Topic {topic} has no eligible INFO."));
+            Begin(Select(topic) ?? throw new FalloutNothingToSayException(topic));
         });
+    }
+
+    /// <summary>Lets go of a talk that cannot go on, so that the next one can begin.</summary>
+    internal void Abandon()
+    {
+        Phase = "closed"; Error = null; Info = null; Outcome = null; Choices = []; ResponseIndex = 0; _again = []; _ending = false;
     }
 
     internal void CompleteResponse()
@@ -75,7 +86,7 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 var fields = Topic(topic).Topic.ReadSubrecords().Where(field => field.Signature == "FULL").ToArray();
                 var text = next.Prompt ?? (fields.Length == 1 ? FalloutDialogueTopic.Text(fields[0].Data.Span) :
                     throw new InvalidDataException($"Topic {topic} has no unique prompt."));
-                choices.Add(new(topic, next.Record.FormKey, Odds?.Invoke(next) is { } odds ? odds + " " + text : text));
+                choices.Add(new(topic, next.Record.FormKey, Odds?.Invoke(next) is { } odds ? odds + " " + text : text, Heard.Contains(next.Record.FormKey)));
             }
             if (choices.Count == 0) throw new NotSupportedException("Conversation has no eligible authored topics or goodbye response.");
             _again = []; Choices = choices; Phase = "choices";
@@ -90,6 +101,7 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
         {
             _ending = FalloutDialogueTopic.IsGoodbye(records, topic);
             var info = Select(topic) ?? throw new InvalidOperationException("Selected dialogue is no longer eligible.");
+            Heard.Add(info.Record.FormKey);
             string? outcome = null;
             if (info.IsChallenge && Persuade is { } persuade)
             {

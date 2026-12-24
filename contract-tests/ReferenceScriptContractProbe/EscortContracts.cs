@@ -25,7 +25,8 @@ internal static partial class EscortContracts
             Require(escort.Distance == 320 && escort.Target == new FalloutFormKey("Patch.esp", 0x15) &&
                 escort.Destination == new FalloutFormKey("Patch.esp", 0x30), "Escort lost winning override or adjusted reference identities.");
             Require(FalloutEscortPackage.Read(Source(2)).Distance == 0, "Zero authored distance was replaced with an invented default.");
-            foreach (var id in new uint[] { 4, 5, 6, 7, 8 }) Reject(() => FalloutEscortPackage.Read(Source(id)));
+            Require(FalloutEscortPackage.Read(Source(7)).Distance == 200, "Leading somebody and locking up behind oneself excluded each other.");
+            foreach (var id in new uint[] { 4, 5, 6, 8 }) Reject(() => FalloutEscortPackage.Read(Source(id)));
             Require(FalloutEscortPackage.Read(Source(3)).TargetKind == 1, "Escort of a kind of person lost what it looks for.");
             var initial = new FalloutEscortProgress(false, false);
             var acquire = escort.Advance(initial, 400, 800, 900, false);

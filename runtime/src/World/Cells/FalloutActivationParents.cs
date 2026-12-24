@@ -44,12 +44,13 @@ internal static class FalloutActivationParents
         }
         return parents;
     }
+    // The other bits of the byte are leftovers of the editor and say nothing.
     internal static bool ParentOnly(FalloutPluginRecord reference)
     {
         var fields = reference.ReadSubrecords().Where(field => field.Signature == "XAPD").ToArray();
-        if (fields.Length > 1 || fields.Length == 1 && (fields[0].Data.Length != 1 || fields[0].Data.Span[0] > 1))
+        if (fields.Length > 1 || fields.Length == 1 && fields[0].Data.Length != 1)
             throw new InvalidDataException($"Reference {reference.FormKey} XAPD is invalid.");
-        return fields.Length == 1 && fields[0].Data.Span[0] == 1;
+        return fields.Length == 1 && (fields[0].Data.Span[0] & 1) != 0;
     }
     internal static string Hash(FalloutPluginRecord record)
     {

@@ -64,10 +64,15 @@ internal partial class RuntimeNativeNpc
         unbound = new[] { "dynamic-obstacle-avoidance", "turn-blending", "retail-path-costs" },
     };
 
-    internal void RequireTravelCombatContinuation()
+    /// <summary>Where a journey goes on to that no fight interrupts, and whether a door stands there.</summary>
+    internal (Vector3 To, float Radius, bool Door)? RoadInCombat()
     {
-        _nativeMarkerTravel?.RequireCombatContinuation(
-            _aiReferenceState?.Engagement is not null, _nativeMarkerTravelProgress?.Complete == true);
+        if (_aiError is not null || _nativeMarkerTravel is not { ContinueCombat: true, Sleep: null, Eat: null } || _nativeMarkerTravelProgress is not { Complete: false } progress || _navigation is null) return null;
+        var location = progress.PortalDoor is { } portal ? _aiWorld!.Placement(portal).Position : progress.Location;
+        var authored = GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * Skeleton.UnitsToMetres);
+        var destination = _nativeMarkerTravelDestination ??= progress.PortalDoor is { } door
+            ? Combat!.ProjectPackagePortalDestination(authored, door, _navigation) : Combat!.ProjectPackageDestination(authored);
+        return (destination, MarkerTravelRadius(progress), progress.PortalDoor is not null);
     }
 
     private void StartTravel(FalloutPluginRecord package, FalloutPlacedReference target, Transform3D? furnitureApproach = null,
@@ -159,7 +164,7 @@ internal partial class RuntimeNativeNpc
         _nativeMarkerTravelProgress = progress;
         _nativeMarkerTravelDestination = null;
         _nativeMarkerTravelRestored = restored is not null;
-        _markerPortalRequested = false;
+        _markerPortalRequested = false; _markerPortalRefusedFor = 0;
         _markerPortalRetirementWait = null;
         MarkerPortalTransferred = false;
         _aiPackage = package;
@@ -275,7 +280,8 @@ internal partial class RuntimeNativeNpc
                 // does not complete Travel or bypass the blocking collision.
                 // Keep publishing the ordinary idle clock while finite source
                 // audio retires. No event or placement is admitted early.
-                if (PortalPlaybackReady())
+                if (_markerPortalRefusedFor > 0) _markerPortalRefusedFor -= delta;
+                else if (PortalPlaybackReady())
                 {
                     _markerPortalRequested = Combat.RequestPackagePortal(door);
                     if (_markerPortalRequested) state.ProcedureCaptureBlocker = PendingMarkerPortalCaptureBlocker;

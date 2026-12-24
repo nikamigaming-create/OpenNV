@@ -82,10 +82,8 @@ internal static class TravelContracts
             wellTravel.Flags == 0x0c803004 && wellTravel.Running && wellTravel.WeaponDrawn &&
             wellTravel.ContinueCombat && wellTravel.NoCombatAlert,
             "Owned well Travel lost its reference, movement or combat-policy declarations.");
-        wellTravel.RequireCombatContinuation(engaged: false, complete: false);
-        Reject(() => wellTravel.RequireCombatContinuation(engaged: true, complete: false));
         Require(wellHash == Hash(wellPackage.ReadData()), "Owned well Travel audit changed its read-only source.");
-        Console.WriteLine($"OPENNV_OWNED_TRAVEL_COMBAT_POLICY_PASS package={wellPackage.FormKey} sourceSha256={wellHash} ordinaryTravel=true concurrentCombatExplicitlyRefused=true sourceUnchanged=true");
+        Console.WriteLine($"OPENNV_OWNED_TRAVEL_COMBAT_POLICY_PASS package={wellPackage.FormKey} sourceSha256={wellHash} ordinaryTravel=true continuesInCombat=true sourceUnchanged=true");
         var sneakPackage = records.GetEffective(new("FalloutNV.esm", 0x10a217));
         var sneakHash = Hash(sneakPackage.ReadData());
         var sneak = FalloutTravelPackage.Read(sneakPackage, ownsIdleCollection: true);
@@ -276,14 +274,10 @@ internal static class TravelContracts
             Require(!FalloutScriptPackage.Read(hiddenWeaponTravel).WeaponsVisible &&
                 FalloutScriptPackage.Read(record).WeaponsVisible && FalloutTravelPackage.Read(hiddenWeaponTravel) is { Running: true, OncePerDay: true, MustReach: true },
                 "Weapon visibility selector was rejected, conflated with inventory or lost independent Travel flags.");
-            Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x402))));
+            Require(FalloutTravelPackage.Read(records.GetEffective(Key(0x402))).Flags == 0x140c, "Travel that locks a door as it begins was refused.");
             var combatTravel = FalloutTravelPackage.Read(records.GetEffective(Key(0x40c)));
             Require(combatTravel.ContinueCombat && combatTravel.NoCombatAlert && combatTravel.WeaponDrawn && combatTravel.Running,
                 "Travel conflated independent combat, weapon and movement flags.");
-            combatTravel.RequireCombatContinuation(engaged: false, complete: false);
-            combatTravel.RequireCombatContinuation(engaged: true, complete: true);
-            travel.RequireCombatContinuation(engaged: true, complete: false);
-            Reject(() => combatTravel.RequireCombatContinuation(engaged: true, complete: false));
             var currentLocation = FalloutTravelPackage.Read(records.GetEffective(Key(0x403)));
             Require(currentLocation.LocationType == 2, "Current-location Travel lost its source selector.");
             Require(currentLocation.Start(records, world, npcActor).Location.SequenceEqual(world.Placement(npcActor).Position), "Somebody not seen setting out does not set out from where they are.");

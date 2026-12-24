@@ -224,7 +224,14 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         procedure.Seconds += delta;
         if (procedure.Seconds > 8)
-            procedure.Error = "NPC route-door activation did not produce a settled open source door within the bounded wait.";
+        {
+            // It did not open for them, as a door with a script of its own may decide. They look for a way again after a while.
+            GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={_state.Reference} door={procedure.Reference}");
+            ResetDoorNavigation();
+            InvalidatePackageRouteReceipt();
+            _routeError = "The route door did not open.";
+            _routeClock = NativeActorPackagePortal.RefusedDoorSeconds;
+        }
         return true;
     }
 }

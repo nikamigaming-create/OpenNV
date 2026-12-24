@@ -248,6 +248,13 @@ internal static partial class IngestibleContracts
                     coldAcquisition.Inventory(Key(0x96), 1).Contents.Item(Key(6)) is null,
                     "Actor food pickup or transfer lost ownership during cold restoration.");
             }
+            var hurt = Vitals(initial with { LimbDamage = new Dictionary<byte, float> { [1] = 80, [2] = 80 } });
+            var two = new FalloutBodyPartData(Key(29), [parts.Parts[0], parts.Parts[0] with { Type = 2, ActorValue = 26 }]);
+            var bag = new FalloutPlayerInventory(46); bag.Add(records, Key(1), 1, 1, true);
+            var one = new FalloutPlayerIngestibles(records, bag, hurt, two, _ => 50, _ => false, () => false);
+            Check(one.TreatsLimbs(Key(1)) && !one.TreatsLimbs(Key(2)), "What treats a limb was not told from what does not.");
+            one.PrepareLimb(Key(1), 26).Commit();
+            Check(hurt.State.LimbDamage!.GetValueOrDefault((byte)1) == 80 && hurt.State.LimbDamage!.GetValueOrDefault((byte)2) == 0 && bag.Item(Key(1)) is null, "Treating one limb did not put all of it there.");
             var use = owner.Prepare(Key(1));
             Check(vitals.State == initial && inventory.Item(Key(1))!.Count == 3, "Aid preparation mutated state.");
             var result = use.Commit();
@@ -334,7 +341,13 @@ internal static partial class IngestibleContracts
                 foodVitals.State.ExactHitPoints == 140 && foodColdVitals.State.ExactHitPoints == 140,
                 "Cold food expiry duplicated healing or failed to remove its retained modifier.");
 
-            // Taken again while it works, food starts over: it does not do twice as much.
+            // Taken again while it works, food lasts as long as both together: it does not do twice as much.
+            inventory.Add(records, Key(6), 2, 1, true); foodOwner.Prepare(Key(6)).Commit(); foodOwner.Advance(3); foodOwner.Prepare(Key(6)).Commit();
+            var both = foodOwner.Capture().Effects.Where(timer => timer.Item == Key(6)).ToArray();
+            Check(pools.ReadCurrent(7) == 4 && both.Length == 3 && both.Single(timer => timer.Index == 1) is { Elapsed: 0 } longer &&
+                longer.Duration == 2 * FalloutIngestible.ReadAny(records, Key(6)).Effects[1].EffectiveDuration - 3, "A second meal did not add its time to the first.");
+            foodOwner.Advance(100);
+            // What others do again starts over.
             foodOwner.Prepare(Key(6)).Commit(); foodOwner.Advance(3);
             foodOwner.PrepareActorEffect(Key(0x41)).Commit(); foodOwner.PrepareActorEffect(Key(0x41)).Commit();
             Check(pools.ReadCurrent(7) == 3 && foodOwner.Capture().Effects.Count(timer => timer.Item == Key(0x41)) == 1, "The same effect twice did twice as much.");

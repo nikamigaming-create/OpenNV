@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Presentation.Ui;
 internal partial class NativeOwnedGameplayHud
 {
     private readonly Func<float, FalloutCompassFrame>? _compassSnapshot;
-    private XElement? _compassWindow, _compassGroup, _compassNpcGroup, _compassLandmarkTemplate, _compassQuestTemplate, _compassNpcTemplate;
+    private XElement? _compassWindow, _compassGroup, _compassNpcGroup, _compassLandmarkTemplate, _compassQuestTemplate, _compassOwnTemplate, _compassNpcTemplate;
     private readonly Dictionary<(string Kind, string Reference), XElement> _compassIcons = [];
     private FalloutCompassFrame? _lastCompass;
     private string? _compassError;
@@ -20,6 +20,7 @@ internal partial class NativeOwnedGameplayHud
         _compassGroup = Template("template_compass_icon_group");
         _compassLandmarkTemplate = Template("template_compass_icon_marker");
         _compassQuestTemplate = Template("template_compass_icon_quest");
+        _compassOwnTemplate = Template("template_compass_icon_player");
         _compassNpcGroup = Template("template_compass_icon_group");
         _compassNpcTemplate = Template("compass_npc_icon");
         parent.Add(_compassWindow); _compassWindow.Add(_compassGroup);
@@ -54,6 +55,7 @@ internal partial class NativeOwnedGameplayHud
                     tile = new XElement(marker.Kind switch
                     {
                         "quest" => _compassQuestTemplate!,
+                        "own" => _compassOwnTemplate!,
                         "landmark" => _compassLandmarkTemplate!,
                         "actor" => _compassNpcTemplate!,
                         _ => throw new NotSupportedException($"Owned compass marker kind {marker.Kind} is unbound."),

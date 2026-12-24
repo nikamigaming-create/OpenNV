@@ -39,7 +39,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _specialBookEntry is not null ? "special-book-menu" :
         _vigorEntry is not null ? "special-menu" : _tagSkillEntry is not null ? "tag-menu" :
         _traitEntry is not null ? "trait-menu" : _recipeMenu is not null ? "recipe-menu" :
-        _barterMenu is not null ? "barter-menu" : _caravanMenu is not null ? "caravan-menu" : _serviceMenu is not null ? "service-menu" :
+        _barterMenu is not null ? "barter-menu" : _serviceMenu is not null ? _serviceMenu is NativeCaravanMenu ? "caravan-menu" : "service-menu" :
         TerminalSaveBlocker;
     private string? SaveContinuationBlocker => SaveInteractionBlocker ?? (
         _scripts.References?.RegionPublicationPending == true ? "regional-reference-gameplay-binding" :
@@ -295,6 +295,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             Reputations = _scripts.References.CaptureReputations(),
             ScriptFacts = _scripts.References.CaptureScriptFacts(),
             PlacesLeft = _scripts.References.CapturePlacesLeft(),
+            OwnMarker = _scripts.References.OwnMarker,
             FormLists = _scripts.References.FormLists.Capture(),
             LeveledItems = _scripts.References.LeveledItems.Capture(),
             PipBoyLight = _player.CapturePipBoyLight(),
@@ -412,22 +413,20 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw new InvalidOperationException("Barter cannot open while another player interaction owns input.");
 
         var actor = _pluginStack.GetEffective(actorReference);
-        if (actor.Signature != "ACHR")
+        if (actor.Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException($"ShowBarterMenu target {actorReference} is not an actor reference.");
         var lent = _scripts.References!.ScriptFact(FalloutScriptFactKind.MerchantContainer, actorReference)?.Form;
         var merchantLinks = actor.ReadSubrecords().Where(field => field.Signature == "XMRC").ToArray();
-        if (lent is null && (merchantLinks.Length != 1 || merchantLinks[0].Data.Length != sizeof(uint)))
+        if (merchantLinks.Length > 1 || merchantLinks.Any(field => field.Data.Length != sizeof(uint)))
             throw new NotSupportedException($"Actor {actorReference} has no supported merchant-container reference.");
-        var merchantContainer = lent ?? actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span))
-            ?? throw new InvalidDataException($"Actor {actorReference} has an empty merchant-container reference.");
-        var merchantReference = _pluginStack.GetEffective(merchantContainer);
-        if (merchantReference.Signature != "REFR" ||
-            _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(merchantReference, "NAME")).Signature != "CONT")
+        var merchantContainer = lent ?? (merchantLinks.Length == 0 ? null : actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span)));
+        if (merchantContainer is { } declared && (_pluginStack.GetEffective(declared) is not { Signature: "REFR" } merchantReference ||
+            _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(merchantReference, "NAME")).Signature != "CONT"))
             throw new InvalidDataException($"Actor {actorReference} XMRC does not resolve to a container reference.");
 
         var baseActor = _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"));
-        if (baseActor.Signature != "NPC_")
-            throw new InvalidDataException($"Merchant actor {baseActor.FormKey} does not use the source NPC_ base type.");
+        if (baseActor.Signature is not ("NPC_" or "CREA"))
+            throw new InvalidDataException($"Merchant actor {baseActor.FormKey} has no person or creature behind it.");
         var fullName = baseActor.ReadSubrecords().Where(field => field.Signature == "FULL").ToArray();
         var editorId = baseActor.ReadSubrecords().Where(field => field.Signature == "EDID").ToArray();
         if (fullName.Length > 1 || editorId.Length != 1)
@@ -435,19 +434,19 @@ internal partial class RuntimeNativeOpeningStageDriver
         var merchantName = _scripts.References!.ActorDisplayName(actorReference) is { Length: > 0 } called ? called : fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
             FalloutDialogueTopic.Text(editorId[0].Data.Span);
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey;
-        if (_scripts.References!.Restock(merchantContainer)) GD.Print($"OPENNV_MERCHANT_RESTOCKED merchant={merchantContainer}");
-        var merchantInventory = (_scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."))
-            .Inventory(merchantContainer, SourcePlayerLevel, _globals).Contents;
+        if (merchantContainer is { } box && _scripts.References!.Restock(box)) GD.Print($"OPENNV_MERCHANT_RESTOCKED merchant={merchantContainer}");
+        var shop = new FalloutShop(_pluginStack, _scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."),
+            actorReference, merchantContainer, caps, SourcePlayerLevel, _globals);
         var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue,
             price => _scripts.References!.Perks.Apply(FalloutPerkPoint.BuyPrice, price, PlayerKey, null, actorReference));
         var layer = new CanvasLayer { Layer = 96 };
-        var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, merchantInventory, caps, merchantName, discount,
+        var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, shop, caps, merchantName, discount,
             pricing, () => _playerSkills.Value("Barter"), transfers =>
             {
                 // What is sold hears of it while it is still the player's: some things take back what they gave.
                 if (_inventory.AdmitInventorySale(_pluginStack, transfers.Where(row => row.FromThisInventory).Select(row => row.Form), PlayerKey))
                     GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>().Single(owner => owner.IsProcessing()).AdvancePlayerInventoryScripts(0, false);
-                _inventory.Exchange(merchantInventory, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
+                shop.Fetch(transfers.Where(row => !row.FromThisInventory && row.Form != caps)); _inventory.Exchange(shop.Counter, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
             }, CloseBarterMenu);
         _barterLayer = layer; _barterMenu = menu;
         try
@@ -466,7 +465,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw;
         }
         GD.Print($"OPENNV_NATIVE_BARTER_MENU_OPEN actor={actorReference} merchant={merchantContainer} discount={discount} " +
-            $"items={_inventory.Items.Count}/{merchantInventory.Items.Count} source=ACHR-XMRC-GMST owner=shared-inventory " +
+            $"items={_inventory.Items.Count}/{shop.Items.Count} source=ACHR-XMRC-GMST owner=shared-inventory " +
             "price-modifiers-matched-ui-physical-xr-acceptance=unverified");
     }
 

@@ -11,7 +11,7 @@ internal sealed class FalloutVatsSession(FalloutPlayerVitals vitals)
     internal sealed record Target(FalloutFormKey Reference, byte Part, string ActorName, string PartName,
         float Chance, float ActionPointCost, bool Visible, FalloutFormKey Base, int PartActorValue);
     internal sealed record Attack(long Ordinal, FalloutFormKey Weapon, Guid WeaponInstance, Target Target, bool Success, double? Roll,
-        FalloutVatsAction Action);
+        FalloutVatsAction Action, FalloutVatsMove? Move = null);
     internal sealed record Impact(long Ordinal, FalloutFormKey Reference, byte Part, float HealthBefore, float HealthAfter);
     internal sealed class Publication(FalloutVatsSession owner, long ordinal)
     {
@@ -36,7 +36,7 @@ internal sealed class FalloutVatsSession(FalloutPlayerVitals vitals)
     internal IReadOnlyList<Impact> Impacts => _impacts.ToArray();
 
     internal void Add(FalloutFormKey weapon, Guid weaponInstance, Target target, Func<uint> nextRandom, bool alwaysHit,
-        FalloutVatsAction action)
+        FalloutVatsAction action, FalloutVatsMove? move = null)
     {
         Require(Phase.Selecting);
         if (weaponInstance == Guid.Empty || !target.Visible || !float.IsFinite(target.Chance) || target.Chance is < 0 or > 100 ||
@@ -46,7 +46,7 @@ internal sealed class FalloutVatsSession(FalloutPlayerVitals vitals)
         if (ReservedActionPoints + target.ActionPointCost > AvailableActionPoints)
             throw new InvalidOperationException("Not enough action points for another attack.");
         var roll = alwaysHit ? (double?)null : nextRandom() / 4294967296.0;
-        _queue.Add(new(checked(++_ordinal), weapon, weaponInstance, target, alwaysHit || target.Chance / 100 >= roll!.Value, roll, action));
+        _queue.Add(new(checked(++_ordinal), weapon, weaponInstance, target, alwaysHit || target.Chance / 100 >= roll!.Value, roll, action, move));
     }
 
     internal void RemoveLast()

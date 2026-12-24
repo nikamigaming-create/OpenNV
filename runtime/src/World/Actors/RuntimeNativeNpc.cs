@@ -271,6 +271,7 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         ProcessQueuedIdle();
         AdvanceOutgoingIdles(delta);
         AdvanceConversationFacing((float)delta);
+        if (_conversationTarget is null && _sitting == 0) Combat?.AdvanceBodyLook(delta);
         if ((_animation is null && _baseAnimation is null && _headTargets is null) || AnimationError is not null) return;
         try
         {

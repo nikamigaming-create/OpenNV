@@ -8,6 +8,8 @@ internal sealed class FalloutCaravanMatch
 {
     internal enum Kind { Number, King, Queen, Jack, Joker }
     internal enum Phase { Opening, Playing, Finished }
+    /// <summary>As many picture cards as fit beside one number card on the table. A jack takes the card away and needs no room.</summary>
+    internal const int MostModifiers = 3;
     internal sealed record Card(FalloutCaravanBoard.CardIdentity Identity, Kind Kind,
         FalloutCaravanRules.Suit? Suit, int Number = 0)
     {
@@ -67,6 +69,16 @@ internal sealed class FalloutCaravanMatch
     internal IReadOnlyList<Card> Discarded(int player) => Array.AsReadOnly(_discard[Player(player)].ToArray());
     internal int Remaining(int player) => _stock[Player(player)].Count;
     internal FalloutCaravanBoard.Lane Lane(int player, int caravan) => _board.GetLane(player, caravan);
+
+    /// <summary>
+    /// Whether whoever's turn it is may throw a card away. Nobody may while the caravans are being opened, unless they hold no number card at all and
+    /// could not open one otherwise.
+    /// </summary>
+    internal bool MayDiscard => CurrentPhase == Phase.Playing ||
+        CurrentPhase == Phase.Opening && _stock[CurrentPlayer].Count > 0 && _hands[CurrentPlayer].All(card => card.Kind != Kind.Number);
+
+    internal bool HasRoom(Kind kind, int player, int caravan, int target) =>
+        kind == Kind.Jack || _board.GetLane(player, caravan).Entries[target].Modifiers.Count < MostModifiers;
 
     internal Snapshot Capture() => new(
         _cards.Values.Where(card => _owners[card.Identity] == 0).ToArray(),
@@ -188,6 +200,8 @@ internal sealed class FalloutCaravanMatch
         var card = InHand(identity);
         var player = Player(targetPlayer);
         var position = new FalloutCaravanRules.Position(player, caravan, target);
+        if (card.Kind != Kind.Number && target >= 0 && target < Lane(player, caravan).Entries.Count && !HasRoom(card.Kind, player, caravan, target))
+            throw new InvalidOperationException("No more picture cards fit beside that card.");
         if (card.Kind is Kind.Jack or Kind.Joker)
         {
             var removed = card.Kind == Kind.Jack ? _board.ApplyJack(position) : _board.ApplyJoker(card.Identity, position);
@@ -213,8 +227,7 @@ internal sealed class FalloutCaravanMatch
     internal void Discard(FalloutCaravanBoard.CardIdentity identity)
     {
         var card = InHand(identity);
-        if (CurrentPhase == Phase.Opening && _stock[CurrentPlayer].Count == 0)
-            throw new InvalidOperationException("Opening discard requires a replacement card.");
+        if (!MayDiscard) throw new InvalidOperationException("Nobody may discard while the caravans are being opened.");
         _hands[CurrentPlayer].Remove(card); _discard[CurrentPlayer].Add(card);
         Draw();
         if (CurrentPhase != Phase.Opening) FinishTurn();

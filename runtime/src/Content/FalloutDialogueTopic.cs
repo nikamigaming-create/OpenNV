@@ -35,6 +35,8 @@ internal sealed record FalloutDialogueInfo(FalloutPluginRecord Record, FalloutFo
     internal IReadOnlyList<FalloutFormKey> FollowUps { get; init; } = [];
     internal string? Prompt { get; init; }
     internal FalloutFormKey? Speaker { get; init; }
+    /// <summary>The skill, attribute or perk that this line is about.</summary>
+    internal FalloutFormKey? About { get; init; }
     /// <summary>How hard it is to talk somebody into this, from 1 to 5. The older game asks for luck and skill; the newer one writes it as a condition.</summary>
     internal uint Difficulty { get; init; }
     /// <summary>Whether this is said only once, or only once a day.</summary>
@@ -241,6 +243,23 @@ internal sealed partial class FalloutDialogueTopic
         return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes[..end]);
     }
 
+    /// <summary>The words without what stands in braces, which tells the actor how to say them.</summary>
+    internal static string Spoken(string words)
+    {
+        var from = words.IndexOf('{');
+        if (from < 0 || words.IndexOf('}', from) < 0) return words;
+        var kept = new System.Text.StringBuilder(words.Length);
+        for (var at = 0; at < words.Length;)
+        {
+            var open = words.IndexOf('{', at); var close = open < 0 ? -1 : words.IndexOf('}', open);
+            if (close < 0) { kept.Append(words, at, words.Length - at); break; }
+            kept.Append(words, at, open - at); at = close + 1;
+            // The blank on one side of a note goes with it.
+            if (at < words.Length && words[at] == ' ' && (kept.Length == 0 || kept[^1] == ' ')) at++;
+        }
+        return kept.ToString().Trim();
+    }
+
     internal static string ScriptText(ReadOnlySpan<byte> bytes)
     {
         // SCTX has a declared byte extent; unlike EDID, its terminal null is optional.
@@ -272,7 +291,7 @@ internal sealed partial class FalloutDialogueTopic
             while (index + 1 < fields.Length && fields[index + 1].Signature is "NAM1" or "NAM2" or "NAM3" or "SNAM" or "LNAM")
             {
                 var next = fields[++index];
-                if (next.Signature == "NAM1") text = text is null ? Text(next.Data.Span) : throw new InvalidDataException("Duplicate response text.");
+                if (next.Signature == "NAM1") text = text is null ? Spoken(Text(next.Data.Span)) : throw new InvalidDataException("Duplicate response text.");
                 if (next.Signature is "SNAM" or "LNAM")
                 {
                     if (next.Data.Length != 4) throw new InvalidDataException("Invalid response animation FormID.");
@@ -304,8 +323,9 @@ internal sealed partial class FalloutDialogueTopic
             Choices = Forms("TCLT"),
             AddedTopics = Forms("NAME"),
             FollowUps = Forms("TCFU"),
-            Prompt = prompts.Length == 0 ? null : Text(prompts[0].Data.Span),
+            Prompt = prompts.Length == 0 ? null : Spoken(Text(prompts[0].Data.Span)),
             Speaker = speakers.Count == 0 ? null : speakers[0],
+            About = Forms("KNAM") is { Count: > 0 } about ? about[0] : null,
             Difficulty = fields.FirstOrDefault(field => field.Signature == "DNAM").Data is { Length: 4 } hard ? BinaryPrimitives.ReadUInt32LittleEndian(hard.Span) : 0,
         };
     }

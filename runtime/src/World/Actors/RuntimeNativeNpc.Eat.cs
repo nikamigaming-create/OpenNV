@@ -36,12 +36,8 @@ internal partial class RuntimeNativeNpc
             world.CaptureActorPackageStartLocation(actor, Skeleton.UnitsToMetres);
         }
         var progress = initializing && state.PackageMotion?.Package == package.FormKey ? state.PackageMotion.EatPackage : null;
-        if (progress is null)
-        {
-            if (initializing && state.PackageAssignment is { Done: false } assignment && assignment.Package == package.FormKey)
-                throw new NotSupportedException("Saved active Eat has no retained source procedure intent.");
-            progress = new(source.Scope(world, actor).Cell);
-        }
+        // Begun out of sight, with nothing of it done yet: they set about it now.
+        progress ??= new(source.Scope(world, actor).Cell);
         source.Validate(_aiStack!, world, actor, progress);
         if (progress.Furniture) throw new InvalidDataException("Physical Eat has no furniture continuation.");
         _eatPackage = source; _eatProgress = progress; _aiPackage = package;

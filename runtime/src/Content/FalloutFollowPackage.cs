@@ -12,12 +12,17 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
     internal bool ContinueIfPlayerNear => (Flags & 0x200) != 0;
     internal bool RetainsSelection(bool playerInSameCell, bool forced) =>
         !forced && ContinueIfPlayerNear && playerInSameCell;
-    internal FalloutFollowPackage ResolveTarget(Func<FalloutFormKey?> linked, Func<FalloutFormKey, FalloutFormKey?>? nearest = null)
+    /// <summary>Finds the one to follow where the routine does not name them. Nothing when there is nobody: whoever has it stays where they are.</summary>
+    internal FalloutFollowPackage? ResolveTarget(Func<FalloutFormKey?> linked, Func<FalloutFormKey, FalloutFormKey?>? nearest = null)
     {
         if (TargetKind == 0) return this;
-        if (TargetKind == 1) return this with { Target = nearest?.Invoke(Target) ?? throw new NotSupportedException($"Nobody of kind {Target} is near to follow.") };
+        if (TargetKind == 1)
+        {
+            try { return nearest?.Invoke(Target) is { } near ? this with { Target = near } : null; }
+            catch (NotSupportedException) { return null; } // nobody of the kind is near
+        }
         if (TargetKind != 3) throw new NotSupportedException("Follow target has no admitted selection owner.");
-        var actual = linked() ?? throw new NotSupportedException("Linked-reference Follow has no current source XLKR/runtime link owner.");
+        if (linked() is not { } actual) return null;
         if (actual.ObjectId == 0 || string.IsNullOrWhiteSpace(actual.OwnerPlugin))
             throw new InvalidDataException("Linked-reference Follow resolved an invalid target identity.");
         return this with { Target = actual };

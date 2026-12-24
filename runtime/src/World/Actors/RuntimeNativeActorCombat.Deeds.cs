@@ -6,22 +6,23 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     private (FalloutFormKey Package, bool Asked)? _deed;
+    private Drill? _drill;
 
     /// <summary>
     /// What a routine does once its actor stands where it was sent: use a thing, lie in wait, or keep a weapon on its mark. True once it is over.
     /// </summary>
     internal bool AdvanceDeed(FalloutPluginRecord package, FalloutTravelPackage source, double delta)
     {
-        if (_deed?.Package != package.FormKey) _deed = (package.FormKey, false);
+        if (_deed?.Package != package.FormKey) { _deed = (package.FormKey, false); _drill = null; }
         switch (source.Procedure)
         {
             case 0:
-                FalloutPackageParts.Report(package.FormKey, "taking what was found");
+                if (_context is { } context) _world.TakeFound(_state.Reference, package, context.Level(), context.Globals);
                 return true;
             case 8:
                 if (_deed is { Asked: true }) return true;
                 _deed = (package.FormKey, true);
-                if (DeedTarget(package, "PTDT") is not { } thing) { FalloutPackageParts.Report(package.FormKey, "using an item of a kind"); return true; }
+                if (DeedTarget(package, "PTDT") is not { } thing) return true; // nothing of the kind is around
                 if (_records.RuntimeFormId(thing) == 0x14) { FalloutPackageParts.Report(package.FormKey, "using the player"); return true; }
                 (_context?.RequestUse ?? throw new NotSupportedException("Using a thing has no activation owner."))(_state.Reference, thing);
                 return true;
@@ -32,12 +33,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _deed = (package.FormKey, true); _world.StartCombat(_state.Reference, prey);
                 return true;
             case 16:
-                FalloutPackageParts.Report(package.FormKey, "firing at a mark");
-                if ((DeedTarget(package, "PTD2") ?? DeedTarget(package, "PTDT")) is { } mark && mark != _state.Reference && DeedPoint(mark) is { } aim)
-                {
-                    var way = aim - _actor.GlobalPosition; way.Y = 0; if (way.LengthSquared() > .01f) FacePackageDirection(way.Normalized(), delta);
-                }
-                return false;
+                return AdvanceDrill(package, delta);
             default: return true;
         }
     }
@@ -50,9 +46,14 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             0 => target.Form,
             3 => _world.GetLinkedRef(_state.Reference),
-            1 when target.Form is { } kind && field == "PTDT" && FalloutPackageData.Read(package).Procedure == 8 => _world.PackagePlace(_state.Reference, 4, kind),
+            1 when target.Form is { } kind && field == "PTDT" && FalloutPackageData.Read(package).Procedure == 8 => Nearest(kind),
             _ => null
         };
+        FalloutFormKey? Nearest(FalloutFormKey kind)
+        {
+            try { return _world.PackagePlace(_state.Reference, 4, kind); }
+            catch (NotSupportedException) { return null; }
+        }
     }
 
     private Vector3? DeedPoint(FalloutFormKey target)

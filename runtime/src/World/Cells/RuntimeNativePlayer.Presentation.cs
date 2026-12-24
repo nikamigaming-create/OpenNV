@@ -184,12 +184,12 @@ internal partial class RuntimeNativePlayer
         if (_presentationRecords is null) return;
         if (FatigueOwnsPose) { PublishPlayerFatiguePose(); return; }
         var active = !_modalInput && _sourceCamera is null && _furniturePhase == 0 && _movementEnabled;
-        if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !HexWorldView && !_thirdPersonMode && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
+        if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !HexWorldView && !_thirdPersonMode && !VatsCameraActive && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
         if (_thirdPerson is not null)
         {
             _thirdPerson.Visible = _presentationError is null && (_xr is not null || _sourceCamera is null &&
                 (_furniturePhase == 0 || _furniturePhase == 1 && HexWorldView));
-            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView, true);
+            _thirdPerson.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView || VatsCameraActive, true);
         }
         if (_xr is not null && _firstPerson is not null) _firstPerson.Visible = _presentationError is null;
         PreparePlayerActors();
@@ -203,7 +203,7 @@ internal partial class RuntimeNativePlayer
             return;
         }
         if (_presentationError is not null) return;
-        var simulationDelta = GetTree().Paused ? 0 : delta;
+        var simulationDelta = GetTree().Paused ? 0 : delta * VatsPlayerShare;
         AdvanceWeaponHandling(simulationDelta);
         var movement = GlobalBasis.Inverse() * Velocity;
         _firstPerson?.Advance(simulationDelta, movement, IsOnFloor(), WeaponAiming);
@@ -318,7 +318,7 @@ internal partial class RuntimeNativePlayer
             third.Actor.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             third.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
             first.SetViewPolicy(true, false);
-            third.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView, true);
+            third.SetViewPolicy(_xr is not null || _thirdPersonMode || HexWorldView || VatsCameraActive, true);
             if (_firstPersonView is null && _xr is null)
             {
                 var settings = FalloutInstallationSettings.Read(content);

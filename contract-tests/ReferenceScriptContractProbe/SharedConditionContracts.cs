@@ -230,7 +230,8 @@ internal static partial class SharedConditionContracts
             Require(!initializedActivity.Swimming && !initializedActivity.ForceHitReaction,
                 "New actor process invented swimming or a forced-hit request.");
             initializedActivity.SetSwimming(true);
-            Reject(() => initializedActivity.Capture());
+            _ = initializedActivity.Capture();
+            Require(initializedActivity.Swimming, "Saving took a swimmer out of the water.");
             initializedActivity.SetSwimming(false);
             initializedActivity.SetForceHitReaction(true);
             Reject(() => initializedActivity.Capture());

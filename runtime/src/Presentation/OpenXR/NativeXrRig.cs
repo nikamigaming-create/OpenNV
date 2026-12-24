@@ -253,7 +253,7 @@ internal sealed partial class NativeXrRig : Node3D
         if (Edge("grab", right && aimTracked && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Grab)) &&
             !BoardActive && !modal && _player?.VatsExecuting != true && PointAtPipBoy is null) _player?.XrToggleGrab();
         var reload = right && _rightInputReady && RightGrip.IsButtonPressed(NativeXrActions.Reload);
-        if (_buttons.GetValueOrDefault("reload") != reload && PointAtPipBoy is null && !modal) _player?.XrReload(reload);
+        if (_buttons.GetValueOrDefault("reload") != reload && PointAtPipBoy is null && !modal) _player?.XrReload(reload, WorldPointer);
         _buttons["reload"] = reload;
         var rawTurn = RightGrip.GetVector2(NativeXrActions.Turn).X;
         var turn = tracked && right && !modal && _player?.VatsExecuting != true && PointAtPipBoy is null ? rawTurn : 0;

@@ -77,7 +77,7 @@ internal sealed partial class RuntimeNativeCreature
                 throw;
             }
         }
-        if (next.Arrived && point.FaceHeading)
+        if (next.Arrived && point.FaceHeading && !Combat.LooksWithBody)
         {
             var rotation = _aiWorld!.Placement(point.Reference).RotationRadians;
             var basis = OpenNV.Runtime.Formats.Gamebryo.GamebryoCoordinate.ConvertReferenceEuler(

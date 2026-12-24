@@ -34,6 +34,12 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
     internal string ActionSetting => _source.Projectile.CanBeDisabled && State.Phase != FalloutMinePhase.Disabled
         ? "sDisarmMine" : "sTargetTypeTake";
 
+    /// <summary>What lies there to be seen and hit.</summary>
+    internal Node3D Body => _anchor;
+    internal bool CanBeSetOff => State.Error is null && _state.Live && State.Phase is FalloutMinePhase.Armed or FalloutMinePhase.Countdown;
+    /// <summary>A hit makes it go off at once.</summary>
+    internal void SetOff() { try { if (CanBeSetOff) Detonate(); } catch (Exception error) { Fail(error.Message); } }
+
     internal static RuntimeNativePlacedMine? Find(Node node)
     {
         for (Node? parent = node; parent is not null; parent = parent.GetParent())

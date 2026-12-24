@@ -10,7 +10,6 @@ internal partial class RuntimeNativeNpc
     private FalloutActorSleepProgress? _sleepProgress;
     private FalloutSleepCellSource? _sleepBeds;
     private (FalloutPluginRecord Package, bool Initializing)? _pendingCurrentLocationSleep;
-    private FalloutFormKey? _deferredSleepAdmission;
     private const string SleepCaptureBlocker = "Sleep awaits its first native search or furniture observation.";
 
     private void BeginSleep(FalloutPluginRecord package, bool initializing)
@@ -42,9 +41,6 @@ internal partial class RuntimeNativeNpc
                 BeginMarkerTravel(package, initializing);
                 return;
             }
-            if (initializing && _deferredSleepAdmission != package.FormKey &&
-                state.PackageAssignment is { Done: false } assignment && assignment.Package == package.FormKey)
-                throw new NotSupportedException("Saved active Sleep has no retained source bed intent.");
             var placement = world.Placement(actor);
             var selected = candidates.OrderBy(reference =>
             {
@@ -59,7 +55,6 @@ internal partial class RuntimeNativeNpc
         if (progress.Furniture) throw new InvalidDataException("Physical Sleep has no furniture continuation.");
         _sleepPackage = source; _sleepProgress = progress; _sleepBeds = source.Source(_aiStack!, world, actor); _aiPackage = package;
         _furnitureSearchRemaining = 0;
-        _deferredSleepAdmission = null;
         if (_packageEvents!.Active is null)
         {
             if (initializing && state.PackageAssignment is { } assignment && assignment.Package == package.FormKey)

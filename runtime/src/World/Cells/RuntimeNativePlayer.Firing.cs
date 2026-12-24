@@ -36,7 +36,8 @@ internal partial class RuntimeNativePlayer
         Func<int, float> actorValue, Func<IReadOnlyList<FalloutPerkEntry>> perks,
         Func<FalloutCondition, float> evaluateCondition, Action<FalloutWeaponDamage, byte> damageSelf)
     {
-        _damage = new(records, _presentationInventory!, actorValue, perks, evaluateCondition);
+        // Whoever does not feel a crippled limb strikes as hard with it as ever.
+        _damage = new(records, _presentationInventory!, value => value == FalloutHitRules.WeaponArm && actorValue(72) > 0 ? 100 : actorValue(value), perks, evaluateCondition);
         _combatActorValue = actorValue;
         _combatPerks = perks;
         _combatCondition = evaluateCondition;
@@ -68,7 +69,7 @@ internal partial class RuntimeNativePlayer
         preparationTiming = _firePreparationTiming,
         resourcePreparation = _weaponResourcePreparation,
         autoAimShapeCreations = _autoAimShapeCreations,
-        unbound = "auto-aim-screen-percentage-target-ranking-and-retail-correction,encounter-leveled-NPC-health,conditional-resistance,armor-wear,crouch-and-aiming-move-speed-perks,weapon-mod-spread,critical,sneak,weapon-wear,missile-lobber-timing-and-retail-parity,flame-audio,supersonic-projectile-audio-and-retail-parity,continuous-beam,tracers,beam-visuals-and-retail-parity,explosion-distance-attenuation,force,radiation-and-retail-parity"
+        unbound = "auto-aim-screen-percentage-target-ranking-and-retail-correction,encounter-leveled-NPC-health,conditional-resistance,crouch-and-aiming-move-speed-perks,weapon-mod-spread,weapon-wear,missile-lobber-timing-and-retail-parity,flame-audio,supersonic-projectile-audio-and-retail-parity,continuous-beam,tracers,beam-visuals-and-retail-parity,explosion-distance-attenuation,force,radiation-and-retail-parity"
     };
 
     private float ResolvePlayerShotSpread(FalloutWeaponShot shot)
@@ -312,6 +313,7 @@ internal partial class RuntimeNativePlayer
                     return;
                 }
                 if (weapon.Automatic && !_weaponHandling.CanFire(weapon)) _automaticFireStopped = true;
+                MakeNoise(weapon.Form);
                 _shotsFired++;
                 if (!VatsExecuting && _weaponHandling.NeedsAutomaticReload(weapon, loadedBeforeDischarge))
                     _automaticReloadAfterDischarge = (weapon.Form, _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance ??

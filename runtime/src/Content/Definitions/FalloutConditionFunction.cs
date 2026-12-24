@@ -101,6 +101,7 @@ internal enum FalloutConditionFunction : ushort
     IsLastIdlePlayed = 451,
     GetIsAlignment = 474,
     GetMapMarkerVisible = 492,
+    GetPermanentActorValue = 495,
     IsCombatTarget = 515,
     IsPS3 = 523,
     IsWin32 = 524,

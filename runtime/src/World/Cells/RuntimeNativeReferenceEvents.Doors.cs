@@ -28,7 +28,7 @@ internal partial class RuntimeNativeReferenceEvents
         if (portal && (activator.Node is not INativeActorPortal native || !native.WantsPortal(door.Reference.FormKey)))
             throw new NotSupportedException("Actor portal activation has no matching native package leg.");
         if (!_world.CanNpcOpenDoor(door.Reference.FormKey, actor))
-            throw new NotSupportedException("Locked NPC route door requires its retained key or conditional ownership owner.");
+            throw new NotSupportedException("The route door is locked, and this person has neither a claim to it nor its key.");
     }
 
     private void RequireRouteDoor(Binding door, FalloutFormKey? activatingParent = null, bool portal = false)
@@ -36,10 +36,7 @@ internal partial class RuntimeNativeReferenceEvents
         if (!_world.CanActivate(door.Reference.FormKey)) throw new NotSupportedException("Route door is not active.");
         if ((door.Reference.Flags & 0x100) != 0) throw new NotSupportedException("Route door is inaccessible.");
         if (door.Reference.Teleport is not null && !portal) throw new NotSupportedException("Portal collision is not an ordinary animated route door.");
-        var parent = _records.GetEffective(door.Reference.FormKey).ReadSubrecords().Where(field => field.Signature == "XAPD").ToArray();
-        if (parent.Length > 1 || parent.Length == 1 && parent[0].Data.Length != 1)
-            throw new InvalidDataException("Door activation-parent declaration is invalid.");
-        if (parent.Length == 1 && parent[0].Data.Span[0] != 0 && (activatingParent is null || !_world.IsActivationParent(door.Reference.FormKey, activatingParent.Value)))
+        if (FalloutActivationParents.ParentOnly(_records.GetEffective(door.Reference.FormKey)) && (activatingParent is null || !_world.IsActivationParent(door.Reference.FormKey, activatingParent.Value)))
             throw new NotSupportedException("Route door admits only activation from its parent.");
         if (door.Instance.ScriptError is { } error) throw new NotSupportedException($"Route door retains a source failure: {error}");
     }

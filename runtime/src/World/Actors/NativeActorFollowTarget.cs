@@ -77,6 +77,12 @@ internal static class NativeActorFollowTarget
         return (target.GlobalPosition, distance, package.Running || running);
     }
 
+    /// <summary>How near a follower goes now. Somebody who walks ahead to a goal of their own is met there, by the distance that this leaves.</summary>
+    internal static (Vector3 Destination, float Distance, bool Running) Next(NativeFollowGap gap, Vector3 follower,
+        (Vector3 Destination, float Distance, bool Running) plan, FalloutFollowPackage package, float unitsToMetres, double delta) =>
+        gap.Aside(follower, delta) is { } aside ? (aside, NativeFollowGap.Beside, false) :
+        plan.Distance == package.Distance * unitsToMetres ? plan with { Distance = gap.Reach(follower.DistanceTo(plan.Destination), plan.Distance) } : plan;
+
     internal static (Vector3 Destination, float Distance) AccompanyApproach(Vector3 actor, Vector3 leader,
         Vector3 goal, float distance)
     {

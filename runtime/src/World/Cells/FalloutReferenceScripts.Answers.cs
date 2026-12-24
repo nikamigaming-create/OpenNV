@@ -69,6 +69,7 @@ internal sealed partial class FalloutReferenceScripts
             "isweaponskilltype" => Asks([Name], arguments => HeldSkill(target()) == FalloutConditionRuntime.ActorValueNumber(arguments[0].Identifier!) ? 1 : 0),
             "getminorcrimecount" => Asks([], _ => Count(FalloutScriptFactKind.MinorCrimes)),
             "getmajorcrimecount" => Asks([], _ => Count(FalloutScriptFactKind.MajorCrimes)),
+            "ispcamurderer" => Asks([], _ => world.PlayerIsMurderer ? 1 : 0),
             "gettrespasswarninglevel" => Asks([], _ => Count(FalloutScriptFactKind.TrespassWarnings)),
             "getoffersservicesnow" => Asks([], _ => OffersServices(target()) ? 1 : 0),
             "istimepassing" or "whichservicemenu" => Asks([], _ => Engine(player)),
@@ -102,11 +103,7 @@ internal sealed partial class FalloutReferenceScripts
     private bool OffersServices(FalloutFormKey who)
     {
         if (records.RuntimeFormId(who) == 0x14 || !IsPlacedActor(who) || world.IsDead(who)) return false;
-        var state = world.Get(who); var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), (ushort)FalloutActorTemplateGroup.AiData, state.Templates);
-        var data = source.ReadSubrecords().Single(field => field.Signature == "AIDT").Data.Span;
-        if (BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == 0) return false;
-        return (host.CurrentPackage is { } current ? current(who) : world.CurrentPackage(who)) is { } package && records.TryGetEffective(package, out var plan) &&
-            plan.Signature == "PACK" && (FalloutPackageData.Read(plan).Flags & 1) != 0;
+        return world.Serves(who, host.CurrentPackage is { } current ? current(who) : world.CurrentPackage(who));
     }
 
     private static int FormType(string signature) => signature switch

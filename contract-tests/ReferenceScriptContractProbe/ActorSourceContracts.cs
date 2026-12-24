@@ -21,9 +21,10 @@ internal static partial class ActorSourceContracts
             var firstWarning = warning.Advance(2, 5, 2);
             var coldWarning = JsonSerializer.Deserialize<FalloutAggroRadiusWarning>(JsonSerializer.Serialize(firstWarning.State))!;
             var secondWarning = coldWarning.Advance(3, 5, 2);
-            var attackWarning = secondWarning.State.Advance(5, 5, 2);
-            Check(!firstWarning.Attack && !secondWarning.Attack && secondWarning.State.Warnings == 2 &&
-                attackWarning.Attack && attackWarning.State.Seconds == 10,
+            var lastWarning = secondWarning.State.Advance(5, 5, 2);
+            var attackWarning = lastWarning.State.Advance(5, 5, 2);
+            Check(!firstWarning.Attack && !secondWarning.Attack && secondWarning.State.Warnings == 2 && !lastWarning.Attack &&
+                attackWarning.Attack && attackWarning.State.Seconds == 15,
                 "Warning timer, count or cold continuation skipped the source warning interval.");
             var radiusThreat = new FalloutActorThreat(new("Actors.esm", 0x800), 1, 2, 0, true, 1024);
             Check(!radiusThreat.Initiates(0) && radiusThreat.Warns(0) && radiusThreat.Warns(1) &&

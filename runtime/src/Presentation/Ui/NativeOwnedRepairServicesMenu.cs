@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Presentation.Ui;
 
 /// <summary>Something worn that a trader could mend: what it is like now, what they can make of it and what they ask for that.</summary>
 internal sealed record NativeRepairOffer(FalloutFormKey Form, int Variant, string Name, float Condition, float Mended, int Cost, bool Equipped,
-    string StatisticTitle, string Statistic, string MendedStatistic, string? Icon);
+    string StatisticTitle, string Statistic, string MendedStatistic, string? Icon, int Count = 1);
 
 /// <summary>The counter of somebody who mends weapons and armour for money.</summary>
 internal sealed partial class NativeOwnedRepairServicesMenu : NativeOwnedServiceMenu
@@ -32,7 +32,8 @@ internal sealed partial class NativeOwnedRepairServicesMenu : NativeOwnedService
 
     private void Read()
     {
-        _shown = _offers(); Tiles.Forget(_rows.Select(row => row.Tile));
+        // What the player can pay for comes first.
+        _shown = [.. _offers().OrderBy(offer => Affordable(offer) ? 0 : 1)]; Tiles.Forget(_rows.Select(row => row.Tile));
         foreach (var row in _rows) { row.Tile.Remove(); RemoveChild(row.Button); row.Button.QueueFree(); }
         _rows.Clear(); _height = 0; _selected = Math.Clamp(_selected, 0, Math.Max(0, _shown.Count - 1));
         for (var index = 0; index < _shown.Count; index++)
@@ -51,10 +52,15 @@ internal sealed partial class NativeOwnedRepairServicesMenu : NativeOwnedService
 
     private bool Affordable(NativeRepairOffer offer) => offer.Mended > offer.Condition && offer.Cost <= _money();
     internal void Mend(int index) { if (index >= _shown.Count || !Affordable(_shown[index])) return; _mend(_shown[index]); Read(); Refresh(); }
-    // Whatever the money still covers, from the top.
+    private int PriceOfAll => _shown.Where(row => row.Mended > row.Condition).Sum(row => row.Cost * row.Count);
+    // Everything or nothing: the whole sum has to be there.
+    private bool AffordsAll => PriceOfAll is > 0 and var all && all <= _money();
+
     private void MendAll()
     {
-        for (var index = 0; index < _shown.Count;) if (Affordable(_shown[index])) { var before = _shown[index]; _mend(before); Read(); if (_shown.Count > index && _shown[index] == before) index++; } else index++;
+        if (!AffordsAll) return;
+        // Where a thing stands among others of its kind changes as they are mended, so each is looked up afresh.
+        for (var left = _shown.Where(row => row.Mended > row.Condition).Sum(row => row.Count); left > 0 && _shown.FirstOrDefault(Affordable) is { } next; left--) { _mend(next); Read(); }
         Refresh();
     }
 
@@ -81,8 +87,8 @@ internal sealed partial class NativeOwnedRepairServicesMenu : NativeOwnedService
         var offer = _selected < _shown.Count ? _shown[_selected] : null; var icon = Named("RSM_ItemIcon");
         Tiles.Bind(Named("RSM_StatsDisplayRect"), "visible", offer is null ? 0 : 1); Tiles.Bind(icon, "visible", offer?.Icon is null ? 0 : 1);
         if (offer?.Icon is { } picture) Tiles.SetFilename(icon, picture);
-        var all = _shown.Where(row => row.Mended > row.Condition).Sum(row => row.Cost); Tiles.Bind(Named("RSM_RepairAllButton"), "target", _shown.Any(Affordable) ? 1 : 0);
-        Tiles.BindText(Named("RSM_RepairAllButton"), "string", Text("sRepairAllItems").Replace("%d", all.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Tiles.Bind(Named("RSM_RepairAllButton"), "target", AffordsAll ? 1 : 0);
+        Tiles.BindText(Named("RSM_RepairAllButton"), "string", Text("sRepairAllItems").Replace("%d", PriceOfAll.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal));
         if (offer is null) return;
         var better = offer.Mended > offer.Condition;
         Tiles.Bind(Named("RSM_BrokenItemHealth"), "user0", offer.Condition); Tiles.Bind(Named("RSM_FixedItemHealth"), "user0", offer.Mended);

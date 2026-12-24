@@ -83,9 +83,8 @@ internal partial class RuntimeNativeReferencePresentation
     private RuntimeNifControllerPlayer[] ObjectControllers(FalloutFormKey key)
     {
         var node = Resolve(key) ?? throw new NotSupportedException($"Animation target {key} has no source model.");
-        if (node is RuntimeNativeNpc or RuntimeNativeCreature)
-            throw new NotSupportedException("Actor animation groups require the actor's skeleton owner.");
-        return _objectControllers[key];
+        // People and creatures move by their skeleton and own no such movements.
+        return node is RuntimeNativeNpc or RuntimeNativeCreature ? [] : _objectControllers[key];
     }
 
     internal void PlayGroup(FalloutFormKey key, string group, int initialization)
@@ -108,6 +107,7 @@ internal partial class RuntimeNativeReferencePresentation
     internal bool IsAnimPlaying(FalloutFormKey key, string? group)
     {
         if (OutOfSight(key)) return false;
+        if (Resolve(key) is RuntimeNativeNpc or RuntimeNativeCreature) return RuntimeNativeActorCombat.Find(Resolve(key))?.Plays(group) == true;
         var controllers = ObjectControllers(key);
         if (group is null) return controllers.Any(controller => controller.Playing);
         // The optional group selects a sequence type, not an active clip name.

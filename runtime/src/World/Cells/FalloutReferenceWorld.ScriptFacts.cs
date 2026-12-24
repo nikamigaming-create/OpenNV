@@ -12,6 +12,7 @@ internal enum FalloutScriptFactKind
     CellOwner, OwnerCleared, ActorName, CellName, CellImageSpace, MerchantContainer, ItemValue, Disposition,
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
+    Murders, MurderGrudge, VatsTarget,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -74,16 +75,32 @@ internal sealed partial class FalloutReferenceWorld
                 Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA"); break;
             case FalloutScriptFactKind.Disposition: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;
-            case FalloutScriptFactKind.PlayerEnemy: Is(fact.Subject, "FACT"); break;
+            case FalloutScriptFactKind.PlayerEnemy or FalloutScriptFactKind.MurderGrudge: Is(fact.Subject, "FACT"); break;
             case FalloutScriptFactKind.Spell: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "SPEL"); break;
             case FalloutScriptFactKind.CaughtStealing: Is(fact.Subject, "NPC_", "CREA", "FACT", "ACHR"); break;
+            case FalloutScriptFactKind.Murders: Is(fact.Subject); break;
             case FalloutScriptFactKind.ZoneRespawns: Is(fact.Subject, "ECZN"); break;
             case FalloutScriptFactKind.CriticalStage or FalloutScriptFactKind.MinorCrimes or FalloutScriptFactKind.MajorCrimes or
                 FalloutScriptFactKind.TrespassWarnings or FalloutScriptFactKind.DeathCause or FalloutScriptFactKind.CaughtPocket:
                 Is(fact.Subject, "ACHR", "ACRE"); break;
+            case FalloutScriptFactKind.VatsTarget: Is(fact.Subject, "REFR", "ACHR", "ACRE", "PGRE"); break;
             case FalloutScriptFactKind.AshPile: Is(fact.Subject, "REFR"); Is(fact.Form, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.NavMeshClosed: Is(fact.Subject, "NAVM"); break;
             default: _ = records.GetEffective(fact.Subject); break;
+        }
+    }
+
+    private Dictionary<FalloutFormKey, bool> _vatsTargets = [];
+    private long _vatsTargetRevision = -1;
+
+    /// <summary>What scripts have opened to aiming in V.A.T.S., or closed to it. Everything else goes by its record.</summary>
+    internal IReadOnlyDictionary<FalloutFormKey, bool> VatsTargets
+    {
+        get
+        {
+            if (_vatsTargetRevision != ScriptFactRevision)
+                (_vatsTargets, _vatsTargetRevision) = (_scriptFacts.Values.Where(fact => fact.Kind == FalloutScriptFactKind.VatsTarget).ToDictionary(fact => fact.Subject, fact => fact.Number != 0), ScriptFactRevision);
+            return _vatsTargets;
         }
     }
 
@@ -109,13 +126,6 @@ internal sealed partial class FalloutReferenceWorld
     // Factions that hold something against the player.
     internal bool PlayerEnemy(FalloutFormKey faction) => ScriptFact(FalloutScriptFactKind.PlayerEnemy, FactionSource(faction).FormKey) is { } changed
         ? changed.Number != 0 : (FactionSource(faction).ReadSubrecords().First(field => field.Signature == "DATA").Data.Span[0] & 0x10) != 0;
-
-    private bool HoldsPlayerEnemy(FalloutFormKey actor, FalloutFormKey target)
-    {
-        var player = records.RuntimeFormKey(0x14); if (_scriptFacts.Count == 0 || actor != player && target != player || actor == target) return false;
-        return ActorFactions(actor == player ? target : actor).Any(faction => faction.Value >= 0 &&
-            ScriptFact(FalloutScriptFactKind.PlayerEnemy, faction.Key) is { Number: not 0 });
-    }
 
     // Fallout 3 keeps a like or dislike between two people on top of what their record begins with.
     internal float Disposition(FalloutFormKey actor, FalloutFormKey target)
@@ -158,7 +168,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         // Everyone after the player lets go; the player has no fight of their own to stop.
         if (records.RuntimeFormId(reference) == 0x14) { StopCombatAlarmOnActor(reference); return; }
-        var actor = Actor(reference); if (actor.Engagement is null && actor.AggroWarning is null) return;
+        var actor = Actor(reference); actor.EndInvestigation(); if (actor.Engagement is null && actor.AggroWarning is null) return;
         actor.Engagement = null; actor.AggroWarning = null; actor.StopCombat?.Invoke();
         if (ScriptFact(FalloutScriptFactKind.ForceFlee, reference) is not null) ForgetScriptFact(FalloutScriptFactKind.ForceFlee, reference);
     }
@@ -167,12 +177,13 @@ internal sealed partial class FalloutReferenceWorld
     /// Raises an alarm about somebody. The one wronged turns on them, and with an assault so do all those nearby who are of the
     /// faction it is raised for, or on the side of the one wronged.
     /// </summary>
-    internal void RaiseAlarm(FalloutFormKey wronged, FalloutFormKey culprit, FalloutFormKey? faction, bool assault)
+    /// <param name="counted">Whether the one wronged already holds this crime against the player.</param>
+    internal void RaiseAlarm(FalloutFormKey wronged, FalloutFormKey culprit, FalloutFormKey? faction, bool assault, bool counted = false)
     {
         var player = records.RuntimeFormKey(0x14); if (culprit == wronged) culprit = player;
         if (faction is { } named) _ = FactionSource(named);
         var isActor = wronged != player && records.GetEffective(wronged).Signature is "ACHR" or "ACRE";
-        if (isActor && culprit == player) CountCrime(wronged, assault);
+        if (isActor && !counted && culprit == player) CountCrime(wronged, assault);
         foreach (var other in ResidentInstances.ToArray())
         {
             if (other.Reference == culprit || records.GetEffective(other.Reference).Signature is not ("ACHR" or "ACRE")) continue;
@@ -180,7 +191,7 @@ internal sealed partial class FalloutReferenceWorld
                 : isActor && ActorRelation(other.Reference, wronged) >= 2);
             if (!concerned || other.PlayerTeammate && culprit == player || !IsEnabled(other.Reference) || IsDead(other.Reference) || other.Unconscious || other.Engagement is not null ||
                 IgnoresCrime(other.Reference) && other.Reference != wronged) continue;
-            StartCombat(other.Reference, culprit);
+            StartCombat(other.Reference, culprit, ordered: false);
         }
     }
 

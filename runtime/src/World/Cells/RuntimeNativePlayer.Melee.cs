@@ -90,7 +90,8 @@ internal partial class RuntimeNativePlayer
         // owner selects its one retained variant. A singular PrepareAction
         // cannot preflight a legitimate multi-variant melee source group.
         var group = weapon.AttackGroup; _blow = (1, false, 0);
-        if (heavy) group = HeavyBlow(weapon);
+        if (AimedMove(weapon) is { } aimedMove) group = aimedMove;
+        else if (heavy) group = HeavyBlow(weapon);
         // Straight out of warding off a blow, for those whom the scribes taught.
         else if (_guardHit >= 0 && weapon.AnimationGroup == "h2h" && _hitReferences?.Perks.Has(FalloutPerkPoint.CounterMove, _presentationRecords.RuntimeFormKey(0x14), weapon.Form) == true &&
             _firstPerson!.CanAct("attackpower")) { group = "attackpower"; _blow = (FalloutMeleeRules.Heavy(_presentationRecords, ""), false, 0); }
@@ -130,6 +131,7 @@ internal partial class RuntimeNativePlayer
         // attack origin backwards or consume the weapon's physical reach.
         else aim = _sourceAudioFramePublished ? _sourceFirstPersonAudioFrame :
             throw new InvalidOperationException("Melee has no published player-eye frame.");
+        MakeNoise(null);
         var origin = aim.Origin;
         var direction = -aim.Basis.Z.Normalized();
         var end = origin + direction * range;
@@ -184,7 +186,7 @@ internal partial class RuntimeNativePlayer
             _damageError = error.Message;
             throw;
         }
-        RecordVatsImpact(aimedShot, hit); PublishVatsShot();
+        DeliverMoveEffect(aimed, hit); RecordVatsImpact(aimedShot, hit); PublishVatsShot();
         _weaponHandling!.ApplyMeleeConditionWear(weapon, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form));
         FalloutImpact? impact = null;
         if (collider is not null && !impactBytes.IsEmpty)

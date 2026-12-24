@@ -17,6 +17,9 @@ internal sealed partial class FalloutReferenceWorld
         return state;
     }
 
+    /// <summary>A lock somebody broke by forcing it. Opened after all, by key or from afar, it is as good as new.</summary>
+    internal bool LockBroken(FalloutFormKey reference) => EffectiveLock(reference).State is { Locked: true, FailedPickAttempts: > 0 };
+
     internal void FailForceLock(FalloutFormKey reference, FalloutReferenceLockState expected)
     {
         if (RequirePickLock(reference) != expected) throw new InvalidOperationException("The active lock changed.");

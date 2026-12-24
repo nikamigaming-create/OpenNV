@@ -179,6 +179,9 @@ internal static class ConversationSpeakerAdmissionContracts
             "An unowned potentially eligible dialogue line published speech or consumed a result.");
         Reject<InvalidOperationException>(() => conversation.Start(Key(0x900), Key(topic)), "already active or faulted");
         Require(effects.Count == before, "Repeating a faulted conversation reran its result prefix.");
+        conversation.Abandon();
+        Require(conversation is { Phase: "closed", Error: null, Info: null }, "A talk that was let go of still blocks the next one.");
+        Reject<T>(() => conversation.Start(Key(0x900), Key(topic)), diagnosis);
     }
     private static void Reject<T>(Action action, string diagnosis) where T : Exception
     {

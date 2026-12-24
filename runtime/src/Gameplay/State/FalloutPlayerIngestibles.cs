@@ -56,6 +56,16 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         }
     }
 
+    /// <summary>Everything still at work, also what gives or takes a little every second.</summary>
+    internal IEnumerable<(FalloutAbilityModifier Change, bool Steady)> Taken()
+    {
+        foreach (var timer in _active)
+        {
+            var effect = Definition(timer.Item).Effects[timer.Index]; if (effect.Archetype is 1 or 33) continue;
+            yield return (new(timer.Item, effect.Form, effect.Value, timer.Magnitude, Asks(timer.Item) ? effect.Conditions : []), !FalloutIngestibleApplications.Lasting(effect));
+        }
+    }
+
     /// <summary>Whether a blow to the head would now leave the player reeling.</summary>
     internal bool Concussed => _active.Any(timer => Definition(timer.Item).Effects[timer.Index].Archetype == 33);
 
@@ -76,9 +86,12 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     private bool Suffers(FalloutAddiction addiction) => !_active.Any(timer => Definition(timer.Item).Withdrawal == addiction.Withdrawal);
 
     internal FalloutIngestibleUse Prepare(FalloutFormKey form) => PrepareItem(form, null, null);
+    /// <summary>Uses something on one part of the body: what it would do for all of them then goes there.</summary>
+    internal FalloutIngestibleUse PrepareLimb(FalloutFormKey form, int part) => TreatsLimbs(form) ? PrepareItem(form, null, null, part) : throw new InvalidOperationException("This does nothing for a limb.");
+    internal bool TreatsLimbs(FalloutFormKey form) => Chosen(Definition(form)).Any(effect => effect.Archetype is 34 or 35);
     internal FalloutIngestibleUse Prepare(FalloutFormKey form, int variant, long expectedRevision) => PrepareItem(form, variant, expectedRevision);
 
-    private FalloutIngestibleUse PrepareItem(FalloutFormKey form, int? variant, long? expectedRevision)
+    private FalloutIngestibleUse PrepareItem(FalloutFormKey form, int? variant, long? expectedRevision, int? limb = null)
     {
         if (variant is { } selected && inventory.Revision != expectedRevision) throw new InvalidOperationException("Selected Aid inventory revision is stale.");
         if (inventory.Item(form) is not { Count: > 0 }) throw new InvalidOperationException("Consumed item is absent from inventory.");
@@ -86,7 +99,7 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         if (records.GetEffective(form).Signature is not ("ALCH" or "INGR")) throw new InvalidDataException("Effect delivery differs from its source record type.");
         var source = Definition(form);
         if (source.Effects.Count > 0 && source.Effects.All(effect => (effect.Flags & 5) == 5)) return PreparePoison(source, variant);
-        var gift = PrepareEffects(source, Chosen(source), consumed: true);
+        var gift = PrepareEffects(source, Chosen(source), consumed: true, limb);
         var revision = inventory.Revision; var used = false;
         return new(source.Sound, () =>
         {
@@ -125,7 +138,7 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
 
     private sealed record Gift(Action Check, Action Publish, Action Undo, Action? Start);
 
-    private Gift PrepareEffects(FalloutIngestible source, IReadOnlyList<FalloutIngestibleEffect> chosen, bool consumed)
+    private Gift PrepareEffects(FalloutIngestible source, IReadOnlyList<FalloutIngestibleEffect> chosen, bool consumed, int? limb = null)
     {
         if (vitals.State.HitPoints == 0) throw new InvalidOperationException("A dead player cannot receive an effect.");
         var before = vitals.State; var after = before; var needs = Needs;
@@ -142,7 +155,7 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
             double duration = effect.EffectiveDuration;
             if (consumed && (source.Flags & 4) != 0 && (effect.Flags & 5) == 0 && FalloutIngestibleApplications.Lasting(effect)) duration = Perk(ChemDuration, (float)duration);
             if (duration > 0) timers.Add(new(source.Form, effect.Index, source.Hash, effect.Hash, magnitude, 0, duration));
-            else if (effect.Archetype != 33 && !FalloutIngestibleApplications.Lasting(effect)) Apply(ref after, ref needs, changes, effect, magnitude);
+            else if (effect.Archetype != 33 && !FalloutIngestibleApplications.Lasting(effect)) Apply(ref after, ref needs, changes, effect, magnitude, limb);
         }
         after.Validate();
         var start = scripts.Length == 0 ? null : (_host.Scripts ?? throw new NotSupportedException("Effect scripts have no running game."))(source, scripts);
@@ -155,9 +168,12 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         }, () =>
         {
             foreach (var (value, amount) in changes) Pools(value).Harm(value, amount);
-            // The same thing taken twice lasts longer; it does not do twice as much. Healing over time adds up.
-            _active.RemoveAll(old => timers.Any(timer => timer.Item == old.Item && timer.Index == old.Index && FalloutIngestibleApplications.Lasting(Definition(old.Item).Effects[old.Index])));
-            _active.AddRange(timers); Needs = needs; if (!ReferenceEquals(after, before)) vitals.Publish(after); else if (timers.Count != 0) vitals.Publish(before with { });
+            // The same thing taken twice lasts as long as both together, and what others do again starts over; neither does twice as much. Healing over time adds up.
+            bool Same(FalloutIngestibleActiveEffect old, FalloutIngestibleActiveEffect timer) =>
+                timer.Item == old.Item && timer.Index == old.Index && FalloutIngestibleApplications.Lasting(Definition(old.Item).Effects[old.Index]);
+            var longer = timers.Select(timer => !consumed ? timer : timer with { Duration = timer.Duration + _active.Where(old => Same(old, timer)).Sum(old => old.Duration - old.Elapsed) }).ToArray();
+            _active.RemoveAll(old => timers.Any(timer => Same(old, timer)));
+            _active.AddRange(longer); Needs = needs; if (!ReferenceEquals(after, before)) vitals.Publish(after); else if (timers.Count != 0) vitals.Publish(before with { });
         }, () =>
         {
             if (valuesBefore is not null) pools!.Restore(valuesBefore);
@@ -237,22 +253,33 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     }
 
     /// <summary>
-    /// Time makes one thirsty, hungry and tired. The games write how many of their minutes a point of each takes, and how many points an hour of sleep gives back.
+    /// Time makes one thirsty, hungry and tired. The game writes how many seconds a point of each takes while its clock runs <paramref name="timeScale"/>
+    /// times as fast as a real one, and how many points an hour of sleep gives back.
     /// </summary>
-    internal void Want(double gameHours, bool asleep)
+    internal void Want(double gameHours, bool asleep, double timeScale)
     {
         if (!hardcore() || gameHours <= 0 || vitals.State.HitPoints == 0) return;
-        float Points(string setting) => (float)(gameHours * 60 / Math.Max(1e-3, records.NumericSettings.Float(setting)));
-        var before = Needs;
-        Needs = new(before.Dehydration + Points("fHCDehydrationRate"), before.Hunger + Points("fHCStarvationRate"),
-            asleep ? Math.Max(0, before.SleepDeprivation - (float)gameHours * records.NumericSettings.Float("fHCSleepRestorationMod")) : before.SleepDeprivation + Points("fHCSleepDeprivationRate"));
+        var before = Needs; Needs = After(gameHours, asleep, timeScale);
         foreach (var (kind, was, now) in new[] { ("DEHY", before.Dehydration, Needs.Dehydration), ("HUNG", before.Hunger, Needs.Hunger), ("SLPD", before.SleepDeprivation, Needs.SleepDeprivation) })
             if (FalloutBodilyStage.At(records, kind, now) is { } stage && now > was && stage != FalloutBodilyStage.At(records, kind, was) && stage.Spell is { } spell &&
                 records.GetEffective(spell).ReadSubrecords().FirstOrDefault(field => field.Signature == "FULL").Data is { IsEmpty: false } name) _host.Notice?.Invoke(FalloutDialogueTopic.Text(name.Span));
-        // Nobody lives past the last stage.
-        if (new[] { ("DEHY", Needs.Dehydration), ("HUNG", Needs.Hunger), ("SLPD", Needs.SleepDeprivation) }.Any(row => FalloutBodilyStage.Last(records, row.Item1) is { } last && row.Item2 >= last.Threshold))
-            vitals.Damage(vitals.State.ExactHitPoints);
+        if (Kills(Needs)) vitals.Damage(vitals.State.ExactHitPoints);
     }
+
+    private FalloutPlayerNeedLevels After(double gameHours, bool asleep, double timeScale)
+    {
+        if (!(timeScale > 0) || !double.IsFinite(timeScale)) return Needs;
+        float Points(string setting) => (float)(gameHours * 3600 / timeScale / Math.Max(1e-3, records.NumericSettings.Float(setting)));
+        return new(Needs.Dehydration + Points("fHCDehydrationRate"), Needs.Hunger + Points("fHCStarvationRate"),
+            asleep ? Math.Max(0, Needs.SleepDeprivation - (float)gameHours * records.NumericSettings.Float("fHCSleepRestorationMod")) : Needs.SleepDeprivation + Points("fHCSleepDeprivationRate"));
+    }
+
+    // Nobody lives past the last stage.
+    private bool Kills(FalloutPlayerNeedLevels needs) => new[] { ("DEHY", needs.Dehydration), ("HUNG", needs.Hunger), ("SLPD", needs.SleepDeprivation) }
+        .Any(row => FalloutBodilyStage.Last(records, row.Item1) is { } last && row.Item2 >= last.Threshold);
+
+    /// <summary>Whether going without for so long would be the death of the player.</summary>
+    internal bool Outlives(double gameHours, bool asleep, double timeScale) => !hardcore() || gameHours <= 0 || !Kills(After(gameHours, asleep, timeScale));
 
     internal double Need(int value) => value switch { 73 => Needs.Dehydration, 74 => Needs.Hunger, 75 => Needs.SleepDeprivation, _ => throw new ArgumentOutOfRangeException(nameof(value)) };
     internal void SetNeed(int value, float level)
@@ -321,11 +348,11 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         _ => (_host.Condition ?? throw new NotSupportedException($"Ingestible condition {condition.Function} has no owner."))(condition)
     };
 
-    private void Apply(ref GameplayVitals state, ref FalloutPlayerNeedLevels needs, List<(int, float)> values, FalloutIngestibleEffect effect, float amount) =>
-        Apply(ref state, ref needs, values, effect.Archetype == 35 ? -1 : effect.ActorValue, amount, effect.Archetype is 34 or 35);
+    private void Apply(ref GameplayVitals state, ref FalloutPlayerNeedLevels needs, List<(int, float)> values, FalloutIngestibleEffect effect, float amount, int? limb = null) =>
+        Apply(ref state, ref needs, values, effect.Archetype == 35 ? -1 : effect.ActorValue, amount, effect.Archetype is 34 or 35, limb);
 
     // Above nothing it gives back, below it takes. For radiation and the needs, giving back is having less of them.
-    private void Apply(ref GameplayVitals state, ref FalloutPlayerNeedLevels needs, List<(int, float)> values, int value, float amount, bool limbs)
+    private void Apply(ref GameplayVitals state, ref FalloutPlayerNeedLevels needs, List<(int, float)> values, int value, float amount, bool limbs, int? limb = null)
     {
         if (!float.IsFinite(amount)) throw new InvalidDataException("Ingestible effect increment is invalid.");
         switch (value)
@@ -350,7 +377,9 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         }
         if (!limbs) return;
         var hurt = new Dictionary<byte, float>(state.LimbDamage ?? new Dictionary<byte, float>());
-        foreach (var part in bodyParts.Parts.Where(part => part.ActorValue is >= 25 and <= 30 && part.HealthPercent > 0))
+        var parts = bodyParts.Parts.Where(part => part.ActorValue is >= 25 and <= 30 && part.HealthPercent > 0).ToArray();
+        if (limb is not null) amount *= parts.Length;
+        foreach (var part in parts.Where(part => limb is null || part.ActorValue == limb))
         {
             var capacity = state.MaximumHitPoints * part.HealthPercent / 100;
             hurt[part.Type] = Math.Clamp(Math.Clamp(hurt.GetValueOrDefault(part.Type), 0, capacity) - capacity * amount / 100, 0, capacity);

@@ -9,7 +9,7 @@ internal sealed partial class FalloutReferenceWorld
     private FalloutCampaignPortalGraph TravelPortals => LazyInitializer.EnsureInitialized(ref _travelPortals, () => new(() => new(records))).Value;
     /// <summary>Reads every door of the game that leads elsewhere, on another thread, before anyone asks for one.</summary>
     internal void ReadPortalsAhead() => _ = Task.Run(() => { try { _ = TravelPortals; } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException or ObjectDisposedException) { } });
-    private bool PortalsRead { get { if (_travelPortals?.IsValueCreated == true) return true; ReadPortalsAhead(); return false; } }
+    internal bool PortalsRead { get { if (_travelPortals?.IsValueCreated == true) return true; ReadPortalsAhead(); return false; } }
     private readonly Dictionary<FalloutFormKey, CellNavigationGraph> _travelNavigation = [];
     private readonly Dictionary<FalloutFormKey, Task> _travelReads = [];
     private Func<FalloutFormKey, FalloutFormKey>? _travelRegionOf;
@@ -100,10 +100,7 @@ internal sealed partial class FalloutReferenceWorld
         var source = records.GetEffective(door);
         if (!CanActivate(door) || (source.Flags & 0x100) != 0 || !CanNpcOpenDoor(door, actor)) return false;
         if (Get(door).ScriptError is { } error) throw new NotSupportedException($"Travel door {door} retains a source failure: {error}");
-        var parent = source.ReadSubrecords().Where(field => field.Signature == "XAPD").ToArray();
-        if (parent.Length > 1 || parent.Length == 1 && parent[0].Data.Length != 1)
-            throw new InvalidDataException("Travel door activation-parent declaration is invalid.");
-        return parent.Length == 0 || parent[0].Data.Span[0] == 0;
+        return !FalloutActivationParents.ParentOnly(source);
     }
 
     internal FalloutReferencePlacement TravelPortalArrival(FalloutFormKey door, out FalloutFormKey destination)

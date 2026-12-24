@@ -52,6 +52,8 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
     internal Func<FalloutIngestiblesSnapshot>? ActiveEffects { get; init; }
     internal Func<string>? DateTimeText { get; init; }
     internal Func<FalloutFormKey?>? CurrentLocation { get; init; }
+    /// <summary>Treats one part of the body, and says why not when it cannot.</summary>
+    internal Func<int, string?>? TreatLimb { get; init; }
     internal int SelectedTab => _state.Selection;
     internal float RadiationRads => _vitals().RadiationRads;
     internal Action<FalloutNote>? PlayNote { get; init; }
@@ -88,7 +90,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
         refreshMilliseconds = _lastRefreshMilliseconds,
         maximumRefreshMilliseconds = _maximumRefreshMilliseconds,
         selectedNote = _state.SelectedNote?.ToString(),
-        unbound = "limb-movement-and-effect-rules,skill-advancement,constant-ability-effect-list,complete-general-statistics,radio-broadcast-playback,fast-travel-time-and-followers,scripted-and-addictive-aid-effects,note-removal-console-output"
+        unbound = "limb-movement-and-effect-rules,skill-advancement,radio-broadcast-playback,scripted-and-addictive-aid-effects,note-removal-console-output"
     };
 
     internal NativeOwnedPipBoyMenu(FalloutPluginStack records, FalloutPipBoyState state, FalloutPlayerInventory inventory,
@@ -324,11 +326,14 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                 var remaining = Math.Clamp((crippleThreshold - damage) / crippleThreshold, 0, 1);
                 Bind("stats_player_" + part + "_pct_meter", "_Value", remaining);
                 Bind("stats_player_" + part + "_crippled", "visible", damage >= crippleThreshold ? 1 : 0);
+                if (_statusMode == 0 && damage > 0 && TreatLimb is { } treat)
+                {
+                    Bind("stats_player_" + part, "target", 1);
+                    Target(Tile("stats_player_" + part), bodyPart.Name, () => { var refusal = treat(bodyPart.ActorValue); Refresh(); if (refusal is not null) ShowNotice(refusal); });
+                }
             }
             Hide("stats_healing_mode");
-            // The New Vegas survival controls and reputation panel aren't
-            // part of the standalone Fallout 3 StatsMenu XML.
-            if (!_records.IsStandaloneFallout3) Hide("stats_H20_button", "stats_FOD_button", "stats_SLP_button");
+            BindWantButtons();
             BindStatsAid();
             foreach (var (button, label) in new[] { ("CND", "CND"), ("RAD", "RAD"), ("EFF", "EFF") })
                 Target(Tile("stats_" + button + "_button"), label, () =>
@@ -338,6 +343,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                 });
             if (_statusMode == 1) BindRadiationPanel(vitals);
             else if (_statusMode == 2) BindEffectsPanel();
+            else if (_statusMode > 2) BindWantPanel();
         }
         else if (_state.Selection is 2 or 3)
         {
@@ -359,17 +365,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             else { Hide("stats_icon_separator", "stats_description_rect"); AddText("No perks selected.", new(100, 180), new(720, 90)); }
             if (_state.Selection == 2 && _actorValue is null) AddText("Skill totals: unavailable", new(75, 590), new(740, 40));
         }
-        else
-        {
-            Hide("stats_skills_container", "stats_perks_container", "stats_icon_separator", "stats_description_rect",
-                _records.IsStandaloneFallout3 ? "stats_general_container" : "stats_genrep_container");
-            var quests = _quests.Capture();
-            var markers = FalloutWorldMap.SourceMarkers(_records);
-            AddText($"Level  {vitals.Level}\nExperience  {vitals.ExperiencePoints}\nQuests completed  {quests.Count(quest => quest.Completed)}\n" +
-                $"Locations discovered  {markers.Count(marker => _references.IsEnabled(marker.Marker.Reference) && _references.MapMarkerState(marker.Marker).CanTravel)}\n" +
-                $"Notes collected  {(_references.PlayerNotes.Known ? CollectedNotes.Count.ToString(CultureInfo.InvariantCulture) : "unknown")}\n" +
-                $"Items carried  {_state.Items.Sum(item => item.Count)}", new(100, 155), new(720, 400));
-        }
+        else BuildGeneral();
     }
     private void StatDetail(FalloutFormKey form)
     {
@@ -585,6 +581,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             _map = new(_records, _references, sourceWorld, _player.X, _player.Y, _heading, _tiles.TileColor(clip))
             { Position = _tiles.Position(clip), Size = new(_tiles.Number(clip, "width"), _tiles.Number(clip, "height")) };
             _map.Selected += marker => { _travelTarget = marker; Refresh(); };
+            _map.Pointed += AskOwnMarker;
             if (_travelTarget is { } target)
             {
                 Bind("MM_ButtonA", "visible", 1);
@@ -648,7 +645,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
                 }),
                     _references.PipBoyRadio.CurrentStation == station.Reference)).ToArray());
         }
-        else if (_state.Selection == 3) BuildNotes();
+        else if (_state.Selection == 3) BuildMisc();
         if (_state.Selection == 3)
         {
             var maximum = Math.Max(0, _tiles.Number(Tile("MM_DataText"), "height") - _tiles.Number(Tile("MM_DataTextRect"), "height"));

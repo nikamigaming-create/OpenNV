@@ -1017,7 +1017,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 if (request.Owner != owner || request.Location != target || request.SoundLevel != level || request.RequestedType != type)
                     throw new InvalidDataException("Stopped detection request differs from its source command.");
                 _preparedDetection = request;
-                _ = world.Detection.Create(request, command, arguments.Count);
+                if (world.Detection.Create(request, command, arguments.Count) is not null) world.Hear(request);
                 _restoringDetection = null; _preparedDetection = null;
                 return;
             }
@@ -1442,9 +1442,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                         ForceSubtitles: arguments.Count >= 2 && FalloutSayToCommand.SubtitleFlag(Number(arguments[1]))));
                     break;
                 case "look" when arguments.Count is 1 or 2:
-                    // Turning the whole body and not only the head is not drawn yet; the head turns, and this line says so.
-                    if (arguments.Count == 2 && Number(arguments[1]) != 0) Diverges(source, "Look", "turns the head and not the body");
-                    host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target, Reference(arguments[0])));
+                    host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target, Reference(arguments[0]),
+                        Enable: arguments.Count == 2 && Number(arguments[1]) != 0));
                     break;
                 case "stoplook" when arguments.Count <= 1:
                     host.Apply(new(FalloutReferenceEffectKind.HeadTracking, source, target));

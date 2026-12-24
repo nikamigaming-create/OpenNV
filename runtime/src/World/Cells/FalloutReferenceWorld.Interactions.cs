@@ -55,15 +55,7 @@ internal sealed partial class FalloutReferenceWorld
             if (flags.Length != 24) throw new InvalidDataException("Creature door flags have an invalid extent.");
             if ((BinaryPrimitives.ReadUInt32LittleEndian(flags.Span) & 0x00400000) != 0) return false;
         }
-        if (GetLocked(reference) == 0) return true;
-        // A zone's default faction rank belongs to the zone. An explicitly
-        // named NPC owns its own door independently of the zone's rank.
-        // Keep direct and reciprocal XRNK, XGLB and owner overrides intact.
-        var owner = Ownership(reference, inheritRank: false);
-        // This permission does not unlock it for another caller. Conditional
-        // faction/global ownership and NPC key use need their separate owners.
-        return owner.Global is null && owner.FactionRank is null &&
-            (owner.Owner == activator.Base || owner.Owner == actor);
+        return GetLocked(reference) == 0 || AdmitsThroughLock(reference, actor);
     }
 
     internal void Take(FalloutFormKey reference, FalloutPlayerInventory player, int level, FalloutGlobalState? globals)
@@ -71,17 +63,7 @@ internal sealed partial class FalloutReferenceWorld
         var instance = Get(reference);
         if (!CanActivate(reference)) throw new InvalidOperationException("Item is no longer available.");
         if (!IsInventoryItem(records.GetEffective(instance.Base).Signature)) throw new InvalidDataException("Reference is not an inventory item.");
-        var source = records.GetEffective(reference);
-        var fields = source.ReadSubrecords().ToArray();
-        var countField = fields.SingleOrDefault(field => field.Signature == "XCNT").Data;
-        if (!countField.IsEmpty && countField.Length != 4) throw new InvalidDataException("Item count has an invalid extent.");
-        var count = countField.IsEmpty ? 1 : BinaryPrimitives.ReadInt32LittleEndian(countField.Span);
-        var conditionField = fields.SingleOrDefault(field => field.Signature == "XHLP").Data;
-        if (!conditionField.IsEmpty && conditionField.Length != 4) throw new InvalidDataException("Item health has an invalid extent.");
-        float? condition = conditionField.IsEmpty ? null : BinaryPrimitives.ReadSingleLittleEndian(conditionField.Span) / 100;
-        var ownership = Ownership(reference);
-        var variant = new FalloutItemVariant(count, condition, ownership.Owner, ownership.Global, ownership.FactionRank);
-        if (count == 1) variant = variant with { ScriptState = Remembered(instance) };
+        var variant = PlacedStack(reference); var count = variant.Count; var ownership = Ownership(reference);
         if (TakeWithInventoryEvent(reference, instance, player, level, globals, variant)) return;
         if (records.GetEffective(instance.Base).Signature == "NOTE") RequirePlayerItemAcquisition(records, records.GetEffective(instance.Base), records.RuntimeFormKey(0x14));
         var changed = false;

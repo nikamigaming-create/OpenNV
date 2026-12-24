@@ -45,7 +45,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!float.IsFinite(stripWidth) || stripWidth <= 70)
             throw new InvalidDataException("Source compass strip has no positive heading band.");
         var cell = FalloutCellSceneReader.ReadDefinition(records, player.Cell);
-        var unbound = new List<string> { "player-placed-marker" };
+        var unbound = new List<string>();
         var world = cell.Worldspace;
         var north = world is null ? CompassNorthRotation(player.Cell, unbound) : 0;
         if (north is null) return new(null, null, [], unbound);
@@ -125,6 +125,16 @@ internal sealed partial class FalloutReferenceWorld
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
             { unbound.Add($"quest:{quest}:{error.Message}"); }
         }
+        if (world is { } land)
+            try
+            {
+                if (OwnMarkerFrom(land, player.Position[0], player.Position[1]) is { } way)
+                {
+                    var mark = new FalloutReferencePlacement(player.Cell, [player.Position[0] + way.X, player.Position[1] + way.Y, player.Position[2]], [0, 0, 0]);
+                    Add(OwnMarker!.World, "own", mark, DistanceTo(mark, true), false, true);
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException) { unbound.Add($"own-marker:{error.Message}"); }
         return new(heading, phase, markers, unbound);
 
         bool SameSpace(FalloutReferencePlacement placement) => placement.Cell == player.Cell ||
@@ -184,10 +194,9 @@ internal sealed partial class FalloutReferenceWorld
                 // A companion's sensors reach farther and are not fooled by a cloak. How much farther is our own.
                 var keen = Perks.Has(Gameplay.State.FalloutPerkPoint.KeenSenses, playerReference); if (keen) maximum *= KeenReach;
                 var exponent = Setting("fSneakDistanceAttenuationExponent");
-                var improvedDistance = Math.Max(1, Setting("fImprovedDetectModifier"));
+                // Fallout 3 knows no such setting.
+                var improvedDistance = records.IsStandaloneFallout3 ? 1 : Math.Max(1, Setting("fImprovedDetectModifier"));
                 var skillMultiplier = Setting("fSneakSkillMult");
-                var perceptionMinimum = Setting("fSneakPerceptionSkillMin");
-                var perceptionMaximum = Setting("fSneakPerceptionSkillMax");
                 var inCombat = QueryNativeCondition(playerReference,
                     new FalloutCondition(owner, 0, 0, (ushort)FalloutConditionFunction.IsInCombat, 0, 0, 0, 0));
                 var sitting = QueryNativeCondition(playerReference,
@@ -195,7 +204,7 @@ internal sealed partial class FalloutReferenceWorld
                 var activityMinimum = 1 + (inCombat != 0 ? Setting("fSneakAlertMod") + Math.Min(0, Setting("fSneakCombatMod")) : 0) +
                     (sitting == 9 ? Setting("fSneakSleepBonus") : 0) +
                     Math.Min(0, Math.Min(Setting("fSneakAmbushTargetMod"), Setting("fSneakAmbushNonTargetMod")));
-                var perceptionSkill = perceptionMinimum + (perceptionMaximum - perceptionMinimum) * MathF.Truncate(perception) / 10;
+                var perceptionSkill = DetectionRules.PerceptionSkill(MathF.Truncate(perception));
                 var baseline = Setting("fSneakBaseValue");
                 var threshold = Setting("fPlayerDetectActorValue");
                 var cap = unchecked((int)records.NumericSettings.IntegerBits("iHUDMaxCompassNPCTicks"));
@@ -242,7 +251,7 @@ internal sealed partial class FalloutReferenceWorld
                         // Only actual sneaking enables the native effective-Sneak
                         // deduction. Ordinary movement owns boot noise, not this
                         // deduction; sneaking was separately refused above.
-                        var attenuation = MathF.Pow(Math.Max(0, (maximum - distance * improvedDistance) / maximum), exponent);
+                        var attenuation = DetectionRules.Near(distance * improvedDistance, maximum);
                         var minimumScore = baseline + skillMultiplier * (perceptionSkill * activityMinimum * attenuation);
                         if (moving != 0 && Math.Floor(minimumScore) < threshold)
                         {

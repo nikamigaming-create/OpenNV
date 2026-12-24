@@ -44,7 +44,7 @@ internal static class EffectRun
                 Try((hard ? "hard " : "") + "take", record, () =>
                 {
                     var (owner, bag, _) = Fresh(); bag.Add(records, record.FormKey, 1, 1, true); owner.Prepare(record.FormKey).Commit(); owner.Advance(5); steady(); owner.Advance(100000);
-                    owner.Want(5, false); owner.Want(5, true); steady();
+                    owner.Want(5, false, 30); owner.Want(5, true, 30); steady();
                     if (owner.Capture().Effects.Count != 0) throw new InvalidOperationException("Something never ends.");
                 });
             foreach (var record in records.EffectiveRecords("SPEL"))

@@ -110,6 +110,14 @@ internal partial class NativeOwnedContainerMenu : Control
     }
     /// <summary>What is on offer, where not everything is. By side, the player's first.</summary>
     internal Func<int, FalloutCampaignItem, bool>? Offers { get; init; }
+    /// <summary>What to know before anything is left here. Only New Vegas has a line for it in its screen.</summary>
+    internal string? Warning
+    {
+        init
+        {
+            if (value is not null && _tiles.Root.DescendantsAndSelf().FirstOrDefault(tile => (string?)tile.Attribute("name") == "CM_Subtitle") is { } line) _tiles.BindText(line, "string", value);
+        }
+    }
     private void Close() { if (_closed) return; _closed = true; _close(); }
     private void Move(int side, FalloutCampaignItem item)
     {

@@ -22,6 +22,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!float.IsFinite(seconds) || seconds < 0 || !float.IsFinite(_detectionSimulationSeconds + seconds))
             throw new InvalidDataException("Detection simulation delta is invalid.");
         _detection?.Advance(seconds);
+        AdvanceSenses(seconds);
         _detectionSimulationSeconds += seconds;
     }
     internal void RestoreDetection(FalloutDetectionEventsSnapshot? snapshot)

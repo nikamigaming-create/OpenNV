@@ -112,7 +112,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
         }
         else
         {
-            foreach (var slot in new byte[] { 1, 3, 4, 5, 6, 7, 8 })
+            foreach (var slot in _records.IsStandaloneFallout3 ? new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 } : [1, 3, 4, 5, 6, 7, 8])
             {
                 var assigned = _inventory.Hotkey(slot);
                 rows.Add(($"{slot}  {(assigned is null ? "Empty" : NameOf(assigned.Form))}", () =>

@@ -33,8 +33,9 @@ internal static class EditorTravelContracts
                 "Editor travel lost source procedure or movement declarations.");
             Require(FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x407))).Flags == 0x1000,
                 "Skip Fallout Behavior must suppress the optional behavior word on editor Travel.");
-            foreach (var id in new uint[] { 0x401, 0x402, 0x403, 0x404, 0x405, 0x408 })
+            foreach (var id in new uint[] { 0x401, 0x402, 0x404, 0x405, 0x408 })
                 Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(id))));
+            Require(FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x403))).Radius == 16, "Going home and locking the door excluded each other.");
             var progress = package.Start(world, actor);
             Require(progress.Cell == Key(0x800) && progress.Location.SequenceEqual([7f, 8f, 9f]) && !progress.Complete,
                 "Editor destination lost its winning source pose or granted arrival.");

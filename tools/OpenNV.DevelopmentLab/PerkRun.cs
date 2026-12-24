@@ -58,10 +58,11 @@ internal static class PerkRun
                 roll = .999999f; if (chance < 99) Is(base_, false, false, "plain");
                 if (!critical.IsEmpty)
                 {
+                    var ever = BinaryPrimitives.ReadSingleLittleEndian(critical[4..]) > 0;
                     if (chance > .02f) { roll = Math.Max(0, chance / 100 - .0001f); Is(base_ + more, false, false, "critical"); }
-                    if (chance < 99) { roll = chance / 100 + .0001f; Is(base_, false, false, "just missed"); Is(base_ + more, true, false, "aimed"); }
-                    roll = .999999f; Is((base_ + more) * hidden, false, true, "unseen");
-                    if (said == 0) throw new InvalidOperationException("Nothing was said of it.");
+                    if (chance < 99) { roll = chance / 100 + .0001f; Is(base_, false, false, "just missed"); Is(ever ? base_ + more : base_, true, false, "aimed"); }
+                    roll = .999999f; Is((ever ? base_ + more : base_) * hidden, false, true, "unseen");
+                    if (ever && said == 0) throw new InvalidOperationException("Nothing was said of it.");
                 }
             });
         Console.WriteLine($"perks ranks={ranks} entries={entries} questions={questions} weapons={weapons.Length} not_carried_out={string.Join(" | ", notDone.Select(row => $"E{row.Key}: {string.Join(' ', row.Value)}"))}");

@@ -170,6 +170,8 @@ internal partial class RuntimeNativePlayer
         FalloutWeaponDamage? explosionDamage = shot.Projectile.ExplosionSource is { } explosion
             ? (_damage ?? throw new InvalidOperationException("Player damage owner is absent.")).Resolve(shot, explosion.Damage)
             : null;
+        var speed = shot.Projectile.Type == 2 ? PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, shot.Weapon) : shot.Projectile.Speed;
+        if (vatsOwner is null && _firstPerson?.Weapon is { IsThrownWeapon: true }) speed *= _throwSpeed;
         try
         {
             for (var index = 0; index < shot.Projectiles; index++)
@@ -177,7 +179,7 @@ internal partial class RuntimeNativePlayer
                 var projectileDirection = FalloutWeaponSpread.Deviate(
                     direction, medianSpreadDegrees, _weaponHandling!.NextShotRandomUnit);
                 projectileDirection = VatsMissDirection(origin, projectileDirection);
-                var flight = effects.PrepareProjectile(shot.Projectile with { Speed = shot.Projectile.Type == 2 ? PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, shot.Weapon) : shot.Projectile.Speed },
+                var flight = effects.PrepareProjectile(shot.Projectile with { Speed = speed },
                     _configuration.Simulation.GravityMetersPerSecondSquared,
                     origin, projectileDirection, CollisionMask | CollisionLayer, SelfQueryBodies);
                 flight.OnContact = contact =>

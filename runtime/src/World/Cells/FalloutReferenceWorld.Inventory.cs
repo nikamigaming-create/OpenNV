@@ -309,8 +309,6 @@ internal sealed partial class FalloutReferenceWorld
             var armor = inventory.Contents.Items.Where(item => item.RecordType == "ARMO" &&
                 !inventory.Unequipped.Contains(item.FormKey)).ToArray();
             var candidates = new List<FalloutArmorCandidate>();
-            var ratingBase = armor.Length == 0 ? 0 : FalloutGameSettingFloats.Read(records, "fArmorRatingBase");
-            var ratingMax = armor.Length == 0 ? 0 : FalloutGameSettingFloats.Read(records, "fArmorRatingMax");
             foreach (var item in armor)
             {
                 var record = records.GetEffective(item.FormKey);
@@ -320,7 +318,7 @@ internal sealed partial class FalloutReferenceWorld
                 var condition = FalloutWeaponCondition.SelectedCondition(item);
                 if (condition <= 0) continue;
                 var defense = FalloutArmorDefense.Read(record);
-                var factor = ratingBase + condition * (ratingMax - ratingBase);
+                var factor = FalloutArmorDefense.ConditionShare(records, condition);
                 candidates.Add(new(item.FormKey, slots, defense.Threshold * factor, defense.Resistance * factor));
             }
             // Keep all competing items for loot; only the worn slot set changes.

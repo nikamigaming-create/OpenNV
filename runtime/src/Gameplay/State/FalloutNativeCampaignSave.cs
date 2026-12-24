@@ -73,7 +73,8 @@ internal sealed record FalloutNativeCampaignState(
     FalloutPlayerFatigueKnockout? PlayerFatigueKnockout = null,
     FalloutRuntimeReferencesSnapshot? RuntimeReferences = null, IReadOnlyList<FalloutDynamicMineSnapshot>? DynamicMines = null,
     FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null,
-    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null, IReadOnlyList<FalloutPlaceLeft>? PlacesLeft = null);
+    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null, IReadOnlyList<FalloutPlaceLeft>? PlacesLeft = null,
+    FalloutOwnMarker? OwnMarker = null);
 
 internal sealed record FalloutNativeCampaignRestore(
     FalloutNativeCampaignState State,
@@ -446,6 +447,7 @@ internal static class FalloutNativeCampaignSave
             references.RestoreReputations(state.Reputations);
             references.RestoreScriptFacts(state.ScriptFacts);
             references.RestorePlacesLeft(state.PlacesLeft);
+            references.SetOwnMarker(state.OwnMarker);
             references.PlayerNotes.Restore(state.PlayerNotes);
             references.PlayerCaravanCards.Restore(state.PlayerCaravanCards);
             references.RestoreDroppedItems(state.DroppedItems);
@@ -636,6 +638,7 @@ internal static class FalloutNativeCampaignSave
             cards.First.Concat(cards.Second).Any(card => string.IsNullOrWhiteSpace(card.OwnerPlugin) ||
                 card.ObjectId is 0 or > FalloutFormKey.ObjectIdMask))
             throw new InvalidDataException("Saved Caravan membership has no valid reference world or identity.");
+        cards.Purse?.Validate();
     }
 
     private static bool HasGeneratedWeaponCharge(FalloutNativeCampaignState state)

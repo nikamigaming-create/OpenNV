@@ -50,7 +50,9 @@ internal partial class NativeOwnedGameplayHud : Control
         conditionError = _conditionError,
         status = _lastStatus,
         statusError = _statusError,
-        statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-not-drawn",
+        experience = _lastExperience,
+        experienceError = _experienceError,
+        statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-ring-stands-in-for-its-model",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
         {
@@ -130,6 +132,7 @@ internal partial class NativeOwnedGameplayHud : Control
         if (compass is not null && _hp is not null) InitializeCompass(source, _hp);
         InitializeStatus(records, menu, Branch, Template, status);
         InitializeNewVegasStatus(source, Branch);
+        InitializeBreath(source);
         (XElement Branch, XElement Meter) Meter(string branchName, string labelSetting, bool right)
         {
             var branch = Branch(branchName);
@@ -178,6 +181,8 @@ internal partial class NativeOwnedGameplayHud : Control
             AdvanceCompassBlink((float)delta);
             UpdateCondition();
             UpdateStatus((float)delta);
+            UpdateBreath();
+            UpdateExperience();
             var controls = _controls();
             if (controls != _lastControls)
             {
@@ -252,7 +257,7 @@ internal partial class NativeOwnedGameplayHud : Control
     public override void _Draw()
     {
         if (Error is not null) return;
-        try { _tiles.Draw(this, DrawsUpright); }
+        try { _tiles.Draw(this, DrawsUpright); DrawBreath(); }
         catch (Exception error) { Error = error.Message; GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}"); }
     }
 }

@@ -24,6 +24,9 @@ internal sealed class FalloutDifficulty(FalloutPluginStack records)
     /// <summary>The share of a blow between these two that counts. Blows the player has no part in are never changed.</summary>
     internal float Share(bool fromPlayer, bool toPlayer) => fromPlayer == toPlayer ? 1 : fromPlayer ? ByPlayer : ToPlayer;
 
+    /// <summary>What a kill is worth. Like every other reward it is rounded up.</summary>
+    internal int ForKill(int reward) => (int)MathF.Ceiling(reward * Experience);
+
     private float Setting(string name)
     {
         var value = records.NumericSettings.Float(name + Names[(int)Level]);

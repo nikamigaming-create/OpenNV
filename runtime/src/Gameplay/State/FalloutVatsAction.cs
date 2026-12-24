@@ -1,10 +1,10 @@
 namespace OpenNV.Runtime.Gameplay.State;
 
-internal enum FalloutVatsAction : uint { Unarmed = 0, OneHand = 1, TwoHand = 2, Pistol = 3, Rifle = 4, Handle = 5, Launcher = 6, Grenade = 7, Thrown = 19 }
+internal enum FalloutVatsAction : uint { Unarmed = 0, OneHand = 1, TwoHand = 2, Pistol = 3, Rifle = 4, Handle = 5, Launcher = 6, Grenade = 7, SpecialWeapon = 16, SpecialUnarmed = 17, Thrown = 19 }
 
 internal static class FalloutVatsActions
 {
-    // Special/power actions have separate producers, not inferred categories.
+    // Special blows bring their action with them; see FalloutVatsMoves.
     internal static FalloutVatsAction Of(uint weaponType) => weaponType switch
     {
         0 => FalloutVatsAction.Unarmed,

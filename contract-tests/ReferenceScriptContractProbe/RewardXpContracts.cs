@@ -30,6 +30,9 @@ internal static class RewardXpContracts
         difficulty.Level = FalloutDifficultyLevel.VeryHard;
         Require(difficulty.Share(true, false) == .5f && difficulty.Share(false, true) == 2 && difficulty.Share(false, false) == 1 && difficulty.Share(true, true) == 1,
             "The hardest game does not halve what the player deals and double what they take.");
+        Require(difficulty.ForKill(10) == (int)Math.Ceiling(10 * difficulty.Experience) && difficulty.ForKill(10) > 10 && difficulty.ForKill(0) == 0, "A kill in the hardest game is worth no more than any other.");
+        Require(fixture.Experience.Reward(25) == 25, "How hard the game is changed a reward that is not for a kill.");
+        difficulty.Level = FalloutDifficultyLevel.Normal; Require(difficulty.ForKill(10) == 10, "An ordinary game changed what a kill is worth."); difficulty.Level = FalloutDifficultyLevel.VeryHard;
         Require(FalloutDifficulty.After(FalloutDifficultyLevel.VeryHard) == FalloutDifficultyLevel.VeryEasy, "The choices do not come round again.");
         // Every story add-on of New Vegas allows five levels more.
         Require(FalloutPlayerLevelCap.Read(fixture.Records) == 3, "Level cap without add-ons changed.");
@@ -194,6 +197,7 @@ internal static class RewardXpContracts
                 Setting(104, "iXPBase", U32(200)), Setting(105, "iXPBumpBase", U32(150)), Setting(106, "iMaxCharacterLevel", U32(3)),
                 Setting(107, "fDiffMultHPByPCN", BitConverter.GetBytes(1f)), Setting(108, "fDiffMultHPToPCN", BitConverter.GetBytes(1f)),
                 Setting(109, "fDiffMultHPByPCVH", BitConverter.GetBytes(.5f)), Setting(110, "fDiffMultHPToPCVH", BitConverter.GetBytes(2f)),
+                Setting(111, "fDiffMultXPN", BitConverter.GetBytes(1f)), Setting(112, "fDiffMultXPVH", BitConverter.GetBytes(1.25f)),
                 Record("ACTI", 1, Field("SCRI", U32(0x50))),
                 Record("SCPT", 0x50, Scope(header, "float saved\nfloat suffix\nbegin " + eventName + "\n" + body + "\nend")),
                 Record("QUST", 0x60, Field("DATA", [1, 0]), Field("SCRI", U32(0x51))),

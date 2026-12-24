@@ -92,6 +92,7 @@ internal sealed partial class FalloutReferenceScripts
                 world.SetScriptFact(FalloutScriptFactKind.FactionReaction, Form(0), call.Number(arguments[2]), other: Form(1)); return true;
             case "setzonerespawns" when arguments.Count == 2:
                 world.SetScriptFact(FalloutScriptFactKind.ZoneRespawns, Form(0), call.Flag(arguments, 1) ? 1 : 0); return true;
+            case "resetinterior" when arguments.Count == 1: world.ResetWhenVisited(Form(0)); return true;
             case "enablenavmesh" or "disablenavmesh" when arguments.Count == 1:
                 world.SetScriptFact(FalloutScriptFactKind.NavMeshClosed, Form(0), operation == "disablenavmesh" ? 1 : 0); return true;
             case "setactorsai" when arguments.Count == 1:
@@ -180,17 +181,19 @@ internal sealed partial class FalloutReferenceScripts
             case "disableallmines" when arguments.Count == 0:
                 foreach (var mine in records.EffectiveRecords("PGRE")) if (world.IsResident(mine.FormKey) && world.IsEnabled(mine.FormKey)) world.SetEnabled(mine.FormKey, false);
                 return true;
-            case "addspecialpoints" when arguments.Count == 1: return Do(arguments);
+            case "addspecialpoints" or "setspecialpoints" when arguments.Count == 1: return Do(arguments);
             case "addtagskills" when arguments.Count == 1: return Do(arguments);
             case "setlevel" when arguments.Count is >= 1 and <= 4: return Do(arguments.Take(1));
             case "resetxp" when arguments.Count == 0: return Do([]);
-            case "setspecialpoints": Diverges(call.Source, operation, "leaves SPECIAL as it is"); return true;
             case "wakeuppc" when arguments.Count == 0: return Do([]);
             case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
             case "resetquest" when arguments.Count == 1: quests.Reset(Form(0)); return true;
             case "setsecuritronexpression": Diverges(call.Source, operation, "leaves the face on the screen as it is"); return true;
-            case "setvatstarget": Diverges(call.Source, operation, "leaves V.A.T.S. as it is"); return true;
-            case "fadesfx" or "remapwatertype" or "triggerlodapocalypse" or "pickidle" or "wait" or "stopwaiting" or "resetinterior":
+            case "setvatstarget" when arguments.Count <= 1:
+                if (target == records.RuntimeFormKey(0x14)) throw new InvalidDataException("The player cannot be aimed at.");
+                world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0); return true;
+            case "pickidle" when arguments.Count == 0: (world.Get(target).AmbientIdle ??= new()).Hurry(); return true;
+            case "fadesfx" or "remapwatertype" or "triggerlodapocalypse" or "wait" or "stopwaiting":
                 Diverges(call.Source, operation, "is not carried out yet"); return true;
             // Advice to the original engine about what to load early or spend less on. Here everything in reach is always loaded and seen.
             case "setsceneiscomplex" or "preloadmagiceffect" or "trapupdate" or "enableloadingmenu" or "setallvisible" or "setallreachable" or

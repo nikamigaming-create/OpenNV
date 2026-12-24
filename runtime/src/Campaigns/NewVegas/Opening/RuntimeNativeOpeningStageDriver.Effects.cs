@@ -31,7 +31,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void BindPlayerEffects()
     {
-        _playerSkills.Timed = _ingestibles.Modifiers; _playerSkills.States = _ingestibles.States;
+        _playerSkills.Timed = _ingestibles.Modifiers; _playerSkills.Taken = _ingestibles.Taken; _playerSkills.States = _ingestibles.States;
         _playerSkills.Limbs = value => DialogueActorValue(PlayerKey, value);
         _playerSkills.Needs = value => (float)_ingestibles.Need(value);
         _playerSkills.World = condition => EffectCondition(PlayerKey, PlayerKey, condition);
@@ -96,7 +96,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var reeling = _ingestibles.Concussed && ReadPlayerActorValue("perceptioncondition", FalloutActorValueRead.Current) <= 0;
         if (reeling && !_reeling) Look(ConcussedLook); else if (!reeling && _reeling) _imageSpaceState.Remove(_pluginStack.RuntimeFormKey(ConcussedLook));
         _reeling = reeling;
-        if (_gameTime is { } clock) _ingestibles.Want(seconds * clock.TimeScale / 3600, asleep);
+        if (_gameTime is { } clock) _ingestibles.Want(seconds * clock.TimeScale / 3600, asleep, clock.TimeScale);
         _deliveredEffects.Advance(seconds); AdvanceHelper(seconds); AdvanceDeeds(seconds);
         _scripts.References?.AdvanceActorIngestibles(seconds, PlayerLevel, _globals);
     }

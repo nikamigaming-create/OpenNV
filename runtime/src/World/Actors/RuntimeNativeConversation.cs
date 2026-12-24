@@ -11,8 +11,8 @@ internal partial class RuntimeNativeConversation : Node
 {
     private FalloutConversation _conversation = null!;
     internal bool Active => _pending.Count != 0 || _conversation.Phase != "closed";
-    internal string? ExecutionFault => Error ?? _conversation?.Error;
-    internal FalloutFormKey? PresentedSpeaker => (_menu is not null || _hexDialog is not null) && Error is null &&
+    internal string? ExecutionFault => _conversation?.Error;
+    internal FalloutFormKey? PresentedSpeaker => (_menu is not null || _hexDialog is not null) &&
         _conversation.Error is null && _conversation.Phase != "closed" ? _speaker : null;
     internal FalloutFormKey? PendingSpeaker => _pending.TryPeek(out var request) ? request.Speaker : null;
     private RuntimeNativeSpeech _speech = null!;
@@ -53,7 +53,8 @@ internal partial class RuntimeNativeConversation : Node
     private string _lastLine = "";
     private readonly Queue<(FalloutFormKey Speaker, FalloutFormKey? Topic, Action? Completed)> _pending = [];
     private Action? _completed;
-    internal string? Error { get; private set; }
+    private string? _lastFailure;
+    private int _failures;
     /// <summary>Joins a conversation to the player's skill with words.</summary>
     internal Action<FalloutConversation, Func<FalloutFormKey>>? Prepared { get; set; }
     /// <summary>Says the first line that has these words in it, or cuts short what is being said, for tools.</summary>
@@ -77,7 +78,9 @@ internal partial class RuntimeNativeConversation : Node
         choices = _conversation.Choices,
         camera = _player.DialogueViewState,
         pending = _pending.Count,
-        error = Error ?? _conversation.Error
+        failures = _failures,
+        lastFailure = _lastFailure,
+        error = _conversation.Error
     };
 
     internal void Configure(FalloutPluginStack records, FalloutQuestState quests, RuntimeNativePlayer player, RuntimeNativeSpeech speech,
@@ -128,7 +131,6 @@ internal partial class RuntimeNativeConversation : Node
     internal void Request(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action? completed = null)
     {
         if (_records.RuntimeFormId(target) != 0x14) throw new NotSupportedException("NPC-to-NPC conversation travel is unbound.");
-        if (Error is not null) throw new InvalidOperationException(Error);
         // One talk at a time; whoever else wants a word waits until it is over.
         if (completed is null && _pending.Any(row => row.Speaker == speaker && row.Topic == topic)) return;
         _pending.Enqueue((speaker, topic, completed));
@@ -136,10 +138,14 @@ internal partial class RuntimeNativeConversation : Node
 
     public override void _Process(double delta)
     {
-        if (Error is not null) return;
         try
         {
-            if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0)) throw new InvalidOperationException(error);
+            if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0))
+            {
+                // Without a voice to say it nobody can talk. Whoever waits for a word is told that it is over.
+                if (_conversation.Phase == "closed") { var refused = _pending.Dequeue(); _speaker = refused.Speaker; _completed = refused.Completed; }
+                throw new InvalidOperationException(error);
+            }
             if (_releaseView is not null) _player.PublishDialogueView(delta);
             if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
             var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed;
@@ -226,6 +232,7 @@ internal partial class RuntimeNativeConversation : Node
                 StartAnswer(choices[index]);
             });
         }
+        panel.Used = speaking ? new HashSet<int>() : Enumerable.Range(0, choices.Length).Where(index => choices[index].Used).ToHashSet();
         panel.Display(_speakerName, _lastLine, lines, speaking ? "Speaking" : "Reply", Select,
             speaking ? () => Select(0) : null);
     }
@@ -266,12 +273,25 @@ internal partial class RuntimeNativeConversation : Node
     public override void _ExitTree() => ReleaseFacing();
     private void Fail(Exception error)
     {
-        if (Error is not null) return;
-        Error = error.Message;
+        // It costs this one talk. The controls go back to the player, whoever waited for its end goes on, and the next one may begin.
+        if (error is FalloutNothingToSayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
+        else
+        {
+            ++_failures; _lastFailure = error.Message;
+            GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
+        }
+        var open = _layer is not null;
+        _conversation.Abandon();
+        _speech.AbandonResponse();
         ReleaseFacing();
         _layer?.QueueFree(); _layer = null; _menu = null; _hexDialog = null;
-        _player.SetModalInput(false);
-        Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-        GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
+        if (open)
+        {
+            _player.SetModalInput(false);
+            Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        }
+        var completed = _completed; _completed = null;
+        try { completed?.Invoke(); }
+        catch (Exception problem) { GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker} at its end: {problem}"); }
     }
 }

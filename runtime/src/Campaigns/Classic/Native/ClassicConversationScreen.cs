@@ -21,6 +21,8 @@ internal sealed partial class ClassicConversationScreen : Control
     private const int Width = 476, WindowHeight = 115;
     private Color _green = new("86f498"), _cream = new("fbeabc"), _dim = new("96b6a0");
     internal int AnswerCount => _answers.Length;
+    /// <summary>The answers that were given before, by their place in the list.</summary>
+    internal IReadOnlySet<int> Used { get; set; } = new HashSet<int>();
     internal Action<double>? Animate { get; set; }
     public override void _Process(double delta)
     {
@@ -135,7 +137,7 @@ internal sealed partial class ClassicConversationScreen : Control
             _hits.Add((index, hit));
             var selected = index == _highlight;
             if (selected) DrawRect(hit, new Color("384a39"));
-            var color = selected ? _cream : _green;
+            var color = selected ? _cream : Used.Contains(index) ? _dim : _green;
             Text((index + 1).ToString(), 51, at + 4, 23, color);
             for (var i = 0; i < answer.Length && at + (i + 1) * _font.LineHeight <= top + WindowHeight; i++)
                 Text(answer[i], 74, at + 4 + i * _font.LineHeight, 348, color);

@@ -120,12 +120,12 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         FalloutStrike? strike = null;
         if (damage.By is { } attacker && _scripts.References is { } world)
         {
-            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, false, false);
+            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blast, false);
             defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
         }
         if (amount > 0) Look(HitLook);
         LastArmor = defense.Shown(_pluginStack, amount, damage.AmmoEffects);
-        _vitals.Damage(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), part, limb);
+        SufferBlow(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), amount, limb, damage, part);
         foreach (var (spell, onlyWhenKilled) in strike?.Effects ?? []) if (!onlyWhenKilled) _scripts.References!.ReceiveSpell?.Invoke(PlayerKey, damage.By!.Value, spell);
     }
     internal object? SpeechState => _speech?.State;
@@ -150,7 +150,6 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_recipeMenu is not null) yield return 1077;
         if (_recipeMenu?.QuantityOpen == true) yield return 1016;
         if (_barterMenu is not null) yield return 1053;
-        if (_caravanMenu is not null) yield return _caravanMenu.MenuId;
         if (_serviceMenu is not null) yield return _serviceMenu.MenuId;
         if (_player.VatsMenuActive) yield return NativeVatsMenu.MenuId;
         if (_terminalMenus.Values.Any(menu => menu.Active)) yield return FalloutTerminal.MenuId;
@@ -290,6 +289,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             Math.Clamp((float)(_vitals.State.ExactHitPoints / _vitals.State.MaximumHitPoints), 0f, 1f);
         _experience = new(pluginStack, _vitals, () => _playerSkills.PerkEntries);
         _experience.BindPerkConditions(PlayerExperienceCondition);
+        BindExperienceMeter();
         if (!FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack))
             ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
                 FalloutLevelUpSkillRate.NewVegas, FalloutLevelUpSkillBudget.SourceContractSha256),
@@ -304,10 +304,10 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {
-            var resistance = Math.Min(_playerSkills.Value(20), FalloutGameSettingFloats.Read(pluginStack, "fPlayerMaxResistance"));
-            var absorbed = amount * (1 - resistance / 100f) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
+            var absorbed = RadiationFelt(amount) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
             _vitals.Publish(Vitals with { RadiationRads = Vitals.RadiationRads + absorbed });
         }, _imageSpaceState, restore?.State.ExplosionExposure);
+        _player.Drown = share => _vitals.Damage(share * Vitals.MaximumHitPoints);
         _gameTime = gameTime;
         _skyLighting = skyLighting;
         _restoringEnteredStage = restore is not null;
@@ -368,7 +368,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
                 _scripts.References?.AdvanceActorFatigue(delta);
             }
             _stageResults?.Continue();
-            AdvancePlayerAdvancement();
+            AdvancePlayerAdvancement(AwaitsExperienceMeter(delta));
             if (_saveRequested && Vitals.HitPoints > 0)
             {
                 _saveAdmissionBlocker = ObserveAutoSaveBlocker();
@@ -385,7 +385,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         }
         if (_machine is not null && !_moviePlaying && _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
-            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _caravanMenu is null && _serviceMenu is null && _levelUpMenu is null)
+            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _serviceMenu is null && _levelUpMenu is null)
         {
             try { _scripts.AdvanceClaimed(_controls.Stage(QuestEditorId, Stage).Quest, delta, _scriptHost); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
@@ -405,7 +405,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             _restorePlayerPackageAudio);
         _scripts.References!.UnloadedPackages = new(_pluginStack, _scripts.References, _quests, _gameTime,
             _globals, ExecuteUnloadedPackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
-            () => SharedConditions.PlayerPlacement?.Invoke());
+            () => SharedConditions.PlayerPlacement?.Invoke())
+        { Heard = actor => _resultScripts?.HearUnseen(actor), Use = (actor, thing) => _resultScripts?.UseUnseen(actor, thing) == true };
         _speech = new RuntimeNativeSpeech();
         _speech.PrepareSubtitle = subtitle => (PrepareSubtitle ??
             throw new NotSupportedException("Source subtitle presentation is absent."))(subtitle);
@@ -494,6 +495,14 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     {
         var actor = GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
             .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
+        if (actor is null && GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeCreature>().FirstOrDefault(value =>
+                !value.IsQueuedForDeletion() && value.Appearance.Reference == command.Actor) is { } creature)
+        {
+            // A creature has no neck that turns by itself: it looks with its whole body or not at all.
+            creature.Combat?.LookWithBody(command.Body ? command.Target : null);
+            GD.Print($"OPENNV_NATIVE_LOOK_RESULT actor={command.Actor} target={command.Target?.ToString() ?? "none"} body={command.Body}");
+            return;
+        }
         var requiresProcess = FalloutHeadTrackingPrograms.RequiresProcess(_pluginStack.GetEffective(command.Actor), _activeCell, actor is not null);
         if (requiresProcess) actor!.ApplyBoundHeadTrackingCommand(command);
         _headTrackingCommands.Add(new

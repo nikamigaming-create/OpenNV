@@ -26,6 +26,11 @@ internal sealed class FalloutCaravanWagerPolicy(FalloutPlayerInventory player, F
         return checked((int)Math.Min(int.MaxValue, Math.Min(PlayerValue, Math.Floor(OpponentValue * (double)request.BetPercentage))));
     }
 
+    internal bool Payable(int amount)
+    {
+        try { RequirePayable(amount); return true; } catch (InvalidOperationException) { return false; }
+    }
+
     internal void RequirePayable(int amount)
     {
         _ = Payment(player, amount); _ = Payment(opponent, amount);

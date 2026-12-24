@@ -197,7 +197,21 @@ internal partial class RuntimeNativeSpeech : Node
         voice.PackageCompleted = null; voice.PackageEvent = null;
         ++voice.Generation; _lastVoice = _conversationVoice = voice;
         try { PlayResponse(voice); }
-        catch (Exception error) { Fail(error); throw; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException or KeyNotFoundException)
+        {
+            // Words whose recording cannot be played are still read, for as long as it takes to read them.
+            Refuse(error);
+            voice.Player.Stop(); voice.StopSpatial(); ClearResponseSound(voice);
+            voice.Lip = null; voice.LipWeights = []; voice.Advance = false;
+            try { voice.Unrecorded = new(info.Responses[response].Text, FalloutGameSettingFloats.Read(_stack, "fAIDefaultSpeechMult")); voice.UtteranceActive = true; }
+            catch { Release(voice); throw; }
+        }
+    }
+
+    /// <summary>Cuts off what is being said in a talk with the player that is given up.</summary>
+    internal void AbandonResponse()
+    {
+        if (_conversationVoice is { } voice) Release(voice);
     }
     internal object State
     {
@@ -673,8 +687,8 @@ internal partial class RuntimeNativeSpeech : Node
             voice.Spatial = spoken;
             spoken.Completed += () =>
             {
-                if (spoken.Failure is { } problem and not "speaker-unloaded") Fail(new InvalidOperationException($"Recorded speech interrupted: {problem}."));
-                else voice.Advance = true;
+                if (spoken.Failure is { } problem and not "speaker-unloaded") Refuse(new InvalidOperationException($"Recorded speech interrupted: {problem}."));
+                voice.Advance = true;
             };
         }
         else voice.Player.Play();
