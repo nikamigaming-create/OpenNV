@@ -16,7 +16,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal string? ServiceMenuError { get; private set; }
 
     /// <summary>Whether something else has the player's attention, so that no menu may open over it.</summary>
-    internal bool AnotherMenuOpen => _serviceMenu is not null || _moviePlaying || _recipeMenu is not null || _barterMenu is not null || _caravanMenu is not null ||
+    internal bool AnotherMenuOpen => _serviceMenu is not null || _moviePlaying || _recipeMenu is not null || _barterMenu is not null ||
         _levelUpMenu is not null || _nameEntry is not null || _raceSexEntry is not null || _vigorEntry is not null || _specialBookEntry is not null ||
         _tagSkillEntry is not null || _traitEntry is not null || TerminalSaveBlocker is not null;
 

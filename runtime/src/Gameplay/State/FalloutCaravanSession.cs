@@ -13,6 +13,7 @@ internal sealed class FalloutCaravanSession
     private readonly FalloutCaravanWagerPolicy _wagerPolicy;
     private readonly FalloutSoundRandomState _random;
     private readonly IReadOnlyList<FalloutCaravanMatch.Card> _opponentCards;
+    private readonly FalloutPlayerCaravanCards _cards;
     private readonly Action<bool>? _prepareCompleted;
     private readonly Action<bool>? _completed;
     internal IReadOnlyList<FalloutCaravanMatch.Card> Collection { get; }
@@ -22,7 +23,11 @@ internal sealed class FalloutCaravanSession
     internal bool Finished { get; private set; }
     internal bool PlayerWon { get; private set; }
     internal string? Error { get; private set; }
-    internal string LastAction { get; private set; } = "Choose at least thirty cards for your deck.";
+    internal string LastAction { get; private set; } = "";
+    /// <summary>What was done last, and by whom, for a table that shows it.</summary>
+    internal (int Player, Move Move, FalloutCaravanMatch.Card? Card)? LastMove { get; private set; }
+    internal FalloutCaravanBetting Betting { get; }
+    internal FalloutCaravanPurse Purse => _cards.Purse;
     internal int MaximumWager => _wagerPolicy.Maximum(Request);
     internal long PlayerCurrency => _wagerPolicy.PlayerValue;
     internal long OpponentCurrency => _wagerPolicy.OpponentValue;
@@ -32,15 +37,24 @@ internal sealed class FalloutCaravanSession
         FalloutPlayerInventory opponentInventory, FalloutFormKey caps, Action<bool>? prepareCompleted = null,
         Action<bool>? completed = null)
     {
-        Request = request;
+        Request = request; _cards = collection;
         _wagerPolicy = new(playerInventory, opponentInventory, caps);
         _prepareCompleted = prepareCompleted; _completed = completed;
         _random = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
+        Betting = new(MaximumWager, _wagerPolicy.Payable);
         long serial = 0;
         Collection = collection.First.Concat(collection.Second).Select(form =>
             FalloutCaravanCardAdapter.Interpret(FalloutCaravanCard.Read(records, records.GetEffective(form)), serial++)).ToArray();
         _opponentCards = FalloutCaravanCardAdapter.InterpretDeck(records, request.Deck, _ => serial++);
     }
+
+    /// <summary>The deck to begin the building with: the one of last time, or everything that may be in one deck when there was none.</summary>
+    internal IReadOnlyList<FalloutCaravanMatch.Card> FirstDeck()
+    {
+        var last = FalloutCaravanDeckRules.Remembered(Collection, _cards.Deck);
+        return last.Count != 0 ? last : [.. Collection.DistinctBy(card => card.Identity.Form)];
+    }
+    internal IReadOnlyList<FalloutCaravanMatch.Card> RandomDeck() => FalloutCaravanDeckRules.Random(Collection, count => (int)_random.NextBounded((uint)count));
 
     internal void Start(IReadOnlyCollection<FalloutCaravanBoard.CardIdentity> selected, int wager)
     {
@@ -50,12 +64,14 @@ internal sealed class FalloutCaravanSession
         var identities = selected.ToHashSet();
         if (identities.Count != selected.Count || identities.Any(identity => !Collection.Any(card => card.Identity == identity)))
             throw new InvalidOperationException("The selected deck contains a duplicate or absent collection card.");
-        var deck = Collection.Where(card => identities.Contains(card.Identity)).ToArray();
-        if (deck.Count(card => card.Kind == FalloutCaravanMatch.Kind.Number) < 3 ||
-            _opponentCards.Count(card => card.Kind == FalloutCaravanMatch.Kind.Number) < 3)
-            throw new InvalidOperationException("Each Caravan deck must contain at least three number cards.");
-        Match = new(Shuffle(deck), Shuffle(_opponentCards), firstPlayer: 0, drawDuringOpening: false);
-        Wager = wager; LastAction = "Place a number card on each of your three caravans.";
+        var deck = selected.Select(identity => Collection.First(card => card.Identity == identity)).ToArray();
+        if (!FalloutCaravanDeckRules.Allowed(deck)) throw new InvalidOperationException("The selected deck is too small, holds one card twice, or has too few numbers.");
+        if (_opponentCards.Count(card => card.Kind == FalloutCaravanMatch.Kind.Number) < FalloutCaravanDeckRules.LeastNumbers)
+            throw new InvalidDataException("The opponent's Caravan deck cannot open three caravans.");
+        // Whoever asked for the game lays the first card.
+        Match = new(Shuffle(deck), Shuffle(_opponentCards), firstPlayer: 1, drawDuringOpening: false);
+        _cards.Remember(deck.Select(card => card.Identity.Form));
+        Wager = wager;
     }
 
     private IReadOnlyList<FalloutCaravanMatch.Card> Shuffle(IEnumerable<FalloutCaravanMatch.Card> cards)
@@ -89,8 +105,8 @@ internal sealed class FalloutCaravanSession
                 for (var side = 0; side < 2; ++side)
                     for (var caravan = 0; caravan < 3; ++caravan)
                         for (var target = 0; target < match.Lane(side, caravan).Entries.Count; ++target)
-                            moves.Add(new(ActionKind.Modifier, card.Identity, side, caravan, target));
-            if (match.CurrentPhase == FalloutCaravanMatch.Phase.Playing || match.Remaining(player) > 0)
+                            if (match.HasRoom(card.Kind, side, caravan, target)) moves.Add(new(ActionKind.Modifier, card.Identity, side, caravan, target));
+            if (match.MayDiscard)
                 moves.Add(new(ActionKind.Discard, card.Identity));
         }
         if (match.CurrentPhase == FalloutCaravanMatch.Phase.Playing)
@@ -112,6 +128,7 @@ internal sealed class FalloutCaravanSession
         var player = match.CurrentPlayer;
         var card = match.Hand(player).SingleOrDefault(value => value.Identity == move.Card);
         ApplyTo(match, move);
+        LastMove = (player, move, card);
         LastAction = $"{(player == 0 ? "You" : "Opponent")}: " + (move.Kind switch
         {
             ActionKind.Number => $"{Label(card!)} on caravan {move.Caravan + 1}.",
@@ -199,6 +216,7 @@ internal sealed class FalloutCaravanSession
             // Settlement is one conserved, atomic transfer between real gameplay
             // inventories, ready for any admitted nonzero source wager policy.
             _wagerPolicy.Settle(Wager, won);
+            _cards.Account(Wager, won);
             Finished = true; PlayerWon = won;
             // Currency is committed before statistics/challenges. A callback
             // fault retains that prefix and never replays payment or its count.

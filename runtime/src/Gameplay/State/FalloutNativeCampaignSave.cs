@@ -636,6 +636,7 @@ internal static class FalloutNativeCampaignSave
             cards.First.Concat(cards.Second).Any(card => string.IsNullOrWhiteSpace(card.OwnerPlugin) ||
                 card.ObjectId is 0 or > FalloutFormKey.ObjectIdMask))
             throw new InvalidDataException("Saved Caravan membership has no valid reference world or identity.");
+        cards.Purse?.Validate();
     }
 
     private static bool HasGeneratedWeaponCharge(FalloutNativeCampaignState state)

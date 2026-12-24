@@ -2044,6 +2044,7 @@ Each(() => ChallengeContracts.Run());
 Each(() => CasinoContracts.Run());
 Each(() => MeleeContracts.Run());
 Each(() => VatsCameraContracts.Run());
+Each(() => CaravanTableContracts.Run());
 Each(() => EncounterZoneContracts.RunResets());
 Each(() => AgeRaceContracts.Run());
 Each(() => FaceGeometryContracts.Run());

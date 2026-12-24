@@ -155,12 +155,12 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
         foreach (var path in paths)
             if (!_textures.ContainsKey(path)) _textures.Add(path, NativeOwnedMediaLoader.LoadTexture(path));
     }
-    internal void SetTexture(string name, string path)
+    internal void SetTexture(string name, string path) => SetTexture(Geometry(name), path);
+    internal void SetTexture(MeshInstance3D mesh, string path)
     {
-        var mesh = Geometry(name);
         if (!_textures.TryGetValue(path, out var texture)) _textures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
         if (mesh.GetActiveMaterial(0) is not ShaderMaterial material || material.ResourceName != NativeNifLightingMaterial.ResourceIdentity)
-            throw new NotSupportedException($"Owned menu dynamic material is unbound: {name}.");
+            throw new NotSupportedException($"Owned menu dynamic material is unbound: {mesh.Name}.");
         material.SetShaderParameter("base_map", texture); material.SetShaderParameter("use_base_map", true);
         mesh.SetMeta("opennv_menu_texture", path);
     }
