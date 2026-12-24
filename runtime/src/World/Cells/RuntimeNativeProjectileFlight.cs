@@ -105,6 +105,11 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
         AddChild(model);
     }
 
+    internal Vector3 Velocity => _velocity;
+    internal FalloutFormKey Source => _source.Form;
+    /// <summary>Whether it flies or lies there and has yet to go off.</summary>
+    internal bool CanBeSetOff => _active && !IsFinished && _source.Type == 2 && _source.ExplosionSource is not null;
+    internal void SetOff() { if (CanBeSetOff) Detonate(); }
     internal Action<Vector3>? OnDetonate { get; set; }
     /// <summary>Whether it is where it was meant to go off.</summary>
     internal Func<Vector3, bool>? Arrived { get; set; }

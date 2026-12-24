@@ -16,7 +16,7 @@ internal partial class RuntimeNativePlayer
     private CanvasLayer? _vatsLayer;
     private Action? _releaseVatsInput;
     private Func<FalloutFormKey, FalloutCondition, float>? _vatsTargetCondition;
-    private bool _vatsWasPaused, _vatsRequestedAttack, _retiringVats;
+    private bool _vatsWasPaused, _vatsRequestedAttack, _retiringVats, _vatsSettled;
     private Input.MouseModeEnum _vatsPreviousMouse;
     private string? _vatsError, _vatsLastReason;
     private FalloutActorProjectileLaunch? _playerProjectileLaunch;
@@ -30,12 +30,11 @@ internal partial class RuntimeNativePlayer
     private int? _vatsPreparationCandidates;
     private int _vatsPreparationMeasured, _vatsPreparationSkipped;
     private object? _vatsPreparationLastSamples;
-    private bool _vatsPreparing, _vatsOwnsPause, _vatsGameplayFault;
+    private bool _vatsPreparing, _vatsOwnsPause;
     private bool _vatsPreviousAiming;
     internal bool VatsExecuting => _vats?.CurrentPhase == FalloutVatsSession.Phase.Executing;
     internal bool VatsMenuActive => _vatsMenu is not null;
-    internal string? VatsSaveBlocker => _vatsGameplayFault ? "vats-fault" :
-        _vatsPublications.SaveBlocker ?? (PendingProjectileImpactCount != 0 ? "projectile-impact-continuation" :
+    internal string? VatsSaveBlocker => _vatsPublications.SaveBlocker ?? (PendingProjectileImpactCount != 0 ? "projectile-impact-continuation" :
         VatsMenuActive || VatsExecuting ? "vats-active" : null);
     internal FalloutActorProjectileLaunch? CaptureProjectileLaunch() => _playerProjectileLaunch;
     internal object? VatsMenuObservation => _vatsMenu is { } menu && GodotObject.IsInstanceValid(menu) && menu.IsInsideTree()
@@ -64,7 +63,8 @@ internal partial class RuntimeNativePlayer
         availableAP = _vatsVitals?.State.ExactActionPoints,
         baseAP = _vatsVitals?.BaseActionPoints,
         source = "source-control16;source-WEAP-GMST;BPTD-BPNT-current-pose;shared-weapon-ammo-projectile-events",
-        unverified = "matched-fragment-query;native-package-autoHit;process-wobble-mutation-producer;cinematic-camera;multi-projectile-melee-grenade-special-targets;physical-XR"
+        unverified = "matched-fragment-query;native-package-autoHit;process-wobble-mutation-producer;physical-XR",
+        camera = VatsCameraState
     };
 
     internal void ConfigureVats(FalloutPlayerVitals vitals, Func<FalloutFormKey, FalloutCondition, float> targetCondition,
@@ -111,16 +111,17 @@ internal partial class RuntimeNativePlayer
         {
             RequestWeaponAction("equip"); _vatsAfterDrawing = _weaponAction == "equip" ? 3 : 0; return;
         }
+        if (VatsRefusal() is { } refusal) { RefuseVats(refusal); return; }
         CanvasLayer? layer = null;
         NativeVatsMenu? menu = null;
         try
         {
             _ = RequireVatsWeapon();
-            if (_vatsGameplayFault) throw new InvalidOperationException("VATS retained a gameplay publication failure.");
             if (_playerProjectileLaunch is null) throw new NotSupportedException("Player projectile process history is unknown.");
             var session = new FalloutVatsSession(_vatsVitals);
             _vats = session; _vatsError = null; _vatsLastReason = null;
             DiscoverVatsActors();
+            if (_vatsActorChoices.Count == 0) { _vats = null; _vatsActors.Clear(); _vatsThings.Clear(); RefuseVats(null); return; }
             _vatsTargets = null; _vatsTargetMeasurements.Clear(); _vatsPreparing = true;
             _vatsPreparationStarted = System.Diagnostics.Stopwatch.GetTimestamp(); _vatsPreparationElapsed = 0;
             _vatsPreparationCandidates = null; _vatsPreparationMeasured = 0; _vatsPreparationSkipped = 0;
@@ -132,7 +133,8 @@ internal partial class RuntimeNativePlayer
                     if (!ReferenceEquals(_vats, session)) return;
                     _vatsError = error.Message; RetireVats("presentation-failed");
                     GD.PushError("OPENNV_NATIVE_VATS_PRESENTATION_DIVERGENCE: " + error.Message);
-                }, () => _vatsActorChoices, SelectVatsActor, SelectVatsPartView);
+                }, () => _vatsActorChoices, SelectVatsActor, SelectVatsPartView,
+                VatsLimb, VatsMoves, QueueVatsTarget, VatsSound);
             layer = new CanvasLayer { Name = "NativeVatsLayer", Layer = 99, ProcessMode = ProcessModeEnum.Always };
             _vatsMenu = menu; _vatsLayer = layer;
             _vatsWasPaused = GetTree().Paused; _vatsPreviousMouse = Input.MouseMode;
@@ -145,6 +147,7 @@ internal partial class RuntimeNativePlayer
             AddChild(layer); layer.AddChild(menu);
             if (menu.SelectedActor is { } selected) SelectVatsActor(selected);
             else { _vatsPreparing = false; menu.Refresh(); }
+            VatsSound("UIVATSEnter");
             GD.Print("OPENNV_NATIVE_VATS_OPEN source=control16 owner=shared-queue;source-anatomy;weapon-instance");
         }
         catch (Exception error)
@@ -167,7 +170,9 @@ internal partial class RuntimeNativePlayer
         return weapon;
     }
 
-    private void QueueVatsTarget(FalloutVatsSession.Target target)
+    private void QueueVatsTarget(FalloutVatsSession.Target target) => QueueVatsTarget(target, null);
+
+    private void QueueVatsTarget(FalloutVatsSession.Target target, FalloutVatsMove? move)
     {
         if (_vatsPreparing) return;
         var weapon = RequireVatsWeapon();
@@ -176,8 +181,13 @@ internal partial class RuntimeNativePlayer
         var always = _presentationRecords!.IniSettings.Get("bVatsAlwaysHit:Combat");
         if (always is not (0 or 1)) throw new NotSupportedException("VATS always-hit setting is unbound.");
         if (weapon.IsThrownWeapon && _vats!.Queue.Count >= (_presentationInventory!.Item(weapon.Form)?.Count ?? 0)) throw new InvalidOperationException("There are no more to throw.");
-        _vats!.Add(weapon.Form, VatsInstance(weapon.Form)!.Value, current,
-            _weaponHandling!.NextShotRandomUInt32, always == 1, FalloutVatsActions.Of(weapon.WeaponAnimationType));
+        if (move is not null) current = current with { ActionPointCost = move.Cost };
+        if (!current.Visible || current.Chance <= 0) throw new InvalidOperationException(FalloutGameSettingStrings.Read(_presentationRecords, "sVATSMessageZeroChance"));
+        if (_vats!.ReservedActionPoints + current.ActionPointCost > _vats.AvailableActionPoints)
+        { VatsSound("UIVATSInsufficientAP"); throw new InvalidOperationException("You do not have enough action points."); }
+        _vats.Add(weapon.Form, VatsInstance(weapon.Form)!.Value, current,
+            _weaponHandling!.NextShotRandomUInt32, always == 1, move?.Action ?? FalloutVatsActions.Of(weapon.WeaponAnimationType), move);
+        VatsSound("UIVATSSelectTargetPart");
     }
 
     private void BeginVatsExecution()
@@ -186,7 +196,7 @@ internal partial class RuntimeNativePlayer
         var weapon = RequireVatsWeapon();
         if (_vats.Queue.Any(attack => !HoldsQueued(weapon, attack)))
             throw new InvalidOperationException("The selected weapon instance changed after queueing.");
-        _vats.Execute(); RestoreVatsSelectionView();
+        _vats.Execute(); RestoreVatsSelectionView(); VatsSound("UIVATSReady");
         var release = _releaseVatsInput; _releaseVatsInput = null;
         release?.Invoke(); GetTree().Paused = _vatsWasPaused; _vatsOwnsPause = false;
         if (DisplayServer.GetName() != "headless") Input.MouseMode = _vatsPreviousMouse;
@@ -239,13 +249,17 @@ internal partial class RuntimeNativePlayer
             { RetireVats("tracking-lost"); return; }
             if (_vatsRequestedAttack)
             {
-                if (!_vats!.CanCompleteAttack(_weaponAction is not null, _pendingShotCount))
+                var over = _vats!.CanCompleteAttack(_weaponAction is not null, _pendingShotCount);
+                if (over && !_vatsSettled && _vats.CurrentAttack is { } landed) { _vatsSettled = true; if (_vats.CurrentShotCommitted) SettleVatsThing(landed); }
+                var watched = AdvanceVatsPlayback(delta, over);
+                if (!over)
                 {
                     // Whoever steps back from a blow that is on its way is followed.
                     if (!_vats.CurrentShotCommitted && _vats.CurrentAttack is { } blow && _firstPerson?.Weapon is { } arm && IsMeleeWeapon(arm)) _ = CloseIn(blow, arm, (float)delta);
                     return;
                 }
-                _vats!.CompleteAttack(_vats.CurrentShotCommitted);
+                if (watched) return;
+                _vats.CompleteAttack(_vats.CurrentShotCommitted);
                 _vatsRequestedAttack = false; _vatsMenu?.Refresh();
                 if (_vats.CurrentPhase == FalloutVatsSession.Phase.Completed) { RetireVats("queue-complete"); return; }
             }
@@ -278,15 +292,14 @@ internal partial class RuntimeNativePlayer
                 return;
             }
             _vats.ApplyActorLineOfSight(attack.Ordinal, () => VatsActorLineOfSight(attack.Target.Reference));
-            _vatsRequestedAttack = true;
-            RequestWeaponFire();
+            _vatsRequestedAttack = true; _vatsSettled = false;
+            BeginVatsPlayback(attack); RequestWeaponFire();
             if (_weaponAction is null) { RetireVats("weapon-action-refused"); return; }
             _vatsMenu?.Refresh();
         }
         catch (Exception error)
         {
             _vatsError = error.Message; _vats?.Fail(error);
-            _vatsGameplayFault = true;
             RetireVats("execution-failed"); GD.PushError("OPENNV_NATIVE_VATS_DIVERGENCE: " + error.Message);
         }
     }
@@ -336,7 +349,6 @@ internal partial class RuntimeNativePlayer
     {
         if (!VatsBurstActive) return;
         _vatsError = error.Message; _vats!.Fail(error); RetireVats("firing-failed");
-        _vatsGameplayFault = true;
     }
 
     private void RetireVats(string reason)
@@ -345,8 +357,8 @@ internal partial class RuntimeNativePlayer
         _retiringVats = true;
         try
         {
-            _vatsLastReason = reason;
-            var last = reason == "queue-complete" && _vats is { Queue.Count: > 0 } done ? done.Queue[^1].Target.Reference : (FalloutFormKey?)null;
+            _vatsLastReason = reason; EndVatsPlayback(); _vatsPlayed = null; _vatsFlight = null;
+            var last = reason == "queue-complete" && _vats is { Queue.Count: > 0 } done && _vatsActors.ContainsKey(done.Queue[^1].Target.Reference) ? done.Queue[^1].Target.Reference : (FalloutFormKey?)null;
             ++_vatsGeneration;
             _vatsVisibility?.Dispose(); _vatsVisibility = null; _vatsPreparing = false;
             RestoreVatsSelectionView(); _vatsActorChoices = [];
@@ -366,7 +378,8 @@ internal partial class RuntimeNativePlayer
                 }
                 _vatsOwnsPause = false;
                 if (layer is not null && IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree();
-                _vatsActors.Clear();
+                if (layer is not null) VatsSound("UIVATSExit");
+                _vatsActors.Clear(); _vatsThings.Clear();
             }
             if (last is { } foe) AimedShotsDone?.Invoke(foe);
         }
@@ -377,6 +390,8 @@ internal partial class RuntimeNativePlayer
     {
         if (group == 0) return (_combatCondition ?? throw new InvalidOperationException("VATS player conditions are absent."))(condition);
         var targetContext = _vatsConditionTarget ?? _hitReferences?.VatsConditions.CurrentContext?.Target;
+        // What perks ask about somebody is never true of a thing.
+        if (group == 2 && targetContext is { } lifeless && _vatsThings.ContainsKey(lifeless)) return 0;
         if (group == 2 && targetContext is { } target)
             return (_vatsTargetCondition ?? throw new InvalidOperationException("VATS target conditions are absent."))(target, condition);
         if (group != 1 || condition.RunOn != 0) throw new NotSupportedException("VATS perk condition context is unbound.");

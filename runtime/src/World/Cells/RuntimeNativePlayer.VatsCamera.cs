@@ -47,9 +47,17 @@ internal partial class RuntimeNativePlayer
 
     private VatsView CreateVatsView(FalloutFormKey reference)
     {
+        var settings = FalloutVatsSelectionCamera.Read(_presentationRecords!);
+        if (_vatsThings.TryGetValue(reference, out var thing) && ThingAvailable(thing))
+        {
+            var box = ThingBounds(thing.Node);
+            var near = settings.Fov(box.Size.Length() / 2, Math.Max(.01f, _camera.GlobalPosition.DistanceTo(box.GetCenter())), UnitsToMeters);
+            return CreateVatsViewAngles(reference, box.GetCenter(), settings, settings.ZoomSeconds,
+                new(ReferenceFov(_camera), near.World, settings.ZoomSeconds),
+                new(_firstPersonCamera is null ? near.FirstPerson : ReferenceFov(_firstPersonCamera), near.FirstPerson, settings.ZoomSeconds));
+        }
         if (!_vatsActors.TryGetValue(reference, out var actor) || !ActorAvailable(actor))
             throw new InvalidOperationException("VATS selected-view actor retired.");
-        var settings = FalloutVatsSelectionCamera.Read(_presentationRecords!);
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("VATS camera has no owned source.");
         var bound = actor.Node switch
         {
@@ -108,7 +116,7 @@ internal partial class RuntimeNativePlayer
     {
         var session = _vats;
         if (session?.CurrentPhase != FalloutVatsSession.Phase.Selecting || _vatsMenu is null || _vatsSelectedActor is null) return;
-        if (!_vatsActors.TryGetValue(_vatsSelectedActor.Value, out var actor) || !ActorAvailable(actor))
+        if (!(_vatsThings.TryGetValue(_vatsSelectedActor.Value, out var thing) ? ThingAvailable(thing) : _vatsActors.TryGetValue(_vatsSelectedActor.Value, out var actor) && ActorAvailable(actor)))
         { RetireVats("selected-target-retired"); return; }
         if (_vatsView is { } view && (!view.Complete || !_vatsMeasurementStarted))
         {

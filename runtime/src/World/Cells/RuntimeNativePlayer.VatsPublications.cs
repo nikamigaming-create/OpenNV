@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -17,14 +18,17 @@ internal partial class RuntimeNativePlayer
         if (owner is not null && hit is { Died: true }) _hitReferences?.KilledByAim?.Invoke();
         if (owner is not null && hit is not null)
             owner.Session.RecordImpact(owner.Attack.Ordinal, hit.Reference, hit.Part, hit.HealthBefore, hit.HealthAfter);
+        if (Watched(owner)) _vatsMoment = FalloutCameraMoment.Hit;
     }
+
+    // Whether the views are still about the attack that this comes from.
+    private bool Watched(VatsShotOwner? owner) => owner is not null && ReferenceEquals(owner.Session, _vats) && _vatsPlayed?.Ordinal == owner.Attack.Ordinal;
 
     private void RetainVatsPublicationFailure(VatsShotOwner? owner, Exception error)
     {
         if (owner is null) return;
         owner.Session.Fail(error);
-        if (!_vatsGameplayFault) _vatsError = owner.Session.Error;
-        _vatsGameplayFault = true;
+        _vatsError = owner.Session.Error;
         // The fired projectile still owns its damage/event continuation. Retire
         // the UI/weapon request, without discarding or reassigning that outcome.
         if (ReferenceEquals(owner.Session, _vats) || VatsExecuting || VatsMenuActive) RetireVats("publication-failed");
@@ -38,6 +42,7 @@ internal partial class RuntimeNativePlayer
         try
         {
             _shotEffects!.LaunchProjectile(flight);
+            if (Watched(owner)) (_vatsFlight, _vatsMoment) = (flight, FalloutCameraMoment.Fly);
             if (publication is not null)
             {
                 var observeFinished = flight.OnFinished;
@@ -53,6 +58,7 @@ internal partial class RuntimeNativePlayer
                         try
                         {
                             _vatsPublications.Finish(publication);
+                            if (Watched(owner) && ReferenceEquals(_vatsFlight, completed)) _vatsMoment = FalloutCameraMoment.Hit;
                             if (completed.Error is not null || completed.Status is not ("hit" or "range-ended" or "stopped" or "detonated"))
                                 throw new InvalidOperationException($"VATS projectile {completed.Status}: {completed.Error}");
                         }
