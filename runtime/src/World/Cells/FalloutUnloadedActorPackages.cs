@@ -51,7 +51,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
     }).ToArray();
 
     /// <summary>The routine somebody out of sight has at this hour. Only asks: nothing starts, changes or runs.</summary>
-    internal FalloutPluginRecord? Due(FalloutFormKey actor)
+    /// <param name="counts">Leaves out routines that the asker takes no notice of.</param>
+    internal FalloutPluginRecord? Due(FalloutFormKey actor, Func<FalloutPluginRecord, bool>? counts = null)
     {
         var state = world.Get(actor); var events = _actors.GetValueOrDefault(actor);
         if (!_evaluating.Add(actor)) return null;
@@ -60,7 +61,7 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             return world.HandedPackage(actor, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true, settle: false) ??
                 FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
                 state.Templates ?? world.InitializeActorTemplates(actor, playerLevel(), globals), clock, evaluateRunOn: true,
-                eligible: package => world.PackageEligible(actor, package, clock, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true));
+                eligible: package => counts?.Invoke(package) != false && world.PackageEligible(actor, package, clock, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true));
         }
         finally { _evaluating.Remove(actor); }
     }

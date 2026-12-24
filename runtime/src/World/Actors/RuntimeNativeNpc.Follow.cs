@@ -11,6 +11,10 @@ internal partial class RuntimeNativeNpc
     private NativeActorPackagePortal? _followPortal;
     private string? _followStatus;
     private string? _followOwnedBlocker;
+    private readonly NativeFollowGap _followGap = new();
+    internal bool FollowingPlayer => _aiError is null && _followPackage is { } follow && follow.Target == _aiStack?.RuntimeFormKey(0x14);
+    internal void StepBack(Vector3 spot) => _followGap.StepBack(spot);
+    private bool StealthyWithPlayer => FollowingPlayer && _aiReferenceState?.PlayerTeammate == true && Combat?.PackagePlayer?.Activity.Sneaking == true;
     internal Func<FalloutFormKey, Node3D?>? ResolvePackageTarget { get; set; }
     private object? FollowState => _followPackage is not { } source ? null : new
     {
@@ -76,15 +80,16 @@ internal partial class RuntimeNativeNpc
             if (source.Target == records.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
             { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
             var targetCell = NativeActorFollowTarget.Cell(records, world, Combat, source.Target);
-            if (FollowPortal.Advance(targetCell, source.Running, false, delta))
+            if (FollowPortal.Advance(targetCell, source.Running, StealthyWithPlayer, delta))
             { _followStatus = "source-door-leg"; return; }
             var target = NativeActorFollowTarget.Node(records, world, Combat, source.Target, ResolvePackageTarget);
             var plan = target is null ? NativeActorFollowTarget.RetainedPlan(world, source, this, Skeleton.UnitsToMetres) :
                 NativeActorFollowTarget.Plan(source, GlobalPosition, target, Skeleton.UnitsToMetres);
             if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
-            if (plan is not { } movement) { RefuseFollowWait("waiting-for-leader-destination"); return; }
-            Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance, movement.Running,
-                delta, requireArrivalHeight: true);
+            if (plan is not { } wanted) { RefuseFollowWait("waiting-for-leader-destination"); return; }
+            var movement = NativeActorFollowTarget.Next(_followGap, GlobalPosition, wanted, source, Skeleton.UnitsToMetres, delta);
+            Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance,
+                movement.Running, delta, requireArrivalHeight: true, sneaking: StealthyWithPlayer);
             _aiReferenceState!.ProcedureCaptureBlocker = null;
             _followOwnedBlocker = null;
             _followStatus = Combat.PackageMoving ? "following" : "waiting-within-source-distance";

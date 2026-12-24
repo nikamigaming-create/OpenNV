@@ -183,6 +183,7 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
         try
         {
             AdvanceConversationFacing((float)delta);
+            if (_conversationTarget is null) Combat?.AdvanceBodyLook(delta);
             AdvanceAutomaticIdle(delta);
             if (AdvanceScriptIdle(delta)) return;
             if (AdvanceEventIdle(delta)) return;

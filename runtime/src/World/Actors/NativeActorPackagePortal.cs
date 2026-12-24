@@ -20,6 +20,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     internal bool Requested { get; private set; }
     internal bool Transferred { get; private set; }
     internal string? Wait { get; private set; }
+    private double _refusedFor;
 
     internal bool Wants(FalloutFormKey door) => !Transferred && active() && Door == door && !process.OwnsPose;
 
@@ -38,6 +39,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
             !process.PackagePortalContactInReach(door)) return true;
         if (!playbackReady()) { Wait = "source-playback-awaiting-ordinary-retirement"; return true; }
+        if (_refusedFor > 0) { _refusedFor -= delta; Wait = "door-refused"; return true; }
         Wait = null;
         Requested = process.RequestPackagePortal(door);
         if (Requested) state.ProcedureCaptureBlocker = Pending;
@@ -122,8 +124,15 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     internal void Finish(FalloutFormKey door, string? error)
     {
         if (Transferred || !Requested || Door != door) return;
-        failed(error ?? "Source door did not commit its pending actor package transition.");
+        if (error is not null) { failed(error); return; }
+        // The door's own script did not let them through. They stay by it and try again later.
+        Retire();
+        Requested = false; _refusedFor = RefusedDoorSeconds;
+        GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={state.Reference} door={door}");
     }
+
+    /// <summary>How long somebody waits before trying a door again that did not open for them.</summary>
+    internal const double RefusedDoorSeconds = 5;
 
     internal void Retire()
     {

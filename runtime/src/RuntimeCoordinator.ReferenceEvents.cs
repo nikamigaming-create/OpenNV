@@ -131,6 +131,7 @@ public partial class RuntimeCoordinator
             Player = _nativePlayer,
             Interact = ActivateNativeObject,
             PickPocket = TryPickPocket,
+            CommandCompanion = who => _nativeOpeningStageDriver?.OpenCompanionWheel(who, NativeScriptActor(who), () => OpenNativeInventory(who)) == true,
             PerkActionOn = reference => _nativeOpeningStageDriver?.PerkActionOn(reference),
             ObservePlayerActivationBegin = BeginNativeBotActivation,
             ObservePlayerActivationEnd = EndNativeBotActivation,

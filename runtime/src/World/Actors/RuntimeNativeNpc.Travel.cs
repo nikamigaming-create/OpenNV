@@ -164,7 +164,7 @@ internal partial class RuntimeNativeNpc
         _nativeMarkerTravelProgress = progress;
         _nativeMarkerTravelDestination = null;
         _nativeMarkerTravelRestored = restored is not null;
-        _markerPortalRequested = false;
+        _markerPortalRequested = false; _markerPortalRefusedFor = 0;
         _markerPortalRetirementWait = null;
         MarkerPortalTransferred = false;
         _aiPackage = package;
@@ -280,7 +280,8 @@ internal partial class RuntimeNativeNpc
                 // does not complete Travel or bypass the blocking collision.
                 // Keep publishing the ordinary idle clock while finite source
                 // audio retires. No event or placement is admitted early.
-                if (PortalPlaybackReady())
+                if (_markerPortalRefusedFor > 0) _markerPortalRefusedFor -= delta;
+                else if (PortalPlaybackReady())
                 {
                     _markerPortalRequested = Combat.RequestPackagePortal(door);
                     if (_markerPortalRequested) state.ProcedureCaptureBlocker = PendingMarkerPortalCaptureBlocker;

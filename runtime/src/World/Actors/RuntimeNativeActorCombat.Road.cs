@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     // How long they walk on and how long they stand to strike, in turn. Both are our own.
-    private const double Walks = 3, Strikes = 3, ThroughTheDoor = 6;
+    private const double OnFoot = 3, Strikes = 3, ThroughTheDoor = 6;
     private double _roadClock, _passing;
     private Vector3? _road;
 
@@ -19,8 +19,8 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             if ((_actor switch { RuntimeNativeNpc npc => npc.RoadInCombat(), RuntimeNativeCreature creature => creature.RoadInCombat(), _ => null }) is not { } road) return false;
             if (_actor.GlobalPosition.DistanceTo(road.To) <= Math.Max(road.Radius, _radius * 2)) return false;
-            _roadClock = (_roadClock + delta) % (Walks + Strikes);
-            if (attackable && _roadClock >= Walks) return false;
+            _roadClock = (_roadClock + delta) % (OnFoot + Strikes);
+            if (attackable && _roadClock >= OnFoot) return false;
             _road = road.To; return true;
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException)

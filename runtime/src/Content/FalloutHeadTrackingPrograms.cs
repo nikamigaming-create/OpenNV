@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutBoundLookCommand(int Line, FalloutFormKey Actor, FalloutFormKey? Target);
+internal sealed record FalloutBoundLookCommand(int Line, FalloutFormKey Actor, FalloutFormKey? Target, bool Body = false);
 
 internal static class FalloutHeadTrackingPrograms
 {
@@ -25,7 +25,7 @@ internal static class FalloutHeadTrackingPrograms
         new FalloutBoundLookCommand(command.Line,
             command.Actor is { } actor ? bindings.Reference(actor) : implicitActor ??
                 throw new NotSupportedException("Implicit Look caller has no reference-instance owner."),
-            command.Target is { } target ? bindings.Reference(target) : null)).ToArray();
+            command.Target is { } target ? bindings.Reference(target) : null, command.Body)).ToArray();
 
     internal static IReadOnlyList<FalloutBoundLookCommand> Stage(FalloutPluginStack records, FalloutOpeningControlStage stage)
     {

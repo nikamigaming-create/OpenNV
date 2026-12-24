@@ -79,7 +79,7 @@ internal static class HeadTrackingProbe
         Require(commands.Count == 4 && commands[0] == new FalloutLookCommand(0, "actor", "target") &&
             commands[1] == new FalloutLookCommand(2, "actor", null) && commands[2].Actor is null && commands[3].Target is null,
             "Look source order, optional actor or zero-parameter StopLook changed.");
-        foreach (var invalid in new[] { "Look", "actor.Look target 1", "if enabled\nLook target\nendif", "StopLook target 1", "Look target invalid" })
+        foreach (var invalid in new[] { "Look", "actor.Look target 1.5", "if enabled\nLook target\nendif", "StopLook target 1", "Look target invalid" })
             Reject(() => FalloutLookCommands.Read(invalid));
         Console.WriteLine("Head target priority, exact cold cache/timer/revisions, atomic refusal and script command contracts passed.");
     }

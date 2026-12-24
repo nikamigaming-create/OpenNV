@@ -370,7 +370,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                     effect.PackageEvent!, effect.Topic!.Value);
                 break;
             case FalloutReferenceEffectKind.HeadTracking:
-                ApplyLookCommand(new(0, effect.Target!.Value, effect.Argument));
+                ApplyLookCommand(new(0, effect.Target!.Value, effect.Argument, effect.Enable));
                 break;
             case FalloutReferenceEffectKind.EvaluatePackages:
                 EvaluateActorPackages(effect.Target!.Value, effect.Enable);

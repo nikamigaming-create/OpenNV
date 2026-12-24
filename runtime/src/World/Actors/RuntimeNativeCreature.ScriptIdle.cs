@@ -7,6 +7,9 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLifecycle
 {
+    /// <summary>A gesture is on this body or about to be, down to the last of it fading out.</summary>
+    internal bool GestureShown => ScriptIdleActive || _eventIdleClock is not null;
+    internal string? StandingMovement => _clock.Resource;
     internal bool ScriptIdlePlaying => _scriptIdleAnimation is not null;
     private RuntimeNativeNifAnimation? _scriptIdleAnimation;
     private FalloutIdleAnimationPlayback? _scriptIdleClock;

@@ -494,6 +494,14 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     {
         var actor = GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
             .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
+        if (actor is null && GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeCreature>().FirstOrDefault(value =>
+                !value.IsQueuedForDeletion() && value.Appearance.Reference == command.Actor) is { } creature)
+        {
+            // A creature has no neck that turns by itself: it looks with its whole body or not at all.
+            creature.Combat?.LookWithBody(command.Body ? command.Target : null);
+            GD.Print($"OPENNV_NATIVE_LOOK_RESULT actor={command.Actor} target={command.Target?.ToString() ?? "none"} body={command.Body}");
+            return;
+        }
         var requiresProcess = FalloutHeadTrackingPrograms.RequiresProcess(_pluginStack.GetEffective(command.Actor), _activeCell, actor is not null);
         if (requiresProcess) actor!.ApplyBoundHeadTrackingCommand(command);
         _headTrackingCommands.Add(new

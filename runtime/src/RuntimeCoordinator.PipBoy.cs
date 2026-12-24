@@ -110,7 +110,7 @@ public partial class RuntimeCoordinator
                 GamebryoCoordinate.ConvertVector(new(placement.Position[0], placement.Position[1], placement.Position[2])) * player.UnitsToMeters);
             await ShowNativeLoadingScreens(placement.Cell);
             if (placement.Cell == _nativeActiveCell!.Cell.FormKey) await MoveNativePlayerWithFollowers(placement, transform);
-            else await StreamNativePlayerMove(placement, transform, transferFollowers: true);
+            else await StreamNativePlayerMove(placement, transform);
             _nativeOpeningStageDriver!.FastTravel.CompleteRelocation();
             clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
             if (met is not null)

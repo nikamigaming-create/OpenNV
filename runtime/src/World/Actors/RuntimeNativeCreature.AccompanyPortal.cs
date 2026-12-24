@@ -38,7 +38,7 @@ internal sealed partial class RuntimeNativeCreature : INativeActorPortal
     {
         var world = _aiWorld ?? throw new NotSupportedException("Creature follower has no world owner.");
         if (!world.IsEnabled(package.Target)) return false;
-        return AdvancePackagePortal(NativeActorFollowTarget.Cell(_aiRecords!, world, Combat!, package.Target), package.Running, false, delta);
+        return AdvancePackagePortal(NativeActorFollowTarget.Cell(_aiRecords!, world, Combat!, package.Target), package.Running, StealthyWithPlayer, delta);
     }
 
     private bool AdvancePackagePortal(FalloutFormKey targetCell, bool running, bool sneaking, double delta) =>

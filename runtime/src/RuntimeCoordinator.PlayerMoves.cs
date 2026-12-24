@@ -26,7 +26,7 @@ public partial class RuntimeCoordinator
         {
             var destination = _nativePluginStack!.RuntimeFormId(move.Destination) == 0x14 ? active.Cell.FormKey : references.Placement(move.Destination).Cell;
             if (destination != active.Cell.FormKey) await ShowNativeLoadingScreens(destination);
-            await RuntimeNativePlayerMoves.ApplyNextAsync(references, player, active.Cell.FormKey, StreamNativePlayerMove);
+            await RuntimeNativePlayerMoves.ApplyNextAsync(references, player, active.Cell.FormKey, StreamNativePlayerMove, MoveNativePlayerByScript);
             CompleteDiagnosticPlayerMove(references, move, null);
             driver.FastTravel.CompleteRelocation();
             GD.Print($"OPENNV_NATIVE_PLAYER_MOVETO source={move.Source} target={move.Destination} " +
@@ -47,10 +47,15 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform) =>
-        StreamNativePlayerMove(placement, transform, transferFollowers: false);
+    // A step to one side leaves everybody where they are. Across a place, those who follow come along.
+    private async Task MoveNativePlayerByScript(FalloutReferencePlacement placement, Transform3D transform)
+    {
+        const float acrossThePlace = 20;
+        if (_nativePlayer!.GlobalPosition.DistanceTo(transform.Origin) < acrossThePlace) _nativePlayer.Teleport(transform);
+        else await MoveNativePlayerWithFollowers(placement, transform);
+    }
 
-    private async Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform, bool transferFollowers)
+    private async Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform)
     {
         var current = _nativeCurrentCellRoot ?? throw new InvalidOperationException("Player MoveTo has no resident CELL root.");
         var active = _nativeActiveCell ?? throw new InvalidOperationException("Player MoveTo has no active CELL.");
@@ -61,7 +66,7 @@ public partial class RuntimeCoordinator
         var previousScriptMode = scripts.ProcessMode;
         var scene = FalloutCellSceneReader.Read(_nativePluginStack!, placement.Cell);
         var grid = scene.Cell.Worldspace is { } world ? ResolveExterior(world, placement.Position) : null;
-        IReadOnlyList<TravelFollower> followers = transferFollowers ? BeginFollowerTransfer(current, placement) : [];
+        var followers = BeginFollowerTransfer(current, placement);
         Node3D? root = null;
         var previousPresentation = _nativeReferencePresentation!;
         FalloutReferenceWorld.RegionCellEntry? regionEntry = null;
