@@ -36,7 +36,7 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
 
     /// <summary>What lies there to be seen and hit.</summary>
     internal Node3D Body => _anchor;
-    internal bool CanBeSetOff => State.Error is null && _state.Live && State.Phase is FalloutMinePhase.Armed or FalloutMinePhase.Countdown;
+    internal bool CanBeSetOff => _source.Projectile.ExplosionSource is not null && State.Error is null && _state.Live && State.Phase is FalloutMinePhase.Armed or FalloutMinePhase.Countdown;
     /// <summary>A hit makes it go off at once.</summary>
     internal void SetOff() { try { if (CanBeSetOff) Detonate(); } catch (Exception error) { Fail(error.Message); } }
 
@@ -64,10 +64,10 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
 
     internal static void RequireSource(FalloutProjectile projectile)
     {
-        if (!(projectile.IsProximityMine || projectile.IsRemoteMine) || projectile.Type != 2 || projectile.Hitscan || projectile.HasExplicitRotation ||
+        if (!(projectile.IsProximityMine || projectile.IsRemoteMine || FalloutMineSource.Laid(projectile)) || projectile.Type != 2 || projectile.Hitscan ||
             projectile.ProjectileLight is not null || projectile.FlightSound is not null)
             throw new NotSupportedException("Proximity projectile needs its declared motion, light or flight-audio owner.");
-        projectile.ExplosionSource!.RequireRuntimeDamageOwner();
+        projectile.ExplosionSource?.RequireRuntimeDamageOwner();
     }
 
     private RuntimeNativePlacedMine(Node3D root, FalloutReferenceWorld world, FalloutFormKey reference,
@@ -117,7 +117,7 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         try
         {
             _sounds.RequirePcmRestored();
-            if (State.Phase == FalloutMinePhase.Armed && !_source.Projectile.IsRemoteMine) DetectActor();
+            if (State.Phase == FalloutMinePhase.Armed && _source.Projectile is { IsRemoteMine: false, IsProximityMine: true }) DetectActor();
             if (State.Phase != FalloutMinePhase.Countdown) return;
             _state.Mine = State.Advance(delta);
             if (State.RemainingSeconds == 0) { Detonate(); return; }

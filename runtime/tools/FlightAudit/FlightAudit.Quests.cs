@@ -205,7 +205,7 @@ public sealed partial class FlightAudit
                 if (way.Cause == "QUST") { await Wait(1); continue; }
                 if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
                 Report($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
-                try { came = Asks(way) ? await Choose(way, need) : Asked(way) is { } answer ? await Choose(way, answer) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
+                try { came = Asks(way) ? await Choose(way, need, trail, tried) : Asked(way) is { } answer ? await Choose(way, answer, trail, tried) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
                 for (var since = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
                 if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
                 Note("deed", Deed(name, way), so == true, so == true ? "" : came.Length > 160 ? came[..160] : came); if (so != false) return true;
@@ -223,12 +223,13 @@ public sealed partial class FlightAudit
     // A script that goes on once a certain button is pressed. Before anybody has asked, "the first button" already looks pressed.
     private Need? Asked(Way way) => way.Cause != "SCPT" || way.When != "gamemode" ? null :
         way.Needs.Where(other => other is { Kind: "var", Sign: "==", Value: >= 0 } && other.Form == way.Source && Button(other) is not null).Cast<Need?>().FirstOrDefault();
-    private async Task<string> Choose(Way way, Need need)
+    private async Task<string> Choose(Way way, Need need, HashSet<string> trail, HashSet<string> tried)
     {
         if (!_where.TryGetValue(way.Source, out var at)) return "nobody in the world bears the question"; var said = new List<string>();
         foreach (var (form, _) in at.Bodies.Take(4))
         {
-            if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
+            if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
+            if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             await Reach(reference); _choice = (int)need.Value; _chosen = false; try { said.Add($"{form:x8} answered {need.Value}: {await Touch(reference)} given={_chosen}"); } finally { _choice = null; }
         }
         return string.Join("; ", said);

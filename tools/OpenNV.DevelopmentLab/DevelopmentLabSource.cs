@@ -58,7 +58,8 @@ internal static class DevelopmentLabSource
 
     internal static void Configure(string selectedRoot, FalloutModStackSelection? selection)
     {
-        if (selection is null) RuntimeLiveContentSource.Configure(selectedRoot, Campaign(selectedRoot));
+        if (selection is null && Environment.GetEnvironmentVariable("OPENNV_LAB_ADDONS") == "1") RuntimeLiveContentSource.Configure(selectedRoot, Campaign(selectedRoot), null, RuntimeLiveContentSource.ResolveVanillaPlugins(selectedRoot), includeImplicitPlugins: false);
+        else if (selection is null) RuntimeLiveContentSource.Configure(selectedRoot, Campaign(selectedRoot));
         else
         {
             var resolved = selection.Resolve(selectedRoot);

@@ -40,7 +40,8 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
     internal uint WeaponAnimationType { get; init; }
     internal uint OnHitBehavior { get; init; }
     internal bool IsMeleeWeapon => (EquipmentType is 3 or 4 || WeaponAnimationType is 0 or 1 or 2) && WeaponAnimationType is not (11 or 12);
-    internal bool IsMine => EquipmentType == 6 || WeaponAnimationType is 11 or 12;
+    // One grenade is filed with the mines and is thrown like any other.
+    internal bool IsMine => EquipmentType == 6 && WeaponAnimationType != 10 || WeaponAnimationType is 11 or 12;
     /// <summary>Used without anything leaving it: binoculars, a camera, a pointer whose script does the rest. It may still use up film or a charge.</summary>
     internal bool IsNonDischargeAction => !IsMeleeWeapon && !IsMine && !HasProjectile;
     internal bool HasProjectile { get; init; }

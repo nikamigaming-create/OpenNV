@@ -105,7 +105,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         RequirePositiveProjectileCount();
         if (Projectile.Hitscan && Projectile.Speed <= 0)
             throw new InvalidDataException($"Hitscan projectile {Projectile.Form} has no positive source speed for impact timing.");
-        const ushort supportedHitscanFlags = 0x028f;
+        const ushort supportedHitscanFlags = 0x038f;
         if (((Projectile.Flags & 2) != 0) != (Projectile.ExplosionSource is not null))
             throw new InvalidDataException($"Projectile {Projectile.Form} explosion flag and reference disagree.");
         // Beams resolve the same terminal ray contact as Hitscan missiles.
@@ -114,6 +114,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         if (!Projectile.IsInstantRayAttack || Projectile.Type is not (1 or 4 or 8) ||
             (Projectile.Flags & ~supportedHitscanFlags) != 0 ||
             Projectile.HasAlternateTrigger && Projectile.HasAlternateTriggerParameters ||
+            Projectile.PinsLimbs && Projectile.Type != 1 ||
             Projectile.Type == 8 && Projectile.ExplosionSource is not null ||
             Projectile.ExplosionSource is not null &&
                 (Projectile.Type != 4 && (Projectile.Type != 1 || !Projectile.Hitscan) ||

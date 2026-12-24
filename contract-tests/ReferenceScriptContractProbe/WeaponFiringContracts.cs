@@ -329,6 +329,12 @@ internal static class WeaponFiringContracts
             Require(timedMineProjectileSource.HasAlternateTrigger && timedMineProjectileSource.HasExplicitRotation &&
                 timedMineProjectileSource.ExplosionAltTriggerProximity == 0 && timedMineProjectileSource.ExplosionAltTriggerTimer == 15,
                 "Timed, rotated mine fields were not decoded from the winning projectile declaration.");
+            Require(FalloutMineSource.Read(records, Key(23)) is null, "A grenade lying in the world was taken for a mine.");
+            var clock = FalloutMineSource.Read(records, Key(23), laid: true) ?? throw new InvalidOperationException("A charge with a clock cannot be laid.");
+            var ticking = FalloutMineState.Laid(clock, Key(0x14)); ticking.Validate(clock);
+            Require(ticking.Phase == FalloutMinePhase.Countdown && ticking.RemainingSeconds == 15 && ticking.Advance(14).RemainingSeconds == 1 &&
+                ticking.Advance(20).RemainingSeconds == 0 && FalloutMineState.Laid(remoteSource, Key(0x14)).Phase == FalloutMinePhase.Armed,
+                "A laid charge does not count down by its own clock.");
             Reject(() => FalloutProjectile.Read(records, Key(21)));
             var thrownWeaponPresentation = FalloutWeaponPresentation.Read(records, Key(14));
             var thrownShot = FalloutWeaponShot.Read(records, Key(14), null, thrownWeaponPresentation.HasAmmunitionSource);
@@ -470,7 +476,9 @@ internal static class WeaponFiringContracts
             Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0 } }).RequireInstantRay());
             Reject(() => (shot with { Projectile = shot.Projectile with { Speed = 0 } }).RequireInstantRay());
             Reject(() => shot.Projectile.HitscanImpactDelaySeconds(-.01f, .01f));
-            Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0x0101 } }).RequireRuntimeAttackOwner());
+            Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0x0041 } }).RequireRuntimeAttackOwner());
+            // A nail that strikes at once and holds what it shot off to the wall.
+            (shot with { Projectile = shot.Projectile with { Flags = 0x0101 } }).RequireRuntimeAttackOwner();
             Reject(() => (shot with { Projectile = FalloutProjectile.Read(records, Key(28)) }).RequireRuntimeAttackOwner());
             Reject(() => (flameShot with { Projectile = flameShot.Projectile with { Flags = (ushort)(flameShot.Projectile.Flags | 0x0100) } }).RequireRuntimeAttackOwner());
             Reject(() => (shot with { Projectiles = 0 }).RequireInstantRay());

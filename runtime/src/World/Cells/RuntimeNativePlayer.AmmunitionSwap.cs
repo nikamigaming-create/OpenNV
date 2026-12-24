@@ -20,6 +20,7 @@ internal partial class RuntimeNativePlayer
     /// <summary>The button for loading swaps the kind of ammunition while the hand points.</summary>
     internal void XrReload(bool pressed, bool pointing)
     {
+        if (WorkGun(pressed)) return;
         if (pressed && pointing && !_modalInput && _furniturePhase == 0 && SwapAmmunition()) { _xrSwapped = true; return; }
         if (!pressed && _xrSwapped) { _xrSwapped = false; return; }
         XrReload(pressed);

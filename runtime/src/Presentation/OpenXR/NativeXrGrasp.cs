@@ -198,6 +198,7 @@ internal sealed partial class NativeXrArm
     /// <summary>
     /// Brings the palm up against something along its own normal. The palm's frame is that of an OpenXR grip: the left palm faces +X, the fingers run along -Y.
     /// </summary>
+    private static readonly Vector3[] PalmSpots = [.. new[] { .035f, .015f, 0, -.015f, -.035f, -.055f }.SelectMany(down => new[] { 0, .018f, -.018f, .034f, -.034f }.Select(over => new Vector3(0, down, over)))];
     internal Transform3D Against(Transform3D palm, Func<Transform3D, NativeXrSolid> solidInHand)
     {
         var solid = solidInHand(palm * _gripFromHand); var back = _gripFromHand; var normal = Left ? Vector3.Right : Vector3.Left; var gone = 0f;
@@ -205,7 +206,8 @@ internal sealed partial class NativeXrArm
         for (; gone < .12f; gone += .002f)
         {
             var there = false;
-            foreach (var spot in new[] { Vector3.Zero, new(0, -.03f, 0), new(0, .015f, 0), new(0, -.015f, .022f), new(0, -.015f, -.022f) })
+            // The whole palm, from the heel to the knuckles and out to both its edges: whatever sticks up under any of it stops it.
+            foreach (var spot in PalmSpots)
                 if (solid.Touches(back.AffineInverse() * (spot + normal * gone), .015f)) { there = true; break; }
             if (there) break;
         }

@@ -62,6 +62,7 @@ internal partial class RuntimeNativePlayer
         var right = _xr.RightGrip; var left = _xr.LeftGrip;
         if (_xr.BoardActive)
         {
+            _ = WorkedGunNow(false);
             // The avatar stays on the floor. Only the observer's hands and
             // wrist interface are in the tracked reference space.
             _firstPerson.SetXrInteraction(true);
@@ -86,6 +87,7 @@ internal partial class RuntimeNativePlayer
         var pointing = _xr.WorldPointer || _xr.PointAtPipBoy is not null || _modalInput;
         _firstPerson.SetXrInteraction(pointing);
         var weaponHeld = _weaponHandling!.Drawn && _firstPerson.Weapon is not null && !pointing;
+        var gun = WorkedGunNow(weaponHeld);
         var heading = _xrBodyHeading.Advance(_xr.Camera.GlobalTransform, new Vector2(Velocity.X, Velocity.Z).LengthSquared() > .01f, delta);
         _firstPerson.SetTrackedBodyFrame(heading, GlobalPosition);
         _thirdPerson?.SetTrackedBodyFrame(heading, GlobalPosition);
@@ -95,8 +97,9 @@ internal partial class RuntimeNativePlayer
         var leftTracked = left.GetHasTrackingData(); var rightTracked = right.GetHasTrackingData();
         Basis? aim = _xr.RightAim.GetHasTrackingData() ? _xr.RightAim.GlobalBasis : null;
         var primary = new Transform3D(aim ?? rightPose.Basis, rightPose.Origin);
-        var supportAction = _weaponAction is null ||
-            !_weaponAction.StartsWith("reload", StringComparison.Ordinal) && _weaponAction is not ("equip" or "unequip");
+        // A hand that is loading the gun is not steadying it.
+        var supportAction = (_weaponAction is null ||
+            !_weaponAction.StartsWith("reload", StringComparison.Ordinal) && _weaponAction is not ("equip" or "unequip")) && (gun is null || gun.Hands is { OtherPalm: null, Gun.Ready: true });
         var supportReachable = _xrSupport is null || _firstPerson.XrLeftArm.CanReach(
             _firstPerson.XrLeftArm.HandTarget(_xrSupport.SocketPose(primary)));
         if (_xrSupport is not null && aim is not null)
@@ -122,6 +125,8 @@ internal partial class RuntimeNativePlayer
             CanOccupyPosition?.Invoke(leftTarget.Origin) != false, delta);
         if (_xrSupport is { Engaged: true } && (leftContact?.Origin.DistanceTo(leftTarget.Origin) > .03f ||
             _xrLeftContact?.Valid != true || _xrRightContact?.Valid != true)) _xrSupport.Release();
+        // The hand lies on what it holds, where the gun had it last.
+        if (gun?.Hands.OtherPalm is { } palm) leftContact = _firstPerson.XrLeftArm.HandTarget(palm);
         _firstPerson.PoseTrackedArms(delta, _xr.Camera.GlobalTransform, leftPose, rightPose,
             left.GetHasTrackingData(), right.GetHasTrackingData(), left.GetFloat(NativeXrActions.PipBoy), right.GetFloat(NativeXrActions.Activate),
             left.GetFloat(NativeXrActions.FingerTrigger), right.GetFloat(NativeXrActions.Fire), left.IsButtonPressed(NativeXrActions.ThumbTouch),
@@ -134,6 +139,7 @@ internal partial class RuntimeNativePlayer
                 left.GetFloat(NativeXrActions.FingerTrigger), right.GetFloat(NativeXrActions.Fire), left.IsButtonPressed(NativeXrActions.ThumbTouch),
                 right.IsButtonPressed(NativeXrActions.ThumbTouch), weaponHeld, aim, leftContact, rightContact, _xrSupport is { Engaged: true }, bodyPrepared: true);
         }
+        if (gun is not null) AdvanceGun(gun, _xr, delta);
     }
     private void BindXrContacts()
     {
@@ -173,7 +179,7 @@ internal partial class RuntimeNativePlayer
     {
         if (_xr is not null) throw new InvalidOperationException("Player already owns an XR adapter.");
         _camera.Current = false; _camera.QueueFree();
-        _xr = rig; rig.Attach(this); _camera = rig.Camera;
+        _xr = rig; rig.Attach(this); _camera = rig.Camera; rig.GunTakesTrigger = () => GunActive && _gun!.Hands.AtBelt(rig.LeftGrip.GlobalPosition);
         ProcessMode = ProcessModeEnum.Always;
         _thirdPersonMode = false;
         ConfigureSelfCameraVisibility();

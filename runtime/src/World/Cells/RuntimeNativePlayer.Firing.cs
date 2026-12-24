@@ -106,7 +106,7 @@ internal partial class RuntimeNativePlayer
                     !timeline.TryRefire(_weaponActionSeconds, out var nextGroup)) return;
                 attackGroup = nextGroup ?? attackGroup;
             }
-            if (!weapon.IsMine && !IsMeleeWeapon(weapon) && !_firstPerson!.CanAct(attackGroup)) return; // binoculars are looked through, nothing else
+            if (!weapon.IsMine && (!IsMeleeWeapon(weapon) || weapon.WeaponAnimationType is not (0 or 1 or 2)) && !_firstPerson!.CanAct(attackGroup)) return; // binoculars are looked through, nothing else
             if (weapon.IsNonDischargeAction)
             {
                 if (VatsExecuting) throw new NotSupportedException("Non-discharge weapon action has no source VATS action owner.");

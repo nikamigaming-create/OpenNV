@@ -24,15 +24,14 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
     internal void Prepare(FalloutWeaponShot shot)
     {
         _ = RequireSource(shot);
-        var root = Build(shot.Projectile);
-        root.Free();
+        Build(shot.Projectile, content, units).Free();
     }
 
     private FalloutMineSource RequireSource(FalloutWeaponShot shot)
     {
-        if (shot.WeaponAnimationType is not (11 or 12) || shot.Ammunition is not null || shot.Projectiles != 1 || shot.AmmoEffects.Count != 0 ||
-            FalloutMineSource.Read(records, shot.Projectile.Form) is not { } source)
-            throw new NotSupportedException("Mine deployment requires one consuming source proximity projectile.");
+        if (shot.WeaponAnimationType is not (11 or 12 or 13) || shot.Ammunition is not null || shot.Projectiles != 1 || shot.AmmoEffects.Count != 0 ||
+            FalloutMineSource.Read(records, shot.Projectile.Form, laid: true) is not { } source)
+            throw new NotSupportedException("Mine deployment requires one consuming source charge.");
         RuntimeNativePlacedMine.RequireSource(shot.Projectile);
         if (records.NumericSettings.Float("fMineAgeMax") < 0) throw new InvalidDataException("Mine maximum age is invalid.");
         if (FalloutScriptLocals.AttachedScript(records, records.GetEffective(shot.Weapon)) is not null)
@@ -49,14 +48,14 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
         if (item.ScriptState is not null || item.Magazine is not null)
             throw new NotSupportedException("Mine instance has unowned item-script or magazine continuation.");
         var revision = inventory.Revision;
-        var root = Build(shot.Projectile);
+        var root = Build(shot.Projectile, content, units);
         var body = NodeTraversal.SelfAndDescendants<RuntimeNifRigidBody>(root).Single(value => !value.Freeze);
         var (identity, allocation) = world.RuntimeReferences.Prepare(FalloutRuntimeReferenceKind.Projectile, shot.Projectile.Form);
         using var allocationScope = allocation;
         var point = release.Origin / units;
         var seed = new FalloutDynamicMineSnapshot(identity.RuntimeId!.Value, shot.Projectile.Form, shot.Weapon,
             records.RuntimeFormKey(0x14), item with { Count = 1, Hotkey = null },
-            new(activeCell(), [point.X, -point.Z, point.Y], [0, 0, 0]), FalloutMineState.Initial(source),
+            new(activeCell(), [point.X, -point.Z, point.Y], [0, 0, 0]), FalloutMineState.Laid(source, records.RuntimeFormKey(0x14)),
             damage, 0, BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))), new(identity, 0, []), []);
         var state = new FalloutDynamicMineReference(world, records, seed);
         var published = false;
@@ -68,6 +67,7 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             root.Transform = release;
             var physical = Attach(state, root, body, context.Player()); attached = true;
             body.LinearVelocity = -release.Basis.Z.Normalized() * speed * units;
+            if (shot.Projectile is { HasExplicitRotation: true, Rotation: var spin }) body.AngularVelocity = release.Basis.Orthonormalized() * new Vector3(spin.X, spin.Z, -spin.Y);
             body.Sleeping = false;
             _ = physical.State.Capture();
         }, () =>
@@ -84,7 +84,7 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
         finally { if (!attached && GodotObject.IsInstanceValid(root)) root.Free(); }
     }
 
-    private Node3D Build(FalloutProjectile projectile)
+    internal static Node3D Build(FalloutProjectile projectile, RuntimeLiveContentSource content, float units)
     {
         var path = projectile.Model ?? throw new NotSupportedException("Mine has no source world model.");
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException("Mine source model is absent.", path);
@@ -168,7 +168,7 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             Node3D? root = null;
             try
             {
-                root = Build(state.Saved.Source(records).Projectile);
+                root = Build(state.Saved.Source(records).Projectile, content, units);
                 root.Position = GamebryoCoordinate.ConvertVector(new(state.Saved.Placement.Position[0], state.Saved.Placement.Position[1], state.Saved.Placement.Position[2])) * units;
                 var body = NodeTraversal.SelfAndDescendants<RuntimeNifRigidBody>(root).Single(value => !value.Freeze);
                 body.RestorePhysics(state.Saved.Physics.Single());

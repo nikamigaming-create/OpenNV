@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Presentation.OpenXR;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Guns;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -33,10 +34,10 @@ internal sealed partial class ClassicPlayerController
             arms.ProcessMode = ProcessModeEnum.Always;
             if (_body.HeldCopy() is { } held)
             {
-                var handling = ClassicGunHandling.For(held.Item.Model);
+                var handling = GunHandling.For(held.Item.Model);
                 arms.EnableTrackedArms(held.Model, held.Item.Pose is { } pose ? Path.GetFileNameWithoutExtension(pose) : null,
                     held.Item.Grip is { } grip ? Path.GetFileNameWithoutExtension(grip) : null, held.Item.Socket, held.Other, held.Item.Covers,
-                    handling?.Seat is { } seat ? ClassicGunHandling.Three(seat) : Vector3.Zero, handling?.Trigger is { } pull ? ClassicGunHandling.Three(pull.Pivot) + Vector3.Down * .01f : null);
+                    handling?.Seat is { } seat ? GunHandling.Three(seat) : Vector3.Zero, handling?.Trigger is { } pull ? GunHandling.Three(pull.Pivot) + Vector3.Down * .01f : null);
                 _trackedItem = true;
             }
             else arms.EnableTrackedArms();

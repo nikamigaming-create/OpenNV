@@ -53,18 +53,91 @@ internal sealed partial class NativeXrArm
     /// nothing for a hand at ease, and a great deal for one that would have to turn further than it can.</summary>
     internal float Effort(Transform3D palm)
     {
-        var rest = _skeleton.Transform; var other = _skeleton.FindBone(Left ? "Bip01 R UpperArm" : "Bip01 L UpperArm");
-        var shoulder = _skeleton.GetBoneGlobalRest(_upper).Origin; var middle = rest * ((shoulder + _skeleton.GetBoneGlobalRest(other).Origin) / 2);
-        var grip = rest.AffineInverse() * new Transform3D(palm.Basis, middle + palm.Origin); var turned = grip.Basis.Orthonormalized(); var wrist = (new Transform3D(turned, grip.Origin) * _gripFromHand).Origin;
-        var line = wrist - shoulder; var far = line.Length(); var most = _upperLength + _forearmLength - .001f; var over = Math.Max(0, far - most); if (over > 0) wrist = shoulder + line / far * most;
         var kept = _elbowSide; _elbowSide = null;
         try
         {
-            var bend = Bent(shoulder, wrist, ElbowSide(shoulder, wrist, turned, Basis.Identity, 0)); var wants = Measure(bend, turned); var may = Limited(wants);
+            var (bend, wants, turned, over) = Standing(palm); var may = Limited(wants);
             float Part(float value, float end) => MathF.Pow(value / end, 2);
             return Part(may.Twist, MostTwist) + Part(may.Flex, MostFlex) + Part(may.Lean, may.Lean > 0 ? MostThumbward : MostLittleward) * .6f + Between(Hand(bend, may), turned) * .25f + over * 20;
         }
         finally { _elbowSide = kept; }
+    }
+
+    /// <summary>
+    /// Turns the hand round what it holds, about the middle of the palm, until the wrist can point it straight ahead from each of these places,
+    /// measured like <see cref="Effort"/>. The original bends some wrists further than a person's goes. Gives how to turn what is held within the hand.
+    /// </summary>
+    internal Transform3D Ease(params Vector3[] palms)
+    {
+        if (_aimFromHand is not { } held) return Transform3D.Identity;
+        const float AtEase = .93f; var palm = _gripFromHand.AffineInverse().Origin; var start = held.Basis.Orthonormalized(); var now = start; var grip = _gripFromHand.Basis.Orthonormalized();
+        var kept = _elbowSide;
+        try
+        {
+            // As little as will do: every degree of it moves the fingers off the place they were made for. A handle turns freely within the fist,
+            // but swung far across it, it is no longer in the hand at all.
+            var through = (grip.Inverse() * Vector3.Back).Normalized();
+            Basis By(Vector3 degrees) => degrees.LengthSquared() < .0001f ? start : start * new Basis(degrees.Normalized(), Mathf.DegToRad(degrees.Length()));
+            float Cost(Vector3 degrees)
+            {
+                var held = By(degrees); var across = degrees.Slide(through).Length(); var cost = degrees.LengthSquared() * .002f + MathF.Pow(Math.Max(0, across - MostAcross), 2) * 20;
+                foreach (var place in palms)
+                {
+                    _elbowSide = null; var (bend, wants, _, _) = Standing(new(held * grip.Inverse(), place)); var may = Limited((wants.Twist / AtEase, wants.Flex / AtEase, wants.Lean / AtEase));
+                    var over = Between(Hand(bend, (may.Twist * AtEase, may.Flex * AtEase, may.Lean * AtEase)), Hand(bend, wants)); cost += over * over;
+                }
+                return cost;
+            }
+            var best = Vector3.Zero; var least = Cost(best); var ways = new[] { Vector3.Right, Vector3.Left, Vector3.Up, Vector3.Down, Vector3.Forward, Vector3.Back };
+            foreach (var way in ways) foreach (var far in new[] { 40f, 80f, 120f }) if (Cost(way * far) is var cost && cost < least) (least, best) = (cost, way * far);
+            for (var step = 16f; step > .4f; step /= 2)
+                for (var better = true; better;)
+                {
+                    better = false;
+                    foreach (var way in ways) if (Cost(best + way * step) is var cost && cost < least - .001f) (least, best, better) = (cost, best + way * step, true);
+                }
+            now = By(best).Orthonormalized();
+        }
+        finally { _elbowSide = kept; }
+        EasedDegrees = Between(start, now); var eased = start.Inverse() * now; EasedAcross = EasedDegrees < .5f ? 0 : (eased.GetRotationQuaternion().GetAxis() * EasedDegrees).Slide((grip.Inverse() * Vector3.Back).Normalized()).Length(); _aimFromHand = new(now, -(now * palm)); var turn = now.Inverse() * start; var hollow = Hollow;
+        return new(turn, hollow - turn * hollow);
+    }
+    /// <summary>What the wrist would not turn, what is held turns within the fist instead: how, within the hand and about the hollow of the fist.
+    /// So a gun points where the controller does, and the arm stays a person's.</summary>
+    internal Transform3D Slip { get; private set; } = Transform3D.Identity;
+    private const float MostSlip = 50;
+    private Transform3D Slipped(Basis missing)
+    {
+        if (Joints.Refused < .05f) return Transform3D.Identity;
+        var turn = missing.GetRotationQuaternion(); if (turn.GetAngle() > Mathf.DegToRad(MostSlip)) turn = new(turn.GetAxis(), Mathf.DegToRad(MostSlip));
+        var by = new Basis(turn); var hollow = Hollow; return new(by, hollow - by * hollow);
+    }
+
+    /// <summary>The hollow of the closed fist, where a handle runs: in front of the palm and out towards the first joints of the fingers. The original's
+    /// own handles lie here. What turns in the hand turns about this place, or it leaves the fist.</summary>
+    internal Vector3 HollowNow => Hollow;
+    private Vector3 Hollow
+    {
+        get
+        {
+            var hand = _gripFromHand.AffineInverse(); var along = (hand.Basis.Orthonormalized() * new Vector3(0, 1, 0)).Normalized(); if (along.Dot(hand.Origin) < 0) along = -along;
+            return hand.Origin + along * .031f + (hand.Basis.Orthonormalized() * Vector3.Right).Normalized() * (Left ? .028f : -.028f);
+        }
+    }
+    private const float MostAcross = 42;
+    internal float EasedDegrees { get; private set; }
+    /// <summary>How much of that swings the handle across the fist instead of turning it within.</summary>
+    internal float EasedAcross { get; private set; }
+    /// <summary>Which way what is held points, within the hand.</summary>
+    internal Vector3 HeldAhead => _aimFromHand is { } held ? held.Basis.Orthonormalized().Inverse() * Vector3.Forward : Vector3.Zero;
+
+    private (Bend Bend, (float Twist, float Flex, float Lean) Wants, Basis Turned, float Over) Standing(Transform3D palm)
+    {
+        var rest = _skeleton.Transform; var other = _skeleton.FindBone(Left ? "Bip01 R UpperArm" : "Bip01 L UpperArm");
+        var shoulder = _skeleton.GetBoneGlobalRest(_upper).Origin; var middle = rest * ((shoulder + _skeleton.GetBoneGlobalRest(other).Origin) / 2);
+        var grip = rest.AffineInverse() * new Transform3D(palm.Basis, middle + palm.Origin); var turned = grip.Basis.Orthonormalized(); var wrist = (new Transform3D(turned, grip.Origin) * _gripFromHand).Origin;
+        var line = wrist - shoulder; var far = line.Length(); var most = _upperLength + _forearmLength - .001f; var over = Math.Max(0, far - most); if (over > 0) wrist = shoulder + line / far * most;
+        var bend = Bent(shoulder, wrist, ElbowSide(shoulder, wrist, turned, Basis.Identity, 0)); return (bend, Measure(bend, turned), turned, over);
     }
 
     private float _refusedMove;

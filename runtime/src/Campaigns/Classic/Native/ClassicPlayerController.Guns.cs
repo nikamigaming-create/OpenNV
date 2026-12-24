@@ -1,13 +1,14 @@
 using Godot;
 using OpenNV.Runtime.Presentation.OpenXR;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Guns;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 // Loading and working the held gun with tracked hands.
 internal sealed partial class ClassicPlayerController
 {
-    private sealed class GunSupply(ClassicPlayerController owner, string weapon) : IClassicGunSupply
+    private sealed class GunSupply(ClassicPlayerController owner, string weapon) : IGunSupply
     {
         private ClassicInventoryEntry Entry => owner.Player.Inventory.Carried.Single(row => row.Id == weapon);
         public int Rounds => owner.Player.Inventory.Carried.FirstOrDefault(row => row.Id == weapon)?.Object.InstanceValues.FirstOrDefault() ?? 0;
@@ -42,20 +43,17 @@ internal sealed partial class ClassicPlayerController
         public bool Pay() => owner.Player.Combat.Pay(2);
     }
 
-    private ClassicGunInHands? _gun;
+    private GunInHands? _gun;
     private bool _gunButton;
-    private double _gunButtonSeconds, _menuWait;
-    private int _menuTaps;
-    private bool _gunGuide = true;
-    private Action? _menuOpen;
-    internal ClassicGunInHands? GunInHands => _gun;
+    private double _gunButtonSeconds;
+    internal GunInHands? GunInHands => _gun is { Fitted: true } gun ? gun : null;
     internal RuntimeNativePlayerActor? TrackedArms => _trackedArms;
 
     private void BindGun(Node3D model, ClassicHeldItem item, NativeXrArm? otherArm)
     {
-        if (ClassicGunHandling.For(item.Model) is not { } how || Player.Inventory.Held is not { Definition.Weapon.Capacity: > 0, Amount: 1 } held) return;
-        var gun = new ClassicGunInHands(); AddChild(gun);
-        try { gun.Configure(model, how, new GunSupply(this, held.Id), otherArm); gun.Guide = _gunGuide; gun.Floor = place => _world.Relief.Foot(place).Y; _gun = gun; }
+        if (GunHandling.For(item.Model) is not { } how || Player.Inventory.Held is not { Definition.Weapon.Capacity: > 0, Amount: 1 } held) return;
+        var gun = new GunInHands(); AddChild(gun);
+        try { gun.Configure(new ModelGunBody(model, how), how, new GunSupply(this, held.Id), otherArm); gun.Floor = place => _world.Relief.Foot(place).Y; _gun = gun; }
         catch { gun.Free(); throw; }
     }
 
@@ -67,7 +65,7 @@ internal sealed partial class ClassicPlayerController
     /// <summary>The magazine button works the gun in tracked hands. Held down, it loads the gun as the original does.</summary>
     internal bool WorkGun()
     {
-        if (_gun is null || _world.BoardObserver is not null) return false;
+        if (_gun is not { Fitted: true } || _world.BoardObserver is not null) return false;
         _gunButton = true; return true;
     }
 
@@ -75,16 +73,15 @@ internal sealed partial class ClassicPlayerController
     internal bool TapMenu(Action open)
     {
         if (_gun is not { Visible: true } gun) return false;
-        _menuOpen = open; _menuWait = .35;
-        if (++_menuTaps < 3) return true;
-        _menuTaps = 0; _menuOpen = null; _gunGuide = gun.Guide = !_gunGuide; Hud.Message(_gunGuide ? "Reloading guide on." : "Reloading guide off."); return true;
+        if (gun.TapMenu(open) is { } said) Hud.Message(said);
+        return true;
     }
 
     /// <summary>Whether a gun in tracked hands cannot be fired as it is. Says why.</summary>
     private bool GunRefuses()
     {
-        if (_gun is not { } gun || _world.BoardObserver is not null || gun.Gun.Ready) return false;
-        Hud.Message(ClassicGunInHands.Say(gun.Gun.Step, gun.Gun.How) + "."); GunSound('o'); return true;
+        if (_gun is not { Fitted: true } gun || _world.BoardObserver is not null || gun.Gun.Ready) return false;
+        Hud.Message(GunInHands.Say(gun.Gun.Step, gun.Gun.How) + "."); GunSound('o'); return true;
     }
 
     private void GunSound(char what)
@@ -96,8 +93,7 @@ internal sealed partial class ClassicPlayerController
 
     private void AdvanceGun(NativeXrRig rig, double delta)
     {
-        if (_menuOpen is { } open && (_menuWait -= delta) <= 0) { _menuOpen = null; _menuTaps = 0; open(); return; }
-        if (_gun is not { } gun) return;
+        if (_gun is not { Fitted: true } gun) return;
         gun.Visible = _world.BoardObserver is null; if (!gun.Visible) return;
         var left = rig.LeftGrip; var right = rig.RightGrip;
         // A long press is the way out for anyone who would rather not, or cannot, do it with two hands.
@@ -110,10 +106,10 @@ internal sealed partial class ClassicPlayerController
         if (gun.Gun.Refusal is { } why) Hud.Message(why);
         foreach (var what in gun.Gun.Events)
         {
-            var strong = what is ClassicGunEvent.Insert or ClassicGunEvent.Chamber or ClassicGunEvent.Close;
+            var strong = what is GunEvent.Insert or GunEvent.Chamber or GunEvent.Close;
             left.TriggerHapticPulse("haptic", 0, strong ? .7 : .35, strong ? .06 : .03, 0);
-            if (what is not (ClassicGunEvent.Draw or ClassicGunEvent.PutBack)) right.TriggerHapticPulse("haptic", 0, strong ? .5 : .25, .04, 0);
-            if (what is ClassicGunEvent.Insert) GunSound('r');
+            if (what is not (GunEvent.Draw or GunEvent.PutBack)) right.TriggerHapticPulse("haptic", 0, strong ? .5 : .25, .04, 0);
+            if (what is GunEvent.Insert) GunSound('r');
         }
     }
 }

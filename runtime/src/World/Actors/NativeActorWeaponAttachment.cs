@@ -41,6 +41,11 @@ internal sealed partial class NativeActorWeaponAttachment
         Root = RuntimeNativeNifMeshBuilder.Build(source, _units, externalTransformTargets: targets, contentSource: content).Root;
         try
         {
+            // The hand says how the model lies, as a reference does for one in the world. Some makers left a turn on the root itself.
+            if (source.Roots.Count == 1 && Root.GetChildCount() > 0 && Root.GetChild(0) is Node3D top)
+            {
+                top.SetMeta("opennv_nif_authored_root_transform", top.Transform); top.SetMeta("opennv_nif_root_transform_owner", "weapon-bone"); top.Transform = Transform3D.Identity;
+            }
             NativeNifCollisionBuilder.BindAnimatedAttachment(Root);
             Attachment = new() { Name = "EquippedWeapon", BoneName = "Weapon" };
             skeleton.Node.AddChild(Attachment); Attachment.AddChild(Root);
@@ -99,9 +104,13 @@ internal sealed partial class NativeActorWeaponAttachment
 
     internal Node3D? Target(FalloutNifControllerLink link) => ModelNode(link, Nodes);
 
-    private static Node3D? ModelNode(FalloutNifControllerLink link, IEnumerable<Node3D> objects)
+    /// <summary>The part of the weapon with a name of its source, the one that can be seen where two share it.</summary>
+    internal Node3D? Named(string name) => ModelNode(name, Nodes);
+
+    private static Node3D? ModelNode(FalloutNifControllerLink link, IEnumerable<Node3D> objects) => ModelNode(link.NodeName, objects);
+    private static Node3D? ModelNode(string name, IEnumerable<Node3D> objects)
     {
-        var nodes = objects.Where(node => node.GetMeta("opennv_nif_source_name", "").AsString() == link.NodeName).ToArray();
+        var nodes = objects.Where(node => node.GetMeta("opennv_nif_source_name", "").AsString() == name).ToArray();
         if (nodes.Length > 1)
         {
             var rendered = nodes.Where(node => node is MeshInstance3D || node.FindChildren("*", "MeshInstance3D", true, false).Count != 0).ToArray();
@@ -123,6 +132,14 @@ internal sealed partial class NativeActorWeaponAttachment
             link.ControllerType is "NiPSysEmitterCtlr" or "NiPSysEmitterSpeedCtlr" or "NiPSysEmitterLifeSpanCtlr" or
                 "NiPSysEmitterInitialRadiusCtlr" or "NiPSysModifierActiveCtlr")
             return particle.Bind(source, link).Apply;
+        if (link.ControllerType == "NiGeomMorpherController" && link.PropertyType.Length == 0 && link.Variable1.Length == 0)
+        {
+            // The band of the dart gun is drawn and let go this way. A part of the same name that has no second shape stays as it is.
+            var weight = new FalloutNifFloatAnimation(source, link.Interpolator); var shapes = node.GetMeta("opennv_nif_morph_targets", Array.Empty<string>()).AsStringArray();
+            if (node is not MeshInstance3D mesh || shapes.Length == 0) return _ => { };
+            var shape = Array.IndexOf(shapes, link.Variable2); if (shape < 0) throw new InvalidDataException($"{link.NodeName} has no shape named {link.Variable2}.");
+            return time => { var value = weight.Sample(time); if (shape > 0) mesh.SetBlendShapeValue(shape - 1, value); };
+        }
         if (link.ControllerType != "NiTransformController") return null;
         var sampler = new FalloutNifAnimationSampler(source, link.Interpolator);
         return time =>
@@ -158,8 +175,12 @@ internal sealed partial class NativeActorWeaponAttachment
     }
 
     /// <summary>Where shots leave the weapon: its marked muzzle, or the weapon itself when its maker marked none.</summary>
-    internal Node3D Muzzle => Nodes.FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ??
-        Nodes.FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ?? Root;
+    internal Node3D Muzzle => _muzzle ??= Nodes.Where(node => MarksMuzzle(node.GetMeta("opennv_nif_source_name", "").AsString()))
+        .OrderBy(node => node.GetMeta("opennv_nif_source_name", "").AsString().Length).FirstOrDefault() ?? Root;
+    private Node3D? _muzzle;
+
+    // Guns of several barrels number their marks, and one that the hands move about carries the sign of such a piece.
+    internal static bool MarksMuzzle(string name) => name.AsSpan().TrimStart('#').StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase);
     internal Transform3D MuzzleTransform(RuntimeNativeNifSkeleton skeleton) => skeleton.Node.GlobalTransform * TransformInSkeleton(skeleton, Muzzle);
 
     internal bool HasSocket(string name) => Nodes.Any(node =>

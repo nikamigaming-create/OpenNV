@@ -389,6 +389,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 actorHit = combat.Hit(collider, damage, _state.Reference, _context!.Level(), _context.Globals,
                     shot.OnHitBehavior, _enemyWeaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, direction);
                 healthBefore = actorHit.HealthBefore;
                 healthAfter = actorHit.HealthAfter;
                 _hits++;
@@ -606,6 +607,7 @@ internal sealed partial class RuntimeNativeActorCombat
             actorHit = combat.Hit(collider, damage, _state.Reference, _context!.Level(), _context.Globals,
                 shot.OnHitBehavior, _enemyWeaponHandling!.NextShotRandomUnit,
                 hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+            combat.NailLimbs(shot.Projectile, actorHit, contact.Direction);
             part = actorHit.Part;
             healthBefore = actorHit.HealthBefore;
             healthAfter = actorHit.HealthAfter;

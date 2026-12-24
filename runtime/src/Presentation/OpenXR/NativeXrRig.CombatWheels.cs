@@ -13,10 +13,14 @@ internal sealed partial class NativeXrRig
     internal Action<Vector2>? SelectCombatWheel { get; set; }
     internal Action<int>? PageCombatWheel { get; set; }
 
+    internal Func<bool>? GunTakesTrigger { get; set; }
+    private bool _aidForGun;
     private void AdvanceCombatWheels(bool tracked, bool left, bool right, double delta)
     {
         var save = left && LeftGrip.IsButtonPressed(NativeXrActions.Save);
         var aid = left && LeftGrip.GetFloat(NativeXrActions.FingerTrigger) >= _configuration.Xr.ActionThreshold;
+        // Pulled with the hand at the ammunition on the belt, the trigger means the gun until it is let go again.
+        _aidForGun = aid && (_aidForGun || !_aidWasHeld && GunTakesTrigger?.Invoke() == true); if (_aidForGun) aid = false;
         if (!tracked || !left || !right)
         {
             if (_heldWheel is not null) { CloseCombatWheel?.Invoke(false); _rightInputReady = false; _snapReady = false; }

@@ -14,6 +14,7 @@ internal sealed partial class RuntimeNativeNifMaterialChannels
     private long _revision;
 
     internal bool HasSourceTarget(string node) => _targets.Keys.Any(key => key.Node == node);
+    internal bool HasProperty(string node, string property) => _targets.ContainsKey((node, property));
 
     internal void Add(string node, FalloutNifFile source, FalloutNifObject property, IReadOnlyList<Material> materials, Node3D? owner = null)
     {

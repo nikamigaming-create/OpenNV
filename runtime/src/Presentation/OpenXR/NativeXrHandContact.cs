@@ -135,6 +135,7 @@ internal sealed class NativeXrHandContact : IDisposable
                 }
             }
         }
+        if (Wedged(current, target)) current = target;
         _pose = current;
         ErrorMeters = current.Origin.DistanceTo(target.Origin);
         // Occupancy also catches a newly equipped shape or a moving obstacle.
@@ -144,6 +145,19 @@ internal sealed class NativeXrHandContact : IDisposable
         _previousTarget = target;
         PhysicsServer3D.BodySetState(_body, PhysicsServer3D.BodyState.Transform, current);
         return current;
+    }
+
+    // A long gun whose end rests on the floor cannot be turned on the spot, and would stay wedged for good. Where the hand by itself gets to where it
+    // is wanted, and nothing is in the way of the gun there, it comes free. One that reaches through a wall is still in the way of itself.
+    private bool Wedged(Transform3D current, Transform3D target)
+    {
+        if (!_weaponEnabled || _shapes.Count == _handShapes) return false;
+        if (current.Origin.DistanceTo(target.Origin) < .01f && current.Basis.GetRotationQuaternion().AngleTo(target.Basis.GetRotationQuaternion()) < Mathf.DegToRad(3)) return false;
+        var (blocked, collider, normal, pushed) = (Blocked, Collider, Normal, _pushBody);
+        if (Test(target, Vector3.Zero, true)) { (Blocked, Collider, Normal, _pushBody) = (blocked, collider, normal, pushed); return false; }
+        SetWeaponEnabled(false); var free = !Test(current, target.Origin - current.Origin, false); SetWeaponEnabled(true);
+        if (free) { Blocked = false; Collider = 0; Normal = Vector3.Zero; _pushBody = null; } else (Blocked, Collider, Normal, _pushBody) = (blocked, collider, normal, pushed);
+        return free;
     }
 
     private bool Test(Transform3D from, Vector3 motion, bool recovery)

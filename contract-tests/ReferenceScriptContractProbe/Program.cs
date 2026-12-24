@@ -2088,6 +2088,7 @@ Each(() => InventoryCommandContracts.Run());
 Each(() => AnimationResourceContracts.Run());
 Each(() => AttackVariantContracts.Run());
 Each(() => WeaponHandlingContracts.Run());
+Each(() => GunWorkContracts.Run());
 Each(() => WeaponFiringContracts.Run());
 Each(() => DestructionContracts.Run());
 Each(() => PlayerDisplayContracts.Run());

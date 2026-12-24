@@ -6,10 +6,10 @@ namespace OpenNV.Runtime.Presentation.OpenXR;
 /// <summary>One anatomical arm on the player's existing source skeleton.</summary>
 internal sealed partial class NativeXrArm
 {
-    private readonly Skeleton3D _skeleton;
+    private Skeleton3D _skeleton;
     private readonly int _upper, _forearm, _hand, _foreTwist, _upperTwist;
     private readonly Transform3D _gripFromHand;
-    private readonly Transform3D? _aimFromHand;
+    private Transform3D? _aimFromHand;
     private readonly (int Bone, int Input, Transform3D Open, Transform3D Closed, Transform3D Held)[] _fingers;
     private readonly Dictionary<int, Transform3D> _around;
     private readonly float _upperLength, _forearmLength;
@@ -28,6 +28,17 @@ internal sealed partial class NativeXrArm
     internal Transform3D SourceGrip(bool aiming = false) => GripFromHand(_skeleton.GetBoneGlobalPose(_hand), aiming);
     internal bool CanReach(Transform3D hand)
         => ReachLimit(hand).Error <= .001f;
+
+    /// <summary>The same arm on bones of its own, standing as it stands now, for working out holds beside the game. Whoever asked for it lets it go.</summary>
+    internal NativeXrArm Apart()
+    {
+        var bones = new Skeleton3D { Transform = _skeleton.Transform };
+        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++) { bones.AddBone(_skeleton.GetBoneName(bone)); bones.SetBoneRest(bone, _skeleton.GetBoneRest(bone)); }
+        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++) { bones.SetBoneParent(bone, _skeleton.GetBoneParent(bone)); bones.SetBonePose(bone, _skeleton.GetBonePose(bone)); }
+        var apart = (NativeXrArm)MemberwiseClone(); apart._skeleton = bones; apart._elbowSide = null; return apart;
+    }
+
+    internal void LetGo() => _skeleton.Free();
 
     internal void ResetTracking()
     {
@@ -217,7 +228,7 @@ internal sealed partial class NativeXrArm
         var foreHelper = shoulderFrame * _skeleton.GetBoneGlobalRest(_foreTwist);
         SetGlobalPose(_foreTwist, new(wristRotation * foreHelper.Basis,
             elbow + lowerRotation * (foreHelper.Origin - elbowPose.Origin)));
-        SetGlobalPose(_hand, new(target.Basis, wrist));
+        SetGlobalPose(_hand, new(target.Basis, wrist)); Slip = Slipped(target.Basis.Orthonormalized().Inverse() * (asked.Basis * _gripFromHand.Basis).Orthonormalized());
         WristErrorMeters = Math.Max(unreached, (_skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_hand)).Origin
             .DistanceTo((_skeleton.GlobalTransform * target).Origin));
         var blend = 1 - MathF.Exp(-30 * (float)delta);

@@ -31,7 +31,7 @@ public partial class NativePlayerPresentationAudit
                 {
                     var shot = FalloutWeaponShot.Read(records, source.Form, null, source.HasAmmunitionSource);
                     RuntimeNativePlacedMine.RequireSource(shot.Projectile);
-                    if (FalloutMineSource.Read(records, shot.Projectile.Form) is null)
+                    if (FalloutMineSource.Read(records, shot.Projectile.Form, laid: true) is null)
                         throw new NotSupportedException("Mine has no persistent source projectile owner.");
                 }
                 else if (!source.IsMeleeWeapon && !source.IsNonDischargeAction)

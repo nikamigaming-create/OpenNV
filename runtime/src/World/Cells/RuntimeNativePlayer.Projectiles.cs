@@ -224,6 +224,7 @@ internal partial class RuntimeNativePlayer
                 actorHit = combat.Hit(collider, damage, _presentationRecords!.RuntimeFormKey(0x14),
                     _combatLevel!(), _combatGlobals!, shot.OnHitBehavior, _weaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, contact.Direction);
                 GD.Print($"OPENNV_WEAPON_PROJECTILE_ACTOR_HIT projectile={shot.Projectile.Form} reference={actorHit.Reference} part={actorHit.Part} damage={actorHit.HealthDamage:R}");
             }
             catch (Exception error)
@@ -333,6 +334,7 @@ internal partial class RuntimeNativePlayer
                     globals ?? throw new InvalidOperationException("Projectile impact has no global state."),
                     shot.OnHitBehavior, _weaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, trace.Direction);
                 trace.ActorHit = actorHit;
                 trace.HitEventMarked = true;
                 GD.Print($"OPENNV_WEAPON_PROJECTILE_ACTOR_HIT projectile={shot.Projectile.Form} reference={actorHit.Reference} part={actorHit.Part} damage={actorHit.HealthDamage:R} delayed={trace.DamageDelaySeconds:R}");

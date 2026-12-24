@@ -310,6 +310,13 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         EmitSeverEffect(_world.BodyParts(_state.Reference).Parts.Single(part => part.Type == type));
     }
 
+    /// <summary>What a nail or a railway spike has just shot off goes with it to the next wall.</summary>
+    internal void NailLimbs(FalloutProjectile projectile, FalloutActorHit hit, Vector3 way)
+    {
+        if (!projectile.PinsLimbs || !hit.Died || _ragdoll is not { Active: true }) return;
+        foreach (var part in _state.Injury!.SeveredParts ?? []) _ragdoll.Nail(part, way, projectile.Range * _skeleton.UnitsToMetres);
+    }
+
     private void BeginDeath()
     {
         _state.HitKnockback = null;

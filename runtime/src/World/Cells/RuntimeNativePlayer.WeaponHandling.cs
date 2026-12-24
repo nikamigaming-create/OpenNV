@@ -133,6 +133,7 @@ internal partial class RuntimeNativePlayer
         if (pressed && (FatigueKnockoutActive || !SourceControls.Fighting ||
             !GetMeta("opennv_source_fighting_enabled", true).AsBool() || _firstPerson?.Weapon is null || _weaponHandling is null))
             return;
+        if (pressed && GunRefuses()) return;
         _weaponTriggerHeld = pressed;
         _automaticFireStopped = false;
         if (!pressed && _heavyHeld >= 0) { _heavyHeld = -1; if (_weaponHandling?.Drawn == true) RequestWeaponFire(); return; }
@@ -246,7 +247,8 @@ internal partial class RuntimeNativePlayer
                     throw new InvalidDataException("Automatic weapon cadence is invalid.");
                 _weaponActionSeconds += delta * _weaponActionKeys!.Period * weapon.AttackShotsPerSecond / _weaponActionKeys.Discharges * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form);
             }
-            else _weaponActionSeconds += delta * weapon.AnimationMultiplier * (attack ? weapon.AttackMultiplier * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form) :
+            // The weapon's own pace is for its blows and its loading. Drawing it takes as long as drawing any other: one device has a hundredth there.
+            else _weaponActionSeconds += delta * (_weaponAction is "equip" or "unequip" ? 1 : weapon.AnimationMultiplier) * (attack ? weapon.AttackMultiplier * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form) :
                 _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : PerkValue(FalloutPerkPoint.EquipSpeed, 1, weapon.Form));
             if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } hold && previous <= hold)
                 _weaponActionSeconds = Math.Min(_weaponActionSeconds, hold);

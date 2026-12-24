@@ -132,7 +132,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         var box = Extent(); if (!box.HasVolume()) { pivot.Free(); return; }
         // Every model is built around the hand that holds it, each with its own axes: the longest runs across the plate with the muzzle
         // at the right, the thinnest stands up from it, and the side the muzzle is on, above the grip, points away from the player.
-        var muzzle = weapon.FindChildren("*", "Node3D", true, false).Cast<Node3D>().FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase));
+        var muzzle = weapon.FindChildren("*", "Node3D", true, false).Cast<Node3D>().FirstOrDefault(node => World.Actors.NativeActorWeaponAttachment.MarksMuzzle(node.GetMeta("opennv_nif_source_name", "").AsString()));
         var ahead = muzzle is null ? box.GetCenter() : muzzle.GlobalTransformOf(pivot).Origin; var axes = new[] { 0, 1, 2 }.OrderByDescending(axis => box.Size[axis]).ToArray();
         Vector3 Along(int axis) { var way = Vector3.Zero; way[axis] = ahead[axis] < 0 ? -1 : 1; return way; }
         var right = Along(axes[0]); var away = Along(axes[1]); weapon.Transform = new Transform3D(new Basis(right, -away.Cross(right), -away).Transposed(), Vector3.Zero) * weapon.Transform; box = Extent();

@@ -76,10 +76,11 @@ internal static class GamebryoCoordinate
             gameRowMajor.Any(value => !float.IsFinite(value)))
             throw new InvalidOperationException(
                 $"Gamebryo {label} must contain nine finite row-major values.");
-        if (!float.IsFinite(scale) || scale < 0.0f)
-            throw new InvalidOperationException($"Gamebryo {label} has invalid scale.");
+        // The curve of something shrinking to nothing swings a hair past it.
+        if (!float.IsFinite(scale) || scale < -.05f)
+            throw new InvalidOperationException($"Gamebryo {label} has invalid scale {scale}.");
         // Effects start from nothing at all or shrink to it. A speck too small to see keeps the transform usable.
-        if (scale == 0) scale = 1e-5f;
+        if (scale <= 0) scale = 1e-5f;
 
         var source = new float[SpatialDimensions, SpatialDimensions];
         for (var row = 0; row < SpatialDimensions; row++)

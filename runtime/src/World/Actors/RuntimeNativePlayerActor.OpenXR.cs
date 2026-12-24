@@ -65,6 +65,12 @@ internal sealed partial class RuntimeNativePlayerActor
     {
         if (TrackedItem is not null || Weapon is not null) throw new InvalidOperationException("The tracked hand is already full.");
         var bone = Skeleton.BoneIndex(socket);
+        // The original shoulders a rifle with the wrist bent further than a wrist goes when the gun is simply pointed. A gun that is fitted to the
+        // palm by its own measure is held as an assault rifle is, straight ahead of the hand.
+        if (trigger is not null && (hold is "2hraim" or "2hlaim"))
+        {
+            hold = "2haaim"; grip = null; if (item.GetChildCount() > 0 && item.GetChild(0) is Node3D tipped) tipped.Basis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(tipped.Basis.Scale);
+        }
         var pose = Clip(hold ?? "h2haim"); pose.ApplySourceTime(pose.Sequence.StartTime);
         if (grip is not null && ClipExists(grip)) { var fingers = Clip(grip); fingers.ApplySourceTime(fingers.Sequence.StartTime); }
         void Attach(string name, int at, Node3D model)
@@ -117,7 +123,8 @@ internal sealed partial class RuntimeNativePlayerActor
         {
             var place = Transform3D.Identity;
             for (Node? node = mesh; node != model; node = node!.GetParent()) if (node is Node3D step) place = step.Transform * place;
-            if (mesh.Mesh is { } shape) yield return (shape, place);
+            // A shape no surface was given is not there for a hand either.
+            if (mesh.Mesh is { } shape && mesh.GetActiveMaterial(0)?.HasMeta("opennv_nif_no_render_shader") != true) yield return (shape, place);
         }
     }
 
@@ -148,9 +155,8 @@ internal sealed partial class RuntimeNativePlayerActor
         var fingers = Enumerable.Range(0, node.GetBoneCount()).Select(node.GetBonePose).ToArray();
         for (var index = 0; index < previous.Length; index++) node.SetBonePose(index, previous[index]);
         _xrLeftArm = new(Skeleton, true, fingers);
-        var hasMuzzle = _weaponNodes.Any(node => node.GetMeta("opennv_nif_source_name", "").AsString()
-            .Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase));
-        _xrRightArm = new(Skeleton, false, fingers, hasMuzzle ? ProjectileTransformInSkeleton().Basis : itemAim);
+        var hasMuzzle = _weaponNodes.Any(node => NativeActorWeaponAttachment.MarksMuzzle(node.GetMeta("opennv_nif_source_name", "").AsString()));
+        _xrRightArm = new(Skeleton, false, fingers, hasMuzzle ? HeldAim() : itemAim);
         if (itemBone is { } held) _xrWeaponHold = (held, node.GetBonePose(held));
         if (Weapon is not null)
         {
@@ -161,7 +167,32 @@ internal sealed partial class RuntimeNativePlayerActor
         }
         if (Weapon?.AnimationGroup.StartsWith("2h", StringComparison.Ordinal) == true)
             XrSupportGrip = _xrRightArm.SourceGrip(true).AffineInverse() * _xrLeftArm.SourceGrip();
+        if (_xrWeaponHold is { } weapon && node.GetBoneParent(weapon.Bone) == Skeleton.BoneIndex("Bip01 R Hand")) EaseHold(weapon.Bone, weapon.Pose);
         UseWorldColorEncoding();
+    }
+
+    // Which way the held weapon points and which side of it is up. Some makers left the mark its shots leave by lying on its side.
+    private Basis HeldAim()
+    {
+        var marked = ProjectileTransformInSkeleton().Basis.Orthonormalized(); var above = Skeleton.Node.GlobalBasis.Orthonormalized().Inverse() * GlobalBasis.Orthonormalized() * Vector3.Up; var ahead = -marked.Z;
+        // One maker turned the mark round: it lies at the far end of the gun and looks back at the hand.
+        var away = ProjectileTransformInSkeleton().Origin - Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex("Bip01 R Hand")).Origin;
+        if (away.Length() > .1f && ahead.Dot(away.Normalized()) < -.7f) { ahead = -ahead; marked = marked.Rotated(marked.Y, Mathf.Pi); }
+        if (marked.Y.AngleTo(above) < Mathf.Pi / 4 || ahead.Cross(above).LengthSquared() < .1f) return marked;
+        return Basis.LookingAt(ahead, above);
+    }
+
+    // The gun points where the hand does, and lies in it so that a wrist can do it. The support hand's place on the gun stays as it was.
+    private void EaseHold(int bone, Transform3D pose)
+    {
+        // Levelled at the eye's height, held before the chest, and from the hip.
+        // What lies on the shoulder is held close by it, with the forearm upright.
+        var turn = Weapon?.AnimationGroup == "2hl" ? _xrRightArm!.Ease(new(.2f, -.04f, -.3f), new(.2f, -.12f, -.28f), new(.22f, -.2f, -.26f)) :
+            _xrRightArm!.Ease(new(.06f, .1f, -.42f), new(.08f, -.02f, -.4f), new(.14f, -.24f, -.32f)); if (_xrRightArm.EasedDegrees < .5f) return;
+        pose = turn * pose; _xrWeaponHold = (bone, pose); Skeleton.Node.SetBonePose(bone, pose);
+        if (_weaponAttachment is null || _xrRightArm.EasedDegrees < 4) return;
+        // The authored fingers fitted the authored hold. These close round the gun as it lies now.
+        _xrRightArm.Grasp = _xrRightArm.Close(new(MeshesIn(_weaponAttachment).Select(row => (row.Mesh, pose * row.Place))), true, ahead: _xrRightArm.HeldAhead);
     }
 
     internal void PoseTrackedArms(double delta, Transform3D head, Transform3D left, Transform3D right,
@@ -180,6 +211,8 @@ internal sealed partial class RuntimeNativePlayerActor
         if (leftContact is null && !supporting && rightTracked) left.Origin = Apart(left.Origin, rightContact is { } contact ? _xrRightArm.GripFromHand(contact, weaponHeld && rightAim is not null) : right);
         _xrLeftArm.Publish(left, leftTracked, delta, leftGrip, leftTrigger, leftThumb, supporting, contactHand: leftContact);
         _xrRightArm.Publish(right, rightTracked, delta, rightGrip, rightTrigger, rightThumb, weaponHeld, rightAim, rightContact);
+        if (weaponHeld && rightAim is not null && _xrWeaponHold is { } gun && Skeleton.Node.GetBoneParent(gun.Bone) == Skeleton.BoneIndex("Bip01 R Hand"))
+            Skeleton.Node.SetBonePose(gun.Bone, _xrRightArm.Slip * gun.Pose);
         if (_xrSpine is null && _xrHeadFromEye is { } headFromEye)
         {
             var index = Skeleton.BoneIndex("Bip01 Head");

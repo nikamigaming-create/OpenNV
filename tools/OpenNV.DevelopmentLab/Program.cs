@@ -52,7 +52,7 @@ if (args is ["save-check", var checkedSave]) return SaveCheck.Run(checkedSave);
 if (args is ["save-restore", var savedGame, var savedFile]) return SaveCheck.Restore(savedGame, savedFile);
 if (args.Length >= 1 && args[0] == "corpus") return CorpusInventory.RunCommand(args[1..]);
 
-if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
+if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
 {
     Console.Error.WriteLine("Development only; reads owned files in place.\n" +
         "runtime-knowledge-graph <private-reference-checkout> <fresh-local-output> [quest-audit-directory ...]\n" +
@@ -371,6 +371,7 @@ if (args[0] == "record-layout")
         boundary = "source-layout-only; no semantic or runtime acceptance" }));
     return 0;
 }
+if (args[0] == "weapon-moves") return WeaponMoves.Run(records, args.ElementAtOrDefault(2) ?? "");
 if (args[0] == "record-find")
 {
     foreach (var record in records.EffectiveRecords())

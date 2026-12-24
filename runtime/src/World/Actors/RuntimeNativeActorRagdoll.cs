@@ -382,6 +382,36 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             if (DescendsFrom(body.Bone, root)) { body.Node.LinearVelocity += _lastSeparationVelocity; body.Node.Sleeping = false; }
     }
 
+    // A nail or a spike takes what it shot off along with it and holds it to the first wall.
+    private readonly List<(byte Part, RigidBody3D Held, Vector3 Way, float Left)> _nailed = [];
+    private const float NailedSpeed = 30;
+
+    internal void Nail(byte type, Vector3 way, float reach)
+    {
+        if (!_active || !_severed.Contains(type) || _nailed.Any(row => row.Part == type) || way.IsZeroApprox()) return;
+        var root = _skeleton.BoneIndex(_parts.Single(part => part.Type == type).Node);
+        var limb = _bodies.Where(body => DescendsFrom(body.Bone, root)).ToArray(); if (limb.Length == 0) return;
+        foreach (var body in limb) { body.Node.LinearVelocity = way.Normalized() * NailedSpeed; body.Node.Sleeping = false; }
+        _nailed.Add((type, limb[0].Node, way.Normalized(), reach)); SetPhysicsProcess(true);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        for (var index = _nailed.Count - 1; index >= 0; index--)
+        {
+            var (part, held, way, left) = _nailed[index]; var step = NailedSpeed * (float)delta; var from = held.GlobalPosition;
+            var query = PhysicsRayQueryParameters3D.Create(from, from + way * (step + .1f), held.CollisionMask); query.Exclude = [.. _bodies.Select(body => body.Node.GetRid())];
+            var wall = held.GetWorld3D().DirectSpaceState.IntersectRay(query); left -= step;
+            if (wall.Count != 0 && wall["collider"].AsGodotObject() is StaticBody3D)
+            {
+                held.GlobalPosition = wall["position"].AsVector3() - way * .05f; held.LinearVelocity = held.AngularVelocity = Vector3.Zero; held.Freeze = true; _nailed.RemoveAt(index); continue;
+            }
+            if (left <= 0) { _nailed.RemoveAt(index); continue; }
+            held.LinearVelocity = way * NailedSpeed; _nailed[index] = (part, held, way, left);
+        }
+        if (_nailed.Count == 0) SetPhysicsProcess(false);
+    }
+
     public override void _Process(double delta) { if (_active) Publish(); }
     internal void PublishCurrentPose() { if (_active) Publish(); }
 

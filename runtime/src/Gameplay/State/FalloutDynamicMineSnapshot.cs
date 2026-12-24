@@ -21,7 +21,7 @@ internal sealed record FalloutDynamicMineSnapshot(uint RuntimeId, FalloutFormKey
         if (!weapon.IsMine || weapon.HasAmmunitionSource)
             throw new NotSupportedException("Persistent player mine deployment requires its consuming-WEAP source family.");
         var shot = FalloutWeaponModifications.Apply(records, FalloutWeaponShot.Read(records, Weapon, null, false), Item.WeaponMods);
-        if (shot.Projectile.Form != Projectile || FalloutMineSource.Read(records, Projectile) is not { } source)
+        if (shot.Projectile.Form != Projectile || FalloutMineSource.Read(records, Projectile, laid: true) is not { } source)
             throw new InvalidDataException("Dynamic mine projectile differs from its actual source weapon.");
         return new(shot.Projectile, source.Sha256);
     }

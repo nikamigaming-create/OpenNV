@@ -32,7 +32,7 @@ internal sealed partial class RuntimeNativePlayerActor
             // ShadowsOnly has no equivalent when shadow casting is disabled.
             // Mask that eye pass without changing authored animation visibility.
             mesh.Layers = !eyeVisible && (!castsWorldShadow || source == GeometryInstance3D.ShadowCastingSetting.Off) ? 0 : layers;
-            if (eyeVisible && _trackedBodyView && _selfExcludedMeshes.Contains(mesh)) mesh.Layers = SelfHeadLayer;
+            if (eyeVisible && layers != 0 && _trackedBodyView && _selfExcludedMeshes.Contains(mesh)) mesh.Layers = SelfHeadLayer;
         }
     }
 

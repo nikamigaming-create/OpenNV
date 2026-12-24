@@ -14,6 +14,7 @@ internal partial class RuntimeNativePlayer
     {
         if (_automaticReloadAfterDischarge is not { } request) return;
         _automaticReloadAfterDischarge = null;
+        if (GunActive) return;
         try
         {
             if (_weaponActionError is not null || _firePreparationError is not null)

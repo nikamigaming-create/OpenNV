@@ -32,7 +32,7 @@ public partial class RuntimeCoordinator
             BoardRequested = _options.GetValueOrDefault("presentation") == "openxr-hex"
         };
         _nativeXr.Preferences = Gameplay.Settings.TtwVrPreferences.Load(Content.RuntimeLiveContentSource.Current, _settings.Path);
-        _nativeXr.MenuRequested = ToggleNativeSessionMenu;
+        _nativeXr.MenuRequested = () => { if (_nativePlayer?.TapGunMenu(ToggleNativeSessionMenu) != true) ToggleNativeSessionMenu(); };
         AddChild(_nativeXr);
         Engine.PhysicsTicksPerSecond = _configuration.Simulation.PhysicsTicksPerSecond;
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);

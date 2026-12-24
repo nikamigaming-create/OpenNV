@@ -26,7 +26,8 @@ internal sealed partial class RuntimeNativePlayerActor
             source = world._weaponRoot.FindChildren("*", nameof(CollisionShape3D), true, false).OfType<CollisionShape3D>().ToArray();
             owner = world;
         }
-        if (source.Length == 0) throw new NotSupportedException($"Equipped {Weapon.Form} has no authored weapon contact shapes.");
+        // A few guns have no shape of their own to knock against things with. The hand that holds one still has.
+        if (source.Length == 0) { GD.PushWarning($"OPENNV_XR_WEAPON_CONTACT_UNBOUND {Weapon.Form} has no authored contact shapes."); return; }
         var sourceModel = owner.Skeleton.Node.GetBoneGlobalPose(owner.Skeleton.BoneIndex("Weapon")) * owner._weaponRoot!.Transform;
         var handFromModel = Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex(name)).AffineInverse() *
             Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex("Weapon")) * _weaponRoot.Transform;

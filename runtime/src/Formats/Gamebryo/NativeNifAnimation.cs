@@ -131,7 +131,13 @@ internal sealed partial class RuntimeNativeNifAnimation
                     _ = new FalloutNifBoolAnimation(source, link.Interpolator);
                     _absentTargets.Add(link);
                 }
-                else Refuse(link, "The source controller channel has no runtime owner.");
+                else if (link.PropertyType.Length != 0 && externalObjectTargets?.Contains(link.NodeName) == true && !skeleton.MaterialChannels.HasProperty(link.NodeName, link.PropertyType))
+                {
+                    // One movement serves every pistol. Where this one's part of that name has no such surface, the slot stays empty.
+                    if (link.Interpolator >= 0) _ = source.ReadObject(link.Interpolator);
+                    _absentControllers.Add(new(link, "The held model's part of this name has no such property."));
+                }
+                else Refuse(link, $"The source controller channel {link.ControllerType} {link.PropertyType} {link.Variable1} has no runtime owner.");
             }
             catch (Exception error) when (error is NotSupportedException or InvalidDataException)
             {
