@@ -39,7 +39,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _specialBookEntry is not null ? "special-book-menu" :
         _vigorEntry is not null ? "special-menu" : _tagSkillEntry is not null ? "tag-menu" :
         _traitEntry is not null ? "trait-menu" : _recipeMenu is not null ? "recipe-menu" :
-        _barterMenu is not null ? "barter-menu" : _caravanMenu is not null ? "caravan-menu" : _serviceMenu is not null ? "service-menu" :
+        _barterMenu is not null ? "barter-menu" : _serviceMenu is not null ? _serviceMenu is NativeCaravanMenu ? "caravan-menu" : "service-menu" :
         TerminalSaveBlocker;
     private string? SaveContinuationBlocker => SaveInteractionBlocker ?? (
         _scripts.References?.RegionPublicationPending == true ? "regional-reference-gameplay-binding" :

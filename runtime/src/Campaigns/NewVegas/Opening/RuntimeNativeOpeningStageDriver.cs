@@ -150,7 +150,6 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_recipeMenu is not null) yield return 1077;
         if (_recipeMenu?.QuantityOpen == true) yield return 1016;
         if (_barterMenu is not null) yield return 1053;
-        if (_caravanMenu is not null) yield return _caravanMenu.MenuId;
         if (_serviceMenu is not null) yield return _serviceMenu.MenuId;
         if (_player.VatsMenuActive) yield return NativeVatsMenu.MenuId;
         if (_terminalMenus.Values.Any(menu => menu.Active)) yield return FalloutTerminal.MenuId;
@@ -385,7 +384,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         }
         if (_machine is not null && !_moviePlaying && _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
-            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _caravanMenu is null && _serviceMenu is null && _levelUpMenu is null)
+            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _serviceMenu is null && _levelUpMenu is null)
         {
             try { _scripts.AdvanceClaimed(_controls.Stage(QuestEditorId, Stage).Quest, delta, _scriptHost); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)

@@ -24,6 +24,11 @@ internal sealed partial class RuntimeNativeDestructible : Node
     private long _hits, _stageEvents;
     internal Action? ModelChanged { get; set; }
     internal FalloutDestructionState State => _state.Destruction!;
+    internal FalloutFormKey Reference => _state.Reference;
+    internal FalloutFormKey Source => _source.Form;
+    internal Node3D Body => _root;
+    /// <summary>Whether its record lets it be aimed at.</summary>
+    internal bool Aimable => (_source.Flags & 1) != 0;
     internal object Observation => new { reference = _state.Reference.ToString(), state = State, hits = _hits, stageEvents = _stageEvents };
 
     internal static RuntimeNativeDestructible? Find(Node node)

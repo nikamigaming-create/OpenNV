@@ -38,8 +38,9 @@ internal sealed class FalloutVatsConditionState(FalloutPluginStack records)
 
     private void RequireSources(FalloutVatsValueContext context)
     {
+        // Not only people are aimed at, but whatever it is has a record.
         if (context.Target.ObjectId == 0 || records.GetEffective(context.Weapon).Signature != "WEAP" ||
-            records.GetEffective(context.TargetBase).Signature is not ("NPC_" or "CREA"))
+            !records.TryGetEffective(context.TargetBase, out _))
             throw new InvalidDataException("VATS context has no actual weapon/target source.");
         if (context.Action is { } action && !Enum.IsDefined(action))
             throw new NotSupportedException("VATS context has no qualified special-action producer.");

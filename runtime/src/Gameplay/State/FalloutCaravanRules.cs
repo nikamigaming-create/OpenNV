@@ -5,6 +5,8 @@ namespace OpenNV.Runtime.Gameplay.State;
 // separate evidence, so this type is not yet a gameplay or script owner.
 internal static class FalloutCaravanRules
 {
+    /// <summary>A caravan sells from the one to the other.</summary>
+    internal const int LeastSold = 21, MostSold = 26;
     internal enum Suit { Clubs, Diamonds, Hearts, Spades }
     internal enum Direction { Unset, Ascending, Descending }
     internal enum Sale { Unresolved, First, Second }
@@ -94,8 +96,8 @@ internal static class FalloutCaravanRules
     internal static Sale ResolveSale(int first, int second)
     {
         if (first < 0 || second < 0) throw new InvalidDataException("Caravan totals cannot be negative.");
-        var firstSold = first is >= 21 and <= 26;
-        var secondSold = second is >= 21 and <= 26;
+        var firstSold = first is >= LeastSold and <= MostSold;
+        var secondSold = second is >= LeastSold and <= MostSold;
         if (!firstSold && !secondSold || firstSold && secondSold && first == second) return Sale.Unresolved;
         return firstSold && (!secondSold || first > second) ? Sale.First : Sale.Second;
     }
