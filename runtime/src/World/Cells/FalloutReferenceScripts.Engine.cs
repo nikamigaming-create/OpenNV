@@ -36,6 +36,14 @@ internal sealed partial class FalloutReferenceScripts
             throw new InvalidDataException($"Script argument {argument} names no form.");
     }
 
+    /// <summary>What a script tells a blast it has placed. One that has gone out hears nothing.</summary>
+    private void TellBlast(double blast, string operation, IReadOnlyList<string> arguments, FalloutFormKey source, Func<string, double> number)
+    {
+        if (operation == "setscale" && arguments.Count == 1) world.TransientExplosions.Change(blast, -1, number(arguments[0]));
+        else if (operation == "setpos" && arguments.Count == 2) world.TransientExplosions.Change(blast, Axis(arguments[0]), number(arguments[1]));
+        else Diverges(source, operation, "is told to a blast, which goes out by itself");
+    }
+
     private static int Axis(string name) => name.Trim('"').ToUpperInvariant() switch
     { "X" => 0, "Y" => 1, "Z" => 2, _ => throw new InvalidDataException("Script axis is not X, Y or Z.") };
 

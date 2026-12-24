@@ -37,6 +37,14 @@ internal sealed class FalloutTransientExplosions(FalloutPluginStack records, Fal
     private string? _failure;
     /// <summary>Makes a blast ready where the player could see or hear it; none elsewhere, where it goes off unseen.</summary>
     internal Func<FalloutTransientExplosionRequest, FalloutPreparedTransientExplosion?>? Prepare { get; set; }
+    /// <summary>Moves or resizes a blast that can still be seen. The last two are the axis, or -1 for its size, and the value.</summary>
+    internal Action<uint, int, float>? Adjust { get; set; }
+    internal bool Knows(double id) => id is > 0 and <= uint.MaxValue && _instances.ContainsKey((uint)id);
+    internal void Change(double id, int axis, double value)
+    {
+        if (axis is < -1 or > 2 || !double.IsFinite(value)) throw new InvalidDataException("A blast is given no finite place or size.");
+        if (!_instances[(uint)id].Retired) Adjust?.Invoke((uint)id, axis, (float)value);
+    }
     internal string? SaveBlocker => _failure is not null ? "transient-explosion-failure" : _activeCount != 0 ? "transient-explosion" : null;
     internal object State
     {
@@ -132,7 +140,7 @@ internal sealed class FalloutTransientExplosions(FalloutPluginStack records, Fal
     }
     internal void RetirePresentation()
     {
-        Prepare = null;
+        Prepare = null; Adjust = null;
         foreach (var instance in _instances.Values.Where(value => !value.Retired))
             Fail(instance.Reference.Id, "Transient explosion presentation retired before natural completion.");
     }

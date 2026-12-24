@@ -925,6 +925,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             command = Spoken(FalloutCompiledScriptCommands.FullName(command)); arguments = FalloutCompiledScriptCommands.Taken(command, arguments);
             var parts = command.Split('.');
             var operation = parts[^1].ToLowerInvariant();
+            if (parts.Length == 2 && bindings.TryForm(parts[0]) is null && bindings.HasVariable(parts[0]) && Read(parts[0]) is var held && world.TransientExplosions.Knows(held))
+            { TellBlast(held, operation, arguments, source, Number); return; }
             if (HelperWords.Contains(operation) && HelperCommand(command, operation, arguments, source, bindings, values, Function, UserFunction)) return;
             if (parts.Length <= 2 && FalloutActorValueCommands.Operation(operation) is not null ||
                 parts.Length == 1 && FalloutScriptFormLists.Supports(operation) ||
