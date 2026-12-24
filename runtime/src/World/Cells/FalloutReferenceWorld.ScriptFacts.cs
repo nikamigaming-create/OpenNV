@@ -299,7 +299,12 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Puts one of a levelled actor into the world, as hard as asked (0 easy to 3 boss, 4 as the player is).</summary>
     internal uint PlaceLeveledActor(FalloutFormKey form, FalloutReferencePlacement at, double? difficulty)
     {
-        if (difficulty is { } level && level is not (0 or 1 or 2 or 3 or 4)) throw new InvalidDataException("Levelled actor difficulty is not 0 to 4.");
+        // Scripts also throw dice for it, and any other number is as good as asking for none.
+        if (difficulty is { } level)
+        {
+            if (!double.IsFinite(level)) throw new InvalidDataException("Levelled actor difficulty is not a number.");
+            if (level is not (0 or 1 or 2 or 3 or 4)) { Console.WriteLine($"OPENNV_LEVELED_DIFFICULTY_UNKNOWN form={form} value={level}"); difficulty = null; }
+        }
         if (records.GetEffective(form).Signature is not ("NPC_" or "CREA")) throw new NotSupportedException("A levelled actor to place is not NPC_ or CREA.");
         return Place(form, Beside(at, 0, 0, 0), difficulty is { } value ? (int)value : 4);
     }
