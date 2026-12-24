@@ -110,7 +110,7 @@ internal partial class RuntimeNativeSpeech
         while (++shouted.Response < shouted.Info.Responses.Count)
         {
             if (shouted.Info.Responses[shouted.Response].Sound is not null) continue;
-            _voiceIndex ??= new((RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.")).ResourcePathsUnder("sound/voice"));
+            _voiceIndex ??= (RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.")).Voices;
             if (_voiceIndex.ResolveOrUnrecorded(shouted.Identity, shouted.Info, shouted.Response) is not { } words) continue;
             shouted.Lip = null;
             if (shouted.Face is not null && RuntimeLiveContentSource.Current!.TryRead(words.LipPath, null, out var lip, out _))

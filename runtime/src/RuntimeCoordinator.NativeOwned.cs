@@ -416,6 +416,8 @@ public partial class RuntimeCoordinator
         var content = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
         _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics); _nativePluginStack.Difficulty.Level = _settings.Difficulty;
+        // The whole of the source is looked through for scripts while the rest is read.
+        var records = _nativePluginStack; var embedded = Task.Run(() => records.CountEmbeddedQuestScripts(_nativeIndexCancellation.Token));
         var startup = FalloutStartupScripts.Start(_nativePluginStack);
         GD.Print($"OPENNV_SCRIPT_STARTUP files={startup.Files} settings={startup.Writes} " +
             $"missingSettings={startup.MissingSettings} stats={startup.ExtraMiscStats.Count}");
@@ -527,7 +529,7 @@ public partial class RuntimeCoordinator
         // UI can draw; no script clocks or gameplay state execute on the worker.
         var scriptIndexStarted = Stopwatch.GetTimestamp();
         GD.Print("OPENNV_NATIVE_SCRIPT_INDEX_PREPARING source=stack-index-worker denominator=all-winning-records");
-        var embeddedScripts = _nativePluginStack.CountEmbeddedQuestScripts(_nativeIndexCancellation.Token);
+        var embeddedScripts = embedded.GetAwaiter().GetResult();
         GD.Print($"OPENNV_NATIVE_SCRIPT_INDEX_READY embedded={embeddedScripts} " +
             $"elapsedMs={Stopwatch.GetElapsedTime(scriptIndexStarted).TotalMilliseconds:F1} source=stack-index-worker");
         GD.Print(

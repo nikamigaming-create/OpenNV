@@ -219,7 +219,7 @@ public sealed partial class FlightAudit : Node
     private bool _levelling; private ulong _answered; private int? _choice; private bool _chosen;
     private void Answer()
     {
-        if (Engine.GetProcessFrames() - _answered < (_levelling ? 3ul : 12ul)) return; _answered = Engine.GetProcessFrames();
+        if (Engine.GetProcessFrames() - _answered < (_levelling ? 3ul : _game.PlayModal ? 12ul : 60ul)) return; _answered = Engine.GetProcessFrames();
         // A new level asks for its points and its perk, and nothing else goes on until it has them.
         var level = GetTree().Root.FindChildren("LevelUpMenu", "Control", true, false).OfType<OpenNV.Runtime.Presentation.Ui.NativeOwnedLevelUpMenu>().FirstOrDefault(menu => !menu.IsQueuedForDeletion() && menu.Error is null);
         if (level is null != !_levelling) { _levelling = level is not null; GD.Print($"OPENNV_FLIGHT_LEVEL {(_levelling ? "asks" : "given")}"); }

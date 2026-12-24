@@ -17,7 +17,16 @@ internal sealed partial class FalloutPlayerInventory
     private IFalloutLeveledItemChanges? _leveledItems;
     internal void BindLeveledItems(IFalloutLeveledItemChanges owner) => _leveledItems = owner;
     internal IReadOnlyList<FalloutCampaignItem> Items => _items.Values.OrderBy(item => item.RuntimeFormId).ToArray();
-    internal IReadOnlyList<uint> Equipped => _equipped.Order().ToArray();
+    // Asked for many times a frame and hardly ever another one: it is only put in order again when something else is worn.
+    private uint[] _equippedInOrder = [];
+    internal IReadOnlyList<uint> Equipped
+    {
+        get
+        {
+            var known = _equippedInOrder; if (known.Length == _equipped.Count && Array.TrueForAll(known, _equipped.Contains)) return known;
+            return _equippedInOrder = [.. _equipped.Order()];
+        }
+    }
     internal FalloutCampaignItem? Item(FalloutFormKey form) => _items.GetValueOrDefault(form);
     internal void TransferTo(FalloutPlayerInventory target, FalloutFormKey form, int count, int? variantIndex = null, bool force = false)
         => ApplyRemovalTransaction(target, (source, destination) => source.TransferToCore(destination!, form, count, variantIndex, force));

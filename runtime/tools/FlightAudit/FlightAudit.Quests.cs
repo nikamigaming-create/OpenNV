@@ -27,6 +27,17 @@ public sealed partial class FlightAudit
     private readonly HashSet<uint> _told = [];
     private readonly Dictionary<FalloutFormKey, Need[]> _hears = [];
 
+    // Patience is counted in the game's own time, so a game that runs as fast as the processor can plays just as it would at its usual pace.
+    // What is read from the disk meanwhile takes its own time, and that is waited for by the clock on the wall.
+    private double _now; private ulong _wall;
+    private ulong Now => (ulong)_now;
+    private bool Late => Now > _until || Time.GetTicksMsec() > _sitting;
+    private void Pass(double delta)
+    {
+        var wall = Time.GetTicksMsec(); var passed = (double)(wall - _wall); _wall = wall; var played = delta * 1000;
+        _now += _game.FlightReady && !_game.Travelling && _game.GroundSettled ? played : Math.Min(played, passed);
+    }
+
     private bool _going;
     // A playthrough may take many sittings: it stops in time, is saved, and goes on from there.
     private readonly ulong _sitting = double.TryParse(OS.GetEnvironment("OPENNV_QUEST_SITTING"), CultureInfo.InvariantCulture, out var sitting) ? (ulong)(1000 * sitting) : ulong.MaxValue;
@@ -34,7 +45,7 @@ public sealed partial class FlightAudit
     {
         await EndTalk(); _game.PlaySaved(true); var since = Time.GetTicksMsec();
         while (!_game.PlaySaved(false) && Time.GetTicksMsec() - since < 40000) { Answer(); await Wait(.5); }
-        Report($"OPENNV_QUEST_{(_game.PlaySaved(false) ? "SAVED" : "UNSAVED")} after {(Time.GetTicksMsec() - since) / 1000f:f1} s");
+        Report($"OPENNV_QUEST_{(_game.PlaySaved(false) ? "SAVED" : "UNSAVED held by " + _game.PlaySaveHeld)} after {(Time.GetTicksMsec() - since) / 1000f:f1} s");
     }
 
     private async Task PlayQuests(string asked)
@@ -52,6 +63,10 @@ public sealed partial class FlightAudit
             else if (row[0] == "BEARER") _bearers[Hex(row[1])] = row[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             else if (row[0] == "ASK") { var topic = Hex(row[2]); if (!_lines.TryGetValue(topic, out var lines)) _lines.Add(topic, lines = []); lines.Add((Hex(row[1]), [.. row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)], Needs(row[4]), [.. row[5].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)])); }
             else if (row[0] == "LINK") { var to = Hex(row[2]); if (!_leadsTo.TryGetValue(to, out var from)) _leadsTo.Add(to, from = []); from.Add(Hex(row[1])); }
+        // What only ever holds the time of day is a question of when to come, and for that a player waits.
+        var clocks = _ways.Where(pair => pair.Key.Kind == "var" && (pair.Key.Form == 0x38 || pair.Value.All(way => way.Text.TrimEnd(' ', ')').EndsWith("to getcurrenttime", StringComparison.OrdinalIgnoreCase)))).Select(pair => (pair.Key.Form, pair.Key.Index)).ToHashSet();
+        Need Timed(Need need) => need.Kind == "var" && clocks.Contains((need.Form, need.Index)) ? need with { Kind = "hour", Form = 0x38, Index = 0 } : need;
+        foreach (var ways in _ways.Values) for (var index = 0; index < ways.Count; index++) if (ways[index].Needs.Any(need => Timed(need) != need)) ways[index] = ways[index] with { Needs = [.. ways[index].Needs.Select(Timed)] };
         OpenNotes(); _game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage"); _game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols");
         // A traveller has a pistol by the time these quests are met.
         // And they know their trades: what only a skilled hand can do is what is tried here, too.
@@ -67,10 +82,10 @@ public sealed partial class FlightAudit
                 // Some have goals to show but no step and no end of their own.
                 if (!_quests.ContainsKey(name)) { GD.Print($"OPENNV_QUEST {name} no steps"); open.Remove(name); continue; }
                 if (Time.GetTicksMsec() > _sitting) break;
-                var began = Time.GetTicksMsec(); var stood = Standing(_quests.GetValueOrDefault(name)); var over = false;
+                var began = Now; var stood = Standing(_quests.GetValueOrDefault(name)); var over = false;
                 try { over = await PlayQuest(name, _quests[name]); }
                 catch (Exception error) when (error is TimeoutException or InvalidOperationException or KeyNotFoundException or NotSupportedException or InvalidDataException) { Report($"OPENNV_QUEST_STOPPED {name} {error.GetType().Name} {error.Message}"); }
-                GD.Print($"OPENNV_QUEST {name} {Standing(_quests.GetValueOrDefault(name))} seconds={(Time.GetTicksMsec() - began) / 1000} round={round}");
+                GD.Print($"OPENNV_QUEST {name} {Standing(_quests.GetValueOrDefault(name))} seconds={(Now - began) / 1000} round={round}");
                 if (over) { ended++; open.Remove(name); _open.Remove(_quests[name]); }
                 if (over || Standing(_quests.GetValueOrDefault(name)) != stood) { moved = true; await Save(); }
             }
@@ -92,11 +107,11 @@ public sealed partial class FlightAudit
     private int _depth, _cut, _reach; private ulong _until; private readonly Dictionary<string, long> _vain = [];
     private async Task<bool> PlayQuest(string name, uint quest)
     {
-        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _until = Time.GetTicksMsec() + 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture); _until = Math.Min(_until, _sitting);
+        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _until = Now + 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture);
         bool Ended() => state.IsCompleted(key) || state.IsFailed(key); var tried = new HashSet<string>();
         // From the first step on; steps that spoil the quest come last.
         // What can be done straight away comes before what takes a long chain of errands.
-        for (_reach = 1; _reach <= 13 && !Ended() && Time.GetTicksMsec() < _until;)
+        for (_reach = 1; _reach <= 13 && !Ended() && !Late;)
         {
             var again = false;
             var stood = Standing(quest);
@@ -105,7 +120,7 @@ public sealed partial class FlightAudit
             {
                 if (Ended()) break; if (state.StageDone(key, (short)step)) continue;
                 // No single step may use up all the time.
-                var all = _until; _until = Math.Min(all, Time.GetTicksMsec() + (ulong)(60 + 30 * _reach) * 1000);
+                var all = _until; _until = Math.Min(all, Now + (ulong)(60 + 30 * _reach) * 1000);
                 try { if (await Achieve(new("stage", quest, step, "==", 1, false), [], tried)) again = true; } finally { _until = all; }
                 // Once the quest has moved on by itself, the first open step is looked at anew.
                 if (Standing(quest) != stood) { again = true; break; }
@@ -128,6 +143,7 @@ public sealed partial class FlightAudit
         {
             switch (need.Kind)
             {
+                case "at": return Fits(need.Sign, state.Stage(_game.PlayKey(need.Form)), need.Value);
                 case "stage": return state.StageDone(_game.PlayKey(need.Form), (short)need.Index);
                 case "runs": return state.IsRunning(_game.PlayKey(need.Form));
                 case "done": return state.IsCompleted(_game.PlayKey(need.Form));
@@ -143,6 +159,7 @@ public sealed partial class FlightAudit
                 case "thing": return Fits(need.Sign, _game.PlayHas(_game.PlayKey(need.Form)), need.Value);
                 case "laid": return Fits(need.Sign, _game.PlayLaid(_game.PlayKey((uint)need.Index), _game.PlayKey(need.Form)), need.Value);
                 case "fallen": return Fits(need.Sign, _placed.GetValueOrDefault(need.Form)?.Count(body => _game.PlayExists(body.Reference) && _game.PlayDead(_game.PlayKey(body.Reference))) ?? 0, need.Value);
+                case "hour": return Fits(need.Sign, _game.PlayHour, need.Value);
                 case "var" when _bearers.GetValueOrDefault(need.Form) is { Length: > 0 } bearers:
                     return bearers[0] == "GLOB" ? Fits(need.Sign, _game.PlayGlobal(need.Form), need.Value) : bearers.Any(bearer => Fits(need.Sign, _game.PlayVariable(uint.Parse(bearer, NumberStyles.HexNumber, CultureInfo.InvariantCulture), (uint)need.Index), need.Value));
                 default: return null;
@@ -157,15 +174,29 @@ public sealed partial class FlightAudit
     private async Task<bool> Achieve(Need need, HashSet<string> trail, HashSet<string> tried)
     {
         if (So(need) == true) return true; var name = Told(need);
+        // Any step that brings the quest far enough will do, and the first of them is the nearest.
+        if (need.Kind == "at")
+        {
+            foreach (var step in (_steps.GetValueOrDefault(need.Form) ?? []).Select(step => step.Index).Distinct().Order().Where(step => Fits(need.Sign, step, need.Value) && _ways.ContainsKey(("stage", need.Form, step))).ToArray())
+                if (Late) return false; else if (await Achieve(new("stage", need.Form, step, "==", 1, false), trail, tried) && So(need) == true) return true;
+            return So(need) == true;
+        }
         // Picking something up is no errand of its own, so it is never put off for being too far down the chain.
-        if (_depth >= _reach && need.Kind == "thing" && Time.GetTicksMsec() < _until && _vain.GetValueOrDefault(name, -1) != _game.PlayQuests.ProgressRevision && await Fetch(need)) return true;
+        if (_depth >= _reach && need.Kind == "thing" && !Late && _vain.GetValueOrDefault(name, -1) != _game.PlayQuests.ProgressRevision && await Fetch(need)) return true;
         if (_depth >= _reach || trail.Contains(name)) { _cut++; return false; }
-        if (Time.GetTicksMsec() > _until || _vain.GetValueOrDefault(name, -1) == _game.PlayQuests.ProgressRevision || !trail.Add(name)) return false;
+        if (Late || _vain.GetValueOrDefault(name, -1) == _game.PlayQuests.ProgressRevision || !trail.Add(name)) return false;
         _depth++; var pad = new string(' ', _depth); var cut = _cut;
         try
         {
             if (need.Kind is "dead" or "fallen" or "thing" && await Fetch(need)) return true;
             if (need.Kind == "laid") return await Lay(need, trail, tried);
+            if (need.Kind == "hour")
+            {
+                // Noon suits most of what is asked of a time, and midnight the rest.
+                var aim = new[] { 12, 0, 6, 18, 21, 3, (int)need.Value, (int)need.Value - 1, (int)need.Value + 1 }.FirstOrDefault(hour => hour is >= 0 and < 24 && Fits(need.Sign, hour + .5, need.Value), -1); if (aim < 0) return false;
+                await EndTalk(); for (var hours = 0; hours < 30 && (int)_game.PlayHour != aim && !Late; hours++) { if (!_game.PlayWaitHour()) break; await Frames(5); }
+                Report($"OPENNV_QUEST_WAITED {pad}{name}: it is {_game.PlayHour:f1}"); return So(need) == true;
+            }
             if (need.Kind is "place" or "near")
             {
                 var mark = need.Kind == "near" ? need.Form : _marks.GetValueOrDefault(need.Form); if (mark == 0 || !_game.PlayExists(mark)) { Report($"OPENNV_QUEST_NOWAY {pad}{name}"); return false; }
@@ -188,14 +219,14 @@ public sealed partial class FlightAudit
                 {
                     if (!Past(step) && !await Achieve(new("var", need.Form, need.Index, ">=", step, false), trail, tried)) break;
                     var reached = step;
-                    for (var still = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - still < 40000 && Time.GetTicksMsec() < _until;)
-                    { Answer(); await Wait(.5); while (reached < need.Value && Past(reached + 1)) { reached++; still = Time.GetTicksMsec(); } }
+                    for (var still = Now; So(need) != true && Now - still < 40000 && !Late;)
+                    { Answer(); await Wait(.5); while (reached < need.Value && Past(reached + 1)) { reached++; still = Now; } }
                     Report($"OPENNV_QUEST_COUNT {pad}{name} from {step} reached {reached}"); if (So(need) == true) return true;
                 }
             }
             foreach (var way in ways)
             {
-                if (So(need) == true) return true; if (Time.GetTicksMsec() > _until || Skipped()) return false;
+                if (So(need) == true) return true; if (Late || Skipped()) return false;
                 // What is asked for outright comes first. One of several that would do is only looked for where nobody has to die for it.
                 foreach (var first in way.Needs.OrderBy(first => first.Kind is "place" or "near" ? 2 : first.Kind is "dead" or "fallen" ? 1 : 0)) if (So(need) == true) return true; else if (So(first) == false && !(Pressing(way, first) && Button(first) is null) && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
                 if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false && !Pressing(way, first)) is { } lacking) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
@@ -206,7 +237,7 @@ public sealed partial class FlightAudit
                 if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
                 Report($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
                 try { came = Asks(way) ? await Choose(way, need, trail, tried) : Asked(way) is { } answer ? await Choose(way, answer, trail, tried) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
-                for (var since = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
+                for (var since = Now; So(need) != true && Now - since < 3000;) { Answer(); await Frames(1); }
                 if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
                 Note("deed", Deed(name, way), so == true, so == true ? "" : came.Length > 160 ? came[..160] : came); if (so != false) return true;
             }
@@ -228,11 +259,18 @@ public sealed partial class FlightAudit
         if (!_where.TryGetValue(way.Source, out var at)) return "nobody in the world bears the question"; var said = new List<string>();
         foreach (var (form, _) in at.Bodies.Take(4))
         {
-            if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
+            if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Bring(form, trail, tried);
             if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             await Reach(reference); _choice = (int)need.Value; _chosen = false; try { said.Add($"{form:x8} answered {need.Value}: {await Touch(reference)} given={_chosen}"); } finally { _choice = null; }
         }
         return string.Join("; ", said);
+    }
+
+    // Whoever a deed is done with has to be about. That is part of the deed itself, so it may take some steps more.
+    private async Task Bring(uint form, HashSet<string> trail, HashSet<string> tried)
+    {
+        var reach = _reach; _reach = Math.Max(reach, _depth + 4);
+        try { await Achieve(new("on", form, 0, "==", 1, false), trail, tried); } finally { _reach = reach; }
     }
 
     // Somebody has to fall, or something has to be in the player's pack.
@@ -282,7 +320,7 @@ public sealed partial class FlightAudit
         foreach (var (form, thing) in at.Bodies.Take(6))
         {
             if (!_game.PlayExists(form)) { said.Add($"{form:x8} not there"); continue; }
-            var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
+            var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Bring(form, trail, tried);
             if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             var signature = _game.PlayKind(reference); var body = signature is "NPC_" or "CREA"; if (body && _game.PlayDead(reference) && way.Cause != "SCPT") { said.Add($"{form:x8} dead"); continue; }
             if (body && !_game.PlayDead(reference) && thing != 0 && way.When is "onadd" or "onequip" or "ongrab" && _open.Append(way.Quest).Append(need.Form).Any(quest => Cherished(quest, form))) { said.Add($"{form:x8} is spared: a quest fails with them"); continue; }
@@ -312,7 +350,7 @@ public sealed partial class FlightAudit
     {
         await EndTalk(); Unbind();
         // A menu that a deed left open is closed as a player closes it.
-        for (var since = Time.GetTicksMsec(); (!_game.FlightReady || _game.PlayModal) && Time.GetTicksMsec() - since < 12000;) { await Wait(1); if (_game.PlayModal && !_game.Travelling) Press(Key.Escape); }
+        for (var since = Now; (!_game.FlightReady || _game.PlayModal) && Now - since < 12000;) { await Wait(1); if (_game.PlayModal && !_game.Travelling) Press(Key.Escape); }
         await Until(() => _game.FlightReady, 60, "The player is not free"); if (_game.PlayAway(reference) <= near + .9f) return;
         await GoTo(reference, near); await Wait(1);
     }
@@ -356,7 +394,7 @@ public sealed partial class FlightAudit
                 foreach (var first in way.Needs.Where(first => !first.Either && So(first) == false).ToArray()) if (!await Achieve(first, trail, tried)) break;
                 if (come()) return "said on the way"; if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false) is { } lacking) { came.Add($"{Spoken(way)} waits for {Told(lacking)}"); continue; }
                 came.Add($"{Spoken(way)} set going: {await Carry(way, new("said", topic, 0, "==", 1, false), trail, tried)}");
-                for (var since = Time.GetTicksMsec(); !come() && Time.GetTicksMsec() - since < 90000 && Time.GetTicksMsec() < _until;) { Answer(); await Wait(1); }
+                for (var since = Now; !come() && Now - since < 90000 && !Late;) { Answer(); await Wait(1); }
                 if (come()) return "said; " + string.Join("; ", came);
             }
         }
@@ -384,12 +422,12 @@ public sealed partial class FlightAudit
     /// <summary>Walks beside somebody until it comes about, or until they have stood still for long enough to say that nothing will.</summary>
     private async Task<string> Follow(FalloutFormKey reference, double seconds, Func<bool> come)
     {
-        _company = reference; if (_game.PlayNode(reference) is not { } first) return "not shown"; var legs = _game.LiveHarness; var last = first.GlobalPosition; var walked = 0f; var still = Time.GetTicksMsec(); var began = still;
-        while (!come() && !Skipped() && Time.GetTicksMsec() - began < seconds * 1000 && Time.GetTicksMsec() - still < 30000)
+        _company = reference; if (_game.PlayNode(reference) is not { } first) return "not shown"; var legs = _game.LiveHarness; var last = first.GlobalPosition; var walked = 0f; var still = Now; var began = still;
+        while (!come() && !Late && !Skipped() && Now - began < seconds * 1000 && Now - still < 30000)
         {
             await Wait(2); Unbind(); if (_game.PlayModal) { Press(Key.Escape); continue; }
             if (_game.PlayNode(reference) is not { } node) { legs?.Halt(); if (_game.PlayAbsent(reference) is not null) return "went away"; await Reach(reference); continue; }
-            var step = node.GlobalPosition.DistanceTo(last); last = node.GlobalPosition; if (step > .4f) { walked += step; still = Time.GetTicksMsec(); }
+            var step = node.GlobalPosition.DistanceTo(last); last = node.GlobalPosition; if (step > .4f) { walked += step; still = Now; }
             // On foot behind them; whoever falls far behind catches up at once.
             if (legs?.Walking is not { Active: true }) legs?.Walk(reference.ToString(), "follow", 2.5f);
             if (_game.PlayAway(reference) > 25) { legs?.Halt(); _game.PlayFace(reference, -2.2f); }
@@ -502,10 +540,10 @@ public sealed partial class FlightAudit
         for (var visit = 0; visit < 2; visit++)
         {
             // Whoever is in the middle of saying something to somebody else is let finish.
-            for (var since = Time.GetTicksMsec(); _game.PlayTalk is not { Stands.Phase: not "closed" } && _game.PlayBusy(reference) && Time.GetTicksMsec() - since < 60000;) { Answer(); await Wait(.5); }
+            for (var since = Now; _game.PlayTalk is not { Stands.Phase: not "closed" } && _game.PlayBusy(reference) && Now - since < 60000;) { Answer(); await Wait(.5); }
             if (_game.PlayAway(reference) > 3) await Reach(reference);
             _game.PlayFace(reference, 1.2f); await Wait(.4); var touched = _game.PlayTouch(reference);
-            for (var since = Time.GetTicksMsec(); _game.PlayTalk is not { Stands.Phase: not "closed" } && Time.GetTicksMsec() - since < 6000;) { Answer(); await Frames(1); }
+            for (var since = Now; _game.PlayTalk is not { Stands.Phase: not "closed" } && Now - since < 6000;) { Answer(); await Frames(1); }
             if (_game.PlayTalk is not { Stands.Phase: not "closed" }) return $"touched={touched} says nothing ({_game.PlayHello(reference)}) after {string.Join(" > ", asked)}";
             for (var turn = 0; turn < 4000 && _game.PlayTalk is { } talk && talk.Stands is { Phase: not "closed" } now; turn++)
             {
@@ -537,17 +575,23 @@ public sealed partial class FlightAudit
 
     private async Task EndTalk()
     {
+        // What has been said least comes next, or somebody whose answers lead back to one another would never be left.
+        var used = new Dictionary<FalloutFormKey, int>();
         for (var turn = 0; turn < 3000 && _game.PlayTalk is { } talk && talk.Stands is { Phase: not "closed" } now; turn++)
         {
             if (now.Phase == "speaking") talk.Hurry();
-            else if (now.Choices.Count > 0) talk.Pick(now.Choices.FirstOrDefault(choice => !talk.Leads(choice.Topic)) ?? now.Choices[turn % now.Choices.Count]);
+            else if (now.Choices.Count > 0)
+            {
+                var next = now.Choices.OrderBy(choice => talk.Leads(choice.Topic) ? 1 : 0).ThenBy(choice => used.GetValueOrDefault(choice.Topic)).First();
+                used[next.Topic] = used.GetValueOrDefault(next.Topic) + 1; talk.Pick(next);
+            }
             Answer(); await Frames(1);
         }
     }
 
     // A player of the proof wins every fight. Here that means that no wound lasts.
     private async Task Wait(double seconds)
-    { _game.PlaySay(_game.PlayKey(0x14), "player.restoreactorvalue health 1000"); for (var until = Time.GetTicksMsec() + (ulong)(1000 * seconds); Time.GetTicksMsec() < until;) { Answer(); await Frames(1); } }
+    { _game.PlaySay(_game.PlayKey(0x14), "player.restoreactorvalue health 1000"); for (var until = Now + (ulong)(1000 * seconds); Now < until;) { Answer(); await Frames(1); } }
 
     private static void Press(Key key) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); }
 }

@@ -119,6 +119,9 @@ public partial class RuntimeCoordinator
     internal string PlayAbout(FalloutFormKey who) => PlayNode(who) is not { } node ? "not shown" :
         $"{node.GlobalPosition:f1} away={PlayAway(who):f1} package={_nativeReferences!.CurrentPackage(who)}{(PlayDead(who) ? " dead" : "")}{(_nativeReferences.Get(who).Engagement is not null ? " fighting" : "")}" +
         (World.Actors.RuntimeNativeActorCombat.Find(node) is { } gait ? " " + gait.Gait : "");
+    internal float PlayHour => _nativeGameTime!.ClockHour;
+    /// <summary>Waits an hour as the menu for it would, unless something nearby forbids it.</summary>
+    internal bool PlayWaitHour() => NativeRestRefusal(null, false) is null && PassNativeHour(false);
     internal FalloutFormKey PlayPlace => _nativeReferences!.TravelRegion(_nativeActiveCell!.Cell.FormKey);
     /// <summary>The ten-metre corner of the place where the player stands, so that a way learned from here is known again.</summary>
     internal string PlayCorner => $"{Mathf.FloorToInt(_nativePlayer!.GlobalPosition.X / 10)},{Mathf.FloorToInt(_nativePlayer.GlobalPosition.Z / 10)}";

@@ -31,13 +31,15 @@ public partial class RuntimeCoordinator
         world.StandIn(cells.Count == 0 ? [scene.Cell.FormKey] : cells.Select(cell => cell.FormKey));
     }
 
+    private double _nativeRoutineClock = 60;
     private void AdvanceNativeRoutines(double delta)
     {
+        _nativeRoutineClock += delta;
         if ((_nativeRoutineWait -= delta) > 0 || _nativeReferences is not { } world || _nativeActiveCell is not { } scene || _nativeCurrentCellRoot is not { } root ||
             _nativePlayer is not { } player || _nativeDoorLoading || _nativeGridPending is not null) return;
         _nativeRoutineWait = .2;
         var units = _configuration.World.GameUnitsToMeters; var at = player.GlobalPosition / units;
-        if (world.AdvanceRoutines(scene, scene.Cell.Worldspace is null ? null : NativeExteriorCells(root).ToArray(), [at.X, -at.Z, at.Y], (long)Time.GetTicksMsec()) is { } came)
+        if (world.AdvanceRoutines(scene, scene.Cell.Worldspace is null ? null : NativeExteriorCells(root).ToArray(), [at.X, -at.Z, at.Y], (long)(_nativeRoutineClock * 1000)) is { } came)
             GD.Print($"OPENNV_ROUTINE_ARRIVES actor={came}");
     }
 

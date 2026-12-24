@@ -194,6 +194,7 @@ public partial class RuntimeCoordinator
     internal void PlayContinue() => _launcherEntry = Presentation.Ui.NativeGodotLauncherEntry.Continue;
     /// <summary>Asks for a save; true once it is written.</summary>
     internal bool PlaySaved(bool ask) { if (ask) _nativeOpeningStageDriver!.RequestWorldSave(); return !_nativeOpeningStageDriver!.WorldSaveRequested; }
+    internal string? PlaySaveHeld => _nativeOpeningStageDriver!.WorldSaveHeldBy;
     internal void ClearEyes()
     {
         // Fallout 3's birth goes on by its own clock and would lay the haze down again, and Doc Mitchell asks for a name in the middle of anything.

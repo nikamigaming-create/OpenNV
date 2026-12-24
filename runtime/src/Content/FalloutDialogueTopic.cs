@@ -220,10 +220,14 @@ internal sealed partial class FalloutDialogueTopic
     internal static IEnumerable<string> CodeLines(string script) => script.Split('\n')
         .Select(line => line.Split(';')[0].Trim()).Where(line => line.Length != 0);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack, System.Collections.Concurrent.ConcurrentDictionary<string, ILookup<string, FalloutPluginRecord>>> Names = [];
     internal static FalloutPluginRecord Find(FalloutPluginStack stack, string signature, string editorId)
     {
-        var matches = stack.EffectiveRecords(signature).Where(record => record.ReadSubrecords().Any(field =>
-            field.Signature == "EDID" && Text(field.Data.Span).Equals(editorId, StringComparison.OrdinalIgnoreCase))).ToArray();
+        // Named things are asked for by name all the time: all names of a kind are read once.
+        var named = Names.GetOrCreateValue(stack).GetOrAdd(signature, kind => stack.EffectiveRecords(kind)
+            .SelectMany(record => record.ReadSubrecords().Where(field => field.Signature == "EDID").Select(field => Text(field.Data.Span)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => (name, record)))
+            .ToLookup(row => row.name, row => row.record, StringComparer.OrdinalIgnoreCase));
+        var matches = named[editorId].ToArray();
         return matches.Length == 1 ? matches[0] :
             throw new InvalidDataException($"Expected one winning {signature} with EDID {editorId}, found {matches.Length}.");
     }

@@ -116,7 +116,8 @@ internal sealed partial class QuestProof
         IEnumerable<string> True(string kind, int index = 0) => yes ? Forms().Select(form => Need(kind, form, index, "==", 1, either)) : [];
         switch (command)
         {
-            case "getstage": return Fits(sign, 0, value) ? [] : Forms().SelectMany(quest => (_stages.GetValueOrDefault(quest) ?? []).Select(stage => stage.Index).Where(stage => Fits(sign, stage, value)).Order().Take(1).Select(stage => Need("stage", quest, stage, "==", 1, either)));
+            // How far a quest has come. Several steps may do for that, and one that has been passed no longer does.
+            case "getstage": return Forms().Where(_stages.ContainsKey).Select(quest => Need("at", quest, 0, sign, value, either));
             case "getstagedone": return True("stage", second);
             case "getquestrunning": return True("runs");
             case "getquestcompleted": return True("done");

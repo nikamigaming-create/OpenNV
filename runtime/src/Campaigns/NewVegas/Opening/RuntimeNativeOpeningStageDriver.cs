@@ -101,6 +101,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _saveRequested = true;
     }
     internal bool WorldSaveRequested => _saveRequested;
+    internal string? WorldSaveHeldBy => _saveRequested ? _saveAdmissionBlocker : null;
     internal bool HasCampaignSave => File.Exists(_savePath);
     internal string PlayerName => _playerName;
     internal int PlayerLevel => SourcePlayerLevel;

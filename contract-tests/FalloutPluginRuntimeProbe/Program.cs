@@ -10,6 +10,10 @@ using OpenNV.Runtime.World.Cells;
 if (args is ["--test-runtime-knowledge"]) { RuntimeKnowledgeGraphContracts.Run(); CompiledScriptContracts.Run(); ScriptIntegerCellContracts.Run(); return; }
 if (args is ["--audit-compiled-scripts", var compiledInstall]) { CompiledScriptContracts.Owned(compiledInstall); return; }
 if (args is ["--audit-script-integer-locals", var integerInstall]) { ScriptIntegerCellContracts.Owned(integerInstall); return; }
+if (args is ["--test-field-look", .. var lookedInstalls])
+{
+    FieldLookContracts.Run(); foreach (var install in lookedInstalls) FieldLookContracts.Owned(install); return;
+}
 if (args is ["--test-model-roots"]) { CellModelPathContracts.Run(); return; }
 if (args is ["--owned-tree-nif-models", var treeModelsRoot])
 {
@@ -187,6 +191,7 @@ WeatherLightingContracts.Run();
 CellLightingContracts.Run();
 PlacedLightEnableContracts.Run();
 CellGraphAuditContracts.Run();
+FieldLookContracts.Run();
 CompiledScriptContracts.Run();
 RuntimeKnowledgeGraphContracts.Run();
 ScriptIntegerCellContracts.Run();

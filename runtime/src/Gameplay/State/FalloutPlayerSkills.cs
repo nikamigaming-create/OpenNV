@@ -115,10 +115,18 @@ internal sealed partial class FalloutPlayerSkills
         finally { _evaluating.Remove(value); }
     }
 
-    internal IReadOnlyList<FalloutAbilityModifier> Modifiers(int actorValue, FalloutActorValuePool pool) => ConstantEffects()
-        .SelectMany(form => OwnedModifiers(form)).Where(effect => effect.ActorValue == actorValue && effect.Pool == pool &&
-            Applies(effect.Conditions))
-        .Concat(pool == FalloutActorValuePool.Temporary ? TimedNow(actorValue) : []).ToArray();
+    internal IReadOnlyList<FalloutAbilityModifier> Modifiers(int actorValue, FalloutActorValuePool pool)
+    {
+        List<FalloutAbilityModifier>? found = null;
+        foreach (var form in ConstantEffects())
+        {
+            var changes = OwnedModifiers(form);
+            for (var index = 0; index < changes.Count; index++)
+                if (changes[index] is var effect && effect.ActorValue == actorValue && effect.Pool == pool && Applies(effect.Conditions)) (found ??= []).Add(effect);
+        }
+        if (pool == FalloutActorValuePool.Temporary) foreach (var effect in TimedNow(actorValue)) (found ??= []).Add(effect);
+        return found ?? (IReadOnlyList<FalloutAbilityModifier>)[];
+    }
 
     private IEnumerable<FalloutAbilityModifier> TimedNow(int actorValue) => (Timed?.Invoke(actorValue) ?? []).Where(effect => Applies(effect.Conditions));
 
@@ -159,9 +167,22 @@ internal sealed partial class FalloutPlayerSkills
     /// <summary>What scripts have given or taken from the effects somebody always has.</summary>
     internal Func<IEnumerable<FalloutFormKey>, IEnumerable<FalloutFormKey>>? Granted { get; set; }
 
-    private IEnumerable<FalloutFormKey> ConstantEffects() => (Granted?.Invoke(OwnConstantEffects()) ?? OwnConstantEffects()).Concat(States?.Invoke() ?? []);
+    private IEnumerable<FalloutFormKey> ConstantEffects() => (OwnConstantEffects() is var own && Granted is { } granted ? granted(own) : own).Concat(States?.Invoke() ?? []);
 
-    private IEnumerable<FalloutFormKey> OwnConstantEffects() =>
+    private readonly List<(FalloutFormKey Form, int Rank)> _ownSources = [], _ownAsked = []; private FalloutFormKey[]? _own;
+    /// <summary>What race, perks and clothes give all the time. Every value of the player asks for it many times a frame, so it is only put together
+    /// again once one of those has changed.</summary>
+    private FalloutFormKey[] OwnConstantEffects()
+    {
+        _ownAsked.Clear(); _ownAsked.Add((_race(), 0));
+        foreach (var trait in _traits()) { var perk = _records.RuntimeFormKey(trait.RuntimeFormId); _ownAsked.Add((perk, RankOf(perk))); }
+        foreach (var perk in _acquiredPerks()) _ownAsked.Add((perk, RankOf(perk)));
+        foreach (var worn in _inventory.Equipped) _ownAsked.Add((_records.RuntimeFormKey(worn), -1));
+        if (_own is { } known && System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_ownAsked).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_ownSources))) return known;
+        var made = GatherConstantEffects().ToArray(); _ownSources.Clear(); _ownSources.AddRange(_ownAsked); return _own = made;
+    }
+
+    private IEnumerable<FalloutFormKey> GatherConstantEffects() =>
         Links(_actor, "SPLO").Concat(Links(_race(), "SPLO"))
             .Concat(Perks.SelectMany(perk => _abilities.Perk(perk, RankOf(perk)).Spells)).Distinct()
             .Concat(_inventory.Equipped.Select(_records.RuntimeFormKey).Where(form => _records.GetEffective(form).Signature == "ARMO")

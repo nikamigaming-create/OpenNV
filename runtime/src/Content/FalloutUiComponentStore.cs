@@ -51,6 +51,7 @@ internal sealed partial class FalloutUiComponentStore
     private readonly Dictionary<string, string> _stringOverrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _detachedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Tile> _tiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Tile? Tile, string Key)> _ledTo = new(StringComparer.OrdinalIgnoreCase);
     internal long Revision { get; private set; }
 
     private FalloutUiComponentStore(FalloutPluginStack? records, IEnumerable<XElement> roots)
@@ -155,10 +156,11 @@ internal sealed partial class FalloutUiComponentStore
     internal bool TryFloatOverride(string path, out float value)
     {
         value = 0;
-        if (!TrySplitTrait(path, out var segments, out var trait)) return false;
-        var tile = ResolveTile(segments, alt: true);
-        if (tile is null) return false;
-        return IsDetached(tile) || _floatOverrides.TryGetValue(Key(tile, trait), out value);
+        if (_floatOverrides.Count == 0 && _detachedPaths.Count == 0) return false;
+        // Every number of every menu that is drawn asks. The tiles never change, so where a path leads is only looked for once.
+        if (!_ledTo.TryGetValue(path, out var led))
+            _ledTo[path] = led = TrySplitTrait(path, out var segments, out var trait) && ResolveTile(segments, alt: true) is { } found ? (found, Key(found, trait)) : default;
+        return led.Tile is { } tile && ((_detachedPaths.Count != 0 && IsDetached(tile)) || _floatOverrides.TryGetValue(led.Key, out value));
     }
 
     internal bool SetString(string path, string value, bool alt = false, string? formatting = null)

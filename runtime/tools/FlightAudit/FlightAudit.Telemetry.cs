@@ -17,13 +17,14 @@ public sealed partial class FlightAudit
     /// <summary>Prints a deed of the quest player and keeps the last few for the page.</summary>
     private void Report(string line)
     {
-        GD.Print(line); _deeds.Enqueue(line.Replace("OPENNV_QUEST_", "", StringComparison.Ordinal)); while (_deeds.Count > 6) _deeds.Dequeue(); _deedSince = Time.GetTicksMsec();
+        GD.Print($"{line} @{Time.GetTicksMsec() / 1000}s/{Now / 1000}s"); _deeds.Enqueue(line.Replace("OPENNV_QUEST_", "", StringComparison.Ordinal)); while (_deeds.Count > 6) _deeds.Dequeue(); _deedSince = Time.GetTicksMsec();
     }
 
     private bool Skipped() { if (!_skip) return false; _skip = false; Report("OPENNV_QUEST_SKIPPED by a word from outside"); return true; }
 
     public override void _Process(double delta)
     {
+        Pass(delta);
         if (_questForm == 0 || (_sinceFeed += delta) < .25) return; _sinceFeed = 0;
         if (_feed is null)
         {
@@ -46,7 +47,7 @@ public sealed partial class FlightAudit
         var talk = _game.PlayTalk?.Stands; var rows = new List<string>
         {
             $"quest\t{_questInHand} {Standing(_questForm)}",
-            $"left\t{(_until > Time.GetTicksMsec() ? (_until - Time.GetTicksMsec()) / 1000 : 0)} s",
+            $"left\t{(_until > Now ? (_until - Now) / 1000 : 0)} s",
             $"deed\t{(Time.GetTicksMsec() - _deedSince) / 1000} s ago",
             $"player\t{_game.PlayWhere}{(_game.PlayModal ? " in a menu" : "")}{(_game.Travelling ? " travelling" : "")}{(_game.FlightReady ? "" : " not free")}",
             $"hand\t{(_game.FlightReady ? $"{_game.PlayRounds.Loaded}+{_game.PlayRounds.Reserve} {_game.HandState}" : "")}",

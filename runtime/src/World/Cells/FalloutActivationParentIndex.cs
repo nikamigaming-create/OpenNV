@@ -13,11 +13,12 @@ internal sealed record FalloutActivationParentIndex(
     {
         var children = new Dictionary<FalloutFormKey, List<(FalloutFormKey, float)>>();
         var issues = new List<FalloutActivationParentIssue>();
-        foreach (var reference in new[] { "REFR", "ACHR", "ACRE", "PGRE", "PMIS" }.SelectMany(records.EffectiveRecords))
+        FalloutPluginRecord[] references = [.. new[] { "REFR", "ACHR", "ACRE", "PGRE", "PMIS" }.SelectMany(records.EffectiveRecords).Where(reference => !reference.IsDeleted)];
+        var declared = references.Across(reference => reference.Find("XAPR") is null ? [] : FalloutActivationParents.Read(reference), cancellation);
+        for (var index = 0; index < references.Length; index++)
         {
-            cancellation.ThrowIfCancellationRequested();
-            if (reference.IsDeleted) continue;
-            foreach (var declaration in FalloutActivationParents.Read(reference))
+            var reference = references[index];
+            foreach (var declaration in declared[index])
             {
                 var error = !records.TryGetWinner(declaration.Parent, out var parent) ? "missing parent" :
                     parent.IsDeleted ? "deleted winning parent" :

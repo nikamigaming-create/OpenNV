@@ -80,6 +80,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
             return;
         }
         var execute = _execute ?? throw new NotSupportedException("Player active effects have no genuine script executor.");
+        // Every value that is read comes by here, and most people have no effect with a script to it.
+        if (_entries.Count == 0 && Array.TrueForAll(selection, form => _declarations.Scripts(form).Count == 0)) return;
         _synchronizing = true; _synchronizingSelection = selection;
         try
         {

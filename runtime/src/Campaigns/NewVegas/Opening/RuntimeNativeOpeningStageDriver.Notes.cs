@@ -40,7 +40,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                     quest => _quests.Stage(quest), conditions.Evaluate, random: _ingestibleSoundRandom.NextBounded)
                     ?? throw new InvalidDataException("The note has no available voice response.");
                 told = info;
-                _pipBoyNoteVoices ??= new(source.ResourcePathsUnder("sound/voice"));
+                _pipBoyNoteVoices ??= source.Voices;
                 for (var index = 0; index < info.Responses.Count; index++)
                 {
                     if (info.Responses[index].Sound is { } responseSound)

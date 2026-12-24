@@ -291,12 +291,17 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         return false;
     }
 
+    private string[]? _archivedNames;
+
     internal IReadOnlyList<string> ResourcePathsUnder(string logicalDirectory)
     {
         var prefix = FalloutBsaArchive.CanonicalPath(logicalDirectory).TrimEnd('\\') + "\\";
         ArchiveWarmup.GetAwaiter().GetResult();
-        var paths = _archiveWinners.Keys.Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Everything is archived under its name in order, so what lies in one folder lies side by side.
+        var sorted = _archivedNames ??= [.. _archiveWinners.Keys.Order(StringComparer.OrdinalIgnoreCase)];
+        var from = Array.BinarySearch(sorted, prefix, StringComparer.OrdinalIgnoreCase); if (from < 0) from = ~from;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (; from < sorted.Length && sorted[from].StartsWith(prefix, StringComparison.OrdinalIgnoreCase); from++) paths.Add(sorted[from]);
         paths.UnionWith(_layers.ResourcePathsUnder(logicalDirectory));
         return paths.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }

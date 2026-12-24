@@ -90,7 +90,7 @@ internal partial class RuntimeNativeSpeech
         if (response.Sound is { } record) path = FalloutSoundRecordReader.Read(_stack, record).LogicalPath;
         else
         {
-            _voiceIndex ??= new((RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.")).ResourcePathsUnder("sound/voice"));
+            _voiceIndex ??= (RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.")).Voices;
             path = _voiceIndex.ResolveOrUnrecorded(voice.Identity ?? throw new InvalidOperationException("Source voice type was lost."), info, voice.ResponseIndex)?.AudioPath;
         }
         voice.UtteranceActive = true;

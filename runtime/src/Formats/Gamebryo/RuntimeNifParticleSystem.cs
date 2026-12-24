@@ -387,11 +387,29 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.Particle);
-        BeginParentMotion(delta); Advance((float)delta); EndParentMotion();
-        Publish();
+        _owed += delta; var (seen, pace) = Attention();
+        if (_owed < pace) return;
+        var span = _owed; _owed = 0;
+        BeginParentMotion(span); Advance((float)span, pace > 0 ? 1f / 15f : 1f / 60f); EndParentMotion();
+        if (seen) Publish();
     }
 
-    internal void Advance(float delta)
+    // Time that has gone by in the world but not yet for smoke that nobody looks at.
+    private double _owed;
+    /// <summary>What is behind the eyes is not drawn and gets by with a coarse life until somebody turns round; what is far off moves a little less often.</summary>
+    private (bool Seen, double Pace) Attention()
+    {
+        if (_publicationCalls == 0 || GetViewport().GetCamera3D() is not { } camera) return (true, 0);
+        if (!IsVisibleInTree()) return (false, .1);
+        var middle = _publishedBounds.GetCenter(); var reach = _publishedBounds.Size.Length() * .5f;
+        if (!_source.WorldSpace) { var pose = GlobalTransform; middle = pose * middle; reach *= pose.Basis.Scale.Abs()[(int)pose.Basis.Scale.Abs().MaxAxisIndex()]; }
+        var eyes = camera.GlobalTransform; var away = middle - eyes.Origin;
+        // Both eyes of a headset look well within the half of the world before the face.
+        if (away.Dot(-eyes.Basis.Z.Normalized()) < -(reach + 4)) return (false, .1);
+        return (true, away.Length() - reach > 110 ? .05 : 0);
+    }
+
+    internal void Advance(float delta, float longest = 1f / 60f)
     {
         RequireConfigured();
         if (!float.IsFinite(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
@@ -404,7 +422,7 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             double remaining = delta;
             while (remaining > 0)
             {
-                var step = (float)Math.Min(remaining, 1f / 60f);
+                var step = (float)Math.Min(remaining, longest);
                 var next = remaining - step;
                 if (step <= 0 || next >= remaining)
                     throw new InvalidDataException("Particle lifetime cannot represent advancing time.");

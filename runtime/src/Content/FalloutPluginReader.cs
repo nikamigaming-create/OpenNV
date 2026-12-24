@@ -235,6 +235,24 @@ internal sealed class FalloutPluginRecord
             !presetDictionary;
     }
 
+    /// <summary>
+    /// The first field of that name, or null. For looking through very many records for the few that matter: it looks straight into the file,
+    /// keeps nothing and waits for nobody. What is packed is unpacked for it, and what is wrong in a record is told as by a full read.
+    /// </summary>
+    internal byte[]? Find(string signature) => Seek(signature, out var found) ? found :
+        ReadSubrecords().Where(field => field.Signature == signature).Select(field => field.Data.ToArray()).FirstOrDefault();
+
+    /// <summary>False when a look into the file shows that there is no field of that name; whoever reads the record in full anyway need not be told twice.</summary>
+    internal bool MayHold(string signature) => !Seek(signature, out var found) || found is not null;
+
+    private bool Seek(string signature, out byte[]? found)
+    {
+        found = null; if (ReadObserver is not null || Made is not null) return false;
+        if (!IsCompressed) return _plugin.Look(_dataOffset, _storedSize, signature, out found);
+        foreach (var field in ParseSubrecords(ReadUncachedData())) if (field.Signature == signature) { found = field.Data.ToArray(); break; }
+        return true;
+    }
+
     internal IEnumerable<FalloutPluginSubrecord> ReadSubrecords()
     {
         if (_plugin.KeptFields(this) is { } kept) return kept;
@@ -521,6 +539,47 @@ internal sealed class FalloutPlugin : IDisposable
         return result;
     }
 
+    private System.IO.MemoryMappedFiles.MemoryMappedFile? _map; private System.IO.MemoryMappedFiles.MemoryMappedViewAccessor? _view;
+
+    /// <summary>Whether the fields that lie there could be read through; if so, a copy of the first one of that name, or null.</summary>
+    internal bool Look(long at, int size, string signature, out byte[]? found)
+    {
+        found = null; if (_handle is null || at < 0 || size < 0 || at > _length - size || signature.Length != SignatureSize) return false;
+        if (Volatile.Read(ref _view) is not { } view)
+            lock (_recordDataGate)
+            {
+                ObjectDisposedException.ThrowIf(_handle.IsClosed, this); EnsureUnchanged();
+                if (_view is null)
+                {
+                    _map = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(_handle, null, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read, HandleInheritability.None, true);
+                    Volatile.Write(ref _view, _map.CreateViewAccessor(0, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read));
+                }
+                view = _view!;
+            }
+        var lent = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Max(1, size));
+        try
+        {
+            view.SafeMemoryMappedViewHandle.ReadSpan((ulong)(view.PointerOffset + at), lent.AsSpan(0, size));
+            ReadOnlySpan<byte> data = lent.AsSpan(0, size); var offset = 0; uint? extended = null;
+            Span<byte> name = stackalloc byte[SignatureSize]; for (var index = 0; index < SignatureSize; index++) name[index] = (byte)signature[index];
+            while (offset < size)
+            {
+                if (size - offset < SubrecordHeaderSize) return false;
+                var here = data.Slice(offset, SignatureSize); var declared = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + SignatureSize)..]); offset += SubrecordHeaderSize;
+                if (here.SequenceEqual("XXXX"u8))
+                {
+                    if (declared != sizeof(uint) || extended.HasValue || size - offset < sizeof(uint)) return false;
+                    extended = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]); offset += sizeof(uint); continue;
+                }
+                var length = extended ?? declared; extended = null; if (length > size - offset) return false;
+                if (here.SequenceEqual(name)) { found = data.Slice(offset, (int)length).ToArray(); return true; }
+                offset += (int)length;
+            }
+            return !extended.HasValue;
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(lent); }
+    }
+
     internal (int Entries, long Bytes, long Decodes) RecordCacheState
     {
         get { lock (_recordDataGate) return (_recordData.Count, _recordDataBytes, _recordDataDecodes); }
@@ -623,7 +682,7 @@ internal sealed class FalloutPlugin : IDisposable
             _recordDataHashes.Clear(); _recordFields.Clear(); _recordReads.Clear();
             _recordDataLru.Clear();
             _recordDataBytes = 0;
-            _handle?.Dispose();
+            _view?.Dispose(); _map?.Dispose(); _handle?.Dispose();
         }
     }
 

@@ -6,6 +6,8 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutLodBlock(int Level, int X, int Y, string Terrain, string? Objects)
 {
+    // Where it lies tells it apart; the names of its files need not be gone through for that.
+    public override int GetHashCode() => HashCode.Combine(Level, X, Y);
     internal float Distance(float x, float y) => Math.Max(
         Math.Max(X * 4096f - x, x - (X + Level) * 4096f),
         Math.Max(Y * 4096f - y, y - (Y + Level) * 4096f));

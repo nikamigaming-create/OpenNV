@@ -420,26 +420,27 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal long CountEmbeddedQuestScripts(CancellationToken cancellation = default)
     {
-        lock (_sourceIndexGate)
+        // This source-only scalar is shared by independently owned menu and
+        // restored script clocks. Reuse never outlives the original files.
+        long? Known() { lock (_sourceIndexGate) { ValidateIndexSources(cancellation); return _sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts; } }
+        if (Known() is { } cached) return cached;
+        // Nobody else who wants an index waits while the records are looked through.
+        lock (_embeddedQuestScriptTurn)
         {
-            // This source-only scalar is shared by independently owned menu and
-            // restored script clocks. Reuse never outlives the original files.
-            ValidateIndexSources(cancellation);
-            if ((_sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts) is { } cached) return cached;
-            var count = 0L;
-            foreach (var record in EffectiveRecords())
-            {
-                cancellation.ThrowIfCancellationRequested();
-                if (record.Signature != "SCPT")
-                    foreach (var header in record.ReadSubrecords().Where(field => field.Signature == "SCHR"))
-                        if (IsQuestScriptHeader(header.Data.Span)) count = checked(count + 1);
-            }
+            if (Known() is { } made) return made;
+            var count = EffectiveRecords().Across(record => record.Signature == "SCPT" || !record.MayHold("SCHR") ? 0L :
+                record.ReadSubrecords().LongCount(field => field.Signature == "SCHR" && IsQuestScriptHeader(field.Data.Span)), cancellation).Sum();
             cancellation.ThrowIfCancellationRequested();
-            if (_sharedSource is { } backing) backing.EmbeddedQuestScripts = count;
-            else _embeddedQuestScripts = count;
+            lock (_sourceIndexGate)
+            {
+                ValidateIndexSources(cancellation);
+                if (_sharedSource is { } backing) backing.EmbeddedQuestScripts = count;
+                else _embeddedQuestScripts = count;
+            }
             return count;
         }
     }
+    private readonly object _embeddedQuestScriptTurn = new();
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Concurrent.ConcurrentDictionary<(Type, FalloutFormKey?), object>> IndexTurns = [];
 
@@ -596,4 +597,23 @@ internal sealed partial class FalloutPluginStack : IDisposable
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
 
+}
+
+internal static class FalloutPluginRecordsAcross
+{
+    /// <summary>Reads one thing out of each of many records, over all processors, and gives the answers in the records' own order. What a
+    /// record is wrong about is thrown as it would be if they were read one after another.</summary>
+    internal static T[] Across<T>(this IReadOnlyList<FalloutPluginRecord> records, Func<FalloutPluginRecord, T> read, CancellationToken cancellation = default)
+    {
+        var found = new T[records.Count];
+        // A handful is read quicker than the others could be set to work.
+        if (records.Count < 256) { for (var index = 0; index < found.Length; index++) { cancellation.ThrowIfCancellationRequested(); found[index] = read(records[index]); } return found; }
+        try
+        {
+            Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, Math.Max(1, records.Count)), new ParallelOptions { CancellationToken = cancellation },
+                range => { for (var index = range.Item1; index < Math.Min(range.Item2, records.Count); index++) { cancellation.ThrowIfCancellationRequested(); found[index] = read(records[index]); } });
+        }
+        catch (AggregateException many) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(many.Flatten().InnerExceptions[0]); }
+        return found;
+    }
 }
