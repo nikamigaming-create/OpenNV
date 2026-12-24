@@ -17,7 +17,12 @@ internal sealed record FalloutRegionAudio(FalloutFormKey Region, byte Priority, 
     internal static FalloutRegionAudio Read(FalloutPluginRecord record)
     {
         if (record.Signature != "REGN") throw new InvalidDataException("Region audio requires REGN.");
-        FalloutFormKey? Form(ReadOnlySpan<byte> data) => record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data));
+        // One shipped list of New Vegas names two sounds of a file that is not there. They are not heard; the others are.
+        FalloutFormKey? Form(ReadOnlySpan<byte> data)
+        {
+            try { return record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)); }
+            catch (FalloutPluginFormatException) { return null; }
+        }
         var mine = false; byte priority = 0; var overrides = false; FalloutFormKey? incidental = null;
         var sounds = new List<FalloutRegionSound>(); var battle = new List<FalloutFormKey>();
         foreach (var field in record.ReadSubrecords())

@@ -262,6 +262,7 @@ internal sealed partial class QuestProof
                 foreach (var quest in Each(At(0), "QUST"))
                     foreach (var stage in _stages.GetValueOrDefault(quest) ?? []) if (At(1).Values?.Contains(stage.Index) ?? true) { Fact("stage", quest, stage.Index); Fact("runs", quest); }
                 return Worth.Any;
+            case "showmessage" or "showwarning": foreach (var message in Each(At(0), "MESG")) Shows(message); return Worth.Any;
             case "startquest": foreach (var quest in Each(At(0), "QUST")) Fact("runs", quest); return Worth.Any;
             case "completequest": foreach (var quest in Each(At(0), "QUST")) Fact("done", quest); return Worth.Any;
             case "failquest": foreach (var quest in Each(At(0), "QUST")) Fact("failed", quest); return Worth.Any;
@@ -270,7 +271,7 @@ internal sealed partial class QuestProof
                 foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) if (At(1).Values?.Contains(goal) ?? true) Fact(command == "setobjectivedisplayed" ? "shown" : "met", quest, goal);
                 return Worth.Any;
             case "completeallobjectives": foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) Fact("met", quest, goal); return Worth.Any;
-            case "activate": if (arguments.Length > 1 && At(1).MayHold) foreach (var reference in Whom()) Fact("worked", reference); return Worth.Any;
+            case "activate": if (target?.Values is not { } touched || touched.Any(one => scope?.Selves.Contains((uint)one) == true)) Opens(); if (arguments.Length > 1 && At(1).MayHold) foreach (var reference in Whom()) Fact("worked", reference); return Worth.Any;
             case "enable":
                 if (target is { Values: null }) _strange.Add("enable of an unknown reference in " + _why);
                 foreach (var reference in Whom()) Fact("on", reference);

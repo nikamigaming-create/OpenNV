@@ -343,7 +343,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         var contract = _vigorContract ?? throw new NotSupportedException("SPECIAL tester menu has no source device contract.");
         _specialMenuContract = contract with { RequiredTotal = total };
         _vigorEntry = new RuntimeNativeVigorEntry();
-        AddChild(_vigorEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _vigorEntry);
         _vigorEntry.Accepted += AcceptSpecial;
         _vigorEntry.Configure(_specialMenuContract, Special, _pluginStack, _imageSpacePresenter());
         _player.SetModalInput(true);
@@ -573,7 +573,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_nameEntry is not null)
             return;
         _nameEntry = new RuntimeNativePlayerNameEntry();
-        AddChild(_nameEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _nameEntry);
         _nameEntry.Accepted += AcceptPlayerName;
         _nameEntry.Configure(_playerName, _pluginStack);
         GD.Print(
@@ -637,7 +637,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _raceMenuCommand = sourceCommand ?? pendingCommand ?? "showracemenu";
         var modelPath = RaceMenuModel(_raceMenuCommand);
         var entry = new RuntimeNativeRaceSexEntry();
-        AddChild(entry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, entry);
         _player.SetModalInput(true);
         entry.Accepted += AcceptCharacter;
         entry.Failed += error =>
@@ -746,7 +746,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_tagSkillEntry is not null)
             return;
         _tagSkillEntry = new RuntimeNativeTagSkillEntry();
-        AddChild(_tagSkillEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _tagSkillEntry);
         _tagSkillEntry.Accepted += AcceptTagSkills;
         _tagSkillEntry.Failed += error => ExecutionError = error.Message;
         var request = _tagMenuRequest ?? new(_tagSkillContract?.RequiredCount ??
@@ -804,7 +804,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         var contract = _traitFarewellContract ?? throw new NotSupportedException("Trait menu has no source creation contract.");
         _traitEntry = new RuntimeNativeTraitEntry();
-        AddChild(_traitEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _traitEntry);
         _traitEntry.Accepted += AcceptTraits;
         _traitEntry.Failed += error => ExecutionError = error.Message;
         _traitEntry.Configure(_pluginStack, contract, _traits);

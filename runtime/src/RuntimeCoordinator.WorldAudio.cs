@@ -40,7 +40,7 @@ public partial class RuntimeCoordinator
                 if (kind.Signature == "STAT") { if (FalloutMusicMarker.Read(record) is { } marker) markers.Add(marker); }
                 else if (FalloutReferencePrimitive.Read(record) is { } volume) rooms.Add((reference.Base, volume, ReferenceTransform(reference)));
             }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
             { if (_nativeAudioRefusals.Add(error.Message)) GD.PushWarning($"OPENNV_WORLD_SOUND_DIVERGENCE reference={reference.FormKey}: {error.Message}"); }
         }
         return _nativeAudioPlace = (scene, FalloutWorldMusic.RoomOf(_nativePluginStack!, scene.Cell), rooms, markers);

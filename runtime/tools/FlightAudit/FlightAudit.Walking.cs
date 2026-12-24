@@ -71,6 +71,58 @@ public sealed partial class FlightAudit
         await Wait(.6); var went = _game.PlayStands - from; Report($"OPENNV_QUEST_SCRAMBLE {from:f1} -> {_game.PlayStands:f1}"); return went.Length() > .9f || _game.PlayPlace != place;
     }
 
+    /// <summary>
+    /// Runs along the walking map with the player's own keys, as anybody would who can see where they are going. False when it got no further:
+    /// then the careful search has to find the next few steps.
+    /// </summary>
+    private async Task<bool> Run(FalloutFormKey reference, float near, HashSet<FalloutFormKey> doors)
+    {
+        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+        var place = _game.PlayPlace; var way = _game.PlayPath(reference); var next = 0; if (way.Length == 0) return false;
+        var goal = way[^1]; var asked = Time.GetTicksMsec(); var since = asked; var gained = asked; var healed = asked; var stood = _game.PlayStands; var least = float.PositiveInfinity; var opened = false; var side = ""; var start = asked; var begun = stood; var ran = 0f; var step = stood;
+        void Aside(string action) { if (side == action) return; if (side.Length != 0) Input.ActionRelease(side); side = action; if (side.Length != 0) Input.ActionPress(side); }
+        Input.ActionPress(_game.PlayAheadAction);
+        try
+        {
+            while (_game.PlayPlace == place && !_game.PlayModal && !_game.Travelling && _game.PlayTalk is not { Stands.Phase: not "closed" })
+            {
+                var now = Time.GetTicksMsec(); var at = _game.PlayStands; ran += at.DistanceTo(step); step = at; if (_game.PlayAway(reference) <= near + .5f) return true;
+                if (now - healed > 1000) { healed = now; _game.PlaySay(_game.PlayKey(0x14), "player.restoreactorvalue health 1000"); }
+                // Whoever is walked up to may be walking too.
+                if (now - asked > 1500 && _game.PlayNode(reference) is { } node && Flat(node.GlobalPosition, goal) > 2.5f) { way = _game.PlayPath(reference); if (way.Length == 0) return false; next = 0; goal = node.GlobalPosition; asked = now; least = float.PositiveInfinity; }
+                while (next < way.Length && Flat(way[next], at) < .55f && Math.Abs(way[next].Y + .9f - at.Y) < 1.6f) next++;
+                if (next >= way.Length) return _game.PlayAway(reference) <= near + 1.5f;
+                var left = Flat(way[next], at); for (var index = next + 1; index < way.Length; index++) left += Flat(way[index], way[index - 1]);
+                if (left < least - .5f) { least = left; gained = now; } else if (now - gained > 7000) return false;
+                if (at.DistanceTo(stood) > .3f) { stood = at; since = now; opened = false; Aside(""); Input.ActionRelease(_game.PlayJumpAction); }
+                else if (now - since > 4200) return false;
+                else if (now - since > 900 && !opened)
+                {
+                    opened = true;
+                    if (_game.PlayShutDoor(doors) is { } shut)
+                    {
+                        doors.Add(shut); Input.ActionRelease(_game.PlayAheadAction); await Wait(.2); _game.PlaySay(shut, "unlock"); var touched = _game.PlayTouch(shut); await Wait(.3);
+                        for (var waited = Time.GetTicksMsec(); !_game.PlayDoorSettled(shut) && Time.GetTicksMsec() - waited < 6000;) { Answer(); await Frames(1); }
+                        Report($"OPENNV_QUEST_OPENS {shut} touched={touched}"); since = gained = Time.GetTicksMsec(); Input.ActionPress(_game.PlayAheadAction);
+                    }
+                }
+                // Held up by an edge: over it, or round it to one side and then to the other.
+                else if (now - since > 400)
+                {
+                    if ((now - since) / 450 % 2 == 0) Input.ActionPress(_game.PlayJumpAction); else Input.ActionRelease(_game.PlayJumpAction);
+                    Aside(now - since > 3000 ? _game.PlaySideActions[1] : now - since > 1700 ? _game.PlaySideActions[0] : "");
+                }
+                _game.PlayLook(new(way[next].X, at.Y + .6f, way[next].Z)); Answer(); await Frames(1);
+            }
+            return true;
+        }
+        finally
+        {
+            Input.ActionRelease(_game.PlayAheadAction); Input.ActionRelease(_game.PlayJumpAction); Aside("");
+            GD.Print($"OPENNV_QUEST_RUN {way.Length} corners, {next} passed, {begun.DistanceTo(_game.PlayStands):f0} m away from the start in {(Time.GetTicksMsec() - start) / 1000.0:f1} s, ran {ran:f0} m, running={_game.PlayRuns} at {_game.PlayStands:f1}");
+        }
+    }
+
     /// <summary>Goes to somebody or something, on foot as far as that is a walk, and says how it went.</summary>
     private async Task<bool> GoTo(FalloutFormKey reference, float near = 1.6f)
     {
@@ -89,10 +141,31 @@ public sealed partial class FlightAudit
             }
         for (var since = Time.GetTicksMsec(); _game.PlayNode(reference) is null && _game.PlaySamePlace(reference) && Time.GetTicksMsec() - since < 4000;) { Answer(); await Frames(1); }
         if (_game.PlayAway(reference) > FarMetres) await Jump(reference);
-        else if (_game.PlayAway(reference) > near + .9f && !await Walk(reference, near)) await Jump(reference);
+        else if (_game.PlayAway(reference) > near + .9f)
+        {
+            // What stands on a roof or in a yard is reached through the house.
+            if (_around < 2 && _game.PlayRoundabout(reference) is { } inside)
+            {
+                _around++;
+                try
+                {
+                    if (await GoTo(inside, 1.5f))
+                    {
+                        var from = _game.PlayPlace; _game.PlaySay(inside, "unlock"); var touched = _game.PlayTouch(inside);
+                        for (var since = Time.GetTicksMsec(); _game.PlayPlace == from && (_game.Travelling || Time.GetTicksMsec() - since < 12000) && Time.GetTicksMsec() - since < 90000;) { Answer(); await Frames(1); }
+                        if (_game.PlayPlace != from) await Until(() => _game.FlightReady && !_game.Travelling && _game.GroundSettled, 120, "The door did not open the way");
+                        Report($"OPENNV_QUEST_AROUND {inside} touched={touched} leads to {_game.PlayPlace}, {_game.PlayAway(reference):f0} m from {reference}");
+                    }
+                }
+                finally { _around--; }
+                if (!_game.PlaySamePlace(reference)) return await GoTo(reference, near);
+            }
+            if (_game.PlayAway(reference) > near + .9f && !await Walk(reference, near)) await Jump(reference);
+        }
         return _game.PlayNode(reference) is not null;
     }
 
+    private int _around;
     private async Task Jump(FalloutFormKey reference)
     {
         _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady && !_game.Travelling && _game.GroundSettled, 120, "The place did not open");
@@ -110,19 +183,34 @@ public sealed partial class FlightAudit
     private async Task<bool> Walk(FalloutFormKey reference, float near)
     {
         if (_game.LiveHarness is not { } legs) return false; var from = _game.PlayPlace; var leg = $"{from} {_game.PlayCorner} {reference}"; if (Known("walk", leg) is { Worked: 0, Failed: > 1 }) return false;
-        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 45 + far * 1.5; var ended = "too slow"; var doing = ""; var held = 0ul; var stood = _game.PlayStands; var since = began; var scrambles = 0; legs.Walk(reference.ToString(), "approach", near);
+        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 45 + far * 1.5; var ended = "too slow"; var doing = ""; var held = 0ul; var stood = _game.PlayStands; var since = began; var scrambles = 0; var doors = new HashSet<FalloutFormKey>(); var careful = false; var runs = 0; var held0 = stood;
         while (Time.GetTicksMsec() - began < limit * 1000)
         {
             await Wait(.2); Unbind();
             // Somebody may stop the player on the way, or a notice may come up. Both are answered, and then the walk goes on.
             if (_game.PlayTalk is { Stands.Phase: not "closed" }) { var spent = Time.GetTicksMsec(); await EndTalk(); began += Time.GetTicksMsec() - spent; }
             if (!_game.PlayModal) held = 0; else if (held == 0) held = Time.GetTicksMsec(); else if (Time.GetTicksMsec() - held > 2000) { Press(Key.Escape); held = 0; }
+            if (!careful)
+            {
+                if (_game.PlayModal || _game.Travelling) continue;
+                doing = "running"; if (await Run(reference, near, doors)) { if (_game.PlayAway(reference) <= near + 1.5f) { ended = ""; break; } if (_game.PlayPlace != from) { ended = "came to " + _game.PlayPlace; break; } if (runs++ < 12) continue; }
+                careful = true; held0 = stood = _game.PlayStands; since = Time.GetTicksMsec(); legs.Walk(reference.ToString(), "approach", near); continue;
+            }
+            // Past the spot that held the player up it is a run again.
+            if (_game.PlayStands.DistanceTo(held0) > 3 && runs++ < 12) { legs.Halt(); careful = false; continue; }
             if (legs.WalkingNow is { Length: > 0 } now0) doing = now0; if (_game.PlayAway(reference) <= near + .6f) { ended = ""; break; }
             if (legs.Walking is not { Active: true } now) { ended = _game.PlayAway(reference) <= near + 1.5f ? "" : "stopped " + legs.Walking?.Error; break; }
             if (now.Error is { Length: > 0 } error) { ended = error; break; }
             if (_game.PlayPlace != from) { ended = "came to " + _game.PlayPlace; break; }
             // Who has not got any further for a while will not get any further by waiting.
             if (_game.PlayModal || _game.PlayStands.DistanceTo(stood) > .7f) { stood = _game.PlayStands; since = Time.GetTicksMsec(); }
+            // A shut door in the way is opened, as anybody would, before the search has tried every way around it.
+            else if (Time.GetTicksMsec() - since > 1200 && _game.PlayShutDoor(doors) is { } shut)
+            {
+                doors.Add(shut); legs.Halt(); await Wait(.2); _game.PlaySay(shut, "unlock"); var touched = _game.PlayTouch(shut); await Wait(.3);
+                for (var asked = Time.GetTicksMsec(); !_game.PlayDoorSettled(shut) && Time.GetTicksMsec() - asked < 6000;) await Frames(1);
+                Report($"OPENNV_QUEST_OPENS {shut} touched={touched}"); since = Time.GetTicksMsec(); legs.Walk(reference.ToString(), "approach", near);
+            }
             // Down a broken floor or up a heap there is no way that is only walked. A person goes for it, and jumps where it rises.
             else if (scrambles < 8 && Time.GetTicksMsec() - since > 6000 && _game.PlayWay is { Length: > 0 } way)
             {

@@ -71,14 +71,14 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
             var (turn, chosen) = passing[_random.NextBounded((uint)passing.Length)];
             if (_random.NextUnitFloat() * 100 < turn.ChancePercent && Start(chosen!, looping: false) is { } once) { _passing.Add(once); _heard++; }
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or FileNotFoundException) { Refuse(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse(error.Message); }
     }
 
     private FalloutSoundRecord? Sound(FalloutFormKey key)
     {
         if (_sounds.TryGetValue(key, out var source)) return source;
         try { source = FalloutSoundRecordReader.Read(records, key); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Refuse($"{key}: {error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{key}: {error.Message}"); }
         _sounds.Add(key, source!);
         return source;
     }
@@ -111,7 +111,7 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
             else ((AudioStreamPlayer)player).Play();
             return voice;
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
             Refuse($"{source.EditorId}: {error.Message}"); _sounds[source.FormKey] = null!;
             return null;
@@ -145,7 +145,7 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
     private double FadeSeconds(string name, double missing)
     {
         try { return Math.Max(.01, FalloutInstallationSettings.Read(content).NumericIni.Read(name)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Refuse($"{name}: {error.Message}"); return missing; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{name}: {error.Message}"); return missing; }
     }
 
     private double _in, _out;

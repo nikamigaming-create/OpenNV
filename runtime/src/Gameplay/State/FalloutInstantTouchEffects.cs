@@ -17,7 +17,7 @@ internal static class FalloutInstantTouchEffects
             throw new NotSupportedException("A hit's lasting change differs from what its owner carries out.");
         var after = new Dictionary<int, FalloutActorValue>();
         var currentOffsets = new Dictionary<int, float>();
-        foreach (var effect in source.Effects.Where(effect => FalloutCondition.AllPass(effect.Conditions, condition)))
+        foreach (var effect in source.Effects.Where(effect => FalloutCondition.AllPass(effect.Conditions, condition, evaluateRunOn: true)))
         {
             var before = after.TryGetValue(effect.ActorValue, out var staged) ? staged : read(effect.ActorValue);
             if (!currentOffsets.ContainsKey(effect.ActorValue))

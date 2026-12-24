@@ -57,7 +57,7 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
             Follow(wished);
             Stinger(here, wished);
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or FileNotFoundException or InvalidOperationException) { Refuse(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException or InvalidOperationException) { Refuse(error.Message); }
     }
 
     private Wish? Wanted(RuntimeNativeMusicPlace here)
@@ -115,7 +115,7 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     {
         if (known.TryGetValue(form, out var result)) return result;
         try { result = read(records.GetEffective(form)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Refuse($"{form}: {error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{form}: {error.Message}"); }
         known.Add(form, result);
         return result;
     }
@@ -174,7 +174,7 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     {
         if (_volume is { } known) return known;
         try { _volume = Mathf.LinearToDb(Math.Clamp((float)FalloutInstallationSettings.Read(content).NumericIni.Read("fDefaultMusicVolume:Audio"), .01f, 1)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Refuse(error.Message); _volume = Mathf.LinearToDb(.5f); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse(error.Message); _volume = Mathf.LinearToDb(.5f); }
         return _volume.Value;
     }
 

@@ -92,7 +92,23 @@ public partial class RuntimeCoordinator
     internal float PlayMetres => _configuration.World.GameUnitsToMeters;
     internal bool PlayWithin(FalloutFormKey place) => _nativeActiveCell is { } cell && (cell.Cell.FormKey == place || cell.Cell.Worldspace == place);
     internal Vector3[] PlayWay => _botRouteRequest?.WorldPath ?? [];
+    /// <summary>The way over the walking map to somebody or something of this place, corner by corner, with the thing itself at its end. Nothing where the map knows none.</summary>
+    internal Vector3[] PlayPath(FalloutFormKey reference)
+    {
+        Vector3 goal;
+        if (PlayNode(reference) is { } node) goal = node.GlobalPosition;
+        else { var spot = _nativeReferences!.Placement(reference).Position; goal = new Vector3(spot[0], spot[2], -spot[1]) * PlayMetres; }
+        try
+        {
+            var from = _nativePlayer!.GlobalPosition + Vector3.Down * _configuration.Player.SpawnCenterHeightMeters;
+            Vector3[] way = [.. FindNativeNavigationRoute(new(from.X, from.Y, from.Z), new(goal.X, goal.Y, goal.Z), false).Select(corner => new Vector3(corner.X, corner.Y, corner.Z))];
+            return way.Length != 0 && new Vector2(way[^1].X - goal.X, way[^1].Z - goal.Z).Length() is > .4f and < 6 ? [.. way, goal] : way;
+        }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException) { return []; }
+    }
+    internal bool PlayRuns => _nativePlayer!.Running;
     internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
+    internal string[] PlaySideActions => [_configuration.Player.DesktopInput.MoveLeft.Action, _configuration.Player.DesktopInput.MoveRight.Action];
     internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;
     internal void PlayLook(Vector3 point) => _nativePlayer!.LookToward(point);
     internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
@@ -109,13 +125,66 @@ public partial class RuntimeCoordinator
     /// <summary>The doors from here to somebody or something: none in the same place, nothing where no way is known.</summary>
     internal IReadOnlyList<FalloutFormKey>? PlayDoors(FalloutFormKey reference)
     {
-        try { return _nativeReferences!.PlayerDoors(_nativeActiveCell!.Cell.FormKey, _nativeReferences.Placement(reference).Cell); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException) { return null; }
+        var world = _nativeReferences!; var here = _nativeActiveCell!.Cell.FormKey; var there = world.Placement(reference).Cell; var known = new Dictionary<FalloutFormKey, bool>();
+        // A door on a roof or behind a fence is no way out of here for whoever stands below, as long as another one is.
+        bool Near(FalloutFormKey door)
+        {
+            if (known.TryGetValue(door, out var open)) return open;
+            return known[door] = PlayNode(door) is not { } node || node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) > 160 || PlayWalkable(_nativePlayer.GlobalPosition, node.GlobalPosition);
+        }
+        foreach (var open in new Func<FalloutFormKey, bool>?[] { Near, null })
+            try { return world.PlayerDoors(here, there, open); }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException) { }
+        return null;
+    }
+
+    /// <summary>Whether the walking map leads from one spot of this place to another.</summary>
+    private bool PlayWalkable(Vector3 from, Vector3 to)
+    {
+        try
+        {
+            var end = FindNativeNavigationRoute(new(from.X, from.Y - _configuration.Player.SpawnCenterHeightMeters, from.Z), new(to.X, to.Y, to.Z), false)[^1];
+            return new Vector2(end.X - to.X, end.Z - to.Z).Length() < 4 && Math.Abs(end.Y - to.Y) < 3;
+        }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException) { return false; }
+    }
+
+    /// <summary>For somebody or something of this place that no walk leads to, a roof or a yard: the door inside a building that opens onto the same ground.</summary>
+    internal FalloutFormKey? PlayRoundabout(FalloutFormKey reference)
+    {
+        if (PlayNode(reference) is not { } node || _nativeReferencePresentation is not { } shown) return null; var goal = node.GlobalPosition;
+        foreach (var (door, body) in shown.Nodes.Where(row => row.Value is { } one && IsInstanceValid(one) && one.IsInsideTree() && one.GlobalPosition.DistanceTo(goal) < 160 && PlayKind(row.Key) == "DOOR")
+            .OrderBy(row => row.Value!.GlobalPosition.DistanceTo(goal)).ToArray())
+        {
+            if (FalloutCellSceneReader.ReadTeleport(_nativePluginStack!.GetEffective(door)) is not { Door: var within } || _nativeReferences!.TravelRegion(_nativeReferences.Placement(within).Cell) == PlayPlace) continue;
+            if (PlayWalkable(body!.GlobalPosition + Vector3.Up * _configuration.Player.SpawnCenterHeightMeters, goal) && !PlayWalkable(_nativePlayer!.GlobalPosition, body.GlobalPosition)) return within;
+        }
+        return null;
     }
     /// <summary>The locked doors round somebody, as those of a cell they sit in.</summary>
     internal FalloutFormKey[] PlayBars(FalloutFormKey who, float metres) => PlayNode(who) is not { } middle ? [] :
         [.. _nativeReferencePresentation!.Nodes.Where(row => row.Value is { } node && IsInstanceValid(node) && node.IsInsideTree() && node.GlobalPosition.DistanceTo(middle.GlobalPosition) < metres)
             .Select(row => row.Key).Where(key => PlayKind(key) == "DOOR" && _nativeReferences!.GetLocked(key) != 0)];
+    /// <summary>A shut door of this place that stands in the way ahead, within reach.</summary>
+    internal FalloutFormKey? PlayShutDoor(IReadOnlySet<FalloutFormKey> tried)
+    {
+        var at = _nativePlayer!.GlobalPosition; Vector3[] way = [at, .. PlayWay.TakeWhile(corner => corner.DistanceTo(at) < 12)];
+        float Off(Vector3 door)
+        {
+            var least = way.Length == 1 ? new Vector2(door.X - at.X, door.Z - at.Z).Length() : float.PositiveInfinity;
+            for (var index = 1; index < way.Length; index++)
+            {
+                var near = Geometry3D.GetClosestPointToSegment(door, way[index - 1], way[index]);
+                least = Math.Min(least, new Vector2(door.X - near.X, door.Z - near.Z).Length());
+            }
+            return least;
+        }
+        return _nativeReferencePresentation!.Nodes.Where(row => row.Value is { } node && IsInstanceValid(node) && node.IsInsideTree() && !tried.Contains(row.Key) &&
+                PlayAway(row.Key) < 2.5f && PlayKind(row.Key) == "DOOR" && Off(node.GlobalPosition) < 1.6f)
+            .OrderBy(row => row.Value!.GlobalPosition.DistanceTo(at)).Select(row => (FalloutFormKey?)row.Key)
+            .FirstOrDefault(key => _nativeReferenceEvents!.PlayerRouteDoor(key!.Value) is { Open: false, Moving: false } door && (door.Error is null || _nativeReferences!.GetLocked(key.Value) != 0));
+    }
+    internal bool PlayDoorSettled(FalloutFormKey door) => _nativeReferenceEvents!.PlayerRouteDoor(door) is { Pending: false, Moving: false };
     internal void PlayUnfelled() => _nativeOpeningStageDriver!.KeepStanding();
     internal bool PlayTouch(FalloutFormKey reference) => PlayNode(reference) is { } node && _nativeReferenceEvents!.TryActivate(node);
     internal bool PlayKill(FalloutFormKey reference) => _nativeReferences!.KillActor(reference, NativePlayerReference, 1, _nativeGlobals);

@@ -360,7 +360,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             _recipeBackground = _imageSpacePresenter().BeginMenuBackground(_pluginStack, FalloutMenuBackgroundKind.Popup);
             layer.TreeExiting += CloseRecipeMenu;
             menu.TreeExiting += CloseRecipeMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
         }
         catch
@@ -455,7 +455,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             _releaseBarterInput = AcquireInteractionInput();
             layer.TreeExiting += CloseBarterMenu;
             menu.TreeExiting += CloseBarterMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
         }
         catch

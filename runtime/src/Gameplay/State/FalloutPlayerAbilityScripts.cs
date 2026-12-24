@@ -92,7 +92,7 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                     var entry = Build(definition, generation, null);
                     _entries.Add((definition.Spell, definition.EffectOrdinal), entry); _generation = generation;
                 }
-            var active = candidates.Where(effect => FalloutCondition.AllPass(effect.Conditions, _condition))
+            var active = candidates.Where(effect => FalloutCondition.AllPass(effect.Conditions, _condition, evaluateRunOn: true))
                 .Select(effect => (effect.Spell, effect.EffectOrdinal)).ToHashSet();
             foreach (var entry in _entries.Values)
                 if (entry.State.Active && !active.Contains((entry.State.Spell, entry.State.EffectOrdinal)))

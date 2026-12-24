@@ -216,7 +216,10 @@ internal partial class RuntimeNativeNpc
                 // with no activation, interaction or indefinite Follow behavior.
                 var live = _aiWorld!.SpatialPlacement(target, null, Skeleton.UnitsToMetres);
                 if (live.Cell != progress.Cell)
-                    throw new NotSupportedException("Moving Travel destination left its current route cell.");
+                {
+                    if (!_aiWorld.SameTravelRegion(live.Cell, progress.Cell)) throw new NotSupportedException("Moving Travel destination left its current route region.");
+                    progress = progress with { Cell = live.Cell };
+                }
                 if (!progress.Location.SequenceEqual(live.Position))
                 {
                     progress = progress with { Location = live.Position, RouteTarget = null };

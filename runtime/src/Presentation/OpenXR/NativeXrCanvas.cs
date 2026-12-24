@@ -88,6 +88,24 @@ internal sealed partial class NativeXrCanvas : Node3D
         _cursor = new ColorRect { Size = new(7, 7), Color = new(1, .7f, .2f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         cursorLayer.AddChild(_cursor);
     }
+    /// <summary>The surface menus are read from while a headset is worn.</summary>
+    private static NativeXrCanvas? _worn;
+    public override void _EnterTree() => _worn = this;
+    public override void _ExitTree() { if (_worn == this) _worn = null; }
+
+    /// <summary>
+    /// Shows a menu that belongs to somebody: on the screen, or in a headset on the surface there from the start. Being moved there a moment
+    /// later would look to the menu like being closed, and it would let go of the game it holds still.
+    /// </summary>
+    internal static void Show(Node owner, CanvasLayer layer)
+    {
+        if (_worn is not { PreserveCanvasParents: false } worn || !IsInstanceValid(worn)) { owner.AddChild(layer); return; }
+        worn.AddModal(layer);
+        var release = Callable.From(() => { if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree(); });
+        owner.Connect(Node.SignalName.TreeExiting, release);
+        layer.TreeExiting += () => { if (IsInstanceValid(owner) && owner.IsConnected(Node.SignalName.TreeExiting, release)) owner.Disconnect(Node.SignalName.TreeExiting, release); };
+    }
+
     internal void AddModal(CanvasLayer layer)
     {
         _layers.Add(layer);

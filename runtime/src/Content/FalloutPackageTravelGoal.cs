@@ -47,7 +47,8 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
             if (movement.Place(world, actor) is { } reference)
             {
                 movement = movement with { LocationType = 0, Reference = reference };
-                var kind = records.GetEffective(world.Get(reference).Base).Signature;
+                // The player stands in no file, yet people are sent to them like to anybody else.
+                var kind = reference == records.RuntimeFormKey(0x14) ? "NPC_" : records.GetEffective(world.Get(reference).Base).Signature;
                 // A seat with room around it, or one to do something else from, is only a place to go to.
                 if (kind == "FURN" && movement is { Radius: 0, Procedure: 6 }) return new(movement, Furniture: reference);
                 if (kind is "NPC_" or "CREA")
@@ -72,6 +73,11 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
     {
         if (ActorDestination is { } targetActor)
         {
+            if (targetActor == records.RuntimeFormKey(0x14))
+            {
+                var player = world.SpatialPlacement(targetActor, null, 1);
+                return new(player.Cell, (float[])player.Position.Clone(), false, ActorAnchor: targetActor);
+            }
             var state = world.Get(targetActor);
             if (state.Deleted || state.DeletePending || Movement.Reference != targetActor || targetActor == actor ||
                 records.GetEffective(state.Base).Signature is not ("NPC_" or "CREA"))
@@ -117,7 +123,7 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
             // A finished leg retains its observed location. The other body may
             // walk away afterwards. An unfinished leg samples it again on tick.
             var observed = Start(records, world, actor);
-            if (progress.Cell != observed.Cell && !progress.Complete)
+            if (!progress.Complete && world.TravelRegion(progress.Cell) != world.TravelRegion(observed.Cell))
                 throw new NotSupportedException("Actor Travel destination changed cells outside the saved portal leg.");
             FalloutTravelPackage.ValidateNativeNpcRoute(records, world, actor, progress);
             return;

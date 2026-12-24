@@ -24,7 +24,7 @@ public partial class RuntimeCoordinator
             GetTree().Paused = paused; player.SetModalInput(false); Input.MouseMode = mouse;
         });
         player.SetModalInput(true);
-        AddChild(layer); layer.AddChild(_nativeCombatWheel);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer); layer.AddChild(_nativeCombatWheel);
         GetTree().Paused = true;
         if (_nativeXr is null)
         {

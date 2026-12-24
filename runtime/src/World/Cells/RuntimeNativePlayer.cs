@@ -602,6 +602,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         }
         if (IsOnFloor() || IsOnCeiling()) _previousKnockbackVertical = 0;
         PushContactProps(velocity, (float)delta);
+        KeepFooting(delta);
         BlockingShape = IsOnWall() && GetSlideCollisionCount() > 0
             ? (GetSlideCollision(GetSlideCollisionCount() - 1).GetCollider() as Node)?.GetPath().ToString() : null;
     }

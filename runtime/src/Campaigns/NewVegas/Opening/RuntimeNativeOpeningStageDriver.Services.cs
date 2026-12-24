@@ -32,7 +32,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             _releaseService = () => { try { release(); } finally { if (IsInsideTree()) GetTree().Paused = paused; } };
             GetTree().Paused = true;
             layer.TreeExiting += CloseServiceMenu;
-            AddChild(layer); layer.AddChild(menu);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer); layer.AddChild(menu);
         }
         catch { CloseServiceMenu(); if (!layer.IsInsideTree()) layer.Free(); if (IsInstanceValid(menu) && menu.GetParent() is null) menu.Free(); throw; }
         GD.Print($"OPENNV_NATIVE_SERVICE_MENU_OPEN menu={menu.MenuId} kind={menu.Name}");

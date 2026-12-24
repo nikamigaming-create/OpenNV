@@ -65,8 +65,8 @@ internal sealed partial class FalloutReferenceWorld
         TravelPortals.Find(origin, destination, door => without?.Contains(door) != true && TravelPortalOpens(actor, door), _travelRegionOf ??= TravelRegion);
 
     /// <summary>The doors a player goes through from one place to another. A lock is no hindrance to look for the way.</summary>
-    internal IReadOnlyList<FalloutFormKey> PlayerDoors(FalloutFormKey origin, FalloutFormKey destination) => TravelRegion(origin) == TravelRegion(destination) ? [] :
-        TravelPortals.Find(origin, destination, CanActivate, _travelRegionOf ??= TravelRegion);
+    internal IReadOnlyList<FalloutFormKey> PlayerDoors(FalloutFormKey origin, FalloutFormKey destination, Func<FalloutFormKey, bool>? open = null) => TravelRegion(origin) == TravelRegion(destination) ? [] :
+        TravelPortals.Find(origin, destination, door => CanActivate(door) && open?.Invoke(door) != false, _travelRegionOf ??= TravelRegion);
 
     /// <summary>
     /// Whether every walking map on the way there has been read. Those that have not are read on other threads, and whoever

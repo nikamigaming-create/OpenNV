@@ -201,6 +201,7 @@ public partial class NativeReferenceTargetAudit : Node3D
             var player = Player(fixture, new(50, 0, 0), new(70, 1));
             var rig = new NativeXrRig(configuration) { Modal = () => false };
             rig.Camera.Current = false; fixture.AddChild(rig);
+            CheckHeadsetMenus(fixture);
             player.AttachXr(rig);
             // Track real XR poses without rendering an XR camera: this headless
             // physics fixture has no OpenXR interface or eye projection owner.
@@ -360,6 +361,23 @@ public partial class NativeReferenceTargetAudit : Node3D
             foreach (var prototype in prototypes.Values) prototype.Scene.Root.Free();
             RuntimeLiveContentSource.Clear();
         }
+    }
+
+    // A menu that lets go of the game when it leaves the tree must not leave it on its way to the headset.
+    private static void CheckHeadsetMenus(Node3D fixture)
+    {
+        foreach (var ownerFirst in new[] { false, true })
+        {
+            var owner = new Node3D(); fixture.AddChild(owner);
+            var layer = new CanvasLayer(); var menu = new Control(); var left = 0;
+            layer.TreeExiting += () => left++; menu.TreeExiting += () => left++;
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(owner, layer); layer.AddChild(menu);
+            Require(left == 0 && layer.IsInsideTree() && layer.GetViewport() is SubViewport && layer.GetViewport() != fixture.GetViewport(),
+                "A menu was not on the headset's surface from the start.");
+            if (ownerFirst) { owner.Free(); Require(layer.IsQueuedForDeletion(), "A menu outlived whoever showed it."); layer.Free(); }
+            else { layer.Free(); Require(owner.GetSignalConnectionList(Node.SignalName.TreeExiting).Count == 0, "A closed menu kept hold of whoever showed it."); owner.Free(); }
+        }
+        GD.Print("OPENNV_XR_MENU_STAYS_PASS moved=never ownerFirst=true menuFirst=true");
     }
 
     private static StaticBody3D Box(Node3D parent, Vector3 point, Vector3 size)

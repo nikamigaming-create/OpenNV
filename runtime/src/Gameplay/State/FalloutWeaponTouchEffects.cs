@@ -23,7 +23,7 @@ internal static class FalloutWeaponTouchEffects
     internal static FalloutIngestible Select(FalloutIngestible source, Func<FalloutCondition, float> condition)
     {
         var effects = source.Effects.Where(effect => (effect.Flags & 0x2000) == 0 &&
-            FalloutCondition.AllPass(effect.Conditions, condition)).ToArray();
+            FalloutCondition.AllPass(effect.Conditions, condition, evaluateRunOn: true)).ToArray();
         // Select before admission: a robot-only script is not an active effect
         // on a creature. Admit the complete active set before any AV mutation.
         foreach (var effect in effects)

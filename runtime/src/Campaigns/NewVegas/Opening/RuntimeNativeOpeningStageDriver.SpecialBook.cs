@@ -18,7 +18,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
         var entry = new RuntimeNativeSpecialAllocationEntry();
         _specialBookEntry = entry;
-        AddChild(entry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, entry);
         entry.Accepted += () =>
         {
             // The source activation already ran its stage prefix. Done only

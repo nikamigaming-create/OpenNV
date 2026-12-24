@@ -142,7 +142,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             };
             layer.TreeExiting += CloseLevelUpMenu;
             menu.TreeExiting += CloseLevelUpMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
             if (menu.Error is { } error) throw new InvalidOperationException("Level-up presentation failed: " + error);
             tree.Paused = true;

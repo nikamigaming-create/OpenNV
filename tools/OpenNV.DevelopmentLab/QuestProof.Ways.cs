@@ -23,9 +23,55 @@ internal sealed partial class QuestProof
 
     private void Way(string kind, uint form, int index, string value = "")
     {
-        if (_by is not { } by || _line is null) return;
-        if (!_asks.TryGetValue(_line, out var asks)) _asks.Add(_line, asks = string.Join(' ', (by.Needs?.Invoke() ?? []).Concat(_within.Where(term => term is not null).SelectMany(term => Needs(term!, by.Scope, false))).Distinct()));
-        _ways[(kind, form, index, by.Source, by.When, _why, asks)] = value;
+        if (_by is { } by && _line is not null) _ways[(kind, form, index, by.Source, by.When, _why, Asks(by, _line))] = value;
+    }
+
+    private string Asks(Piece by, Line line)
+    {
+        if (!_asks.TryGetValue(line, out var asks)) _asks.Add(line, asks = string.Join(' ', (by.Needs?.Invoke() ?? []).Concat(_within.Where(term => term is not null).SelectMany(term => Needs(term!, by.Scope, false))).Distinct()));
+        return asks;
+    }
+
+    // A script that answers a touch decides itself when its computer opens.
+    private readonly Dictionary<uint, HashSet<string>> _opens = [];
+    private void Opens()
+    {
+        if (_by is not { When: "onactivate" } by || _line is null) return;
+        if (!_opens.TryGetValue(by.Source, out var asks)) _opens.Add(by.Source, asks = []); asks.Add(Asks(by, _line));
+    }
+
+    // The answers of a question that its script asks may themselves wait for something, such as a spare part to answer "repair it" with.
+    private readonly Dictionary<uint, HashSet<uint>> _shows = [];
+    private void Shows(uint message)
+    {
+        if (_by is not { } by) return; if (!_shows.TryGetValue(by.Source, out var all)) _shows.Add(by.Source, all = []); all.Add(message);
+    }
+
+    private string Answers((string Kind, uint Form, int Index, uint Source, string When, string Text, string Needs) way)
+    {
+        if (way.When != "gamemode" || !_shows.TryGetValue(way.Source, out var messages)) return "";
+        foreach (var need in way.Needs.Split(' ').Select(need => need.Split(',')).Where(need => need is ["var", _, _, "==", _, _] && need[1] == way.Source.ToString("x8")))
+        {
+            var index = int.Parse(need[2], CultureInfo.InvariantCulture); if (!double.TryParse(need[4], CultureInfo.InvariantCulture, out var pressed) || pressed < 0) continue;
+            if (!_ways.Keys.Any(other => other.Kind == "var" && other.Form == way.Source && other.Index == index && other.Source == way.Source && other.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase))) continue;
+            var asked = messages.Select(message => Button(message, (int)pressed)).Where(button => button is not null).Distinct().ToArray();
+            if (asked.Length == 1) return asked[0]!;
+        }
+        return "";
+    }
+
+    private string? Button(uint message, int button)
+    {
+        var at = -1; var conditions = new List<FalloutPluginSubrecord>(); var record = _forms[message].Record;
+        foreach (var field in record.ReadSubrecords()) if (field.Signature == "ITXT") at++; else if (field.Signature == "CTDA" && at == button) conditions.Add(field);
+        return at < button ? null : string.Join(' ', Needs(record, conditions).Distinct());
+    }
+
+    private string Opened(uint screen)
+    {
+        // A page further in is opened from the first one, which is what stands in the world.
+        var doors = Stands(screen).Select(stands => ScriptOf(stands.Item1)).Where(_opens.ContainsKey).Distinct().SelectMany(script => _opens[script]).Distinct().ToArray();
+        return doors.Length == 1 ? doors[0] : string.Join(' ', doors.SelectMany(door => door.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Select(need => need[..(need.LastIndexOf(',') + 1)] + "or").Distinct());
     }
 
     private void WayTo(uint owner, string name, Worth worth) => Way("var", owner, (int)VariableNumber(owner, name), worth.Values is null ? "?" : string.Join(',', worth.Values.Take(12).Select(value => value.ToString(CultureInfo.InvariantCulture))));
@@ -112,7 +158,7 @@ internal sealed partial class QuestProof
         }
         foreach (var (quest, list) in _stages) foreach (var stage in list) Console.WriteLine($"STAGE\t{quest:x8}\t{Label(quest)[5..]}\t{stage.Index}\t{stage.Flags}");
         foreach (var (way, value) in _ways.OrderBy(way => way.Key.Form).ThenBy(way => way.Key.Index).ThenBy(way => way.Key.Source).ThenBy(way => way.Key.Text, StringComparer.Ordinal))
-            Console.WriteLine($"WAY\t{way.Form:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text.Replace('\t', ' ')}\t{value}\t{way.Needs}");
+            Console.WriteLine($"WAY\t{way.Form:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text.Replace('\t', ' ')}\t{value}\t{(_forms[way.Source].Kind == "TERM" ? string.Join(' ', way.Needs.Split(' ').Concat(Opened(way.Source).Split(' ')).Where(need => need.Length > 0).Distinct()) : string.Join(' ', way.Needs.Split(' ').Concat(Answers(way).Split(' ')).Where(need => need.Length > 0).Distinct()))}");
         foreach (var source in _ways.Keys.Select(way => way.Source).Distinct().Order()) Console.WriteLine($"WHERE\t{source:x8}\t{_topicOf.GetValueOrDefault(source):x8}\t{string.Join(' ', Bodies(source).Distinct().Take(24).Select(body => $"{body.Reference:x8}:{body.Thing:x8}"))}");
         foreach (var link in _infos.Where(info => _forms[info.Id].Kind == "INFO").SelectMany(info => info.Topics.Where(topic => topic != 0).Select(topic => (From: _topicOf[info.Id], To: topic))).Distinct().Order()) Console.WriteLine($"LINK\t{link.From:x8}\t{link.To:x8}");
         var offers = _infos.ToLookup(info => info.Id, info => info.Topics);

@@ -69,6 +69,11 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         else
         {
             var target = Place(world, actor) ?? throw new InvalidDataException("Travel reference location is absent.");
+            if (target == records.RuntimeFormKey(0x14))
+            {
+                var player = world.SpatialPlacement(target, null, 1);
+                return new(player.Cell, (float[])player.Position.Clone(), false);
+            }
             var state = world.Get(target);
             // Anything placed can be walked up to. The radius of its location decides how near; a door is only approached, never opened here.
             if (state.Deleted || state.DeletePending) throw new InvalidDataException("Travel destination no longer exists.");
@@ -94,8 +99,8 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         }
         else
         {
-            // What was found then may be gone by now; the way there still stands.
-            var source = LocationType == Found ? progress : Start(records, world, actor);
+            // What was found then may be gone by now; the way there still stands. So does the way to where the player was.
+            var source = LocationType == Found || LocationType is not (2 or 3) && Place(world, actor) == records.RuntimeFormKey(0x14) ? progress : Start(records, world, actor);
             if (source.Cell != progress.Cell || !source.Location.SequenceEqual(progress.Location))
                 throw new InvalidDataException("Saved Travel location differs from its winning reference owner.");
         }

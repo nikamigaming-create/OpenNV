@@ -52,7 +52,7 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             groups[^1].Add(FalloutCondition.Read(record, field.Data.Span));
         }
         if (groups.Count != Buttons.Count) throw new InvalidDataException("Message button/source count differs.");
-        var visible = Enumerable.Range(0, groups.Count).Where(index => FalloutCondition.AllPass(groups[index], evaluate)).ToArray();
+        var visible = Enumerable.Range(0, groups.Count).Where(index => FalloutCondition.AllPass(groups[index], evaluate, evaluateRunOn: true)).ToArray();
         if (visible.Length == 0) throw new InvalidOperationException("Message has no eligible source buttons.");
         return this with { Buttons = visible.Select(index => Buttons[index]).ToArray(), ButtonIndices = visible };
     }

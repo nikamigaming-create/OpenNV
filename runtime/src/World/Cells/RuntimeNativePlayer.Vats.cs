@@ -147,7 +147,7 @@ internal partial class RuntimeNativePlayer
             _vatsOwnsPause = true;
             if (DisplayServer.GetName() != "headless") Input.MouseMode = Input.MouseModeEnum.Visible;
             _vatsWorldFovBefore = _camera.Fov; _vatsFirstFovBefore = _firstPersonCamera?.Fov;
-            AddChild(layer); layer.AddChild(menu);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer); layer.AddChild(menu);
             if (menu.SelectedActor is { } selected) SelectVatsActor(selected);
             else { _vatsPreparing = false; menu.Refresh(); }
             VatsSound("UIVATSEnter");
