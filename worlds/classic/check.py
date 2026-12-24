@@ -5,13 +5,14 @@ from ..crosscountry import records as R
 from ..crosscountry.records import records,fields,body,text,ui
 from .build import payload,MASTERS,SELF
 def check(campaign):
-    esp,files=payload(campaign);raw=next(p for r,p in files.items() if r.name==esp).read_bytes();seen=set();names={};want=set();count=Counter();forms={};bad=[]
+    esp,files=payload(campaign,True);raw=next(p for r,p in files.items() if r.name==esp).read_bytes();seen=set();names={};want=set();count=Counter();forms={};bad=[]
     base={i for t,i,*_ in records(RAW)}
     meshes={str(r).lower().replace('/','\\') for r in files}
     for t,i,fl,p,n,path in records(raw):
         if i in seen:bad.append(('twice',hex(i)))
         seen.add(i);count[t.decode()]+=1
-        if i<SELF and t not in (b'TES4',b'WRLD',b'CELL',b'NAVI'):bad.append(('changes another plugin',t,hex(i)))
+        # Greetings are added to the shared list, as every plugin does.
+        if i<SELF and t not in (b'TES4',b'WRLD',b'CELL',b'NAVI') and (t,i)!=(b'DIAL',0xc8):bad.append(('changes another plugin',t,hex(i)))
         for k,v in fields(body(raw,fl,p,n)):
             if k==b'EDID' and i>=SELF:
                 name=text(v).lower()

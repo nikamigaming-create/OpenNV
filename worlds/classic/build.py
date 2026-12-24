@@ -1,6 +1,7 @@
 """Build one optional world from the player's own games: python -m wastes.classic.build fallout-1 [towns...]"""
 import argparse,json,math,re,time
 import numpy as np
+from pathlib import Path
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..crosscountry import records as R
@@ -14,6 +15,8 @@ from .paint import Painter
 from .town import Stand,write
 from .growth import plant,forms
 from .people import Folk
+from .speech import Speech
+from . import junktown,owned
 from .paths import Paths
 from .chart import header,draw
 from ..crosscountry.navigation import index
@@ -48,16 +51,23 @@ def worldspace(key,title,g,world,cells,fixed,loose):
     for b,parts in sorted(blocks.items()):out+=group(P('<hh',*b),4,b''.join(group(P('<hh',*s),5,d) for s,d in sorted(parts.items())))
     return rec('WRLD',world,said)+group(world,1,bytes(out))
 
-def payload(campaign):
-    """The plugin's name and every built file of one world."""
-    folder=output(campaign);esp=BOOKS[campaign][0]
+def payload(campaign,loose=False):
+    """The plugin's name and every built file of one world. What is in its archives is left out, unless asked for."""
+    folder=output(campaign);esp=BOOKS[campaign][0];pack=folder/(Path(esp).stem+' - Main.bsa')
     if not (folder/esp).is_file():raise RuntimeError(f'Build {campaign} first')
-    return esp,{f.relative_to(folder):f for f in folder.rglob('*') if f.is_file()}
+    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f!=pack if loose else not pack.exists() or r.parts[0] not in PACKED)}
+PACKED=('meshes','textures')
+def bundle(campaign):
+    """Thousands of small models and pictures in one archive. The game and the installer both open it far sooner."""
+    from .archive import write as archive
+    folder=output(campaign);pack=folder/(Path(BOOKS[campaign][0]).stem+' - Main.bsa');files={str(f.relative_to(folder)):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()};n,kept=archive(pack,files,3)
+    print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
 
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
     painter=Painter(DATA);stand=Stand(key,painter,DATA,DATA/'meshes/FCWorlds'/key if keep else None);maps=EXPORT/campaign/'maps';middle=land.said['middle'];built=[]
     x=Export(campaign,'sites');folk=Folk(campaign,key,SELF);paths=Paths(SELF|0x340000,WORLD,g,CELLS)
+    talk=Speech(campaign,key,SELF,folk.items,folk.things) if campaign==junktown.TOWN else None;junk=junktown.Junktown(talk,folk,SELF) if talk else None;kept=[]
     def site(t):
         s=land.said['sites'][t['site']];return (*land.world(s['at']),s['level']*M),(0,0,0)
     stand.put(x,site)
@@ -65,8 +75,12 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         if place['under'] or not place['ways']:continue
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(stem+'-*.json'))
         if not files or only and place['name'] not in only:continue
-        x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);doors={o['serial'] for o in x.objects if o['door']}
-        stand.floors(x,g,origin,middle);stand.put(x,lambda t:(origin,middle),(),folk.cupboards(x),doors);known=folk.settle(x,origin,middle);paths.town(x,origin,middle,name=place['name']);built.append(place['name']);print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
+        x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);doors={o['serial'] for o in x.objects if o['door']};first=len(stand.refs)
+        stand.floors(x,g,origin,middle);stand.put(x,lambda t:(origin,middle),(),folk.cupboards(x),doors);town=junk if stem in junktown.MAPS else None
+        if town:junk.map=stem
+        known=folk.settle(x,origin,middle,town);kept+=[(first,len(stand.refs))] if town else []
+        if town:run=owned.scripts(campaign,stem);junk.stock+=[g_ for o in x.objects if run.get(o['script'])=='killstor' for g_ in folk.goods(o['inventory'])]
+        paths.town(x,origin,middle,name=place['name']);built.append(place['name']);print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
     if look:
         from .glance import picture
         for place in land.said['places']:
@@ -92,14 +106,14 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     streets=scatter(paths,stand.refs)
     walks,listed=paths.bake();print(f'  {sum(map(len,paths.sheets.values()))} path triangles in {len(walks)} squares, most in one {max(map(len,paths.sheets.values()))}, {time.time()-clock:.0f}s',flush=True)
     for c,raw in walks.items():loose[c]+=raw
-    def put(form,x,y,z,yaw,scale,kind='REFR',tilt=(0,0)):
+    def put(form,x,y,z,yaw,scale,kind='REFR',tilt=(0,0),extra=b''):
         nonlocal serial
-        loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(ref(serial,form,(x,y,z),yaw,scale=round(scale,4),kind=kind,pitch=tilt[0],roll=tilt[1]));serial+=1
-    for name,(x,y,z),yaw,scale,use in stand.refs:
-        form=ids[name]
+        loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(ref(serial,form,(x,y,z),yaw,scale=round(scale,4),kind=kind,pitch=tilt[0],roll=tilt[1],extra=extra));serial+=1
+    for n,(name,(x,y,z),yaw,scale,use) in enumerate(stand.refs):
+        form=ids[name];owner=sub('XOWN',junk.sides['Town']) if use and any(a<=n<b for a,b in kept) else b''
         if use and use[0]=='box':form=folk.box(f'{name}_{serial&0xffffff:x}',use[1],f'FCWorlds\\{key}\\{name}.nif',stand.jobs[name][2],use[2])
         elif use:form,z=use[1],z+6
-        put(form,x,y,z,yaw,1. if use and use[0]=='thing' else scale)
+        put(form,x,y,z,yaw,1. if use and use[0]=='thing' else scale,extra=owner)
         if '_cell_' not in name:taken[(int(x//1400),int(y//1400))].append((x,y))
     def used(x,y,far):
         if wild.full[wild.at(x,y)]:return True
@@ -118,12 +132,14 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
     valley=california.build(road,strip,SELF|0x210000)
     variables,scripts,acts,yard,held=gates.records(road,ways,SELF,len(MASTERS));gates.functions(road,valley,DATA,esp,ways)
+    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {}
+    if said:fixed+=b''.join(junk.people);junktown.keep(junk,EXPORT/campaign,dict(GLOB=variables,CONT=bytes(folk.boxes)),SELF)
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
-    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables),('SCPT',scripts),('ACTI',acts),('CONT',bytes(folk.boxes)),('STAT',bytes(stats)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed))))
-    serial=max(serial,valley.next,SELF|0x342000,*folk.next.values())
+    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('SCPT',scripts),('ACTI',acts),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',said.get('MISC',b'')),('STAT',bytes(stats)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',said.get('QUST',b''))) if d)
+    serial=max(serial,valley.next,SELF|0x342000,*folk.next.values(),talk.info if talk else 0)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,f'{title} | An optional road out of The Waste. Made from your own copy of the game.'))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
     # Distant shapes: everything big enough to be seen past the loaded squares.
@@ -133,6 +149,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     if far:distant(strip,DATA,((4,24,12),(8,32,16),(16,32,32)));print(f'  {distant(g,DATA)} distant tiles, {time.time()-clock:.0f}s',flush=True)
     report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=serial-REFS,triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})
+    bundle(campaign)
     (EXPORT/campaign/'built.json').write_text(json.dumps(report,indent=1));print(f"  {esp} {report['bytes']/1e6:.1f} MB, done in {time.time()-clock:.0f}s",flush=True)
 if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('campaign',choices=BOOKS);a.add_argument('towns',nargs='*');a.add_argument('--workers',type=int,default=3);a.add_argument('--near',action='store_true');a.add_argument('--keep',action='store_true',help='keep meshes that are already built');a.add_argument('--look',type=float,help='only draw a rough picture this many units wide');a=a.parse_args();build(a.campaign,a.towns or None,not a.near,workers=a.workers,keep=a.keep,look={'span':a.look} if a.look else None)

@@ -24,7 +24,20 @@ python -m wastes.classic.build fallout-1
 python -m wastes.classic.check fallout-1
 ```
 
-The same two commands take `fallout-2`. `--keep` reuses model files whose
+```powershell
+python -m wastes.classic.voices fallout-1
+```
+
+The first and last build commands also take `fallout-2`. `voices` is only for a
+world whose people talk, so far Fallout 1's Junktown. After changing only the
+conversations or the town's scripts, this puts them into the finished world in
+seconds, then run `voices` again:
+
+```powershell
+python -m wastes.classic.junktown
+```
+
+ `--keep` reuses model files whose
 source did not change, `--near` skips the distant land. Output goes to
 `build/worlds/fallout-N/Data`. The towns are read from an export made by
 OpenNV (`codex/classic-land-export`), which reads the owned game files.
@@ -36,12 +49,16 @@ OpenNV (`codex/classic-land-export`), which reads the owned game files.
 | `wastes/classic/build.py`, `check.py` | Builds and checks one world |
 | `town.py`, `people.py`, `faces.py`, `paths.py` | Towns, people, known faces, walk paths |
 | `wild.py`, `california.py`, `far.py` | Country between towns, the California road, the horizon |
+| `intcode.py`, `speech.py` | Read the old game's own scripts and turn conversations into topics, conditions and results |
+| `junktown.py` | Junktown's quest, shop, raid, law and companions |
+| `voices.py`, `archive.py` | The old recordings where there are any, our own made voices for everyone else, packed in one archive |
 | `gates.py` | Road gates between The Waste and a world, on foot or by car |
 | `chart.py`, `pipboy.py`, `eyebot/classic_*.hpp` | World map and the old Pip-Boy on the wrist |
 | `trailer.py`, `america.py`, `opening*.py` | Trailer, map and opening film |
 
 ## Not there yet
 
-Character set-up at the start of each old game, dialogue, quests and shops,
+Character set-up at the start of each old game, dialogue, quests and shops
+outside Junktown,
 the old Pip-Boy's Status quests and holodisks, underground maps, doors, the
 remaining Fallout 2 districts, and a builder that players can run themselves.

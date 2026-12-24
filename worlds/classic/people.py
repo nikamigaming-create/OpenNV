@@ -54,7 +54,7 @@ def pick(row,*key):return row[int(hashlib.sha1(repr(key).encode()).hexdigest()[:
 class Folk:
     def __init__(self,campaign,key,own):
         self.campaign,self.key,self.own=campaign,key,own;self.npcs=bytearray();self.beasts=bytearray();self.boxes=bytearray();self.loose=[];self.count=Counter();self.lost=Counter();self.names={}
-        self.next={'npc':own|0x300000,'beast':own|0x310000,'box':own|0x320000};self.items={};self.faces=defaultdict(list);self.base={};race={};want=set(THINGS.values())|set(FOOD.values())|{a for c in CAST.values() for a in c.get('arms',())};self.worn=set()
+        self.things=THINGS;self.next={'npc':own|0x300000,'beast':own|0x310000,'box':own|0x320000};self.items={};self.faces=defaultdict(list);self.base={};race={};want=set(THINGS.values())|set(FOOD.values())|{a for c in CAST.values() for a in c.get('arms',())};self.worn=set()
         wear={i for row in WEAR.values() for i in row}|{0x340f8,0x340f9,0x340fa,0x340fb,0x5b6ea}|{c[k] for c in CAST.values() for k in ('suit','hat') if k in c}
         for n,src in enumerate(R.sources()):
             if n==0:
@@ -91,7 +91,7 @@ class Folk:
             if not form:self.lost[o['pid']]+=1;continue
             n=max(1,min(o.get('quantity') or 1,400));out[form]+=n*12 if o['pid'] in ROUNDS else n
         return [(f,min(n,400)) for f,n in out.items()]
-    def person(self,o,name,ed,hostile,star=None):
+    def person(self,o,name,ed,hostile,star=None,ranks=(),sells=0):
         art=o['art'].replace('\\','/').split('/')[-1][:6];sex=art[1] if art[1] in 'mf' else 'm';look=art[2:6];seed=(self.campaign,ed);old=look in ('grch','docc')
         kind='ghoul' if art in ('naghul','naglow','navgul') else 'child' if art=='nachld' else 'asia'+sex if look=='asia' else ('old' if old else 'any')+sex
         star=star or {};kind=star.get('face',kind);pool=self.faces[kind];face,row=pool[star['seed']*7%len(pool)] if star else pick(pool,*seed);d=dict(row);female=ui(d[b'ACBS'][:4])&1
@@ -109,16 +109,16 @@ class Folk:
             if k==b'HCLR' and star:v=bytes((*star['tint'],0))
             if k==b'NAM6' and star:v=P('<f',star.get('tall',1.))
             if k==b'ACBS':v=u(female|0x10)+v[4:8]+P('<H',6)+v[10:16]+bytes(4)+v[20:22]+bytes(2)
-            if k==b'VTCK':v=u(0x2d+female) if kind not in ('ghoul','child') else v
+            if k==b'VTCK':v=u(0x2d+female) if kind not in ('ghoul','child') else v;self.voice=(ui(v),female,kind)
             if k==b'AIDT':
                 for i,n in items:out+=sub('CNTO',P('<Ii',i,n))
-                v=bytes([2 if hostile else 0,3 if hostile or look in ('cmbt','powr','metl','bmet') else 2,50,50,0,0,0,0])+bytes(4)+v[12:14]+bytes(6)
+                v=bytes([2 if hostile else 0,3 if hostile or ranks or look in ('cmbt','powr','metl','bmet') else 2,50,50,0,0,0,0])+u(sells)+v[12:14]+bytes([1 if ranks else 0])+bytes(5)
             if k==b'CNAM':out+=sub('PKID',GUARD if look=='powr' else SANDBOX)
             out+=sub(k.decode(),v)
             if k==b'OBND':out+=sub('FULL',name)
-            if k==b'ACBS' and not done:out+=sub('SNAM',P('<IB3x',faction,0));done=True
+            if k==b'ACBS' and not done:out+=b''.join(sub('SNAM',P('<IB3x',f,0)) for f in (faction,*ranks));done=True
         i=self.id('npc');self.npcs+=rec('NPC_',i,out);return i,'ACHR'
-    def beast(self,art,name,ed,hostile,star=None):
+    def beast(self,art,name,ed,hostile,star=None,ranks=()):
         base=self.base.get((star or {}).get('beast') or BEASTS[art])
         if not base:return None
         if hostile:return base[0],'ACRE'
@@ -131,23 +131,26 @@ class Folk:
                 if k==b'AIDT':v=bytes([0])+v[1:]
                 if k==b'DATA':out+=sub('PKID',SANDBOX)
                 out+=sub(k.decode(),v)
-                if k==b'ACBS':out+=sub('SNAM',P('<IB3x',BRAHMIN if art=='mabrom' else WASTELANDER,0))
+                if k==b'ACBS':out+=b''.join(sub('SNAM',P('<IB3x',f,0)) for f in (BRAHMIN if art=='mabrom' else WASTELANDER,*ranks))
                 if k==b'OBND':out+=sub('FULL',name);done=True
             i=self.id('beast');self.beasts+=rec('CREA',i,out);self.names[key]=i
         return self.names[key],'ACRE'
-    def settle(self,x,origin,middle):
+    def settle(self,x,origin,middle,town=None):
         """Put everyone of one map in place."""
         stem=x.name.rsplit('-',1)[0];run=owned.scripts(self.campaign,stem);uses=Counter(run.get(o['script']) for o in x.objects if o['type']==1);kinds=owned.kinds(self.campaign,'pro_crit');hostile=stem in HOSTILE_TOWNS;known=[]
         for o in x.objects:
             if o['type']!=1:continue
             art=o['art'].replace('\\','/').split('/')[-1][:6];ed=f"{self.key}_{stem}_{o['serial']}".replace('-','_');script=run.get(o['script']);own=owned.called(self.campaign,script) if script and uses[script]==1 else None
             own=None if own in ('Chad','Mrs') else own;star=CAST.get((self.campaign,script)) if uses[script]==1 else None;own=(star or {}).get('name') or own;name=(own or owned.plain(kinds.get(o['pid']&0xffffff) or '') or 'Townsperson').encode('cp1252','ignore').decode('cp1252')
-            if art in BEASTS:made=self.beast(art,name,ed,not star and (hostile and art.startswith('mamt') or art=='magcko'),star)
+            ranks=town.ranks(script) if town and script and script not in town.STILL else ()
+            if art in BEASTS:made=self.beast(art,name,ed,not star and (hostile and art.startswith('mamt') or art=='magcko'),star,ranks)
             elif art=='magunn':made=None
-            else:made=self.person(o,name,ed,hostile and stem=='raiders',star)
+            else:made=self.person(o,name,ed,hostile and stem=='raiders',star,ranks,town.SHOP if ranks and script=='killian' else 0)
             if not made:self.lost[art]+=1;continue
             if own:known.append(own)
-            spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz]);self.loose.append((made[0],(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1],ed+'Ref' if own else ''));self.count['people' if made[1]=='ACHR' else 'creatures']+=1
+            spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz])
+            if ranks:town.stand(made[0],script,(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
+            self.loose.append((made[0],(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1],ed+'Ref' if own else ''));self.count['people' if made[1]=='ACHR' else 'creatures']+=1
         return known
     def cupboards(self,x):
         """Serial numbers of what can be opened or picked up."""
