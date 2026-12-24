@@ -6,7 +6,8 @@ internal static class FalloutTravelArrivalHeading
 {
     internal static float? Read(FalloutPluginStack records, FalloutReferenceWorld world, FalloutPackageTravelGoal goal)
     {
-        if (goal.LocationType != 0 || goal.Reference is not { } reference || goal.Furniture is not null) return null;
+        if (goal.LocationType != 0 || goal.Reference is not { } reference || goal.Furniture is not null ||
+            records.RuntimeFormId(reference) == 0x14) return null; // Whoever goes to the player has no marker to face along.
         var marker = records.RuntimeFormKey(0x34);
         if (world.Get(reference).Base != marker) return null;
         if (records.GetEffective(marker).Signature != "STAT")

@@ -30,6 +30,7 @@ public sealed partial class FlightAudit : Node
                 _game.PlayUnfelled(); var ask = _game.PlaceBeside(asks.Split(',')); await Frames(20); await Until(() => ask().All(one => one.Stands), 60, "What was placed does not stand there: " + string.Join("; ", ask().Where(one => !one.Stands).Select(one => one.Name + " " + one.State)));
                 await Frames(120); foreach (var one in ask()) GD.Print($"OPENNV_FLIGHT_PLACED {one.Name} {one.State}"); await Shot(plan[0], "placed");
             }
+            if (OS.GetEnvironment("OPENNV_ASK") is { Length: > 0 } asking) { await AnswerAsks(asking); return; }
             if (OS.GetEnvironment("OPENNV_QUESTS") is { Length: > 0 } quests) { await PlayQuests(quests); return; }
             if (OS.GetEnvironment("OPENNV_SAY") is { Length: > 0 } said)
             {

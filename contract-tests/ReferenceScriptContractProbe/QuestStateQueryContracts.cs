@@ -50,14 +50,15 @@ internal static partial class QuestStateQueryContracts
             fixture.Tick(); fixture.Expect(0, 1);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: true, value: true);
             fixture.Tick(); fixture.Expect(0, 2);
-            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: true, value: false);
+            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
             fixture.Tick(); fixture.Expect(1, 3);
             Require(!fixture.Quests.ObjectiveDisplayed(fixture.Target, 10), "Completion query displayed a hidden objective.");
-            fixture.Quests.Complete(fixture.Target);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: false);
             fixture.Tick(); fixture.Expect(0, 4);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
+            fixture.Quests.Complete(fixture.Target);
+            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: false);
             fixture.Quests.SetRunning(fixture.Target, false);
             var before = JsonSerializer.Serialize(fixture.Quests.Capture().Single(value => value.Quest == fixture.Target));
             fixture.Tick(); fixture.Expect(1, 5);

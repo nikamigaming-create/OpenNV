@@ -84,7 +84,8 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private void WarnStranger(int warnings)
     {
-        _world.SetScriptFact(FalloutScriptFactKind.TrespassWarnings, _state.Reference, warnings);
+        // The game counts the first warning as none yet; whoever warns nobody is at less than that.
+        _world.SetScriptFact(FalloutScriptFactKind.TrespassWarnings, _state.Reference, warnings - 1);
         if (!Cry("GuardTrespass", _records.RuntimeFormKey(0x14), 3)) Cry("TrespassNoCrime", _records.RuntimeFormKey(0x14), 3);
         GD.Print($"OPENNV_TRESPASS_WARNING reference={_state.Reference} times={warnings}");
     }

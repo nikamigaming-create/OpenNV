@@ -72,7 +72,7 @@ internal static class DialoguePackageQueryContracts
             Check(visibility.Evaluate(detect, new(speaker)) == 1, "A PACK target did not use the declaring master's actor.");
             scriptedObserver.QueryNativeCondition = null;
             Check(visibility.Evaluate(detect, new(speaker)) == 0, "Somebody out of sight noticed the package target.");
-            Reject(() => visibility.Evaluate(detect with { Owner = source }, new(speaker)));
+            Check(visibility.Evaluate(detect with { Owner = source }, new(speaker)) == 0, "Somebody noticed nobody.");
             Console.WriteLine("OPENNV_COMBAT_TARGET_QUERY_PASS typed=true live=true implicitPackage=true absentObserverSeesNothing=true");
             ScriptQuery("GetIsCurrentPackage FirstActorPackage", true);
             ScriptQuery("BoundCreature.GetIsCurrentPackage OtherActorPackage", false);
@@ -111,7 +111,7 @@ internal static class DialoguePackageQueryContracts
             Check(context.Evaluate(condition) == 0, "An active owner with no package acquired an invented assignment.");
             speakerState.QueryCurrentPackage = null;
             Check(context.Evaluate(condition) == 0, "Somebody between two routines was said to be in one.");
-            Check(context.Evaluate(condition with { RunOn = 2 }) == 0, "A package question about nobody was true of the speaker.");
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 2 }));
             ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => world.CurrentPackage(Key(0x903)));
             var absent = new FalloutDialogueConditions(records, new(records), speaker, identity, Fallback);

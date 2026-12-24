@@ -61,17 +61,17 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
         {
             if (Empty.TryAdd((condition.Owner.FormKey, condition.Function), true))
                 Console.WriteLine($"OPENNV_CONDITION_OF_NOTHING record={condition.Owner.FormKey} function={condition.Function} {error.Message}");
-            result = 0;
+            result = error is FalloutConditionUnaskedException ? FalloutCondition.Nobody : 0;
         }
-        return float.IsFinite(result) ? result : throw new InvalidDataException("Condition returned a non-finite result.");
+        return float.IsFinite(result) || float.IsNaN(result) && condition.RunOn is 2 or 3 or 4 ? result : throw new InvalidDataException("Condition returned a non-finite result.");
     }
 
     private float EvaluateValue(FalloutConditionQuery condition, FalloutConditionScope scope)
     {
         if (condition.RunOn == 3)
         {
-            // Asked of whoever the subject is fighting. Fighting nobody, nothing about them holds.
-            if (Required(world, "combat target").Get(scope.Caller ?? throw new NotSupportedException("Condition has no fighter to ask about.")).Engagement?.Target is not { } foe) return 0;
+            // Asked of whoever the subject is fighting. Fighting nobody, no comparison with anything holds.
+            if (Required(world, "combat target").Get(scope.Caller ?? throw new NotSupportedException("Condition has no fighter to ask about.")).Engagement?.Target is not { } foe) return FalloutCondition.Nobody;
             return EvaluateValue(condition with { Declaration = condition.Declaration with { RunOn = 0, Flags = (byte)(condition.Declaration.Flags & ~2) } }, scope with { Caller = foe });
         }
         // A few idles carry a number here that names no one else: they are about the one who is asked.
@@ -166,9 +166,11 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 NoArguments(condition); return NativeValue(subject, condition);
             case Function.GetDisposition:
                 SecondUnused(condition);
-                // Native requires both actor references; a null target leaves
-                // its initialized zero, before any disposition calculation.
-                return condition.IsNullFormArgument1(records) ? 0 : world is not null && subject != records.RuntimeFormKey(0x14)
+                // Naming nobody asks about whoever is spoken to, who is the player where nothing says otherwise.
+                if (condition.IsNullFormArgument1(records))
+                    condition = condition with { BoundForm = scope.Target ?? records.RuntimeFormKey(0x14) };
+                if (condition.FormArgument1 == subject) return 100;
+                return world is not null && subject != records.RuntimeFormKey(0x14)
                     ? world.Disposition(subject, condition.FormArgument1) :
                     world is not null && condition.FormArgument1 != subject ? world.Disposition(condition.FormArgument1, subject) : NativeValue(subject, condition);
             case Function.IsTrespassing:
@@ -189,8 +191,7 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 if (condition.IsNullFormArgument1(records))
                 {
                     if (condition.BoundForm is not null || condition.Owner.Signature != "PACK" ||
-                        FalloutPackageTarget.Read(condition.Owner) is not { Type: 0, Form: { } target })
-                        throw new NotSupportedException("Detection requires an explicit actor or a specific package target.");
+                        FalloutPackageTarget.Read(condition.Owner) is not { Type: 0, Form: { } target }) return 0; // Nobody is seen.
                     condition = condition with { BoundForm = target };
                 }
                 RequireReference(condition.FormArgument1);
@@ -201,7 +202,9 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 RequireReference(condition.FormArgument1);
                 return Required(world, "combat engagement").HasSelectedCombatTarget(subject, condition.FormArgument1) ? 1 : 0;
             case Function.GetDistance:
-                SecondUnused(condition); RequireReference(condition.FormArgument1);
+                SecondUnused(condition);
+                if (condition.IsNullFormArgument1(records)) return float.MaxValue; // Nowhere is as far as it gets.
+                RequireReference(condition.FormArgument1);
                 var separation = Distance is { } distance ? distance(subject, condition.FormArgument1) :
                     Required(world, "spatial state").Distance(subject, condition.FormArgument1, PlayerPlacement?.Invoke(), UnitsToMetres());
                 return separation >= 0 ? separation : throw new InvalidDataException("Condition spatial owner returned a negative distance.");
@@ -272,6 +275,8 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
                 SecondUnused(condition);
                 if (condition.Argument1 > 1) throw new InvalidDataException("GetIsSex has an invalid sex argument.");
                 if (subject == records.RuntimeFormKey(0x14) && PlayerFemale is null) return NativeValue(subject, condition);
+                // A beast is of neither.
+                if (subject != records.RuntimeFormKey(0x14) && Traits(subject).Signature != "NPC_") return 0;
                 return Female(subject) == (condition.Argument1 == 1) ? 1 : 0;
             case Function.GetInFaction or Function.GetFactionRank:
                 SecondUnused(condition);

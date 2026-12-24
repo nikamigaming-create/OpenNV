@@ -128,6 +128,7 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
         return ScriptAnimationType(BinaryPrimitives.ReadUInt32LittleEndian(data));
     }
 
+    internal const uint BareHands = 1;
     // GetWeaponAnimType exposes the animation group, not the WEAP DNAM type.
     internal static uint ScriptAnimationType(uint weaponType) => weaponType switch
     {

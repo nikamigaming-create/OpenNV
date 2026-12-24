@@ -119,7 +119,7 @@ internal static class BlowContracts
         byte[] Setting(string name, float value) => Record("GMST", next++, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
         byte[] Entry(uint form) { var data = new byte[8]; UInt(data, 0, form); UInt(data, 4, 1); return Field("CNTO", data); }
         var creature = new byte[17]; creature[1] = 30; BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(4), 200); BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(8), 9); creature.AsSpan(10).Fill(5);
-        var man = new byte[11]; BinaryPrimitives.WriteInt32LittleEndian(man, 100); man.AsSpan(4).Fill(6); var skills = new byte[28]; skills.AsSpan().Fill(40);
+        var man = new byte[11]; BinaryPrimitives.WriteInt32LittleEndian(man, 100); man.AsSpan(4).Fill(6); var skills = new byte[28]; skills.AsSpan(0, 14).Fill(15); skills.AsSpan(14).Fill(25);
         var config = new byte[24]; config[8] = 1;
         var references = Join(Record("ACRE", Claw, Field("NAME", BitConverter.GetBytes(1u)), Field("DATA", new byte[24])), Record("ACHR", Man, Field("NAME", BitConverter.GetBytes(2u)), Field("DATA", new byte[24])));
         var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0); UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x80); UInt(group, 12, 6); references.CopyTo(group, 24);

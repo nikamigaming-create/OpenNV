@@ -82,7 +82,7 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
         (weaponDrawn ?? throw new NotSupportedException("Weapon draw query has no active actor owner."))(target);
 
     internal uint WeaponAnimationType(FalloutFormKey target) => EquippedObject(target, 5) is { } weapon
-        ? FalloutWeaponPresentation.ReadScriptAnimationType(records.GetEffective(weapon)) : 0;
+        ? FalloutWeaponPresentation.ReadScriptAnimationType(records.GetEffective(weapon)) : FalloutWeaponPresentation.BareHands;
 
     internal float WeaponHealthPercentage(FalloutFormKey target) => EquippedObject(target, 5) is { } weapon
         ? FalloutWeaponCondition.SelectedCondition(Inventory(target).Item(weapon) ??

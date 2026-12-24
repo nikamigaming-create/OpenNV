@@ -67,6 +67,18 @@ internal partial class RuntimeNativeOpeningStageDriver
         Function.IsHardcore => _scripts.Session.Hardcore ? 1 : 0,
         Function.PlayerInRegion => _scripts.References!.IsInRegion(_pluginStack.RuntimeFormKey(0x14), condition.FormArgument1,
             SharedConditions.PlayerPlacement?.Invoke(), _player.UnitsToMeters) ? 1 : 0,
+        Function.IsSwimming => _player.Activity.Swimming ? 1 : 0,
+        Function.IsWeaponOut => InventoryCommands.IsWeaponOut(_pluginStack.RuntimeFormKey(0x14)) ? 1 : 0,
+        Function.GetWeaponAnimType => InventoryCommands.WeaponAnimationType(_pluginStack.RuntimeFormKey(0x14)),
+        Function.IsWeaponInList => InventoryCommands.IsWeaponInList(_pluginStack.RuntimeFormKey(0x14), condition.FormArgument1) ? 1 : 0,
+        Function.GetArmorRating => DialogueActorValue(_pluginStack.RuntimeFormKey(0x14), 18),
+        // The player is on their feet with no blow just fallen, follows no routine, sits by the game's own rules and is no door.
+        Function.IsFacingUp or Function.IsLeftUp => 1,
+        Function.GetHitLocation => -1,
+        Function.GetDetected when !_scripts.References!.IsResident(condition.FormArgument1) => 0,
+        Function.GetCurrentAIPackage or Function.GetCurrentAIProcedure or Function.GetAlerted or Function.GetFurnitureMarkerID or Function.IsCurrentFurnitureRef or
+            Function.IsCurrentFurnitureObj or Function.GetOpenState or Function.GetSandman or Function.GetCannibal or Function.GetUnconscious or
+            Function.GetPlantedExplosive or Function.GetDialogueEmotion or Function.GetForceHitReaction => 0,
         _ => throw new NotSupportedException($"Player condition {condition.Function} has no authoritative native state owner."),
     };
 }

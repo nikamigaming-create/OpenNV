@@ -36,6 +36,16 @@ internal partial class RuntimeNativeSpeech
         return conversation;
     }
 
+    /// <summary>How this somebody's own state answers each condition of a line, one sign for each: 1 holds, 0 does not, ? unanswered.</summary>
+    internal string Judge(FalloutDialogueInfo info, FalloutFormKey speaker) => string.Concat(info.Asked.Select(condition =>
+    {
+        try { return FalloutCondition.AllPass([condition with { Flags = (byte)(condition.Flags & ~1) }], asked => EvaluateRadioCondition(DialogueSubject(speaker), asked), true) ? '1' : '0'; }
+        catch (Exception) { return '?'; }
+    }));
+
+    /// <summary>What one function answers about somebody. Any record of the game's own file stands for whoever would ask.</summary>
+    internal float Worth(FalloutCondition asked, FalloutFormKey speaker) => EvaluateRadioCondition(DialogueSubject(speaker), asked);
+
     private float EvaluateRadioCondition(FalloutFormKey station, FalloutCondition condition) => new FalloutDialogueConditions(
         _stack, _quests!, station, SpeakerIdentity(station), _conditionContext, actorValue: _actorValue,
         playerFemale: _playerFemale, actorRace: _actorRace, currentPackage: _currentPackage, vampireQuery: _vampireQuery,

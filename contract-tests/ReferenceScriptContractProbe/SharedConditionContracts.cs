@@ -215,7 +215,7 @@ internal static partial class SharedConditionContracts
                     Require(runtime.Evaluate(Query((Function)416), scope) == 7 && runtime.Evaluate(Query(Function.IsMoving), scope) == 0 &&
                         askedOfScripts.SequenceEqual([(ushort)416]), "A condition without an answer of its own did not reach the script language exactly once.");
                     // Asked of the one who is being fought: nobody while there is no fight, the foe while there is one.
-                    Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) == 0, "Somebody at peace had a combat target.");
+                    Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) is float.NaN, "Somebody at peace had a combat target.");
                     var fighter = world.Get(Key(0x201)); fighter.Engagement = new(Key(0x200));
                     Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) == 7, "A combat-target condition did not ask the foe.");
                     fighter.Engagement = null;
@@ -385,8 +385,11 @@ internal static partial class SharedConditionContracts
                 "Legacy target flag borrowed the caller.");
             quests.EnterStage(Key(0x50), 10);
             Require(runtime.Evaluate(Query(Function.GetStage, 0x01000050), scope) == 10, "Quest state bypassed its authoritative owner.");
-            Require(runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 3), scope) == 0 &&
-                runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000031, 2), scope) == 0,
+            // Asked of a foe there is not, neither a thing nor its opposite holds.
+            Require(Enumerable.Range(0, 6).All(compare => !FalloutCondition.AllPass([Query(Function.GetIsVoiceType, 0x01000031, 3) with { Flags = (byte)(compare << 5) }],
+                condition => runtime.Evaluate(condition, scope), true)) &&
+                Enumerable.Range(0, 6).All(compare => !FalloutCondition.AllPass([Query(Function.GetIsVoiceType, 0x01000031, 2) with { Flags = (byte)(compare << 5) }],
+                    condition => runtime.Evaluate(condition, scope), true)),
                 "A condition about nobody, for want of a fight or of a name, was true of the caller.");
             Reject(() => runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000032), scope));
             Reject(() => new FalloutConditionRuntime(records, quests, world).Evaluate(Query(Function.GetCurrentTime), scope));
@@ -457,7 +460,9 @@ internal static partial class SharedConditionContracts
         Require(quests.Variable(quest, 1) == 1 && nativeCalls == 2 && scripts.Capture().Instances.Single().Error is null &&
             world.Health(Key(0x200)).Current == 95.5f,
             $"Quest fallback shared handlers failed: result={quests.Variable(quest, 1)} nativeCalls={nativeCalls} error={scripts.Capture().Instances.Single().Error}");
+        // Whoever is seen but has lost what answers for them is a fault; whoever is not here at all just wears nothing.
         world.Get(Key(0x200)).QueryNativeCondition = null;
+        world.Get(Key(0x200)).QuerySpatialPlacement = () => null!;
         scripts.Advance(1);
         Require(quests.Variable(quest, 1) == 0 && scripts.Capture().Instances.Single().Error is not null,
             "Retired native owner fabricated a result or discarded the executed prefix.");
@@ -465,6 +470,7 @@ internal static partial class SharedConditionContracts
         scripts.Advance(1);
         Require(quests.Variable(quest, 1) == 0 && nativeCalls == 2,
             "Stopped script replayed its consumed query prefix after owner replacement.");
+        world.Get(Key(0x200)).QuerySpatialPlacement = null;
         // The separate behavioral cold test has no health/anatomy fixture.
         world.Get(Key(0x200)).ActorValues.Remove("health");
 

@@ -544,7 +544,7 @@ internal sealed partial class FalloutReferenceInstance
     }
 
     internal double Read(uint index) => Variables.TryGetValue(index, out var value) ? value :
-        throw new NotSupportedException($"Reference {Reference} has no declared variable {index}.");
+        throw new FalloutConditionOfNobodyException($"Reference {Reference} has no declared variable {index}.");
 
     internal Func<FalloutFormKey?>? QueryCurrentPackage { get; set; }
     internal Func<int>? QuerySitting { get; set; }

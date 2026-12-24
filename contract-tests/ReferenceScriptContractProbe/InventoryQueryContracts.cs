@@ -157,7 +157,7 @@ internal static partial class InventoryQueryContracts
                     foreach (var drawn in new[] { false, true })
                     {
                         handling.SetDrawn(drawn);
-                        var expectedType = equipped == 2 ? 5 : equipped == 4 ? 4 : 0;
+                        var expectedType = equipped == 2 ? 5 : equipped == 4 ? 4 : 1; // fists
                         var inventoryBefore = JsonSerializer.Serialize(player.Capture());
                         var handlingBefore = JsonSerializer.Serialize(handling.Capture());
                         scripts.Advance(0);

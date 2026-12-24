@@ -21,7 +21,7 @@ internal static partial class IngestibleContracts
             for (var index = 10; index < 17; index++) creatureStats[index] = 5;
             var bytes = Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("NPC_", 7, Field("ACBS", actor), Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5]),
-                    Field("NAM4", new byte[4]), Field("DNAM", Enumerable.Repeat((byte)50, 28).ToArray())),
+                    Field("NAM4", new byte[4]), Field("DNAM", [.. Enumerable.Repeat((byte)30, 14), .. Enumerable.Repeat((byte)20, 14)])),
                 Record("CREA", 0x20, Field("ACBS", actor), Field("DATA", creatureStats),
                     Field("NAM4", new byte[4]), Field("PNAM", BitConverter.GetBytes(0x1du))),
                 Record("CONT", 0x21, Field("CNTO", Join(BitConverter.GetBytes(6u), BitConverter.GetBytes(3))),

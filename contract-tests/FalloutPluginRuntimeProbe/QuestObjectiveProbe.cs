@@ -25,8 +25,8 @@ internal static class QuestObjectiveProbe
             foreach (var command in commands) state.ApplyObjective(command);
             Require(events.Count == 3 && events[0].Quest == new FalloutFormKey("Base.esm", 0x100) &&
                 events[0].Text == "Winning17" && events[0].After.Displayed &&
-                events[1].After.Completed && !events[2].After.Displayed && events[2].After.Completed,
-                "Objective source identity, ordering or independent flags differ.");
+                events[1].After.Completed && events[2].After is { Displayed: false, Completed: false },
+                "Objective source identity, ordering or marks differ, or a goal taken from view kept its completion.");
             var revision = state.Revision;
             Require(notices.Capture().Pending.Select(notice => notice.Event.Kind).SequenceEqual(
                     new[] { FalloutHudEventKind.ObjectiveDisplayed, FalloutHudEventKind.ObjectiveCompleted }) &&
@@ -34,9 +34,23 @@ internal static class QuestObjectiveProbe
                 "Quest notices lost source objective identity or notified a hidden objective.");
             state.ApplyObjective(commands[^1]);
             Require(state.Revision == revision && events.Count == 3, "An unchanged objective emitted a second mutation.");
+            state.ApplyObjective(new("ProbeQuest", 17, false, true));
+            Require(events[^1].After is { Displayed: false, Completed: true }, "A hidden goal could not be completed.");
+            state.ApplyObjective(new("ProbeQuest", 17, true, true));
+            Require(events[^1].After is { Displayed: true, Completed: false }, "Showing a hidden completed goal did not begin it anew.");
+            state.ApplyObjective(new("ProbeQuest", 17, false, true)); var kept = events.Count;
+            state.ApplyObjective(new("ProbeQuest", 17, true, true));
+            Require(events.Count == kept, "Showing a goal that is shown and completed changed it.");
             state.ApplyObjective(new("ProbeQuest", 17, false, false));
-            Require(!events[^1].After.Completed, "Objective completion could not be cleared.");
+            Require(events[^1].After is { Displayed: false, Completed: false }, "Taking the completion away left the goal in view.");
             state.ApplyObjective(new("ProbeQuest", 91, true, true));
+            // Once the quest is over its goals stay, but all of them can still be ticked off together.
+            var over = new FalloutQuestState(stack); var overKey = FalloutDialogueTopic.Find(stack, "QUST", "ProbeQuest").FormKey;
+            over.ApplyObjective(new("ProbeQuest", 17, true, true)); over.Complete(overKey);
+            over.ApplyObjective(new("ProbeQuest", 17, false, true));
+            Require(over.ObjectiveDisplayed(overKey, 17) && !over.ObjectiveCompleted(overKey, 17), "A goal of a finished quest changed.");
+            over.CompleteAllObjectives(overKey);
+            Require(over.ObjectiveCompleted(overKey, 17), "The goals of a finished quest could not be ticked off together.");
             var saved = JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(state.Capture()))!;
             var restoredNotices = new FalloutHudNotifications();
             var savedNotices = JsonSerializer.Deserialize<FalloutHudNotificationsSnapshot>(JsonSerializer.Serialize(notices.Capture()))!;
@@ -52,8 +66,9 @@ internal static class QuestObjectiveProbe
             var completed = displayed with { Function = 420 };
             foreach (var flags in new[] { (false, false), (true, false), (true, true), (false, true) })
             {
-                conditionState.ApplyObjective(new("ProbeQuest", 17, true, flags.Item1));
-                conditionState.ApplyObjective(new("ProbeQuest", 17, false, flags.Item2));
+                conditionState.ApplyObjective(new("ProbeQuest", 17, true, false));
+                if (flags.Item1) conditionState.ApplyObjective(new("ProbeQuest", 17, true, true));
+                if (flags.Item2) conditionState.ApplyObjective(new("ProbeQuest", 17, false, true));
                 Require(conditionState.Evaluate(displayed) == (flags.Item1 ? 1 : 0) &&
                     conditionState.Evaluate(completed) == (flags.Item2 ? 1 : 0),
                     "Winning-owner objective conditions conflated display and completion.");

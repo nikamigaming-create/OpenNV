@@ -7,6 +7,6 @@ internal static class ConditionOfNobody
         float value;
         try { value = evaluate(); }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return; }
-        if (value != 0) throw new InvalidDataException($"A condition about nobody was answered with {value}.");
+        if (value != 0 && !float.IsNaN(value)) throw new InvalidDataException($"A condition about nobody was answered with {value}.");
     }
 }

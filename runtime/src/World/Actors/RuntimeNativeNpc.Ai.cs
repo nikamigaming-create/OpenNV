@@ -738,7 +738,7 @@ internal partial class RuntimeNativeNpc
         Function.IsWeaponOut => WeaponDrawn ? 1 : 0,
         Function.GetKnockedState => (_aiWorld ?? throw new NotSupportedException("Knockdown query has no reference world."))
             .GetKnockedState(Appearance?.Reference ?? throw new NotSupportedException("Knockdown query has no placed actor.")),
-        Function.GetWeaponAnimType => Combat?.ScriptWeaponAnimationType ?? 0,
+        Function.GetWeaponAnimType => Combat?.ScriptWeaponAnimationType ?? FalloutWeaponPresentation.BareHands,
         Function.GetCurrentAIPackage => CurrentAiPackage,
         Function.GetCurrentAIProcedure => CurrentAiProcedure,
         Function.GetFurnitureMarkerID => _seat?.MarkerId ?? 0,

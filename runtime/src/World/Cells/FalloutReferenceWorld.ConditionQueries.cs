@@ -77,11 +77,16 @@ internal sealed partial class FalloutReferenceWorld
             Function.GetCurrentAIPackage => UnloadedPackages?.Due(subject) is { } package &&
                 package.ReadSubrecords().FirstOrDefault(field => field.Signature == "PKDT").Data is { Length: >= 5 } declared ? FalloutPackageData.CurrentAiPackageCode(declared.Span[4]) : 0,
             Function.GetIsCurrentPackage => UnloadedPackages?.Due(subject)?.FormKey == condition.FormArgument1 ? 1 : 0,
-            Function.GetOpenState => Get(subject).DoorOpen ? 1 : 3,
-            Function.IsMoving or Function.IsRunning or Function.IsSneaking or Function.IsWeaponOut or Function.IsInCombat or
-                Function.IsCurrentFurnitureRef or Function.IsCurrentFurnitureObj or Function.GetKnockedState or Function.GetWeaponAnimType or
-                Function.GetSitting or Function.GetSleeping or Function.GetAttacked or Function.GetHitLocation or Function.IsSwimming or
-                Function.GetFurnitureMarkerID or Function.GetCurrentAIProcedure or Function.IsFacingUp or Function.IsLeftUp or Function.GetDetected or Function.GetAlerted or
+            Function.GetOpenState => records.GetEffective(Get(subject).Base).Signature != "DOOR" ? 0 : Get(subject).DoorOpen ? 1 : 3,
+            // Bare hands are what somebody unseen has, no blow has fallen on them, and they are on their feet.
+            Function.GetWeaponAnimType => FalloutWeaponPresentation.BareHands,
+            Function.IsWeaponInList => FalloutFormList.Entries(records, condition.FormArgument1, FormLists).Contains(FalloutDefaultUnarmedWeapon.Require(records)) ? 1 : 0,
+            Function.GetHitLocation => -1,
+            Function.IsFacingUp or Function.IsLeftUp => 1,
+            Function.IsMoving or Function.IsRunning or Function.IsSneaking or Function.IsWeaponOut or Function.GetEquipped or Function.IsInCombat or
+                Function.IsCurrentFurnitureRef or Function.IsCurrentFurnitureObj or Function.GetKnockedState or Function.IsTrespassing or
+                Function.GetSitting or Function.GetSleeping or Function.GetAttacked or Function.IsSwimming or
+                Function.GetFurnitureMarkerID or Function.GetCurrentAIProcedure or Function.GetDetected or Function.GetAlerted or
                 Function.GetDialogueEmotion or Function.GetForceHitReaction or Function.GetPlantedExplosive or Function.GetArmorRating => 0,
             _ => null,
         };

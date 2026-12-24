@@ -89,7 +89,7 @@ internal sealed partial class FalloutReferenceScripts
             "getminorcrimecount" => Asks([], _ => Count(FalloutScriptFactKind.MinorCrimes)),
             "getmajorcrimecount" => Asks([], _ => Count(FalloutScriptFactKind.MajorCrimes)),
             "ispcamurderer" => Asks([], _ => world.PlayerIsMurderer ? 1 : 0),
-            "gettrespasswarninglevel" => Asks([], _ => Count(FalloutScriptFactKind.TrespassWarnings)),
+            "gettrespasswarninglevel" => Asks([], _ => world.ScriptFact(FalloutScriptFactKind.TrespassWarnings, target())?.Number ?? -1),
             "getoffersservicesnow" => Asks([], _ => OffersServices(target()) ? 1 : 0),
             "istimepassing" or "whichservicemenu" => Asks([], _ => Engine(player)),
             "getcasinowinningstage" => Asks([Value], arguments => Engine(player, key(arguments[0]))),
@@ -98,7 +98,7 @@ internal sealed partial class FalloutReferenceScripts
             "getfactioncombatreaction" => Asks([Value, Value], arguments => world.FactionCombatReaction(key(arguments[0]), key(arguments[1]))),
             // Whoever is asked this is there to be asked.
             "exists" => Asks([Maybe], arguments => arguments.Count == 0 || arguments[0].Value.Number == 0 || records.TryGetEffective(key(arguments[0]), out _) ? 1 : 0),
-            "getgroupmembercount" => Asks([], _ => Side(target()).Count),
+            "getgroupmembercount" => Asks([], _ => Side(target()).Count is var many && many > 1 ? many : 0),
             "getgrouptargetcount" => Asks([], _ => Side(target()).Select(other => other.Engagement?.Target).Where(foe => foe is not null).Distinct().Count()),
             "isactortalkingthroughactivator" => Asks([], _ => target() != player &&
                 (world.IsTalkingActivator(target()) || world.ResidentInstances.Any(other => other.TalkingActivatorActor == target())) ? 1 : 0),
@@ -115,7 +115,7 @@ internal sealed partial class FalloutReferenceScripts
     }
 
     // Bare hands are a weapon too.
-    private int HeldSkill(FalloutFormKey who) => records.RuntimeFormId(who) != 0x14 && !world.IsResident(who) ? -1 : (host.Inventory ?? throw new NotSupportedException("The weapon in hand has no shared inventory owner.")).EquippedObject(who, 5) is { } weapon
+    private int HeldSkill(FalloutFormKey who) => records.RuntimeFormId(who) != 0x14 && !world.IsResident(who) ? 45 : (host.Inventory ?? throw new NotSupportedException("The weapon in hand has no shared inventory owner.")).EquippedObject(who, 5) is { } weapon
         ? BinaryPrimitives.ReadInt32LittleEndian(records.GetEffective(weapon).ReadSubrecords().Single(field => field.Signature == "DNAM").Data.Span[104..]) : 45;
 
     // Somebody serves while what they are about just now is serving, and there is something they trade or do.

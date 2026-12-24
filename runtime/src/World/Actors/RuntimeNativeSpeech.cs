@@ -439,8 +439,24 @@ internal partial class RuntimeNativeSpeech : Node
             // Somebody who cannot speak a line has said it as far as everybody else is concerned: what waits for it goes on.
             Refuse(error);
             if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null && voice.Topic == topic) Release(voice);
+            if (error is SpeakerAwayException && !npcConversation) SpeakUnheard(speaker, topic, target);
             if (packageCompleted is null) _emptyCompletions.Mark(speaker, topic); else _emptyCompletions.MarkPackage(speaker, topic, packageCompleted);
         }
+    }
+
+    // Whoever is told to say something while nobody is near to hear it has said it all the same: what the line brings about comes about.
+    private void SpeakUnheard(FalloutFormKey speaker, FalloutFormKey topic, FalloutFormKey? target)
+    {
+        try
+        {
+            if (SelectSpeechInfo(FalloutDialogueTopic.ForSelection(_stack, topic), speaker, target, false) is not { } info) return;
+            if (info.IsLimited) _said.Add(info.Record.FormKey);
+            var subject = DialogueSubject(speaker);
+            RunResults(info, subject, true); RunResults(info, subject, false);
+            GD.Print($"OPENNV_SPOKEN_UNHEARD speaker={speaker} topic={topic} info={info.Record.FormKey}");
+            InfoCompleted?.Invoke(info.Record.FormKey);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException or KeyNotFoundException) { Refuse(error); }
     }
 
     private void StartCore(FalloutSayToCommand command, FalloutPluginRecord speaker, FalloutFormKey topicForm, FalloutFormKey? target,

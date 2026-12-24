@@ -219,8 +219,10 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
         // A radius sound retains its stereo image. Only its gain follows the
         // actual emitter and the world listener, including a moving source scene.
         var position = voice is AudioStreamPlayer3D positioned ? positioned.GlobalPosition :
+            !IsInstanceValid(_voices[voice].Emitter) ? _voices[voice].Attachment?.LastRealPosition ?? listener?.GlobalPosition ?? default :
             _voices[voice].SourceScene?.Position(_voices[voice].Emitter) ?? _voices[voice].Emitter.GlobalPosition;
-        if (listener is not null && _actor is NativeOwnedPlacedSound placed)
+        // A sound that outlasts its place stays where that was.
+        if (listener is not null && _actor is NativeOwnedPlacedSound placed && IsInstanceValid(placed) && placed.IsInsideTree())
         {
             position = placed.EmitterPosition(listener.GlobalPosition);
             if (voice is AudioStreamPlayer3D emitter && !emitter.GlobalPosition.IsEqualApprox(position))

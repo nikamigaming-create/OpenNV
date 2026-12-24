@@ -172,7 +172,7 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
             message = message.ResolveButtons(_records, condition => (EvaluateMessageCondition ??
                 throw new NotSupportedException("Message condition has no gameplay owner."))(condition));
             _current = message;
-            _layer.AddChild(new NativeOwnedMessageMenu(message, _records, choice =>
+            _layer.AddChild(new NativeOwnedMessageMenu(message, _records, _answer = choice =>
             {
                 // A removed canvas may still have an input callback queued.
                 // It must never close or answer its replacement.
@@ -189,6 +189,14 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
         {
             Fail(message, error);
         }
+    }
+
+    private Action<int>? _answer;
+    /// <summary>What the open message says, once it has been given its first answer; nothing when none is open.</summary>
+    internal string? AnswerFirst()
+    {
+        if (_layer is null || _current is not { } open || _answer is not { } answer) return null;
+        answer(0); return open.Text;
     }
 
     private void CloseMessage()

@@ -70,6 +70,30 @@ internal sealed partial class FalloutPlayerVitals
         _requestAdvancement = requestAdvancement;
     }
 
+    /// <summary>Another level at once, with whatever harm was done before still done.</summary>
+    internal void SetLevel(int level)
+    {
+        if (_advancing) throw new InvalidOperationException("Player level advancement is already publishing.");
+        var before = State; var derived = DerivedAt(level, ExperienceThreshold(level));
+        Publish(before with
+        {
+            Level = level,
+            ExperiencePoints = derived.ExperiencePoints,
+            NextLevelExperiencePoints = derived.NextLevelExperiencePoints,
+            MaximumHitPoints = derived.MaximumHitPoints,
+            MaximumActionPoints = derived.MaximumActionPoints,
+            HitPoints = before.HitPoints <= 0 ? before.HitPoints : Math.Clamp(before.HitPoints + derived.MaximumHitPoints - before.MaximumHitPoints, 1, derived.MaximumHitPoints),
+            HitPointFraction = 0,
+            ActionPoints = Math.Min(before.ActionPoints, derived.MaximumActionPoints),
+        });
+        if (before.Level != level) LevelChanged?.Invoke(before.Level, level);
+    }
+
+    private GameplayVitals DerivedAt(int level, int points) => _actorValues is { } values ? GameplayVitals.Derive(Whole(16, _baseHealth), level,
+        values.ReadPermanent(7), values.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
+        Whole(12, _apBase), _apAgility, points, _xpBase, _xpBump) :
+        Derive(_lastSpecial ?? throw new InvalidOperationException("Player SPECIAL is absent."), level, points);
+
     // The caller owns the qualified level-induced healing/AP effects. Source
     // maximums are derived here; no default heal or discarded earned XP is used.
     internal void AdvanceLevel(int level,
@@ -82,10 +106,7 @@ internal sealed partial class FalloutPlayerVitals
         if (cap is < 1 or > ushort.MaxValue || level != checked(before.Level + 1) || level > cap ||
             before.ExperiencePoints < ExperienceThreshold(level))
             throw new InvalidOperationException("Player level advancement has no earned single-level transition.");
-        var derived = _actorValues is { } values ? GameplayVitals.Derive(Whole(16, _baseHealth), level,
-            values.ReadPermanent(7), values.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
-            Whole(12, _apBase), _apAgility, before.ExperiencePoints, _xpBase, _xpBump) :
-            Derive(_lastSpecial ?? throw new InvalidOperationException("Player SPECIAL is absent."), level, before.ExperiencePoints);
+        var derived = DerivedAt(level, before.ExperiencePoints);
         _advancing = true;
         try
         {

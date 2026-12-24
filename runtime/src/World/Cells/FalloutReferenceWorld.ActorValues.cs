@@ -118,16 +118,12 @@ internal sealed partial class FalloutReferenceWorld
             if (index is >= 5 and <= 11) return data[index - 1];
             var skills = source.ReadSubrecords().Single(field => field.Signature == "DNAM").Data.Span;
             if (skills.Length != 28) throw new InvalidDataException("NPC actor-value skill extent is invalid.");
-            return skills[index - 32];
+            return (byte)(skills[index - 32] + skills[index - 32 + 14]); // What was set by hand is kept beside what was worked out.
         }
         if (source.Signature != "CREA" || data.Length != 17) throw new InvalidDataException("Creature actor-value DATA extent is invalid.");
         if (index is >= 5 and <= 11) return data[index + 5];
-        if (index is 33 or 34 or 35 or 38 or 41 or 45) return data[1];
-        // These noncombat skills have an empty native creature base pool;
-        // they do not borrow combatSkill or an NPC's DNAM table.
-        if (index is 37 or 44) return 0;
-        // A beast has one number for its cunning and one for what it knows; there is no skill of its own for either.
-        return index is 36 or 42 ? data[3] : index is 32 or 39 or 40 or 43 ? data[2] : 0;
+        // One number for every way of fighting. New Vegas has no big guns of their own, and a beast is no hand at anything else.
+        return index is 34 or 35 or 38 or 41 or 45 || index == 33 && records.IsStandaloneFallout3 ? data[1] : 0;
     }
 
     private static int? LimbActorValue(string name) => FalloutBodyPartData.LimbActorValue(name);

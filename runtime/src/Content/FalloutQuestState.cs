@@ -241,19 +241,24 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         // Source declaration order controls reminder order. Hidden objectives
         // also complete; completion does not change their displayed state.
         foreach (var index in Require(quest).Objectives.Keys.ToArray())
-            ApplyObjective(quest, index, display: false, value: true);
+            ApplyObjective(quest, index, display: false, value: true, all: true);
     }
 
     internal void KillQuestUpdates() => notifications?.RequestQuestUpdateCancellation();
 
-    internal void ApplyObjective(FalloutFormKey quest, uint index, bool display, bool value)
+    internal void ApplyObjective(FalloutFormKey quest, uint index, bool display, bool value, bool all = false)
     {
         var state = Require(quest);
+        // The goals of a quest that is over stay as they were, except that all of them can be ticked off together.
+        if (state.Completed && !all) return;
         // Owned commands may retain a removed objective index. The engine
         // completes that command without creating an objective or stopping
         // the result script; only declared objectives have mutable state.
         if (!state.Objectives.TryGetValue(index, out var before)) return;
-        var after = display ? before with { Displayed = value } : before with { Completed = value };
+        // Taking either mark away clears the goal altogether, and showing a goal
+        // that was not shown begins it anew, whatever it was before.
+        var after = !value ? before with { Displayed = false, Completed = false } :
+            !display ? before with { Completed = true } : before.Displayed ? before : before with { Displayed = true, Completed = false };
         if (after == before) return;
         state.Objectives[index] = after;
         Revision++;

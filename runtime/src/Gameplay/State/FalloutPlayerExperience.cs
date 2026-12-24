@@ -17,14 +17,11 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
         _perkConditions = evaluate;
     }
 
-    /// <summary>Puts the player at the start of a level, up or down, as the test scripts do.</summary>
+    /// <summary>Puts the player at the start of a level, up or down, at once and with nothing to choose for it, as the test scripts do.</summary>
     internal void SetLevel(int level)
     {
         var cap = FalloutPlayerLevelCap.Read(records);
-        var before = vitals.State; var points = vitals.ExperienceThreshold(Math.Clamp(level, 1, cap));
-        if (points <= before.ExperiencePoints) { vitals.Publish(before with { ExperiencePoints = points }); return; }
-        vitals.Publish(before with { ExperiencePoints = points });
-        ExperienceChanged?.Invoke(before.ExperiencePoints, points);
+        vitals.SetLevel(Math.Clamp(level, 1, cap));
     }
 
     internal int Reward(double operand)

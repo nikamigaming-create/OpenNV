@@ -302,7 +302,9 @@ internal static partial class ActorSourceContracts
             Check(activatorConditions.Evaluate(activatorCondition) == 1 &&
                 activatorConditions.Evaluate(activatorCondition with { Function = 427, Argument1 = 0x850 }) == 1,
                 "Talking activator dialogue lost its source base or VNAM voice identity.");
-            Reject(() => activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 0 }));
+            // What is neither man nor woman is of neither sex.
+            Check(activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 0, Comparison = 1 }) == 0 &&
+                activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 1, Comparison = 1 }) == 0, "A talking machine was taken for a man or a woman.");
             using (var activatorWorld = new FalloutReferenceWorld(records))
             using (var activatorCold = new FalloutReferenceWorld(records))
             {

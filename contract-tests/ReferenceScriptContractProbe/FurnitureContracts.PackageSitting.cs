@@ -229,7 +229,7 @@ internal static partial class FurnitureContracts
             condition with { Function = 159 }, condition with { RunOn = 3 },
             condition with { RunOn = 2, Reference = 0 }, condition with { RunOn = 2, Reference = 0x01000901 } })
             Reject(() => cold.IsLastIdlePlayed(invalid, caller));
-        Reject(() => cold.IsLastIdlePlayed(condition, records.RuntimeFormKey(0x14)));
+        Require(cold.IsLastIdlePlayed(condition, records.RuntimeFormKey(0x14)) == 0, "The player was given a gesture.");
         var snapshots = world.Capture();
         using var invalidHistory = new FalloutReferenceWorld(records);
         try

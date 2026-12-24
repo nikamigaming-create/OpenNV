@@ -68,8 +68,7 @@ internal sealed partial class FalloutReferenceWorld
     internal float IsLastIdlePlayed(FalloutFormKey subject, FalloutFormKey idle)
     {
         if (records.GetEffective(idle).Signature != "IDLE") throw new InvalidDataException("IsLastIdlePlayed requires an IDLE argument.");
-        if (records.RuntimeFormId(subject) == 0x14)
-            throw new NotSupportedException("Player last-idle request history has no process owner.");
+        if (records.RuntimeFormId(subject) == 0x14) return 0; // The player is given no gestures.
         if (records.GetEffective(subject).Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException("IsLastIdlePlayed subject is not a placed actor.");
         // A retained receipt does not identify the current native process tier.
