@@ -112,6 +112,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
             }
         }
         if (burst.Armed.Weapon.Sounds.TryGetValue("shoot", out var sound)) burst.Armed.Effects.Sound(sound, from);
+        var at = from / units; world.Noises.Make(burst.Shooter, at.X, -at.Z, at.Y, world.Loudness(burst.Armed.Weapon.Form), false);
     }
 
     private void Ray(Burst burst, Vector3 from, Vector3 direction, FalloutWeaponDamage damage)

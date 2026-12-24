@@ -158,7 +158,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         // Everyone after the player lets go; the player has no fight of their own to stop.
         if (records.RuntimeFormId(reference) == 0x14) { StopCombatAlarmOnActor(reference); return; }
-        var actor = Actor(reference); if (actor.Engagement is null && actor.AggroWarning is null) return;
+        var actor = Actor(reference); actor.EndInvestigation(); if (actor.Engagement is null && actor.AggroWarning is null) return;
         actor.Engagement = null; actor.AggroWarning = null; actor.StopCombat?.Invoke();
         if (ScriptFact(FalloutScriptFactKind.ForceFlee, reference) is not null) ForgetScriptFact(FalloutScriptFactKind.ForceFlee, reference);
     }
@@ -180,7 +180,7 @@ internal sealed partial class FalloutReferenceWorld
                 : isActor && ActorRelation(other.Reference, wronged) >= 2);
             if (!concerned || other.PlayerTeammate && culprit == player || !IsEnabled(other.Reference) || IsDead(other.Reference) || other.Unconscious || other.Engagement is not null ||
                 IgnoresCrime(other.Reference) && other.Reference != wronged) continue;
-            StartCombat(other.Reference, culprit);
+            StartCombat(other.Reference, culprit, ordered: false);
         }
     }
 

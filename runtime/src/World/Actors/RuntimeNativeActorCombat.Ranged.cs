@@ -100,6 +100,7 @@ internal sealed partial class RuntimeNativeActorCombat
             return;
         }
         if (!handling.ConsumeShot(weapon, _enemyShot, _records)) return;
+        MakeNoise(WeaponLoudness);
         _enemyMuzzle?.Flash();
         if (weapon.Sounds.TryGetValue("shoot", out var sound)) _enemySounds!.DispatchSound(sound);
         var before = TargetHealth(player);
@@ -510,6 +511,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 return;
             }
             foreach (var flight in flights) effects.LaunchProjectile(flight);
+            MakeNoise(WeaponLoudness);
             if (weapon.WeaponAnimationType is 9 or 10) Cry("FireExplosive", _state.Engagement?.Target, 2);
             _enemyMuzzle?.Flash();
             if (weapon.Sounds.TryGetValue("shoot", out var sound)) _enemySounds!.DispatchSound(sound);

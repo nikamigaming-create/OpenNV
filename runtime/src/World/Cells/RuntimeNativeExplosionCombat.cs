@@ -24,6 +24,7 @@ internal static partial class RuntimeNativeExplosionCombat
 
         // A crater, a fire, a cloud: what the blast leaves standing is part of the world and of the save.
         if (explosion.PlacedImpactObject is { } leaves) player?.LeaveBehind(leaves, point);
+        player?.HearBlast(explosion, attacker, point);
         if (explosion is { Radius: 0, ObjectEffect: { } effect }) GD.Print($"OPENNV_EXPLOSION_TOUCH_UNBOUND explosion={explosion.Form} effect={effect}");
         var radius = explosion.Radius * unitsToMeters;
         if (!float.IsFinite(radius)) throw new InvalidDataException("Explosion radius is not finite.");

@@ -86,6 +86,7 @@ public partial class RuntimeCoordinator
         }
         if (_nativeReferenceEvents?.IsProcessing() != true || GetTree().Paused) return;
         _nativeReferences?.AdvanceDetection(checked((float)delta));
+        AdvanceNativePursuers(delta);
         if (_nativeReferencePresentation is not { } presentation || presentation.Error is not null) return;
         try
         {

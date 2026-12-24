@@ -200,11 +200,12 @@ internal sealed partial class RuntimeNativeActorCombat
             var facing = facingDot > .95f;
             decisionFacing = facing; decisionFacingDot = facingDot;
             var action = distance > reach || !visible ? "pursue" : facing ? "attack" : "idle";
+            if (Onward(delta, action != "pursue")) action = "pursue";
             requestedAction = action;
             if (action == "pursue")
             {
                 guard = GuardPursuitRange();
-                var target = TargetPosition(player);
+                var target = _road ?? TargetPosition(player);
                 var limited = guard is { } area ? area.Limit(_actor.GlobalPosition, target) : target;
                 if (limited is not { } goal)
                 {
@@ -215,7 +216,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 else
                 {
                     requestedPursuit = true;
-                    destination = PursuitTarget(goal, delta, Ranged ? _radius * 2 + TargetRadius(player) : reach);
+                    destination = PursuitTarget(goal, delta, _road is not null ? _radius : Ranged ? _radius * 2 + TargetRadius(player) : reach);
                     if (guard is { } boundary && destination is { } waypoint)
                     {
                         destination = boundary.Limit(_actor.GlobalPosition, waypoint);
@@ -386,6 +387,7 @@ internal sealed partial class RuntimeNativeActorCombat
         ++_attacks;
         if (TargetHealth(player) <= 0) return;
         if (Ranged) { ShootTarget(player); return; }
+        MakeNoise(_world.Loudness(null));
         var distance = _actor.GlobalPosition.DistanceTo(TargetPosition(player));
         var allowed = CurrentAttackRange + MeleeSurfaceExtent + TargetMeleeExtent(player);
         var before = TargetHealth(player);

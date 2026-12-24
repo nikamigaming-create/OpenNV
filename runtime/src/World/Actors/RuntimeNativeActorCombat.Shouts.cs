@@ -33,7 +33,9 @@ internal sealed partial class RuntimeNativeActorCombat
         var health = _world.Health(_state.Reference); var left = health.Current / Math.Max(1, health.Base + health.Permanent + health.Temporary); var before = _healthBefore; _healthBefore = left;
         if (crippled && Cry("Crippled", attacker, 3) || knocked && Cry("KnockedBack", attacker, 3) || before > .25f && left <= .25f && Cry("HealthQuarter", attacker, 3) ||
             before > .5f && left <= .5f && Cry("HealthHalf", attacker, 3)) return;
-        Cry("Hit", attacker, 2);
+        // A scratch is not worth a word, and the odds of one grow with what the blow took.
+        var share = before - left; var lost = share * Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        if (share > _records.NumericSettings.Float("fCombatSpeakHitThreshold") && Moods.Randf() < lost * _records.NumericSettings.Float("fCombatSpeakHitChance")) Cry("Hit", attacker, 2);
     }
 
     private void AdvanceShouts(RuntimeNativePlayer? player, double delta)
@@ -48,6 +50,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 CombatActors.FirstOrDefault(other => other != this && other._state.Engagement?.Target == found && other._actor.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition) < 400)
                     ?.Cry("StartCombatResponse", _state.Reference, 1);
             }
+            else if (foe is null && _foeBefore is not null && _gaveUp) Cry("LostToNormal", null, 2);
             else if (foe is null && _foeBefore is { } lost) Cry(lost == _records.RuntimeFormKey(0x14) ? _context!.Vitals().HitPoints <= 0 ? "CombatToNormal" : "CombatToLost" :
                 _world.IsDead(lost) ? "CombatToNormal" : "CombatToLost", lost, 2);
             _foeBefore = foe;
@@ -63,7 +66,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (foe is { } enemy)
         {
             if ((_nextCry -= delta) > 0) return;
-            _nextCry = Between("fCombatDialogueAttack"); Cry(flees ? "Flee" : "Attack", enemy, 1); return;
+            _nextCry = Between("fCombatDialogueAttack"); Cry(flees ? "Flee" : Astray ? "LostIdle" : "Attack", enemy, 1); return;
         }
         if (warned && (_nextCry -= delta) <= 0) { _nextCry = Between("fCombatDialogueAttack"); Cry("AlertIdle", _state.AggroWarning!.Target, 1); }
         if (warned || (_nextLook -= delta) > 0) return;

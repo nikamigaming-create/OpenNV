@@ -1457,6 +1457,7 @@ public partial class RuntimeCoordinator
     {
         if (_nativeDoorLoading || _nativeSessionTransitioning || _retiringNativeSession) return;
         _nativeDoorLoading = true;
+        RememberNativePursuers(reference);
         var player = _nativePlayer!;
         var previousModal = player.ModalInput;
         player.SetModalInput(true);

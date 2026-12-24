@@ -1017,7 +1017,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
                 if (request.Owner != owner || request.Location != target || request.SoundLevel != level || request.RequestedType != type)
                     throw new InvalidDataException("Stopped detection request differs from its source command.");
                 _preparedDetection = request;
-                _ = world.Detection.Create(request, command, arguments.Count);
+                if (world.Detection.Create(request, command, arguments.Count) is not null) world.Hear(request);
                 _restoringDetection = null; _preparedDetection = null;
                 return;
             }

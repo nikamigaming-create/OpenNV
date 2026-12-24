@@ -70,10 +70,12 @@ public partial class RuntimeCoordinator
         return result;
     }
 
-    // Hidden while nobody notices, detected once somebody does, caution once somebody on edge does, danger once somebody is after the player.
+    // Hidden while nobody notices, detected once somebody does, caution while somebody on edge does or looks for the player, danger once somebody is after them and knows where they are.
     private NativeHudStealth HowHidden(FalloutFormKey self)
     {
-        if (RuntimeNativeActorCombat.PlayerMeleeTargets(_nativePlayer!).Any(actor => !actor.Dead && actor.FightsPlayer)) return NativeHudStealth.Danger;
+        var near = RuntimeNativeActorCombat.PlayerMeleeTargets(_nativePlayer!).Where(actor => !actor.Dead).ToArray();
+        if (near.Any(actor => actor.FightsPlayer && !actor.SearchesPlayer)) return NativeHudStealth.Danger;
+        if (near.Any(actor => actor.SearchesPlayer)) return NativeHudStealth.Caution;
         var onlookers = RuntimeNativeActorCombat.Onlookers(GetTree(), self);
         return onlookers.Count == 0 ? NativeHudStealth.Hidden : onlookers.Any(actor => actor.WarnsPlayer) ? NativeHudStealth.Caution : NativeHudStealth.Detected;
     }

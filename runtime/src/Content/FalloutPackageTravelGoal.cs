@@ -24,7 +24,6 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
     internal bool NoCombatAlert => Movement.NoCombatAlert;
     internal bool HoldsForPlayer(bool near) => Sleep is null && Eat is null && Movement.HoldsForPlayer(near);
     internal bool RetainsSelection(bool complete, bool near, bool forced) => Sleep is null && Eat is null && Movement.RetainsSelection(complete, near, forced);
-    internal void RequireCombatContinuation(bool engaged, bool complete) => Movement.RequireCombatContinuation(engaged, complete);
 
     internal static FalloutPackageTravelGoal Read(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutFormKey actor, FalloutPluginRecord package, FalloutActorSleepProgress? sleep = null,

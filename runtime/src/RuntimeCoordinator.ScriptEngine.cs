@@ -32,8 +32,7 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
             "getlineofsight" => form is { } seen && NativeSees(target, seen) ? 1 : 0,
             "isplayeractionactive" => number switch { 3 or 1 => _nativePlayer?.ScriptAnimationAction == 2 ? 1 : 0, 6 => _nativePlayer?.IsOnFloor() == false ? 1 : 0, _ => 0 },
             "getislockbroken" => 0,
-            // Friendly fire is not counted here.
-            "getfriendhit" => 0,
+            "getfriendhit" => _nativeReferences!.FriendlyHits.Count(target, form),
             "getkillingblowlimb" => _nativeReferences?.Get(target).Injury is { Dead: true, LastPart: { } limb } ? limb : -1,
             "ispcsleeping" => NativeSleeping ? 1 : 0,
             "getpcsleephours" => NativeSleepHours,
