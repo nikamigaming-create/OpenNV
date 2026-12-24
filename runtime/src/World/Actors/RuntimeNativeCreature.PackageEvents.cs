@@ -31,6 +31,11 @@ internal sealed partial class RuntimeNativeCreature
         });
         try
         {
+            if ((package.Flags & FalloutScriptPackage.DoorFlags) != 0)
+            {
+                if (kind == "POEA") world.RequirePackageDoorActions(actor, package, "PLDT");
+                world.RequirePackageDoorActions(actor, package, kind);
+            }
             if (package.EventPrograms.GetValueOrDefault(kind) is { } program)
             {
                 if (ExecutePackageEvent is { } execute) execute(program, actor);

@@ -35,19 +35,19 @@ internal static class FollowPackageContracts
             Reject(() => FalloutFollowContinuation.ReadResident(Source(18)));
             var linkedFollow = FalloutFollowContinuation.ReadResident(Source(15));
             if (linkedFollow.TargetKind != 3 || linkedFollow.Distance != 128 || !linkedFollow.ContinueIfPlayerNear ||
-                linkedFollow.ResolveTarget(() => new FalloutFormKey("Follow.esm", 0x14)).Target != new FalloutFormKey("Follow.esm", 0x14) ||
+                linkedFollow.ResolveTarget(() => new FalloutFormKey("Follow.esm", 0x14))?.Target != new FalloutFormKey("Follow.esm", 0x14) ||
                 !linkedFollow.RetainsSelection(true, false) || linkedFollow.RetainsSelection(false, false) || linkedFollow.RetainsSelection(true, true))
                 throw new InvalidOperationException("Linked Follow lost its source target or qualified retention flag.");
-            Reject(() => linkedFollow.ResolveTarget(() => null));
+            if (linkedFollow.ResolveTarget(() => null) is not null || FalloutFollowPackage.Read(Source(5)).ResolveTarget(() => null, _ => throw new NotSupportedException()) is not null)
+                throw new InvalidOperationException("Somebody with nobody to follow does not stay where they are.");
             var shortFollow = FalloutFollowPackage.Read(Source(1));
             if (shortFollow.Target != new FalloutFormKey("Follow.esm", 0x14) || shortFollow.Distance != 330 ||
                 FalloutFollowPackage.Read(Source(2)).Distance != 500 || FalloutScriptPackage.Read(Source(1)).LocationType is not null)
                 throw new InvalidOperationException("Follow invented a start location or lost its target/distance.");
             Reject(() => FalloutFollowPackage.Read(Source(3)));
             if (FalloutFollowPackage.Read(Source(4)).Distance != FalloutPackageParts.SpeakingDistance ||
-                FalloutFollowPackage.Read(Source(5)) is not { TargetKind: 1 } kind || kind.ResolveTarget(() => null, form => form == shortFollow.Target ? new("Follow.esm", 0x77) : null).Target.ObjectId != 0x77)
+                FalloutFollowPackage.Read(Source(5)) is not { TargetKind: 1 } kind || kind.ResolveTarget(() => null, form => form == shortFollow.Target ? new("Follow.esm", 0x77) : null)?.Target.ObjectId != 0x77)
                 throw new InvalidOperationException("Follow without a distance or of a kind of person lost its rule.");
-            Reject(() => FalloutFollowPackage.Read(Source(5)).ResolveTarget(() => null));
             var accompany = FalloutFollowPackage.ReadAccompany(Source(6));
             if (!accompany.Accompany || !accompany.DefensiveCombat || accompany.Running ||
                 accompany.Target != shortFollow.Target || accompany.Distance != 128 || accompany.Flags != 0x04501000 ||

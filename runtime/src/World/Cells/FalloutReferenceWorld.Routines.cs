@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -5,13 +6,17 @@ namespace OpenNV.Runtime.World.Cells;
 /// <summary>One stretch of the world: a building, or one square of the land.</summary>
 internal readonly record struct FalloutRoutineSquare(FalloutFormKey Region, int X, int Y);
 
-/// <summary>Whom each stretch of the world may see come, by all the routines of everybody the game places by name.</summary>
-internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSquare, FalloutFormKey[]> Comers) : IFalloutSourceIndex
+/// <summary>
+/// Whom each stretch of the world may see come, by all the routines of everybody the game places by name, and whose day moves something on
+/// wherever they are: a script waits for one of their routines to end, or one of them brings them to the player.
+/// </summary>
+internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSquare, FalloutFormKey[]> Comers, IReadOnlyList<FalloutFormKey> Movers) : IFalloutSourceIndex
 {
     internal static FalloutRoutineIndex Read(FalloutPluginStack records, CancellationToken cancellation)
     {
         var comers = new Dictionary<FalloutRoutineSquare, List<FalloutFormKey>>();
         var goals = new Dictionary<FalloutFormKey, FalloutRoutineSquare?>();
+        var movers = new List<FalloutFormKey>(); var moving = new Dictionary<FalloutFormKey, bool>(); var listens = new Dictionary<FalloutFormKey, bool>();
         foreach (var kind in new[] { "ACHR", "ACRE" })
             foreach (var actor in records.EffectiveRecords(kind))
             {
@@ -20,19 +25,40 @@ internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSqu
                 {
                     // Whoever is drawn from a list of strangers has no home to go to by name.
                     var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME")), 32);
+                    // Only those the game always keeps in mind are followed everywhere.
+                    var lasting = (actor.Flags & 0x400) != 0; var moves = false;
+                    if (lasting && FalloutScriptLocals.AttachedScript(records, records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"))) is { } script)
+                        moves = FalloutReferenceWorld.Listens(records, script, listens);
                     foreach (var field in owner.ReadSubrecords().Where(field => field.Signature == "PKID" && field.Data.Length == 4))
                     {
                         var package = owner.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
                         if (!goals.TryGetValue(package, out var goal)) goals.Add(package, goal = Goal(records, package));
+                        if (lasting && !moves)
+                        {
+                            if (!moving.TryGetValue(package, out moves)) moving.Add(package, moves = Moves(records, package));
+                        }
                         goal ??= FalloutPackageLocation.Read(records.GetEffective(package))?.Type == 3 ? Square(records, actor) : null;
                         if (goal is not { } square) continue;
                         if (!comers.TryGetValue(square, out var list)) comers.Add(square, list = []);
                         if (!list.Contains(actor.FormKey)) list.Add(actor.FormKey);
                     }
+                    if (moves) movers.Add(actor.FormKey);
                 }
                 catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { }
             }
-        return new(comers.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()));
+        return new(comers.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()), movers);
+    }
+
+    private static bool Moves(FalloutPluginStack records, FalloutFormKey package)
+    {
+        try
+        {
+            var source = records.GetEffective(package);
+            if (FalloutPackageEnding.HasScripts(source) && FalloutPackageEnding.OnArrival(records, source)) return true;
+            return FalloutPackageLocation.Read(source) is { Type: 0, Form: { } place } && records.RuntimeFormId(place) == 0x14 ||
+                source.ReadSubrecords().Any(field => field.Signature == "PTDT") && FalloutPackageTarget.Read(source) is { Type: 0, Form: { } one } && records.RuntimeFormId(one) == 0x14;
+        }
+        catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { return false; }
     }
 
     private static FalloutRoutineSquare? Goal(FalloutPluginStack records, FalloutFormKey package)
@@ -74,6 +100,7 @@ internal sealed partial class FalloutReferenceWorld
     private const float RoutineNear = 2048, RoutineUnseen = 4200;
     private readonly Dictionary<FalloutFormKey, long> _routineLooked = [];
     private Queue<FalloutFormKey> _routineTurn = new();
+    private long _routineFilled = long.MinValue;
     private Task<FalloutRoutineIndex>? _routines;
 
     internal static bool RoutineFault(Exception error) => error is InvalidDataException or NotSupportedException or InvalidOperationException
@@ -104,57 +131,44 @@ internal sealed partial class FalloutReferenceWorld
         var state = Get(actor);
         return state is
         {
-            Deleted: false, DeletePending: false, Restrained: false, Unconscious: false, PlayerTeammate: false, Engagement: null, Ragdoll: null, ScriptError: null,
-            DialogueContinuation: null, SandboxMarker: null, SandboxMotionFailure: null, PendingSandboxStart: null
+            Deleted: false, DeletePending: false, Restrained: false, Unconscious: false, PlayerTeammate: false, Engagement: null, Ragdoll: null, DialogueContinuation: null
         } && state.Templates?.Absent != true && state.Injury?.Dead != true;
-    }
-
-    /// <summary>Where the routine somebody has at this hour takes them, or nothing when they are there already or are to stay.</summary>
-    private FalloutReferencePlacement? RoutineGoal(FalloutFormKey actor)
-    {
-        if (UnloadedPackages?.Due(actor) is not { } record || FalloutPackageLocation.Read(record) is not { } location) return null;
-        // A seat is kept for as long as the routine it belongs to lasts.
-        if (Get(actor).FurnitureContinuation is { } seated && seated.Assignment.Package == record.FormKey) return null;
-        // Those who follow or lead somebody go where that one goes.
-        if (FalloutPackageData.Read(record).Procedure is 1 or 2) return null;
-        var here = Placement(actor);
-        FalloutReferencePlacement goal;
-        if (location.Type == 3) goal = EditorPlacement(actor);
-        else
-        {
-            if (location.Type == 1 && TravelRegion(here.Cell) == TravelRegion(location.Form!.Value)) return null;
-            if (PackagePlace(actor, location.Type, location.Form) is not { } place || records.RuntimeFormId(place) == 0x14 || place == actor) return null;
-            goal = Placement(place);
-            // Nobody stands in another's shoes: each takes a spot of their own around it.
-            var angle = actor.ObjectId * 2.399963f; var reach = Math.Clamp(location.Radius * .5f, 56, 320) * (.5f + actor.ObjectId % 7 / 14f);
-            goal = goal with { Position = [goal.Position[0] + MathF.Cos(angle) * reach, goal.Position[1] + MathF.Sin(angle) * reach, goal.Position[2]] };
-        }
-        if (TravelRegion(here.Cell) == TravelRegion(goal.Cell) &&
-            ((FalloutCellSceneReader.ReadDefinition(records, here.Cell).Flags & 1) != 0 || Apart(here, goal) <= location.Radius + RoutineNear)) return null;
-        return goal;
     }
 
     private static float Apart(FalloutReferencePlacement first, FalloutReferencePlacement second) =>
         MathF.Sqrt(Enumerable.Range(0, 3).Sum(axis => MathF.Pow(first.Position[axis] - second.Position[axis], 2)));
 
-    /// <summary>Before a place is shown: brings in whoever is due there and lets go whoever is due elsewhere.</summary>
+    // Somebody the game keeps switched off, and whom nothing has touched yet, needs no thought.
+    private bool Dormant(FalloutFormKey actor) => !_instances.ContainsKey(actor) && records.GetEffective(actor) is var placed && (placed.Flags & 0x800) != 0 &&
+        !placed.ReadSubrecords().Any(field => field.Signature == "XESP");
+
+    /// <summary>Before a place is shown: brings in whoever is due there and lets go whoever is due elsewhere, unless they are still on their way.</summary>
     internal (int Came, int Left) SettleRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells)
     {
         if (UnloadedPackages is null) return default;
-        int came = 0, left = 0;
-        var coming = RoutineComers(scene, cells).ToHashSet();
-        foreach (var actor in coming.Concat(scene.References.Where(reference => scene.BaseObjects[reference.Base].Signature is "NPC_" or "CREA").Select(reference => reference.FormKey)).Distinct().ToArray())
-            try
-            {
-                if (!RoutineFree(actor) || RoutineGoal(actor) is not { } goal) continue;
-                // As near as anyone can walk may still be far from the spot itself.
-                var stand = RoutineStand(actor, goal);
-                if (TravelRegion(stand.Cell) == TravelRegion(Placement(actor).Cell) && Apart(stand, Placement(actor)) < RoutineNear) continue;
-                RiseFromSeat(actor); SetPlacement(actor, stand);
-                if (Within(scene, cells, goal)) ++came; else ++left;
-            }
-            catch (Exception error) when (RoutineFault(error)) { }
+        var around = new Around(scene, cells, null); int came = 0, left = 0;
+        bool Here(FalloutFormKey actor)
+        {
+            try { return Within(around, PlacementOf(actor)); }
+            catch (Exception error) when (RoutineFault(error)) { return false; }
+        }
+        var before = Travellers().ToDictionary(traveller => traveller.Reference, traveller => Here(traveller.Reference));
+        _ = MoveTravellers(around);
+        foreach (var actor in RoutineComers(scene, cells).Concat(scene.References.Where(reference => scene.BaseObjects[reference.Base].Signature is "NPC_" or "CREA").Select(reference => reference.FormKey)).Distinct().ToArray())
+        {
+            if (Dormant(actor)) continue;
+            before.TryAdd(actor, Here(actor));
+            Look(actor, around);
+        }
+        foreach (var (actor, was) in before)
+            if (Here(actor) is var now && now != was) _ = now ? ++came : ++left;
         return (came, left);
+    }
+
+    private bool Look(FalloutFormKey actor, Around around)
+    {
+        try { return LiveOn(actor, around); }
+        catch (Exception error) when (RoutineFault(error)) { return false; }
     }
 
     // Whoever sat, ate or slept there gets up and leaves the place free for the next.
@@ -173,38 +187,39 @@ internal sealed partial class FalloutReferenceWorld
         catch (Exception error) when (RoutineFault(error)) { return goal; }
     }
 
-    private static bool Within(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells, FalloutReferencePlacement at)
+    private bool Within(Around around, FalloutReferencePlacement at)
     {
-        if (scene.Cell.Worldspace is null || (scene.Cell.Flags & 1) != 0) return at.Cell == scene.Cell.FormKey;
+        var (scene, cells) = (around.Scene, around.Cells);
+        if (scene.Cell.Worldspace is not { } world || (scene.Cell.Flags & 1) != 0) return at.Cell == scene.Cell.FormKey;
+        if (TravelRegion(at.Cell) != world) return false;
         var square = ((int)MathF.Floor(at.Position[0] / 4096), (int)MathF.Floor(at.Position[1] / 4096));
         return (cells ?? [scene.Cell]).Any(cell => cell.Coordinates == square);
     }
 
-    /// <summary>While the player is there: looks at one person's routine at a time, and has whoever is due come in by the door.</summary>
+    /// <summary>
+    /// While the player is there: everyone out of sight walks on, some are looked at for what is due next, and whoever is due here comes in
+    /// by the door. Returns somebody who came.
+    /// </summary>
     internal FalloutFormKey? AdvanceRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells, IReadOnlyList<float> player, long milliseconds)
     {
         if (UnloadedPackages is null || !PortalsRead) return null;
-        if (_routineTurn.Count == 0) _routineTurn = new(RoutineComers(scene, cells));
-        for (var skipped = 0; skipped < 64 && _routineTurn.TryDequeue(out var actor); skipped++)
+        var around = new Around(scene, cells, player); var began = Stopwatch.GetTimestamp();
+        var came = MoveTravellers(around);
+        foreach (var actor in _called.ToArray()) if (Look(actor, around)) came ??= actor;
+        if (_routineTurn.Count == 0 && milliseconds - _routineFilled >= 1000)
         {
-            if (_routineLooked.TryGetValue(actor, out var looked) && milliseconds - looked < 15000) continue;
-            _routineLooked[actor] = milliseconds;
-            try
-            {
-                if (!RoutineFree(actor) || RoutineGoal(actor) is not { } goal || !Within(scene, cells, goal)) return null;
-                float From(FalloutReferencePlacement at) => MathF.Sqrt(Enumerable.Range(0, 3).Sum(axis => MathF.Pow(at.Position[axis] - player[axis], 2)));
-                var here = Placement(actor);
-                FalloutReferencePlacement? arrival = null;
-                if (TravelRegion(here.Cell) != TravelRegion(goal.Cell) && TravelRoute(actor, here.Cell, goal.Cell) is { Count: > 0 } route)
-                    arrival = TravelPortalArrival(route[^1], out _);
-                // The other end of the land has no door to come through: such a one is only ever set down where nobody looks.
-                if (arrival is null || !Within(scene, cells, arrival)) arrival = From(goal) > RoutineUnseen ? RoutineStand(actor, goal) : null;
-                if (arrival is null) return null;
-                RiseFromSeat(actor); SetPlacement(actor, arrival);
-                return actor;
-            }
-            catch (Exception error) when (RoutineFault(error)) { return null; }
+            _routineFilled = milliseconds;
+            _routineTurn = new(RoutineComers(scene, cells).Concat(RoutinesRead ? _routines!.Result.Movers : [])
+                .Concat(_instances.Values.Where(actor => actor.PackageAssignment is not null && !IsResident(actor.Reference)).Select(actor => actor.Reference)).Distinct());
         }
-        return null;
+        // One at least, and as many more as go into a small part of a frame.
+        while (_routineTurn.TryDequeue(out var actor))
+        {
+            if (_routineLooked.TryGetValue(actor, out var looked) && milliseconds - looked < 15000 || IsResident(actor) || Dormant(actor)) continue;
+            _routineLooked[actor] = milliseconds;
+            if (Look(actor, around)) came ??= actor;
+            if (Stopwatch.GetElapsedTime(began).TotalMilliseconds > 2) break;
+        }
+        return came;
     }
 }

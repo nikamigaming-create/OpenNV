@@ -36,7 +36,7 @@ internal partial class RuntimeNativeNpc
         var world = _aiWorld!;
         var actor = Appearance.Reference!.Value;
         var source = FalloutFollowContinuation.ReadResident(package).ResolveTarget(() => world.GetLinkedRef(actor), kind => world.PackagePlace(actor, 4, kind));
-        if (source.Target == actor) throw new NotSupportedException("Self-target follower needs its native termination policy.");
+        if (source is null || source.Target == actor) { FollowNobody(package); return; }
         NativeActorFollowTarget.ValidateReference(_aiStack!, source.Target);
         var state = world.Get(actor);
         var retained = initializing && state.PackageAssignment is { Done: false } assignment && assignment.Package == source.Form &&

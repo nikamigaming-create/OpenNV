@@ -53,6 +53,9 @@ internal sealed class FalloutActorAnimationState
         Advance(duration * fraction);
     }
 
+    /// <summary>Whoever went elsewhere in the meantime begins their movements anew.</summary>
+    internal void Forget() => (Resource, Sha256, ElapsedSeconds, StartPending) = ("", "", 0, true);
+
     internal FalloutActorAnimationSnapshot? Capture() => Resource.Length == 0 ? null : new(Resource, Sha256, ElapsedSeconds, StartPending);
     internal void Restore(FalloutActorAnimationSnapshot snapshot)
     {

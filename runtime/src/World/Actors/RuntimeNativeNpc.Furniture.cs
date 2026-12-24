@@ -270,6 +270,8 @@ internal partial class RuntimeNativeNpc
         StartFurnitureAnimation();
         _furnitureEntry = null;
         if (!_furnitureSandboxActivity && _sleepPackage is null && _eatPackage is null && _dialoguePackage is null) _packageEvents!.Complete();
+        else if ((_sleepPackage is not null || _eatPackage is not null) && _packageEvents?.Active is { } kept && (kept.Flags & FalloutScriptPackage.DoorFlags) != 0)
+            _aiWorld?.RequirePackageDoorActions(Appearance.Reference!.Value, kept, "PLDT");
         GD.Print($"OPENNV_NATIVE_FURNITURE_OCCUPIED reference={Appearance.Reference} package={_aiPackage!.FormKey} " +
             $"target={_furnitureReference} marker={_seat!.MarkerId} sourceIndex={_seat.Index} " +
             $"initialPlacement={_furnitureInitialPlacement} animation={_baseAnimation!.Sequence.Name} parity=unmeasured");

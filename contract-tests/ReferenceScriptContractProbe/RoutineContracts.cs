@@ -70,7 +70,7 @@ internal static class RoutineContracts
     private static byte[] Person(uint id, params uint[] packages) => Record("NPC_", id,
         [Field("ACBS", new byte[24]), Field("AIDT", new byte[20]), .. packages.Select(package => Field("PKID", BitConverter.GetBytes(package)))]);
     private static byte[] Package(uint id, byte procedure, int location, uint at, byte hour, int hours) => Record("PACK", id,
-        Field("PKDT", [0, 0, 0, 0, procedure, 0, 0, 0, 0, 0, 0, 0]), Field("PLDT", Join(BitConverter.GetBytes(location), BitConverter.GetBytes(at), BitConverter.GetBytes(256))),
+        Field("EDID", Encoding.ASCII.GetBytes($"Routine{id}\0")), Field("PKDT", [0, 0, 0, 0, procedure, 0, 0, 0, 0, 0, 0, 0]), Field("PLDT", Join(BitConverter.GetBytes(location), BitConverter.GetBytes(at), BitConverter.GetBytes(256))),
         Field("PSDT", [255, 255, 0, hour, .. BitConverter.GetBytes(hours)]));
     private static byte[] Placed(string signature, uint id, uint form, float x) =>
         Record(signature, id, Field("NAME", BitConverter.GetBytes(form)), Field("DATA", [.. BitConverter.GetBytes(x), .. new byte[20]]));

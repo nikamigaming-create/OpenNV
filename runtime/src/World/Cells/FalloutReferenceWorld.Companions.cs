@@ -27,7 +27,7 @@ internal sealed partial class FalloutReferenceWorld
         {
             if (packages.Due(actor, package => FalloutPackageData.Read(package).Procedure != DialogueProcedure) is not { } orders ||
                 FalloutPackageData.Read(orders).Procedure is not (FollowProcedure or AccompanyProcedure)) return false;
-            return FalloutFollowContinuation.ReadResident(orders).ResolveTarget(() => GetLinkedRef(actor), kind => PackagePlace(actor, 4, kind)).Target == records.RuntimeFormKey(0x14);
+            return FalloutFollowContinuation.ReadResident(orders).ResolveTarget(() => GetLinkedRef(actor), kind => PackagePlace(actor, 4, kind))?.Target == records.RuntimeFormKey(0x14);
         }
         catch (Exception error) when (RoutineFault(error))
         {

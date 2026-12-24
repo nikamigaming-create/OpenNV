@@ -7,6 +7,8 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
     float IdleTimer, IReadOnlyList<FalloutFormKey> Idles, IReadOnlyDictionary<string, FalloutFormKey?> Events)
 {
     internal const uint DoorStartEndFlags = 0x000000d8;
+    /// <summary>Locks or opens doors as the routine begins, has come to its place or is over.</summary>
+    internal const uint DoorFlags = DoorStartEndFlags | 0x120;
     internal const uint HeadTrackingOffFlag = 0x100000;
     internal const uint AllowFallsFlag = 0x00080000;
     internal const uint WeaponsUnequippedFlag = 0x200000;

@@ -57,7 +57,7 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
     bool RegionCellAttached = false, bool RegionImposterRole = false, FalloutSandboxRescanSnapshot? SandboxRescan = null,
     FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false,
     FalloutFormKey? NpcRadioStation = null, FalloutFormKey? ScriptPackage = null, bool ScriptPackageOver = false,
-    FalloutInvestigation? Investigation = null)
+    FalloutInvestigation? Investigation = null, FalloutActorJourney? Journey = null)
 {
     internal static void Validate(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
     {
@@ -357,6 +357,8 @@ internal sealed partial class FalloutReferenceInstance
     /// <summary>The one routine a script handed to somebody. It goes before all of their own until it is done, taken back or replaced.</summary>
     internal FalloutFormKey? ScriptPackage { get; set; }
     internal bool ScriptPackageOver { get; set; }
+    /// <summary>The way they are on while nobody sees them.</summary>
+    internal FalloutActorJourney? Journey { get; set; }
     internal FalloutFormKey? TalkingActivatorActor { get; set; }
     internal FalloutActorPackageMotion? PackageMotion { get; set; }
     internal void ObserveInitialSandboxMotion(FalloutFormKey package)
@@ -431,6 +433,8 @@ internal sealed partial class FalloutReferenceInstance
     internal bool SelectionFailureCaptureReady => CanCaptureSelectionFailure?.Invoke() ??
         SelectionFailure is { } failure && ProcedureCaptureBlocker == failure.Error;
     internal Func<bool>? CanCaptureFurniture { get; set; }
+    /// <summary>Tells whoever sits in sight that they were put elsewhere.</summary>
+    internal Action? LeaveSeat { get; set; }
     internal Func<FalloutActorFurnitureContinuation?>? CaptureFurniture { get; set; }
     internal bool FurnitureCaptureReady => CanCaptureFurniture?.Invoke() ??
         FurnitureContinuation is not null && ProcedureCaptureBlocker == FalloutActorFurnitureContinuation.CaptureBlocker;
@@ -649,7 +653,7 @@ internal sealed partial class FalloutReferenceInstance
             SandboxIdleSelection: SandboxIdleSelection, LastIdleRequest: LastIdleRequest, ReferenceEssential: ReferenceEssential, EssentialKnockout: EssentialKnockout,
             HitKnockback: HitKnockback, AmbientIdle: AmbientIdle?.Capture(),
             RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation,
-            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver, Investigation: Investigation);
+            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver, Investigation: Investigation, Journey: Journey?.Copy());
     }
 }
 
@@ -1121,6 +1125,12 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 instance.Placement = placement.Copy();
             }
             if (snapshot.ScriptPackage is { } handed) validated.RestoreScriptPackage(snapshot.Reference, handed, snapshot.ScriptPackageOver);
+            if (snapshot.Journey is { } journey)
+            {
+                _ = validated.Actor(snapshot.Reference);
+                journey.Validate(records);
+                instance.Journey = journey.Copy();
+            }
             if (snapshot.PackageStartLocation is { } packageStart)
                 validated.SetActorPackageStartLocation(snapshot.Reference, packageStart);
             // Effective access metadata belongs to the restored location, not

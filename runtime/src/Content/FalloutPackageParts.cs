@@ -37,8 +37,10 @@ internal static class FalloutPackageParts
             Report(package.FormKey, $"field {field} of procedure {data.Procedure}");
     }
 
-    // These allow something and ask for nothing: an actor who never falls, swims or meets an unused bit still keeps to the routine.
-    private const uint Permissions = 0x00000800 | 0x0000c000 | 0x00010000 | 0x00040000 | FalloutScriptPackage.AllowFallsFlag;
+    // These allow something and ask for nothing: an actor who never falls, swims or meets an unused bit still keeps to the routine. What is
+    // done to doors at its start, its place and its end belongs to every routine alike.
+    private const uint Permissions = 0x00000800 | 0x0000c000 | 0x00010000 | 0x00040000 | FalloutScriptPackage.AllowFallsFlag |
+        FalloutScriptPackage.DoorFlags;
 
     private static string Flag(uint bit) => bit switch
     {

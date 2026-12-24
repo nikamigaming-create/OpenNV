@@ -306,7 +306,6 @@ internal partial class RuntimeNativeNpc
         }
         _referenceTransform = referenceTransform;
         _packageEvents = new(DispatchPackageEvent);
-        _deferredSleepAdmission = _aiReferenceState?.DeferredPackageContinuation?.Assignment.Package;
         if (world?.UnloadedPackages is { } unloaded)
             unloaded.BindNative(Appearance.Reference!.Value, _packageEvents);
         else if (_aiReferenceState?.DeferredPackageContinuation is { } deferred)
@@ -462,9 +461,12 @@ internal partial class RuntimeNativeNpc
     {
         var changeIdle = _packageChangeIdle;
         _packageChangeIdle = null;
-        if ((package.Flags & FalloutScriptPackage.DoorStartEndFlags) != 0)
-            (_aiWorld ?? throw new NotSupportedException("Package door actions have no reference world."))
-                .RequirePackageDoorActions(Appearance.Reference!.Value, package, kind);
+        if ((package.Flags & FalloutScriptPackage.DoorFlags) != 0)
+        {
+            var doors = _aiWorld ?? throw new NotSupportedException("Package door actions have no reference world.");
+            if (kind == "POEA") doors.RequirePackageDoorActions(Appearance.Reference!.Value, package, "PLDT");
+            doors.RequirePackageDoorActions(Appearance.Reference!.Value, package, kind);
+        }
         // Result scripts precede the event's topic and idle. An unsupported
         // reached effect keeps this event failed, rather than replaying it.
         if (package.EventPrograms.GetValueOrDefault(kind) is { } program)
@@ -523,6 +525,7 @@ internal partial class RuntimeNativeNpc
     {
         if (_aiStack is null || _questState is null) return;
         if (Combat?.Dead == true || _aiWorld?.IsDead(Appearance.Reference!.Value) == true) return;
+        if (_seatLeft) LeaveSeatBehind();
         if (NpcDialogueActive?.Invoke() == true) return;
         _aiPollRemaining -= delta;
         if (_furniturePendingSelection is not null && _sitting is 2 or 4 && _requestedSelection is null) return;
@@ -574,7 +577,7 @@ internal partial class RuntimeNativeNpc
             // A failed procedure cannot freeze a later eligible package. Event
             // errors retain their separate exactly-once failure latch.
             _aiError = null; _failedPackage = null;
-            if (_aiPackage?.FormKey == selected?.FormKey) return;
+            if (_aiPackage?.FormKey == selected?.FormKey) { if (FollowsNobody) BeginFollow(selected!, false); return; }
             if (BeginSandboxMarkerPackageExit(selection with { Forced = forced })) return;
             if (_nativeMarkerTravel is { } markerTravel && _nativeMarkerTravelProgress is { } markerProgress &&
                 markerTravel.RetainsSelection(markerProgress.Complete,
@@ -650,6 +653,7 @@ internal partial class RuntimeNativeNpc
             if (selected is null) return;
             _packageIdleSource = selection.Declaration!;
             _packageIdles = CreatePackageIdles(_packageIdleSource);
+            if (EndedUnseen(selected)) { _aiPackage = selected; return; }
             if (_packageIdleSource.Procedure == 0 && FalloutFindPackage.SeeksFurniture(_aiStack!, selected)) { BeginFindFurniture(selected); return; }
             if (_packageIdleSource.Sandboxes) { BeginSandbox(selected, initializing); return; }
             if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
