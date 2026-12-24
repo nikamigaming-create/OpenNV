@@ -22,7 +22,8 @@ internal partial class RuntimeNativePlayer
             if (!weapon.IsNonDischargeAction)
             {
                 var prepared = FalloutWeaponShot.Read(_presentationRecords!, weapon.Form,
-                    _weaponHandling!.Ammunition(weapon), weapon.HasAmmunitionSource);
+                    // An empty weapon is made ready for the round it would take first.
+                    _weaponHandling!.Ammunition(weapon) ?? (weapon.HasAmmunitionSource && weapon.Ammunition.Count > 0 ? weapon.Ammunition[0] : null), weapon.HasAmmunitionSource);
                 prepared = FalloutWeaponModifications.Apply(_presentationRecords!, prepared, _presentationInventory!.WeaponModMask(weapon.Form));
                 prepared.RequireRuntimeAttackOwner();
                 _shot = prepared;

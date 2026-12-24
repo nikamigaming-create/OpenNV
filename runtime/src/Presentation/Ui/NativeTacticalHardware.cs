@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -114,6 +115,31 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         cut.SetShaderParameter("colour", baked.AlbedoTexture); cut.SetShaderParameter("surface", baked.RoughnessTexture); cut.SetShaderParameter("relief", baked.NormalTexture);
         cut.SetShaderParameter("metal", metal.Picture); cut.SetShaderParameter("clean", new Vector4(metal.Clean.Position.X, metal.Clean.Position.Y, metal.Clean.Size.X, metal.Clean.Size.Y)); cut.SetShaderParameter("mean", Math.Max(.004f, light));
         return cut;
+    }
+
+    private Node3D? _laid;
+    private Transform3D _lie;
+    /// <summary>Lays a real weapon on the plate, side up and fitted between the lettering; nothing clears it.</summary>
+    internal void Lay(Node3D? weapon)
+    {
+        _laid?.QueueFree(); _laid = null; Paint(); if (weapon is null) return;
+        var pivot = new Node3D { Name = "LaidWeapon" }; pivot.AddChild(weapon); var plate = _parts["screen_weapon"]; var middle = plate.Rest * plate.Node.GetAabb().GetCenter();
+        Aabb Extent()
+        {
+            var box = new Aabb(); foreach (var mesh in weapon.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(mesh => mesh.Mesh is not null)) { var part = mesh.GlobalTransformOf(pivot) * mesh.GetAabb(); box = box.HasVolume() ? box.Merge(part) : part; }
+            return box;
+        }
+        var box = Extent(); if (!box.HasVolume()) { pivot.Free(); return; }
+        // Every model is built around the hand that holds it, each with its own axes: the longest runs across the plate with the muzzle
+        // at the right, the thinnest stands up from it, and the side the muzzle is on, above the grip, points away from the player.
+        var muzzle = weapon.FindChildren("*", "Node3D", true, false).Cast<Node3D>().FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase));
+        var ahead = muzzle is null ? box.GetCenter() : muzzle.GlobalTransformOf(pivot).Origin; var axes = new[] { 0, 1, 2 }.OrderByDescending(axis => box.Size[axis]).ToArray();
+        Vector3 Along(int axis) { var way = Vector3.Zero; way[axis] = ahead[axis] < 0 ? -1 : 1; return way; }
+        var right = Along(axes[0]); var away = Along(axes[1]); weapon.Transform = new Transform3D(new Basis(right, -away.Cross(right), -away).Transposed(), Vector3.Zero) * weapon.Transform; box = Extent();
+        foreach (var mesh in weapon.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) NativeNifMaterialEnvironment.Bind(mesh, Vector3.One * .34f, Vector3.Zero, new(100000, 200000, 1), 1);
+        var fit = Math.Min(2.05f / box.Size.X, .62f / box.Size.Z); var centre = box.GetCenter();
+        _lie = new Transform3D(Basis.Identity.Scaled(Vector3.One * fit), middle + new Vector3(.02f, .01f, .02f) - new Vector3(centre.X, box.Position.Y, centre.Z) * fit);
+        pivot.Transform = _lie; _laid = pivot; AddChild(pivot);
     }
 
     private void Light()
@@ -281,7 +307,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
             var wide = action == TacticalAction.Use; Slide(name, down ? wide ? .06f : .10f : ready || wide ? 0 : .02f, down ? 3.2f : 1.1f, key =>
             {
                 var sunk = new Transform3D(Basis.Identity, Vector3.Down * key.At); key.Node.Transform = key.Rest * sunk;
-                if (wide && _parts.TryGetValue("screen_weapon", out var print)) print.Node.Transform = print.Rest * sunk;
+                if (wide && _parts.TryGetValue("screen_weapon", out var print)) { print.Node.Transform = print.Rest * sunk; if (_laid is not null) _laid.Transform = sunk * _lie; }
             });
             var light = _focus == action && ready ? .055f : 0; if (_hover[action].AlbedoColor.R != light) { _hover[action].AlbedoColor = new(light, light * .92f, light * .75f); moved = true; }
         }

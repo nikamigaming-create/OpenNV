@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
@@ -124,7 +125,7 @@ internal sealed partial class NativeTacticalConsole : Control
         var player = _player;
         return new(vitals.HitPoints, vitals.MaximumHitPoints, vitals.ActionPoints, vitals.MaximumActionPoints,
             player.SourceControls.RolloverText && player.HexCanActivate ? _target() : null,
-            player.WeaponConditionHud, player.AmmunitionHud, location, _objective,
+            player.WeaponConditionHud, player.CarriedAmmunition, location, _objective,
             player.HexBoard?.Status ?? "Surveying floor", player.WeaponActionNotice, player.HexCanInspect,
             player.HexCanTarget, player.GridDisplay.Label, player.ToddlerView, _hover);
     }
@@ -156,6 +157,7 @@ internal sealed partial class NativeTacticalConsole : Control
             _readIn = .065;
             var next = Read();
             if (_frame == next) return;
+            var arm = next.Toddler ? null : next.Weapon; if (_hardware.IsNodeReady() && (arm?.Weapon, arm?.Mods) != _lying) { _lying = (arm?.Weapon, arm?.Mods); _hardware.Lay(arm is null ? null : Model(arm)); }
             _frame = next;
             _ready = [.. Enum.GetValues<TacticalAction>().Where(Enabled)];
             Turn(next); MoveKey();
@@ -298,6 +300,7 @@ internal sealed partial class NativeTacticalConsole : Control
             TacticalAction.Vats => frame.Targeting ? "Select a combat target" : "Targeting unavailable",
             TacticalAction.Center => "Home   Find player",
             TacticalAction.Eye => "F6   Return to ground view",
+            _ when frame.Target is { } target => $"{target.Name}   {target.Lock ?? target.Action}",
             _ => frame.Status
         };
         var log = string.IsNullOrWhiteSpace(frame.Objective) ? "Click a hex to move." : frame.Objective;
@@ -310,40 +313,31 @@ internal sealed partial class NativeTacticalConsole : Control
     private void Command(Page page)
     {
         if (_frame is not { } frame) return;
-        string first, second;
-        if (frame.Target is { } target) (first, second) = (target.Name, target.Lock ?? target.Action);
-        else if (frame.Weapon is { } weapon && !frame.Toddler) (first, second) = (Title(weapon.Weapon), "");
-        else (first, second) = (frame.Toddler ? "Walk" : "Unarmed", "");
-        if (!string.IsNullOrWhiteSpace(frame.Notice)) second = frame.Notice;
-        // What is in hand is painted on the plate itself, with its name stencilled above and its rounds below.
-        var held = frame.Target is null && frame.Weapon is not null && !frame.Toddler; var paint = new Color("d8c9a0"); var wide = HardwareWide - 20;
-        if (held && Icon(frame.Weapon!.Weapon) is { } art)
-        {
-            var room = new Rect2(HardwareWide * .5f - 78, 20, 156, 60); var size = art.GetSize(); var fit = Math.Min(room.Size.X / size.X, room.Size.Y / size.Y * 1.5f);
-            page.DrawTextureRect(art, new Rect2(room.GetCenter() - size * fit * .5f, size * fit), false, paint with { A = .92f });
-        }
-        Readout(page, first, new(10, held ? 3 : 28, wide, 20), 1, _hover == TacticalAction.Use ? Colors.White : paint, !held);
-        if (held)
-        {
-            if (frame.Ammo is { } ammo) Readout(page, $"{ammo.Loaded}/{ammo.Reserve}", new(10, 78, 90, 20), 1, paint);
-            if (second.Length != 0) Readout(page, second, new(96, 78, wide - 86, 20), 1, paint);
-            // A worn-down weapon shows as a short bar at the edge of the plate.
-            var bar = new Rect2(HardwareWide - 13, 8, 5, HardwareTall - 16); page.DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, .7f));
-            var full = Math.Clamp(frame.Weapon!.Fraction, 0, 1); page.DrawRect(new Rect2(bar.Position.X, bar.End.Y - bar.Size.Y * full, bar.Size.X, bar.Size.Y * full), full > .25f ? new Color("7f9a3c") : new Color("a8361c"));
-        }
-        else if (second.Length != 0) Readout(page, second, new(10, 52, wide, 20), 1, paint, true);
+        // The weapon itself lies on the plate, with its name stencilled above, its rounds below and what a click would do at the right.
+        var paint = new Color("d8c9a0"); var wide = HardwareWide - 24; var arm = frame.Toddler ? null : frame.Weapon;
+        Readout(page, frame.Toddler ? "Walk" : arm is null ? "Unarmed" : Title(arm.Weapon), new(8, 4, wide, 20), 1, paint);
+        if (arm is not null && frame.Ammo is { } ammo) Readout(page, $"{ammo.Loaded}/{ammo.Reserve}", new(8, 78, 100, 20), 1, paint);
+        var word = !string.IsNullOrWhiteSpace(frame.Notice) ? frame.Notice : frame.Target?.Action ?? "";
+        if (word.Length > 0) Readout(page, word, new(110, 78, wide - 100, 20), 1, _hover == TacticalAction.Use ? Colors.White : paint, true);
+        if (arm is null) return;
+        // A worn-down weapon shows as a short bar at the edge of the plate.
+        var bar = new Rect2(HardwareWide - 13, 8, 5, HardwareTall - 16); page.DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, .7f));
+        var full = Math.Clamp(arm.Fraction, 0, 1); page.DrawRect(new Rect2(bar.Position.X, bar.End.Y - bar.Size.Y * full, bar.Size.X, bar.Size.Y * full), full > .25f ? new Color("7f9a3c") : new Color("a8361c"));
     }
 
     private static float HardwareWide => NativeTacticalHardware.WeaponPage.X;
     private static float HardwareTall => NativeTacticalHardware.WeaponPage.Y;
 
-    private readonly Dictionary<FalloutFormKey, Texture2D?> _art = [];
-    private Texture2D? Icon(FalloutFormKey weapon)
+    private (FalloutFormKey? Weapon, int? Mods) _lying;
+    // The same model that lies in the world when the weapon is dropped, with whatever has been fitted to it.
+    private Node3D? Model(NativeHudCondition arm)
     {
-        if (_art.TryGetValue(weapon, out var art)) return art;
-        var path = _records.GetEffective(weapon).ReadSubrecords().FirstOrDefault(row => row.Signature == "ICON").Data;
-        if (!path.IsEmpty) art = Owned("textures/" + FalloutDialogueTopic.Text(path.Span).Replace('\\', '/'));
-        return _art[weapon] = art;
+        var fields = _records.GetEffective(arm.Weapon).ReadSubrecords().ToArray();
+        var model = arm.Mods == 0 ? default : fields.FirstOrDefault(row => row.Signature == "MWD" + arm.Mods).Data; if (model.IsEmpty) model = fields.FirstOrDefault(row => row.Signature == "MODL").Data;
+        if (model.IsEmpty) return null;
+        var path = FalloutCellSceneReader.NormalizeModelPath(FalloutDialogueTopic.Text(model.Span), "WEAP"); var content = RuntimeLiveContentSource.Current!;
+        if (!content.TryRead(path, null, out var bytes, out _)) { GD.PushWarning($"OPENNV_TACTICAL_WEAPON_MISSING {path}"); return null; }
+        var root = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), 1, contentSource: content).Root; root.ProcessMode = ProcessModeEnum.Disabled; return root;
     }
 
     // The casing is cut from sheet metal of the game being played: the rusting green of the capital's own machine cases, the grey steel of the desert's lockers.

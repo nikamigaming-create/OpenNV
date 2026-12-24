@@ -38,14 +38,16 @@ internal partial class RuntimeNativePlayer
             if (weapons.Length != 1) throw new NotSupportedException("HUD has multiple equipped weapons.");
             var item = _presentationInventory.Item(weapons[0]) ??
                 throw new InvalidOperationException("HUD equipped weapon has no persistent inventory instance.");
-            return new(weapons[0], FalloutWeaponCondition.SelectedCondition(item));
+            return new(weapons[0], FalloutWeaponCondition.SelectedCondition(item)) { Mods = _presentationInventory.WeaponModMask(weapons[0]) };
         }
     }
-    internal NativeHudAmmo? AmmunitionHud
+    internal NativeHudAmmo? AmmunitionHud => _weaponHandling is { Drawn: true } ? CarriedAmmunition : null;
+    /// <summary>The rounds in the weapon and in the bag, whether it is drawn or not.</summary>
+    internal NativeHudAmmo? CarriedAmmunition
     {
         get
         {
-            if (_weaponHandling is not { Drawn: true } || _firstPerson?.Weapon is not { ClipSize: > 0, AmmoUse: > 0 } weapon ||
+            if (_weaponHandling is null || _firstPerson?.Weapon is not { ClipSize: > 0, AmmoUse: > 0 } weapon ||
                 !weapon.HasAmmunitionSource) return null;
             var ammo = _weaponHandling.Ammunition(weapon);
             var loaded = _weaponHandling.Loaded(weapon.Form);

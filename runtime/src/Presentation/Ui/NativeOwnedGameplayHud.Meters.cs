@@ -4,7 +4,7 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
-internal sealed record NativeHudCondition(FalloutFormKey Weapon, float Fraction);
+internal sealed record NativeHudCondition(FalloutFormKey Weapon, float Fraction) { internal int Mods { get; init; } }
 
 internal partial class NativeOwnedGameplayHud
 {
