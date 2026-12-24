@@ -176,6 +176,9 @@ internal sealed partial class QuestProof
         foreach (var (way, value) in _ways.OrderBy(way => way.Key.Form).ThenBy(way => way.Key.Index).ThenBy(way => way.Key.Source).ThenBy(way => way.Key.Text, StringComparer.Ordinal))
             Console.WriteLine($"WAY\t{way.Form:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text.Replace('\t', ' ')}\t{value}\t{(_forms[way.Source].Kind == "TERM" ? string.Join(' ', way.Needs.Split(' ').Concat(Opened(way.Source).Split(' ')).Where(need => need.Length > 0).Distinct()) : string.Join(' ', way.Needs.Split(' ').Concat(Answers(way).Split(' ')).Where(need => need.Length > 0).Distinct()))}");
         foreach (var source in _ways.Keys.Select(way => way.Source).Distinct().Order()) Console.WriteLine($"WHERE\t{source:x8}\t{_topicOf.GetValueOrDefault(source):x8}\t{string.Join(' ', Bodies(source).Distinct().Take(24).Select(body => $"{body.Reference:x8}:{body.Thing:x8}"))}");
+        // A talking tree or an intercom answers only where its script lets it.
+        foreach (var (script, asks) in _opens) foreach (var reference in _scopes[script].Selves.Where(self => _baseOf.TryGetValue(self, out var kind) && _forms.TryGetValue(kind, out var stands) && stands.Kind == "TACT").Order())
+            Console.WriteLine($"HEARS\t{reference:x8}\t{OneOf(asks)}");
         foreach (var link in _infos.Where(info => _forms[info.Id].Kind == "INFO").SelectMany(info => info.Topics.Where(topic => topic != 0).Select(topic => (From: _topicOf[info.Id], To: topic))).Distinct().Order()) Console.WriteLine($"LINK\t{link.From:x8}\t{link.To:x8}");
         var offers = _infos.ToLookup(info => info.Id, info => info.Topics);
         foreach (var (info, piece) in _forms.Where(form => form.Value.Kind == "INFO").Select(form => (form.Key, form.Value.Record)))

@@ -18,6 +18,8 @@ internal static class FalloutNvseNumericExpression
         { _evaluate = evaluate; Target = target; _constant = default; }
         internal Operand(FalloutScriptValue constant)
         { _constant = constant; _evaluate = null; Target = null; }
+        /// <summary>A whole number written out, or worked out of nothing but such numbers.</summary>
+        internal bool Whole { get; init; }
         internal FalloutScriptValue Value() => _evaluate is null ? _constant : _evaluate();
         internal Func<FalloutScriptValue> Deferred() => _evaluate ?? ConstantReader(_constant);
         private static Func<FalloutScriptValue> ConstantReader(FalloutScriptValue constant) => () => constant;
@@ -143,7 +145,7 @@ internal static class FalloutNvseNumericExpression
             else if (TryLiteral(token, out var number))
             {
                 var literal = (FalloutScriptValue)Finite(number);
-                left = new(literal);
+                left = new(literal) { Whole = !nvseLogical && number == Math.Truncate(number) && token.AsSpan().IndexOfAny('.', 'e', 'E') < 0 };
             }
             else if (!Identifier(token))
             {
@@ -243,7 +245,8 @@ internal static class FalloutNvseNumericExpression
             "!" => value.Truth ? 0 : 1,
             _ => value.Stringize(values.FormName),
         };
-    });
+    })
+    { Whole = token is "-" or "+" && operand.Whole };
 
     private static Operand Variable(string token, bool bareSourceName, FalloutScriptValueContext values) =>
         new(() => bareSourceName ? values.ReadSourceString(token) : values.Read(token),
@@ -275,6 +278,9 @@ internal static class FalloutNvseNumericExpression
 
     private static Operand Combine(string op, Operand before, Operand right, FalloutScriptValueContext values, bool nvseLogical)
     {
+        // The game's own arithmetic keeps to whole numbers as long as nothing else comes in: 7 / 2 is 3, 7.0 / 2 is 3.5.
+        if (before.Whole && right.Whole && op is "+" or "-" or "*" or "/")
+            return new(() => Math.Truncate(Apply(op, before.Value(), right.Value(), values.Arrays).Number)) { Whole = true };
         if (IsAssignment(op))
         {
             var target = before.Target ?? throw new InvalidDataException(

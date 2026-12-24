@@ -25,6 +25,7 @@ public sealed partial class FlightAudit
     private readonly Dictionary<uint, string[]> _bearers = [];
     private readonly Dictionary<uint, uint> _marks = [];
     private readonly HashSet<uint> _told = [];
+    private readonly Dictionary<FalloutFormKey, Need[]> _hears = [];
 
     private async Task PlayQuests(string asked)
     {
@@ -34,6 +35,7 @@ public sealed partial class FlightAudit
             if (row[0] == "STAGE") { var quest = Hex(row[1]); if (!_steps.TryGetValue(quest, out var steps)) _steps.Add(quest, steps = []); steps.Add((int.Parse(row[3], CultureInfo.InvariantCulture), int.Parse(row[4], CultureInfo.InvariantCulture))); _quests[row[2]] = quest; }
             else if (row[0] == "WAY") { var way = new Way(Hex(row[1]), row[2], Whole(row[3]), row[4], Hex(row[5]), row[6], row[7], row[8], Needs(row[9])); var key = (way.Kind, way.Quest, way.Index); if (!_ways.TryGetValue(key, out var ways)) _ways.Add(key, ways = []); ways.Add(way); }
             else if (row[0] == "WHERE") _where[Hex(row[1])] = (Hex(row[2]), Bodies(row[3]));
+            else if (row[0] == "HEARS") _hears[_game.PlayKey(Hex(row[1]))] = Needs(row[2]);
             else if (row[0] == "IN") _marks[Hex(row[1])] = Hex(row[2]);
             else if (row[0] == "PLACED") _placed[Hex(row[1])] = Bodies(row[2]);
             else if (row[0] == "PARENT") _parents[Hex(row[1])] = (Hex(row[2]), row[3] == "1");
@@ -415,6 +417,12 @@ public sealed partial class FlightAudit
     // When a line does not come up, what the lines before it wait for has to come about.
     private async Task<string> TalkTo(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried)
     {
+        // A tree answers only somebody who stands where it can see them.
+        if (_hears.TryGetValue(reference, out var hears))
+        {
+            var reach = _reach; _reach = Math.Max(reach, _depth + 4);
+            try { foreach (var need in hears.Where(need => So(need) == false)) if (await Achieve(need, trail, tried) && need.Either) break; } finally { _reach = reach; }
+        }
         var came = await Talk(reference, topic, _game.PlayKey(line)); if (came.StartsWith("said", StringComparison.Ordinal) || came.StartsWith("not", StringComparison.Ordinal)) return came;
         var basis = _game.PlayBase(reference); var away = Distances(topic);
         // Only a line that itself offers the way on is worth waiting for, and first those of the same quest that lack the least.

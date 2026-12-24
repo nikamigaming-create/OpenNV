@@ -259,6 +259,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         // that was not shown begins it anew, whatever it was before.
         var after = !value ? before with { Displayed = false, Completed = false } :
             !display ? before with { Completed = true } : before.Displayed ? before : before with { Displayed = true, Completed = false };
+        // A goal shown to the player starts the quest it belongs to.
+        if (display && value) SetRunning(quest, true);
         if (after == before) return;
         state.Objectives[index] = after;
         Revision++;

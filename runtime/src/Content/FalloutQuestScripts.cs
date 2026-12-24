@@ -696,7 +696,7 @@ internal sealed partial class FalloutQuestScripts
             }
             var key = Variable(name);
             var previous = this.Variable(key.Owner, key.Index);
-            var raw = ScriptValues.Write(instance.Bindings.VariableKind(name), previous, value,
+            var raw = ScriptValues.Write(instance.Bindings.VariableKind(name), previous, instance.Bindings.Kept(name, value),
                 instance.Bindings.Source.OwnerPlugin, $"{key.Owner}:{key.Index}");
             SetVariable(key.Owner, key.Index, raw);
         }

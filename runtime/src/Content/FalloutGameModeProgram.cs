@@ -389,6 +389,8 @@ internal sealed partial class FalloutGameModeProgram
         Func<string, FalloutScriptFunction?>? function = null)
     {
         var at = 0;
+        // Whether what was just read is a whole number written out, or worked out of nothing but such numbers.
+        var whole = false;
         double Read(int precedence, bool execute)
         {
             if (at >= tokens.Count) throw new InvalidDataException("Missing script expression operand.");
@@ -404,7 +406,8 @@ internal sealed partial class FalloutGameModeProgram
                 left = Read(7, execute);
                 left = token == "-" ? -left : token == "!" ? left == 0 ? 1 : 0 : left;
             }
-            else if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out left))
+            else if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out left)) whole = token.AsSpan().IndexOfAny('.', 'e', 'E') < 0;
+            else
             {
                 if (function?.Invoke(token) is { } command)
                 {
@@ -423,19 +426,23 @@ internal sealed partial class FalloutGameModeProgram
                     left = execute ? command.Invoke(arguments) : 0;
                 }
                 else left = execute ? variable(token) : 0;
+                whole = false;
             }
             if (execute && !double.IsFinite(left)) throw new InvalidDataException("Script operand is non-finite.");
             while (at < tokens.Count && Priority(tokens[at]) is var priority && priority > precedence)
             {
                 var op = tokens[at++];
+                var first = whole;
                 var right = Read(priority, execute && !(op == "&&" && left == 0 || op == "||" && left != 0));
+                whole &= first;
                 if (!execute) continue;
                 left = op switch
                 {
                     "+" => left + right,
                     "-" => left - right,
                     "*" => left * right,
-                    "/" when right != 0 => left / right,
+                    // The game's own arithmetic: 7 / 2 is 3, 7.0 / 2 is 3.5.
+                    "/" when right != 0 => whole ? Math.Truncate(left / right) : left / right,
                     "/" => throw new FalloutScriptNoReferenceException("divisor"),
                     "==" => left == right ? 1 : 0,
                     "!=" => left != right ? 1 : 0,

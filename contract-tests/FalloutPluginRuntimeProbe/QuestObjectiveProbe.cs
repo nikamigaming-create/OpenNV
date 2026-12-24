@@ -22,6 +22,12 @@ internal static class QuestObjectiveProbe
             var commands = FalloutQuestState.ReadObjectiveCommands(
                 "; SetObjectiveDisplayed Ignored 999 1\nSetObjectiveDisplayed ProbeQuest 17 1\n" +
                 "SetObjectiveCompleted ProbeQuest 17 1\nSetObjectiveDisplayed ProbeQuest 17 0");
+            var probe = FalloutDialogueTopic.Find(stack, "QUST", "ProbeQuest").FormKey; state.SetRunning(probe, false);
+            foreach (var command in commands) state.ApplyObjective(command);
+            Require(state.IsRunning(probe), "Showing a goal did not start its quest.");
+            state.SetRunning(probe, false); state.ApplyObjective(commands[1]); state.ApplyObjective(commands[2]);
+            Require(!state.IsRunning(probe), "Completing or hiding a goal started its quest.");
+            state = new FalloutQuestState(stack, notices = new()); events.Clear(); state.ObjectiveChanged += events.Add;
             foreach (var command in commands) state.ApplyObjective(command);
             Require(events.Count == 3 && events[0].Quest == new FalloutFormKey("Base.esm", 0x100) &&
                 events[0].Text == "Winning17" && events[0].After.Displayed &&

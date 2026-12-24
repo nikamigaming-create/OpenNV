@@ -21,7 +21,7 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _archiveResources =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly SourcePayloadCache _payloads = new(512L * 1024 * 1024);
+    private readonly SourcePayloadCache _payloads = new((Environment.GetEnvironmentVariable("OPENNV_BLIND") == "1" ? 64L : 512L) * 1024 * 1024); // a check that plays without a screen keeps little
     private readonly object _retirementGate = new();
     private readonly List<Action> _retirement = [];
     private bool _retired;

@@ -511,7 +511,7 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
             var key = bindings.Variable(name);
             var previous = records.GetEffective(key.Owner).Signature == "QUST" ? quests.Variable(key.Owner, key.Index) :
                 world.Get(key.Owner).Read(key.Index);
-            var raw = valueStore.Write(bindings.VariableKind(name), previous, value, bindings.Source.OwnerPlugin,
+            var raw = valueStore.Write(bindings.VariableKind(name), previous, bindings.Kept(name, value), bindings.Source.OwnerPlugin,
                 $"{key.Owner}:{key.Index}");
             if (records.GetEffective(key.Owner).Signature == "QUST") quests.SetVariable(key.Owner, key.Index, raw);
             else world.Get(key.Owner).Write(key.Index, raw);

@@ -38,7 +38,7 @@ internal static partial class QuestStagePersistenceContracts
                     if (!command.Equals("ObserveFailureState", StringComparison.OrdinalIgnoreCase))
                         throw new NotSupportedException("Reached failure fixture command: " + command);
                     Require(quests.IsFailed(Form(0x50)) && quests.IsCompleted(Form(0x50)) &&
-                        quests.IsRunning(Form(0x50)) && quests.ActiveQuest is null,
+                        !quests.IsRunning(Form(0x50)) && quests.ActiveQuest is null,
                         "Failure flags, running state or active-selection retirement followed the result script.");
                     ++observed;
                 }));
@@ -55,7 +55,7 @@ internal static partial class QuestStagePersistenceContracts
                 Command: (_, _, _, _) => throw new InvalidDataException("Cold failure replayed a result command.")));
             var coldStages = new FalloutQuestStages(records, cold, coldScripts.StageSteps, _ => 0);
             coldStages.RestoreResults(results); coldStages.Enter(Form(0x50), 10);
-            Require(cold.IsFailed(Form(0x50)) && cold.IsCompleted(Form(0x50)) && cold.IsRunning(Form(0x50)) &&
+            Require(cold.IsFailed(Form(0x50)) && cold.IsCompleted(Form(0x50)) && !cold.IsRunning(Form(0x50)) &&
                 cold.Variable(Form(0x50), 1) == 1 && cold.ActiveQuest is null,
                 "Cold failure lost its independent flags or replayed a completed result.");
             var empty = new FalloutQuestState(records);
@@ -63,7 +63,8 @@ internal static partial class QuestStagePersistenceContracts
             Require(empty.Capture().Count == 0 && empty.Revision == 0,
                 "Malformed failed-but-uncompleted state partially restored its owner.");
 
-            quests.Complete(Form(0x51)); quests.ForceActive(Form(0x51)); stages.Enter(Form(0x51), 10);
+            quests.SetRunning(Form(0x51), false); quests.Complete(Form(0x51)); quests.ForceActive(Form(0x51)); stages.Enter(Form(0x51), 10);
+            Require(!quests.IsRunning(Form(0x51)) && quests.StageDone(Form(0x51), 10), "A stage started a quest that was over, or was not taken.");
             Require(!quests.IsFailed(Form(0x51)) && quests.Variable(Form(0x51), 1) == 1 && quests.ActiveQuest is null,
                 "Failure retroactively changed a completed quest or skipped its independent result/selection handling.");
             quests.ForceActive(Form(0x52)); stages.Enter(Form(0x52), 10);
@@ -82,7 +83,7 @@ internal static partial class QuestStagePersistenceContracts
             PartialFailure(path, directory);
         }
         finally { if (File.Exists(path)) File.Delete(path); }
-        Console.WriteLine("OPENNV_QUEST_FAILURE_STAGE_CONTRACT_PASS sourceFlags=true conditions=true resultOrdering=true activeSelection=true runningPreserved=true coldNoReplay=true malformedAtomic=true completedGuard=true combinedFlags=true presentation=unbound");
+        Console.WriteLine("OPENNV_QUEST_FAILURE_STAGE_CONTRACT_PASS sourceFlags=true conditions=true resultOrdering=true activeSelection=true stops=true coldNoReplay=true malformedAtomic=true completedGuard=true combinedFlags=true presentation=unbound");
     }
 
     private static void PartialFailure(string path, string directory)
@@ -97,7 +98,7 @@ internal static partial class QuestStagePersistenceContracts
         var stages = new FalloutQuestStages(records, quests, scripts.StageSteps, _ => 0);
         quests.ForceActive(Form(0x56));
         var failure = Reject(() => stages.Enter(Form(0x53), 10));
-        Require(quests.IsFailed(Form(0x53)) && quests.IsCompleted(Form(0x53)) && quests.IsRunning(Form(0x53)) &&
+        Require(quests.IsFailed(Form(0x53)) && quests.IsCompleted(Form(0x53)) && !quests.IsRunning(Form(0x53)) &&
             quests.Variable(Form(0x53), 1) == 1 && quests.ActiveQuest == Form(0x56),
             "Failed result discarded its reached prefix or retired a different active quest.");
         var cold = new FalloutQuestState(records); cold.Restore(Copy(quests.Capture().ToArray()));

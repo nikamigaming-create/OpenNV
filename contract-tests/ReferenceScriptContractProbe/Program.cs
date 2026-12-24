@@ -1962,6 +1962,7 @@ FactionRelationContracts.Run();
 RoutineContracts.Run();
 UnseenRoutineContracts.Run();
 ActorLevelContracts.Run();
+WholeNumberContracts.Run();
 ReputationContracts.Run();
 ReputationConditionContracts.Run();
 ReputationConditionContracts.RunPercentage();

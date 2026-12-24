@@ -13,7 +13,7 @@ internal sealed class FalloutScriptBindings
     private readonly List<(FalloutFormKey? Form, uint? LocalIndex)> _indexedReferences = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyDictionary<string, FalloutScriptLocalDeclaration>> _variables = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyDictionary<uint, FalloutScriptLocalDeclaration>> _slotsByIndex = [];
-    private readonly Dictionary<string, (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind)> _slots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind, bool Whole)> _slots = new(StringComparer.OrdinalIgnoreCase);
     internal bool HasPlayerReference { get; }
     internal FalloutFormKey Source { get; }
     private readonly FalloutFormKey? _playerReference;
@@ -145,6 +145,9 @@ internal sealed class FalloutScriptBindings
     }
 
     internal FalloutScriptLocalKind VariableKind(string name) => Local(name).Kind;
+    /// <summary>The value as this variable keeps it: a short or a long loses its fraction.</summary>
+    internal FalloutScriptValue Kept(string name, FalloutScriptValue value) =>
+        value.Kind == FalloutScriptValueKind.Number && Local(name).Whole ? Math.Truncate(value.Number) : value;
 
     internal bool HasVariable(string name)
     {
@@ -158,7 +161,7 @@ internal sealed class FalloutScriptBindings
         return variables.ContainsKey(parts[^1]);
     }
 
-    private (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind) Local(string name)
+    private (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind, bool Whole) Local(string name)
     {
         if (_slots.TryGetValue(name, out var slot)) return slot;
         var split = name.Split('.');
@@ -175,7 +178,7 @@ internal sealed class FalloutScriptBindings
         }
         if (!variables.TryGetValue(split[^1], out var value))
             throw new NotSupportedException($"Script operand {name} has no variable owner.");
-        slot = (owner.FormKey, value.Index, value.Kind);
+        slot = (owner.FormKey, value.Index, value.Kind, value.IsInteger && value.Kind == FalloutScriptLocalKind.Number);
         _slots.Add(name, slot);
         return slot;
     }

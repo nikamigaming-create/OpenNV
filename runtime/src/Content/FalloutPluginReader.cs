@@ -647,6 +647,8 @@ internal sealed class FalloutPlugin : IDisposable
         int depth)
     {
         var headerBuffer = new byte[RecordHeaderSize];
+        // The records of a group lie in the same groups: they share one list of them.
+        var within = new ReadOnlyCollection<FalloutPluginGroup>([.. groups]);
         while (stream.Position < end)
         {
             var offset = stream.Position;
@@ -694,7 +696,7 @@ internal sealed class FalloutPlugin : IDisposable
                 offset,
                 dataOffset,
                 (int)size,
-                new ReadOnlyCollection<FalloutPluginGroup>(groups.ToArray())));
+                within));
             stream.Position = dataEnd;
         }
         if (stream.Position != end)
@@ -721,11 +723,15 @@ internal sealed class FalloutPlugin : IDisposable
         return DecodeSignature(bytes, offset);
     }
 
+    // A game holds millions of fields and a few hundred kinds of them: each name is kept once.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, string> KnownSignatures = new();
+
     private static string DecodeSignature(ReadOnlySpan<byte> bytes, long offset)
     {
+        if (bytes.Length == SignatureSize && KnownSignatures.TryGetValue(BinaryPrimitives.ReadUInt32LittleEndian(bytes), out var known)) return known;
         if (bytes.Length != SignatureSize || !HasValidSignatureCharacters(bytes))
             throw new FalloutPluginFormatException($"Invalid record signature at 0x{offset:x}.");
-        return Encoding.ASCII.GetString(bytes);
+        return KnownSignatures.GetOrAdd(BinaryPrimitives.ReadUInt32LittleEndian(bytes), Encoding.ASCII.GetString(bytes));
     }
 
     private static bool HasValidSignatureCharacters(ReadOnlySpan<byte> bytes)
