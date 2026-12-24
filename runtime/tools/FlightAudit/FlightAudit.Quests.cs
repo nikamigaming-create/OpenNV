@@ -167,6 +167,8 @@ public sealed partial class FlightAudit
                 // What is asked for outright comes first. One of several that would do is only looked for where nobody has to die for it.
                 foreach (var first in way.Needs.OrderBy(first => first.Kind is "place" or "near" ? 2 : first.Kind is "dead" or "fallen" ? 1 : 0)) if (So(need) == true) return true; else if (So(first) == false && !(Pressing(way, first) && Button(first) is null) && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
                 if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false && !Pressing(way, first)) is { } lacking) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
+                // Where one of several would do and none of them is so, the deed is known to come to nothing.
+                if (way.Needs.Where(first => first.Either).ToArray() is { Length: > 0 } any && any.All(first => So(first) == false && !Pressing(way, first))) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: any of {string.Join(" or ", any.Select(Told))}"); continue; }
                 if (So(need) == true) return true;
                 if (way.Cause == "QUST") { await Wait(1); continue; }
                 if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
