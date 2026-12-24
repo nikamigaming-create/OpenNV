@@ -279,7 +279,7 @@ internal static class UnseenRoutineContracts
     private static byte[] Global(uint id, string name, float value) =>
         Record("GLOB", id, Field("EDID", Text(name)), Field("FNAM", [(byte)'f']), Field("FLTV", BitConverter.GetBytes(value)));
     private static byte[] Setting(uint id, string name, float value) => Record("GMST", id, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
-    private static byte[] Person(uint id, uint script, params uint[] packages) => Record("NPC_", id, [Field("ACBS", new byte[24]), Field("AIDT", new byte[20]),
+    private static byte[] Person(uint id, uint script, params uint[] packages) => Record("NPC_", id, [Field("ACBS", [.. new byte[14], 100, .. new byte[9]]), Field("AIDT", new byte[20]),
         script == 0 ? [] : Field("SCRI", BitConverter.GetBytes(script)), .. packages.Select(package => Field("PKID", BitConverter.GetBytes(package)))]);
     private static byte[] Placed(string signature, uint id, uint form, float x, params byte[][] fields) =>
         Record(signature, id, [Field("NAME", BitConverter.GetBytes(form)), .. fields, Field("DATA", [.. BitConverter.GetBytes(x), .. new byte[20]])]);
