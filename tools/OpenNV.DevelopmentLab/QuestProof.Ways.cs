@@ -67,6 +67,12 @@ internal sealed partial class QuestProof
             case "getdeadcount": return Fits(sign, 0, value) ? [] : Forms().Select(body => Need("fallen", body, 0, sign, value, either));
             case "getdead": return yes ? whom.Where(_refs.ContainsKey).Take(8).Select(body => Need("dead", body, 0, "==", 1, either)) : [];
             case "getdisabled": return yes || no ? whom.Where(_refs.ContainsKey).Take(8).Select(body => Need(yes ? "off" : "on", body, 0, "==", 1, either)) : [];
+            // Where the player has to stand: in a place, or near something.
+            case "getincell" or "getinworldspace": return yes && whom.Contains(0x14u) ? Forms().Select(place => Need("place", place, 0, "==", 1, either)) : [];
+            case "getdistance":
+                if (sign is not ("<" or "<=") || value <= 0) return [];
+                var near = whom.Contains(0x14u) ? Forms() : arguments.Length > 0 && Each(arguments[0]).Contains(0x14u) ? whom.Take(4) : [];
+                return near.Where(_refs.ContainsKey).Select(thing => Need("near", thing, (int)value, "==", 1, either));
             case "getglobalvalue": return Forms().Select(global => Need("var", global, 0, sign, value, either));
             default: return [];
         }
@@ -120,6 +126,13 @@ internal sealed partial class QuestProof
         foreach (var script in _ways.Keys.Where(way => way.Kind == "var").Select(way => way.Form).Distinct().Order())
             Console.WriteLine($"BEARER\t{script:x8}\t{(_forms[script].Kind == "GLOB" ? "GLOB" : string.Join(' ', (_scopes[script].Bearers.Where(bearer => _forms[bearer].Kind == "QUST").Concat(_scopes[script].Selves)).Take(4).Select(form => form.ToString("x8"))))}");
         var wanted = _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("thing,", StringComparison.Ordinal) || need.StartsWith("fallen,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order();
+        // A door is the way into a place; without one, whatever stands there marks it.
+        foreach (var place in _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("place,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order())
+        {
+            if (!_forms.TryGetValue(place, out var where) || where.Kind != "CELL") continue;
+            var inside = _records.EffectiveCellChildren(where.Record.FormKey, new HashSet<string> { "REFR", "ACHR", "ACRE" }).Where(record => _refs.TryGetValue(Id(record.FormKey), out var stands) && !stands.Off && stands.Parent == 0).ToArray();
+            if ((inside.FirstOrDefault(record => record.ReadSubrecords().Any(field => field.Signature == "XTEL")) ?? inside.FirstOrDefault()) is { } mark) Console.WriteLine($"IN\t{place:x8}\t{Id(mark.FormKey):x8}");
+        }
         foreach (var form in wanted) Console.WriteLine($"PLACED\t{form:x8}\t{string.Join(' ', Stands(form).Distinct().OrderBy(stands => stands.Item2 != 0).Take(24).Select(body => $"{body.Item1:x8}:{body.Item2:x8}"))}");
     }
 

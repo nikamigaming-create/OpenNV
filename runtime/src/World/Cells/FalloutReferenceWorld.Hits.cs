@@ -86,8 +86,9 @@ internal sealed partial class FalloutReferenceWorld
         chance = Perks.Apply(FalloutPerkPoint.EnemyCriticalChance, chance, target, weapon, attacker);
         // What can never hit badly does not from hiding either. Every pellet that does brings the whole of it, and ammunition that hits harder makes more of it too.
         var badly = critical.Multiplier > 0 && (unseen || HitRoll() * 100 < chance);
-        if (badly) amount += Perks.Apply(FalloutPerkPoint.CriticalDamage, critical.Damage, attacker, weapon, target) * FalloutAmmoEffect.DamageScale(damage.AmmoEffects);
+        // Hiding multiplies what the weapon does; what a bad hit does more comes on top of that.
         if (unseen) amount *= records.NumericSettings.Float(critical.Melee ? "fCombatDamageBonusMeleeSneakingMult" : "fCombatDamageBonusSneakingMult");
+        if (badly) amount += Perks.Apply(FalloutPerkPoint.CriticalDamage, critical.Damage, attacker, weapon, target) * FalloutAmmoEffect.DamageScale(damage.AmmoEffects);
         if (badly && player)
             SayOfHit?.Invoke($"{FalloutGameSettingStrings.Read(records, unseen ? "sSneakAttackCriticalStrike" : "sCriticalStrike")} {ActorDisplayName(target)}");
         if (badly && critical.Effect is { } worse) effects.Add((worse, critical.OnlyWhenKilled));

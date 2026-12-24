@@ -23,6 +23,7 @@ public sealed partial class FlightAudit
     private readonly Dictionary<uint, List<(uint Info, uint[] Who, Need[] Needs, uint[] Leads)>> _lines = [];
     private readonly Dictionary<uint, (uint Reference, bool Opposite)> _parents = [];
     private readonly Dictionary<uint, string[]> _bearers = [];
+    private readonly Dictionary<uint, uint> _marks = [];
     private readonly HashSet<uint> _told = [];
 
     private async Task PlayQuests(string asked)
@@ -33,6 +34,7 @@ public sealed partial class FlightAudit
             if (row[0] == "STAGE") { var quest = Hex(row[1]); if (!_steps.TryGetValue(quest, out var steps)) _steps.Add(quest, steps = []); steps.Add((int.Parse(row[3], CultureInfo.InvariantCulture), int.Parse(row[4], CultureInfo.InvariantCulture))); _quests[row[2]] = quest; }
             else if (row[0] == "WAY") { var way = new Way(Hex(row[1]), row[2], Whole(row[3]), row[4], Hex(row[5]), row[6], row[7], row[8], Needs(row[9])); var key = (way.Kind, way.Quest, way.Index); if (!_ways.TryGetValue(key, out var ways)) _ways.Add(key, ways = []); ways.Add(way); }
             else if (row[0] == "WHERE") _where[Hex(row[1])] = (Hex(row[2]), Bodies(row[3]));
+            else if (row[0] == "IN") _marks[Hex(row[1])] = Hex(row[2]);
             else if (row[0] == "PLACED") _placed[Hex(row[1])] = Bodies(row[2]);
             else if (row[0] == "PARENT") _parents[Hex(row[1])] = (Hex(row[2]), row[3] == "1");
             else if (row[0] == "BEARER") _bearers[Hex(row[1])] = row[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -112,6 +114,8 @@ public sealed partial class FlightAudit
                 case "met": return state.ObjectiveCompleted(_game.PlayKey(need.Form), (uint)need.Index);
                 case "on": return _game.PlayAbsent(_game.PlayKey(need.Form)) is null;
                 case "off": return _game.PlayAbsent(_game.PlayKey(need.Form)) is not null;
+                case "place": return _game.PlayWithin(_game.PlayKey(need.Form));
+                case "near": return _game.PlayAway(_game.PlayKey(need.Form)) < need.Index * _game.PlayMetres;
                 case "topic": return _game.PlayTopic(need.Form);
                 case "dead": return _game.PlayDead(_game.PlayKey(need.Form));
                 case "thing": return Fits(need.Sign, _game.PlayHas(_game.PlayKey(need.Form)), need.Value);
@@ -135,6 +139,12 @@ public sealed partial class FlightAudit
         try
         {
             if (need.Kind is "dead" or "fallen" or "thing" && await Fetch(need)) return true;
+            if (need.Kind is "place" or "near")
+            {
+                var mark = need.Kind == "near" ? need.Form : _marks.GetValueOrDefault(need.Form); if (mark == 0 || !_game.PlayExists(mark)) { Report($"OPENNV_QUEST_NOWAY {pad}{name}"); return false; }
+                await Reach(_game.PlayKey(mark), need.Kind == "near" ? Math.Max(1.6f, need.Index * _game.PlayMetres * .6f) : 1.6f); await Wait(1); var there = So(need) == true;
+                Report($"OPENNV_QUEST_{(there ? "MOVED" : "STILL")} {pad}{name}: {_game.PlayPlace}"); return there;
+            }
             var ways = (_ways.GetValueOrDefault((need.Kind, need.Form, need.Index)) ?? []).Where(way => need.Kind != "var" || way.Value == "?" || way.Value.Split(',').Any(value => Fits(need.Sign, double.Parse(value, CultureInfo.InvariantCulture), need.Value)))
                 .OrderBy(way => way.When == "ondeath" || way.Needs.Any(first => !first.Either && first.Kind is "dead" or "fallen")).ThenBy(way => Known("deed", Deed(name, way)) switch { { Worked: > 0 } => 0, { Failed: > 1 } => 2, _ => 1 }).ThenBy(way => way.Needs.Count(first => !first.Either && So(first) == false)).ThenBy(way => way.Cause is "PACK" or "QUST").ThenBy(way => way.Value == "?").ToArray();
             if (need.Kind == "on" && _parents.TryGetValue(need.Form, out var parent) && await Achieve(new(parent.Opposite ? "off" : "on", parent.Reference, 0, "==", 1, false), trail, tried)) { await Wait(1); if (So(need) == true) return true; }
@@ -143,7 +153,7 @@ public sealed partial class FlightAudit
             {
                 if (So(need) == true) return true; if (Time.GetTicksMsec() > _until || Skipped()) return false;
                 // What is asked for outright comes first. One of several that would do is only looked for where nobody has to die for it.
-                foreach (var first in way.Needs.OrderBy(first => first.Kind is "dead" or "fallen")) if (So(need) == true) return true; else if (So(first) == false && !(Pressing(way, first) && Button(first) is null) && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
+                foreach (var first in way.Needs.OrderBy(first => first.Kind is "place" or "near" ? 2 : first.Kind is "dead" or "fallen" ? 1 : 0)) if (So(need) == true) return true; else if (So(first) == false && !(Pressing(way, first) && Button(first) is null) && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
                 if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false && !Pressing(way, first)) is { } lacking) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
                 if (So(need) == true) return true;
                 if (way.Cause == "QUST") { await Wait(1); continue; }

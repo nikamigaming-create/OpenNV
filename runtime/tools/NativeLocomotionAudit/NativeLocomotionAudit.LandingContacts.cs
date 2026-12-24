@@ -97,10 +97,10 @@ public partial class NativeLocomotionAudit
                     maximumNodes: 1, probe: probe, corridor: [desired]);
             }
             catch (InvalidOperationException) { refused = true; }
-            if (!refused || probe.GuideDownwardSweep is not { Collided: true, Contacts.Count: > 0 } sweep ||
-                sweep.Contacts.Any(contact => contact.Normal.Dot(Vector3.Up) >= MathF.Cos(body.FloorMaxAngle)) ||
-                NativeCharacterStep.TrySupport(body, sweep.From + sweep.Travel, .4f, out _) ||
-                probe.GuideRejection?.Reason != "landing-slope" || body.GlobalTransform != pose)
+            // The way may be followed a little short of the edge, but never onto it: whatever refused the last of it is the steep curb with nothing under the root.
+            if (!refused || (probe.GuideRejection ?? probe.LastRejection) is not { Reason: "landing-slope", Contact: { From: { } reached, Travel: { } fell } contact } ||
+                contact.Normal.Dot(Vector3.Up) >= MathF.Cos(body.FloorMaxAngle) ||
+                NativeCharacterStep.TrySupport(body, reached + fell, .4f, out _) || body.GlobalTransform != pose)
                 throw new InvalidOperationException($"A rounded edge over a root-floor gap bypassed the mover's real support gate or lost its native contact; refused={refused}. {probe.DescribeFailure()}");
             GD.Print("OPENNV_NATIVE_LANDING_GAP_PASS steepCapsuleContact=true initialRootSupported=true missingDestinationRootRefused=true exactContactRetained=true noQueryMovement=true fixture=synthetic parity=unverified");
         }

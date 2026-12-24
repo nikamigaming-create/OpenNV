@@ -28,7 +28,13 @@ public partial class RuntimeCoordinator
     internal string PlayKind(FalloutFormKey reference) => _nativePluginStack!.GetEffective(_nativeReferences!.Get(reference).Base).Signature;
     internal Node3D? PlayNode(FalloutFormKey reference) => _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference) is { } node && IsInstanceValid(node) && node.IsInsideTree() ? node : null;
     internal bool PlayNear(FalloutFormKey reference) => PlayNode(reference) is { } node && node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) < 25;
-    internal float PlayAway(FalloutFormKey reference) => PlayNode(reference)?.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) ?? float.MaxValue;
+    internal float PlayAway(FalloutFormKey reference)
+    {
+        if (PlayNode(reference) is { } node) return node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition);
+        // A marker is nowhere to be seen, but it has its spot.
+        if (PlayKind(reference) != "STAT" || !PlaySamePlace(reference)) return float.MaxValue; var spot = _nativeReferences!.Placement(reference).Position;
+        return (new Vector3(spot[0], spot[2], -spot[1]) * PlayMetres).DistanceTo(_nativePlayer!.GlobalPosition);
+    }
     internal void PlayGo(FalloutFormKey reference) => _nativeReferences!.PlayerMoves.Enqueue(new FalloutPlayerMove(_nativePluginStack!.RuntimeFormKey(0x14), reference, 0, 0, 0));
 
     /// <summary>Stands a step in front of somebody or something, facing it.</summary>
@@ -83,6 +89,8 @@ public partial class RuntimeCoordinator
             return said.ToString();
         }
     }
+    internal float PlayMetres => _configuration.World.GameUnitsToMeters;
+    internal bool PlayWithin(FalloutFormKey place) => _nativeActiveCell is { } cell && (cell.Cell.FormKey == place || cell.Cell.Worldspace == place);
     internal Vector3[] PlayWay => _botRouteRequest?.WorldPath ?? [];
     internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
     internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;

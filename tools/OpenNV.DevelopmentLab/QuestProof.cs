@@ -501,7 +501,7 @@ internal sealed partial class QuestProof
     {
         Term left;
         if (words[at] == "(") { at++; left = Expression(words, ref at, own, 0); if (at < words.Count && words[at] == ")") at++; }
-        else if (words[at] == "-") { at++; left = new Two("-", new Number(0), Expression(words, ref at, own, 6)); }
+        else if (words[at] == "-") { at++; left = Expression(words, ref at, own, 6) is var below && below is Number whole ? new Number(-whole.Value) : new Two("-", new Number(0), below); }
         else left = Command(words, ref at, own, false);
         while (at < words.Count && Weight(words[at]) is var weight && weight > least) { var sign = words[at++]; left = new Two(sign, left, Expression(words, ref at, own, weight)); }
         return left;
