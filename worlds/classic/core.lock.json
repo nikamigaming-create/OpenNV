@@ -1,0 +1,16 @@
+{
+ "files": {
+  "clothes": {
+   "path": "runtime/config/classic-humanoids-v1.json",
+   "sha256": "afe2e55e951ef017d73c199ee1013ac530ea39c1218da880a04c6324c366087e"
+  },
+  "cast": {
+   "path": "runtime/config/classic-cast-v1.json",
+   "sha256": "01e600ff6d5f836e7bc27b2665df65f7a898aabba0fcb2766d760c587721bd76"
+  },
+  "voices": {
+   "path": "art/voices/cast.json",
+   "sha256": "b2a4cd35ae87cb6e2d113264415fdc52b50641ed5294a1a05ff8a5dcfc0e15cf"
+  }
+ }
+}

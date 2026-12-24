@@ -56,6 +56,34 @@ OpenNV (`codex/classic-land-export`), which reads the owned game files.
 | `chart.py`, `pipboy.py`, `eyebot/classic_*.hpp` | World map and the old Pip-Boy on the wrist |
 | `trailer.py`, `america.py`, `opening*.py` | Trailer, map and opening film |
 
+## One world for two games
+
+Direction from 24 December 2026: there is one Fallout 1 world and one Fallout 2
+world, and both OpenNV and T4WVR load them. The shared part is the core. It
+lives in the OpenNV repository and nothing of it is copied here.
+
+| Part | File in OpenNV | State |
+| --- | --- | --- |
+| Clothes for each kind of person | `runtime/config/classic-humanoids-v1.json` | Used by both |
+| Named people: face, hair, clothes, voice | `runtime/config/classic-cast-v1.json` | New, used here, not committed or read by OpenNV yet |
+| The 24 made voices | `art/voices` | Used by both |
+| Town pieces, land, country sites | `ClassicLandExport` | Used here, tool not committed yet |
+| Weapon models | `art/classic/weapons` | Still being made there; New Vegas guns here until then |
+| Ruined cities, farms, freeways, plants | None yet | Still `wild.py` and `growth.py` here |
+
+`wastes/classic/core.py` reads the core. `core.lock.json` pins the exact version,
+so a build does not change until `python -m wastes.classic.core --update` is run.
+`python -B tests/check-shared-people.py fallout-1` compares a finished world with
+the core.
+
+Faces: `likeness.py` shapes New Vegas's own head to an original talking portrait,
+using the points in `portraits.py`. Seven people have one so far.
+
+Voices: original recordings are used wherever they exist. For everybody else,
+`python -m wastes.classic.studio fallout-1` records the line with OpenNV's voices,
+and `python -m wastes.classic.voices fallout-1` packs it. Lines without a studio
+recording keep a quick stand-in with the same casting.
+
 ## Not there yet
 
 Character set-up at the start of each old game, dialogue, quests and shops

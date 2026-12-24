@@ -6,20 +6,15 @@ only ever had text, gets one of our own made voices. Both are made on this compu
 import argparse,hashlib,json,re,subprocess,sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from . import owned
+from . import core,owned
 from .archive import write
 from .build import output
 from .source import EXPORT
 
 FOLDER={0x2d:'MaleAdult01Default',0x2e:'FemaleAdult01Default'}
-# Two voices blended, how much of the second, and the pace.
-CAST={'killian':('am_michael','am_onyx',.35,.98),'gizmo':('am_santa','am_onyx',.4,.9),'tycho':('am_fenrir','am_michael',.4,.97),'morbid':('bm_george','bm_lewis',.45,.94),'saul':('am_adam','am_santa',.3,.96),
- 'lars':('am_onyx','am_adam',.45,1.),'marcelle':('af_nicole','af_kore',.75,.97),'sinthia':('af_bella','af_sarah',.5,.97),'trish':('af_heart','af_sky',.4,1.),'sherry':('af_nova','af_alloy',.5,1.04),'vinnie':('am_puck','am_eric',.4,1.06),
- 'gustofer':('am_eric','am_onyx',.4,.95),'neal':('am_echo','am_fenrir',.45,.98),'jchidmem':('bm_daniel','am_echo',.5,.92),'jtgengrd':('am_liam','am_adam',.4,1.),'ismarc':('am_puck','am_liam',.55,1.06),'phil':('am_echo','am_puck',.4,1.02),
- 'gizguard':('am_onyx','am_santa',.3,1.),'flash':('am_liam','am_puck',.3,1.03),'shark':('am_fenrir','am_onyx',.55,.97),'peasantc':('am_eric','am_michael',.5,1.),'victor':('am_adam','am_puck',.5,1.05),'andrew':('am_michael','am_liam',.5,1.),
- 'cougar':('am_fenrir','am_adam',.5,1.),'lenore':('af_alloy','af_river',.5,1.),'boxguard':('am_onyx','am_liam',.5,1.),'barfly':('am_santa','am_eric',.5,.88),'izo':('am_onyx','bm_lewis',.4,.92),'kenji':('am_onyx','am_fenrir',.3,1.),
- 'assblow':('am_echo','am_onyx',.4,.97),'carvlead':('am_michael','am_santa',.4,.96)}
-MEN,WOMEN=(('am_liam','am_michael',.4,1.),('am_eric','am_echo',.5,1.),('am_adam','am_fenrir',.4,.98)),(('af_sarah','af_nova',.5,1.),('af_kore','af_heart',.5,1.),('af_aoede','af_jessica',.4,1.))
+# Quick stand-ins for the voices of the shared cast, until a line has been recorded in the studio: two blended, how much of the second, the pace.
+QUICK={'journey':('af_nicole','af_kore',.75,.97),'button':('af_heart','af_sky',.4,1.),'wrench':('am_puck','am_liam',.55,1.06),'silt':('am_liam','am_puck',.3,1.03),'relay':('bm_daniel','am_echo',.5,.92),
+ 'circuit':('af_alloy','af_river',.5,1.),'ash':('am_santa','am_onyx',.4,.9),'willow':('af_nova','af_alloy',.5,1.04)}
 RATE=24000;engine=None
 
 def start():
@@ -36,7 +31,7 @@ def finish(y,cues,path):
     except Exception:mouth=b''
     Path(str(path)+'.lip').write_bytes(mouth);return round(len(y)/RATE,2)
 def one(job):
-    path,campaign,script,sex,text,recording=job;np=cast.np;said=spoken(text)
+    path,campaign,role,take,text,recording=job;np=cast.np;said=spoken(text)
     if not re.search('[a-zA-Z0-9]',said):return finish(np.zeros(RATE//4),[],path)
     phones=engine.tokenizer.phonemize(said,'en-us');index=lambda p:next((i for i,l in cast.MOUTH.items() if p in l),0)
     if recording:
@@ -45,20 +40,35 @@ def one(job):
         got=subprocess.run(['ffmpeg','-nostdin','-v','error','-f','s16le','-ar','22050','-ac','1','-i','pipe:0','-ar',str(RATE),'-f','f32le','pipe:1'],input=got.stdout,capture_output=True);y=np.frombuffer(got.stdout,'<f4').astype(float)
         if len(y)<RATE//5:raise RuntimeError((recording,got.stderr[-200:]))
         timing=None
+    elif take:
+        got=subprocess.run(['ffmpeg','-nostdin','-v','error','-i',take,'-ac','1','-ar',str(RATE),'-f','f32le','pipe:1'],capture_output=True);y=np.frombuffer(got.stdout,'<f4').astype(float);timing=None
+        if len(y)<RATE//5:raise RuntimeError((take,got.stderr[-200:]))
     else:
-        a,b,blend,speed=CAST.get(script) or (WOMEN if sex else MEN)[int(hashlib.sha1(script.encode()).hexdigest(),16)%3]
+        a,b,blend,speed=QUICK.get(role) or cast.STREET[role]
         y,rate,timing=engine.create_timed(phones,engine.voices[a]*(1-blend)+engine.voices[b]*blend,speed=speed,is_phonemes=True,lang='en-us');y=np.asarray(y).reshape(-1).astype(float);assert rate==RATE
     cues=[(s,e,index(p),1. if index(p)==2 else .84) for p,s,e in cast.cues_for(engine,phones,y,timing) if index(p) and p.strip()]
     loud=np.sqrt(np.mean(y[np.abs(y)>.01]**2)) if np.any(np.abs(y)>.01) else .1;return finish(np.tanh(.17*y/max(.015,loud))*.62,cues,path)
 
+def take(store,role,text):
+    """Where the studio keeps its recording of these words in this voice."""
+    return store/'studio'/(hashlib.sha1(repr((role,spoken(text))).encode()).hexdigest()[:20]+'.wav')
+def script_for_studio(campaign):
+    """Every line that no actor recorded, once for each voice that says it."""
+    data=output(campaign);want=json.loads((data.parent/'voices.json').read_text(encoding='utf8'));real={(a,b) for a,b,c in want['spoken']};store=EXPORT/campaign/'voices';rows={}
+    for stem,script,text,key in want['lines']:
+        if key and tuple(key) in real or not re.search('[a-zA-Z0-9]',spoken(text)):continue
+        for sex in {s for _,s,_ in want['voices'].get(script,[[0x2d,0,'']])}:
+            role=core.voice(campaign,script,sex);w=take(store,role,text);rows[str(w)]=dict(path=str(w),voice=role,text=spoken(text),script=script,seed=int(w.stem[:7],16))
+    return store,list(rows.values())
 def make(campaign,people=(),workers=5):
     data=output(campaign);want=json.loads((data.parent/'voices.json').read_text(encoding='utf8'));real={(a,b):c for a,b,c in want['spoken']};store=EXPORT/campaign/'voices';store.mkdir(exist_ok=True,parents=True);jobs={};links=[]
     for stem,script,text,key in want['lines']:
         kinds=sorted({(v,s) for v,s,_ in want['voices'].get(script,[[0x2d,0,'']])});use=real.get(tuple(key)) if key else None
         for voice,sex in kinds:
-            mix=CAST.get(script);tag=hashlib.sha1(repr((script,sex if len(kinds)>1 else 0,text,(use,'mono') if use else None,mix)).encode()).hexdigest()[:20];links.append((store/tag,FOLDER.get(voice,'MaleAdult01Default'),stem))
-            if not (store/(tag+'.lip')).is_file() and (not people or script in people):jobs[tag]=(str(store/tag),campaign,script if len(kinds)==1 else script+str(sex),sex,text,use)
-    print(len({l[0] for l in links}),'different lines,',len(jobs),'to make,',sum(1 for j in jobs.values() if j[5]),'recorded for the old game',flush=True);done=0;length=0
+            role=core.voice(campaign,script,sex);wav=take(store,role,text);wav=wav if wav.is_file() and not use else None
+            tag=hashlib.sha1(repr((None if use else role,text,(use,'mono') if use else None,bool(wav))).encode()).hexdigest()[:20];links.append((store/tag,FOLDER.get(voice,'MaleAdult01Default'),stem))
+            if not (store/(tag+'.lip')).is_file() and (not people or script in people):jobs[tag]=(str(store/tag),campaign,role,str(wav) if wav else None,text,use)
+    print(len({l[0] for l in links}),'different lines,',len(jobs),'to make,',sum(1 for j in jobs.values() if j[5]),'recorded for the old game,',sum(1 for j in jobs.values() if j[3]),'in the studio',flush=True);done=0;length=0
     if jobs:
         with ProcessPoolExecutor(workers,initializer=start) as pool:
             for n in pool.map(one,jobs.values(),chunksize=2):

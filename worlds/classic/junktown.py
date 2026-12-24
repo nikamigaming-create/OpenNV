@@ -38,7 +38,7 @@ class Junktown:
         """The assassin, the chest behind the counter and the places things happen."""
         k=self.k;(_,(x,y,z),_yaw,_s)=self.where[k+'Who_killian'];folk=self.folk
         thug=dict(art='art/critters/hmlthraa.frm',inventory=[dict(pid=10,quantity=1),dict(pid=40,quantity=1)],serial=0)
-        form,_=folk.person(thug,'Kenji',k+'_kenji',False,dict(face='whitem',seed=21,hair=0x2a185,tint=(30,22,18),suit=0x20423),[self.s.faction('kenji')])
+        form,_=folk.person(thug,'Kenji',k+'_kenji',False,folk.cast['fallout-1','kenji'],[self.s.faction('kenji')])
         door=self.where[k+'Who_jtgengrd4'][1] if k+'Who_jtgengrd4' in self.where else (x,y-700,z)
         self.people.append(ref(self.next,form,(door[0]+90,door[1]+60,door[2]),180,name=k+'Who_kenji',persist=True,kind='ACHR',flags=0x800));self.where[k+'Who_kenji']=(self.next,door,180,'kenji');self.next+=1
         goods=dict(self.stock)

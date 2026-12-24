@@ -133,6 +133,13 @@ def plain(name):
     if name.startswith('Hero '):return None
     return re.sub(r'^((Generic|Weak|Average|Bad|Tough|Strong|Agile|Clever|Grand|Master|Combat|Big Gun|Gun|Melee)\s+)+','',re.sub(r'\s*\((Fem|M)ale\)$','',name)) or None
 @lru_cache(None)
+@lru_cache(None)
+def described(campaign,script):
+    """What the game calls somebody who has no proper name, as in: You see a scholar."""
+    for text in messages(campaign,f'dialog\\{script}.msg').values():
+        m=re.match(r'You see (?:an?|one of the|the) ([\w -]{3,40})[.,!]',text)
+        if m:return m[1].strip().title()
+    return ''
 def kinds(campaign,file):return {k//100:v for k,v in messages(campaign,f'game\\{file}.msg').items() if k%100==0}
 if __name__=='__main__':
     from .source import EXPORT
