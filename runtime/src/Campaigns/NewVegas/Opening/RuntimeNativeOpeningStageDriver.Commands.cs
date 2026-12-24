@@ -136,7 +136,9 @@ internal partial class RuntimeNativeOpeningStageDriver
                         RuntimeNativeNpc npc => npc.Appearance.Reference == target,
                         RuntimeNativeCreature creature => creature.Appearance.Reference == target,
                         _ => false
-                    })).Single();
+                    })).SingleOrDefault();
+                // Nobody sees a gesture of somebody who is elsewhere, and the rest of the script goes on.
+                if (idleActor is null) { GD.Print($"OPENNV_GESTURE_UNSEEN reference={target} idle={arguments[0]}"); break; }
                 if (idleActor is RuntimeNativeNpc idleNpc) idleNpc.PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 else ((RuntimeNativeCreature)idleActor).PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 break;

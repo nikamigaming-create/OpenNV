@@ -91,15 +91,47 @@ internal sealed partial class FalloutReferenceWorld
         _ => throw new ArgumentOutOfRangeException(nameof(read)),
     };
 
-    private float SourceActorValue(FalloutReferenceInstance actor, string slot)
+    /// <summary>The player's level that somebody whose own goes with it is measured by: as it is now, wherever they are. Zones bound what the levelled lists give, not this.</summary>
+    private int? PlayerLevelFor(FalloutReferenceInstance actor) => Selecting?.Level() ?? actor.Templates?.Level;
+
+    private int _followedLevel;
+    /// <summary>The player has come further, or been set back: whoever goes with them has other health and skills, and keeps their wounds and what scripts gave them.</summary>
+    internal void FollowPlayerLevel()
     {
+        if (Selecting?.Level() is not { } level || level == _followedLevel) return;
+        var before = _followedLevel; _followedLevel = level; _healthSources.Clear();
+        foreach (var actor in _actorInstances.ToArray())
+        {
+            if (actor.ActorValues.Count == 0 || actor.Injury?.Dead == true || (before == 0 ? actor.Templates?.Level : before) is not { } old || old == level) continue;
+            try
+            {
+                foreach (var (slot, pool) in actor.ActorValues.ToArray())
+                {
+                    var health = slot == "health";
+                    if (!health && FalloutActorValue.SourceIndex(slot) is not (>= 32 and <= 45)) continue;
+                    var then = health ? FalloutActorHealthSource.Read(records, actor.Base, actor.Templates, old).Health : SourceActorValue(actor, slot, old);
+                    if (pool.Base != then) continue; // a script has set it
+                    var changed = pool with { Base = health ? HealthSource(actor.Reference).Health : SourceActorValue(actor, slot) };
+                    // Nobody dies of the player's having become less.
+                    if (health && changed.Current <= 0) changed = changed with { Damage = 1 - (changed.Base + changed.Permanent + changed.Temporary) };
+                    actor.ActorValues[slot] = changed;
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+            { Console.WriteLine($"OPENNV_ACTOR_LEVEL_DIVERGENCE reference={actor.Reference} {error.Message}"); }
+        }
+    }
+
+    private float SourceActorValue(FalloutReferenceInstance actor, string slot, int? playerLevel = null)
+    {
+        playerLevel ??= PlayerLevelFor(actor);
         var index = FalloutActorValue.SourceIndex(slot);
         if (FalloutActorAiData.Contains((FalloutActorValueId)index))
             return FalloutActorAiData.Read(records, actor.Base, actor.Templates).Value((FalloutActorValueId)index);
         if (index == 23) return FalloutKarmaSource.Read(records, actor.Base, actor.Templates).Initial;
         if (index == 54) return 0; // Accumulated radiation starts in an empty engine value pool.
         if (index == 22) return FalloutActorFatigueSource.Actor(records, actor.Base, actor.Templates,
-            ActorValue(actor.Reference, "endurance", FalloutActorValueRead.Permanent));
+            ActorValue(actor.Reference, "endurance", FalloutActorValueRead.Permanent), playerLevel);
         // How many action points a body has whole comes of its agility, as with the player.
         if (index == 12) return records.NumericSettings.Float("fAVDActionPointsBase") + ActorValue(actor.Reference, "agility", FalloutActorValueRead.Permanent) * records.NumericSettings.Float("fAVDActionPointsMult");
         if (index < 0) return 0; // Declared user slots have zero initial pools.
@@ -116,6 +148,7 @@ internal sealed partial class FalloutReferenceWorld
         {
             if (data.Length != 11) throw new InvalidDataException("NPC actor-value DATA extent is invalid.");
             if (index is >= 5 and <= 11) return data[index - 1];
+            if (FalloutActorSkills.AtLevel(records, source, FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 1, actor.Templates), index, playerLevel) is { } worked) return worked;
             var skills = source.ReadSubrecords().Single(field => field.Signature == "DNAM").Data.Span;
             if (skills.Length != 28) throw new InvalidDataException("NPC actor-value skill extent is invalid.");
             return (byte)(skills[index - 32] + skills[index - 32 + 14]); // What was set by hand is kept beside what was worked out.

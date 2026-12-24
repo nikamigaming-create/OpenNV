@@ -53,7 +53,7 @@ internal partial class RuntimeNativeImageSpace : Node
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Menu background has no owned content source.");
         var declarations = FalloutExecutableStringTable.ReadMenuBackgroundDeclarations(source.FalloutExecutablePath);
         var modifier = FalloutImageSpaceModifierReader.Read(records.GetEffective(records.RuntimeFormKey(declarations.Form(kind))));
-        var frame = _state.Compose(_source, _gameTime?.Hour, _effect.DoubleVisionPhase, modifier, _weather?.Invoke());
+        var frame = _state.Compose(_source, _gameTime?.ClockHour, _effect.DoubleVisionPhase, modifier, _weather?.Invoke());
         var serial = checked(++_menuSerial);
         _effect.SetMenuBackground(serial, frame);
         _menuBackground = frame;
@@ -82,7 +82,7 @@ internal partial class RuntimeNativeImageSpace : Node
 
     private void Publish(double delta)
     {
-        var gameplay = _state.Compose(_source, _gameTime?.Hour, _effect.DoubleVisionPhase, weather: _weather?.Invoke(),
+        var gameplay = _state.Compose(_source, _gameTime?.ClockHour, _effect.DoubleVisionPhase, weather: _weather?.Invoke(),
             sunlightOwned: _publishSunlight is not null, skyOwned: _publishSky is not null);
         _publishSunlight?.Invoke(gameplay.SunlightDimmer);
         _publishSky?.Invoke(gameplay.SkyScale);

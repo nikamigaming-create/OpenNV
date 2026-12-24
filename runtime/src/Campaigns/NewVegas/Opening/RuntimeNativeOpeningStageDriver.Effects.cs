@@ -68,6 +68,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     private Action PrepareReceivedEffects(FalloutFormKey target, FalloutFormKey caster, FalloutIngestible source)
     {
         var player = _pluginStack.RuntimeFormId(target) == 0x14; var world = _scripts.References!;
+        // The dead and whoever a script has switched off feel nothing.
+        if (!player && (world.IsDead(target) || !world.IsEnabled(target))) return static () => { };
         float Ask(FalloutCondition condition) => EffectCondition(target, caster, condition);
         var chosen = source.Effects.Where(effect => (effect.Flags & 0x2000) == 0 && FalloutCondition.AllPass(effect.Conditions, Ask, evaluateRunOn: true)).ToArray();
         foreach (var effect in chosen) if (effect.AdditionalPresentation && _effectsWithoutLook.Add(effect.Form)) GD.Print($"OPENNV_EFFECT_WITHOUT_LOOK effect={effect.Form}");

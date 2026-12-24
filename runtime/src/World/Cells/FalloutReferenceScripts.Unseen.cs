@@ -30,7 +30,7 @@ internal sealed partial class FalloutReferenceScripts
         if (instance.ScriptError is not null) return false;
         var error = DispatchFrameCore(instance, [new("OnActivate", actor)], 0).Single().Error;
         // The thing itself is as good as before: whoever uses it in sight has it work.
-        if (error is not null) { instance.ScriptError = null; instance.ScriptStoppedFrame = null; }
+        if (error is not null) { Console.WriteLine($"OPENNV_UNSEEN_USE_DIVERGENCE reference={thing} actor={actor} {error}"); instance.ScriptError = null; instance.ScriptStoppedFrame = null; }
         return error is null;
     }
 }

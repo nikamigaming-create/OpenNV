@@ -45,10 +45,23 @@ internal sealed partial class QuestProof
     private void Shows(uint message)
     {
         if (_by is not { } by) return; if (!_shows.TryGetValue(by.Source, out var all)) _shows.Add(by.Source, all = []); all.Add(message);
+        if (_line is null) return;
+        if (!_showsOnly.TryGetValue(by.Source, out var asks)) _showsOnly.Add(by.Source, asks = []); asks.Add(Asks(by, _line));
     }
+
+    // A script reads which button was pressed only after it has put its question, and it puts that only under conditions of its own.
+    private readonly Dictionary<uint, HashSet<string>> _showsOnly = [];
+    private static string OneOf(IReadOnlyCollection<string> ways) => ways.Count == 1 ? ways.First() :
+        string.Join(' ', ways.SelectMany(way => way.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Select(need => need[..(need.LastIndexOf(',') + 1)] + "or").Distinct());
 
     private string Answers((string Kind, uint Form, int Index, uint Source, string When, string Text, string Needs) way)
     {
+        if (way.Kind == "var" && way.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase)) 
+        {
+            // What is only said after an answer is not the question.
+            var self = $"var,{way.Source:x8},{way.Index},";
+            return _showsOnly.TryGetValue(way.Source, out var put) ? OneOf([.. put.Where(asks => !asks.Contains(self))]) : "";
+        }
         if (way.When != "gamemode" || !_shows.TryGetValue(way.Source, out var messages)) return "";
         foreach (var need in way.Needs.Split(' ').Select(need => need.Split(',')).Where(need => need is ["var", _, _, "==", _, _] && need[1] == way.Source.ToString("x8")))
         {
@@ -71,7 +84,7 @@ internal sealed partial class QuestProof
     {
         // A page further in is opened from the first one, which is what stands in the world.
         var doors = Stands(screen).Select(stands => ScriptOf(stands.Item1)).Where(_opens.ContainsKey).Distinct().SelectMany(script => _opens[script]).Distinct().ToArray();
-        return doors.Length == 1 ? doors[0] : string.Join(' ', doors.SelectMany(door => door.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Select(need => need[..(need.LastIndexOf(',') + 1)] + "or").Distinct());
+        return OneOf(doors);
     }
 
     private void WayTo(uint owner, string name, Worth worth) => Way("var", owner, (int)VariableNumber(owner, name), worth.Values is null ? "?" : string.Join(',', worth.Values.Take(12).Select(value => value.ToString(CultureInfo.InvariantCulture))));

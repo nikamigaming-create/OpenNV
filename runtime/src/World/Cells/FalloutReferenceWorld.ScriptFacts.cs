@@ -165,7 +165,7 @@ internal sealed partial class FalloutReferenceWorld
     internal int ActorLevel(FalloutFormKey reference)
     {
         var state = Actor(reference); var stats = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 2, state.Templates);
-        return FalloutActorLevel.Resolve(stats.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span, state.Templates?.Level);
+        return FalloutActorLevel.Resolve(stats.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span, PlayerLevelFor(state));
     }
 
     /// <summary>Whether a script has switched somebody's own mind off.</summary>

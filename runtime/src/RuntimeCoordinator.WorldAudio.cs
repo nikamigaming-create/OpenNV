@@ -71,7 +71,7 @@ public partial class RuntimeCoordinator
             : _nativeMusicMarkers is { IsCompletedSuccessfully: true } read && read.Result.ByWorld.TryGetValue(land.Value, out var all) ? all : [];
         var near = markers.Where(marker => marker.Share(at.X, -at.Z, at.Y) <= 1 && world.IsEnabled(marker.Reference)).ToArray();
         var fighting = world.PlayerInCombat();
-        return new(place.Scene.Cell, at.X, -at.Z, at.Y, time.Hour, fighting, !fighting && world.PlayerHunted(), _nativePlayer.IsDefeated?.Invoke() == true,
+        return new(place.Scene.Cell, at.X, -at.Z, at.Y, time.ClockHour, fighting, !fighting && world.PlayerHunted(), _nativePlayer.IsDefeated?.Invoke() == true,
             world.PipBoyRadio.CurrentStation is not null || _nativeOpeningStageDriver?.PlaysScriptMusic == true,
             _nativeWorldSounds!.Regions(NativeAudioRegions(place.Scene.Cell, at), place.Room), near);
     }

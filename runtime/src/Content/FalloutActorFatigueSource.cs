@@ -27,7 +27,7 @@ internal static class FalloutActorFatigueSource
     }).Value;
 
     internal static float Actor(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection,
-        float? permanentEndurance = null)
+        float? permanentEndurance = null, int? playerLevel = null)
     {
         var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor), 2, selection);
         if (records.IsStandaloneFallout3) return Authored(source);
@@ -43,7 +43,7 @@ internal static class FalloutActorFatigueSource
                 (double)Setting(records, "fAVDNPCFatigueEnduranceMult"));
         var authored = BinaryPrimitives.ReadUInt16LittleEndian(acbs[4..]);
         if (authored == 0) return 0;
-        var level = FalloutActorLevel.Resolve(acbs, selection?.Level);
+        var level = FalloutActorLevel.Resolve(acbs, playerLevel ?? selection?.Level);
         return Checked(Math.Max(0, Math.Truncate(authored + endurance * (double)Setting(records, "fAVDNPCFatigueEnduranceMult") +
             level * (double)Setting(records, "fAVDNPCFatigueLevelMult"))));
     }

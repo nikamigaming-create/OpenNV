@@ -747,13 +747,13 @@ public partial class RuntimeCoordinator
             FalloutImageSpaceReader.ForWorld(_nativePluginStack!, cell.Worldspace ??
                 throw new InvalidDataException("Exterior environment has no worldspace."));
         sky.Compositor = AddNativeImageSpace(root, imageSpace,
-            () => _nativeSkyLighting!.ImageSpaceModifiers(_nativeGameTime!.Hour), sunlightDimmer: sky.BindSunlightDimmer, skyScale: sky.BindSkyScale);
+            () => _nativeSkyLighting!.ImageSpaceModifiers(_nativeGameTime!.ClockHour), sunlightDimmer: sky.BindSunlightDimmer, skyScale: sky.BindSkyScale);
         sky.ImageSpace = imageSpace;
         var diameter = checked((int)FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!).Unsigned("General", "uGridsToLoad"));
         // Cover the complete resident square, including its diagonal when the
         // player crosses an anchor boundary. Engine defaults cut this at 100m.
         var shadowDistance = (diameter / 2 + 1) * 4096 * _configuration.World.GameUnitsToMeters * MathF.Sqrt(2);
-        sky.Configure(_nativePluginStack!, _nativeSkyLighting!, () => _nativeGameTime!.Hour, _configuration.World.GameUnitsToMeters, this, shadowDistance);
+        sky.Configure(_nativePluginStack!, _nativeSkyLighting!, () => _nativeGameTime!.ClockHour, _configuration.World.GameUnitsToMeters, this, shadowDistance);
         root.AddChild(sky);
         var grass = new RuntimeNativeGrassOwner { Name = "OwnedTerrainGrass" };
         grass.Configure(root, RuntimeLiveContentSource.Current!, _nativePluginStack!, sky, _configuration.World.GameUnitsToMeters);
@@ -782,7 +782,7 @@ public partial class RuntimeCoordinator
         if (cell.Lighting is { } lighting) return ByteColor(lighting.AmbientRgb);
         var sky = _nativeSkyLighting ?? throw new InvalidOperationException("Exterior ambient has no sky owner.");
         var weather = sky.ActiveWeather;
-        var weights = FalloutWeatherTimeWeights.Sample(sky.Climate, _nativeGameTime!.Hour, sky.DaytimeExtension, weather.TimeSamples);
+        var weights = FalloutWeatherTimeWeights.Sample(sky.Climate, _nativeGameTime!.ClockHour, sky.DaytimeExtension, weather.TimeSamples);
         var rgb = weather.Sample(weights, 3);
         return new(rgb[0], rgb[1], rgb[2]);
     }

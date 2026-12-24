@@ -1348,7 +1348,7 @@ public partial class RuntimeCoordinator
                     _nativeReferenceDivergences[reference.FormKey.ToString()] = error;
                     GD.PushError($"OPENNV_NATIVE_PLACED_SOUND_DIVERGENCE reference={reference.FormKey}: {error}");
                 })
-            { Transform = ReferenceTransform(reference), Hour = () => _nativeGameTime!.Hour };
+            { Transform = ReferenceTransform(reference), Hour = () => _nativeGameTime!.ClockHour };
             root.AddChild(sound);
             Observe("placed-source-sound-owner");
             return;

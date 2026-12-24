@@ -23,6 +23,8 @@ internal sealed class FalloutGameTime
     private float _previousHour;
     private bool _reconcileDaysPassed;
     internal float Hour => _globals.Get(_forms.Hour);
+    /// <summary>The time a clock shows. A script may set the hour past midnight, and the day turns only once time goes on.</summary>
+    internal float ClockHour => Hour % 24;
     internal int Year => DatePart(_globals.Get(_forms.Year));
     internal float TimeScale => _globals.Get(_forms.TimeScale);
     internal float DaysPassed => _globals.Get(_forms.DaysPassed);

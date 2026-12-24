@@ -31,13 +31,6 @@ internal sealed partial class FalloutPlayerSkills
     private bool _weightHardcore, _weightLighter;
     private float _carriedWeight;
     internal Func<float>? HealthPercentage { get; set; }
-    private static readonly (int Value, string Name, string Setting, int Attribute)[] Skills =
-    [
-        (32, "Barter", "Barter", 8), (34, "EnergyWeapons", "EnergyWeapons", 6), (35, "Explosives", "Explosives", 6),
-        (36, "Lockpick", "Lockpick", 6), (37, "Medicine", "Medicine", 9), (38, "MeleeWeapons", "MeleeWeapons", 5),
-        (39, "Repair", "Repair", 9), (40, "Science", "Science", 9), (41, "Guns", "SmallGuns", 10),
-        (42, "Sneak", "Sneak", 10), (43, "Speech", "Speech", 8), (44, "Survival", "Survival", 7), (45, "Unarmed", "Unarmed", 7)
-    ];
 
     internal FalloutPlayerSkills(FalloutPluginStack records, Func<FalloutNativeSpecialState> special, Func<string, bool> tagged,
         Func<IReadOnlyList<FalloutNativeTraitIdentity>> traits, FalloutGlobalState? globals, FalloutPlayerInventory inventory,
@@ -48,11 +41,7 @@ internal sealed partial class FalloutPlayerSkills
         _inventory = inventory; _abilities = new(records); _actor = actor; _race = race; _hardcore = hardcore;
         _acquiredPerks = acquiredPerks ?? (() => []);
         _actorValues = actorValues;
-        _skills = FalloutNativeTagSkillResolver.UsesFallout3Skills(records)
-            ? Skills.Where(skill => skill.Value != 44).Select(skill => skill.Value == 41
-                ? (skill.Value, "SmallGuns", skill.Setting, skill.Attribute) : skill)
-                .Append((33, "BigGuns", "BigGuns", 7)).ToArray()
-            : Skills;
+        _skills = [.. FalloutNativeTagSkillResolver.UsesFallout3Skills(records) ? FalloutActorSkills.Fallout3 : FalloutActorSkills.NewVegas];
     }
 
     internal float Value(string name)

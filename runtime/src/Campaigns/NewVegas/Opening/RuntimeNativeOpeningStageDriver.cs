@@ -365,6 +365,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             DrainSourceManualSaves();
             if (BlockingExecutionError is not null) return;
             RefreshRadioStations();
+            _scripts.References?.FollowPlayerLevel();
             if (!GetTree().Paused)
             {
                 AdvanceEffects(delta, false);

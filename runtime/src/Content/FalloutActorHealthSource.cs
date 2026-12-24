@@ -21,7 +21,7 @@ internal sealed record FalloutActorHealthSource(FalloutFormKey Actor, FalloutFor
         };
     }
 
-    internal static FalloutActorHealthSource Read(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection = null)
+    internal static FalloutActorHealthSource Read(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection = null, int? playerLevel = null)
     {
         var source = records.GetEffective(actor);
         if (source.Signature is not ("NPC_" or "CREA")) throw new InvalidDataException("Health source is not an actor.");
@@ -31,7 +31,7 @@ internal sealed record FalloutActorHealthSource(FalloutFormKey Actor, FalloutFor
         var model = FalloutActorTemplateOwner.Resolve(records, source, 64, selection);
         var acbs = Field(stats, "ACBS", 24);
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(Field(baseData, "ACBS", 24).Span);
-        var level = FalloutActorLevel.Resolve(acbs.Span, selection?.Level);
+        var level = FalloutActorLevel.Resolve(acbs.Span, playerLevel ?? selection?.Level);
         float health;
         if (source.Signature == "CREA")
         {

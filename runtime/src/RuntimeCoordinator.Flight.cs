@@ -192,9 +192,10 @@ public partial class RuntimeCoordinator
     /// <summary>The scene a new game opens with lays its own haze over the eyes and takes it away at its end. A flight skips the scene.</summary>
     internal void ClearEyes()
     {
-        // Fallout 3's birth goes on by its own clock and would lay the haze down again.
-        foreach (var birth in _nativePluginStack!.EffectiveRecords("QUST").Where(quest => quest.ReadSubrecords().Any(field => field.Signature == "EDID" && System.Text.Encoding.ASCII.GetString(field.Data.Span).TrimEnd('\0') == "CG00")).ToArray())
-            GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")} {PlaySay(PlayKey(0x14), "setinchargen 0")}");
+        // Fallout 3's birth goes on by its own clock and would lay the haze down again, and Doc Mitchell asks for a name in the middle of anything.
+        foreach (var birth in _nativePluginStack!.EffectiveRecords("QUST").Where(quest => quest.ReadSubrecords().Any(field => field.Signature == "EDID" && System.Text.Encoding.ASCII.GetString(field.Data.Span).TrimEnd('\0') is "CG00" or "VCG00" or "VCG01")).ToArray())
+            if (_nativeQuestState!.Capture().Any(quest => quest.Quest == birth.FormKey && quest.Running == true))
+                GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")} {PlaySay(PlayKey(0x14), "setinchargen 0")}");
         foreach (var left in _nativeImageSpaceState.Active.ToArray()) _nativeImageSpaceState.Remove(left.Source.Form);
     }
     internal void SetHour(float hour) { _nativeGameTime!.SetHour(hour); _nativeGameTime.AdvanceSimulation(0); }

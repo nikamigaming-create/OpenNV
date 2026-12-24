@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -19,7 +20,7 @@ internal sealed partial class FalloutPlayerSkills
     {
         if (name.Equals("BigGuns", StringComparison.OrdinalIgnoreCase)) return 33;
         if (name.Equals("SmallGuns", StringComparison.OrdinalIgnoreCase)) return 41;
-        var skill = Skills.SingleOrDefault(skill => skill.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var skill = FalloutActorSkills.NewVegas.SingleOrDefault(skill => skill.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         return skill.Name is not null ? skill.Value :
             throw new NotSupportedException($"Level-up skill {name} has no declared actor-value identity.");
     }

@@ -20,7 +20,13 @@ internal partial class RuntimeNativeReferenceEvents
     private void ActivateElsewhere(FalloutFormKey reference, FalloutFormKey actor, bool runOnActivate)
     {
         if (_world.Get(reference) is { Destroyed: true } or { DeletePending: true } or { Deleted: true } || !_world.AllowsActivation(reference, actor)) return;
-        if (runOnActivate && _world.Get(reference).Script is not null) { _ = _scripts.Activate(reference, actor); return; }
+        if (runOnActivate && _world.Get(reference).Script is not null)
+        {
+            // What was left out of sight still does what its script says when it is set off, as in the original.
+            if (_world.IsResident(reference)) _ = _scripts.Activate(reference, actor);
+            else if (!_scripts.UseUnseen(actor, reference)) GD.PushError($"OPENNV_ACTIVATED_ELSEWHERE_DIVERGENCE reference={reference} actor={actor}");
+            return;
+        }
         DefaultActivateElsewhere(reference, actor);
     }
 
