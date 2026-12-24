@@ -150,6 +150,15 @@ internal static class IdleMarkerReservationContracts
                 Require(damaged.Get(actor).SandboxMarker is null && damaged.Get(actor).PackageAssignment == assignment &&
                     !damaged.OwnsIdleMarker(first, 0, actor) && !damaged.IsEnabled(actor),
                     "Legacy cross-cell departure resurrected a disabled marker claim.");
+                // Somebody switched off where they stood, or whose spot was, holds up nobody's save. They begin anew.
+                foreach (var gone in new[] { actor, first })
+                {
+                    using var off = new FalloutReferenceWorld(records);
+                    off.Restore(snapshots.Select(row => row.Reference == actor ? row with { Placement = new(row.Cell, [0, 0, 0], [0, 0, 0]) } : row)
+                        .Select(row => row.Reference == gone ? row with { Enabled = false } : row).ToArray());
+                    Require(off.Get(actor) is { SandboxMarker: null, PackageMotion: null, ProcedureCaptureBlocker: null } && off.Get(actor).PackageAssignment == assignment &&
+                        !off.OwnsIdleMarker(first, 0, actor) && off.IsEnabled(gone) == false, "A claim outlived the one who held it, or the spot it was on.");
+                }
                 using var conflict = new FalloutReferenceWorld(records);
                 Reject(() => conflict.Restore(snapshots.Select(value => value.Reference == competitor
                     ? retained with { Reference = competitor } : value).ToArray()));

@@ -1029,9 +1029,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         validated.LeveledItems.Restore(LeveledItems.Capture());
         if (_formLists is not null) validated.FormLists.Restore(_formLists.Capture());
         if (_actorBaseFlags is not null) validated.ActorBaseFlags.Restore(_actorBaseFlags.Capture());
+        // Bringing one back may already look at another that comes later, so it is the list that must not name anybody twice.
+        var named = new HashSet<FalloutFormKey>();
         foreach (var snapshot in snapshots)
         {
-            if (snapshot is null || validated._instances.ContainsKey(snapshot.Reference))
+            if (snapshot is null || !named.Add(snapshot.Reference))
                 throw new InvalidDataException("Saved reference is absent or duplicated.");
             var instance = validated.Get(snapshot.Reference);
             instance.HasRestoredSnapshot = true;
@@ -1436,23 +1438,41 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 var actor = validated.Get(snapshot.Reference);
                 furniture.Validate(records, validated, actor);
-                actor.FurnitureContinuation = furniture.Copy();
-                actor.ProcedureCaptureBlocker = FalloutActorFurnitureContinuation.CaptureBlocker;
-                if (furniture.Furniture is { } seatReference &&
-                    !validated._furnitureSeats.TryAdd((seatReference, furniture.Seat!.Index), snapshot.Reference))
-                    throw new InvalidDataException("Saved furniture reservation is shared by competing actors.");
+                // Whoever was switched off in their seat has left it, and somebody else may sit there by now.
+                if (!validated.IsEnabled(snapshot.Reference)) validated.BeginAnew(snapshot.Reference);
+                else
+                {
+                    actor.FurnitureContinuation = furniture.Copy();
+                    actor.ProcedureCaptureBlocker = FalloutActorFurnitureContinuation.CaptureBlocker;
+                    if (furniture.Furniture is { } seatReference &&
+                        !validated._furnitureSeats.TryAdd((seatReference, furniture.Seat!.Index), snapshot.Reference))
+                        throw new InvalidDataException("Saved furniture reservation is shared by competing actors.");
+                }
             }
             if (snapshot.SandboxMarker is { } marker &&
                 !marker.DetachedOnLoad(records, validated, validated.Get(snapshot.Reference)))
             {
                 var actor = validated.Get(snapshot.Reference);
                 marker.Validate(records, validated, actor);
-                actor.SandboxMarker = marker.Copy();
-                actor.ProcedureCaptureBlocker = FalloutActorSandboxMarkerContinuation.CaptureBlocker;
-                validated.RestoreIdleMarkerReservation(marker.Marker, snapshot.Reference);
+                // The same goes for whoever stood at a spot, and for a spot that is there no longer.
+                if (!validated.IsEnabled(snapshot.Reference) || !validated.IsEnabled(marker.Marker)) validated.BeginAnew(snapshot.Reference);
+                else
+                {
+                    actor.SandboxMarker = marker.Copy();
+                    actor.ProcedureCaptureBlocker = FalloutActorSandboxMarkerContinuation.CaptureBlocker;
+                    validated.RestoreIdleMarkerReservation(marker.Marker, snapshot.Reference);
+                }
             }
             if (snapshot.PackageMotion is { } staleMotion && snapshot.PackageAssignment is { } assignment &&
                 assignment.Package != staleMotion.Package) continue;
+            // Somebody moved to another world while on their way has no use for the old way. They set out anew from where they are.
+            if (snapshot.PackageMotion?.Travel is { RouteCell: { } wayCell, PortalArrival: null } &&
+                validated.TravelRegion(wayCell) != validated.TravelRegion(validated.Placement(snapshot.Reference).Cell))
+            {
+                validated.BeginAnew(snapshot.Reference);
+                Console.WriteLine($"OPENNV_SAVED_WAY_DIVERGENCE reference={snapshot.Reference} the route lies in another world than the person");
+                continue;
+            }
             if (snapshot.PackageMotion?.Travel is { } travel)
             {
                 if (records.GetEffective(validated.Get(snapshot.Reference).Base).Signature == "NPC_")
