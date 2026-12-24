@@ -6,6 +6,8 @@ internal sealed class FalloutScriptMenus
 {
     private bool _gameMode = true;
     private HashSet<uint>? _codes;
+    /// <summary>The menus that are open now, by their numbers; none in play or where nobody has said.</summary>
+    internal IReadOnlyCollection<uint> Open => _codes ?? [];
     internal object State => new { gameMode = _gameMode, codes = _codes?.Order().ToArray() };
 
     internal void Publish(bool gameMode, IEnumerable<uint>? codes = null)

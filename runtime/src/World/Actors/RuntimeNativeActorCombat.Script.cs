@@ -19,6 +19,9 @@ internal sealed partial class RuntimeNativeActorCombat
 
     internal bool IdlePlaying => !Dead && _actor is RuntimeNativeNpc { ScriptIdlePlaying: true } or RuntimeNativeCreature { ScriptIdlePlaying: true };
 
+    /// <summary>Ends a movement that a script or a package started.</summary>
+    internal void StopIdle() { if (_actor is RuntimeNativeNpc person) person.EndScriptIdle(); else if (_actor is RuntimeNativeCreature creature) creature.EndScriptIdle(); }
+
     // The numbers the game's own scripts compare with: attacking is 2, reeling from a blow 10, a special idle 13, nothing -1.
     internal int ScriptAnimationAction => Dead ? -1 : _attackDecision is not null && _state.Engagement is not null ? 2 : _state.HitReaction is not null ? 10 : IdlePlaying ? 13 : -1;
 

@@ -30,7 +30,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var use = _world.PrepareActorIngestible(_state.Reference, item, context.Level(), context.Globals,
             _world.PlayerHardcore);
         if (use.Sound is { } sound) PackageSounds().PrepareSound(sound);
-        use.Commit();
+        use.Commit(); _world.AidTaken(_state.Reference, item);
         if (use.Sound is { } consumedSound) PackageSounds().DispatchSound(consumedSound);
     }
     internal bool PackageOwnsPose { get; private set; }

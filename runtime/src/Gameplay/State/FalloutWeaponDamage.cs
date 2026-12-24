@@ -10,6 +10,8 @@ internal readonly record struct FalloutWeaponDamage(float Amount, float LimbMult
     internal FalloutFormKey? By { get; init; }
     /// <summary>With what; nothing for a blast or a bare hand.</summary>
     internal FalloutFormKey? With { get; init; }
+    /// <summary>The explosion it comes from, where it is one.</summary>
+    internal FalloutFormKey? Blast { get; init; }
     /// <summary>Whether it was aimed at a part of somebody while time stood still.</summary>
     internal bool Aimed { get; init; }
 }

@@ -43,6 +43,9 @@ internal sealed partial class RuntimeNativeEffectShader : Node
         target.AddChild(glow);
     }
 
+    internal static bool Shows(Node3D target, FalloutFormKey form) =>
+        target.GetChildren().OfType<RuntimeNativeEffectShader>().Any(glow => glow._source.Form == form && !glow.IsQueuedForDeletion());
+
     internal static void Stop(Node3D target, FalloutFormKey form)
     {
         foreach (var glow in target.GetChildren().OfType<RuntimeNativeEffectShader>().Where(glow => glow._source.Form == form && !glow.IsQueuedForDeletion())) glow.End();

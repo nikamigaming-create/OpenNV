@@ -12,6 +12,7 @@ internal enum FalloutScriptFactKind
     CellOwner, OwnerCleared, ActorName, CellName, CellImageSpace, MerchantContainer, ItemValue, Disposition,
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
+    InteractionDisabled, CombatDisabled, NotEdible,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -67,10 +68,11 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.CellImageSpace: Is(fact.Subject, "CELL"); Is(fact.Form, "IMGS"); break;
             case FalloutScriptFactKind.CellName: Is(fact.Subject, "CELL"); Is(fact.Form, "MESG", "NPC_", "CREA", "MISC", "ACTI", "CELL"); break;
             case FalloutScriptFactKind.CellPublic: Is(fact.Subject, "CELL"); break;
+            case FalloutScriptFactKind.InteractionDisabled: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.OwnerCleared: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.MerchantContainer: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "REFR"); break;
             case FalloutScriptFactKind.ActorName or FalloutScriptFactKind.ActorStopped or FalloutScriptFactKind.ForceSneak or FalloutScriptFactKind.ForceFlee or
-                FalloutScriptFactKind.Eaten or FalloutScriptFactKind.PowerArmorTraining:
+                FalloutScriptFactKind.Eaten or FalloutScriptFactKind.PowerArmorTraining or FalloutScriptFactKind.CombatDisabled or FalloutScriptFactKind.NotEdible:
                 Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA"); break;
             case FalloutScriptFactKind.Disposition: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;

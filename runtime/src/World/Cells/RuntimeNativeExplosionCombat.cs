@@ -17,7 +17,7 @@ internal static partial class RuntimeNativeExplosionCombat
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(shooter);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        explosion.RequireRuntimeDamageOwner();
+        explosion.RequireRuntimeDamageOwner(); damage = damage with { Blast = explosion.Form };
         if (!point.IsFinite() || !float.IsFinite(unitsToMeters) || unitsToMeters <= 0 || collisionMask == 0)
             throw new InvalidDataException("Explosion query inputs are invalid.");
         var exposureDone = System.Diagnostics.Stopwatch.GetTimestamp();

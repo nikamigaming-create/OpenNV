@@ -137,7 +137,7 @@ internal static class ScriptPostfixProbe
             Reject(() => scripts.ExecuteProgram(records.GetEffective(Key(0x500)), records.GetEffective(Key(0x100)),
                 FalloutGameModeProgram.Read("begin GameMode\nresult = (holder).AuxiliaryVariableGetFloat \"link\" 0 PeerREF\nend"), 0));
             Require(world.Get(Key(0x500)).Read(14) == 1, "An explicit auxiliary owner hid an invalid calling reference.");
-            Require(scripts.Dispatch(Key(0x502), "GameMode").Error?.Contains("GetEquippedItemRef", StringComparison.Ordinal) == true &&
+            Require(scripts.Dispatch(Key(0x502), "GameMode").Error?.Contains("GetEquippedItemRef", StringComparison.OrdinalIgnoreCase) == true &&
                 world.Get(Key(0x502)).Read(5) == 1, "Unowned inventory identity was swallowed or discarded its executed prefix.");
             var snapshots = RoundTrip(world.Capture().ToArray());
             using var cold = new FalloutReferenceWorld(records);

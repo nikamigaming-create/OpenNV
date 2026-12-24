@@ -317,16 +317,17 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     // ---- everything else that is counted
 
-    internal void Discovered(FalloutFormKey marker) { Tally("Locations Discovered"); Achieve(new(FalloutDeedKind.Discover, What: marker)); }
+    internal void Discovered(FalloutFormKey marker) { Tally("Locations Discovered"); Achieve(new(FalloutDeedKind.Discover, What: marker)); _scripts.References?.LocationDiscovered(marker); }
 
     private void Crafted(FalloutRecipe recipe, int quantity)
     {
-        Tally("Items Crafted", quantity);
+        Tally("Items Crafted", quantity); _scripts.References?.Crafted(recipe, quantity);
         foreach (var part in recipe.Ingredients) Achieve(new(FalloutDeedKind.Craft, quantity * part.Count, part.Form));
     }
 
     private void Taken(FalloutFormKey form, FalloutIngestibleUseResult result, int cravings)
     {
+        _scripts.References?.AidTaken(PlayerKey, form);
         FalloutFormKey? Known(FalloutDefaultObject what) => FalloutDefaultObjects.Read(_pluginStack, what);
         var healed = (int)MathF.Round(Math.Max(0, result.HealthAfter - result.HealthBefore));
         var stimpak = form == Known(FalloutDefaultObject.Stimpak);

@@ -119,7 +119,7 @@ internal sealed class FalloutScriptBindings
         if ((id & 0xffffff) == 0) return null;
         FalloutFormKey key;
         try { key = _records.GetEffective(Source).Plugin.AdjustFormId(id); }
-        catch (Exception error) when (error is InvalidDataException or KeyNotFoundException) { return null; }
+        catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or FalloutPluginFormatException) { return null; }
         return _records.TryGetEffective(key, out var record) ? record : null;
     }
 
@@ -131,7 +131,7 @@ internal sealed class FalloutScriptBindings
         if (IsPlayer(name))
             return _playerReference ?? throw new NotSupportedException("Player reference has no compiled binding.");
         var record = Form(name);
-        return record.Signature is "REFR" or "ACHR" or "ACRE" ? record.FormKey :
+        return record.Signature is "REFR" or "ACHR" or "ACRE" or "PGRE" or "PMIS" ? record.FormKey :
             throw new NotSupportedException($"Script target {name} is not an admitted placed reference.");
     }
 

@@ -277,7 +277,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             var values = new FalloutScriptValueContext(Read, Write, IsForm: IsForm);
             // Any other question is put to the world, and so has to wait until the item is there.
             FalloutScriptFunction? Function(string name) => !name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase) &&
-                FalloutCompiledScriptCommands.IsCommand(name) ? throw new FalloutInventoryUnstagedException("Inventory event asks the world: " + name) : name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase)
+                (FalloutCompiledScriptCommands.IsCommand(name) || FalloutReferenceScripts.IsHelper(name)) ? throw new FalloutInventoryUnstagedException("Inventory event asks the world: " + name) : name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase)
                 ? FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(_records.RuntimeFormId(recipient)), readOnly: true) : null;
             double Number(string token) => FalloutNvseNumericExpression.EvaluateValue([token], values, Function).Number;
             int Integer(string token)
@@ -349,7 +349,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                             operation == "setobjectivedisplayed", Integer(arguments[2]) != 0); return;
                     // Something that is no command of the game at all is no work for later, and nothing of this change is kept.
                     default:
-                        throw FalloutCompiledScriptCommands.IsCommand(parts[^1]) ? new FalloutInventoryUnstagedException("Inventory event command has no staged owner: " + name) :
+                        throw FalloutCompiledScriptCommands.IsCommand(parts[^1]) || FalloutReferenceScripts.IsHelper(parts[^1]) ? new FalloutInventoryUnstagedException("Inventory event command has no staged owner: " + name) :
                         new NotSupportedException("Inventory event command has no staged owner: " + name);
                 }
             }

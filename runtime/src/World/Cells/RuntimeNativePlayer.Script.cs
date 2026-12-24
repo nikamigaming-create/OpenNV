@@ -12,6 +12,16 @@ internal partial class RuntimeNativePlayer
     internal int ScriptAnimationAction => _weaponAction is not { } action ? -1 : action.StartsWith("reload", StringComparison.OrdinalIgnoreCase) ? 9 :
         action.StartsWith("attack", StringComparison.OrdinalIgnoreCase) ? 2 : -1;
 
+    /// <summary>Whether the blow being dealt is a heavy one.</summary>
+    internal bool StrikesHeavily => _weaponAction?.Contains("power", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Puts the light of the Pip-Boy on or out, or changes it over, where the player wears one.</summary>
+    internal void SetPipBoyLight(bool? on)
+    {
+        if (_pipBoyLightSource is null || !PipBoyLightAvailable || on == _pipBoyLight.Enabled) return;
+        _pipBoyLight.Restore(new(!_pipBoyLight.Enabled, ""), "");
+    }
+
     /// <summary>Whether the player is seen from outside.</summary>
     internal bool ThirdPersonActive => _thirdPersonMode;
 

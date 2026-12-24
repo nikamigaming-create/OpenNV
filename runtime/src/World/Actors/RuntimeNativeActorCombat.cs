@@ -175,7 +175,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         {
             var part = HitPart(collider);
             _hitConditionLocation = explosionDamage ? -1 : part;
-            _world.BeforeActorHit(_state.Reference);
+            _world.NoteBlow(_state.Reference, attacker, hitWeapon, damage.Blast); _world.BeforeActorHit(_state.Reference);
             if (!explosionDamage) _world.RecordActorWeaponContact(_state.Reference, attacker, hitWeapon, damage.WeaponScriptInstance);
             var strike = _world.Strike(damage, attacker, _state.Reference, hitWeapon, explosionDamage, Unaware(attacker));
             var defense = _world.Against(_world.Defense(_state.Reference, level, globals), strike, _state.Reference, attacker, hitWeapon);

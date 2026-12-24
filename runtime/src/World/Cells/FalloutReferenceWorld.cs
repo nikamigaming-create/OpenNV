@@ -529,7 +529,7 @@ internal sealed partial class FalloutReferenceInstance
         NoFade = (reference.Flags & 0x08000000) != 0;
         DoorOpen = FalloutReferenceActionFlags.InitialOpen(reference);
         EnableParent = FalloutReferenceEnableParent.Read(reference);
-        Variables = script?.Locals.Values.ToDictionary(index => index, _ => 0d) ?? [];
+        Variables = script?.Locals.Values.Distinct().ToDictionary(index => index, _ => 0d) ?? [];
     }
 
     internal double Read(uint index) => Variables.TryGetValue(index, out var value) ? value :
@@ -553,7 +553,7 @@ internal sealed partial class FalloutReferenceInstance
         if (Variables.Values.Any(value => value != 0) || ScriptError is not null)
             throw new InvalidDataException("Cannot replace an actor script after its execution has started.");
         Script = script; Variables.Clear();
-        foreach (var index in script?.Locals.Values ?? []) Variables.Add(index, 0);
+        foreach (var index in script?.Locals.Values.Distinct() ?? []) Variables.Add(index, 0);
     }
 
     internal FalloutReferenceSnapshot Capture() => CaptureCore(null, null, false);
@@ -694,7 +694,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     internal FalloutReferencePackageEvents PackageEvents => _packageEvents ??= new(records);
     internal int PendingPackageEventCount => _packageEvents?.PendingCount ?? 0;
     private FalloutReferenceHitEvents? _hitEvents;
-    internal FalloutReferenceHitEvents HitEvents => _hitEvents ??= new(records);
+    internal FalloutReferenceHitEvents HitEvents => _hitEvents ??= new(records) { Marked = HitMarked };
     internal int PendingHitEventCount => _hitEvents?.PendingCount ?? 0;
     private FalloutScriptSounds? _sounds;
     internal FalloutScriptSounds Sounds => _sounds ??= new(records, Menus);
@@ -732,7 +732,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             throw new InvalidOperationException($"Reference {reference} has no retained world instance.");
     }
     internal bool CanActivate(FalloutFormKey reference) => IsEnabled(reference) && Get(reference).Templates?.Absent != true &&
-        Get(reference) is { Destroyed: false, DeletePending: false, Deleted: false };
+        Get(reference) is { Destroyed: false, DeletePending: false, Deleted: false } && ScriptFact(FalloutScriptFactKind.InteractionDisabled, reference) is not { Number: not 0 };
 
     internal double ReadVariable(FalloutQuestState quests, FalloutFormKey owner, uint index) =>
         records.GetEffective(owner).Signature == "QUST" ? quests.Variable(owner, index) : Get(owner).Read(index);

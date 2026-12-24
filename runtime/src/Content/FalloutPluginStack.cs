@@ -495,8 +495,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     internal bool TryGetEffective(FalloutFormKey key, out FalloutPluginRecord record)
     {
         if (IsPlaced(key)) return TryPlaced(key, out record);
-        if (_winners.TryGetValue(key, out record!) && !record.IsDeleted)
-            return true;
+        if (_winners.TryGetValue(key, out record!) && !record.IsDeleted) { record = AsChanged(key, record); return true; }
         record = null!;
         return false;
     }
@@ -508,7 +507,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
             throw new KeyNotFoundException($"No record exists for {key}.");
         if (winner.IsDeleted)
             throw new KeyNotFoundException($"The winning record for {key} is deleted by {winner.Plugin.Name}.");
-        return winner;
+        return AsChanged(key, winner);
     }
 
     internal uint RuntimeFormId(FalloutFormKey key)

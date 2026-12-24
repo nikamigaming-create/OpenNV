@@ -359,6 +359,14 @@ internal sealed class FalloutPlugin : IDisposable
     internal IReadOnlyList<string> Namespaces => _namespaces;
     internal IReadOnlyList<FalloutPluginRecord> Records => _records;
 
+    /// <summary>The version that a file's header states for the program it was made with.</summary>
+    internal static float ReadVersion(string path)
+    {
+        using var stream = File.OpenRead(path); Span<byte> start = stackalloc byte[RecordHeaderSize + 10]; stream.ReadExactly(start);
+        return start[..SignatureSize].SequenceEqual("TES4"u8) && start[RecordHeaderSize..][..SignatureSize].SequenceEqual("HEDR"u8)
+            ? BinaryPrimitives.ReadSingleLittleEndian(start[(RecordHeaderSize + 6)..]) : throw new FalloutPluginFormatException($"Plugin header states no version: {path}");
+    }
+
     internal static bool ReadMasterFlag(string path)
     {
         using var stream = File.OpenRead(path);

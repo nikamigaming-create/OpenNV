@@ -1674,7 +1674,7 @@ try
     }
     CellReviewContracts.Run(records);
     ExplosionContracts.Run(records);
-    Reject(() => FalloutScriptLocals.Read(records.GetEffective(Key(0x502))));
+    Require(FalloutScriptLocals.Read(records.GetEffective(Key(0x502))) is { Count: 2 } shared && shared["count"] == shared["conflictingName"], "Two names for one slot were refused or parted.");
     var paddedLocals = FalloutScriptLocals.Read(records.GetEffective(Key(0x504)));
     Require(paddedLocals.Count == 1 && paddedLocals["COUNTER"] == 7, "Unused compiler padding changed local slot identity.");
     Reject(() => FalloutScriptLocals.Read(records.GetEffective(Key(0x505))));
@@ -2035,6 +2035,7 @@ Each(() => PackageEventContracts.Run());
 Each(() => ReferencePackageEventContracts.Run());
 Each(() => ReferenceHitContracts.Run());
 Each(() => HappeningContracts.Run());
+Each(() => HelperCommandContracts.Run());
 Each(() => DoorMotionContracts.Run());
 Each(() => ReferenceAccessContracts.Run());
 Each(() => ReferenceAccessContracts.LockpickContracts());

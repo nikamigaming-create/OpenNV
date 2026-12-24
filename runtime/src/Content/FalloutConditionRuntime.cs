@@ -361,9 +361,13 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
     private static float PhysicalPhase(int phase) => phase is >= 0 and <= 4 ? phase :
         throw new InvalidDataException("Condition physical owner returned an invalid phase.");
     private static void SecondUnused(FalloutConditionQuery condition)
-    { if (condition.Argument2 != 0) throw new InvalidDataException("Condition has an unexpected second argument."); }
+    { if (condition.Argument2 != 0) Spare(condition); }
     private static void NoArguments(FalloutConditionQuery condition)
-    { SecondUnused(condition); if (condition.Argument1 != 0) throw new InvalidDataException("Condition has unexpected arguments."); }
+    { if (condition.Argument1 != 0 || condition.Argument2 != 0) Spare(condition); }
+    // The original never reads an argument that its question has no use for, and a few records hold one. Said once for each question.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Function, bool> SpareArguments = new();
+    internal static void Spare(FalloutConditionQuery condition)
+    { if (SpareArguments.TryAdd(condition.Kind, true)) Console.WriteLine($"OPENNV_CONDITION_SPARE_ARGUMENT function={condition.Kind} first={condition.Argument1} second={condition.Argument2}"); }
     private FalloutFormKey Form(FalloutConditionQuery condition, string signature)
     {
         var form = condition.FormArgument1;
@@ -372,7 +376,7 @@ internal sealed partial class FalloutConditionRuntime(FalloutPluginStack records
     }
     private void RequireReference(FalloutFormKey subject)
     {
-        if (subject != records.RuntimeFormKey(0x14) && records.GetEffective(subject).Signature is not ("REFR" or "ACHR" or "ACRE"))
+        if (subject != records.RuntimeFormKey(0x14) && records.GetEffective(subject).Signature is not ("REFR" or "ACHR" or "ACRE" or "PGRE" or "PMIS"))
             throw new InvalidDataException("Condition subject is not a placed reference.");
     }
     internal static int ActorValueNumber(string name) => (int)Definitions.FalloutActorValueNames.Parse(name);

@@ -43,5 +43,6 @@
     <Compile Include="../../runtime/src/Content/FalloutNumericIniSettings.Read.cs" Link="FalloutNumericIniSettings.Read.cs" />
     <Compile Include="../../runtime/src/Content/FalloutInstallationSettings.cs" Link="FalloutInstallationSettings.cs" />
     <Compile Include="../../runtime/src/Content/FalloutRendererConfiguration.cs" Link="FalloutRendererConfiguration.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

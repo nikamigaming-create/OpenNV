@@ -140,6 +140,7 @@ internal sealed partial class FalloutConditionRuntime
             "getlocklevel" => None(Function.GetLockLevel),
             "getopenstate" => None(Function.GetOpenState),
             "getmapmarkervisible" => None(Function.GetMapMarkerVisible),
+            "ismoving" => None(Function.IsMoving),
             "isrunning" => None(Function.IsRunning),
             "issneaking" => None(Function.IsSneaking),
             "isweaponout" => None(Function.IsWeaponOut),

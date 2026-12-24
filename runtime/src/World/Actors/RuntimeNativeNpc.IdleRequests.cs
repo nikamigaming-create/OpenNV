@@ -60,6 +60,7 @@ internal partial class RuntimeNativeNpc
     private FalloutIdleDeactivation? _idleEaseIn;
     private FalloutIdleDeactivation? _currentIdleEaseOut;
     internal bool ScriptIdlePlaying => _currentIdleRequest is not null;
+    internal void EndScriptIdle() { if (ScriptIdlePlaying) CancelIdle(); }
     private bool _idleNaturalEndPending;
     private bool _idleRetirementPending;
     private Func<bool>? _idleRequestsReady;

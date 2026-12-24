@@ -13,6 +13,8 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
 {
     private readonly Dictionary<FalloutFormKey, Dictionary<FalloutReferenceHit, long>> _pending = [];
     private long _revision, _epoch;
+    /// <summary>Hears of every blow once it has been marked.</summary>
+    internal Action<FalloutFormKey, FalloutReferenceHit>? Marked { get; init; }
     internal int PendingCount => _pending.Values.Sum(marks => marks.Count);
     internal IReadOnlyList<FalloutFormKey> PendingReferences => _pending.Keys.ToArray();
     internal bool HasPending(FalloutFormKey reference) => _pending.ContainsKey(reference);
@@ -29,7 +31,7 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
         var revision = checked(_revision + 1);
         if (!_pending.TryGetValue(reference, out var marks)) _pending.Add(reference, marks = []);
         marks[new(attacker, weapon, kind)] = revision;
-        _revision = revision;
+        _revision = revision; Marked?.Invoke(reference, new(attacker, weapon, kind));
     }
 
     internal FalloutReferenceHitEventBatch SnapshotPending(FalloutFormKey reference)
@@ -59,8 +61,10 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
     }
 
     private readonly Dictionary<FalloutFormKey, FalloutFormKey[]> _weaponEffects = [];
+    private long _effectsRead;
     private FalloutFormKey[] Effects(FalloutFormKey weapon)
     {
+        if (_effectsRead != records.ChangeRevision) { _weaponEffects.Clear(); _effectsRead = records.ChangeRevision; }
         if (_weaponEffects.TryGetValue(weapon, out var known)) return known;
         FalloutFormKey[] effects = [];
         try { effects = [.. FalloutWeaponTouchEffects.Read(records, weapon)?.Effects.Select(effect => effect.Form) ?? []]; }

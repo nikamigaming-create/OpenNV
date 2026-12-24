@@ -215,7 +215,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                         if (field.Data.Length != 1 || field.Data.Span[0] >= data[2])
                             throw new InvalidDataException("Perk condition tab is outside its declared extent.");
                         tab = field.Data.Span[0];
-                        if (!conditions.TryAdd(tab, [])) throw new InvalidDataException("Perk condition tab repeats.");
+                        // A tab that is opened again goes on where it stopped.
+                        _ = conditions.TryAdd(tab, []);
                     }
                     else if (field.Signature == "CTDA")
                     {

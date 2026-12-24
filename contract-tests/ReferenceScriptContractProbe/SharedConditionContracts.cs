@@ -112,7 +112,7 @@ internal static partial class SharedConditionContracts
             Reject(() => runtime.Evaluate(Query(Function.MenuMode, 1009), scope));
             world.Menus.Publish(true);
             Reject(() => new FalloutConditionRuntime(records, quests).Evaluate(Query(Function.MenuMode), scope));
-            Reject(() => runtime.Evaluate(Query(Function.MenuMode) with { Argument2 = 1 }, scope));
+            Spare(runtime.Evaluate(Query(Function.MenuMode) with { Argument2 = 1 }, scope), runtime.Evaluate(Query(Function.MenuMode), scope));
             Reject(() => runtime.Evaluate(Query(Function.IsGreetingPlayer), scope));
             FalloutFormKey? greeting = null;
             Func<FalloutFormKey, bool> greetingQuery = actor => actor == greeting;
@@ -134,7 +134,7 @@ internal static partial class SharedConditionContracts
                 "Greeting CTDA/script/run-on queries did not use the actual subject's speech owner.");
             greeting = null;
             Require(greetingScript.Invoke([]) == 0, "Greeting completion retained a stale query result.");
-            Reject(() => runtime.Evaluate(Query(Function.IsGreetingPlayer, 1), scope));
+            Spare(runtime.Evaluate(Query(Function.IsGreetingPlayer, 1), scope), 0);
             world.UnbindGreetingPlayer(greetingQuery);
             Reject(() => runtime.Evaluate(Query(Function.IsGreetingPlayer), scope));
             foreach (var (function, scriptName) in new[]
@@ -148,7 +148,7 @@ internal static partial class SharedConditionContracts
                     _ => throw new InvalidDataException("Player action query has no variable operand."))!;
                 Require(actionScript.Invoke([]) == 0, "Script and CTDA player-action subject guards disagree.");
                 Reject(() => runtime.Evaluate(Query(function), scope with { Caller = Key(0x14) }));
-                Reject(() => runtime.Evaluate(Query(function, 1), scope));
+                Spare(runtime.Evaluate(Query(function, 1), scope), 0);
             }
             Reject(() => runtime.Evaluate(Query(Function.IsTalking), scope));
             FalloutFormKey? talking = null;
@@ -176,7 +176,7 @@ internal static partial class SharedConditionContracts
                 "Talking retained the previous speaker instead of the actual creature subject.");
             talking = null;
             Require(talkingScript.Invoke([]) == 0, "Talking completion retained stale state.");
-            Reject(() => runtime.Evaluate(Query(Function.IsTalking, 1), scope));
+            Spare(runtime.Evaluate(Query(Function.IsTalking, 1), scope), 0);
             world.UnbindTalking(talkingQuery);
             Reject(() => runtime.Evaluate(Query(Function.IsTalking), scope));
             {
@@ -198,7 +198,7 @@ internal static partial class SharedConditionContracts
                         "Planted notification differed between CTDA and script process queries.");
                     Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope with { Caller = Key(0x201) }) == 0,
                         "An actor out of sight took over another one's planted explosive.");
-                    Reject(() => runtime.Evaluate(Query(Function.GetPlantedExplosive, 1), scope));
+                    Spare(runtime.Evaluate(Query(Function.GetPlantedExplosive, 1), scope), 1);
                     Reject(() => process.Capture());
                     Reject(() => process.Restore(fresh));
                     process.RetirePlantedExplosive();
@@ -346,7 +346,7 @@ internal static partial class SharedConditionContracts
                 runtime.Evaluate(new FalloutConditionQuery(Query(Function.GetInFaction, 0x01000032), records.RuntimeFormKey(0)), scope) == 0,
                 "Null faction sentinel or bound script form was mistaken for a source record.");
             Reject(() => runtime.Evaluate(Query(Function.GetInFaction, 0x01000022), scope));
-            Reject(() => runtime.Evaluate(Query(Function.GetFactionRank) with { Argument2 = 1 }, scope));
+            Spare(runtime.Evaluate(Query(Function.GetFactionRank) with { Argument2 = 1 }, scope), -1);
             world.BindPlayerConditions(condition => condition.Kind switch
             {
                 Function.GetIsSex or Function.GetPCIsSex when condition.Argument1 <= 1 => condition.Argument1 == 1 ? 1 : 0,
@@ -389,7 +389,7 @@ internal static partial class SharedConditionContracts
                 "A condition about nobody, for want of a fight or of a name, was true of the caller.");
             Reject(() => runtime.Evaluate(Query(Function.GetIsVoiceType, 0x01000032), scope));
             Reject(() => new FalloutConditionRuntime(records, quests, world).Evaluate(Query(Function.GetCurrentTime), scope));
-            Reject(() => runtime.Evaluate(Query(Function.IsLastIdlePlayed, 0x01000070) with { Argument2 = 1 }, scope));
+            Spare(runtime.Evaluate(Query(Function.IsLastIdlePlayed, 0x01000070) with { Argument2 = 1 }, scope), runtime.Evaluate(Query(Function.IsLastIdlePlayed, 0x01000070), scope));
             Reject(() => new FalloutConditionRuntime(records, quests, world) { Hour = () => float.NaN }.Evaluate(Query(Function.GetCurrentTime), scope));
             Reject(() => new FalloutConditionRuntime(records, quests, world) { Distance = (_, _) => -1 }
                 .Evaluate(Query(Function.GetDistance, 0x01000201), scope));
@@ -487,6 +487,8 @@ internal static partial class SharedConditionContracts
 
     private static FalloutFormKey Key(uint id) => new("Main.esm", id);
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    // A question passes over an argument that it has no use for, as a few records hold one.
+    private static void Spare(float answer, float plain) => Require(answer == plain, "An argument without a use changed an answer.");
     private static void Reject(Action action)
     {
         try { action(); }

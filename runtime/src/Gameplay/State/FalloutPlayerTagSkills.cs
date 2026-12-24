@@ -41,7 +41,12 @@ internal sealed class FalloutPlayerTagSkills
     {
         if (!double.IsFinite(index) || index != Math.Truncate(index) || index is < 0 or >= SlotCount)
             throw new NotSupportedException("SetPlayerTagSkill requires an integer slot from zero through three.");
-        if (!_skills.TryGetValue(SkillName(name), out var skill))
+        if (!_skills.TryGetValue(SkillName(name), out var skill) && name.Trim('"').Equals("BigGuns", StringComparison.OrdinalIgnoreCase))
+        {
+            // The older game's skill that the later one gave up takes the place all the same, and nobody can see it there.
+            Console.WriteLine($"OPENNV_TAG_SKILL_UNKNOWN value={name} slot={index}"); _slots[(int)index] = null; return;
+        }
+        if (skill is null)
             throw new NotSupportedException($"SetPlayerTagSkill actor value {name} has no winning skill AVIF owner.");
         _slots[(int)index] = skill;
     }

@@ -243,8 +243,8 @@ internal sealed partial class FalloutDialogueTopic
 
     internal static string ScriptText(ReadOnlySpan<byte> bytes)
     {
-        // SCTX has a declared byte extent; unlike EDID, its terminal null is optional.
-        if (bytes.Length != 0 && bytes[^1] == 0) bytes = bytes[..^1];
+        // SCTX has a declared byte extent; unlike EDID, its terminal null is optional, and a few texts have two.
+        bytes = bytes.TrimEnd((byte)0);
         if (bytes.IndexOf((byte)0) >= 0) throw new InvalidDataException("Embedded null in source script.");
         return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes);
     }

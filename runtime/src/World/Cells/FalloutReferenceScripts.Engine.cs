@@ -105,7 +105,7 @@ internal sealed partial class FalloutReferenceScripts
             case "additemhealthpercent" when arguments.Count is 3 or 4:
                 var count = call.Whole(arguments[1]); if (count <= 0) return true;
                 Inventory().Execute(new(FalloutInventoryCommandKind.Add, target, Item: Form(0), Count: count, Silent: call.Flag(arguments, 3),
-                    Condition: (float)Math.Clamp(call.Number(arguments[2]), 0, 1)));
+                    Condition: (float)Share(call.Number(arguments[2]))));
                 return true;
             case "removealltypeditems" when arguments.Count <= 5:
                 Inventory().Execute(new(FalloutInventoryCommandKind.RemoveAll, target,
@@ -141,6 +141,8 @@ internal sealed partial class FalloutReferenceScripts
                 if (world.Resurrect(target)) _ = host.Engine?.Do(operation, target, [], []);
                 return true;
             case "damageobject" when arguments.Count == 1:
+                // The blow that a function is just being told of has already done its damage to the thing.
+                if (world.BlowInHand == target) return true;
                 if (host.Engine?.Do(operation, target, [], [call.Number(arguments[0])]) != true) world.DamageObject(target, (float)call.Number(arguments[0]));
                 return true;
             case "cleardestruction" when arguments.Count == 0:
@@ -226,6 +228,8 @@ internal sealed partial class FalloutReferenceScripts
             103 => "IMOD",
             115 => "CCRD",
             116 => "CMNY",
+            // Things that nobody can carry: there is nothing to take away.
+            > 0 when TypeSignature(type) is { } other => other,
             _ => throw new NotSupportedException($"RemoveAllTypedItems names form type {type}, which is no kind of item."),
         };
         var kept = spared is not { } list ? [] : records.GetEffective(list).Signature == "FLST"
@@ -288,7 +292,8 @@ internal sealed partial class FalloutReferenceScripts
             "getdisposition" => Asks([Value], arguments => world.Disposition(target(), Key(arguments[0]))),
             "isowner" => Asks([Value], arguments => world.Ownership(target()).Owner == Key(arguments[0]) ? 1 : 0),
             "getforcesneak" => Asks([], _ => world.ScriptFact(FalloutScriptFactKind.ForceSneak, target()) is { Number: not 0 } ? 1 : 0),
-            "hasbeeneaten" => Asks([], _ => world.ScriptFact(FalloutScriptFactKind.Eaten, target()) is not null ? 1 : 0),
+            "hasbeeneaten" => Asks([], _ => world.ScriptFact(FalloutScriptFactKind.Eaten, target()) is not null ||
+                world.ScriptFact(FalloutScriptFactKind.NotEdible, target()) is { Number: not 0 } ? 1 : 0),
             "hasmagiceffect" => Asks([Value], arguments => world.HasMagicEffect(target(), Key(arguments[0])) || host.Engine?.Ask(operation, target(), Key(arguments[0]), 0) > 0 ? 1 : 0),
             "isspelltarget" => Asks([Value], arguments => IsPlacedActor(target()) && world.LastingSpells(target()).Contains(Key(arguments[0])) ||
                 host.Engine?.Ask(operation, target(), Key(arguments[0]), 0) > 0 ? 1 : 0),

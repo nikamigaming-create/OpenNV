@@ -28,6 +28,7 @@ internal sealed class FalloutScriptEvents
     private bool _loaded;
     private bool _rendering;
     internal FalloutScriptHitHandlers Hits { get; } = new();
+    internal FalloutScriptHandlers Handlers { get; } = new();
     internal object State => new
     {
         restartConsumers = _restartConsumed.Count,
@@ -36,6 +37,7 @@ internal sealed class FalloutScriptEvents
         keys = _keys.Select(pair => new { pair.Key.Key, pair.Key.Down, callback = Describe(pair.Value) }).ToArray(),
         render = _renderOrder.Select(Describe).ToArray(),
         hit = Hits.State,
+        handlers = Handlers.State,
     };
     private static object Describe(Callback value) => new
     {
@@ -144,6 +146,7 @@ internal sealed class FalloutScriptEvents
     internal void Advance(double seconds, bool gameMode, FalloutUserFunctionInvoker invoke)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        Handlers.Watch?.Invoke(); Handlers.Drain(invoke, seconds);
         foreach (var pair in _mainLoop.ToArray())
         {
             var callback = pair.Value;

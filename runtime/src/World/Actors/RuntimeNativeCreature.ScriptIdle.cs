@@ -8,6 +8,8 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLifecycle
 {
     internal bool ScriptIdlePlaying => _scriptIdleAnimation is not null;
+    // One that is still easing in finishes that first, as an ordinary stop refuses it.
+    internal void EndScriptIdle() { if (ScriptIdlePlaying && _scriptIdleDeactivation is null && _scriptIdleSequenceState != 5) BeginScriptIdleDeactivation(); }
     private RuntimeNativeNifAnimation? _scriptIdleAnimation;
     private FalloutIdleAnimationPlayback? _scriptIdleClock;
     private FalloutIdleTransition? _scriptIdleTransition;
