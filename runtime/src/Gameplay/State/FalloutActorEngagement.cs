@@ -6,7 +6,7 @@ internal sealed record FalloutActorEngagement(FalloutFormKey Target, string Acti
     bool StartPending = true, string? Animation = null, string? AnimationHash = null,
     IReadOnlyList<float>? Position = null, IReadOnlyList<float>? Rotation = null,
     FalloutWeaponHandlingSnapshot? WeaponHandling = null, ulong? AttackRandomState = null,
-    FalloutActorPathTurn? PathTurn = null)
+    FalloutActorPathTurn? PathTurn = null, FalloutTargetSearch? Search = null)
 {
     internal static bool IsActorAttacker(FalloutPluginStack records, FalloutFormKey reference) =>
         // PlayerRef is an engine bootstrap reference, absent from the ESM.
@@ -14,7 +14,7 @@ internal sealed record FalloutActorEngagement(FalloutFormKey Target, string Acti
 
     internal void Validate()
     {
-        PathTurn?.Validate();
+        PathTurn?.Validate(); Search?.Validate();
         if (PathTurn is not null && Action is not ("pursue" or "flee"))
             throw new InvalidDataException("Saved actor path turn has no movement action.");
         if (Target.ObjectId == 0 || string.IsNullOrWhiteSpace(Target.OwnerPlugin) ||

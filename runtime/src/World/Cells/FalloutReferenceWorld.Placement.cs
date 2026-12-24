@@ -127,7 +127,7 @@ internal sealed partial class FalloutReferenceWorld
         instance.PackageMotion = null;
         instance.SandboxRescan = null;
         instance.Engagement = null;
-        instance.AggroWarning = null;
+        instance.AggroWarning = null; instance.Investigation = null;
         instance.HitReaction = null;
         instance.PlacementRevision = ++PlacementRevision;
     }

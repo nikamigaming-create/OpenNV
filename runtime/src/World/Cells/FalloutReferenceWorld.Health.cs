@@ -176,7 +176,7 @@ internal sealed partial class FalloutReferenceWorld
     internal bool Resurrect(FalloutFormKey reference)
     {
         var actor = Actor(reference); if (actor.Injury?.Dead != true) return false;
-        actor.CaptureRagdoll = null; actor.Ragdoll = null; actor.Engagement = null; actor.AggroWarning = null; actor.EssentialKnockout = null;
+        actor.CaptureRagdoll = null; actor.Ragdoll = null; actor.Engagement = null; actor.AggroWarning = null; actor.Investigation = null; actor.EssentialKnockout = null;
         actor.FatigueKnockout = null; actor.HitReaction = null; actor.HitKnockback = null; actor.KnockedDown = false; actor.CorpseEquipment = null;
         actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
         actor.Injury = new(false, null, new Dictionary<byte, float>());

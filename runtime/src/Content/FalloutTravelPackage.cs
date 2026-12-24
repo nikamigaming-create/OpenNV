@@ -22,6 +22,7 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
     internal bool MustReach => (Flags & 6) != 0;
     internal bool OncePerDay => (Flags & 0x400) != 0;
     internal bool WeaponDrawn => (Flags & 0x800000) != 0;
+    /// <summary>Goes on in a fight too, and strikes on the way. Without it a journey waits until the fight is over.</summary>
     internal bool ContinueCombat => (Flags & 0x04000000) != 0;
     internal bool NoCombatAlert => (Flags & 0x08000000) != 0;
 
@@ -30,12 +31,6 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
     internal bool HoldsForPlayer(bool playerInSameCell) => ContinueIfPlayerNear && playerInSameCell;
     internal bool RetainsSelection(bool complete, bool playerInSameCell, bool forced) =>
         !forced && !complete && (MustReach || HoldsForPlayer(playerInSameCell));
-
-    internal void RequireCombatContinuation(bool engaged, bool complete)
-    {
-        if (ContinueCombat && engaged && !complete)
-            throw new NotSupportedException("Travel during combat requires its shared destination movement and firing owner.");
-    }
 
     internal static FalloutTravelPackage Read(FalloutPluginRecord record, bool ownsIdleCollection = false)
     {

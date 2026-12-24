@@ -72,6 +72,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_state.EssentialKnockout is not { } state) return false;
         try
         {
+            // Whoever is knocked out is out of the fight from that moment.
+            _state.EndInvestigation(); if (_state.Engagement is not null || _state.AggroWarning is not null) StopCombat();
             if (!_state.KnockedDown || _state.HitReaction is not null && !state.RecoveryRequested)
             {
                 PrepareRecovery();

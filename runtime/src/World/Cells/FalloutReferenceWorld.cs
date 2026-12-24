@@ -56,7 +56,8 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
     FalloutHitKnockback? HitKnockback = null, FalloutAmbientIdleSnapshot? AmbientIdle = null,
     bool RegionCellAttached = false, bool RegionImposterRole = false, FalloutSandboxRescanSnapshot? SandboxRescan = null,
     FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false,
-    FalloutFormKey? NpcRadioStation = null, FalloutFormKey? ScriptPackage = null, bool ScriptPackageOver = false)
+    FalloutFormKey? NpcRadioStation = null, FalloutFormKey? ScriptPackage = null, bool ScriptPackageOver = false,
+    FalloutInvestigation? Investigation = null)
 {
     internal static void Validate(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
     {
@@ -126,7 +127,9 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
             snapshot.Engagement?.Validate();
             if (snapshot.Engagement?.Target == snapshot.Reference)
                 throw new InvalidDataException("Saved actor combat target cannot be the actor itself.");
-            snapshot.AggroWarning?.Validate();
+            snapshot.AggroWarning?.Validate(); snapshot.Investigation?.Validate();
+            if (snapshot.Investigation is { } heard && (snapshot.Engagement is not null || snapshot.AggroWarning is not null || heard.Maker == snapshot.Reference))
+                throw new InvalidDataException("Actor cannot look for a noise during a fight or a warning.");
             snapshot.ProjectileLaunch?.Validate();
             if (snapshot.AggroWarning is { } warning && (snapshot.Engagement is not null || warning.Target == snapshot.Reference))
                 throw new InvalidDataException("Actor cannot warn and engage in combat simultaneously.");
@@ -256,7 +259,7 @@ internal sealed partial class FalloutReferenceInstance
     internal bool HasRestoredSnapshot { get; set; }
     internal bool MayInitializeLaunchProcess(bool hasNativeOwner) => !hasNativeOwner && ProjectileLaunch is null &&
         (!HasRestoredSnapshot || Animation.Resource.Length == 0 && PackageAssignment is null && PackageMotion is null &&
-            Engagement is null && AggroWarning is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
+            Engagement is null && AggroWarning is null && Investigation is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
             PendingSandboxStart is null);
     internal FalloutFormKey Reference { get; }
     internal FalloutFormKey Cell { get; }
@@ -479,6 +482,10 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorRagdollState? Ragdoll { get; set; }
     internal Func<FalloutActorRagdollState>? CaptureRagdoll { get; set; }
     internal FalloutAggroRadiusWarning? AggroWarning { get; set; }
+    internal FalloutInvestigation? Investigation { get; set; }
+    internal Action? StopLooking { get; set; }
+    /// <summary>Whoever went to look for a noise lets it be and goes back to what they did.</summary>
+    internal void EndInvestigation() { if (Investigation is null) return; Investigation = null; StopLooking?.Invoke(); }
     internal Action? StopCombat { get; set; }
     internal Func<FalloutActorEngagement?>? CaptureEngagement { get; set; }
     internal FalloutActorCorpseEquipment? CorpseEquipment { get; set; }
@@ -642,7 +649,7 @@ internal sealed partial class FalloutReferenceInstance
             SandboxIdleSelection: SandboxIdleSelection, LastIdleRequest: LastIdleRequest, ReferenceEssential: ReferenceEssential, EssentialKnockout: EssentialKnockout,
             HitKnockback: HitKnockback, AmbientIdle: AmbientIdle?.Capture(),
             RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation,
-            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver);
+            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver, Investigation: Investigation);
     }
 }
 
@@ -1333,6 +1340,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                     throw new InvalidDataException("Saved aggro warning has no source radius behavior.");
                 instance.AggroWarning = warning;
             }
+            if (snapshot.Investigation is { } heard) { _ = validated.Actor(snapshot.Reference); instance.Investigation = heard; }
             if (snapshot.CorpseEquipment is { } equipment)
             {
                 equipment.ValidateSource(records, instance.Inventory?.Contents ??

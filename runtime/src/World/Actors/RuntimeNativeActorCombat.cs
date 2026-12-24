@@ -115,7 +115,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         // or previously materialized actor without the field stays unknown.
         if (_newLaunchProcess && _state.ProjectileLaunch is null)
             _state.ProjectileLaunch = FalloutActorProjectileLaunch.NewProcess();
-        _state.StopCombat = StopCombat;
+        _state.StopCombat = StopCombat; _state.StopLooking = StopLooking;
         _hitReactionError = _state.CurrentHitReactionError;
         _state.CaptureEngagement = CaptureEngagement;
         _state.CanCaptureCorpseEquipment = CorpseEquipmentCaptureReady;
@@ -313,7 +313,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
     private void BeginDeath()
     {
         _state.HitKnockback = null;
-        _state.AggroWarning = null;
+        _state.AggroWarning = null; _state.Investigation = null;
         _deathPresentationAttempted = true;
         RetireDeathPursuit();
         _state.KnockedDown = false;

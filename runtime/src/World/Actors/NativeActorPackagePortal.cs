@@ -28,9 +28,28 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         if (Transferred || Requested) return true;
         if (!active()) throw new NotSupportedException("Actor portal approach has no accepted active package.");
         Wait = null;
+        if (Approach(cell) is not { } destination) return false;
+        var door = Door!.Value;
+        var distance = process.PackageActivationRange * .75f;
+        process.AdvancePackageMotion(package(), destination, distance, running, delta, requireArrivalHeight: true, sneaking: sneaking);
+        if (!active()) throw new NotSupportedException("Actor portal package changed while publishing its motion.");
+        if (travel is not null) process.SetTravelProgress(travel);
+        state.ProcedureCaptureBlocker = null;
+        if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
+            !process.PackagePortalContactInReach(door)) return true;
+        if (!playbackReady()) { Wait = "source-playback-awaiting-ordinary-retirement"; return true; }
+        Wait = null;
+        Requested = process.RequestPackagePortal(door);
+        if (Requested) state.ProcedureCaptureBlocker = Pending;
+        return true;
+    }
+
+    /// <summary>The spot in front of the door that leads on to a place, or nothing when the place is on this side.</summary>
+    internal Vector3? Approach(FalloutFormKey cell)
+    {
         var region = world.TravelRegion(cell);
         if (world.TravelRegion(world.Placement(state.Reference).Cell) == region)
-        { Door = null; _destination = null; _targetRegion = null; Wait = null; return false; }
+        { Door = null; _destination = null; _targetRegion = null; Wait = null; return null; }
         if (Door is null || _targetRegion != region || !world.CanUseTravelPortal(state.Reference, Door.Value))
         {
             var selected = world.TravelPortal(state.Reference, cell) ??
@@ -44,19 +63,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         var authored = body.GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * unitsToMetres);
         if (_destination is not { } previous || !previous.Authored.IsEqualApprox(authored))
             _destination = (authored, process.ProjectPackagePortalDestination(authored, door, world.TravelNavigation(world.Placement(door).Cell)));
-        var destination = _destination.Value.Floor;
-        var distance = process.PackageActivationRange * .75f;
-        process.AdvancePackageMotion(package(), destination, distance, running, delta, requireArrivalHeight: true, sneaking: sneaking);
-        if (!active()) throw new NotSupportedException("Actor portal package changed while publishing its motion.");
-        if (travel is not null) process.SetTravelProgress(travel);
-        state.ProcedureCaptureBlocker = null;
-        if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
-            !process.PackagePortalContactInReach(door)) return true;
-        if (!playbackReady()) { Wait = "source-playback-awaiting-ordinary-retirement"; return true; }
-        Wait = null;
-        Requested = process.RequestPackagePortal(door);
-        if (Requested) state.ProcedureCaptureBlocker = Pending;
-        return true;
+        return _destination.Value.Floor;
     }
 
     internal void Commit(FalloutFormKey door)

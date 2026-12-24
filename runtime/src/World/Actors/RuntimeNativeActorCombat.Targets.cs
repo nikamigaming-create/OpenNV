@@ -19,7 +19,9 @@ internal sealed partial class RuntimeNativeActorCombat
         }
     }
 
-    private Vector3 TargetPosition(RuntimeNativePlayer? player) => _opponent?._actor.GlobalPosition ?? player!.GlobalPosition;
+    /// <summary>Where the foe is, as far as this one knows.</summary>
+    private Vector3 TargetPosition(RuntimeNativePlayer? player) => Astray && _spotSource is not null ? _spot : ActualTargetPosition(player);
+    private Vector3 ActualTargetPosition(RuntimeNativePlayer? player) => _opponent?._actor.GlobalPosition ?? player!.GlobalPosition;
     private float TargetRadius(RuntimeNativePlayer? player) => _opponent?._radius ?? player!.CombatRadius;
     private float TargetMeleeExtent(RuntimeNativePlayer? player) => _opponent?.MeleeSurfaceExtent ?? player!.CombatMeleeExtent;
     private float TargetHealth(RuntimeNativePlayer? player) => _opponent is { } actor
@@ -83,7 +85,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_opponent is null && target != _records.RuntimeFormKey(0x14)) return false;
         if (_opponent is null && player is not { CollisionResident: true }) return false;
         if (_opponent is { } resident && !_context!.Resident(resident._actor.GlobalPosition)) return false;
-        if ((_opponent is { } actor && (actor.Dead || !_world.IsEnabled(target))) || TargetHealth(player) <= 0)
+        // Whoever lies knocked out is let be.
+        if ((_opponent is { } actor && (actor.Dead || actor._state.EssentialKnockout is not null || !_world.IsEnabled(target))) || TargetHealth(player) <= 0)
         {
             EndEngagement();
             return false;
@@ -103,7 +106,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _pursuitCursor = 0;
         }
         CaptureEngagement();
-        _state.Engagement = null;
+        _state.Engagement = null; ForgetFight();
         Activity.SetCombat(false); Activity.SetAlerted(false); Activity.SetWeaponDrawn(false);
         Activity.SetMovement(false, false);
         if (_actor is CharacterBody3D body) body.Velocity = Vector3.Zero;
@@ -129,7 +132,7 @@ internal sealed partial class RuntimeNativeActorCombat
         // A companion stands by the player against whoever has already gone for them: that is defence, whatever its package says of starting fights.
         if (!_state.PlayerTeammate || !Following && !PackageAllowsUnprovokedCombat()) return false;
         var playerKey = _records.RuntimeFormKey(0x14);
-        var target = CombatActors.Where(actor => actor != this && !actor.Dead && actor.EffectiveEnabled && !actor._state.PlayerTeammate &&
+        var target = CombatActors.Where(actor => actor != this && !actor.Dead && actor.EffectiveEnabled && actor._state.EssentialKnockout is null && !actor._state.PlayerTeammate &&
                 (actor._state.Engagement?.Target == playerKey ||
                  actor._state.Engagement is { } engagement && CombatActors.Any(friend => friend._state.Reference == engagement.Target && friend._state.PlayerTeammate)))
             .OrderBy(actor => actor._actor.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition)).FirstOrDefault();
@@ -143,7 +146,7 @@ internal sealed partial class RuntimeNativeActorCombat
         return true;
     }
 
-    private bool CanSeeTarget(RuntimeNativePlayer? player) => CanSeePoint(TargetPoint(player), _opponent);
+    private bool CanSeeTarget(RuntimeNativePlayer? player) => !Astray && CanSeePoint(TargetPoint(player), _opponent);
 
     private int SightBone()
     {

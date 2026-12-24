@@ -130,6 +130,7 @@ internal partial class RuntimeNativePlayer
         // attack origin backwards or consume the weapon's physical reach.
         else aim = _sourceAudioFramePublished ? _sourceFirstPersonAudioFrame :
             throw new InvalidOperationException("Melee has no published player-eye frame.");
+        MakeNoise(null);
         var origin = aim.Origin;
         var direction = -aim.Basis.Z.Normalized();
         var end = origin + direction * range;

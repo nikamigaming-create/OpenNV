@@ -9,7 +9,7 @@ internal sealed partial class RuntimeNativeActorCombat
 {
     private NativeActorCombatAnimation? _warningIdle;
     private NativeOwnedAnimationSoundPlayer? _warningSounds;
-    private float WarningInterval => FalloutGameSettingFloats.Read(_records, "fAITrespassWarningTimer");
+    private float WarningInterval => FalloutGameSettingFloats.Read(_records, "fWarningTimer");
 
     private void ClearRadiusWarning()
     {
@@ -35,6 +35,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _state.Engagement = new(warning.Target);
             return;
         }
+        if (next.Warnings > warning.Warnings) Cry("GuardTrespass", warning.Target, 2);
         PrepareMovement();
         var directory = _skeletonPath[.._skeletonPath.LastIndexOf('/')];
         _warningIdle ??= Clip(SelectPath(directory, "locomotion/mtidle", "mtidle"), true);

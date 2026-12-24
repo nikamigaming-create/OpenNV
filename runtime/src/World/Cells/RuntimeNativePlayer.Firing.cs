@@ -313,6 +313,7 @@ internal partial class RuntimeNativePlayer
                     return;
                 }
                 if (weapon.Automatic && !_weaponHandling.CanFire(weapon)) _automaticFireStopped = true;
+                MakeNoise(weapon.Form);
                 _shotsFired++;
                 if (!VatsExecuting && _weaponHandling.NeedsAutomaticReload(weapon, loadedBeforeDischarge))
                     _automaticReloadAfterDischarge = (weapon.Form, _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance ??

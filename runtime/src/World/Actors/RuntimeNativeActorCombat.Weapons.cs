@@ -117,7 +117,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_enemyWeaponHandling is null)
         {
             _enemyWeaponHandling = new(owned.Contents, nativeNpc: true);
-            if (_state.Engagement!.WeaponHandling is { } restored)
+            if (_state.Engagement?.WeaponHandling is { } restored)
                 _enemyWeaponHandling.Restore(restored, key => _world.WeaponPresentation(key, false),
                     (key, mods) => _world.WeaponPresentation(key, false, mods));
             else if (Ranged) _enemyWeaponHandling.CompleteReload(_enemyWeapon);

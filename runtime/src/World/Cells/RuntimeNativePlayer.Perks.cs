@@ -15,6 +15,7 @@ internal sealed partial class RuntimeNativePlayer
     internal Func<float>? LightThere { get; set; }
     internal bool Outdoors => StandsOutdoors?.Invoke() ?? false;
     internal float LightOnPlayer => Math.Clamp(LightThere?.Invoke() ?? 25, 0, 100);
+    internal FalloutPlayerInventory? Worn => _presentationInventory;
     internal float SneakSkill => _combatActorValue?.Invoke(42) ?? 0;
     internal bool RunsSilently => PerkValue(FalloutPerkPoint.IgnoreRunning, 0) > 0;
 

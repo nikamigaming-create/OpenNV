@@ -42,6 +42,15 @@ internal sealed partial class RuntimeNativeCreature
         _aiState!.ProcedureCaptureBlocker = retained is null || arrivedThroughPortal ? "Travel has started without its first native motion observation." : null;
     }
 
+    /// <summary>Where a journey goes on to that no fight interrupts, and whether a door stands there.</summary>
+    internal (Vector3 To, float Radius, bool Door)? RoadInCombat()
+    {
+        if (_aiError is not null || _travelPackage is not { ContinueCombat: true } source || source.Form != _aiPackage?.FormKey || _travelProgress is not { Complete: false } progress) return null;
+        if (PackagePortal.Approach(progress.Cell) is { } door) return (door, Combat!.PackageActivationRange * .75f, true);
+        var authored = GetParent<Node3D>().ToGlobal(new Vector3(progress.Location[0], progress.Location[2], -progress.Location[1]) * Skeleton.UnitsToMetres);
+        return (_travelDestination ??= Combat!.ProjectPackageDestination(authored), Math.Max(source.Radius * Skeleton.UnitsToMetres, SafeMargin * 8), false);
+    }
+
     private void AdvanceTravel(double delta)
     {
         var source = _travelPackage!;

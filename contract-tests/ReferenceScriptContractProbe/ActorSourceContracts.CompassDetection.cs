@@ -19,11 +19,14 @@ internal static partial class ActorSourceContracts
             ["fSneakBootWeightBase"] = 0, ["fSneakBootWeightMult"] = 0, ["fSneakSoundsMult"] = 0,
             ["fSneakRunningMult"] = 1, ["fSneakSoundLosMult"] = 1, ["fSneakActionMult"] = 0,
             ["fDetectionViewCone"] = 180,
+            ["fSneakLightMult"] = 0, ["fSneakLightMoveMult"] = 0, ["fSneakLightRunMult"] = 0,
+            ["fSneakSeenMin"] = 0, ["fSneakLostMin"] = 0, ["fSneakNoticedMin"] = 0,
         };
         var integers = new Dictionary<string, int>
         {
             ["iHUDMaxCompassNPCTicks"] = 10, ["iMapMarkerVisibleDistance"] = 1000,
             ["iSoundLevelSilent"] = 0, ["iSoundLevelNormal"] = 1, ["iSoundLevelLoud"] = 2,
+            ["iSneakLevelBonus"] = 0,
         };
         uint next = 0x100;
         byte[] Setting(string name, byte[] value) => Record("GMST", next++, Field("EDID", Text(name)), Field("DATA", value));

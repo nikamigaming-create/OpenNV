@@ -133,9 +133,10 @@ internal sealed partial class FalloutReferenceWorld
             return retained;
         }
         var engagement = state.CaptureEngagement?.Invoke() ?? state.Engagement;
-        var motion = engagement?.Position ?? state.PackageMotion?.Position;
+        var investigation = engagement?.Position is null ? state.Investigation : null;
+        var motion = engagement?.Position ?? investigation?.Position ?? state.PackageMotion?.Position;
         if (motion is null) return placement;
-        var rotation = engagement?.Position is not null ? engagement.Rotation : state.PackageMotion?.Rotation;
+        var rotation = engagement?.Position is not null ? engagement.Rotation : investigation?.Position is not null ? investigation.Rotation : state.PackageMotion?.Rotation;
         if (rotation is null && requireFacing)
             throw new NotSupportedException("Actor motion has no current heading owner.");
         var angles = rotation is null ? null : (Vector3?)GamebryoCoordinate.ReferenceEuler(
