@@ -11,9 +11,10 @@ public sealed class RuntimeSettingsState
     public const float NeutralMouseSensitivityScale = 1.0f;
     private readonly string _path;
 
-    private RuntimeSettingsState(string path, float mouseSensitivityScale, bool connectedLand = true, RoadEncounterChoice encounters = RoadEncounterChoice.InHexView)
+    private RuntimeSettingsState(string path, float mouseSensitivityScale, bool connectedLand = true, RoadEncounterChoice encounters = RoadEncounterChoice.InHexView,
+        FalloutDifficultyLevel difficulty = FalloutDifficultyLevel.Normal)
     {
-        ConnectedLand = connectedLand; Encounters = encounters;
+        ConnectedLand = connectedLand; Encounters = encounters; Difficulty = difficulty;
         _path = path;
         MouseSensitivityScale = RequireScale(mouseSensitivityScale);
     }
@@ -26,6 +27,9 @@ public sealed class RuntimeSettingsState
 
     /// <summary>Whether travelling over the map in Fallout 3 and New Vegas can be interrupted on the way.</summary>
     internal RoadEncounterChoice Encounters { get; private set; }
+
+    /// <summary>How hard Fallout 3 and New Vegas are asked to be.</summary>
+    internal FalloutDifficultyLevel Difficulty { get; private set; }
 
     public static RuntimeSettingsState Load(string? configuredPath = null)
     {
@@ -40,18 +44,20 @@ public sealed class RuntimeSettingsState
             path,
             root.GetProperty("mouseSensitivityScale").GetSingle(),
             !root.TryGetProperty("connectedLand", out var land) || land.GetBoolean(),
-            root.TryGetProperty("roadEncounters", out var met) && Enum.TryParse<RoadEncounterChoice>(met.GetString(), out var choice) ? choice : RoadEncounterChoice.InHexView);
+            root.TryGetProperty("roadEncounters", out var met) && Enum.TryParse<RoadEncounterChoice>(met.GetString(), out var choice) ? choice : RoadEncounterChoice.InHexView,
+            root.TryGetProperty("difficulty", out var hard) && Enum.TryParse<FalloutDifficultyLevel>(hard.GetString(), out var level) && Enum.IsDefined(level) ? level : FalloutDifficultyLevel.Normal);
     }
 
     public void SetMouseSensitivityScale(float value)
     {
         var validated = RequireScale(value);
-        Save(validated, ConnectedLand, Encounters);
+        Save(validated, ConnectedLand, Encounters, Difficulty);
         MouseSensitivityScale = validated;
     }
 
-    public void SetConnectedLand(bool value) { Save(MouseSensitivityScale, value, Encounters); ConnectedLand = value; }
-    internal void SetEncounters(RoadEncounterChoice value) { Save(MouseSensitivityScale, ConnectedLand, value); Encounters = value; }
+    public void SetConnectedLand(bool value) { Save(MouseSensitivityScale, value, Encounters, Difficulty); ConnectedLand = value; }
+    internal void SetEncounters(RoadEncounterChoice value) { Save(MouseSensitivityScale, ConnectedLand, value, Difficulty); Encounters = value; }
+    internal void SetDifficulty(FalloutDifficultyLevel value) { Save(MouseSensitivityScale, ConnectedLand, Encounters, value); Difficulty = value; }
 
     public void RestoreMouseSensitivityDefault() =>
         SetMouseSensitivityScale(NeutralMouseSensitivityScale);
@@ -66,7 +72,7 @@ public sealed class RuntimeSettingsState
         return float.IsFinite(result) ? result : throw new InvalidOperationException("Effective mouse sensitivity is too large.");
     }
 
-    private void Save(float value, bool connectedLand, RoadEncounterChoice encounters)
+    private void Save(float value, bool connectedLand, RoadEncounterChoice encounters, FalloutDifficultyLevel difficulty)
     {
         var directory = System.IO.Path.GetDirectoryName(_path) ?? throw new InvalidOperationException(
             "OpenNV settings path has no parent directory.");
@@ -83,6 +89,7 @@ public sealed class RuntimeSettingsState
                         mouseSensitivityScale = value,
                         connectedLand,
                         roadEncounters = encounters.ToString(),
+                        difficulty = difficulty.ToString(),
                     },
                     new JsonSerializerOptions { WriteIndented = true }) + System.Environment.NewLine);
             File.Move(temporary, _path, overwrite: true);

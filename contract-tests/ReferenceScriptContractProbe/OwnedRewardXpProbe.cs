@@ -76,8 +76,8 @@ internal static class OwnedRewardXpProbe
                 FalloutDialogueTopic.ScriptText(record.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span)
                     .Equals("iMaxCharacterLevel", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(record => settingOrder[record.Plugin.Name]).ThenBy(record => record.HeaderOffset).ToArray();
-            var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
-            if (capDeclarations.Length > 0 && cap != BinaryPrimitives.ReadInt32LittleEndian(
+            var cap = FalloutPlayerLevelCap.Read(records);
+            if (capDeclarations.Length > 0 && cap < BinaryPrimitives.ReadInt32LittleEndian(
                 capDeclarations[^1].ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span))
                 throw new InvalidDataException("Named character cap did not use the last winning source declaration.");
             if (cold.State.ExperiencePoints != vitals.State.ExperiencePoints || cold.State.Level != vitals.State.Level)

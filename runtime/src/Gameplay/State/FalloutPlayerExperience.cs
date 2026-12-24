@@ -20,7 +20,7 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
     /// <summary>Puts the player at the start of a level, up or down, as the test scripts do.</summary>
     internal void SetLevel(int level)
     {
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(records);
         var before = vitals.State; var points = vitals.ExperienceThreshold(Math.Clamp(level, 1, cap));
         if (points <= before.ExperiencePoints) { vitals.Publish(before with { ExperiencePoints = points }); return; }
         vitals.Publish(before with { ExperiencePoints = points });
@@ -33,7 +33,7 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
             throw new InvalidDataException("RewardXP requires one signed integer.");
         var amount = (int)operand;
         var before = vitals.State;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(records);
         if (cap < 1) throw new InvalidDataException("Source maximum player level is not positive.");
         if (before.Level >= cap) return 0;
 

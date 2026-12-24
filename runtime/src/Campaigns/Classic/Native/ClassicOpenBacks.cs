@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// and past the edge of the view the building simply stops with no wall under it. In a land one can walk around in, those sides need
 /// their walls, and what is behind them stays shut.
 /// </summary>
-internal sealed class ClassicOpenBacks
+internal sealed partial class ClassicOpenBacks
 {
     /// <summary>One straight side: along which axis, on what line, from where to where, and on which hand the house lies.</summary>
     internal readonly record struct Side(bool AlongX, float At, float From, float To, int Inside);
@@ -43,7 +43,8 @@ internal sealed class ClassicOpenBacks
                     if (!done[next] && Painted(next)) { done[next] = true; house.Add(next); }
             if (house.Count >= 40 && !house.Any(used.Contains)) foreach (var square in house) shut[square] = true;
         }
-        if (!shut.Contains(true)) return;
+        CarryOn(map, graph, elevation);
+        if (!shut.Contains(true) && _carried.Count == 0) return;
         for (var square = 0; square < shut.Length; square++) if (shut[square]) foreach (var tile in Tiles[square]) hexes.Add(tile);
         // The painted floor and the roof over it are not always drawn to the same line, so a roof's edge counts two squares on.
         var near = shut.Select((held, square) => roofed[square] && (held || Beside(square).Any(next => shut[next] || Beside(next).Any(further => shut[further])))).ToArray();
@@ -68,6 +69,8 @@ internal sealed class ClassicOpenBacks
                     sides.Add(new(false, first.X + towards * Wide / 2, Math.Min(first.Z, last.Z) - Deep / 2, Math.Max(first.Z, last.Z) + Deep / 2, -towards)); begun = -1;
                 }
             }
+
+        sides.AddRange(_carriedSides);
 
         // Where a wall or a door of the map's own stands close by, that is the wall; along the rest nobody walks through the new one.
         var own = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && (row.Prototype.ObjectType == 3 || ClassicDoorWorld.IsDoor(row))).Select(row => (Spot: Center(row.Tile), Door: ClassicDoorWorld.IsDoor(row))).ToArray();

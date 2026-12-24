@@ -118,6 +118,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
         PerkParameters = new(this);
         QuestObjects = new(this);
         NumericSettings = new(this, ownedSource);
+        Difficulty = new(this);
         _iniSettings = new(() => (installationSettings ?? (ownedSource is { } content
             ? FalloutInstallationSettings.Read(content)
             : throw new NotSupportedException("Numeric INI settings have no bound owned source."))).NumericIni);
@@ -137,6 +138,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     internal FalloutPerkParameters PerkParameters { get; }
     internal FalloutQuestObjectFlags QuestObjects { get; }
     internal FalloutNumericGameSettings NumericSettings { get; }
+    internal Gameplay.State.FalloutDifficulty Difficulty { get; }
     private readonly Lazy<FalloutNumericIniSettings> _iniSettings;
     internal FalloutNumericIniSettings IniSettings => _iniSettings.Value;
 

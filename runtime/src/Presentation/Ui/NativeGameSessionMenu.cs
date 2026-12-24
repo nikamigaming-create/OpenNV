@@ -27,6 +27,8 @@ internal sealed partial class NativeGameSessionMenu : Control
     private string? _selected;
     private readonly List<Button> _rows = [];
     private IReadOnlyList<RuntimeSaveSlotMetadata> _slots = [];
+    /// <summary>What can be switched in the middle of a game: what it says now, and the step to the next.</summary>
+    internal IReadOnlyList<(string Name, Func<string> Label, Action Next)> Switches { get; init; } = [];
     private int PageSize => _inGame && !_defeated ? 3 : 4;
 
     internal NativeGameSessionMenu(RuntimeSaveSlotCatalog catalog, bool inGame, bool showSaves, bool defeated,
@@ -176,6 +178,11 @@ internal sealed partial class NativeGameSessionMenu : Control
             if (_inGame && !_defeated) AddSaveCancel();
             var saves = AddButton("SaveLoad", _defeated ? "LOAD GAME" : "SAVE / LOAD", ShowSaves);
             if (_defeated) saves.GrabFocus();
+            if (_inGame && !_defeated)
+                foreach (var (name, label, next) in Switches)
+                {
+                    Button row = null!; row = AddButton(name, label(), () => { next(); row.Text = label(); });
+                }
         }
         var title = AddButton("Title", "MAIN MENU", () => Confirm("Return to the title screen? Unsaved progress will be lost.", _title));
         if (_retiredFailure is not null) title.GrabFocus();

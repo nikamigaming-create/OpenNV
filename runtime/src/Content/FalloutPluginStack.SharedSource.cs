@@ -75,6 +75,7 @@ internal sealed partial class FalloutPluginStack
         PerkParameters = new(this);
         QuestObjects = new(this);
         NumericSettings = new(this, owner);
+        Difficulty = new(this);
         _iniSettings = new(() => FalloutInstallationSettings.Read(owner).NumericIni);
         SoundPaths = new(this);
     }

@@ -15,10 +15,26 @@ internal static class RewardXpContracts
         foreach (var shared in new[] { false, true }) QuestAndCold(shared);
         InvalidAndMissing();
         GlobalFunction();
+        DifficultyAndStories();
         Console.WriteLine("OPENNV_REWARD_XP_CONTRACT_PASS playerOwner=true sourceCap=true cappedTotal=true " +
             "signedDecrease=true float32=true noHeal=true object=true questSharedAndFallback=true " +
             "globalFunction=true consumedPrefix=true cold=true activeXpPerkApplied=true " +
             "levelUpGapVisible=true xpPresentation=unverified");
+    }
+
+    private static void DifficultyAndStories()
+    {
+        using var fixture = new XpFixture("RewardXP 25"); var difficulty = fixture.Records.Difficulty;
+        Require(difficulty.Level == FalloutDifficultyLevel.Normal && difficulty.Share(true, false) == 1 && difficulty.Share(false, true) == 1,
+            "An ordinary game changed the harm of a blow.");
+        difficulty.Level = FalloutDifficultyLevel.VeryHard;
+        Require(difficulty.Share(true, false) == .5f && difficulty.Share(false, true) == 2 && difficulty.Share(false, false) == 1 && difficulty.Share(true, true) == 1,
+            "The hardest game does not halve what the player deals and double what they take.");
+        Require(FalloutDifficulty.After(FalloutDifficultyLevel.VeryHard) == FalloutDifficultyLevel.VeryEasy, "The choices do not come round again.");
+        // Every story add-on of New Vegas allows five levels more.
+        Require(FalloutPlayerLevelCap.Read(fixture.Records) == 3, "Level cap without add-ons changed.");
+        using var story = new XpFixture("RewardXP 25", story: true);
+        Require(FalloutPlayerLevelCap.Read(story.Records) == 8, "A story add-on did not raise the level cap by five.");
     }
 
     private static void OwnerArithmetic()
@@ -160,7 +176,7 @@ internal static class RewardXpContracts
         internal FalloutFormKey Cell => Key(0x80);
         internal FalloutFormKey Quest => Key(0x60);
         internal FalloutNativeSpecialState Special => new(5, 5, 5, 5, 5, 5, 5);
-        internal XpFixture(string body, string quest = "", string? function = null, bool bind = true, string eventName = "OnActivate")
+        internal XpFixture(string body, string quest = "", string? function = null, bool bind = true, string eventName = "OnActivate", bool story = false)
         {
             var actor = new byte[24]; actor[8] = 1;
             var header = new byte[20]; U32(2).CopyTo(header, 12);
@@ -176,6 +192,8 @@ internal static class RewardXpContracts
                 Setting(102, "fAVDActionPointsBase", BitConverter.GetBytes(65f)),
                 Setting(103, "fAVDActionPointsMult", BitConverter.GetBytes(3f)),
                 Setting(104, "iXPBase", U32(200)), Setting(105, "iXPBumpBase", U32(150)), Setting(106, "iMaxCharacterLevel", U32(3)),
+                Setting(107, "fDiffMultHPByPCN", BitConverter.GetBytes(1f)), Setting(108, "fDiffMultHPToPCN", BitConverter.GetBytes(1f)),
+                Setting(109, "fDiffMultHPByPCVH", BitConverter.GetBytes(.5f)), Setting(110, "fDiffMultHPToPCVH", BitConverter.GetBytes(2f)),
                 Record("ACTI", 1, Field("SCRI", U32(0x50))),
                 Record("SCPT", 0x50, Scope(header, "float saved\nfloat suffix\nbegin " + eventName + "\n" + body + "\nend")),
                 Record("QUST", 0x60, Field("DATA", [1, 0]), Field("SCRI", U32(0x51))),
@@ -184,7 +202,8 @@ internal static class RewardXpContracts
                 Record("CELL", 0x80, Field("DATA", [1, 0])), Group(0x80,
                     Record("REFR", 0x90, Field("NAME", U32(1)), Field("DATA", new byte[24])),
                     Record("REFR", 0x91, Field("EDID", Text("OtherRef")), Field("NAME", U32(1)), Field("DATA", new byte[24])))));
-            Records = FalloutPluginStack.Load(_directory.FullName, ["Experience.esm"]);
+            if (story) File.WriteAllBytes(Path.Combine(_directory.FullName, "DeadMoney.esm"), Record("TES4", 0, Field("HEDR", new byte[12])));
+            Records = FalloutPluginStack.Load(_directory.FullName, story ? ["Experience.esm", "DeadMoney.esm"] : ["Experience.esm"]);
             World = new(Records); World.LoadCell(FalloutCellSceneReader.Read(Records, Cell));
             Vitals = new(Records, PlayerBase, Special); Experience = new(Records, Vitals, () => Perks);
             Scripts = new(Records, World, new(Records), new((_, _) => false,

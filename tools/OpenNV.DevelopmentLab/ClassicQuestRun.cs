@@ -99,7 +99,7 @@ internal static class ClassicQuestRun
                 {
                     if (_keep is null) throw new ArgumentException("way= needs state=<file>.");
                     var step = Array.FindLastIndex(walked!, row => !row.IsEmpty) + 1; if (step == way.Length) return;
-                    if (step > 0 && random.Next(6) == 0) step = random.Next(step + 1);
+                    if (step > 0 && random.Next(6) == 0) { var earlier = random.Next(step + 1); if (earlier == 0 || !walked![earlier - 1].IsEmpty) step = earlier; }
                     var begun = step == 0 ? null : walked![step - 1].ToArray() is var held ? held[random.Next(held.Length)] : null;
                     var (variable, value) = way[step]; var toward = journal.FirstOrDefault(quest => quest.Variable == variable && quest.Done == value) ?? new ClassicQuest($"step {step + 1}", variable, 0, value);
                     var session = begun is null ? ClassicPlayerSession.Begin(catalog, choice, contract, combatContracts: rules) : ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, begun.File), contract, combatContracts: rules);

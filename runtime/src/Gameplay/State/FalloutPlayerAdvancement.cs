@@ -10,7 +10,7 @@ internal sealed record FalloutLevelUpRules(FalloutLevelUpSkillRate SkillRate, in
     internal static FalloutLevelUpRules Read(FalloutPluginStack records, FalloutLevelUpSkillRate rate)
     {
         var rules = new FalloutLevelUpRules(rate,
-            unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel")),
+            FalloutPlayerLevelCap.Read(records),
             unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelsPerPerk")),
             unchecked((int)FalloutGameSettingIntegers.Read(records, "iSkillPointsTagSkillMult")),
             rate == FalloutLevelUpSkillRate.RestoredSkillPointBase ?

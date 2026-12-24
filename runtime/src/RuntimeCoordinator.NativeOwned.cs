@@ -415,7 +415,7 @@ public partial class RuntimeCoordinator
     {
         var content = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
-        _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics);
+        _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics); _nativePluginStack.Difficulty.Level = _settings.Difficulty;
         var startup = FalloutStartupScripts.Start(_nativePluginStack);
         GD.Print($"OPENNV_SCRIPT_STARTUP files={startup.Files} settings={startup.Writes} " +
             $"missingSettings={startup.MissingSettings} stats={startup.ExtraMiscStats.Count}");
@@ -603,6 +603,7 @@ public partial class RuntimeCoordinator
                 var title = layer.GetChild<NativeGamebryoStartMenu>(0);
                 var settings = new RuntimeSettingsView(title.Style, _settings, _nativePluginStack!.IniSettings.Float("fMouseSensitivity:Controls"),
                     _nativeXr?.Preferences);
+                settings.DifficultyChanged += level => _nativePluginStack!.Difficulty.Level = level;
                 settings.CloseRequested += () =>
                 {
                     settings.QueueFree();

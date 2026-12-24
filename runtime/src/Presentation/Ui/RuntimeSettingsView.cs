@@ -16,6 +16,7 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
     private Action? _backFromVr;
     private Button? _vr;
     internal event Action? CloseRequested;
+    internal event Action<FalloutDifficultyLevel>? DifficultyChanged;
 
     internal RuntimeSettingsView(NativeTitleStyle style, RuntimeSettingsState settings, float configured, TtwVrPreferences? preferences)
     {
@@ -52,6 +53,8 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
             _scale.Text = RuntimeSettingsState.NeutralMouseSensitivityScale.ToString("R", CultureInfo.InvariantCulture);
             Apply();
         }));
+        Button hard = null!; string Hard() => style.Text("sDifficulty") + "   " + FalloutDifficulty.Label(settings.Difficulty);
+        page.Rows.AddChild(hard = style.Choice("Difficulty", Hard(), () => { settings.SetDifficulty(FalloutDifficulty.After(settings.Difficulty)); hard.Text = Hard(); DifficultyChanged?.Invoke(settings.Difficulty); }));
         Button met = null!; string Met() => "Encounters on the road   " + settings.Encounters switch { RoadEncounterChoice.Always => "Always", RoadEncounterChoice.Never => "Never", _ => "In hex view" };
         page.Rows.AddChild(met = style.Choice("RoadEncounters", Met(), () => { settings.SetEncounters((RoadEncounterChoice)(((int)settings.Encounters + 1) % 3)); met.Text = Met(); }));
         if (preferences is not null)

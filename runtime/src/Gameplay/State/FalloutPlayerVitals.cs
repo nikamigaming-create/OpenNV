@@ -52,7 +52,7 @@ internal sealed partial class FalloutPlayerVitals
     {
         var current = State;
         if (current.ExperiencePoints < ExperienceThreshold(checked(current.Level + 1))) return;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(_records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(_records);
         if (cap is < 1 or > ushort.MaxValue) throw new InvalidDataException("Player level cap exceeds source storage.");
         if (current.Level >= cap) return;
         (_requestAdvancement ?? throw new NotSupportedException(
@@ -74,7 +74,7 @@ internal sealed partial class FalloutPlayerVitals
         ArgumentNullException.ThrowIfNull(applyLevelEffects);
         if (_advancing) throw new InvalidOperationException("Player level advancement is already publishing.");
         var before = State;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(_records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(_records);
         if (cap is < 1 or > ushort.MaxValue || level != checked(before.Level + 1) || level > cap ||
             before.ExperiencePoints < ExperienceThreshold(level))
             throw new InvalidOperationException("Player level advancement has no earned single-level transition.");

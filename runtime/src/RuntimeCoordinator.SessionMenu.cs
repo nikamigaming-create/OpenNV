@@ -200,7 +200,13 @@ public partial class RuntimeCoordinator
         _nativeSessionMenu = new(NativeSaveSlots(), _nativePlayer is not null, showSaves, _nativeOpeningStageDriver?.Vitals.HitPoints == 0,
             CloseNativeSessionMenu, SaveNativeMenuSlot, CancelNativeManualSaveFromInput, LoadNativeSelectedSlot,
             () => RestartNativeSession(false), () => QuitNativeSession(), DescribeNativeSave,
-            (previousMenu as NativeGamebryoStartMenu)?.Style);
+            (previousMenu as NativeGamebryoStartMenu)?.Style)
+        {
+            Switches = [("Difficulty", () => "DIFFICULTY: " + FalloutDifficulty.Label(_settings.Difficulty).ToUpperInvariant(), () =>
+            {
+                _settings.SetDifficulty(FalloutDifficulty.After(_settings.Difficulty)); _nativePluginStack!.Difficulty.Level = _settings.Difficulty;
+            })]
+        };
         AddChild(_nativeSessionLayer); _nativeSessionLayer.AddChild(_nativeSessionMenu);
         _nativePlayer?.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;

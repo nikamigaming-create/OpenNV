@@ -559,6 +559,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         var elevation = selectedElevation ?? map.EnteringElevation;
         if (!map.Elevations.TryGetValue(elevation, out var tiles))
             throw new InvalidDataException($"{map.Name} has no source elevation {elevation}.");
+        tiles = ClassicOpenBacks.Of(map, graph, elevation).Roofed(tiles);
         var result = new ClassicWorldPreview
         {
             Name = "ClassicOwnedWorld",
