@@ -574,6 +574,19 @@ internal partial class RuntimeNativeReferenceEvents : Node
         ReportDivergence($"OPENNV_NATIVE_REFERENCE_EVENT_DIVERGENCE reference={binding.Reference.FormKey}: {error}");
     }
 
+    // A place is about to be left: whoever was struck there a moment ago still answers for it, or the blow would wait, and keep the game from being saved, until somebody comes back.
+    internal void SettleHits()
+    {
+        foreach (var reference in _world.HitEvents.PendingReferences)
+        {
+            if (!_world.IsResident(reference)) continue;
+            var batch = _world.HitEvents.SnapshotPending(reference); if (batch.Count == 0) continue;
+            foreach (var result in _scripts.DispatchFrame(reference, batch.Events, 0))
+                if (result.Error is { } error) ReportDivergence($"OPENNV_NATIVE_REFERENCE_EVENT_DIVERGENCE reference={reference}: {error}");
+            _world.HitEvents.Consume(batch);
+        }
+    }
+
     private void StartAbilityScripts(Binding binding)
     {
         try

@@ -43,7 +43,9 @@ internal sealed partial class RuntimeNativeActorCombat
         !Dead && !_state.Unconscious && !HeldStill;
     /// <summary>One line on how the way goes, for whoever watches.</summary>
     internal string Gait => $"goes={(PackageRoutePending ? "looks for the way" : _pursuitPath.Length > 0 ? $"on the way {_pursuitCursor}/{_pursuitPath.Length}" : "stands")} searches={_routeRequests} failed={_routeFailures} " +
-        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} no={PackageRouteFailure?.ToString() ?? "-"}";
+        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} stall={_routeStall:f2} turning={_routeTurning} next={_waypointDistance:f2} moved={_lastRootMotion.Length() * 1000:f1}mm scale={_motionScale:f2}/{_pathHeadingMotionScale:f2} strides={_strides} again={_replanned} from={_actor.GlobalPosition:f2} to={_routeTarget:f2} no={(_routeError is { } wrong ? wrong[..Math.Min(wrong.Length, 420)] : "-")}";
+    private Vector3 _lastRootMotion;
+    private string _replanned = "-", _strides = "";
     internal bool PackageRouteRestorable => _routeSearch is null && _pursuitPath.Length > 0;
     internal bool PackageRoutePending => _routeSearch is not null;
     internal FalloutTravelRouteFailure? PackageRouteFailure => _routeSearch is null && _routeDoor is null &&
@@ -364,7 +366,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var playback = AdvancePackageAnimationLayers(retained, turning || moving ? requestedClip : null, delta, idleClip);
         var clip = playback.Clip; var next = playback.To;
         Activity.SetMovement(running && moving, sneaking);
-        var rootMotion = ConsumePackageAccumulation();
+        var held = clip.Animation.AccumulationTime; var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
+        _strides = $"{_strides} {(turning ? "turn" : moving ? "go" : "idle")}:{playback.From:f3}>{next:f3}:{rootMotion.Length():f2}:dt{delta:f3}"; if (_strides.Length > 420) _strides = _strides[^420..];
         // The latched source turn handler explicitly clears translation even
         // while old manager sequences continue their actual accumulation.
         MoveActor(turning || retainedArrival is not null ? Vector3.Zero : rootMotion, delta, destination);

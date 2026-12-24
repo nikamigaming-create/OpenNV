@@ -374,7 +374,16 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
                 _saveAdmissionBlocker = ObserveAutoSaveBlocker();
                 _saveAdmissionFrame = Engine.GetProcessFrames();
                 _saveAdmissionTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                if (_saveAdmissionBlocker is null) SaveCurrentState();
+                if (_saveAdmissionBlocker is null)
+                {
+                    // A save that cannot be written now is written later. It is no reason for the game to stand still.
+                    try { SaveCurrentState(); }
+                    catch (NotSupportedException error)
+                    {
+                        _saveAdmissionBlocker = error.Message;
+                        if (_saveRefusal != error.Message) GD.PushError($"OPENNV_NATIVE_AUTOSAVE_LATER {_saveRefusal = error.Message}");
+                    }
+                }
             }
             _playerPackage?.Advance(delta);
         }

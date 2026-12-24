@@ -173,7 +173,7 @@ internal sealed partial class FalloutGameModeProgram
             ++lineNumber;
             var line = StripComment(raw).Trim();
             // The original passes over a line of dashes, colons or other marks that somebody left as a heading.
-            if (line.Length == 0 || lines is not null && !char.IsAsciiLetterOrDigit(line[0]) && line[0] is not ('_' or '.' or '(' or '"' or '$')) continue;
+            if (line.Length == 0 || SlippedRemark(line) || lines is not null && !char.IsAsciiLetterOrDigit(line[0]) && line[0] is not ('_' or '.' or '(' or '"' or '$')) continue;
             string[] tokens;
             try { tokens = Tokens(line); }
             catch (NotSupportedException error) { throw new NotSupportedException($"Script line {lineNumber}: {error.Message}", error); }
@@ -460,8 +460,12 @@ internal sealed partial class FalloutGameModeProgram
 
     private static readonly System.Buffers.SearchValues<char> NameLetters = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
 
+    // A line that opens with a lone colon is a remark whose semicolon slipped (BettyScript); the compiler left it out as well.
+    private static bool SlippedRemark(string line) => line.AsSpan().TrimStart() is [':', not ':' and not '=', ..];
+
     internal static string[] Tokens(string line)
     {
+        if (SlippedRemark(line)) return [];
         var matches = Regex.Matches(line, "\"[^\"]*\"|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_.])|[A-Za-z_][A-Za-z0-9_.]*|[0-9]+[A-Za-z_][A-Za-z0-9_.]*|==|!=|>=|<=|&&|\\|\\||<<|>>|::|:=|[+*/%&|-]=|[\\[\\]{}$=()+*/%!<>&|-]|\\.", RegexOptions.CultureInvariant);
         var at = 0;
         foreach (Match match in matches)

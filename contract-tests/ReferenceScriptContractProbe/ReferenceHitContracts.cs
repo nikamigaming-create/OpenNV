@@ -109,6 +109,8 @@ internal static class ReferenceHitContracts
             var empty = queue.SnapshotPending(actor);
             Check(empty.Events.Count == 0 && scripts.DispatchFrame(actor, empty.Events, 0).Count == 0, "No-contact frame replayed a consumed hit.");
             queue.Consume(empty);
+            var slipped = FalloutGameModeProgram.ReadEvents("scn Betty\n:Ref ID: Somebody\n:-----------\nshort asked\nbegin GameMode\n:------\nset asked to 1\nend\n").Single();
+            Check(slipped.Event == "GameMode", "A remark that opens with a colon instead of a semicolon stopped its script.");
             var foreign = new FalloutReferenceHitEvents(records); Reject(() => foreign.Consume(newer));
             var retired = queue.SnapshotPending(actor); queue.Clear(); Reject(() => queue.Consume(retired));
             queue.Mark(actor, player, Key(0x70), FalloutReferenceHitKind.Projectile);

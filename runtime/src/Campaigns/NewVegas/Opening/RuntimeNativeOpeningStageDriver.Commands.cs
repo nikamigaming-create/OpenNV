@@ -15,6 +15,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private FalloutCaravanMinimumNotice? _caravanMinimumNotice;
     internal FalloutFormKey? SourceMusic => _scriptMusic?.SourceForm;
     private bool _saveRequested;
+    private string? _saveRefusal;
     private ulong? _saveAdmissionFrame;
     private long? _saveAdmissionTimestamp;
     private string? _saveAdmissionBlocker;
@@ -247,7 +248,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var state = CaptureCurrentState(_activeCell);
         FalloutNativeCampaignSave.Write(_savePath, state);
         _stage200Saved = state.CharacterCreationComplete;
-        _saveRequested = false;
+        _saveRequested = false; _saveRefusal = null;
         GD.Print($"OPENNV_NATIVE_CAMPAIGN_SAVED quest={QuestEditorId} stage={Stage} creationComplete={state.CharacterCreationComplete} save={_savePath}");
     }
 

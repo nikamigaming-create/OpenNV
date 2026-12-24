@@ -371,6 +371,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var from = layer.Seconds; var include = layer.StartPending;
         var next = include ? from : from + delta;
         _packageLayerPendingEvents.AddRange(layer.Clip.Events.Crossed(from, next, include));
+        // A sequence that only now begins has covered no ground yet, whatever its last run left behind.
+        if (include) layer.Clip.Animation.RestoreAccumulationTime(null);
         layer.Seconds = next; layer.StartPending = false;
     }
 
@@ -399,6 +401,8 @@ internal sealed partial class RuntimeNativeActorCombat
         _packageIdleClockOwned = true; _packageLayersPublished = true;
         if (requestedIdle is not null) SelectPackageLayer(ref _packageIdleLayer, requestedIdle, 0);
         SelectPackageLayer(ref _packageMovementLayer, requested, 1);
+        // One sequence plays once: its fading last run would count its ground against the new one.
+        if (_packageMovementLayer is { } begun) _packageOutgoingLayers.RemoveAll(fade => ReferenceEquals(fade.Layer.Clip.Animation, begun.Clip.Animation));
         idle = _packageIdleLayer!;
         var idleFrom = idle.Seconds;
         AdvanceSelectedPackageLayer(idle, delta);

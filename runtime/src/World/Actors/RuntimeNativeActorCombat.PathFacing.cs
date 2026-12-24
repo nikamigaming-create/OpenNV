@@ -41,6 +41,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var offset = target - _actor.GlobalPosition; offset.Y = 0;
         var desired = offset.IsZeroApprox() ? current : MathF.Atan2(-offset.X, -offset.Z);
         var turn = retained;
+        if (turn is null && CirclesAround(target)) _routeFacingPending = true;
         // Disposable route reconstruction does not replace an already chosen
         // facing latch. Finish it before admitting the new path's first leg.
         if (_routeFacingPending && turn is null)

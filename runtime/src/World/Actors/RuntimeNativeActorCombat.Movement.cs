@@ -211,12 +211,24 @@ internal sealed partial class RuntimeNativeActorCombat
         var turnSpeed = sourceRate * (stationary ? SourceStationaryTurnScale() : movingFactor);
         var budget = turnSpeed * (float)delta;
         _pathHeadingMotionScale = !stationary && angle > budget
-            ? angle > 2.7f ? .05f : angle > 2 ? .1f : angle > 1.6f ? .2f : 1
-            : 1;
+            ? HeadingScale(angle) : 1;
         var reached = angle <= .00001f || !stationary && angle < PathTurnAdmissionRadians;
         _actor.GlobalBasis = new Basis(current.Slerp(destination, reached ? 1 :
             Math.Min(1, budget / angle)).Normalized()).Scaled(_movementWorldScale);
     }
+
+    private float _pathSpeed;
+
+    // Walking on while turning goes round in a circle. A point inside that circle is never reached that way, only by turning on the spot.
+    private bool CirclesAround(Vector3 point)
+    {
+        var way = point - _actor.GlobalPosition; way.Y = 0; var away = way.Length(); if (away < .001f || _pathSpeed <= 0) return false;
+        var forward = -_actor.GlobalBasis.Orthonormalized().Z; forward.Y = 0; var angle = forward.AngleTo(way); if (angle < .35f) return false;
+        var rate = SourceTurnRadians() * (SourceTurnRadians() <= Mathf.DegToRad(45) ? 3 : 1); if (rate <= 0) return false;
+        var circle = _pathSpeed * HeadingScale(angle) / rate; return away < 2 * circle * (angle >= Mathf.Pi / 2 ? 1 : MathF.Sin(angle));
+    }
+
+    private static float HeadingScale(float angle) => angle > 2.7f ? .05f : angle > 2 ? .1f : angle > 1.6f ? .2f : 1;
 
     private Vector3? TacticalLanding(RuntimeNativePlayer? player, Func<Vector3, bool> allowed)
     {
@@ -264,6 +276,7 @@ internal sealed partial class RuntimeNativeActorCombat
         string? pathBlock = null;
         if (waypoint is { } destination)
         {
+            if (delta > 0 && !motion.IsZeroApprox()) _pathSpeed = motion.Length() / (float)delta;
             motion *= _pathHeadingMotionScale;
             motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition, motion, destination);
             if (guard is { } range) motion *= range.Fraction(body.GlobalPosition, motion);

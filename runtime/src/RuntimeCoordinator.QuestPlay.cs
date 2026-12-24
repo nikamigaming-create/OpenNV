@@ -64,6 +64,29 @@ public partial class RuntimeCoordinator
     /// <summary>What the search for the player's way is doing: its step, its reach and what the tries before it came to.</summary>
     internal string PlaySearch => _botRouteRequest is not { } now ? "no search" : string.Create(System.Globalization.CultureInfo.InvariantCulture,
         $"spacing={now.Spacing:f2} prefix={now.PrefixLength:f0} extended={now.ExtendedPrefix} wide={now.WideGridAttempt} retained={now.RetainedPrefix} partial={now.PartialRoute} to={now.LocalTarget:f2} radius={now.ArrivalRadius:f1} source={now.SourceMilliseconds:f0}ms work={NativeCapsuleNavigation.Work(now.Search) ?? now.Work} coarse={now.CoarseError} waiting={NativeCapsuleNavigation.RegisteredSearches}");
+    /// <summary>The ground along the way that the walking map lays out, as rays find it: height, steepness and whose it is, every quarter of a metre.</summary>
+    internal string PlayTrail
+    {
+        get
+        {
+            if (_botRouteRequest is not { WorldPath.Length: > 0 } now) return "no way"; var space = _nativePlayer!.GetWorld3D().DirectSpaceState; var at = _nativePlayer.GlobalPosition; var said = new System.Text.StringBuilder(); var length = 0f;
+            foreach (var corner in now.WorldPath)
+            {
+                var from = at; var parts = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(corner) / .25f));
+                for (var part = 1; part <= parts; part++)
+                {
+                    at = from.Lerp(corner, (float)part / parts); using var ray = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 1.2f, at + Vector3.Down * 1.5f, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()]; var met = space.IntersectRay(ray);
+                    said.Append(met.Count == 0 ? $"\n {at:f2} nothing" : $"\n {at:f2} ground {met["position"].AsVector3().Y:f2} {Mathf.RadToDeg(met["normal"].AsVector3().AngleTo(Vector3.Up)):f0} deg {_nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land"}");
+                }
+                said.Append(" CORNER"); if ((length += from.DistanceTo(corner)) > 10) break;
+            }
+            return said.ToString();
+        }
+    }
+    internal Vector3[] PlayWay => _botRouteRequest?.WorldPath ?? [];
+    internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
+    internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;
+    internal void PlayLook(Vector3 point) => _nativePlayer!.LookToward(point);
     internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
     internal string PlayWhere => $"{_nativePlayer!.GlobalPosition:f1} health={_nativeOpeningStageDriver?.Vitals.HitPoints}";
     /// <summary>What somebody is about, for whoever watches from outside.</summary>

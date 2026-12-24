@@ -1599,6 +1599,7 @@ public partial class RuntimeCoordinator
         if (_nativeReferences is { } references)
         {
             if (_nativeActiveCell?.Cell.FormKey != cell.Cell.FormKey) _nativeReferenceEvents?.SetProcess(false);
+            if (_nativeActiveCell?.Cell.FormKey != cell.Cell.FormKey) _nativeReferenceEvents?.SettleHits();
             if (!references.IsCellResident(cell.Cell.FormKey)) references.LoadCell(cell);
             if (_nativeActiveCell is { } previous && previous.Cell.FormKey != cell.Cell.FormKey &&
                 references.IsCellResident(previous.Cell.FormKey)) references.UnloadCell(previous.Cell.FormKey);

@@ -533,6 +533,7 @@ public partial class RuntimeCoordinator
         var position = _nativePlayer!.GlobalPosition / _configuration.World.GameUnitsToMeters;
         sky.EnterCell(grid.Scene.Cell, _nativeGlobals, [position.X, -position.Z, position.Y]);
         using var regionEntry = _nativeReferences!.BeginRegionCellEntry(grid.Scene.Cell, [position.X, -position.Z, position.Y]);
+        _nativeReferenceEvents?.SettleHits();
         grid = grid with { Scene = _nativeReferences.ComposeResidency(grid.Scene, _configuration.World.GameUnitsToMeters, grid.Cells) };
         _nativeReferences!.LoadCell(grid.Scene);
         _nativeReferences.UnloadCell(previous);

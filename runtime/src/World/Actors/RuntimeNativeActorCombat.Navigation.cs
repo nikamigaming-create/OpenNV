@@ -190,6 +190,8 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var started = Stopwatch.GetTimestamp();
             _routeRequests++;
+            _replanned = _pursuitPath.Length == 0 ? "no way yet" : _pursuitCursor >= _pursuitPath.Length ? "end of the stretch" : target.DistanceTo(_routeTarget) > _radius ? "the goal moved" :
+                $"stood {_routeStall:f1}s before {_pursuitCursor}/{_pursuitPath.Length} at {_waypointDistance:f2}m moved={_lastRootMotion.Length() * 1000:f1}mm blocked={_movementBlock ?? _stepBlock}";
             _routeWork = null;
             _pursuitPath = [];
             _pursuitCursor = 0;
@@ -267,12 +269,21 @@ internal sealed partial class RuntimeNativeActorCombat
         !intent.ReferenceApproach && NativeCapsuleNavigation.CanUsePrefixRegion(intent.Target, intent.Resume, path)
             ? source?.PrefixArrival?.Invoke(intent.Target, intent.Resume) : null;
 
+    // Whoever takes longer strides steps past a corner by a hand's breadth. Turning round for it would have them circle on the spot;
+    // the next stretch is looked at on its own before it is walked.
+    private bool WalkedPast(Vector3 offset)
+    {
+        if (_pursuitCursor + 1 >= _pursuitPath.Length || offset.Length() > _radius) return false;
+        var corner = _pursuitPath[_pursuitCursor]; var on = _pursuitPath[_pursuitCursor + 1] - corner; var past = -offset;
+        return on.X * past.X + on.Z * past.Z > 0 || CirclesAround(corner);
+    }
+
     private void ConsumeReachedPursuitWaypoints()
     {
         while (_pursuitCursor < _pursuitPath.Length)
         {
             var offset = _pursuitPath[_pursuitCursor] - _actor.GlobalPosition;
-            if (new Vector2(offset.X, offset.Z).Length() > _mover!.SafeMargin * 8) break;
+            if (new Vector2(offset.X, offset.Z).Length() > _mover!.SafeMargin * 8 && !WalkedPast(offset)) break;
             // A package receipt needs actual traversal at every native landing,
             // not horizontal coincidence with a waypoint on another floor.
             if (_packageRouteReceipt is { } receipt && ReferenceEquals(receipt.Path, _pursuitPath) &&

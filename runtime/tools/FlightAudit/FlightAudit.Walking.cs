@@ -47,6 +47,30 @@ public sealed partial class FlightAudit
 
     private Lesson? Known(string kind, string what) => _lessons.GetValueOrDefault(kind + "\t" + what);
 
+    /// <summary>Goes straight for the next corners of a way with the player's own keys. True when that led somewhere.</summary>
+    private async Task<bool> Scramble(Vector3[] way)
+    {
+        var from = _game.PlayStands; var place = _game.PlayPlace; var corners = way.Where(corner => new Vector2(corner.X - from.X, corner.Z - from.Z).Length() > .6f).Take(4).ToArray();
+        try
+        {
+            foreach (var corner in corners)
+            {
+                Input.ActionPress(_game.PlayAheadAction); var leapt = 0ul;
+                for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 2500 && _game.PlayPlace == place;)
+                {
+                    var at = _game.PlayStands; var left = new Vector2(corner.X - at.X, corner.Z - at.Z).Length(); if (left < .4f) break;
+                    _game.PlayLook(new(corner.X, at.Y + .6f, corner.Z)); var now = Time.GetTicksMsec();
+                    if (corner.Y > at.Y - .3f && now - began > 350 && now - leapt > 900) { Input.ActionPress(_game.PlayJumpAction); leapt = now; }
+                    else if (now - leapt > 150) Input.ActionRelease(_game.PlayJumpAction);
+                    await Frames(1);
+                }
+                if (new Vector2(corner.X - _game.PlayStands.X, corner.Z - _game.PlayStands.Z).Length() > 1.2f) break;
+            }
+        }
+        finally { Input.ActionRelease(_game.PlayAheadAction); Input.ActionRelease(_game.PlayJumpAction); }
+        await Wait(.6); var went = _game.PlayStands - from; Report($"OPENNV_QUEST_SCRAMBLE {from:f1} -> {_game.PlayStands:f1}"); return went.Length() > .9f || _game.PlayPlace != place;
+    }
+
     /// <summary>Goes to somebody or something, on foot as far as that is a walk, and says how it went.</summary>
     private async Task<bool> GoTo(FalloutFormKey reference, float near = 1.6f)
     {
@@ -86,7 +110,7 @@ public sealed partial class FlightAudit
     private async Task<bool> Walk(FalloutFormKey reference, float near)
     {
         if (_game.LiveHarness is not { } legs) return false; var from = _game.PlayPlace; var leg = $"{from} {_game.PlayCorner} {reference}"; if (Known("walk", leg) is { Worked: 0, Failed: > 1 }) return false;
-        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 45 + far * 1.5; var ended = "too slow"; var doing = ""; var held = 0ul; var stood = _game.PlayStands; var since = began; legs.Walk(reference.ToString(), "approach", near);
+        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 45 + far * 1.5; var ended = "too slow"; var doing = ""; var held = 0ul; var stood = _game.PlayStands; var since = began; var scrambles = 0; legs.Walk(reference.ToString(), "approach", near);
         while (Time.GetTicksMsec() - began < limit * 1000)
         {
             await Wait(.2); Unbind();
@@ -99,7 +123,13 @@ public sealed partial class FlightAudit
             if (_game.PlayPlace != from) { ended = "came to " + _game.PlayPlace; break; }
             // Who has not got any further for a while will not get any further by waiting.
             if (_game.PlayModal || _game.PlayStands.DistanceTo(stood) > .7f) { stood = _game.PlayStands; since = Time.GetTicksMsec(); }
-            else if (Time.GetTicksMsec() - since > 15000) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
+            // Down a broken floor or up a heap there is no way that is only walked. A person goes for it, and jumps where it rises.
+            else if (scrambles < 8 && Time.GetTicksMsec() - since > 6000 && _game.PlayWay is { Length: > 0 } way)
+            {
+                scrambles++; legs.Halt(); var got = await Scramble(way); stood = _game.PlayStands; since = got ? Time.GetTicksMsec() : since;
+                legs.Walk(reference.ToString(), "approach", near); if (!got) scrambles = 8;
+            }
+            else if (Time.GetTicksMsec() - since > 15000) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch + " trail" + _game.PlayTrail); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
         }
         legs.Halt(); var seconds = (Time.GetTicksMsec() - began) / 1000.0; var where = _game.PlayWhere;
         if (!doing.Contains("is disabled", StringComparison.Ordinal)) Note("walk", leg, ended.Length == 0, ended.Length == 0 ? "" : $"{ended.Split(". ")[0]} while {doing} at {where}");
