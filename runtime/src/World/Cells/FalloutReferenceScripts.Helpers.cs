@@ -300,7 +300,7 @@ internal sealed partial class FalloutReferenceScripts
                 return Lists([Number], arguments => records.EffectiveRecords(TypeSignature(checked((int)arguments[0].Number)) ??
                 throw new InvalidDataException("There is no such kind of record.")).Select(record => Form(record.FormKey)));
             case "listgetformindex": return Asks([Value, Value], arguments => FalloutFormList.Entries(records, Need(arguments, 0), world.FormLists).ToList().IndexOf(Key(arguments, 1)));
-            case "listaddform": return Does([Value, Value, Maybe], arguments => world.FormLists.Add(Need(arguments, 0), Need(arguments, 1)));
+            case "listaddform": return Does([Value, Value, Maybe], arguments => world.FormLists.Append(Need(arguments, 0), Need(arguments, 1)));
             case "logicaland": return Asks([Number, Number], arguments => (long)arguments[0].Number & (long)arguments[1].Number);
             case "logicalor": return Asks([Number, Number], arguments => (long)arguments[0].Number | (long)arguments[1].Number);
             case "setname": return Does([FalloutScriptArgumentKind.String, MaybeValue], arguments => records.ChangeField(Basis(Key(arguments, 1) ?? Target()), "FULL", [.. Encoding.Latin1.GetBytes(arguments[0].Text), 0]));

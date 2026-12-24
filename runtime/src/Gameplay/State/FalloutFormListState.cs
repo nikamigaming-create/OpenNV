@@ -16,8 +16,9 @@ internal sealed class FalloutFormListState(FalloutPluginStack records) : IFallou
     {
         internal readonly FalloutFormList Source = source;
         internal readonly List<FalloutFormKey> Added = [];
+        internal readonly List<FalloutFormKey> Behind = [];
         internal IReadOnlyList<FalloutFormKey?> Current = source.Members;
-        internal void Publish() => Current = Added.Select(form => (FalloutFormKey?)form).Concat(Source.Members).ToArray();
+        internal void Publish() => Current = Added.Select(form => (FalloutFormKey?)form).Concat(Source.Members).Concat(Behind.Select(form => (FalloutFormKey?)form)).ToArray();
     }
 
     private readonly Dictionary<FalloutFormKey, ListState> _lists = [];
@@ -45,6 +46,13 @@ internal sealed class FalloutFormListState(FalloutPluginStack records) : IFallou
         if (state.Current.Contains(form)) return;
         state.Added.Insert(0, form);
         Publish(state);
+    }
+
+    /// <summary>What the helper commands add stands behind everything else and lasts only until the game is left; their scripts say it again.</summary>
+    internal void Append(FalloutFormKey list, FalloutFormKey form)
+    {
+        RequireMember(form); var state = Get(list); if (state.Current.Contains(form)) return;
+        state.Behind.Add(form); Publish(state);
     }
 
     private void Publish(ListState state)

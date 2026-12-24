@@ -16,6 +16,7 @@ internal sealed partial class FalloutReferenceScripts
     /// <summary>What a script would be told when it asked this of somebody, or null when the language has no such question.</summary>
     internal float? AnswerCondition(FalloutFormKey subject, FalloutConditionQuery condition)
     {
+        if (AnswerHelper(subject, condition) is { } told) return told;
         if (!FalloutCompiledScriptCommands.TryGetCommand((ushort)(FirstQuestion + condition.Function), out var question)) return null;
         var numbers = new[] { condition.Argument1, condition.Argument2 }; var fields = new List<FalloutPluginSubrecord>(); var names = new string?[2];
         for (var index = 0; index < Math.Min(2, question.ParameterSignature.Length); index++)
@@ -40,6 +41,24 @@ internal sealed partial class FalloutReferenceScripts
                 _ => new((double)numbers[index], numbers[index].ToString(System.Globalization.CultureInfo.InvariantCulture)),
             });
         return (float)asked.Invoke(arguments);
+    }
+
+    // A few records ask what only the script helpers can answer: is this at work on somebody (one of a list will do), how strong is
+    // the radiation they feel, and which skill does the weapon in hand go by.
+    private float? AnswerHelper(FalloutFormKey subject, FalloutConditionQuery condition)
+    {
+        switch (condition.Function)
+        {
+            case 6124:
+                if (condition.Argument1 == 0) return 0;
+                var form = condition.Owner.Plugin.AdjustFormId(condition.Argument1);
+                IEnumerable<FalloutFormKey?> forms = records.GetEffective(form).Signature == "FLST" ? world.FormLists.Entries(form) : [form];
+                var lasting = IsPlacedActor(subject) ? world.LastingSpells(subject).ToHashSet() : [];
+                return forms.OfType<FalloutFormKey>().Any(one => lasting.Contains(one) || host.Engine?.Ask("isspelltarget", subject, one, 0) > 0) ? 1 : 0;
+            case 6012: return (float)(host.Engine?.Ask("getradiationlevel", subject, null, 0) ?? 0);
+            case 10247: return HeldSkill(subject);
+            default: return null;
+        }
     }
 
     /// <summary>Questions that the later games ask on their lines, packages and perks, and that a script may ask as well.</summary>

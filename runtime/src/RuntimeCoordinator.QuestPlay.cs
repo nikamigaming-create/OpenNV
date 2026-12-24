@@ -27,6 +27,7 @@ public partial class RuntimeCoordinator
     internal string PlayKind(FalloutFormKey reference) => _nativePluginStack!.GetEffective(_nativeReferences!.Get(reference).Base).Signature;
     internal Node3D? PlayNode(FalloutFormKey reference) => _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference) is { } node && IsInstanceValid(node) && node.IsInsideTree() ? node : null;
     internal bool PlayNear(FalloutFormKey reference) => PlayNode(reference) is { } node && node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) < 25;
+    internal float PlayAway(FalloutFormKey reference) => PlayNode(reference)?.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) ?? float.MaxValue;
     internal void PlayGo(FalloutFormKey reference) => _nativeReferences!.PlayerMoves.Enqueue(new FalloutPlayerMove(_nativePluginStack!.RuntimeFormKey(0x14), reference, 0, 0, 0));
 
     /// <summary>Stands a step in front of somebody or something, facing it.</summary>

@@ -72,7 +72,7 @@ public sealed partial class FlightAudit
         for (_reach = 1; _reach <= 13 && !Ended() && Time.GetTicksMsec() < _until;)
         {
             var again = false;
-            foreach (var step in _steps[quest].OrderBy(step => (step.Flags & 2) != 0).ThenBy(step => step.Index).Select(step => step.Index).Distinct().ToArray())
+            foreach (var step in _steps[quest].Where(step => (step.Flags & 2) == 0).OrderBy(step => step.Index).Select(step => step.Index).Distinct().ToArray())
             {
                 if (Ended()) break; if (state.StageDone(key, (short)step)) continue;
                 if (await Achieve(new("stage", quest, step, "==", 1, false), [], tried)) again = true;
@@ -171,13 +171,16 @@ public sealed partial class FlightAudit
             var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
             if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             var signature = _game.PlayKind(reference); var body = signature is "NPC_" or "CREA"; if (body && _game.PlayDead(reference) && way.Cause != "SCPT") { said.Add($"{form:x8} dead"); continue; }
+            if (way.When == "ondeath" && body && _reach < 13 && Speaks(way.Quest, form)) { _cut++; said.Add($"{form:x8} is spared: this quest needs them to talk"); continue; }
+            bool Come() => _game.PlayQuests.ProgressRevision != mark || So(new(way.Kind, way.Quest, way.Index, "==", 1, false)) == true;
             await Reach(reference); said.Add($"{form:x8} " + (way.Cause switch
             {
-                "INFO" => await TalkTo(reference, at.Topic, way.Source, trail, tried),
+                "INFO" => await Hear(reference, at.Topic, way.Source, trail, tried, Come),
                 "TERM" => await ReadScreen(reference, way.When),
                 "SCPT" when way.When is "onhitwith" or "onhit" && !body => await Shoot(reference, way),
                 "SCPT" when way.When == "ondeath" && body => $"killed={_game.PlayKill(reference)}",
-                "SCPT" when way.When is "ontriggerenter" or "ontrigger" or "ontriggerleave" => await Tread(reference),
+                "PACK" => await Follow(reference, 75, Come),
+                "SCPT" when way.When is "ontriggerenter" or "ontrigger" or "ontriggerleave" => await Tread(reference, Come),
                 "SCPT" when way.When is "onactivate" && thing == 0 => await Touch(reference),
                 "SCPT" when way.When is "onadd" or "onequip" or "onactivate" or "ongrab" => await Take(reference, thing, body),
                 _ => await Stay(8)
@@ -203,8 +206,41 @@ public sealed partial class FlightAudit
         if (_game.PlayNode(reference) is null) return "not shown"; _game.PlayFace(reference, 1.2f); await Wait(.3); _game.PlaySay(reference, "unlock"); var done = _game.PlayTouch(reference); await Wait(3); return $"touched={done}";
     }
 
-    private async Task<string> Tread(FalloutFormKey reference)
-    { _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady, 60, "The way was not free"); await Wait(3); return "trodden"; }
+    // A place that waits for somebody else is reached in the company of whoever was talked to last.
+    private FalloutFormKey? _company;
+    private async Task<string> Tread(FalloutFormKey reference, Func<bool> come)
+    {
+        _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady, 60, "The way was not free"); await Wait(3); if (come() || _company is not { } company || _game.PlayAbsent(company) is not null || _game.PlayDead(company)) return "trodden";
+        await Reach(company); return "trodden, then " + await Follow(company, 60, come);
+    }
+
+    // Some lines are only said on the way, or once somebody has got where they are going: then the player keeps them company.
+    private async Task<string> Hear(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried, Func<bool> come)
+    {
+        var came = await TalkTo(reference, topic, line, trail, tried); _company = reference; if (come() || came.StartsWith("said", StringComparison.Ordinal)) return came;
+        await EndTalk(); return came + "; " + await Follow(reference, 60, come);
+    }
+
+    /// <summary>Walks beside somebody until it comes about, or until they have stood still for long enough to say that nothing will.</summary>
+    private async Task<string> Follow(FalloutFormKey reference, double seconds, Func<bool> come)
+    {
+        _company = reference; if (_game.PlayNode(reference) is not { } first) return "not shown"; var last = first.GlobalPosition; var walked = 0f; var still = Time.GetTicksMsec(); var began = still;
+        while (!come() && Time.GetTicksMsec() - began < seconds * 1000 && Time.GetTicksMsec() - still < 14000)
+        {
+            await Wait(2); if (_game.PlayModal) { Press(Key.Escape); continue; }
+            if (_game.PlayNode(reference) is not { } node) { if (_game.PlayAbsent(reference) is not null) return "went away"; await Reach(reference); continue; }
+            var step = node.GlobalPosition.DistanceTo(last); last = node.GlobalPosition; if (step > .4f) { walked += step; still = Time.GetTicksMsec(); }
+            if (_game.PlayAway(reference) > 6) _game.PlayFace(reference, 2.2f);
+        }
+        return $"kept company for {walked:f0} m";
+    }
+
+    private readonly Dictionary<uint, HashSet<uint>> _speakers = [];
+    private bool Speaks(uint quest, uint form)
+    {
+        if (!_speakers.TryGetValue(quest, out var all)) _speakers.Add(quest, all = [.. _ways.Where(row => row.Key.Form == quest).SelectMany(row => row.Value).Where(way => way.Cause == "INFO").SelectMany(way => _where.GetValueOrDefault(way.Source).Bodies ?? []).Select(body => body.Reference)]);
+        return all.Contains(form);
+    }
 
     // Takes the gun that the script asks about, or any at hand, and fires at it until something happens.
     private async Task<string> Shoot(FalloutFormKey reference, Way way)
