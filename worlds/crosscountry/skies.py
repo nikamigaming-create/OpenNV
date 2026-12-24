@@ -18,26 +18,29 @@ FRONTS=(
  (0x27df3,0x400cf3c,19400,9600,47), # deep valley
  (0x5a728,0x154e5,17100,12100,39), # Capital smoke
 )
+# Two more that only a new crossing brings: something you can hardly see through, and something heavy that you can. With their visibility.
+VISITS=((0xe3792,5200,0x4007daf,11000),(0xe3792,6100,0x1003d6f,9000),(0xe3792,5600,0x4007daf,10400),(0xe3792,6600,0x200ede8,12500),
+        (0x1003d6f,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
 def climate(r):return r.world+0x620
 def weather(r,i):return r.world+0x621+i
 
 def definitions(files):
     skies={}
-    wanted={v for pair in FRONTS for v in pair[:2]}
+    wanted={v for pair in FRONTS for v in pair[:2]}|{v for pair in VISITS for v in pair[::2]}
     for src in files:
         for i,row in src.named(b'WTHR'):
             if i in wanted:skies[i]=src,row
     if set(skies)!=wanted:raise ValueError('Incomplete TTW weather set')
     weathers=bytearray()
     climates=bytearray()
-    for r,(clear,front,day,hazy,p) in zip(REGIONS,FRONTS,strict=True):
-        for j,base in enumerate((clear,front)):
-            far=hazy if j else day
+    for r,(clear,front,day,hazy,p),(thick,near,heavy,mid) in zip(REGIONS,FRONTS,VISITS,strict=True):
+        for j,base in enumerate((clear,front,thick,heavy)):
+            far=(day,hazy,near,mid)[j]
             fog=P('<6f',565,far,465,far*.76,.94 if j else 1.12,1.04)
             src,row=skies[base]
             bits=bytearray()
             for attr,value in row:
-                if attr==b'EDID':value=r.key+('Front' if j else 'Sky')
+                if attr==b'EDID':value=r.key+('Sky','Front','Storm','Heavy')[j]
                 elif attr==b'FNAM':value=fog
                 elif attr[1:]==b'IAD':value=src.form(value)
                 elif attr==b'SNAM':value=u(src.form(value[:4]))+value[4:]

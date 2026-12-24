@@ -1,0 +1,47 @@
+# T4WVR, Tale of Four Wastelands (work in progress)
+
+The Waste is an optional road that joins separate worlds. The Mojave and the
+Capital come from Tale of Two Wastelands. Fallout 1 and Fallout 2 are optional
+add-ons, each built on the player's own computer from the player's own copy.
+A gate only opens when that world is installed. Nothing from Fallout 1 or 2 is
+in Git or in a package; `tools/package-ttr120-gameplay.py` refuses those files.
+
+## Build
+
+```powershell
+python -m wastes.crosscountry.build
+```
+
+```powershell
+python -m wastes.crosscountry.runtime
+```
+
+```powershell
+python -m wastes.classic.build fallout-1
+```
+
+```powershell
+python -m wastes.classic.check fallout-1
+```
+
+The same two commands take `fallout-2`. `--keep` reuses model files whose
+source did not change, `--near` skips the distant land. Output goes to
+`build/worlds/fallout-N/Data`. The towns are read from an export made by
+OpenNV (`codex/classic-land-export`), which reads the owned game files.
+
+## Parts
+
+| File | What it does |
+| --- | --- |
+| `wastes/classic/build.py`, `check.py` | Builds and checks one world |
+| `town.py`, `people.py`, `faces.py`, `paths.py` | Towns, people, known faces, walk paths |
+| `wild.py`, `california.py`, `far.py` | Country between towns, the California road, the horizon |
+| `gates.py` | Road gates between The Waste and a world, on foot or by car |
+| `chart.py`, `pipboy.py`, `eyebot/classic_*.hpp` | World map and the old Pip-Boy on the wrist |
+| `trailer.py`, `america.py`, `opening*.py` | Trailer, map and opening film |
+
+## Not there yet
+
+Character set-up at the start of each old game, dialogue, quests and shops,
+the old Pip-Boy's Status quests and holodisks, underground maps, doors, the
+remaining Fallout 2 districts, and a builder that players can run themselves.

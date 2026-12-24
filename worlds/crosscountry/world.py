@@ -13,6 +13,7 @@ class Scene:
         self.loose=defaultdict(bytearray)
         self.serial=0x2000
         self.sites=[]
+        self.put=[]
         self.distant=[]
         self.meshes=[]
         self.landmarks=[]
@@ -23,6 +24,7 @@ class Scene:
         if base in catalog() and not kw.get('extra'):
             self.distant.append((base,x,y,z+dz,yaw,kw.get('scale',1)))
         self.serial+=1
+        self.put.append((x,y))
         assert self.serial<0x8000
         self.loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(
             ref(self.r.world+self.serial,base,(x,y,z+dz),yaw,**kw))

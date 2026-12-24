@@ -3,6 +3,7 @@ from .runtime import emit,choose
 from .atlas import REGIONS
 from .stories import JOBS
 from .switches import choose_plan
+from . import sights
 from .lots import lots
 import textwrap
 
@@ -18,6 +19,7 @@ if eval {k}Crossed != FCWTrip
     let {k}Crossed := FCWTrip
     let FCWPasses := FCWPasses + 1
 {textwrap.indent(choose_plan(r),'    ')}
+{textwrap.indent(sights.deal(r),'    ')}
     let {k}Shift := ({k}Layout * 17 + FCWSeed + (GetRandomPercent)) % 9
     let {k}Toll := 0
     let {k}Raised := 0
@@ -107,7 +109,7 @@ if fcArriving
 endif
 SetFunctionValue fcCount
 '''
-    emit('Roll'+str(r.number),'fcArriving','int fcArriving\nint fcCount\nint fcNew\nint fcPlan\nint fcRoll\nint fcUpper\nint fcLower',lines)
+    emit('Roll'+str(r.number),'fcArriving','int fcArriving\nint fcCount\nint fcNew\nint fcPlan\nint fcRoll\nint fcUpper\nint fcLower'+sights.LOCALS,lines)
 
 def jobs(r,j):
     k=r.key

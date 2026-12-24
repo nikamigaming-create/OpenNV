@@ -98,7 +98,10 @@ endif
     near=choose([('FCWAtGate > 0','let fcIndex := FCWAtGate'),*inside],'return')
     emit('Drive','fcZone','int fcZone\nref fcCar\nref fcLost\nint fcIndex',r'''
 let fcCar := GetRefVariable "CurrentCarRef" UmDriveQuest
-if eval !fcCar || !(IsFormValid fcCar) || fcCar.GetDead || fcCar.GetDisabled
+if eval !fcCar || !(IsFormValid fcCar) || !(IsReference fcCar)
+    return
+endif
+if eval fcCar.GetDead || fcCar.GetDisabled
     return
 endif
 if eval (fcCar.GetVariable "Driving") != 3 || (fcCar.GetParentWorldspace) != (player.GetParentWorldspace)

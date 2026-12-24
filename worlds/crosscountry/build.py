@@ -10,7 +10,7 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights
 from .survey_streets import footprints
 
 def compile_land(files):
@@ -40,6 +40,7 @@ def compile_land(files):
         stalls.build(s)
         lots.build(s)
         lots.courtyards(s)
+        sights.build(s)
         switches.build(s)
         roadside.scenery(s)
         from .curbs import detail
@@ -71,7 +72,7 @@ def compile_land(files):
           blocks=blocks,stalls=s.stalls,shops=s.shops,people=s.bystanders,
           crops=s.garden,workshops=s.workshops,
           inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
-          shoulders=len(s.verge),approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
+          shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
           end=[r.end_x,r.town_y,r.town_z],bound=r.mouths,passage=r.fork,
           sites=len(s.landmarks)+len(s.suburbs),paths=len(s.meshes),
           services=[dict(name=p.title,point=p.location(),link=lots.through(r,p)) for p in lots.lots(r)]))
@@ -128,7 +129,7 @@ def main():
                       for k in GLOBALS)
     for r in REGIONS:
         variables+=glob(subject(r),state(r))
-        for i,k in enumerate(('Stage','BoxRun','FreightRun','KitRun','Threat','Charge','Toll','Raised','Scout','Crossed','Report','Day','Layout')):
+        for i,k in enumerate(('Stage','BoxRun','FreightRun','KitRun','Threat','Charge','Toll','Raised','Scout','Crossed','Report','Day','Layout','Sights','Skies')):
             variables+=glob(r.key+k,r.world+0x20+i,0,'l')
         for i,k in enumerate(('StopRun0','StopRun1','StopRun2','Shift')):
             variables+=glob(r.key+k,r.world+0x3e0+i,0,'l')
@@ -167,5 +168,8 @@ def main():
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
+    # The plugin and the scripts that switch its pieces belong together. Old scripts leave new pieces switched off for good.
+    from .runtime import generate
+    generate()
 
 if __name__=='__main__':main()
