@@ -8,6 +8,7 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeCreature
 {
     private FalloutAmbientIdleTree? _ambientIdleTree;
+    private readonly HashSet<FalloutFormKey> _idlesNeverMade = [];
     private void AdvanceAutomaticIdle(double delta)
     {
         if (_aiState is not { } state || _aiRecords is not { } records || Combat is not { } combat) return;
@@ -22,7 +23,13 @@ internal sealed partial class RuntimeNativeCreature
         var tree = _ambientIdleTree ??= new(records, Appearance.SkeletonPath);
         var selected = tree.Select(condition => condition.Kind == FalloutConditionFunction.GetRandomPercent
             ? FalloutSharedUnsignedRandom.Process.NextBounded(100) : PackageCondition(condition), automatic.Replay.CanSelect);
-        if (selected is not null) PlayCreatureIdle(records, selected, "ambient");
+        if (selected is null || _idlesNeverMade.Contains(selected.FormKey)) return;
+        try { PlayCreatureIdle(records, selected, "ambient"); }
+        catch (FileNotFoundException error)
+        {
+            // The game names a few movements that were never shipped.
+            _idlesNeverMade.Add(selected.FormKey); GD.Print($"OPENNV_IDLE_NEVER_MADE reference={state.Reference} idle={selected.FormKey} file={error.FileName}");
+        }
     }
 
     private void ObserveAmbientInterruption(double delta)

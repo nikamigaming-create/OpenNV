@@ -137,6 +137,9 @@ internal partial class RuntimeNativePlayer
                 VatsLimb, VatsMoves, QueueVatsTarget, VatsSound);
             layer = new CanvasLayer { Name = "NativeVatsLayer", Layer = 99, ProcessMode = ProcessModeEnum.Always };
             _vatsMenu = menu; _vatsLayer = layer;
+            // From overhead the eyes take over before the game stands still: that is where the aim is taken from.
+            UpdateHexView();
+            _thirdPerson?.SetViewPolicy(_xr is not null || _thirdPersonMode || VatsCameraActive, true);
             _vatsWasPaused = GetTree().Paused; _vatsPreviousMouse = Input.MouseMode;
             _vatsPreviousAiming = _aiming;
             _releaseVatsInput = AcquireModalInput();

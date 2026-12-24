@@ -267,16 +267,18 @@ internal sealed class RuntimeNativeNifSkeleton
             return;
         }
         var source = Source.ReadNode(blockIndex);
-        if (source.Value is { Flags: not 0 })
-            throw new NotSupportedException("BSValueNode world-axis publication in an external actor skeleton is unbound.");
+        // A place for an effect that keeps to the world's own axes (a tank's exhaust). As a bone it moves like any other;
+        // the effect itself is not shown from here.
+        if (source.Value is { Flags: not 0 } effect) Console.WriteLine($"OPENNV_SKELETON_EFFECT_DIVERGENCE bone={source.Name} effect={effect.Value} not shown");
         var controllerChain = FalloutNifNodeControllerChain.Read(Source, source);
         foreach (var blend in controllerChain.OfType<FalloutNifBlendController>())
             FalloutNifNodeControllerChain.RequireDormantBlend(source, blend);
-        if (string.IsNullOrWhiteSpace(source.Name) || !_boneIndices.TryAdd(source.Name, _boneIndices.Count))
-            throw new InvalidDataException("NIF skeleton has an unnamed or duplicate bone identity.");
-        var index = Node.AddBone(source.Name);
+        if (string.IsNullOrWhiteSpace(source.Name)) throw new InvalidDataException("NIF skeleton has an unnamed bone.");
+        // Two bones of one name: whoever asks by name gets the first, and the second goes where its parent goes.
+        var called = source.Name; for (var twin = 2; !_boneIndices.TryAdd(called, _boneIndices.Count); twin++) called = $"{source.Name}#{twin}";
+        var index = Node.AddBone(called);
         _sourceBoneScales.Add(source.Transform.Scale);
-        _visibility.Add(source.Name, (source.Flags & 1) == 0);
+        _visibility.Add(called, (source.Flags & 1) == 0);
         if (parentIndex >= 0)
             Node.SetBoneParent(index, parentIndex);
         Node.SetBoneRest(index, Convert(source.Transform));
@@ -288,7 +290,7 @@ internal sealed class RuntimeNativeNifSkeleton
         Node.SetBoneMeta(index, "opennv_nif_flags", source.Flags);
         foreach (var extra in source.ExtraData.Where(reference => reference >= 0)
             .Select(Source.ReadObject).OfType<FalloutNifFloatExtraData>())
-            FloatExtraData.Add(source.Name, extra.Name, extra.Value);
+            FloatExtraData.Add(called, extra.Name, extra.Value);
         var children = source.Children.Where(child => child >= 0);
         if (deferChild is null)
             foreach (var child in children) AddBone(child, index, visited);

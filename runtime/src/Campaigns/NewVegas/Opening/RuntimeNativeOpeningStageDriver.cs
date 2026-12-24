@@ -106,6 +106,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal FalloutNativeSpecialState Special => _playerActorValues.BaseSpecial;
     internal FalloutSpecialAllocationBinding SpecialAllocationBinding => _playerActorValues.AllocationBinding;
     internal GameplayVitals Vitals => _vitals.State;
+    internal void KeepStanding() => _vitals.Unfelled = true;
     private FalloutActorDefenseResolver? _incomingDefense;
     /// <summary>Who struck the player last, and how often the player has been struck.</summary>
     internal FalloutFormKey? LastHitBy { get; private set; }

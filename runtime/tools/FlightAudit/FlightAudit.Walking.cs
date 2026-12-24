@@ -129,7 +129,7 @@ public sealed partial class FlightAudit
                 scrambles++; legs.Halt(); var got = await Scramble(way); stood = _game.PlayStands; since = got ? Time.GetTicksMsec() : since;
                 legs.Walk(reference.ToString(), "approach", near); if (!got) scrambles = 8;
             }
-            else if (Time.GetTicksMsec() - since > 15000) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch + " trail" + _game.PlayTrail); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
+            else if (Time.GetTicksMsec() - since > (_game.PlaySearch.StartsWith("no search", StringComparison.Ordinal) ? 15000u : 40000u)) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch + " trail" + _game.PlayTrail); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
         }
         legs.Halt(); var seconds = (Time.GetTicksMsec() - began) / 1000.0; var where = _game.PlayWhere;
         if (!doing.Contains("is disabled", StringComparison.Ordinal)) Note("walk", leg, ended.Length == 0, ended.Length == 0 ? "" : $"{ended.Split(". ")[0]} while {doing} at {where}");

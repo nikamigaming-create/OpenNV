@@ -10,6 +10,7 @@ public partial class NativeAuthoredRagdollAudit : Node3D
             var args = OS.GetCmdlineUserArgs();
             if (args.Length > 0)
             {
+                if (args is ["--every-body", var data]) { GetTree().Quit(ExerciseEveryBody(data)); return; }
                 if (args.Length < 5 || args[0] != "--owned-authored-corpses")
                     throw new ArgumentException("Expected --owned-authored-corpses game mod mod-root plugin:reference[,reference...] [dependencies...].");
                 await ExerciseOwned(args[1], args[2], args[3], args[4].Split(','), args.Skip(5).ToArray());

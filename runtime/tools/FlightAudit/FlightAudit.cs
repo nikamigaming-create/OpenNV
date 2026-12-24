@@ -23,11 +23,11 @@ public sealed partial class FlightAudit : Node
             await Until(() => _game.FlightReady, 200, "The game did not begin"); GD.Print("OPENNV_FLIGHT_BEGAN " + _game.FlightState); await Shot(plan[0], "began");
             var places = _game.NamedPlaces(); var stops = plan[1..].Select(name => places.FirstOrDefault(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Name: not null } found ? found : throw new ArgumentException($"No place is called {name}. There are: {string.Join(", ", places.Select(row => row.Name).Distinct().Order())}")).ToArray();
             if (float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_HOUR"), CultureInfo.InvariantCulture, out var hour)) _game.SetHour(hour);
-            _game.StandAt(stops[0].Marker); await Until(() => _game.UnderOpenSky, 120, "The player was not moved");
+            _game.ClearEyes(); _game.StandAt(stops[0].Marker); await Until(() => _game.UnderOpenSky, 120, "The player was not moved");
             await Until(() => _game.GroundSettled, 60, "The ground did not settle"); var clear = 0; await Until(() => { if (GetTree().Paused) clear = 0; else if (Shown()) clear++; return clear >= 16; }, 180, "The screen stays empty or paused"); GD.Print("OPENNV_FLIGHT_STANDS " + _game.FlightState); await Shot(plan[0], "stands");
             if (OS.GetEnvironment("OPENNV_PLACE") is { Length: > 0 } asks)
             {
-                var ask = _game.PlaceBeside(asks.Split(',')); await Frames(20); await Until(() => ask().All(one => one.Stands), 60, "What was placed does not stand there: " + string.Join("; ", ask().Where(one => !one.Stands).Select(one => one.Name + " " + one.State)));
+                _game.PlayUnfelled(); var ask = _game.PlaceBeside(asks.Split(',')); await Frames(20); await Until(() => ask().All(one => one.Stands), 60, "What was placed does not stand there: " + string.Join("; ", ask().Where(one => !one.Stands).Select(one => one.Name + " " + one.State)));
                 await Frames(120); foreach (var one in ask()) GD.Print($"OPENNV_FLIGHT_PLACED {one.Name} {one.State}"); await Shot(plan[0], "placed");
             }
             if (OS.GetEnvironment("OPENNV_QUESTS") is { Length: > 0 } quests) { await PlayQuests(quests); return; }
@@ -61,9 +61,12 @@ public sealed partial class FlightAudit : Node
                     else if (parts[0] == "aim") answer = parts.Length > 1 ? _game.AimAt(int.Parse(parts[1])) : _game.AimState;
                     else if (parts[0] == "radio") answer = _game.Tune(parts.Length > 1 ? parts[1] : null);
                     else if (parts[0] == "room") answer = _game.Room();
+                    else if (parts[0] == "near") answer = _game.Near(parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : 40);
+                    else if (parts[0] == "light") answer = _game.LightState();
                     else if (parts[0] == "talk") answer = _game.Talk;
                     else if (parts[0] == "choose") for (var tries = 0; tries < 40 && (answer = _game.Pick(parts[1])) == "hurried"; tries++) await Frames(30);
                     else if (parts[0] == "deeds") answer = _game.DeedState;
+                    else if (parts[0] == "unfelled") { _game.PlayUnfelled(); answer = "ok"; }
                     else if (parts[0] == "steal") answer = _game.StealNearest();
                     else if (parts[0] == "aid") answer = _game.TakeAid(parts[1]);
                     else if (parts[0] == "action") foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventAction { Action = parts[1], Pressed = down, Strength = down ? 1 : 0 }); await Frames(3); }

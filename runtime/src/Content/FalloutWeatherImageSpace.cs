@@ -27,9 +27,9 @@ internal sealed record FalloutWeatherImageSpace(FalloutFormKey Weather, FalloutI
         return new(weather.FormKey, slots);
     }
 
-    internal IReadOnlyList<FalloutWeatherImageModifier> Sample(FalloutClimateLighting climate, float hour, float extension)
+    internal IReadOnlyList<FalloutWeatherImageModifier> Sample(FalloutClimateLighting climate, float hour, float extension, int timeSamples = 6)
     {
-        var weights = Weights(climate, hour, extension);
+        var weights = Weights(climate, hour, extension, timeSamples);
         var result = new List<FalloutWeatherImageModifier>(2);
         Add(weights.First, weights.FirstWeight); Add(weights.Second, weights.SecondWeight);
         return result;
@@ -42,7 +42,7 @@ internal sealed record FalloutWeatherImageSpace(FalloutFormKey Weather, FalloutI
         }
     }
 
-    private static FalloutWeatherTimeWeights Weights(FalloutClimateLighting climate, float hour, float extension)
+    private static FalloutWeatherTimeWeights Weights(FalloutClimateLighting climate, float hour, float extension, int timeSamples)
     {
         if (!float.IsFinite(hour) || hour < 0 || hour > 24 || !float.IsFinite(extension) || extension < 0)
             throw new InvalidDataException("Weather image-space time is invalid.");
@@ -57,6 +57,8 @@ internal sealed record FalloutWeatherImageSpace(FalloutFormKey Weather, FalloutI
             var middle = start + half;
             return hour < middle ? Blend(0, 3, 1 - (middle - hour) / half) : Blend(0, 1, 1 - (hour - middle) / half);
         }
+        // Weather made for Fallout 3 knows no noon of its own: its day is one look from morning to evening.
+        if (timeSamples == 4 && hour >= climate.SunriseEnd && hour <= climate.SunsetStart) return Blend(1, 1, 1);
         if (hour >= climate.SunriseEnd && hour <= 12)
             // IMAD uses these source/percentage pairings independently of sky
             // color interpolation: slot 1, not slot 4, dominates at noon.

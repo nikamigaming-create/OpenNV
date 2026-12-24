@@ -44,14 +44,23 @@ public sealed partial class FlightAudit
         // A traveller has a pistol by the time these quests are met.
         // And they know their trades: what only a skilled hand can do is what is tried here, too.
         foreach (var skill in new[] { "Barter", "BigGuns", "EnergyWeapons", "Explosives", "Lockpick", "Medicine", "MeleeWeapons", "Repair", "Science", "SmallGuns", "Sneak", "Speech", "Throwing", "Unarmed" }) _game.PlaySay(_game.PlayKey(0x14), $"player.setav {skill} 100");
-        _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200");
-        var wanted = parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries); var ended = 0;
-        foreach (var name in wanted)
+        _game.PlayUnfelled(); _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200");
+        var wanted = parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries); var ended = 0; var open = wanted.ToList(); var moved = true; _open.UnionWith(wanted.Where(_quests.ContainsKey).Select(name => _quests[name]));
+        // Somebody may want one thing finished before they talk about another: whatever is left is gone back to for as long as anything moves.
+        for (var round = 0; open.Count > 0 && moved && round < 6; round++)
         {
-            var began = Time.GetTicksMsec();
-            try { if (await PlayQuest(name, _quests[name])) ended++; }
-            catch (Exception error) when (error is TimeoutException or InvalidOperationException or KeyNotFoundException or NotSupportedException or InvalidDataException) { Report($"OPENNV_QUEST_STOPPED {name} {error.GetType().Name} {error.Message}"); }
-            GD.Print($"OPENNV_QUEST {name} {Standing(_quests.GetValueOrDefault(name))} seconds={(Time.GetTicksMsec() - began) / 1000}");
+            moved = false;
+            foreach (var name in open.ToArray())
+            {
+                // Some have goals to show but no step and no end of their own.
+                if (!_quests.ContainsKey(name)) { GD.Print($"OPENNV_QUEST {name} no steps"); open.Remove(name); continue; }
+                var began = Time.GetTicksMsec(); var stood = Standing(_quests.GetValueOrDefault(name)); var over = false;
+                try { over = await PlayQuest(name, _quests[name]); }
+                catch (Exception error) when (error is TimeoutException or InvalidOperationException or KeyNotFoundException or NotSupportedException or InvalidDataException) { Report($"OPENNV_QUEST_STOPPED {name} {error.GetType().Name} {error.Message}"); }
+                GD.Print($"OPENNV_QUEST {name} {Standing(_quests.GetValueOrDefault(name))} seconds={(Time.GetTicksMsec() - began) / 1000} round={round}");
+                if (over) { ended++; open.Remove(name); _open.Remove(_quests[name]); }
+                if (over || Standing(_quests.GetValueOrDefault(name)) != stood) moved = true;
+            }
         }
         GD.Print($"OPENNV_FLIGHT_PASS quests={wanted.Length} ended={ended}"); GetTree().Quit();
         static uint Hex(string text) => uint.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
@@ -159,7 +168,7 @@ public sealed partial class FlightAudit
                 if (way.Cause == "QUST") { await Wait(1); continue; }
                 if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
                 Report($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
-                try { came = Asks(way) ? await Choose(way, need) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
+                try { came = Asks(way) ? await Choose(way, need) : Asked(way) is { } answer ? await Choose(way, answer) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
                 for (var since = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
                 if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
                 Note("deed", Deed(name, way), so == true, so == true ? "" : came.Length > 160 ? came[..160] : came); if (so != false) return true;
@@ -174,6 +183,9 @@ public sealed partial class FlightAudit
     private bool Asks(Way way) => way.Cause == "SCPT" && way.When == "gamemode" && way.Kind == "var" && way.Value == "?" && way.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase);
     private bool Pressing(Way way, Need need) => way.Cause == "SCPT" && need.Kind == "var" && need.Form == way.Source && (Asks(way) || way.Needs.Any(other => other.Kind == "var" && other.Form == way.Source && Button(other) is not null));
     private Way? Button(Need need) => (_ways.GetValueOrDefault((need.Kind, need.Form, need.Index)) ?? []).FirstOrDefault(Asks);
+    // A script that goes on once a certain button is pressed. Before anybody has asked, "the first button" already looks pressed.
+    private Need? Asked(Way way) => way.Cause != "SCPT" || way.When != "gamemode" ? null :
+        way.Needs.Where(other => other is { Kind: "var", Sign: "==", Value: >= 0 } && other.Form == way.Source && Button(other) is not null).Cast<Need?>().FirstOrDefault();
     private async Task<string> Choose(Way way, Need need)
     {
         if (!_where.TryGetValue(way.Source, out var at)) return "nobody in the world bears the question"; var said = new List<string>();
@@ -193,6 +205,8 @@ public sealed partial class FlightAudit
         {
             if (So(need) == true) return true; if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) continue;
             var body = _game.PlayKind(reference) is "NPC_" or "CREA"; if (need.Kind == "thing" && body && !_game.PlayDead(reference)) continue;
+            // Whoever still has something to say to a quest at hand is not killed for the sake of a count.
+            if (need.Kind != "thing" && _reach < 13 && !_game.PlayDead(reference) && _open.Any(quest => Speaks(quest, form))) { _cut++; Report($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} is spared"); continue; }
             try { await Reach(reference); Report($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} " + (need.Kind == "thing" ? await Take(reference, thing == 0 ? need.Form : thing, body) : $"killed={_game.PlayKill(reference)}")); await Wait(1); }
             catch (Exception error) when (error is TimeoutException or InvalidOperationException) { Report($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} FAILED {error.Message.Split(" says=")[0]}"); }
         }
@@ -209,7 +223,7 @@ public sealed partial class FlightAudit
             var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
             if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             var signature = _game.PlayKind(reference); var body = signature is "NPC_" or "CREA"; if (body && _game.PlayDead(reference) && way.Cause != "SCPT") { said.Add($"{form:x8} dead"); continue; }
-            if (way.When == "ondeath" && body && _reach < 13 && Speaks(way.Quest, form)) { _cut++; said.Add($"{form:x8} is spared: this quest needs them to talk"); continue; }
+            if (way.When == "ondeath" && body && _reach < 13 && !Tally(way, need) && _open.Append(way.Quest).Any(quest => Speaks(quest, form))) { _cut++; said.Add($"{form:x8} is spared: this quest needs them to talk"); continue; }
             var stood = Standing(way.Quest); bool Come() => Standing(way.Quest) != stood || So(need) == true;
             // What is to be shot is shot from where the player stands, if it can be seen from there.
             var shot = way.Cause == "SCPT" && way.When is "onhitwith" or "onhit" && !body;
@@ -257,6 +271,12 @@ public sealed partial class FlightAudit
     private async Task<string> Hear(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried, Func<bool> come)
     {
         var came = await TalkTo(reference, topic, line, trail, tried); _company = reference; if (come() || came.StartsWith("said", StringComparison.Ordinal)) return came;
+        // Whoever sits behind a locked door asks to be let out before anything else.
+        if (_game.PlayBars(reference, 7) is { Length: > 0 } bars)
+        {
+            await EndTalk(); foreach (var door in bars) { await Reach(door); came += $"; {door} opened: {await Touch(door)}"; }
+            await Reach(reference); came += "; " + await TalkTo(reference, topic, line, trail, tried); if (come() || came.Contains("; said", StringComparison.Ordinal)) return came;
+        }
         await EndTalk(); return came + "; " + await Follow(reference, 360, come);
     }
 
@@ -277,6 +297,9 @@ public sealed partial class FlightAudit
     }
 
     private readonly Dictionary<uint, HashSet<uint>> _speakers = [];
+    private readonly HashSet<uint> _open = [];
+    // A count that many deaths add to is a count of the dead: then killing them is what the quest is about.
+    private bool Tally(Way way, Need need) => need is { Kind: "var", Sign: ">" or ">=" or "==", Value: > 2 } && _ways.GetValueOrDefault((way.Kind, way.Quest, way.Index))?.Count(other => other.When == "ondeath") >= need.Value;
     private bool Speaks(uint quest, uint form)
     {
         if (!_speakers.TryGetValue(quest, out var all)) _speakers.Add(quest, all = [.. _ways.Where(row => row.Key.Form == quest).SelectMany(row => row.Value).Where(way => way.Cause == "INFO").SelectMany(way => _where.GetValueOrDefault(way.Source).Bodies ?? []).Select(body => body.Reference)]);

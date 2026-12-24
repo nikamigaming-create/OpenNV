@@ -126,14 +126,23 @@ internal sealed partial class RuntimeNativeNifAnimation
                     _ = new FalloutNifBoolAnimation(source, link.Interpolator);
                     _absentTargets.Add(link);
                 }
-                else
-                    _unbound.Add(new(link, "The source controller channel has no runtime owner."));
+                else Refuse(link, "The source controller channel has no runtime owner.");
             }
             catch (Exception error) when (error is NotSupportedException or InvalidDataException)
             {
-                _unbound.Add(new(link, error.Message));
+                Refuse(link, error.Message);
             }
         }
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> Told = new(StringComparer.Ordinal);
+    // Smoke and sparks that cannot be driven are missed, and it is said so. The body they come from still moves.
+    private void Refuse(FalloutNifControllerLink link, string reason)
+    {
+        if (link.ControllerType != "NiVisController" && !link.ControllerType.StartsWith("NiPSys", StringComparison.Ordinal)) { _unbound.Add(new(link, reason)); return; }
+        _absentTargets.Add(link);
+        if (Told.TryAdd($"{Sequence.Name}/{link.NodeName}/{link.ControllerType}", 0))
+            Console.WriteLine($"OPENNV_ANIMATION_EFFECT_DIVERGENCE sequence={Sequence.Name} target={link.NodeName} controller={link.ControllerType}: {reason}");
     }
 
     internal FalloutNifFile Source { get; }

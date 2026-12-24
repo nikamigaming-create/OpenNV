@@ -33,7 +33,7 @@ internal sealed class FalloutSkyLightingState
             _weatherImageSpaces.Add(weather, source = FalloutWeatherImageSpace.Read(_records, _records.GetEffective(weather)));
         // This owner currently commits weather immediately. Transition clocks
         // and outgoing weather remain an explicit separate capability gap.
-        return source.Sample(_climate, hour, _daytimeExtension);
+        return source.Sample(_climate, hour, _daytimeExtension, ActiveWeather.TimeSamples);
     }
     internal FalloutFormKey? ForcedWeather { get; private set; }
     internal void ForceWeather(FalloutFormKey weather, bool overrideWeather = false)

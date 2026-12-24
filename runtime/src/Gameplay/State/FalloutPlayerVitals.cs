@@ -32,9 +32,12 @@ internal sealed partial class FalloutPlayerVitals
             return _state;
         }
     }
-    internal void Damage(float amount) => _state = State.Damage(amount);
-    internal void Damage(float amount, byte part, float limbMultiplier) => _state = State.Damage(amount, part, limbMultiplier);
-    internal void Damage(float amount, IReadOnlyDictionary<byte, float> parts) => _state = State.Damage(amount, parts);
+    /// <summary>For the player of a test, who is to see the end of a quest: no wound is the last one.</summary>
+    internal bool Unfelled { get; set; }
+    private GameplayVitals Kept(GameplayVitals hurt) => Unfelled && hurt.ExactHitPoints < 1 ? hurt with { HitPoints = hurt.MaximumHitPoints, HitPointFraction = 0 } : hurt;
+    internal void Damage(float amount) => _state = Kept(State.Damage(amount));
+    internal void Damage(float amount, byte part, float limbMultiplier) => _state = Kept(State.Damage(amount, part, limbMultiplier));
+    internal void Damage(float amount, IReadOnlyDictionary<byte, float> parts) => _state = Kept(State.Damage(amount, parts));
     internal void ResetHealth()
     {
         var current = State;

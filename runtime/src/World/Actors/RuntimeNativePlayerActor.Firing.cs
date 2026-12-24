@@ -11,10 +11,10 @@ internal sealed partial class RuntimeNativePlayerActor
 
     private Node3D ProjectileNode() => _projectileNode ??= _weaponNodes.SingleOrDefault(node =>
         node.GetMeta("opennv_nif_source_name", "").AsString().Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ??
-        throw new NotSupportedException("Held source weapon has no unique ProjectileNode.");
+        _equippedObject?.Muzzle ?? throw new NotSupportedException("Nothing is held that could fire.");
 
     internal Transform3D ProjectileTransform() => Weapon is { IsThrownWeapon: true } or { IsMine: true }
-        ? _equippedObject!.ReleaseTransform(Skeleton) : _equippedObject!.Socket(Skeleton, "ProjectileNode");
+        ? _equippedObject!.ReleaseTransform(Skeleton) : _equippedObject!.MuzzleTransform(Skeleton);
     private Transform3D ProjectileTransformInSkeleton() => Skeleton.Node.GlobalTransform.AffineInverse() * ProjectileTransform();
     internal Transform3D ShellTransform() => _equippedObject!.Socket(Skeleton, "ShellCasingNode");
     internal bool HasShellSocket => _equippedObject?.HasSocket("ShellCasingNode") == true;

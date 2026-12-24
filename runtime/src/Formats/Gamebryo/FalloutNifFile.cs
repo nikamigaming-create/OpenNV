@@ -347,6 +347,9 @@ internal sealed partial class FalloutNifFile
         ReadObject(blockIndex) as FalloutNifNode ??
         throw new InvalidDataException($"NIF block {blockIndex} is not a supported node.");
 
+    // A body also lists what keeps it upright among its joints (turrets do). That ties it to nothing, so it is no joint.
+    internal bool IsJoint(int blockIndex) => Blocks[blockIndex].TypeName != "bhkOrientHingedBodyAction";
+
     internal FalloutNifConstraintHeader ReadConstraintHeader(int blockIndex)
     {
         RequireReference(blockIndex, Blocks.Count, "constraint block", allowNull: false);

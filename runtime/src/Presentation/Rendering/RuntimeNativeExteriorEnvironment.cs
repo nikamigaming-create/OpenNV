@@ -139,6 +139,7 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         if (Math.Abs(_hour() - _lastHour) > 1f / 3600) Sample();
     }
 
+    internal string LightState => $"hour={_lastHour:f2} ambient={_ambient} fog={_fog} range={_range} sun={_sun.LightColor}*{_sun.LightEnergy} from={_sun.GlobalBasis.Z}";
     internal void Republish() => Sample(force: true);
 
     private void Sample(bool force = false)

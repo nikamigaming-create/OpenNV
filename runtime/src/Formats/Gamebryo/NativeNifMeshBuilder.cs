@@ -2024,7 +2024,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         internal void BuildModelConstraints(Node3D root)
         {
             var constraints = _collisionBodies.Where(body => !body.Value.GetMeta("opennv_nif_collision_pinned").AsBool())
-                .SelectMany(body => ((FalloutNifRigidBody)_source.ReadObject(body.Key)).Constraints).Distinct();
+                .SelectMany(body => ((FalloutNifRigidBody)_source.ReadObject(body.Key)).Constraints).Where(_source.IsJoint).Distinct();
             foreach (var index in constraints.ToArray()) _ = Part("joint", index, () => BuildModelConstraint(root, index));
         }
 

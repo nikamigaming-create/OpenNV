@@ -112,6 +112,11 @@ public partial class RuntimeCoordinator
         try { return _nativeReferences!.PlayerDoors(_nativeActiveCell!.Cell.FormKey, _nativeReferences.Placement(reference).Cell); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException) { return null; }
     }
+    /// <summary>The locked doors round somebody, as those of a cell they sit in.</summary>
+    internal FalloutFormKey[] PlayBars(FalloutFormKey who, float metres) => PlayNode(who) is not { } middle ? [] :
+        [.. _nativeReferencePresentation!.Nodes.Where(row => row.Value is { } node && IsInstanceValid(node) && node.IsInsideTree() && node.GlobalPosition.DistanceTo(middle.GlobalPosition) < metres)
+            .Select(row => row.Key).Where(key => PlayKind(key) == "DOOR" && _nativeReferences!.GetLocked(key) != 0)];
+    internal void PlayUnfelled() => _nativeOpeningStageDriver!.KeepStanding();
     internal bool PlayTouch(FalloutFormKey reference) => PlayNode(reference) is { } node && _nativeReferenceEvents!.TryActivate(node);
     internal bool PlayKill(FalloutFormKey reference) => _nativeReferences!.KillActor(reference, NativePlayerReference, 1, _nativeGlobals);
     internal string PlaySay(FalloutFormKey who, string line)

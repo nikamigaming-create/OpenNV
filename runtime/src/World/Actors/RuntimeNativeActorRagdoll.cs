@@ -39,7 +39,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         get
         {
             var torso = _skeleton.BoneIndex(_parts.Single(part => part.Type == 0).Node);
-            var body = _bodies.FirstOrDefault(value => value.Bone == torso) ?? _bodies[0];
+            var body = _bodies.FirstOrDefault(value => value.Bone == torso) ?? _bodies.FirstOrDefault();
+            if (body is null) return _skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(torso);
             return body.Node.GlobalTransform * body.Attachment.AffineInverse();
         }
     }
@@ -158,10 +159,10 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
                 }
                 finally { built.Body.Free(); }
             }
-            if (result._bodies.Count == 0) throw new NotSupportedException("Actor has no source ragdoll bodies.");
+            // A talking machine is made in one piece: with nothing loose on it, it is dead where it stands.
             // Decode and validate every reached constraint before health changes.
             var joints = result._bodies.SelectMany(body => ((FalloutNifRigidBody)source.ReadObject(body.Source)).Constraints)
-                .Where(index => index >= 0).Distinct().Select(source.ReadRagdollConstraint).ToArray();
+                .Where(index => index >= 0 && source.IsJoint(index)).Distinct().Select(source.ReadRagdollConstraint).ToArray();
             if (joints.Any(joint => !result._bySource.ContainsKey(joint.Header.EntityA) || !result._bySource.ContainsKey(joint.Header.EntityB)))
                 throw new InvalidDataException("Ragdoll joint leaves the actor's body graph.");
             result._bodies.Sort((left, right) => left.Bone.CompareTo(right.Bone));
@@ -264,6 +265,11 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.AngularLowerLimit, lower);
             PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.AngularUpperLimit, upper);
         }
+        // A powered joint (a big turret's gun) holds where it stands for as long as its motor is strong enough.
+        if (source.Motor is not FalloutNifPositionConstraintMotor { Enabled: true } motor) return;
+        PhysicsServer3D.Generic6DofJointSetFlag(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisFlag.EnableAngularMotor, true);
+        PhysicsServer3D.Generic6DofJointSetParam(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisParam.AngularMotorTargetVelocity, 0);
+        PhysicsServer3D.Generic6DofJointSetParam(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisParam.AngularDriveTorqueLimit, Mathf.Min(motor.MaximumForce, 1e6f) * reach * reach);
     }
 
     internal void Activate()

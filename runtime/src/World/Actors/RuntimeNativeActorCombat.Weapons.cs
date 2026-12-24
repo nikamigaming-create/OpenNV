@@ -161,9 +161,9 @@ internal sealed partial class RuntimeNativeActorCombat
     }
 
     private Transform3D MuzzlePose() => _enemyObject is not null ?
-        _enemyWeapon is { IsThrownWeapon: true } or { IsMine: true } ? _enemyObject.ReleaseTransform(_skeleton) : _enemyObject.Socket(_skeleton, "ProjectileNode") :
+        _enemyWeapon is { IsThrownWeapon: true } or { IsMine: true } ? _enemyObject.ReleaseTransform(_skeleton) : _enemyObject.MuzzleTransform(_skeleton) :
         _skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(_skeleton.BoneIndex(_embeddedMuzzle!.BoneName.ToString()));
 
     private Node3D MuzzleNode() => _embeddedMuzzle is not null ? _embeddedMuzzle :
-        _enemyObject!.Nodes.Single(node => node.GetMeta("opennv_nif_source_name", "").AsString() == "ProjectileNode");
+        _enemyObject!.Muzzle;
 }

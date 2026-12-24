@@ -191,7 +191,7 @@ public partial class RuntimeCoordinator
     }
 
     private NativeHudTarget? NativeAimedTarget() =>
-        _nativePlayer?.AimedObject() is { } collider ? NativeTargetFor(collider) : null;
+        _nativePlayer is { VatsCameraActive: false } player && player.AimedObject() is { } collider ? NativeTargetFor(collider) : null;
 
     private NativeHudTarget? NativeTargetFor(Node collider)
     {

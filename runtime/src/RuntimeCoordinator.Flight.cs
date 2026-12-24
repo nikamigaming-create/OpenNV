@@ -44,7 +44,7 @@ public partial class RuntimeCoordinator
         var placed = editorIds.Select(name =>
         {
             var basis = new[] { "NPC_", "CREA", "ACTI", "CONT", "FURN", "AMMO", "WEAP", "MISC", "MSTT", "STAT", "LIGH", "PROJ", "EXPL" }.SelectMany(records.EffectiveRecords).First(row => row.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID") is { } id && System.Text.Encoding.ASCII.GetString(id.Data.Span).TrimEnd('\0') == name);
-            var made = place.InvokeValue([new(FalloutScriptValue.Form(records.RuntimeFormId(basis.FormKey))), new(1), new(260), new(side++ % 4)]); return (Name: name + ":" + basis.Signature, Key: made.FormKey(records));
+            var made = place.InvokeValue([new(FalloutScriptValue.Form(records.RuntimeFormId(basis.FormKey))), new(1), new(OS.GetEnvironment("OPENNV_PLACE_FAR") is { Length: > 0 } far ? float.Parse(far, System.Globalization.CultureInfo.InvariantCulture) : 260), new(side++ % 4)]); return (Name: name + ":" + basis.Signature, Key: made.FormKey(records));
         }).ToArray();
         return () => [.. placed.Select(one =>
         {
@@ -127,6 +127,21 @@ public partial class RuntimeCoordinator
         _nativePlayer.LookToward(who.Value.GlobalPosition + Vector3.Up * 1.5f); return $"{who.Key} of {near.Length} busy={_nativeOpeningStageDriver!.Hello(who.Key)}";
     }
     /// <summary>What the place around the player is made of and why any of it might not be drawn, for tools.</summary>
+    /// <summary>Everybody within so many metres.</summary>
+    internal string Near(float metres) => string.Join(" | ", _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc or World.Actors.RuntimeNativeCreature)
+        .Select(pair => (pair.Key, pair.Value, Far: pair.Value.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition))).Where(row => row.Far <= metres).OrderBy(row => row.Far)
+        .Select(row => $"{row.Key} {_nativeReferences!.ActorDisplayName(row.Key)} {row.Far:f1}m at={row.Value.GlobalPosition:f1} seen={row.Value.IsVisibleInTree()} parts={row.Value.FindChildren("*", "MeshInstance3D", true, false).Count}"))
+        + string.Join("", _nativeReferences!.CapturePlacedAtRuntime().Select(one => $" | put {one.Id:x8} of {one.Base} in {_nativeReferences.Get(_nativePluginStack!.RuntimeFormKey(one.Id)).Cell} node={(_nativeReferencePresentation.Nodes.TryGetValue(_nativePluginStack.RuntimeFormKey(one.Id), out var node) ? node.GetType().Name + node.GetChildCount() : "none")}"));
+
+    /// <summary>What the light and the picture's grading come to where the player stands.</summary>
+    internal string LightState()
+    {
+        var children = _nativeCurrentCellRoot!.GetChildren(); var sky = children.OfType<Presentation.Rendering.RuntimeNativeExteriorEnvironment>().SingleOrDefault();
+        var frame = children.OfType<Presentation.Rendering.RuntimeNativeImageSpace>().SingleOrDefault()?.Frame;
+        return $"weather={sky?.GetMeta("opennv_source_weather")} {sky?.LightState} luminance={frame?.TargetLuminance} cinematic={frame?.Cinematic} tint={frame?.Tint} fade={frame?.Fade} sun={frame?.SunlightDimmer} sky={frame?.SkyScale} "
+            + $"over={string.Join(",", frame?.Active.Select(one => one.Source.EditorId) ?? [])} slots={string.Join(",", frame?.Weather?.Select(one => $"{one.Slot}:{one.Strength:f2}:{one.Source?.EditorId}") ?? [])}";
+    }
+
     internal string Room()
     {
         var eye = GetViewport().GetCamera3D(); var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -174,6 +189,14 @@ public partial class RuntimeCoordinator
     }
 
     /// <summary>Sets the clock as a script's SetGameHour would; the sky, the lights and everyone's day follow it.</summary>
+    /// <summary>The scene a new game opens with lays its own haze over the eyes and takes it away at its end. A flight skips the scene.</summary>
+    internal void ClearEyes()
+    {
+        // Fallout 3's birth goes on by its own clock and would lay the haze down again.
+        foreach (var birth in _nativePluginStack!.EffectiveRecords("QUST").Where(quest => quest.ReadSubrecords().Any(field => field.Signature == "EDID" && System.Text.Encoding.ASCII.GetString(field.Data.Span).TrimEnd('\0') == "CG00")).ToArray())
+            GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")}");
+        foreach (var left in _nativeImageSpaceState.Active.ToArray()) _nativeImageSpaceState.Remove(left.Source.Form);
+    }
     internal void SetHour(float hour) { _nativeGameTime!.SetHour(hour); _nativeGameTime.AdvanceSimulation(0); }
 
     /// <summary>Moves the player as a script of the game would, through the same queue.</summary>

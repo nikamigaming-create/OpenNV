@@ -150,6 +150,11 @@ internal sealed partial class NativeActorWeaponAttachment
         throw new InvalidOperationException("Weapon source node left its owned attachment graph.");
     }
 
+    /// <summary>Where shots leave the weapon: its marked muzzle, or the weapon itself when its maker marked none.</summary>
+    internal Node3D Muzzle => Nodes.FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().Equals("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ??
+        Nodes.FirstOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString().StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ?? Root;
+    internal Transform3D MuzzleTransform(RuntimeNativeNifSkeleton skeleton) => skeleton.Node.GlobalTransform * TransformInSkeleton(skeleton, Muzzle);
+
     internal bool HasSocket(string name) => Nodes.Any(node =>
         node.GetMeta("opennv_nif_source_name", "").AsString().Equals(name, StringComparison.OrdinalIgnoreCase));
 
