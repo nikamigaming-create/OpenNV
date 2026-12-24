@@ -194,7 +194,7 @@ public partial class RuntimeCoordinator
     {
         // Fallout 3's birth goes on by its own clock and would lay the haze down again.
         foreach (var birth in _nativePluginStack!.EffectiveRecords("QUST").Where(quest => quest.ReadSubrecords().Any(field => field.Signature == "EDID" && System.Text.Encoding.ASCII.GetString(field.Data.Span).TrimEnd('\0') == "CG00")).ToArray())
-            GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")}");
+            GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")} {PlaySay(PlayKey(0x14), "setinchargen 0")}");
         foreach (var left in _nativeImageSpaceState.Active.ToArray()) _nativeImageSpaceState.Remove(left.Source.Form);
     }
     internal void SetHour(float hour) { _nativeGameTime!.SetHour(hour); _nativeGameTime.AdvanceSimulation(0); }

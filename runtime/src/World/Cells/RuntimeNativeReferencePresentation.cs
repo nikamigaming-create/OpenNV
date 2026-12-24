@@ -306,6 +306,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         var key = effect.Target ?? throw new InvalidDataException("Reference presentation effect has no target.");
         if (effect.Kind == FalloutReferenceEffectKind.Texture)
         {
+            if (OutOfSight(key)) return; // Seen by nobody; what it looks like is read again when it is put up.
             var node = Resolve(key) ?? throw new NotSupportedException($"Texture target {key} has no loaded model.");
             SwapTexture(node, effect.NodeName ?? throw new InvalidDataException("Texture node is absent."),
                 effect.TexturePath ?? throw new InvalidDataException("Texture path is absent."));
@@ -313,7 +314,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         }
         if (effect.Kind == FalloutReferenceEffectKind.DoorOpenState)
         {
-            if (Resolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
+            if (TryResolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
             else if (!_world.SwingUnseen(key, effect.Enable)) throw new NotSupportedException($"Reference {key} has no source Open/Close motion owner.");
             return;
         }

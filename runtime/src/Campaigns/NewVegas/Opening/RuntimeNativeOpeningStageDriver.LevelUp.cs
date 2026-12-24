@@ -50,7 +50,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private FalloutLevelUpAdmission ReadLevelUpAdmission() => new(
         !GetTree().Paused && _vitals.State.ExactHitPoints > 0 && !_moviePlaying &&
-        !_player.FurnitureActive && !_player.ModalInput && _conversation?.Active != true && _speech?.Active != true &&
+        !_player.FurnitureActive && !_player.ModalInput && _conversation?.Active != true && // Others may go on talking to each other.
         _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
         _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null &&
         TerminalSaveBlocker is null && !_scripts.References!.PlayerMoves.Pending);
@@ -73,7 +73,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw new NotSupportedException("Level-up rows differ from the current skill catalog.");
         _levelUpPerks = _pluginStack.EffectiveRecords("PERK")
             .Select(record => FalloutLevelUpPerkSource.Read(_pluginStack, record.FormKey))
-            .Where(perk => !perk.Trait && perk.Playable && !perk.Hidden)
+            // The perks that are only ever a reward name no level at all.
+            .Where(perk => !perk.Trait && perk.Playable && !perk.Hidden && perk.MinimumLevel > 0)
             .OrderBy(perk => perk.Name ?? perk.EditorId, StringComparer.Ordinal).ToArray();
         var world = _scripts.References!;
         var player = _pluginStack.RuntimeFormKey(0x14);
@@ -93,6 +94,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             Acquire);
     }
 
+    private int _levelUpWaited;
     private void AdvancePlayerAdvancement(bool waits)
     {
         if (_advancement is null) return;
@@ -102,7 +104,14 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (_levelUpMenu is null) _advancement.ReopenMenu();
             return;
         }
-        if (!waits) _advancement.TryOpen(_scripts.Session.InCharGen);
+        if (!waits && _advancement.TryOpen(_scripts.Session.InCharGen)) { _levelUpWaited = 0; return; }
+        if (!_advancement.Waits) { _levelUpWaited = 0; return; }
+        // A level that is due and does not come is said once, with what is in its way.
+        if (_levelUpWaited < 900 && ++_levelUpWaited == 900)
+            GD.Print($"OPENNV_LEVEL_UP_WAITS level={_vitals.State.Level} experience={_vitals.State.ExperiencePoints} meter={waits} birth={_scripts.Session.InCharGen} paused={GetTree().Paused} " +
+                $"movie={_moviePlaying} seat={_player.FurnitureActive} modal={_player.ModalInput} talk={_conversation?.Active == true} speech={_speech?.Active == true} terminal={TerminalSaveBlocker} " +
+                $"entries={_nameEntry is not null},{_raceSexEntry is not null},{_vigorEntry is not null},{_specialBookEntry is not null},{_tagSkillEntry is not null},{_traitEntry is not null},{_recipeMenu is not null},{_barterMenu is not null} " +
+                $"moves={_scripts.References!.PlayerMoves.Pending}");
     }
 
     private void PresentLevelUpMenu(FalloutLevelUpMenuSession session)

@@ -64,6 +64,8 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
     internal byte[] Colors { get; init; } = [];
     /// <summary>Whether this is weather that the game counts as rain.</summary>
     internal bool Rains { get; init; }
+    /// <summary>Pleasant 1, cloudy 2, rainy 4, snowy 8. Weather that names no kind goes with everything.</summary>
+    internal uint Kind { get; init; } = 15;
     internal int TimeSamples => SunlightRgba.Length / 4;
     internal static FalloutWeatherLighting Read(FalloutPluginRecord record)
     {
@@ -77,6 +79,7 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
             Convert.ToHexString(SHA256.HashData(data.Span)).ToLowerInvariant())
         {
             Colors = data.ToArray(),
+            Kind = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: >= 12 } sort && (sort.Span[11] & 15) is var named and not 0 ? (uint)named : 15,
             Rains = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: >= 12 } kind && (kind.Span[11] & 4) != 0
         };
     }

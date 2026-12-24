@@ -291,12 +291,14 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _experience = new(pluginStack, _vitals, () => _playerSkills.PerkEntries);
         _experience.BindPerkConditions(PlayerExperienceCondition);
         BindExperienceMeter();
-        if (!FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack))
-            ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
-                FalloutLevelUpSkillRate.NewVegas, FalloutLevelUpSkillBudget.SourceContractSha256),
-                (intelligence, level) => FalloutLevelUpSkillBudget.ReadBudget(intelligence, level,
-                    _playerSkills.PerkEntries, PlayerExperienceCondition),
-                (before, derived) => before.WithDerivedMaximums(derived), restore?.State.PlayerAdvancement);
+        var fallout3 = FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack);
+        ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
+            fallout3 ? FalloutLevelUpSkillRate.RestoredSkillPointBase : FalloutLevelUpSkillRate.NewVegas,
+            fallout3 ? FalloutLevelUpSkillBudget.Fallout3ContractSha256 : FalloutLevelUpSkillBudget.SourceContractSha256),
+            (intelligence, level) => fallout3
+                ? FalloutLevelUpSkillBudget.ReadFallout3Budget(_pluginStack, intelligence, _playerSkills.PerkEntries, PlayerExperienceCondition)
+                : FalloutLevelUpSkillBudget.ReadBudget(intelligence, level, _playerSkills.PerkEntries, PlayerExperienceCondition),
+            (before, derived) => before.WithDerivedMaximums(derived), restore?.State.PlayerAdvancement);
         _ingestibles = new(pluginStack, inventory, _vitals,
             FalloutBodyPartData.Read(pluginStack.GetEffective(pluginStack.RuntimeFormKey(0x1d))),
             _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues, PlayerEffects());

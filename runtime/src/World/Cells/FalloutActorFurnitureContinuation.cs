@@ -142,8 +142,7 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
         else if (DialoguePackage)
             _ = FalloutDialoguePackage.ReadSeated(package, source, Furniture!.Value);
         else if (source.Procedure == 0) _ = FalloutFindFurniturePackage.Read(package);
-        else if (source.Procedure != 6 || source.LocationType != 0 || source.LocationRadius != 0 ||
-            source.LocationReference != Furniture) throw new InvalidDataException("Saved furniture has no supported source procedure.");
+        else if (!FalloutPackageTravelGoal.LeadsTo(world, actor.Reference, source, Furniture)) throw new InvalidDataException("Saved furniture has no supported source procedure.");
         if (Phase == 0 && source.Procedure != 0) throw new InvalidDataException("Saved search has no source Find Furniture procedure.");
         if (Furniture is { } furniture)
         {

@@ -11,8 +11,7 @@ internal partial class RuntimeNativeNpc
         // Both resident binding and restored furniture approaches retain the
         // original PACK declaration. Do not consult a preceding portal leg or
         // another procedure's retained movement when choosing locomotion.
-        if (_aiPackage?.FormKey != source.Form || source.LocationType != 0 ||
-            source.LocationReference != _reservedFurniture)
+        if (_aiPackage?.FormKey != source.Form || !FalloutPackageTravelGoal.LeadsTo(_aiWorld!, Appearance.Reference!.Value, source, _reservedFurniture))
             throw new InvalidDataException("Furniture Travel movement differs from its active package and reserved destination.");
         return ((source.Flags & 0x2000) != 0, (source.Flags & 0x20000) != 0, (source.Flags & 0x800000) != 0);
     }

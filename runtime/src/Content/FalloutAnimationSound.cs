@@ -93,8 +93,7 @@ internal static class FalloutAnimationSound
         var unsupported = source.Flags & ~(supported | FalloutSoundFlags.PlayAtRandom | FalloutSoundFlags.RandomLocation | FalloutSoundFlags.StartAtRandomPosition);
         if (unsupported != 0)
             throw FalloutSoundPlaybackContract.Unsupported(source, $"KF sound flags 0x{(ushort)unsupported:x4}, including any loop stop/envelope owner");
-        if (source.StopTime != source.StartTime)
-            throw FalloutSoundPlaybackContract.Unsupported(source, "sound scheduling against the authoritative world clock");
+        // The hours of a sound are kept by whoever lets it be heard by itself: a place or a stretch of country. Asked for by name it is played now.
         if (!ownsLoopStop && (source.LoopStartSample != 0 || source.LoopEndSample != 0))
             throw FalloutSoundPlaybackContract.Unsupported(source, "KF loop points without a loop stop owner");
         _ = FalloutSoundLoop.Read(source);

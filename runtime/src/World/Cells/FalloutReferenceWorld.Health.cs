@@ -75,6 +75,9 @@ internal sealed partial class FalloutReferenceWorld
         actor.Engagement is { } engagement && engagement.Target == _enginePlayer &&
         IsEnabled(actor.Reference) && actor.Injury?.Dead != true);
 
+    /// <summary>Whether somebody around is looking for what they heard or lost sight of.</summary>
+    internal bool PlayerHunted() => ResidentInstances.Any(actor => actor.Investigation is not null && IsEnabled(actor.Reference) && actor.Injury?.Dead != true);
+
     internal FalloutFormKey? SelectedCombatTarget(FalloutFormKey reference)
     {
         var actor = Actor(reference);

@@ -131,7 +131,21 @@ public sealed partial class FlightAudit
             }
             else if (Time.GetTicksMsec() - since > (_game.PlaySearch.StartsWith("no search", StringComparison.Ordinal) ? 15000u : 40000u)) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch + " trail" + _game.PlayTrail); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
         }
-        legs.Halt(); var seconds = (Time.GetTicksMsec() - began) / 1000.0; var where = _game.PlayWhere;
+        legs.Halt();
+        // What stands a little off the ground people walk on is gone to as near as that ground reaches, and the rest straight ahead.
+        if (near < 9 && _game.PlayPlace == from && (ended.Contains("source destination radius", StringComparison.Ordinal) || ended.Contains("pickable surface", StringComparison.Ordinal)))
+        {
+            if (!await Walk(reference, near < 4 ? 4.5f : 10) || _game.PlayPlace != from) return _game.PlayPlace != from;
+            if (_game.PlayNode(reference) is { } thing) await Scramble([thing.GlobalPosition]); return _game.PlayPlace == from && _game.PlayAway(reference) <= near + 6;
+        }
+        // Three steps short of somebody, a person who is held up by a bush or a table edge goes around it by feel.
+        if (ended == "wedged" && _game.PlayPlace == from && _game.PlayAway(reference) < 5 && _game.PlayNode(reference) is { } close)
+            for (var tries = 0; tries < 3 && ended.Length != 0; tries++)
+            {
+                var at = _game.PlayStands; var ahead = close.GlobalPosition - at; var aside = new Vector3(-ahead.Z, 0, ahead.X).Normalized() * (tries == 0 ? 0 : tries == 1 ? 1.6f : -1.6f);
+                await Scramble(tries == 0 ? [close.GlobalPosition] : [at + ahead * .3f + aside, close.GlobalPosition]); if (_game.PlayAway(reference) <= near + .6f) ended = "";
+            }
+        var seconds = (Time.GetTicksMsec() - began) / 1000.0; var where = _game.PlayWhere;
         if (!doing.Contains("is disabled", StringComparison.Ordinal)) Note("walk", leg, ended.Length == 0, ended.Length == 0 ? "" : $"{ended.Split(". ")[0]} while {doing} at {where}");
         Report($"OPENNV_QUEST_WALK {reference} {far.ToString("f0", CultureInfo.InvariantCulture)} m in {seconds.ToString("f0", CultureInfo.InvariantCulture)} s {(ended.Length == 0 ? "arrived" : $"STUCK {ended} while {doing} at {where}")}"); return ended.Length == 0;
     }

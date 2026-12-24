@@ -14,6 +14,8 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
     private readonly Action<string> _failure;
     private readonly FalloutReferencePrimitive? _volume;
     private readonly float _unitsToMetres;
+    /// <summary>The hour by the world's clock, for sounds that keep hours.</summary>
+    internal Func<float>? Hour { get; init; }
     private bool _started;
     private bool _sourceRetired;
     private string? _retirementError;
@@ -70,7 +72,8 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         try
         {
             _sounds.RequirePcmRestored();
-            var eligible = _world.IsEnabled(_reference) && !_world.Get(_reference).Destroyed;
+            var eligible = _world.IsEnabled(_reference) && !_world.Get(_reference).Destroyed &&
+                (_source.StartTime == _source.StopTime || Hour is null || FalloutAcousticSpace.AtThisHour(_source, Hour()));
             if (!eligible) { StopSource(); return; }
             if (_started && _generation is { } generation)
             {

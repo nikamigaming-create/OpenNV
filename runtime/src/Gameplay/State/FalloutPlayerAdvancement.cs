@@ -11,7 +11,8 @@ internal sealed record FalloutLevelUpRules(FalloutLevelUpSkillRate SkillRate, in
     {
         var rules = new FalloutLevelUpRules(rate,
             FalloutPlayerLevelCap.Read(records),
-            unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelsPerPerk")),
+            // Fallout 3 has no such setting: every level brings a perk.
+            records.IsStandaloneFallout3 ? 1 : unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelsPerPerk")),
             unchecked((int)FalloutGameSettingIntegers.Read(records, "iSkillPointsTagSkillMult")),
             rate == FalloutLevelUpSkillRate.RestoredSkillPointBase ?
                 unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelUpSkillPointsBase")) : 0);
@@ -103,6 +104,8 @@ internal sealed class FalloutPlayerAdvancement
         try { if (Due()) _pending = true; }
         catch (Exception error) { throw Retain(error); }
     }
+
+    internal bool Waits => _pending && Menu is null && _openingLevel is null;
 
     internal bool TryOpen(bool inCharacterGeneration)
     {

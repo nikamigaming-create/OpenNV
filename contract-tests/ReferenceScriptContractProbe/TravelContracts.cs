@@ -652,7 +652,7 @@ internal static class TravelContracts
         using var world = new FalloutReferenceWorld(records);
         var actor = Key(0x901); var marker = Key(0x902); var door = Key(0x903);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) is null, "Somebody never given a routine was said to be in one.");
         Reject(() => world.TravelPortal(actor, Key(0x801)));
         world.UnlockReference(door);
         world.SetPlacement(marker, new(Key(0x801), [70, 80, 90], [0, 0, 0]));
@@ -697,14 +697,14 @@ internal static class TravelContracts
         state.QueryCurrentPackage = null;
         var handoffAssignment = state.PackageAssignment!;
         state.PackageAssignment = handoffAssignment with { Done = true };
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) is null, "Somebody whose routine has ended was said to be in it still.");
         state.PackageAssignment = handoffAssignment with { Sha256 = new string('0', 64) };
         Reject(() => world.CurrentPackage(actor));
         state.PackageAssignment = handoffAssignment;
         state.PackageMotion = template with { Travel = receipt with { PortalArrival = new(door, door) } };
         Reject(() => world.CurrentPackage(actor));
         state.PackageMotion = template with { Travel = progress };
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) == package.FormKey, "Somebody without a live owner was not said to be in the routine last given.");
         state.PackageMotion = template with { Travel = receipt };
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         using (var cold = new FalloutReferenceWorld(records))

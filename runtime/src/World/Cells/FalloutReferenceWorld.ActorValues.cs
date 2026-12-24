@@ -127,7 +127,7 @@ internal sealed partial class FalloutReferenceWorld
     internal void ResetHealth(FalloutFormKey reference)
     {
         var health = Health(reference);
-        if (IsDead(reference)) throw new NotSupportedException("ResetHealth cannot substitute for resurrection.");
+        if (IsDead(reference)) return; // It heals; it does not bring anybody back.
         var actor = Actor(reference);
         actor.ActorValues["health"] = health with { Damage = 0 };
         if (actor.Injury is { } injury) actor.Injury = injury with { LimbDamage = new Dictionary<byte, float>() };

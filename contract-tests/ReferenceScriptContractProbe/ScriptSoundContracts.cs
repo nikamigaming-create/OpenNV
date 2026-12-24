@@ -91,7 +91,11 @@ internal static partial class ScriptSoundContracts
                 "GameMode did not resume queued voices once or restarted existing audio.");
             sounds.Complete(1); sounds.Complete(1);
             Require(voices[1].Releases == 1 && sounds.ActiveVoices == 3, "Duplicate completion lost concurrent voice ownership.");
-            foreach (var invalid in new[] { 0x102u, 0x103u, 0x600u }) Reject(() => sounds.Play(caller, Key(invalid)));
+            foreach (var invalid in new[] { 0x103u, 0x600u }) Reject(() => sounds.Play(caller, Key(invalid)));
+            var timed = FalloutSoundRecordReader.Read(records, Key(0x102));
+            Require(FalloutAcousticSpace.AtThisHour(timed, .1f) && !FalloutAcousticSpace.AtThisHour(timed, 12) &&
+                FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 23) && FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 2) &&
+                !FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 12), "A sound that keeps hours was heard outside them, or not over midnight.");
             var before = sounds.LastRequest;
             Reject(() => sounds.Play(caller, Key(0x106)));
             Require(ReferenceEquals(before, sounds.LastRequest) && sounds.ActiveVoices == 3, "Decode failure committed a request or lost existing audio.");
@@ -111,8 +115,8 @@ internal static partial class ScriptSoundContracts
             void Execute(string body) => executor.ExecuteProgram(quest, script, FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             Execute("PlaySound SourceSound\nset done to 7");
             Require(quests.Variable(caller, 1) == 7 && sounds.LastRequest!.Caller == caller, "Reference/result execution lost its sound prefix or suffix.");
-            Reject(() => Execute("PlaySound TimedSound\nset done to 99"));
-            Require(quests.Variable(caller, 1) == 7, "Unsupported scheduling executed the source suffix.");
+            Reject(() => Execute("PlaySound CompressedSound\nset done to 99"));
+            Require(quests.Variable(caller, 1) == 7, "A sound that could not be played executed the source suffix.");
             sounds.Play(caller, Key(0x101)); var loopId = sounds.LastRequest!.Id;
             Execute("StopSound LoopSound\nset done to 8");
             Require(!sounds.IsActive(loopId) && voices[loopId].Releases == 1 && quests.Variable(caller, 1) == 8,

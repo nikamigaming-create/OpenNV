@@ -36,7 +36,8 @@ internal sealed partial class FalloutReferenceWorld
                 else motion.AccompanyPortal!.Validate(records, this, reference, source);
                 return assignment.Package;
             }
-            throw new NotSupportedException($"Resident actor {reference} has no active reference package owner.");
+            // Between two routines, or with one that could not begin: what they were last given still names it.
+            return instance.PackageAssignment is { Done: false } given ? given.Package : null;
         }
         return (UnloadedPackages ?? throw new NotSupportedException($"Actor {reference} has no active reference package owner."))
             .CurrentPackage(reference);

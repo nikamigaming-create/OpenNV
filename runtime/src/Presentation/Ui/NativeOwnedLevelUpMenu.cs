@@ -90,7 +90,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
                 _skills.Rows.Add(row);
                 foreach (var (name, id, direction) in new[]
                 {
-                    ("LUM_Template_LeftArrow", 13, -1), ("LUM_Template_RightArrow", 14, 1),
+                    ("LUM_Template_LeftArrow", records.IsStandaloneFallout3 ? 12 : 13, -1), ("LUM_Template_RightArrow", records.IsStandaloneFallout3 ? 13 : 14, 1),
                 })
                 {
                     var arrow = tile.Descendants().Single(value => (string?)value.Attribute("name") == name);
@@ -262,7 +262,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
                 else
                 {
                     _tiles.Bind(row.Tile, "_selected", _owner.SelectedPerk?.Form == row.Perk!.Form ? 1 : 0);
-                    _tiles.Bind(row.Tile, "_enabled", _owner.PerkEnabled(row.Perk!.Form) ? 1 : 0);
+                    var open = _owner.PerkEnabled(row.Perk!.Form); _tiles.Bind(row.Tile, "_enabled", open ? 1 : 0); _tiles.Bind(row.Tile, "_TextAlpha", open ? 255 : 128);
                 }
                 y += _tiles.Number(row.Tile, "height");
                 row.Button.Visible = page == Current;
@@ -328,8 +328,19 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
         {
             if (input is InputEventMouseButton { Pressed: true } mouse && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             { Scroll(mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1); GetViewport().SetInputAsHandled(); }
-            if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
+        });
+    }
+
+    // The keys come before the buttons' own focus, which would take the first arrow for a step to the next button. A held arrow repeats.
+    public override void _Input(InputEvent input)
+    {
+        if (Error is not null || _submitted || input is not InputEventKey { Pressed: true } key || key.Echo && key.Keycode is not (Key.Left or Key.Right or Key.Up or Key.Down)) return;
+        Try(() =>
+        {
             if (_shortcuts.TryGetValue(key.Keycode, out var action)) { action(); GetViewport().SetInputAsHandled(); return; }
+            // The framed row is the one meant, whichever button had the focus on the page before.
+            if (_focused?.Perk is { } framed && key.Keycode is Key.Enter or Key.KpEnter && _owner.PerkEnabled(_focused!.Perk!.Form))
+            { _owner.SelectPerk(framed.Form); Refresh(); GetViewport().SetInputAsHandled(); return; }
             if (_focused?.Skill is { } skill && key.Keycode is Key.Left or Key.Right)
             {
                 _owner.ChangeSkill(skill, key.Keycode == Key.Left ? -1 : 1); Refresh(); GetViewport().SetInputAsHandled();
@@ -342,6 +353,10 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
             }
         });
     }
+    /// <summary>The key somebody would press next who puts the points into the first skills with room and takes the first perk open to them.</summary>
+    internal Key NextKey => _owner.CanContinue ? Key.A : _owner.Page == FalloutLevelUpPage.Perks ? _focused?.Perk is { } perk && _owner.PerkEnabled(perk.Form) ? Key.Enter : Key.Down :
+        _focused?.Skill is { } skill && _owner.CanChangeSkill(skill, 1) ? Key.Right : Key.Down;
+
     private void Try(Action action)
     {
         if (Error is not null || _submitted || _leaving) return;

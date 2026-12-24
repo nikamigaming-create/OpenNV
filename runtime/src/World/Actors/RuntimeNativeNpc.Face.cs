@@ -35,9 +35,7 @@ internal partial class RuntimeNativeNpc
     internal void ConfigureFaceAnimation(FalloutPluginStack records)
     {
         if (_blink is not null) throw new InvalidOperationException("Face animation is already configured.");
-        if (!_faceTargets.ContainsKey("BlinkLeft") && !_faceTargets.ContainsKey("BlinkRight")) return;
-        if (!_faceTargets.ContainsKey("BlinkLeft") || !_faceTargets.ContainsKey("BlinkRight"))
-            throw new NotSupportedException("Bilateral blinking requires both source eyelid morphs.");
+        if (!_faceTargets.ContainsKey("BlinkLeft") || !_faceTargets.ContainsKey("BlinkRight")) return;
         _blink = new(FalloutFaceBlinkSettings.Read(records), _aiRandom.NextUnitFloat);
     }
 

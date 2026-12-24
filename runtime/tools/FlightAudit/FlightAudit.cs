@@ -60,6 +60,7 @@ public sealed partial class FlightAudit : Node
                     else if (parts[0] == "hello") answer = _game.Hello();
                     else if (parts[0] == "aim") answer = parts.Length > 1 ? _game.AimAt(int.Parse(parts[1])) : _game.AimState;
                     else if (parts[0] == "radio") answer = _game.Tune(parts.Length > 1 ? parts[1] : null);
+                    else if (parts[0] == "sounds") answer = _game.NativeWorldAudio;
                     else if (parts[0] == "room") answer = _game.Room();
                     else if (parts[0] == "near") answer = _game.Near(parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : 40);
                     else if (parts[0] == "light") answer = _game.LightState();
@@ -213,10 +214,14 @@ public sealed partial class FlightAudit : Node
         var now = (GC.GetTotalPauseDuration().TotalMilliseconds, GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalAllocatedBytes() / 1048576.0); var was = _memory; _memory = now;
         return $"stood={now.Item1 - was.Item1:f0}ms tidied={now.Item2 - was.Item2}/{now.Item3 - was.Item3}/{now.Item4 - was.Item4} used={now.Item5 - was.Item5:f0}MB kept={GC.GetTotalMemory(false) / 1048576}MB process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:f1} setup={RenderingServer.GetFrameSetupTimeCpu():f1} cpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(seen):f1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(seen):f1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} corners={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:f1}M objects={Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):f0} nodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):f0} bodies={Performance.GetMonitor(Performance.Monitor.Physics3DActiveObjects):f0}";
     }
-    private ulong _answered; private int? _choice; private bool _chosen;
+    private bool _levelling; private ulong _answered; private int? _choice; private bool _chosen;
     private void Answer()
     {
-        if (Engine.GetProcessFrames() - _answered < 12) return; _answered = Engine.GetProcessFrames();
+        if (Engine.GetProcessFrames() - _answered < (_levelling ? 3ul : 12ul)) return; _answered = Engine.GetProcessFrames();
+        // A new level asks for its points and its perk, and nothing else goes on until it has them.
+        var level = GetTree().Root.FindChildren("LevelUpMenu", "Control", true, false).OfType<OpenNV.Runtime.Presentation.Ui.NativeOwnedLevelUpMenu>().FirstOrDefault(menu => !menu.IsQueuedForDeletion() && menu.Error is null);
+        if (level is null != !_levelling) { _levelling = level is not null; GD.Print($"OPENNV_FLIGHT_LEVEL {(_levelling ? "asks" : "given")}"); }
+        if (level is not null) { Press(level.NextKey); return; }
         BaseButton[] rows = [.. GetTree().Root.FindChildren("*", "Control", true, false).OfType<BaseButton>().Where(row => row.IsVisibleInTree() && !row.IsQueuedForDeletion() && row.GetMeta("opennv_source_choice_kind", "").AsString() == "message")];
         if (rows.Length == 0) return;
         // A deed may want one particular answer. The first is given otherwise.

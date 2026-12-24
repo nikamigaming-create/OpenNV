@@ -397,8 +397,8 @@ internal partial class RuntimeNativeNpc
             if (!find.Candidates(_aiStack!, _aiWorld!, Appearance.Reference!.Value, _aiCell!)
                 .Any(reference => reference.FormKey == _furnitureReference)) return false;
         }
-        else if (source.Procedure is not (6 or 15) || source.LocationType != 0 || source.LocationRadius != 0 ||
-            source.LocationReference != _furnitureReference) return false;
+        else if (!FalloutPackageTravelGoal.LeadsTo(_aiWorld!, Appearance.Reference!.Value, source, _furnitureReference) &&
+            (source.Procedure != 15 || source.LocationType != 0 || source.LocationRadius != 0 || source.LocationReference != _furnitureReference)) return false;
         var dialogue = source.Procedure == 15 ? FalloutDialoguePackage.ReadSeated(selected, source, _furnitureReference!.Value) : null;
         // A source package can enable seated conversation after occupation.
         // Its change/end events do not require leaving and re-entering the

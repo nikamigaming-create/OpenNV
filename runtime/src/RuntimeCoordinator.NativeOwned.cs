@@ -1334,7 +1334,7 @@ public partial class RuntimeCoordinator
                     _nativeReferenceDivergences[reference.FormKey.ToString()] = error;
                     GD.PushError($"OPENNV_NATIVE_PLACED_SOUND_DIVERGENCE reference={reference.FormKey}: {error}");
                 })
-            { Transform = ReferenceTransform(reference) };
+            { Transform = ReferenceTransform(reference), Hour = () => _nativeGameTime!.Hour };
             root.AddChild(sound);
             Observe("placed-source-sound-owner");
             return;
@@ -1759,6 +1759,7 @@ public partial class RuntimeCoordinator
                 .Select(field => FalloutDialogueTopic.Text(field.Data.Span)).Single() ?? "VCG00",
             0, _nativeBootstrap?.Controls, restore is null ? _nativeBootstrap?.CaptureStageResults() : null);
         AddChild(_nativeOpeningStageDriver);
+        AddNativeWorldAudio();
         // This owner is part of the load transaction. Native bridge dispatch
         // logs _Ready exceptions without propagating them to that transaction.
         _nativeOpeningStageDriver.InitializeOwnedState();

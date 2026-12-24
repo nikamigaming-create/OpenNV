@@ -110,7 +110,7 @@ internal static class DialoguePackageQueryContracts
             speakerPackage = null;
             Check(context.Evaluate(condition) == 0, "An active owner with no package acquired an invented assignment.");
             speakerState.QueryCurrentPackage = null;
-            Reject(() => context.Evaluate(condition));
+            Check(context.Evaluate(condition) == 0, "Somebody between two routines was said to be in one.");
             Check(context.Evaluate(condition with { RunOn = 2 }) == 0, "A package question about nobody was true of the speaker.");
             ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => world.CurrentPackage(Key(0x903)));

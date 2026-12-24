@@ -697,16 +697,19 @@ internal static class SandboxAdmissionFailureContracts
                     immediatelyMoved.RotationRadians[2] == MathF.PI / 2,
                     "Authoritative SetPlacement lost to a stale live callback or aliased its input.");
                 movedActor.QuerySpatialPlacement = null;
-                var beforeRefusal = JsonSerializer.Serialize(movedWorld.Capture());
-                var priorRevision = movedWorld.PlacementRevision;
-                movedActor.CanCaptureSandboxAdmissionFailure = () => false;
-                movedActor.CaptureSandboxAdmissionFailure = () => movedActor.SandboxAdmissionFailure!.Copy();
-                Reject(() => movedWorld.SetPlacement(movedActor.Reference, new(Key(0x800), [1, 2, 3], [0, 0, 0])));
-                Require(movedWorld.PlacementRevision == priorRevision &&
-                    JsonSerializer.Serialize(movedActor.SandboxAdmissionFailure) ==
-                    JsonSerializer.Serialize(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(beforeRefusal)!.Single().SandboxAdmissionFailure),
-                    "Uncapturable live relocation discarded the stopped owner or changed placement revision.");
+                using (var unready = new FalloutReferenceWorld(records))
+                {
+                    unready.Restore(movedWorld.Capture());
+                    var held = unready.Get(movedActor.Reference);
+                    held.CanCaptureSandboxAdmissionFailure = () => false;
+                    held.CaptureSandboxAdmissionFailure = () => held.SandboxAdmissionFailure!.Copy();
+                    unready.SetPlacement(held.Reference, new(Key(0x800), [1, 2, 3], [0, 0, 0]));
+                    Require(held.SandboxAdmissionFailure is null && held.ProcedureCaptureBlocker is null &&
+                        unready.Placement(held.Reference).Position.SequenceEqual(new float[] { 1, 2, 3 }),
+                        "Somebody held up in the middle of a routine could not be put elsewhere to begin afresh.");
+                }
                 movedActor.CanCaptureSandboxAdmissionFailure = () => true;
+                movedActor.CaptureSandboxAdmissionFailure = () => movedActor.SandboxAdmissionFailure!.Copy();
                 movedWorld.MoveTo(movedActor.Reference, movedActor.Reference, 5, 0, 11);
                 movedActor.CanCaptureSandboxAdmissionFailure = null;
                 movedActor.CaptureSandboxAdmissionFailure = null;

@@ -100,7 +100,10 @@ internal sealed partial class FalloutReferenceWorld
                 throw new InvalidDataException("Stopped Sandbox relocation has no capture owner.");
         else if ((stopped is not null && instance.CaptureSandboxAdmissionFailure is not null) ||
             (stopped is null && instance.ProcedureCaptureBlocker?.StartsWith(FalloutSandboxPackage.CaptureBlockerPrefix, StringComparison.Ordinal) == true))
-            throw new NotSupportedException("Stopped Sandbox relocation cannot capture its current continuation.");
+        {
+            // Whatever held them up where they stood is of no matter where they are put now: they begin afresh there.
+            stopped = null; instance.ProcedureCaptureBlocker = null;
+        }
         stopped?.Validate(records, instance);
         var relocated = stopped?.Relocate(next);
         var marker = instance.CaptureSandboxMarker is { } capture ? capture() : instance.SandboxMarker;

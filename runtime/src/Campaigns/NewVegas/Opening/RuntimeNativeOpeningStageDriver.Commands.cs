@@ -334,7 +334,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void OpenRecipeMenu(FalloutFormKey categoryForm)
     {
         if (_recipeMenu is not null) throw new InvalidOperationException("A recipe menu is already active.");
-        if (_barterMenu is not null || _levelUpMenu is not null || _player.FurnitureActive || _conversation?.Active == true || _speech?.Active == true ||
+        if (_barterMenu is not null || _levelUpMenu is not null || _player.FurnitureActive || _conversation?.Active == true ||
             _nameEntry is not null || _raceSexEntry is not null || _vigorEntry is not null || _specialBookEntry is not null ||
             _tagSkillEntry is not null || _traitEntry is not null)
             throw new InvalidOperationException("Crafting cannot open while another player interaction owns input.");

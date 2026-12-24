@@ -16,8 +16,8 @@ internal readonly record struct FalloutConditionScope(FalloutFormKey? Caller = n
         1 => Target ?? PackageTarget(condition),
         2 => condition.Owner.Plugin.AdjustOptionalFormId(condition.Reference) ??
             throw new FalloutConditionOfNobodyException(),
-        4 when condition.Reference == 0 => LinkedReference?.Invoke(ActualCaller) ??
-            throw new NotSupportedException("Condition has no source-linked reference owner."),
+        4 when condition.Reference == 0 => (LinkedReference ?? throw new NotSupportedException("Condition has no source-linked reference owner."))(ActualCaller) ??
+            throw new FalloutConditionOfNobodyException("Condition asks about a linked reference its subject does not have."),
         _ => throw new NotSupportedException($"Condition run-on {condition.RunOn} has no qualified subject owner."),
     };
 

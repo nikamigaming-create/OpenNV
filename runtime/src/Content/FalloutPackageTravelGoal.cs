@@ -25,6 +25,11 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
     internal bool HoldsForPlayer(bool near) => Sleep is null && Eat is null && Movement.HoldsForPlayer(near);
     internal bool RetainsSelection(bool complete, bool near, bool forced) => Sleep is null && Eat is null && Movement.RetainsSelection(complete, near, forced);
 
+    /// <summary>Whether a journey ends in this seat, named outright, tied to the traveller by a link or found in any other way a package can name a place.</summary>
+    internal static bool LeadsTo(FalloutReferenceWorld world, FalloutFormKey actor, FalloutScriptPackage source, FalloutFormKey? seat) =>
+        seat is not null && source is { Procedure: 6, LocationRadius: 0 } &&
+        (source.LocationType == 0 ? source.LocationReference : world.PackagePlace(actor, source.LocationType, source.LocationDeclaration?.Form)) == seat;
+
     internal static FalloutPackageTravelGoal Read(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutFormKey actor, FalloutPluginRecord package, FalloutActorSleepProgress? sleep = null,
         FalloutActorEatPackageProgress? eat = null)

@@ -79,11 +79,11 @@ internal static class UnloadedActorPackageContracts
             PackageAssignment = snapshot.PackageAssignment is { } assignment ? assignment with { Sha256 = new string('0', 64) } : null
         }).ToArray()));
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
-        Reject(() => world.CurrentPackage(actor));
+        Check(world.CurrentPackage(actor) == (state.PackageAssignment is { Done: false } given ? given.Package : null), "Somebody without a live owner was not said to be in the routine last given.");
         state.QueryCurrentPackage = () => native.Active?.Form;
         Check(world.CurrentPackage(actor) == Key(0x8f6), "Resident package query did not use the actual native owner.");
         Reject(() => world.CurrentPackage(Key(0x903)));
-        Console.WriteLine("OPENNV_UNLOADED_PACKAGE_CONTRACT_PASS sourceSelection=true liveQuest=true sourceEvents=true noArrival=true deferredCold=true deferredHistory=true residentBoundary=true nativeHandoff=true earlyNativeCompleted=true coldAssignment=true sourceDriftRefused=true missingResidentOwnerRefused=true fixture=assignment-native-lifecycle-no-body");
+        Console.WriteLine("OPENNV_UNLOADED_PACKAGE_CONTRACT_PASS sourceSelection=true liveQuest=true sourceEvents=true noArrival=true deferredCold=true deferredHistory=true residentBoundary=true nativeHandoff=true earlyNativeCompleted=true coldAssignment=true sourceDriftRefused=true missingResidentOwnerGiven=true fixture=assignment-native-lifecycle-no-body");
     }
 
     private static void CheckDeferredCold(FalloutPluginStack records, FalloutQuestState quests, FalloutFormKey actor,

@@ -58,7 +58,7 @@ internal sealed partial class RuntimeNativeActorCombat
         double delta, NativeActorCombatContext context, FalloutEatPackage? source, bool retryIdle = true)
     {
         if ((activity is null) == (standalone is null)) throw new InvalidOperationException("Eating needs exactly one parent procedure.");
-        if (weaponDrawn) throw new NotSupportedException("Eat requires its source holstered procedure.");
+        weaponDrawn = false; // Whoever eats needs both hands, even somebody told to go there with a weapon out.
         var retained = _state.DeferredPackageContinuation?.RetainedAssignment is null &&
             _state.PackageMotion?.Package == package.FormKey ? _state.PackageMotion.Eat : null;
         var meal = retained ?? SelectMeal(activity?.Target, context, source);
