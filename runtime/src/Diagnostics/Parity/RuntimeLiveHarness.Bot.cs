@@ -20,6 +20,13 @@ internal sealed partial class RuntimeLiveHarness
         library = _botSkills.State
     };
 
+    /// <summary>Walks to or beside somebody with the player's own keys, for a tool in the same process.</summary>
+    internal void Walk(string reference, string mode, float distance) =>
+        (_bot ?? throw new NotSupportedException("Bot observation/input adapter is unavailable.")).Start(reference, mode, distance, combatTakeover: false, pauseAfter: false);
+    internal string WalkingNow => _bot?.Doing ?? "";
+    internal BotCampaignSkill? Walking => _bot?.CampaignSkill;
+    internal void Halt() { _bot?.Stop(); ReleaseAll(); }
+
     private void EnsureBotSkillLibrary()
     {
         if (_botSkillsLoaded)

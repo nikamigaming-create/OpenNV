@@ -421,10 +421,11 @@ internal partial class RuntimeNativeReferenceEvents : Node
     /// <summary>Has somebody carry out one line of script, for tools.</summary>
     internal void Say(FalloutFormKey who, string line)
     {
-        var record = _records.GetEffective(who);
+        // The player stands in no file; the person they are does.
+        var record = _records.GetEffective(_records.RuntimeFormId(who) == 0x14 ? _records.RuntimeFormKey(7) : who);
         // Any script with a player of its own lends its names.
         var program = _records.EffectiveRecords("SCPT").First(row => row.ReadSubrecords().Any(field => field.Signature == "SCRO" && field.Data.Length == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span) == 0x14));
-        _scripts.ExecutePiece(record, program, [.. program.ReadSubrecords()], line);
+        _scripts.ExecutePiece(record, program, [.. program.ReadSubrecords()], line, who);
     }
 
     /// <summary>A frame with a menu open: the world stands still, and only what its scripts say about menus is carried out.</summary>

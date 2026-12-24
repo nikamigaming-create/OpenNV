@@ -321,8 +321,8 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
     }
 
     /// <summary>Runs a piece of a script's own text by itself, for a check that must reach what no single playthrough does.</summary>
-    internal void ExecutePiece(FalloutPluginRecord owner, FalloutPluginRecord script, IReadOnlyList<FalloutPluginSubrecord> fields, string source) =>
-        Execute(owner.FormKey, Bindings(owner, script, fields), FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, .1,
+    internal void ExecutePiece(FalloutPluginRecord owner, FalloutPluginRecord script, IReadOnlyList<FalloutPluginSubrecord> fields, string source, FalloutFormKey? speaker = null) =>
+        Execute(speaker ?? owner.FormKey, Bindings(owner, script, fields), FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result"), null, .1,
             own: script.Signature == "SCPT" ? null : FalloutScriptEffectLocals.OfResult(script.FormKey, fields));
 
     /// <summary>Does what a perk does with somebody or something the player has chosen it for.</summary>

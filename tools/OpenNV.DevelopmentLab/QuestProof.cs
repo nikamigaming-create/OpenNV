@@ -449,7 +449,7 @@ internal sealed partial class QuestProof
                 Add(label, () => Has("thing", id), 0, Array.FindIndex(fields, field => field.Signature == "ITXT") is var first and >= 0 ? first : fields.Length);
                 break;
             case "PACK":
-                { var conditions = Conditions(0, fields.Length); _infos.Add((id, () => Has("routine", id) && May(record, conditions), [.. _holds.GetValueOrDefault(id) ?? []])); _topicOf[id] = id; Add(label, () => _said.Contains(id), 0, fields.Length); break; }
+                { var conditions = Conditions(0, fields.Length); _infos.Add((id, () => Has("routine", id) && May(record, conditions), [.. _holds.GetValueOrDefault(id) ?? []])); _topicOf[id] = id; Add(label, () => _said.Contains(id), 0, fields.Length, "", () => Needs(record, conditions)); break; }
             default: Add(label, () => true, 0, fields.Length); break;
         }
     }

@@ -77,6 +77,8 @@ internal sealed partial class ReactiveReferenceBot
     private RouteRequest? _request;
     private string? _routeDoor, _resumeMode;
     internal BotCampaignSkill CampaignSkill => new(_reference is not null, _phase, _error, _failureKind);
+    /// <summary>What it is about, and what it waits for when it stands still.</summary>
+    internal string Doing => _reference is null ? "" : _controlWaitReason is { } reason && _phase == "waiting-for-player-control" ? $"{_phase}: {reason}" : _phase;
     internal object State => new
     {
         phase = _phase,

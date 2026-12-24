@@ -136,7 +136,7 @@ public partial class RuntimeCoordinator : Node3D
                 harness.ConfigureRig(ResolveNativeRigReference, ControlNativeRig);
                 harness.ConfigureCampaign(ObserveNativeCampaign, _configuration.Player.DesktopInput.Save.Action,
                     _configuration.Player.DesktopInput.Cancel.Action);
-                AddChild(harness);
+                AddChild(harness); LiveHarness = harness;
             }
             RenderingServer.SetDefaultClearColor(_configuration.Renderer.BackgroundColorRgba.Color());
             Engine.PhysicsTicksPerSecond = _configuration.Simulation.PhysicsTicksPerSecond;
