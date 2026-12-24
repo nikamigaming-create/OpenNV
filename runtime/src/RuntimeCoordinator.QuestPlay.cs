@@ -106,10 +106,12 @@ public partial class RuntimeCoordinator
         }
         catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException) { return []; }
     }
+    internal bool PlayMayMove => _nativePlayer!.SourceControls.Movement;
     internal bool PlayRuns => _nativePlayer!.Running;
     internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
     internal string[] PlaySideActions => [_configuration.Player.DesktopInput.MoveLeft.Action, _configuration.Player.DesktopInput.MoveRight.Action];
     internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;
+    internal void PlayDuck(bool low) { if (_nativePlayer!.Activity.Sneaking != low) Input.ParseInputEvent(new InputEventAction { Action = InputSystem.RuntimeNativeInputControls.Action(8), Pressed = true }); }
     internal void PlayLook(Vector3 point) => _nativePlayer!.LookToward(point);
     internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
     internal string PlayWhere => $"{_nativePlayer!.GlobalPosition:f1} health={_nativeOpeningStageDriver?.Vitals.HitPoints}";
@@ -166,9 +168,9 @@ public partial class RuntimeCoordinator
         [.. _nativeReferencePresentation!.Nodes.Where(row => row.Value is { } node && IsInstanceValid(node) && node.IsInsideTree() && node.GlobalPosition.DistanceTo(middle.GlobalPosition) < metres)
             .Select(row => row.Key).Where(key => PlayKind(key) == "DOOR" && _nativeReferences!.GetLocked(key) != 0)];
     /// <summary>A shut door of this place that stands in the way ahead, within reach.</summary>
-    internal FalloutFormKey? PlayShutDoor(IReadOnlySet<FalloutFormKey> tried)
+    internal FalloutFormKey? PlayShutDoor(IReadOnlySet<FalloutFormKey> tried, IEnumerable<Vector3>? ahead = null)
     {
-        var at = _nativePlayer!.GlobalPosition; Vector3[] way = [at, .. PlayWay.TakeWhile(corner => corner.DistanceTo(at) < 12)];
+        var at = _nativePlayer!.GlobalPosition; Vector3[] way = [at, .. (ahead ?? PlayWay).TakeWhile(corner => corner.DistanceTo(at) < 12)];
         float Off(Vector3 door)
         {
             var least = way.Length == 1 ? new Vector2(door.X - at.X, door.Z - at.Z).Length() : float.PositiveInfinity;

@@ -46,6 +46,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         if (FalloutScriptSession.PlayerScaleValue(scale) != scale) throw new InvalidDataException("Player presentation scale is not source-valid.");
         // Referenced adults have a fixed world-space controller. A scripted
         // growth phase needs its own smaller hull, support probes and step.
+        if (Crouched) Crouch(false);
         var envelope = _sourceEnvelope;
         if (bodyScale != _growthScale && envelope is not null)
             envelope = new NativeHumanoidMovementEnvelope(UnitsToMeters * bodyScale);
@@ -172,8 +173,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         _sourceCamera = null;
         PublishSelfCameraVisibility();
         if (_xr is not null) return;
-        _camera.Transform = new Transform3D(new Basis(Vector3.Right, _pitchRadians),
-            Vector3.Up * _configuration.Player.SpawnCenterHeightMeters + _configuration.Player.DesktopCameraOffsetMeters.Vector3());
+        _camera.Transform = new Transform3D(new Basis(Vector3.Right, _pitchRadians), EyeFromFeet);
     }
 
     internal void SetModalInput(bool modal)
@@ -517,6 +517,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             return;
         }
         AdvanceWater(delta);
+        AdvanceCrouch((float)delta);
         AdvanceExplosionExposure(delta);
         if (_furniturePhase != 0) { _ = AdvanceHitKnockback(delta); AdvanceFurniture(delta); return; }
         var input = _configuration.Player.DesktopInput;

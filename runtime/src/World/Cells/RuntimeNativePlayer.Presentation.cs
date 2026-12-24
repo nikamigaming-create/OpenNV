@@ -153,7 +153,7 @@ internal partial class RuntimeNativePlayer
             _sourceFirstPersonAudioFrame = _camera.GlobalTransform; _sourceAudioFramePublished = true;
             return;
         }
-        var head = Vector3.Up * _configuration.Player.SpawnCenterHeightMeters + _configuration.Player.DesktopCameraOffsetMeters.Vector3();
+        var head = EyeFromFeet;
         var basis = new Basis(Vector3.Right, _pitchRadians);
         // The actual first-person eye frame excludes the third-person pullback.
         // Retained first-person sound emitters keep their original source space.

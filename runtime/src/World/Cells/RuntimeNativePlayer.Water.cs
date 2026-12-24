@@ -28,9 +28,9 @@ internal partial class RuntimeNativePlayer
             var over = RuntimeNativeWater.Over(this, GlobalPosition, CollisionMask);
             _inWater = over is { } water && water.Level > GlobalPosition.Y ? water : null;
             var depth = _inWater is { } deep ? deep.Level - GlobalPosition.Y : 0;
-            Activity.SetSwimming(_furniturePhase == 0 && depth >= PhysicalHeight * (Activity.Swimming ? WadesAgain : SwimsFrom));
+            Activity.SetSwimming(_furniturePhase == 0 && depth >= UprightHeight * (Activity.Swimming ? WadesAgain : SwimsFrom));
             if (IsDefeated?.Invoke() == true || _combatActorValue is not { } value) return;
-            var under = depth > PhysicalHeight * Mouth && value(WaterBreathing) <= 0;
+            var under = depth > UprightHeight * Mouth && value(WaterBreathing) <= 0;
             var lost = _breath.Advance(_presentationRecords!.NumericSettings, delta, under, value(EnduranceValue));
             if (lost > 0) Drown?.Invoke(lost);
             _waterError = null;
@@ -62,7 +62,7 @@ internal partial class RuntimeNativePlayer
         var velocity = HexPresentation ? direction * speed * pace : (look.X * movement.X - look.Z * movement.Y) * speed * pace;
         if (rises || HexPresentation) velocity.Y = Math.Max(velocity.Y, PredictMovementSpeedMeters(false) * pace);
         if (_inWater is not { } water || delta <= 0) return velocity;
-        var room = water.Level - PhysicalHeight * SwimsFrom - GlobalPosition.Y;
+        var room = water.Level - UprightHeight * SwimsFrom - GlobalPosition.Y;
         velocity.Y = Math.Min(velocity.Y, Math.Max(room / delta, -1));
         return velocity;
     }

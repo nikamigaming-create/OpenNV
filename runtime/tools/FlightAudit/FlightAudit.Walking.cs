@@ -79,7 +79,7 @@ public sealed partial class FlightAudit
     {
         static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
         var place = _game.PlayPlace; var way = _game.PlayPath(reference); var next = 0; if (way.Length == 0) return false;
-        var goal = way[^1]; var asked = Time.GetTicksMsec(); var since = asked; var gained = asked; var healed = asked; var stood = _game.PlayStands; var least = float.PositiveInfinity; var opened = false; var side = ""; var start = asked; var begun = stood; var ran = 0f; var step = stood;
+        var goal = way[^1]; var asked = Time.GetTicksMsec(); var since = asked; var gained = asked; var healed = asked; var stood = _game.PlayStands; var least = float.PositiveInfinity; var opened = false; var side = ""; var ducked = 0ul; var start = asked; var begun = stood; var ran = 0f; var step = stood;
         void Aside(string action) { if (side == action) return; if (side.Length != 0) Input.ActionRelease(side); side = action; if (side.Length != 0) Input.ActionPress(side); }
         Input.ActionPress(_game.PlayAheadAction);
         try
@@ -95,11 +95,14 @@ public sealed partial class FlightAudit
                 var left = Flat(way[next], at); for (var index = next + 1; index < way.Length; index++) left += Flat(way[index], way[index - 1]);
                 if (left < least - .5f) { least = left; gained = now; } else if (now - gained > 7000) return false;
                 if (at.DistanceTo(stood) > .3f) { stood = at; since = now; opened = false; Aside(""); Input.ActionRelease(_game.PlayJumpAction); }
-                else if (now - since > 4200) return false;
-                else if (now - since > 900 && !opened)
+                // Low things are gone under, for a few steps.
+                if (ducked != 0 && now - ducked > 2500) { ducked = 0; _game.PlayDuck(false); }
+                else if (now - since > 5200) return false;
+                else if (now - since > 3600 && ducked == 0) { ducked = now; _game.PlayDuck(true); Aside(""); Input.ActionRelease(_game.PlayJumpAction); }
+                else if (now - since > 350 && !opened)
                 {
                     opened = true;
-                    if (_game.PlayShutDoor(doors) is { } shut)
+                    if (_game.PlayShutDoor(doors, way.Skip(next)) is { } shut)
                     {
                         doors.Add(shut); Input.ActionRelease(_game.PlayAheadAction); await Wait(.2); _game.PlaySay(shut, "unlock"); var touched = _game.PlayTouch(shut); await Wait(.3);
                         for (var waited = Time.GetTicksMsec(); !_game.PlayDoorSettled(shut) && Time.GetTicksMsec() - waited < 6000;) { Answer(); await Frames(1); }
@@ -107,7 +110,7 @@ public sealed partial class FlightAudit
                     }
                 }
                 // Held up by an edge: over it, or round it to one side and then to the other.
-                else if (now - since > 400)
+                else if (now - since > 400 && ducked == 0)
                 {
                     if ((now - since) / 450 % 2 == 0) Input.ActionPress(_game.PlayJumpAction); else Input.ActionRelease(_game.PlayJumpAction);
                     Aside(now - since > 3000 ? _game.PlaySideActions[1] : now - since > 1700 ? _game.PlaySideActions[0] : "");
@@ -118,7 +121,7 @@ public sealed partial class FlightAudit
         }
         finally
         {
-            Input.ActionRelease(_game.PlayAheadAction); Input.ActionRelease(_game.PlayJumpAction); Aside("");
+            Input.ActionRelease(_game.PlayAheadAction); Input.ActionRelease(_game.PlayJumpAction); Aside(""); _game.PlayDuck(false);
             GD.Print($"OPENNV_QUEST_RUN {way.Length} corners, {next} passed, {begun.DistanceTo(_game.PlayStands):f0} m away from the start in {(Time.GetTicksMsec() - start) / 1000.0:f1} s, ran {ran:f0} m, running={_game.PlayRuns} at {_game.PlayStands:f1}");
         }
     }
@@ -176,8 +179,8 @@ public sealed partial class FlightAudit
     private void Unbind()
     {
         if (!_game.PlayModal && _game.HandState.Contains("furniture=0 camera=True", StringComparison.Ordinal)) Report($"OPENNV_QUEST_UNBOUND the opening scene still holds the eyes: {_game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage")}");
-        if (_game.PlayModal || _game.PlayTalk is { Stands.Phase: not "closed" } || _game.LiveHarness?.WalkingNow is not { } now || !now.Contains("is disabled", StringComparison.Ordinal)) return;
-        Report($"OPENNV_QUEST_UNBOUND {now}: {_game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols")}");
+        if (_game.PlayModal || _game.PlayTalk is { Stands.Phase: not "closed" } || _game.PlayMayMove) return;
+        Report($"OPENNV_QUEST_UNBOUND movement is switched off: {_game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols")}");
     }
 
     private async Task<bool> Walk(FalloutFormKey reference, float near)

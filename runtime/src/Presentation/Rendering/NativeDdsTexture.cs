@@ -13,6 +13,15 @@ internal static class NativeDdsTexture
     internal static Action<string, bool, int, bool, double>? LoadObserver { get; set; }
     internal static Action<string, double>? ResolveObserver { get; set; }
 
+    // A check that plays without a screen keeps no picture in memory, only its size: without a screen Godot still holds every texel it is given.
+    private static readonly bool Blind = DisplayServer.GetName() == "headless" && OS.GetEnvironment("OPENNV_BLIND") == "1";
+    private static Texture2D? Outline(byte[] payload)
+    {
+        if (!Blind || payload.Length < 8192 || !payload.AsSpan(0, 4).SequenceEqual("DDS "u8)) return null;
+        using var speck = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); var texture = ImageTexture.CreateFromImage(speck);
+        texture.SetSizeOverride(new(BitConverter.ToInt32(payload, 16), BitConverter.ToInt32(payload, 12))); return texture;
+    }
+
     internal static Texture2D Load(byte[] payload, string source, bool normal = false)
         => LoadCore(payload, source, normal, out _);
 
@@ -38,6 +47,7 @@ internal static class NativeDdsTexture
     {
         var observer = LoadObserver;
         var started = observer is null ? 0 : Stopwatch.GetTimestamp();
+        if (Outline(payload) is { } outline) { uploadedBytes = 64; return outline; }
         if (FalloutDdsMipChain.ReadPartial(payload) is { } partial)
         {
             var partialTexture = NativePartialMipTexture.Create(payload, partial);

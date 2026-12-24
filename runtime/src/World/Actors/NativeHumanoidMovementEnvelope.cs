@@ -35,13 +35,13 @@ internal sealed class NativeHumanoidMovementEnvelope
         rootContactOffset = 0f
     };
 
-    internal NativeHumanoidMovementEnvelope(float unitsToMetres)
+    internal NativeHumanoidMovementEnvelope(float unitsToMetres, float share = 1)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0)
             throw new InvalidDataException("Humanoid controller units are invalid.");
         var toMetres = unitsToMetres * HavokToGame;
         var radius = (23f + 17.5f) * .5f * GameToHavok;
-        var halfHeight = 64f * GameToHavok;
+        var halfHeight = 64f * share * GameToHavok;
         var step = Math.Min(31f * GameToHavok, .75f * halfHeight);
         StepHeight = step * toMetres;
         Radius = radius * toMetres; Height = halfHeight * 2 * toMetres;
@@ -50,7 +50,7 @@ internal sealed class NativeHumanoidMovementEnvelope
         // The radius outside the bottom core pole places actual support at zero.
         var center = halfHeight + ConvexRadiusHavok;
         // Source endpoint conversion and final stores precede unit conversion.
-        var endpoint = (64f - (23f + 17.5f) * .5f) * GameToHavok;
+        var endpoint = (64f * share - (23f + 17.5f) * .5f) * GameToHavok;
         var bottom = -endpoint - radius;
         var lower = (float)((double)bottom + step + ConvexRadiusHavok);
         var upper = (float)((double)endpoint + radius * .5);

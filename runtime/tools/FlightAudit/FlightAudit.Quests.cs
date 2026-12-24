@@ -142,7 +142,10 @@ public sealed partial class FlightAudit
     /// <summary>Makes something come about in the running game: what it asks for first, then the deed itself.</summary>
     private async Task<bool> Achieve(Need need, HashSet<string> trail, HashSet<string> tried)
     {
-        if (So(need) == true) return true; var name = Told(need); if (_depth >= _reach || trail.Contains(name)) { _cut++; return false; }
+        if (So(need) == true) return true; var name = Told(need); 
+        // Picking something up is no errand of its own, so it is never put off for being too far down the chain.
+        if (_depth >= _reach && need.Kind == "thing" && Time.GetTicksMsec() < _until && _vain.GetValueOrDefault(name, -1) != _game.PlayQuests.ProgressRevision && await Fetch(need)) return true;
+        if (_depth >= _reach || trail.Contains(name)) { _cut++; return false; }
         if (Time.GetTicksMsec() > _until || _vain.GetValueOrDefault(name, -1) == _game.PlayQuests.ProgressRevision || !trail.Add(name)) return false;
         _depth++; var pad = new string(' ', _depth); var cut = _cut;
         try
@@ -201,7 +204,7 @@ public sealed partial class FlightAudit
     private async Task<bool> Fetch(Need need)
     {
         var bodies = need.Kind == "dead" ? [(need.Form, 0u)] : _placed.GetValueOrDefault(need.Form) ?? [];
-        foreach (var (form, thing) in bodies.Take(need.Kind == "thing" ? 8 : 24))
+        foreach (var (form, thing) in bodies.OrderByDescending(body => need.Kind == "thing" && _game.PlayExists(body.Item1) && _game.PlaySamePlace(_game.PlayKey(body.Item1))).Take(need.Kind == "thing" ? 8 : 24))
         {
             if (So(need) == true) return true; if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) continue;
             var body = _game.PlayKind(reference) is "NPC_" or "CREA"; if (need.Kind == "thing" && body && !_game.PlayDead(reference)) continue;
