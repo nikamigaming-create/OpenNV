@@ -88,8 +88,8 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                     throw new InvalidDataException($"Topic {topic} has no unique prompt."));
                 choices.Add(new(topic, next.Record.FormKey, Odds?.Invoke(next) is { } odds ? odds + " " + text : text, Heard.Contains(next.Record.FormKey)));
             }
-            if (choices.Count == 0) throw new NotSupportedException("Conversation has no eligible authored topics or goodbye response.");
-            _again = []; Choices = choices; Phase = "choices";
+            // With nothing left to ask, not even a goodbye, the talk is over.
+            _again = []; Choices = choices; Phase = choices.Count == 0 ? "closed" : "choices";
         });
     }
 

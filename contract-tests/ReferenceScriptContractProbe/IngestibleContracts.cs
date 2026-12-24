@@ -104,6 +104,9 @@ internal static partial class IngestibleContracts
             Check(nested.SelectProcedure(10, condition => condition.Function == 143 ? 10 : 0) is null &&
                 nested.SelectProcedure(10, condition => condition.Function == 143 ? 10 : 3)?.FormKey == Key(0x34),
                 "Procedure selection bypassed furniture ancestry or required a root-only predicate.");
+            float Placed(FalloutCondition condition, int procedure) => condition.Function == 159 ? 3 : procedure;
+            Check(nested.Select(condition => Placed(condition, 10)).FormKey == Key(0x34) && nested.Select(condition => Placed(condition, 0)).FormKey == Key(0x32),
+                "Furniture that has no animation for whoever uses it did not leave them standing.");
             var inventory = new FalloutPlayerInventory();
             foreach (var id in new[] { 1u, 2u, 3u, 4u, 5u }) inventory.Add(records, Key(id), 3, 1, true);
             var initial = new GameplayVitals(1, 100, 200, 50, 50, 0, 100, LimbDamage: new Dictionary<byte, float> { [1] = 80 });

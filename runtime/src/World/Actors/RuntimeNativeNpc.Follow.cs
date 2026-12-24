@@ -8,7 +8,6 @@ internal partial class RuntimeNativeNpc
 {
     private const string FollowCaptureBlocker = "Follow lifecycle awaits its first native motion observation.";
     private FalloutFollowPackage? _followPackage;
-    private NativeActorPackagePortal? _followPortal;
     private string? _followStatus;
     private string? _followOwnedBlocker;
     private readonly NativeFollowGap _followGap = new();
@@ -23,10 +22,10 @@ internal partial class RuntimeNativeNpc
         source.Distance,
         source.Accompany,
         status = _followStatus,
-        door = _followPortal?.Door,
-        portalRequested = _followPortal?.Requested,
-        portalTransferred = _followPortal?.Transferred,
-        portalWait = _followPortal?.Wait,
+        door = _packagePortal?.Door,
+        portalRequested = _packagePortal?.Requested,
+        portalTransferred = _packagePortal?.Transferred,
+        portalWait = _packagePortal?.Wait,
         owner = "resident-actor-source-package-native-root-motion",
         unbound = new[] { "cached-and-unloaded-target-process", "native-run-hysteresis" }
     };
@@ -42,7 +41,7 @@ internal partial class RuntimeNativeNpc
         var retained = initializing && state.PackageAssignment is { Done: false } assignment && assignment.Package == source.Form &&
             state.PackageMotion?.Package == source.Form ? state.PackageMotion : null;
         if (retained is not null) FalloutFollowContinuation.ValidateMotion(package, retained);
-        _followPackage = source; _followPortal = null; _followStatus = retained is null ? "pending-native-observation" : "restored";
+        _followPackage = source; _packagePortal = null; _followStatus = retained is null ? "pending-native-observation" : "restored";
         _aiPackage = package; _packageIdles = null; _travelProgress?.Cancel();
         _followOwnedBlocker = retained is null ? FollowCaptureBlocker : null;
         state.ProcedureCaptureBlocker = _followOwnedBlocker;
@@ -54,18 +53,6 @@ internal partial class RuntimeNativeNpc
         // this accepted lifecycle again before issuing any movement.
         if (_packageEvents!.Error is { } error) throw new NotSupportedException(error);
     }
-
-    private NativeActorPackagePortal FollowPortal => _followPortal ??= new(this, Combat!, _aiStack!, _aiWorld!,
-        _aiReferenceState!, Skeleton.UnitsToMetres, () => _aiStack!.GetEffective(_followPackage!.Form),
-        () => NativeActorFollowTarget.Cell(_aiStack!, _aiWorld!, Combat!, _followPackage!.Target),
-        () => _aiError is null && _followPackage is { } source && source.Form == CurrentPackage &&
-            _packageEvents?.Active?.Form == source.Form && _requestedSelection is null && _aiWorld!.IsEnabled(source.Target),
-        PortalPlaybackReady, error =>
-        {
-            _aiError = error; _failedPackage = _aiPackage?.FormKey;
-            _followOwnedBlocker = error;
-            _aiReferenceState!.ProcedureCaptureBlocker = _followOwnedBlocker;
-        });
 
     private void AdvanceFollow(double delta)
     {
@@ -80,7 +67,7 @@ internal partial class RuntimeNativeNpc
             if (source.Target == records.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
             { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
             var targetCell = NativeActorFollowTarget.Cell(records, world, Combat, source.Target);
-            if (FollowPortal.Advance(targetCell, source.Running, StealthyWithPlayer, delta))
+            if (PackagePortal.Advance(targetCell, source.Running, StealthyWithPlayer, delta))
             { _followStatus = "source-door-leg"; return; }
             var target = NativeActorFollowTarget.Node(records, world, Combat, source.Target, ResolvePackageTarget);
             var plan = target is null ? NativeActorFollowTarget.RetainedPlan(world, source, this, Skeleton.UnitsToMetres) :
@@ -114,9 +101,9 @@ internal partial class RuntimeNativeNpc
     private void ClearFollow()
     {
         if (_followPackage is null) return;
-        _followPortal?.Retire();
+        ClearPackagePortal();
         if (_aiReferenceState is { } state && _followOwnedBlocker is { } owned && state.ProcedureCaptureBlocker == owned)
             state.ProcedureCaptureBlocker = null;
-        _followPackage = null; _followPortal = null; _followStatus = null; _followOwnedBlocker = null;
+        _followPackage = null; _followStatus = null; _followOwnedBlocker = null;
     }
 }

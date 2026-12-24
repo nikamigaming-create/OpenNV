@@ -169,6 +169,8 @@ internal sealed partial class RuntimeNativeCreature
         if (_sourceBindingsRetired) return;
         Exception? retirementFailure = null;
         var detachedAdmission = HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart;
+        // Only the body that stands in the world speaks for its creature; one that never got there leaves it as it was.
+        var speaks = IsInsideTree() && !detachedAdmission && _packageEvents is not null && _aiState is { } creature && ReferenceEquals(creature.QueryCurrentPackage, _currentPackageQuery);
         if (detachedAdmission) ReleaseDetachedSandboxAdmissionBindings();
         else
         {
@@ -202,7 +204,12 @@ internal sealed partial class RuntimeNativeCreature
                 if (ReferenceEquals(state.CapturePackageAssignment, _packageAssignmentCapture)) state.CapturePackageAssignment = null;
             }
         }
-        if (retirementFailure is not null)
+        if (speaks && (retirementFailure is null || FalloutReferenceWorld.RoutineFault(retirementFailure)))
+        {
+            if (_aiWorld!.PutAway(Appearance.Reference!.Value, retirementFailure?.Message) is { } reason)
+                GD.Print($"OPENNV_NATIVE_ROUTINE_ANEW actor={Appearance.Reference} reason={reason}");
+        }
+        else if (retirementFailure is not null)
             throw new InvalidOperationException("Creature source retirement could not retain its continuation.", retirementFailure);
     }
 

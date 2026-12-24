@@ -24,7 +24,8 @@ internal static class PackageEventContracts
                 Record("DIAL", 0x61, Field("EDID", Text("MasterTopic"))),
                 Record("IDLE", 0x70, Field("EDID", Text("EventIdle"))),
                 Record("CELL", 0x80, Field("DATA", [1])), group,
-                Record("REFR", 0x91, Event("XPPA", "set counter to counter + 1\nset caller to GetSelf"))));
+                Record("REFR", 0x91, Event("XPPA", "set counter to counter + 1\nset caller to GetSelf")),
+                Record("REFR", 0x92, Field("XPPA", []), Field("TNAM", BitConverter.GetBytes(0x61u))), Record("REFR", 0x93)));
             File.WriteAllBytes(Path.Combine(directory, "Override.esp"), Join(Header("Results.esm"),
                 Package(0x01000100, Event("POBA", "set counter to counter + 1\nset caller to GetSelf\nSetAV Variable05 7\nSetStage PackageQuest 16", 0x60),
                     Event("POEA", "if counter == 1\nset counter to counter + 1\nendif\nSetStage PackageQuest 20", 0x60)),
@@ -145,6 +146,11 @@ internal static class PackageEventContracts
             scripts.ExecutePackageEvent(arrival, Key(0x90));
             Require(world.Get(Key(0x90)).Read(1) == 11 && world.Get(Key(0x90)).Read(2) == records.RuntimeFormId(Key(0x90)),
                 "Patrol arrival results lost the actual actor's locals or calling reference.");
+            var spoken = records.GetEffective(Key(0x92)); var line = FalloutPackageEvent.Of(spoken, "XPPA")!;
+            effects.Clear(); scripts.ExecutePackageEvent(line, Key(0x90));
+            Require(line.Topic == Key(0x61) && effects.Single() is { Kind: FalloutReferenceEffectKind.PackageEventTopic, PackageEvent: "XPPA" } said &&
+                said.Argument == Key(0x92) && said.Topic == Key(0x61) && FalloutPackageEvent.Of(spoken, "POBA") is null &&
+                FalloutPackageEvent.Of(records.GetEffective(Key(0x93)), "XPPA") is null, "The line that belongs to a point of a round was not said there.");
             Reject(() => scripts.ExecutePackageEvent(arrival with { Kind = "POBA" }, Key(0x90)));
             Reject(() => scripts.ExecutePackageEvent(topicSource.EventPrograms["POBA"] with { Kind = "XPPA" }, Key(0x90)));
             Require(world.Get(Key(0x90)).Read(1) == 11, "A mismatched source event mutated actor state.");

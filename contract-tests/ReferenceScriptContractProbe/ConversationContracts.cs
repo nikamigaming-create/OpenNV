@@ -57,7 +57,8 @@ internal static class ConversationContracts
                 Topic(0x819, "Immediate choice", Info(0x9a5, 0x700, 0, 1, Field("TCLT", U32(0x818)))),
                 Topic(0x81a, "SpeechChallengeFailure", Info(0x9b0, 0x700, 0, 1, Condition(72, 0x999, 1)), Info(0x9b1, 0x700, 0, 1)),
                 Topic(0x81b, "Talk round", Info(0x9b2, 0x700, 0x81, 1, Field("DNAM", U32(4)))),
-                Topic(0x81c, "Before talking round", Info(0x9b3, 0x700, 0, 1, Field("TCLT", U32(0x81b)), Field("TCLT", U32(0x802)))));
+                Topic(0x81c, "Before talking round", Info(0x9b3, 0x700, 0, 1, Field("TCLT", U32(0x81b)), Field("TCLT", U32(0x802)))),
+                Topic(0x81f, "Nothing left to ask", Info(0x9d0, 0x700, 0, 1, Field("TCLT", U32(0x803)))));
             File.WriteAllBytes(file, data);
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             var quests = new FalloutQuestState(records);
@@ -178,6 +179,8 @@ internal static class ConversationContracts
                 "Added topic was not combined with eligible default topics in source priority order.");
             added.Choose(Key(0x810)); added.CompleteResponse();
             Require(added.Phase == "closed", "Built-in GOODBYE did not finish after its actor's final response.");
+            var spent = Create(); spent.Start(Key(0x900), Key(0x81f)); spent.CompleteResponse();
+            Require(spent.Phase == "closed" && spent.Error is null && spent.Choices.Count == 0, "A talk with nothing left to ask did not simply end.");
             var linked = Create(); linked.Start(Key(0x900), Key(0x811)); linked.CompleteResponse();
             Require(linked.Choices.Select(choice => choice.Topic).SequenceEqual([Key(0x80a), Key(0x80b)]),
                 "Topic priority reordered the source's explicit TCLT links.");

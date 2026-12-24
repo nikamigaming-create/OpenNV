@@ -60,9 +60,39 @@ internal static class RoutineContracts
             }
             globals.Set(Key(0x38), 12); world.Get(Key(0x92)).Restrained = true;
             Require(world.SettleRoutines(shop, null) == (0, 0) && world.Placement(Key(0x92)).Cell == Key(0x81), "Somebody tied up went to work.");
+            BegunAnew(records, clock, globals, home, seat, shift);
             Console.WriteLine("OPENNV_ROUTINE_CONTRACT_PASS work=true home=true settled=true follower=true held=true seatFreed=true sideEffects=0");
         }
         finally { directory.Delete(true); }
+    }
+
+    // Whatever cannot be kept when a body goes is begun anew from where it stood. The choice made and what can be kept stay.
+    private static void BegunAnew(FalloutPluginStack records, FalloutGameTime clock, FalloutGlobalState globals, FalloutCellScene home,
+        FalloutFurnitureSeat seat, FalloutActorPackageAssignment shift)
+    {
+        using var world = new FalloutReferenceWorld(records);
+        var packages = world.UnloadedPackages = new(records, world, new(records), clock, globals, (_, _) => throw new InvalidDataException("Beginning anew ran a script."), () => 1);
+        var actor = new FalloutFormKey("Hours.esm", 0x92); world.LoadCell(home);
+        var state = world.Get(actor);
+        FalloutPackageEvents Chosen()
+        {
+            var events = new FalloutPackageEvents((_, _) => { }); events.Restore(FalloutScriptPackage.Read(records.GetEffective(shift.Package)), false); return events;
+        }
+        packages.Retain(actor, Chosen()); packages.Retain(actor, Chosen());
+        Require(state.PackageAssignment == shift && !world.LeftOver(actor) && world.PutAway(actor, null) is null, "A body that went twice lost its routine, or had one to give up.");
+        var walked = new FalloutActorPackageMotion(shift.Package, shift.Sha256, "meshes/actor/mtforward.kf", new string('a', 64), 1, false, [4000, 20, -30], [0, 0, 0, 1]);
+        state.PackageMotion = walked;
+        Require(world.LeftOver(actor) && world.PutAway(actor, null) is null && state.PackageMotion == walked, "A walk that can be kept was given up.");
+        state.FurnitureContinuation = new(shift, 1, null, null, null, 3, 0, new float[12], null, null, 1, 0, null, null, seat.Furniture, Seat: seat);
+        state.DialogueContinuation = null; state.ProcedureCaptureBlocker = "held up";
+        Require(world.ReserveFurnitureSeat(seat.Furniture, 0, actor) && world.PutAway(actor, null) == "held up", "Something that cannot be kept was not told.");
+        Require(!world.LeftOver(actor) && world.PendingProcedureCaptureCount == 0 && world.CanReserveFurnitureSeat(seat.Furniture, 0, new("Hours.esm", 0x94)) &&
+            world.Placement(actor).Position.SequenceEqual([4000f, 30f, 20f]) && state.PackageAssignment == shift, "Whoever begins anew kept something back, or did not stand where they were.");
+        var again = new FalloutPackageEvents((_, _) => throw new InvalidDataException("Beginning anew chose anew.")); packages.BindNative(actor, again);
+        Require(again.Active?.Form == shift.Package && !again.Done, "Whoever begins anew forgot what they were about.");
+        state.ProcedureCaptureBlocker = "held up"; state.Injury = new(true, null, new Dictionary<byte, float>());
+        Require(world.PutAway(actor, null) is null && state.ProcedureCaptureBlocker is not null, "The dead began something anew.");
+        Console.WriteLine("OPENNV_ROUTINE_ANEW_PASS place=true seatFreed=true choiceKept=true keepable=untouched twice=true dead=untouched");
     }
 
     private static byte[] Global(uint id, string name, float value) =>

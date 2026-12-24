@@ -11,15 +11,15 @@ internal partial class RuntimeNativeNpc : INativeActorPortal
 {
     CharacterBody3D INativeActorPortal.PortalBody => this;
     RuntimeNativeActorCombat INativeActorPortal.PortalCombat => Combat!;
-    bool INativeActorPortal.PortalTransferred => MarkerPortalTransferred || _followPortal?.Transferred == true;
-    bool INativeActorPortal.WantsPortal(FalloutFormKey door) => _followPackage is not null ? _followPortal?.Wants(door) == true : WantsTravelPortal(door);
+    bool INativeActorPortal.PortalTransferred => MarkerPortalTransferred || _packagePortal?.Transferred == true;
+    bool INativeActorPortal.WantsPortal(FalloutFormKey door) => _packagePortal is { } portal ? portal.Wants(door) : WantsTravelPortal(door);
     void INativeActorPortal.CommitPortal(FalloutFormKey door)
     {
-        if (_followPackage is not null) FollowPortal.Commit(door); else CommitTravelPortal(door);
+        if (_packagePortal is { } portal) portal.Commit(door); else CommitTravelPortal(door);
     }
     void INativeActorPortal.FinishPortalAttempt(FalloutFormKey door, string? error)
     {
-        if (_followPackage is not null) _followPortal?.Finish(door, error); else FinishTravelPortalAttempt(door, error);
+        if (_packagePortal is { } portal) portal.Finish(door, error); else FinishTravelPortalAttempt(door, error);
     }
     void INativeActorPortal.RetirePortalBindings() => RetireSourceBindings();
     private bool _markerPortalRequested;

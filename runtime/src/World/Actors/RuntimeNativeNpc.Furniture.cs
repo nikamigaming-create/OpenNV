@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -18,7 +19,11 @@ internal partial class RuntimeNativeNpc
     private string? _furnitureModel, _furnitureModelHash;
 
     private sealed record FurnitureClip(FalloutNifFile Nif, FalloutNifControllerSequence Sequence, string Identity,
-        string Path, FalloutFormKey Idle, string IdleHash, FalloutActorIdleSource Source);
+        string Path, FalloutFormKey Idle, string IdleHash, FalloutActorIdleSource Source)
+    {
+        // The furniture asks nothing of them just now: they stand there as anybody stands.
+        internal bool Standing => Path != Source.AnimationPath;
+    }
 
     private void BeginFurniturePackage(FalloutPluginRecord package, FalloutPlacedReference reference,
         FalloutPluginRecord furniture, bool initializing)
@@ -166,20 +171,22 @@ internal partial class RuntimeNativeNpc
     {
         var source = FalloutActorIdleSource.Resolve(_aiStack!, idle);
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned files are absent.");
-        if (!content.TryRead(source.AnimationPath, null, out var bytes, out var identity))
-            throw new FileNotFoundException("Furniture animation is absent.", source.AnimationPath);
+        var path = source.AnimationPath.EndsWith(".kf", StringComparison.OrdinalIgnoreCase) ? source.AnimationPath
+            : $"{Appearance.SkeletonPath[..Appearance.SkeletonPath.LastIndexOf('/')]}/locomotion/mtidle.kf";
+        if (!content.TryRead(path, null, out var bytes, out var identity))
+            throw new FileNotFoundException("Furniture animation is absent.", path);
         var nif = FalloutNifFile.Read(bytes);
         var sequence = FalloutKfSequenceSource.Primary(nif);
         // Whether it would go round or stop is no matter: getting on and off ends with its last picture, being there goes on.
         if (sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime)
             throw new NotSupportedException("Furniture procedure has an unsupported source clock.");
-        return new(nif, sequence, identity, source.AnimationPath, idle.FormKey,
+        return new(nif, sequence, identity, path, idle.FormKey,
             OpenNV.Runtime.World.Cells.FalloutActorFurnitureContinuation.RecordHash(idle), source);
     }
 
     private (Vector3 Start, Vector3 End) FurnitureRootEndpoints(FurnitureClip clip)
     {
-        var root = clip.Sequence.ControlledBlocks.SingleOrDefault(link =>
+        var root = clip.Standing ? null : clip.Sequence.ControlledBlocks.SingleOrDefault(link =>
             link.NodeName == clip.Sequence.TargetName && link.ControllerType == "NiTransformController");
         if (root is null) return (Vector3.Zero, Vector3.Zero); // done on the spot
         var sampler = new FalloutNifAnimationSampler(clip.Nif, root.Interpolator);
@@ -219,7 +226,8 @@ internal partial class RuntimeNativeNpc
     {
         _furnitureClip = clip;
         Action<FalloutNifAnimationSample>? rootOwner = null;
-        if (_sitting is 2 or 4)
+        if (clip.Standing || _sitting is not (2 or 4)) { if (clip.Standing) Transform = _furnitureOccupied; rootOwner = _ => { }; } // they stay where they are
+        else
         {
             var (start, end) = FurnitureRootEndpoints(clip);
             var motion = _sitting == 2
@@ -231,8 +239,6 @@ internal partial class RuntimeNativeNpc
                 Transform = motion.Sample(SourceTranslation(sample));
             };
         }
-        else if (clip.Sequence.ControlledBlocks.Any(link => link.NodeName == clip.Sequence.TargetName))
-            throw new NotSupportedException("Furniture base accumulation requires root-motion extraction.");
         // What they hold while they sit there: a cup, a welding torch, a wrench.
         ReleaseFurnitureObjects();
         if (clip.Source.Objects.Count != 0)
@@ -445,6 +451,10 @@ internal partial class RuntimeNativeNpc
             ReferenceEquals(owner.CaptureFurniture, _furnitureCapture) && ReferenceEquals(owner.CanCaptureFurniture, _furnitureCaptureReady);
         var retainedFurniture = false;
         var retainedMarker = false;
+        // Only the body that stands in the world speaks for its person; one that never got there leaves them as they were.
+        var speaks = IsInsideTree() && !HasDetachedPendingSandboxStart && _sandboxAdmissionStaging is null or { IsLive: true } &&
+            _aiReferenceState is { } person && _packageEvents is not null && ReferenceEquals(person.QueryCurrentPackage, _currentPackageQuery);
+        string? lost = null;
         try
         {
             if (HasDetachedPendingSandboxStart) return;
@@ -454,27 +464,36 @@ internal partial class RuntimeNativeNpc
             }
             else RetainLiveSources();
         }
+        catch (Exception error) when (speaks && FalloutReferenceWorld.RoutineFault(error)) { lost = error.Message; }
         finally
         {
             ReleaseSourceBindings();
             ClearFurniture(retire: ownsFurniture && !retainedFurniture);
             ClearSandboxMarker(release: !retainedMarker, clearRetained: !retainedMarker);
         }
+        if (speaks && _aiWorld?.PutAway(Appearance.Reference!.Value, lost) is { } reason)
+            GD.Print($"OPENNV_NATIVE_ROUTINE_ANEW actor={Appearance.Reference} reason={reason}");
 
         void RetainLiveSources()
         {
-            RetainHeadTracking();
-            RetainPendingSelection();
-            RetainPendingSandboxStart();
-            RetainBindingFailure();
-            RetainSandboxAdmissionFailure();
-            RetainSelectionFailure();
-            RetainDialogueContinuation();
-            retainedFurniture = RetainFurnitureContinuation();
-            retainedMarker = RetainSandboxMarkerContinuation();
-            RetainIdleRequestContinuation();
-            if (_aiReferenceState is { } state && ReferenceEquals(state.QueryCurrentPackage, _currentPackageQuery) && _packageEvents is not null)
-                _aiWorld?.UnloadedPackages?.Retain(Appearance.Reference!.Value, _packageEvents);
+            try
+            {
+                RetainHeadTracking();
+                RetainPendingSelection();
+                RetainPendingSandboxStart();
+                RetainBindingFailure();
+                RetainSandboxAdmissionFailure();
+                RetainSelectionFailure();
+                RetainDialogueContinuation();
+                retainedFurniture = RetainFurnitureContinuation();
+                retainedMarker = RetainSandboxMarkerContinuation();
+                RetainIdleRequestContinuation();
+            }
+            finally
+            {
+                if (_aiReferenceState is { } state && ReferenceEquals(state.QueryCurrentPackage, _currentPackageQuery) && _packageEvents is not null)
+                    _aiWorld?.UnloadedPackages?.Retain(Appearance.Reference!.Value, _packageEvents);
+            }
         }
     }
 }

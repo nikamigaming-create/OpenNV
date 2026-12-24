@@ -56,16 +56,9 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
             var baseRecord = records.GetEffective(FalloutDialogueTopic.RequiredForm(point, "NAME"));
             var solid = baseRecord.Signature != "IDLM" && !FalloutNewVegasBuiltinForms.IsInternalStatic(baseRecord.Signature, records.RuntimeFormId(baseRecord.FormKey));
             if (solid) FalloutPackageParts.Report(package.FormKey, $"using the {baseRecord.Signature} at a patrol point");
-            var marker = Array.FindIndex(rows, row => row.Signature == "XPPA");
-            FalloutPackageEvent? arrival = null; FalloutFormKey? idle = null;
-            if (marker >= 0)
-            {
-                if (rows.Count(row => row.Signature == "XPPA") != 1 || rows[marker].Data.Length != 0)
-                    throw new InvalidDataException("Patrol arrival marker is invalid.");
-                var eventFields = rows.Skip(marker + 1).TakeWhile(row => row.Signature is "INAM" or "SCHR" or "SCDA" or "SCTX" or "SCRO" or "SCRV" or "SLSD" or "SCVR" or "TNAM").ToArray();
-                arrival = new(point, "XPPA", eventFields);
-                if (eventFields.Any(row => row.Signature == "INAM")) idle = point.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(Required(eventFields, "INAM", 4).Span));
-            }
+            var arrival = FalloutPackageEvent.PatrolArrival(point);
+            FalloutFormKey? idle = arrival?.Fields.Any(row => row.Signature == "INAM") == true ?
+                point.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(Required([.. arrival.Fields], "INAM", 4).Span)) : null;
             hash.AppendData(Encoding.UTF8.GetBytes(key.ToString())); hash.AppendData(point.ReadData()); hash.AppendData(baseRecord.ReadData());
             points.Add(new(key, xyz, wait, baseRecord.Signature == "IDLM" || records.RuntimeFormId(baseRecord.FormKey) is 0x32 or 0x34,
                 baseRecord.Signature == "IDLM" && (flags & 0x01000000) == 0 ? FalloutIdleCollection.Read(baseRecord) : null, arrival, idle)

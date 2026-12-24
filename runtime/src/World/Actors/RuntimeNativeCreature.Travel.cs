@@ -64,7 +64,7 @@ internal sealed partial class RuntimeNativeCreature
         _travelProgress = progress;
         // A completed Travel retains its arrival/end continuation, not an
         // unfinished portal leg. The portal owner deliberately rejects it.
-        if (!progress.Complete && AdvancePackagePortal(progress.Cell, source.Running, source.Sneaking, delta)) return;
+        if (!progress.Complete && AdvancePackagePortal(progress.Cell, source.Running, source.Sneaking, delta, () => Combat!.SetTravelProgress(progress))) return;
         var authored = GetParent<Node3D>().ToGlobal(new Vector3(progress.Location[0], progress.Location[2], -progress.Location[1]) * Skeleton.UnitsToMetres);
         var destination = _travelDestination ??= Combat!.ProjectPackageDestination(authored);
         var radius = Math.Max(source.Radius * Skeleton.UnitsToMetres, SafeMargin * 8);

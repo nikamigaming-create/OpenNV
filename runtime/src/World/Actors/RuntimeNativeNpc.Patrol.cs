@@ -58,11 +58,14 @@ internal partial class RuntimeNativeNpc
                 _patrolRestored = true;
                 _patrolProgress = Combat.PackageMotion?.Package == route.Package ? Combat.PackageMotion.Patrol : null;
                 if (_patrolProgress is not null) route.Validate(_patrolProgress);
-                else _patrolProgress = route.Start(point => GlobalPosition.DistanceSquaredTo(PositionOf(point)));
+                else _patrolProgress = route.Start(point => _aiWorld!.SameTravelRegion(_aiWorld.Placement(point.Reference).Cell, _aiCell!.Cell.FormKey)
+                    ? GlobalPosition.DistanceSquaredTo(PositionOf(point)) : float.PositiveInfinity);
                 if (_patrolProgress.Arrived) StartPatrolIdles(route.Points[_patrolProgress.Index], restoring: true);
             }
             var progress = _patrolProgress!;
             var point = route.Points[progress.Index];
+            if (AdvancePackagePortal(_aiWorld!.Placement(point.Reference).Cell, route.Running, delta, () => Combat.SetPatrolProgress(progress)))
+            { _patrolStatus = "source-door-leg"; return; }
             var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == point.Reference);
             if (reference is null) { _patrolStatus = "waiting-for-marker-residency"; return; }
             var local = _referenceTransform!(reference);

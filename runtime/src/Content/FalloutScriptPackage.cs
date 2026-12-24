@@ -124,6 +124,20 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
 internal sealed record FalloutPackageEvent(FalloutPluginRecord Package, string Kind,
     IReadOnlyList<FalloutPluginSubrecord> Fields)
 {
+    /// <summary>What happens when somebody on their round reaches this point: a gesture, a script, a line to say, or nothing.</summary>
+    internal static FalloutPackageEvent? PatrolArrival(FalloutPluginRecord point)
+    {
+        var rows = point.ReadSubrecords().ToArray(); var marker = Array.FindIndex(rows, row => row.Signature == "XPPA");
+        if (marker < 0) return null;
+        if (rows.Count(row => row.Signature == "XPPA") != 1 || rows[marker].Data.Length != 0) throw new InvalidDataException("Patrol arrival marker is invalid.");
+        return new(point, "XPPA", rows.Skip(marker + 1).TakeWhile(row =>
+            row.Signature is "INAM" or "SCHR" or "SCDA" or "SCTX" or "SCRO" or "SCRV" or "SLSD" or "SCVR" or "TNAM").ToArray());
+    }
+
+    /// <summary>The event of this kind that a package or a point of a round holds.</summary>
+    internal static FalloutPackageEvent? Of(FalloutPluginRecord source, string kind) => source.Signature == "PACK" ?
+        FalloutScriptPackage.Read(source).EventPrograms.GetValueOrDefault(kind) : kind == "XPPA" ? PatrolArrival(source) : null;
+
     internal FalloutFormKey? Topic
     {
         get
@@ -165,7 +179,7 @@ internal sealed record FalloutPackageEvent(FalloutPluginRecord Package, string K
     internal void ValidateScript()
     {
         if (!(Package.Signature == "PACK" && Kind is "POBA" or "POEA" or "POCA" ||
-            Package.Signature == "REFR" && Kind == "XPPA"))
+            Package.Signature is "REFR" or "ACHR" or "ACRE" && Kind == "XPPA"))
             throw new InvalidDataException("Package event has no typed source lifecycle owner.");
         var compiled = Fields.Where(field => field.Signature == "SCDA").ToArray();
         if (compiled.Length > 1) throw new InvalidDataException("Package event repeats its compiled program.");

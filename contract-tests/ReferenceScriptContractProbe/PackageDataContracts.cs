@@ -452,9 +452,10 @@ internal static class PackageDataContracts
             Require(!world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)),
                 "Conversation hostility retained obsolete aggression.");
             world.Get(Key(0x901)).PlayerTeammate = true;
-            Reject(() => world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)));
+            Require(world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)) && world.BlocksAmbientConversationRelationship(Key(0x901), Key(0x900)),
+                "Somebody chatted with one of the player's companions in passing.");
             world.Get(Key(0x901)).PlayerTeammate = false;
-            Console.WriteLine("OPENNV_CONVERSATION_HOSTILITY_PASS directional=true liveAggression=true confidenceIndependent=true recovered=true teammateUnboundVisible=true");
+            Console.WriteLine("OPENNV_CONVERSATION_HOSTILITY_PASS directional=true liveAggression=true confidenceIndependent=true recovered=true teammateSilent=true");
             Require(!world.IsRecentConversationPartner(Key(0x900), Key(0x901), 100), "Empty conversation history consumed a populated-history interval.");
             world.RememberConversationAttempt(Key(0x900), Key(0x901));
             Require(world.Get(Key(0x900)).ConversationHistory!.Partners.SequenceEqual([Key(0x901)]) &&

@@ -176,18 +176,45 @@ internal sealed partial class FalloutReferenceWorld
     /// </summary>
     private void LeaveOff(FalloutFormKey actor)
     {
-        var state = Get(actor);
         if (IsResident(actor)) throw new InvalidOperationException("Whoever is in sight leaves their place themselves.");
+        BeginAnew(actor);
+    }
+
+    /// <summary>Lets go of all that somebody was at, in sight or not. What they had chosen to do stays theirs; they set out on it anew from where they stand.</summary>
+    internal void BeginAnew(FalloutFormKey actor)
+    {
+        var state = Get(actor);
         var here = WhereLeft(actor);
         RiseFromSeat(actor);
         if (state.SandboxMarker is { } marker) { if (OwnsIdleMarker(marker.Marker, 0, actor)) ReleaseIdleMarker(marker.Marker, 0, actor); state.SandboxMarker = null; }
         if (state.PackageMotion is not null) state.Placement = here;
-        state.PackageMotion = null; state.PackageIdle = null; state.IdleRequests = null; state.SandboxRescan = null; state.CreatureScriptIdle = null;
+        state.PackageMotion = null; state.PackageIdle = null; state.IdleRequests = null; state.DialogueContinuation = null; state.SandboxRescan = null; state.CreatureScriptIdle = null;
         state.PackageBindingFailure = null; state.SelectionFailure = null; state.PendingPackageSelection = null; state.PendingSandboxStart = null;
         state.SandboxAdmissionFailure = null; state.InterruptedSandboxAdmission = null; state.SandboxMotionFailure = null; state.DeferredPackageContinuation = null;
         if (state.HeadTrackingCaptureBlocker is null) { state.HeadTracking = null; state.HeadTrackingRequired = false; }
         state.Animation.Forget(); UnloadedPackages?.Forget(actor);
         state.ProcedureCaptureBlocker = null;
+    }
+
+    /// <summary>Whether somebody still holds something of what they were at, be it only the beat of their step.</summary>
+    internal bool LeftOver(FalloutFormKey actor) => Get(actor) is var state && (Occupied(state) || state.Animation.Resource.Length != 0 || state is not
+    {
+        IdleRequests: null, DialogueContinuation: null, CreatureScriptIdle: null, PackageBindingFailure: null, SelectionFailure: null, PendingPackageSelection: null,
+        PendingSandboxStart: null, SandboxAdmissionFailure: null, InterruptedSandboxAdmission: null, SandboxMotionFailure: null
+    });
+
+    /// <summary>
+    /// Somebody's body goes. What they were at is kept as it is where it can be; where it cannot, they begin it anew from where they stand,
+    /// and why is told. The dead have nothing to begin.
+    /// </summary>
+    internal string? PutAway(FalloutFormKey actor, string? lost)
+    {
+        var state = Get(actor);
+        if (state.Injury?.Dead == true || state.Ragdoll is not null) return lost;
+        if (lost is null && PendingProcedureCapture(state) && state.DeferredPackageContinuation?.CanCapture(state) != true) lost = state.ProcedureCaptureBlocker ?? "a gesture in mid-course";
+        if (lost is null) return null;
+        BeginAnew(actor); LeaveSight(actor);
+        return lost;
     }
 
     /// <summary>
@@ -237,7 +264,7 @@ internal sealed partial class FalloutReferenceWorld
     }
 
     // Where somebody's body is, or where it was left when they went out of sight.
-    private FalloutReferencePlacement PlacementOf(FalloutFormKey one) => IsResident(one) ? PlacementNow(one) :
+    private FalloutReferencePlacement PlacementOf(FalloutFormKey one) => Get(one).QuerySpatialPlacement is not null ? PlacementNow(one) :
         Get(one) is { PackageMotion: null, Engagement: null, Investigation: null } ? Placement(one) : SpatialPlacement(one, null, UnloadedPackages?.UnitsToMetres ?? 1);
 
     private FalloutFormKey? Leader(FalloutFormKey actor, FalloutPluginRecord record)

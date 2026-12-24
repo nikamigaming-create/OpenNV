@@ -35,8 +35,8 @@ internal partial class RuntimeNativeNpc
 
     private void ResumeBaseClock(bool retainedTravel = false, bool publishPose = true)
     {
-        if (_travelActive && _nativeMarkerTravel is null && !_baseAmbient && !_baseClock.StartPending && !retainedTravel)
-            throw new NotSupportedException("Saved actor travel requires its controller pose, route cursor and consumed root-motion continuation owner.");
+        // Of a walk whose way is not known any more nothing can be taken up in mid-step: they set out anew from where they stand.
+        if (_travelActive && _nativeMarkerTravel is null && !_baseAmbient && !_baseClock.StartPending && !retainedTravel) _baseClock.Change(_baseResource, _baseHash);
         var sequence = _baseAnimation!.Sequence;
         if (_baseAmbient && Appearance.Reference is { } reference)
             _baseClock.StartAmbientLoop(reference, (sequence.StopTime - sequence.StartTime) / sequence.Frequency);

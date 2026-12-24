@@ -379,7 +379,7 @@ internal partial class RuntimeNativeSpeech : Node
         try { StartCore(command); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {
-            if (error is SpeakerAwayException) GD.Print($"OPENNV_SPEAKER_AWAY {error.Message}"); else Refuse(error);
+            Refuse(error);
         }
     }
 
@@ -408,8 +408,7 @@ internal partial class RuntimeNativeSpeech : Node
 
     internal void StartPackageEventTopic(FalloutFormKey speaker, FalloutFormKey package, string kind, FalloutFormKey topic)
     {
-        var source = FalloutScriptPackage.Read(_stack.GetEffective(package));
-        if (!source.EventPrograms.TryGetValue(kind, out var program) || program.Topic != topic)
+        if (FalloutPackageEvent.Of(_stack.GetEffective(package), kind)?.Topic != topic)
             throw new InvalidDataException("Package speech differs from its reached source event topic.");
         // A declarative event topic has no invented listener or scripted
         // SayToDone. Its audio/results finish independently of the event IDLE.
@@ -438,7 +437,7 @@ internal partial class RuntimeNativeSpeech : Node
         {
             GD.Print($"OPENNV_NATIVE_SPEECH_REQUEST_FAILURE speaker={speaker} topic={topic} target={target} package={packageEvent?.Package} npcConversation={npcConversation}");
             // Somebody who cannot speak a line has said it as far as everybody else is concerned: what waits for it goes on.
-            if (error is SpeakerAwayException) GD.Print($"OPENNV_SPEAKER_AWAY {error.Message}"); else Refuse(error);
+            Refuse(error);
             if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null && voice.Topic == topic) Release(voice);
             if (packageCompleted is null) _emptyCompletions.Mark(speaker, topic); else _emptyCompletions.MarkPackage(speaker, topic, packageCompleted);
         }
@@ -842,7 +841,8 @@ internal partial class RuntimeNativeSpeech : Node
     private readonly HashSet<string> _refused = [];
     private void Refuse(Exception error)
     {
-        if (_refused.Count < 512 && _refused.Add(error.Message)) ReportDivergence($"OPENNV_NATIVE_SPEECH_DIVERGENCE {error.Message}");
+        if (_refused.Count >= 512 || !_refused.Add(error.Message)) return;
+        if (error is SpeakerAwayException) GD.Print($"OPENNV_SPEAKER_AWAY {error.Message}"); else ReportDivergence($"OPENNV_NATIVE_SPEECH_DIVERGENCE {error.Message}");
     }
 
     private void Gesture(Action action)

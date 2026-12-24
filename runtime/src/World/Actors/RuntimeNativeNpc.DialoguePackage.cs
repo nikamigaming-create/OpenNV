@@ -59,8 +59,7 @@ internal partial class RuntimeNativeNpc
         _dialoguePackage = dialogue; _dialoguePackageRequested = restored;
         _dialogueNativeMovement = wait is null;
         _dialogueWaitReached = restored || wait is null && _packageIdleSource!.LocationType != 3;
-        _dialogueWaitPositionPending = !IsInsideTree();
-        if (!_dialogueWaitPositionPending) _dialogueWaitPosition = ResolveDialogueWaitPosition();
+        _dialogueWaitPositionPending = !IsInsideTree() || !ResolveDialogueWaitPosition();
         _dialogueWaitFloor = null;
         _dialogueTargetDestination = null;
         _aiPackage = package;
@@ -89,15 +88,16 @@ internal partial class RuntimeNativeNpc
         _dialogueWaitFloor = null;
     }
 
-    private Vector3 ResolveDialogueWaitPosition()
+    /// <summary>Finds where they are to wait; false while that place lies beyond a door.</summary>
+    private bool ResolveDialogueWaitPosition()
     {
-        if (_packageIdleSource!.LocationType != 3) return GlobalPosition;
+        if (_packageIdleSource!.LocationType != 3) { _dialogueWaitPosition = GlobalPosition; return true; }
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue editor wait has no reference placement owner.");
         var placement = world.EditorPlacement(Appearance.Reference!.Value);
-        if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey))
-            throw new NotSupportedException("Dialogue editor wait requires its other-region route owner.");
-        return GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2],
+        if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
+        _dialogueWaitPosition = GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2],
             -placement.Position[1]) * Skeleton.UnitsToMetres);
+        return true;
     }
 
     private void AdvanceDialogueTarget(double delta)
@@ -116,7 +116,12 @@ internal partial class RuntimeNativeNpc
         if (_seat is not null && (_furnitureApproaching || _sitting != 1)) return;
         if (_dialogueWaitPositionPending)
         {
-            _dialogueWaitPosition = ResolveDialogueWaitPosition();
+            if (!ResolveDialogueWaitPosition())
+            {
+                if (Combat is null || Combat.OwnsPose || !Combat.PackageMovementReady || _conversationTarget is not null) return;
+                _ = AdvancePackagePortal(_aiWorld!.EditorPlacement(Appearance.Reference!.Value).Cell, dialogue.Running, delta);
+                return;
+            }
             _dialogueWaitPositionPending = false;
         }
         if (PackageSpeechBusy?.Invoke() == true) { Combat?.StopPackageMotion(); return; }

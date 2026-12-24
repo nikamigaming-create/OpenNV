@@ -24,7 +24,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
 
     internal bool Wants(FalloutFormKey door) => !Transferred && active() && Door == door && !process.OwnsPose;
 
-    internal bool Advance(FalloutFormKey cell, bool running, bool sneaking, double delta, FalloutTravelProgress? travel = null)
+    internal bool Advance(FalloutFormKey cell, bool running, bool sneaking, double delta, Action? moved = null)
     {
         if (Transferred || Requested) return true;
         if (!active()) throw new NotSupportedException("Actor portal approach has no accepted active package.");
@@ -34,7 +34,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         var distance = process.PackageActivationRange * .75f;
         process.AdvancePackageMotion(package(), destination, distance, running, delta, requireArrivalHeight: true, sneaking: sneaking);
         if (!active()) throw new NotSupportedException("Actor portal package changed while publishing its motion.");
-        if (travel is not null) process.SetTravelProgress(travel);
+        moved?.Invoke();
         state.ProcedureCaptureBlocker = null;
         if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
             !process.PackagePortalContactInReach(door)) return true;
@@ -75,7 +75,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         var source = package();
         var type = FalloutPackageData.Read(source).Procedure;
         var travels = FalloutTravelPackage.Carries(type, creature: true);
-        if (!travels && type is not (1 or 7)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
+        if (!travels && type is not (1 or 7 or 13 or 15)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
         if (!world.CanUseTravelPortal(state.Reference, door) || world.TravelPortal(state.Reference, targetCell()) != door)
             throw new NotSupportedException("Actor package door no longer matches its current winning target route.");
         var placement = world.TravelPortalArrival(door, out var destinationDoor);
@@ -98,7 +98,13 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             travel = progress with { PortalArrival = new(door, destinationDoor) };
             travel.Validate();
         }
-        else
+        else if (type == 13)
+        {
+            // Their round goes on behind the door at the point they were walking to.
+            FalloutPatrolRoute.Read(records, source, state.Reference).Validate(motion.Patrol is { Complete: false } round ? round :
+                throw new InvalidDataException("Patrol portal lacks its unfinished round."));
+        }
+        else if (type != 15) // who goes somewhere to talk sets out for it afresh from behind the door
         {
             _ = type == 7 ? FalloutFollowPackage.ReadAccompany(source) : FalloutFollowPackage.Read(source);
             if (motion.Travel is not null) throw new InvalidDataException("Follower portal retained another Travel procedure.");

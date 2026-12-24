@@ -52,6 +52,11 @@ internal sealed record FalloutFormList(FalloutFormKey Form, string Winner, strin
     internal static IReadOnlyList<FalloutFormKey?> Entries(FalloutPluginStack records, FalloutFormKey key,
         IFalloutFormLists? current = null) => current?.Entries(key) ?? Read(records, key).Members;
 
+    /// <summary>Whether a question about one form, or about any of a list of them, means the one held here.</summary>
+    internal static bool Means(FalloutPluginStack records, FalloutFormKey asked, FalloutFormKey? held, IFalloutFormLists? current = null) =>
+        held is { } one && (one == asked || records.TryGetEffective(asked, out var record) && record.Signature == "FLST" &&
+            Entries(records, asked, current).Contains(one));
+
     internal static void RequireMember(FalloutPluginStack records, FalloutFormKey form)
     {
         if (records.TryGetEffective(form, out _)) return;

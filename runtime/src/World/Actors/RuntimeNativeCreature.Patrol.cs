@@ -34,12 +34,12 @@ internal sealed partial class RuntimeNativeCreature
         _aiState!.ProcedureCaptureBlocker = restored ? null : "Patrol has started without its first native motion observation.";
     }
 
-    private Vector3 PatrolPosition(FalloutPatrolPoint point)
+    /// <summary>Where a point of the round is, or nothing when it lies beyond a door.</summary>
+    private Vector3? PatrolPosition(FalloutPatrolPoint point)
     {
         var world = _aiWorld!;
         var placement = world.Placement(point.Reference);
-        if (world.TravelRegion(placement.Cell) != world.TravelRegion(world.Placement(Appearance.Reference!.Value).Cell))
-            throw new NotSupportedException("Creature patrol marker requires its other-region route owner.");
+        if (!world.SameTravelRegion(placement.Cell, world.Placement(Appearance.Reference!.Value).Cell)) return null;
         return GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2],
             -placement.Position[1]) * Skeleton.UnitsToMetres);
     }
@@ -47,9 +47,10 @@ internal sealed partial class RuntimeNativeCreature
     private void AdvancePatrol(double delta)
     {
         var route = _patrol!;
-        var progress = _patrolProgress ??= route.Start(point => GlobalPosition.DistanceSquaredTo(PatrolPosition(point)));
+        var progress = _patrolProgress ??= route.Start(point => PatrolPosition(point) is { } at ? GlobalPosition.DistanceSquaredTo(at) : float.PositiveInfinity);
         var point = route.Points[progress.Index];
-        var authored = PatrolPosition(point);
+        if (AdvancePackagePortal(_aiWorld!.Placement(point.Reference).Cell, route.Running, sneaking: false, delta, () => Combat!.SetPatrolProgress(progress))) return;
+        var authored = PatrolPosition(point)!.Value;
         if (_patrolDestination is not { } previous || !previous.Authored.IsEqualApprox(authored))
             _patrolDestination = (authored, Combat!.ProjectPackageDestination(authored));
         var destination = _patrolDestination.Value.Floor;

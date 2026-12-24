@@ -127,7 +127,6 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
 
     internal void Retain(FalloutFormKey actor, FalloutPackageEvents events)
     {
-        if (_actors.ContainsKey(actor)) throw new InvalidOperationException("Actor already has an unloaded package lifecycle.");
         var retained = new FalloutPackageEvents((package, kind) => Dispatch(actor, package, kind));
         if (events.Error is { } failure) world.Get(actor).ScriptError ??= failure;
         else if (events.Active is { } active)
@@ -166,7 +165,7 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
             state.ProcedureCaptureBlocker = ContinuationBlocker;
             throw new NotSupportedException("Native retirement differs from its deferred package boundary.");
         }
-        _actors.Add(actor, retained);
+        _actors[actor] = retained; // the body knew best, whatever was thought up for them meanwhile
         if (deferred is not null)
         {
             // Retirement precedes callback removal. Keep the actual boundary;

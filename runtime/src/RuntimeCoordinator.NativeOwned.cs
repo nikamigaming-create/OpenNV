@@ -1135,10 +1135,19 @@ public partial class RuntimeCoordinator
             Observe("light");
             return;
         }
+        // Whoever cannot take up again what they were at begins it anew from where they stand. That is tried once; a second refusal has another cause.
+        void PlaceAnew(string reason)
+        {
+            _nativeReferences!.BeginAnew(reference.FormKey);
+            GD.Print($"OPENNV_NATIVE_ROUTINE_ANEW actor={reference.FormKey} reason={reason}");
+            var stands = _nativeReferences.Placement(reference.FormKey);
+            PlaceNativeReference(root, cell, reference with { Position = stands.Position, RotationRadians = stands.RotationRadians }, materializeDisabled, observe, playerArrival: playerArrival);
+        }
         if (baseObject.Signature == "NPC_")
         {
             RuntimeNativeNpc? actor = preparedNpc;
             var previousActor = _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference.FormKey);
+            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey); string? refused = null;
             var launchState = _nativeReferences!.Get(reference.FormKey);
             var newLaunchProcess = launchState.MayInitializeLaunchProcess(previousActor is not null);
             var newIdleProcess = launchState.MayInitializeIdleRequestHistory(previousActor is not null);
@@ -1216,18 +1225,21 @@ public partial class RuntimeCoordinator
                     "animation=unresolved gameplay=unresolved parity=unmeasured");
                 actor = null;
             }
+            catch (Exception error) when (leftOver && FalloutReferenceWorld.RoutineFault(error)) { refused = error.Message; }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
             {
                 _nativeActorDivergences[reference.FormKey.ToString()] = error.Message;
                 GD.PushError($"OPENNV_NATIVE_NPC_DIVERGENCE reference={reference.FormKey}: {error.Message}");
             }
             finally { if (actor is not null) DiscardNativeActor(actor, previousActor); }
+            if (refused is not null) PlaceAnew(refused);
             return;
         }
         if (baseObject.Signature == "CREA")
         {
             RuntimeNativeCreature? actor = null;
             var previousActor = _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference.FormKey);
+            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey); string? refused = null;
             var launchState = _nativeReferences!.Get(reference.FormKey);
             var newLaunchProcess = launchState.MayInitializeLaunchProcess(previousActor is not null);
             var newIdleProcess = launchState.MayInitializeIdleRequestHistory(previousActor is not null);
@@ -1297,12 +1309,14 @@ public partial class RuntimeCoordinator
                         $"totalMs={System.Diagnostics.Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds:F3} " + string.Join(" ", publicationPhases));
                 actor = null;
             }
+            catch (Exception error) when (leftOver && FalloutReferenceWorld.RoutineFault(error)) { refused = error.Message; }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
             {
                 _nativeActorDivergences[reference.FormKey.ToString()] = error.Message;
                 GD.PushError($"OPENNV_NATIVE_CREATURE_DIVERGENCE reference={reference.FormKey}: {error.Message}");
             }
             finally { if (actor is not null) DiscardNativeActor(actor, previousActor); }
+            if (refused is not null) PlaceAnew(refused);
             return;
         }
         if (baseObject.Signature == "PWAT" && baseObject.ModelPath is { } poolPath)

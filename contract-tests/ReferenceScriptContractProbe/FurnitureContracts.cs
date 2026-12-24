@@ -63,6 +63,9 @@ internal static partial class FurnitureContracts
             using var records = FalloutPluginStack.Load(directory, ["Seats.esm", "Find.esp"]);
             using var world = new FalloutReferenceWorld(records);
             FalloutFormKey Key(uint id) => new("Seats.esm", id);
+            Require(FalloutFormList.Means(records, Key(0x740), Key(0x716)) && FalloutFormList.Means(records, Key(0x716), Key(0x716)) &&
+                !FalloutFormList.Means(records, Key(0x716), Key(0x715)) && !FalloutFormList.Means(records, Key(0x740), Key(0x714)) && !FalloutFormList.Means(records, Key(0x740), null),
+                "A question about a list of furniture missed what stands in it, or took in something else.");
             var permitted = records.GetEffective(Key(0x714));
             var physicalSeats = FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(1));
             Require(physicalSeats.Count == 1 && physicalSeats[0].Index == 0 && physicalSeats[0].MarkerId == 14 &&

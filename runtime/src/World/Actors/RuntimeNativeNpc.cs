@@ -327,7 +327,9 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                 RuntimeNativeNifAnimation.ApplyLayers((_baseAnimation, _baseAnimationSeconds), (_animation, _animationSeconds));
             else if (_baseAnimation is not null) _baseAnimation.ApplySourceTime(_baseAnimationSeconds);
             else _animation?.ApplySourceTime(_animationSeconds);
-            if (_baseAnimation is { Sequence.CycleType: 2 } transition && _baseAnimationSeconds >= transition.Sequence.StopTime)
+            // Getting on or off ends with one round of its picture, also of one that would go on for ever, and at once where there is none.
+            if (_sitting is 2 or 4 && _baseAnimation is { Sequence: var getting } && _queuedIdleRequest is not { Procedure: "furniture" } &&
+                (_furnitureClip?.Standing == true || _baseElapsedSeconds * getting.Frequency >= getting.StopTime - getting.StartTime))
             {
                 if (_sitting == 2) CompleteFurnitureEntry();
                 else if (_sitting == 4) CompleteFurnitureExit();

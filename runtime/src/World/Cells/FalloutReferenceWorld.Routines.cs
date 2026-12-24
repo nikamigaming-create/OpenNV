@@ -131,6 +131,7 @@ internal sealed partial class FalloutReferenceWorld
         var state = Get(actor);
         return state is
         {
+            QueryCurrentPackage: null, // a body on its way out still decides for itself
             Deleted: false, DeletePending: false, Restrained: false, Unconscious: false, PlayerTeammate: false, Engagement: null, Investigation: null, Ragdoll: null, DialogueContinuation: null
         } && state.Templates?.Absent != true && state.Injury?.Dead != true;
     }

@@ -545,6 +545,8 @@ internal partial class RuntimeNativeNpc
         var forced = acceptedSelection?.Forced == true;
         try
         {
+            // Whoever found nothing to do where they stand is asked again: a dealer begins once there is somebody to deal to.
+            if (_sitting == 1 && _furnitureClip is { Standing: true } && !ReadFurnitureClip(1).Standing) StartFurnitureAnimation();
             var candidate = acceptedSelection ?? (initializing ? SelectAtBinding() : SelectSourcePackage());
             if (candidate is null)
             {
@@ -633,7 +635,7 @@ internal partial class RuntimeNativeNpc
                 if (_aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
                 ClearDialoguePackage();
-                ClearFollow();
+                ClearFollow(); ClearPackagePortal();
                 _patrol = null; _patrolProgress = null;
                 _guardPackage = null; _guardProgress = null;
                 _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
@@ -707,6 +709,9 @@ internal partial class RuntimeNativeNpc
     internal float EvaluateAiCondition(FalloutCondition condition) =>
         SharedConditions.Evaluate(condition, new(Appearance?.Reference, LinkedReference: _aiWorld is null ? null : _aiWorld.GetLinkedRef));
 
+    private bool AsksAbout(FalloutConditionQuery condition, FalloutFormKey? held) => FalloutFormList.Means(
+        _aiStack ?? throw new NotSupportedException("AI furniture query has no source owner."), condition.FormArgument1, held, _aiWorld?.FormLists);
+
     private int PackageSitting(FalloutFormKey subject)
     {
         var records = _aiStack ?? throw new NotSupportedException("AI sitting query has no source owner.");
@@ -737,8 +742,8 @@ internal partial class RuntimeNativeNpc
         Function.GetCurrentAIPackage => CurrentAiPackage,
         Function.GetCurrentAIProcedure => CurrentAiProcedure,
         Function.GetFurnitureMarkerID => _seat?.MarkerId ?? 0,
-        Function.IsCurrentFurnitureRef => _furnitureReference == condition.FormArgument1 ? 1 : 0,
-        Function.IsCurrentFurnitureObj => _seat?.Furniture == condition.FormArgument1 ? 1 : 0,
+        Function.IsCurrentFurnitureRef => AsksAbout(condition, _furnitureReference) ? 1 : 0,
+        Function.IsCurrentFurnitureObj => AsksAbout(condition, _seat?.Furniture) ? 1 : 0,
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("AI equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
         Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("AI equipment has no live owner."))
             .PackageWeaponInList(_aiStack ?? throw new NotSupportedException("Weapon list has no source owner."), condition.FormArgument1) ? 1 : 0,

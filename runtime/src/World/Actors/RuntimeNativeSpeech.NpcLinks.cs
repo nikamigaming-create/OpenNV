@@ -88,8 +88,8 @@ internal partial class RuntimeNativeSpeech
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, source.Base, source.Templates)) return false;
             var listener = references.Get(target);
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, listener.Base, listener.Templates)) return false;
-            _ = ResidentSpeaker(_stack.GetEffective(speaker));
-            _ = ResidentSpeaker(_stack.GetEffective(target));
+            try { _ = ResidentSpeaker(_stack.GetEffective(speaker)); _ = ResidentSpeaker(_stack.GetEffective(target)); }
+            catch (SpeakerAwayException) { return false; }
         }
         (FalloutFormKey Topic, FalloutDialogueInfo Info)? opening;
         using (RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.AmbientTopicSelection))

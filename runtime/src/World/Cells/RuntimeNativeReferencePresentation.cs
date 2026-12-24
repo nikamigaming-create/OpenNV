@@ -85,12 +85,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
             .Select(value => (value.Key, Node: (CharacterBody3D)value.Node!, Resident: _nodes.ContainsKey(value.Key))).ToArray();
         // Warm actors also retain bindings, despite being outside this grid.
         foreach (var (key, node, _) in actors)
-        {
             if (!node.IsInsideTree() || node.IsQueuedForDeletion())
                 throw new InvalidOperationException($"Overlapping actor {key} has no live presentation to retire.");
-            try { _ = _world.Get(key).Capture(); }
-            catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException) { GD.PushError($"OPENNV_NATIVE_ACTOR_RELEASE_DIVERGENCE {key} {error.Message}"); }
-        }
         previous = actors.Where(value => value.Resident)
             .Select(value => (value.Key, value.Node.GlobalTransform, value.Node.Velocity)).ToArray();
         foreach (var (key, node, _) in actors) Forget(key, node);
