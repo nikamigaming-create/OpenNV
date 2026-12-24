@@ -22,6 +22,7 @@ internal partial class RuntimeNativePlayer
     private int? _weaponActionVariant;
     private bool _reloadPressed, _holdHandled;
     private bool _weaponTriggerHeld, _automaticFireStopped;
+    private float _throwSpeed = 1;
     private readonly SortedSet<string> _weaponUnboundEvents = new(StringComparer.Ordinal);
     internal FalloutWeaponHandlingSnapshot? CaptureWeaponHandling() => _weaponHandling?.Capture();
     internal bool WeaponDrawn => (_weaponHandling ??
@@ -247,6 +248,9 @@ internal partial class RuntimeNativePlayer
                 _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : PerkValue(FalloutPerkPoint.EquipSpeed, 1, weapon.Form));
             if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } hold && previous <= hold)
                 _weaponActionSeconds = Math.Min(_weaponActionSeconds, hold);
+            // How far the arm went back before the trigger was let go says how hard it throws.
+            if (attack && _weaponActionStartPending) _throwSpeed = weapon.IsThrownWeapon && _weaponActionKeys!.Hold is { } first ? FalloutHitRules.Throw(0, first) : 1;
+            if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } windUp) _throwSpeed = FalloutHitRules.Throw(_weaponActionSeconds, windUp);
             foreach (var key in _weaponActionKeys!.Crossed(previous, _weaponActionSeconds, _weaponActionStartPending, looping))
                 foreach (var text in key.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(value => value.Trim()))
                 {

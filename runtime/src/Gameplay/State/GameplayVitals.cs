@@ -42,14 +42,19 @@ internal sealed record GameplayVitals(
         var displayed = (int)MathF.Ceiling(remaining);
         return this with { HitPoints = displayed, HitPointFraction = displayed - remaining };
     }
-    internal GameplayVitals Damage(float amount, byte part, float limbMultiplier)
+    internal GameplayVitals Damage(float amount, byte part, float limbMultiplier) => Damage(amount, new Dictionary<byte, float> { [part] = amount * limbMultiplier });
+
+    /// <summary>A hit that costs so much health, and each part of the body its own.</summary>
+    internal GameplayVitals Damage(float amount, IReadOnlyDictionary<byte, float> parts)
     {
-        if (part > 14 || !float.IsFinite(limbMultiplier) || limbMultiplier < 0)
-            throw new ArgumentOutOfRangeException(nameof(part));
         var state = Damage(amount);
         var limbs = new Dictionary<byte, float>(LimbDamage ?? new Dictionary<byte, float>());
-        limbs[part] = limbs.GetValueOrDefault(part) + amount * limbMultiplier;
-        if (!float.IsFinite(limbs[part])) throw new InvalidDataException("Player limb damage exceeds finite storage.");
+        foreach (var (part, loss) in parts)
+        {
+            if (part > 14 || float.IsNaN(loss) || loss < 0) throw new ArgumentOutOfRangeException(nameof(parts));
+            limbs[part] = limbs.GetValueOrDefault(part) + loss;
+            if (!float.IsFinite(limbs[part])) throw new InvalidDataException("Player limb damage exceeds finite storage.");
+        }
         return state with { LimbDamage = limbs };
     }
     internal static GameplayVitals Derive(double baseHealth, int level, double endurance, double agility,

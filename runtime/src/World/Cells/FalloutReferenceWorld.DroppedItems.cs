@@ -57,7 +57,7 @@ internal sealed partial class FalloutReferenceWorld
     internal IReadOnlyList<FalloutDroppedReferenceSnapshot> DroppedItems => _droppedItems.Values.ToArray();
 
     internal FalloutDroppedReferenceSnapshot PrepareDroppedItem(FalloutPlayerInventory inventory,
-        FalloutFormKey form, int variant, int count, FalloutReferencePlacement placement)
+        FalloutFormKey form, int variant, int count, FalloutReferencePlacement placement, FalloutFormKey? by = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var item = inventory.Item(form) ?? throw new InvalidOperationException("Dropped item is absent.");
@@ -68,7 +68,7 @@ internal sealed partial class FalloutReferenceWorld
         // Its script goes with it, and is told that it was dropped. A stack that never had one apiece has nobody to tell.
         var script = count == 1 ? FalloutInventoryScriptState.Prepare(records, records.GetEffective(form), extra with { Count = 1 }) : null;
         var result = new FalloutDroppedReferenceSnapshot(Guid.NewGuid(), form, placement.Copy(), extra with
-        { Count = count, Hotkey = null, ScriptState = script?.Admit(records.RuntimeFormKey(0x14), FalloutInventoryScriptState.Dropped) });
+        { Count = count, Hotkey = null, ScriptState = script?.Admit(by ?? records.RuntimeFormKey(0x14), FalloutInventoryScriptState.Dropped) });
         if (extra.Magazine is { Loaded: > 0, Generated: false } contents)
             result = result with { Ammunition = inventory.RemovalExtras(contents.Ammunition, contents.Loaded) };
         result.Validate(records);

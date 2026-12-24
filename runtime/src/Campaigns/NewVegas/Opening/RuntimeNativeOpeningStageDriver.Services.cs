@@ -74,7 +74,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             string Armor(float at)
             {
                 var full = FalloutArmorDefense.Read(record); var value = _pluginStack.IsStandaloneFallout3 ? full.Resistance : full.Threshold;
-                return MathF.Round(value * at, 1).ToString("0.#", CultureInfo.InvariantCulture);
+                return MathF.Round(value * FalloutArmorDefense.ConditionShare(_pluginStack, at), 1).ToString("0.#", CultureInfo.InvariantCulture);
             }
         }
         void Mend(NativeRepairOffer offer)

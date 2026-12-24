@@ -87,6 +87,9 @@ internal static partial class RuntimeNativeExplosionCombat
             if (collider is RigidBody3D { Freeze: false } rigid && actor is null or { Dead: true })
                 rigidTargets.Add(rigid);
         }
+        // Whatever part the blast went off at takes it; anybody else suffers it as a whole.
+        var touched = Touching(space, parameters, point);
+        damage = damage with { Blast = true };
         var targetsDone = System.Diagnostics.Stopwatch.GetTimestamp();
         var actorContacts = actorTargets.OrderBy(pair => pair.Value.Distance).Where(target => explosion.IgnoresLineOfSight ||
             ClearLineOfSight(space, point, ((Node3D)target.Value.Collider).GlobalPosition,
@@ -96,7 +99,9 @@ internal static partial class RuntimeNativeExplosionCombat
         if (player is not null && playerTargets.Count != 0)
         {
             var selected = playerTargets.OrderBy(target => target.Distance).First();
-            playerPart = explosion.IgnoresLineOfSight
+            var struck = touched.FirstOrDefault(value => HasBone(value) && player.IsAncestorOf(value));
+            damage = damage with { Whole = struck is null };
+            playerPart = struck is not null ? player.CombatHitPart(struck) : explosion.IgnoresLineOfSight
                 ? selected.Collider == player ? (byte)0 : player.CombatHitPart(selected.Collider)
                 : player.CombatHitPartFrom(point, shooter);
             if (playerPart is not null && damagePlayer is null)
@@ -116,8 +121,8 @@ internal static partial class RuntimeNativeExplosionCombat
         foreach (var target in actorContacts)
         {
             var combat = target.Key;
-            var collider = target.Value.Collider;
-            var hit = combat.Hit(collider, damage, attacker, level, globals,
+            var struck = touched.FirstOrDefault(value => RuntimeNativeActorCombat.Find(value) == combat);
+            var hit = combat.Hit(struck ?? target.Value.Collider, damage with { Whole = struck is null }, attacker, level, globals,
                 weaponOnHitBehavior, nextWeaponRandomUnit, explosionDamage: true);
             combat.ApplyExplosionPhysics(explosion, hit, point, !explosion.PushesSourceOnly || shooter.IsAncestorOf(combat));
             actorHits.Add(new
@@ -193,6 +198,17 @@ internal static partial class RuntimeNativeExplosionCombat
             visualUnbound = explosion.HasUnpresentedVisuals,
             boundary = "source EXPL radius, LOS, knockdown, rigid impulses, object damage and admitted instant touch health/value effects;distance attenuation, timed/scripted/presented enchantments, stacking/conditional effect areas, placed objects, IPDS projection and retail parity remain open",
         };
+    }
+
+    private const float TouchMeters = .1f;
+    private static bool HasBone(Node? node) => node?.HasMeta("opennv_nif_collision_bone") == true;
+    private static Node3D[] Touching(PhysicsDirectSpaceState3D space, PhysicsShapeQueryParameters3D reached, Vector3 point)
+    {
+        using var shape = new SphereShape3D { Radius = TouchMeters };
+        using var parameters = new PhysicsShapeQueryParameters3D
+        { Shape = shape, Transform = reached.Transform, CollisionMask = reached.CollisionMask, CollideWithAreas = true, CollideWithBodies = true };
+        return [.. space.IntersectShape(parameters).Select(collision => collision.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node3D : null)
+            .OfType<Node3D>().Where(node => HasBone(node) || HasBone(node.GetParent())).Distinct().OrderBy(node => node.GlobalPosition.DistanceSquaredTo(point))];
     }
 
     private static bool IsValid(Node node) => GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();

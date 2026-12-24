@@ -4,7 +4,7 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Gameplay.State;
 
 internal readonly record struct FalloutWeaponDamage(float Amount, float LimbMultiplier, float Skill, float Condition,
-    IReadOnlyList<FalloutAmmoEffect>? AmmoEffects = null, Guid? WeaponScriptInstance = null, float Share = 1)
+    IReadOnlyList<FalloutAmmoEffect>? AmmoEffects = null, Guid? WeaponScriptInstance = null)
 {
     /// <summary>Who does it, where that is known.</summary>
     internal FalloutFormKey? By { get; init; }
@@ -12,6 +12,10 @@ internal readonly record struct FalloutWeaponDamage(float Amount, float LimbMult
     internal FalloutFormKey? With { get; init; }
     /// <summary>Whether it was aimed at a part of somebody while time stood still.</summary>
     internal bool Aimed { get; init; }
+    /// <summary>Whether it comes of a blast.</summary>
+    internal bool Blast { get; init; }
+    /// <summary>Whether a blast took the body as a whole, having gone off at none of its parts.</summary>
+    internal bool Whole { get; init; }
 }
 
 internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, FalloutPlayerInventory inventory,
@@ -32,7 +36,7 @@ internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, Fa
     {
         if (shot.Projectiles <= 0) throw new InvalidDataException("Projectile damage requires a positive emitted count.");
         var damage = Resolve(shot.Weapon, shot.BaseDamage, shot.AmmoEffects);
-        return damage with { Amount = damage.Amount / shot.Projectiles, Share = 1f / shot.Projectiles };
+        return damage with { Amount = damage.Amount / shot.Projectiles };
     }
 
     internal FalloutWeaponDamage Resolve(FalloutWeaponShot shot, float baseDamage)
@@ -64,10 +68,14 @@ internal sealed class FalloutWeaponDamageResolver(FalloutPluginStack records, Fa
         if (!unarmed && item is null) throw new InvalidOperationException("Used weapon is absent from inventory.");
         var condition = unarmed ? 1 : selected is null ? FalloutWeaponCondition.SelectedCondition(item!) : selected.Condition ?? 1;
         baseDamage = FalloutWeaponModifications.Damage(records, form, unarmed ? (byte)0 : selected?.WeaponMods ?? inventory.WeaponModMask(form), baseDamage);
-        // The engine's bare hand-to-hand owner adds derived AV UnarmedDamage
-        // after the weapon contribution; it does not scale that AV by skill again.
-        var damage = unarmed ? baseDamage * WeaponScale + actorValue(56) :
-            baseDamage * WeaponScale * (SkillBase + SkillScale * skill / 100) * NewVegasConditionMultiplier(condition);
+        // What a fist does, bare or with something on it, has the skill in it through the value UnarmedDamage, which comes on top of the
+        // weapon; the skill must not scale it again. Strength comes on top of whatever else is swung. Both need an arm to do it with.
+        var kind = BinaryPrimitives.ReadUInt32LittleEndian(data);
+        var damage = baseDamage * WeaponScale * (unarmed ? 1 : NewVegasConditionMultiplier(condition));
+        if (kind == 0) damage += actorValue(56);
+        else damage *= SkillBase + SkillScale * skill / 100;
+        if (kind is 1 or 2) damage += actorValue(17);
+        if (kind <= 2) damage *= FalloutHitRules.Arm(records, actorValue(FalloutHitRules.WeaponArm));
         foreach (var effect in ammoEffects.Where(effect => effect.Type == FalloutAmmoEffect.Damage))
             damage = Math.Max(0, effect.Apply(damage));
         // What depends on whom it hits is added where it hits.

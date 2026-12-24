@@ -114,7 +114,7 @@ internal static class PerkParameterContracts
         Field("EPFD", values.SelectMany(BitConverter.GetBytes).ToArray()), Field("PRKF", []));
     private static byte[] Weapon()
     {
-        var data = new byte[120]; BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(104), 41);
+        var data = new byte[120]; data[0] = 3; BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(104), 41);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(116), 1);
         return Record("WEAP", 0x20, Field("DNAM", data));
     }

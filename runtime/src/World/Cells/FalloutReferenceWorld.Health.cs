@@ -102,7 +102,7 @@ internal sealed partial class FalloutReferenceWorld
     // The hit resolver supplies damage after weapon/armor rules. Reference state
     // owns modifier pools and the death transition, never the rendered actor.
     internal FalloutActorHit DamageActor(FalloutFormKey reference, FalloutFormKey attacker, byte partType,
-        float damage, float limbMultiplier, int level, FalloutGlobalState? globals = null, bool healthOnly = false)
+        float damage, float limbMultiplier, int level, FalloutGlobalState? globals = null, bool healthOnly = false, bool wholeBody = false)
     {
         if (!float.IsFinite(damage) || damage < 0 || !float.IsFinite(limbMultiplier) || limbMultiplier < 0)
             throw new ArgumentOutOfRangeException(nameof(damage));
@@ -117,8 +117,10 @@ internal sealed partial class FalloutReferenceWorld
         var limbDamage = invulnerable || healthOnly ? 0 : damage * limbMultiplier;
         var changed = health with { Damage = health.Damage - healthDamage };
         var limbs = new Dictionary<byte, float>(injury.LimbDamage);
-        if (!healthOnly) limbs[partType] = limbs.GetValueOrDefault(partType) + limbDamage;
-        if (!changed.IsFinite || !float.IsFinite(limbs.GetValueOrDefault(partType))) throw new InvalidDataException("Actor damage exceeds finite storage.");
+        // A blast that takes the whole body hurts its parts by the share that each has in what was lost.
+        if (wholeBody) foreach (var (type, share) in FalloutHitRules.BlastShares(BodyParts(reference))) limbs[type] = limbs.GetValueOrDefault(type) + limbDamage * share;
+        else if (!healthOnly) limbs[partType] = limbs.GetValueOrDefault(partType) + limbDamage;
+        if (!changed.IsFinite || limbs.Values.Any(value => !float.IsFinite(value))) throw new InvalidDataException("Actor damage exceeds finite storage.");
         var died = !injury.Dead && changed.Current <= 0;
         injury = injury with { LimbDamage = limbs, LastPart = partType };
         if (died && EssentialProtection(reference))
