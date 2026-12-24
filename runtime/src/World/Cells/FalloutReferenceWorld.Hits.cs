@@ -72,6 +72,7 @@ internal sealed partial class FalloutReferenceWorld
         var passed = weapon is null ? 0 : Perks.Apply(FalloutPerkPoint.ThresholdOfTarget, 0, attacker, weapon, target);
         FalloutWeaponCritical? critical = null;
         if (weapon is { } held && !explosion && !_criticals.TryGetValue(held, out critical)) _criticals.Add(held, critical = FalloutWeaponCritical.Read(records.GetEffective(held)));
+        if (weapon is null && !explosion) critical = ClawCritical(attacker);
         var player = attacker == _enginePlayer;
         var effects = new List<(FalloutFormKey, bool)>();
         var falls = !explosion && HitRoll() < Perks.Apply(FalloutPerkPoint.KnockdownChance, 0, attacker, weapon, target);
@@ -83,13 +84,52 @@ internal sealed partial class FalloutReferenceWorld
         var chance = Perks.Apply(FalloutPerkPoint.CriticalChance, player ? PlayerValue?.Invoke(14) ?? 0 : ActorCriticalChance(attacker), attacker, weapon, target) * critical.Multiplier;
         if (player && damage.Aimed) chance += records.NumericSettings.Float("fVATSCriticalChanceBonus");
         chance = Perks.Apply(FalloutPerkPoint.EnemyCriticalChance, chance, target, weapon, attacker);
-        var badly = unseen || HitRoll() * 100 < chance;
-        if (badly) amount += Perks.Apply(FalloutPerkPoint.CriticalDamage, critical.Damage * damage.Share, attacker, weapon, target);
+        // What can never hit badly does not from hiding either. Every pellet that does brings the whole of it, and ammunition that hits harder makes more of it too.
+        var badly = critical.Multiplier > 0 && (unseen || HitRoll() * 100 < chance);
+        if (badly) amount += Perks.Apply(FalloutPerkPoint.CriticalDamage, critical.Damage, attacker, weapon, target) * FalloutAmmoEffect.DamageScale(damage.AmmoEffects);
         if (unseen) amount *= records.NumericSettings.Float(critical.Melee ? "fCombatDamageBonusMeleeSneakingMult" : "fCombatDamageBonusSneakingMult");
         if (badly && player)
             SayOfHit?.Invoke($"{FalloutGameSettingStrings.Read(records, unseen ? "sSneakAttackCriticalStrike" : "sCriticalStrike")} {ActorDisplayName(target)}");
         if (badly && critical.Effect is { } worse) effects.Add((worse, critical.OnlyWhenKilled));
         return new(Math.Max(0, amount), Math.Max(0, limb), Math.Max(0, passed), badly, unseen, falls, effects);
+    }
+
+    // A beast's own claws and teeth hit badly for twice what they do anyway.
+    private FalloutWeaponCritical? ClawCritical(FalloutFormKey attacker)
+    {
+        if (attacker == _enginePlayer || !_instances.TryGetValue(attacker, out var actor)) return null;
+        var source = records.GetEffective(actor.Base);
+        if (source.Signature != "CREA") return null;
+        var data = FalloutActorTemplateOwner.Resolve(records, source, 2, actor.Templates).ReadSubrecords().Single(field => field.Signature == "DATA").Data;
+        if (data.Length != 17) throw new InvalidDataException("Creature attack stat extent is invalid.");
+        return new(2 * Math.Max((short)0, BinaryPrimitives.ReadInt16LittleEndian(data.Span[8..])), 1, false, null, true);
+    }
+
+    private readonly Dictionary<FalloutFormKey, int?> _resistedBy = [];
+
+    /// <summary>What is left of a direct hit once whoever suffers it has withstood fire, cold, poison or whatever else the weapon does it with.</summary>
+    internal float Withstood(float damage, FalloutFormKey target, FalloutFormKey? weapon, int level, FalloutGlobalState? globals)
+    {
+        if (weapon is not { } held || damage <= 0) return damage;
+        if (!_resistedBy.TryGetValue(held, out var value)) _resistedBy.Add(held, value = FalloutHitRules.ResistedBy(records.GetEffective(held)));
+        if (value is not { } against) return damage;
+        return FalloutHitRules.Resisted(damage, target == _enginePlayer ? PlayerValue?.Invoke(against) ?? 0 : ActorResistance(target, against, level, globals));
+    }
+
+    /// <summary>What somebody other than the player has to strike with: what strength gives (17), what fists do (56) and how whole the weapon arm is (28).</summary>
+    internal float StrikingValue(FalloutFormKey reference, int value)
+    {
+        if (value == FalloutHitRules.WeaponArm) return BodyParts(reference).LimbCondition(value, Math.Max(1, Health(reference).Base), Actor(reference).Injury?.LimbDamage);
+        var settings = records.NumericSettings;
+        var made = value switch
+        {
+            17 => settings.Float("fAVDMeleeDamageStrengthOffset") + ActorValue(reference, "strength") * settings.Float("fAVDMeleeDamageStrengthMult"),
+            56 => settings.Float("fAVDUnarmedDamageBase") + ActorValue(reference, "unarmed") * settings.Float("fAVDUnarmedDamageMult"),
+            _ => throw new NotSupportedException($"Actor value {value} is nothing to strike with."),
+        };
+        foreach (var effect in PerkModifiers(reference).Where(effect => effect.ActorValue == value))
+            if (effect.Conditions.Count == 0 || ActorEffectCondition is { } ask && FalloutCondition.AllPass(effect.Conditions, condition => ask(reference, condition), evaluateRunOn: true)) made += effect.Amount;
+        return Math.Max(0, made + ActorTimed(reference, value));
     }
 
     private const int UnarmedSkill = 45, EnergySkill = 34;

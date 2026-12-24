@@ -34,6 +34,7 @@ internal sealed partial class FalloutPlayerVitals
     }
     internal void Damage(float amount) => _state = State.Damage(amount);
     internal void Damage(float amount, byte part, float limbMultiplier) => _state = State.Damage(amount, part, limbMultiplier);
+    internal void Damage(float amount, IReadOnlyDictionary<byte, float> parts) => _state = State.Damage(amount, parts);
     internal void ResetHealth()
     {
         var current = State;

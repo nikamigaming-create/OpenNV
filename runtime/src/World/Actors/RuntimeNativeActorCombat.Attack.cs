@@ -22,7 +22,6 @@ internal sealed partial class RuntimeNativeActorCombat
     private FalloutWeaponDamageResolver? _enemyDamage;
     private byte[]? _enemySkillValues;
     private float _naturalDamage, _attackRange, _baseWeaponDamage;
-    private (float Base, float Multiplier)? _npcUnarmedDamageSettings;
     private NativeOwnedAnimationSoundPlayer? _enemySounds;
     private readonly Dictionary<string, NativeActorCombatAnimation> _combatClips = new(StringComparer.OrdinalIgnoreCase);
     private NativeActorCombatAnimation? _combatIdle, _combatAim, _combatGrip;
@@ -54,9 +53,6 @@ internal sealed partial class RuntimeNativeActorCombat
             var skills = stats.ReadSubrecords().Single(field => field.Signature == "DNAM").Data;
             if (statsData.Length != 11 || skills.Length != 28)
                 throw new NotSupportedException("NPC unarmed stat/skill extent is unbound.");
-            _npcUnarmedDamageSettings ??= (
-                FalloutGameSettingFloats.ReadRetained(_records, "fAVDUnarmedDamageBase", nameof(RuntimeNativeActorCombat)),
-                FalloutGameSettingFloats.ReadRetained(_records, "fAVDUnarmedDamageMult", nameof(RuntimeNativeActorCombat)));
             _naturalDamage = NaturalAttackDamage();
             _attackRange = FalloutGameSettingFloats.ReadRetained(_records, "fCombatDistance", nameof(RuntimeNativeActorCombat)) * _skeleton.UnitsToMetres;
             var gender = _actor is RuntimeNativeNpc npc && npc.Appearance.Female ? "female" : "male";
@@ -419,7 +415,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _opponent.ReceiveMeleeKnockback(_actor.GlobalPosition, resolvedDamage.Amount);
             ++_hits;
         }
-        if (_enemyWeapon?.IsMeleeWeapon == true)
+        // Only what it strikes wears a weapon; a swing through the air does not.
+        if (part is not null && _enemyWeapon?.IsMeleeWeapon == true)
             _enemyWeaponHandling!.ApplyMeleeConditionWear(_enemyWeapon, _records);
         if (_enemyWeapon?.Sounds.TryGetValue("empty", out var swing) == true) _enemySounds!.DispatchSound(swing);
         _lastAttack = new
@@ -439,8 +436,8 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private float NaturalAttackDamage()
     {
-        var damage = _actor is RuntimeNativeNpc && _npcUnarmedDamageSettings is { } settings
-            ? settings.Base + settings.Multiplier * _world.ActorValue(_state.Reference, "Unarmed")
+        var damage = _actor is RuntimeNativeNpc
+            ? _world.StrikingValue(_state.Reference, 56) * FalloutHitRules.Arm(_records, _world.StrikingValue(_state.Reference, FalloutHitRules.WeaponArm))
             : _naturalDamage;
         if (!float.IsFinite(damage) || damage < 0)
             throw new InvalidDataException("Actor natural attack damage is invalid.");

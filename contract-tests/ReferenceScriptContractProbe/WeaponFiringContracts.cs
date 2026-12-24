@@ -169,6 +169,8 @@ internal static class WeaponFiringContracts
                 .Concat(Record("GMST", 9, Field("EDID", Text("fDamageWeaponMult")), Field("DATA", BitConverter.GetBytes(2f))))
                 .Concat(Record("GMST", 10, Field("EDID", Text("fDamageSkillBase")), Field("DATA", BitConverter.GetBytes(.25f))))
                 .Concat(Record("GMST", 11, Field("EDID", Text("fDamageSkillMult")), Field("DATA", BitConverter.GetBytes(.75f))))
+                .Concat(Record("GMST", 0x964, Field("EDID", Text("fDamageArmConditionBase")), Field("DATA", BitConverter.GetBytes(.2f))))
+                .Concat(Record("GMST", 0x965, Field("EDID", Text("fDamageArmConditionMult")), Field("DATA", BitConverter.GetBytes(.8f))))
                 .Concat(Record("GMST", 52, Field("EDID", Text("fCombatDistance")), Field("DATA", BitConverter.GetBytes(128.0f))))
                 .Concat(Record("GMST", 53, Field("EDID", Text("fCombatHitConeAngle")), Field("DATA", BitConverter.GetBytes(35.0f))))
                 .Concat(Record("GMST", 54, Field("EDID", Text("fIronSightsFOVTimeChange")), Field("DATA", BitConverter.GetBytes(.25f))))
@@ -361,7 +363,7 @@ internal static class WeaponFiringContracts
             var unarmed = FalloutWeaponPresentation.Read(records, FalloutDefaultUnarmedWeapon.Require(records));
             var bareInventory = new FalloutPlayerInventory();
             var bareDamage = new FalloutWeaponDamageResolver(records, bareInventory,
-                value => value == 56 ? 20 : value == 45 ? 40 : throw new InvalidDataException("Unexpected unarmed damage AV."), () => []);
+                value => value == 56 ? 20 : value == 45 ? 40 : value == 28 ? 100 : throw new InvalidDataException("Unexpected unarmed damage AV."), () => []);
             Require(unarmed.DefaultUnarmed && unarmed.Model is null && unarmed.IsMeleeWeapon && unarmed.Reach == 0 &&
                 bareDamage.Resolve(unarmed.Form, 0).Amount == 20 && bareDamage.Resolve(unarmed.Form, 3).Amount == 26 &&
                 bareInventory.Items.Count == 0 && bareInventory.Equipped.Count == 0,
@@ -489,6 +491,9 @@ internal static class WeaponFiringContracts
             var meleeDamageResolver = new FalloutWeaponDamageResolver(records, meleeInventory, _ => 40, () => []);
             var meleeDamage = meleeDamageResolver.Resolve(knife.Form, 25);
             Require(meleeDamage.Amount > 0 && meleeDamage.LimbMultiplier == 1.5f, "Melee damage resolution failed.");
+            float Swing(float arm, float strength) => new FalloutWeaponDamageResolver(records, meleeInventory, value => value switch { 28 => arm, 17 => strength, _ => 40 }, () => []).Resolve(knife.Form, 25).Amount;
+            Require(MathF.Abs(Swing(100, 5) - Swing(100, 0) - 5) < .001f && MathF.Abs(Swing(0, 5) - Swing(100, 5) * .2f) < .001f && MathF.Abs(Swing(50, 5) - Swing(100, 5) * .6f) < .001f,
+                "A swing does not gain by strength or lose by a hurt arm.");
             var meleeHandling = new FalloutWeaponHandling(meleeInventory);
             Require(meleeHandling.CanUse(knife), "Melee weapon was not usable when equipped.");
             meleeHandling.ApplyMeleeConditionWear(knife, records);

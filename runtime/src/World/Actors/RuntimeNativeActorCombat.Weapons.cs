@@ -139,6 +139,7 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         _enemyDamage = new(_records, owned.Contents, value => value is >= 32 and <= 45 ?
             _actor is RuntimeNativeNpc ? _world.ActorValue(_state.Reference, FalloutActorValue.SourceSlot(value)) : _enemySkillValues[value - 32] :
+            value is 17 or 56 or FalloutHitRules.WeaponArm ? _world.StrikingValue(_state.Reference, value) :
             throw new NotSupportedException("Actor weapon skill is outside its source skill block."), () => _world.PerkEntries(_state.Reference).ToArray(),
             condition => (_world.ActorEffectCondition ?? throw new NotSupportedException("Actor perk questions have nobody to answer them."))(_state.Reference, condition));
         var group = _enemyWeapon.AnimationGroup;

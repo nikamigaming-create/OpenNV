@@ -23,9 +23,12 @@ internal readonly record struct FalloutActorDefense(float Threshold, float Resis
         // Standalone Fallout 3 armor carries DR only. Threshold and its
         // minimum damage fraction belong to the New Vegas ruleset (incl. TTW).
         if (records.IsStandaloneFallout3) return Math.Max(0, resisted);
-        var minimum = FalloutGameSettingFloats.Read(records, "fMinDamMultiplier");
-        return Math.Max(damage * minimum, resisted - Math.Max(0, threshold));
+        return Math.Max(Least(records, damage, ammoEffects), resisted - Math.Max(0, threshold));
     }
+
+    // Armor always lets a share through, taken of the blow before the ammunition has its say.
+    private static float Least(FalloutPluginStack records, float damage, IReadOnlyList<FalloutAmmoEffect>? ammoEffects) =>
+        FalloutAmmoEffect.DamageScale(ammoEffects) is > 0 and var scale ? damage / scale * FalloutGameSettingFloats.Read(records, "fMinDamMultiplier") : 0;
 
     /// <summary>What armor makes of a blow, as New Vegas shows it: stopped as far as armor ever can, got through by ammunition made for it, or neither.</summary>
     internal FalloutArmorShown Shown(FalloutPluginStack records, float damage, IReadOnlyList<FalloutAmmoEffect>? ammoEffects = null)
@@ -33,7 +36,7 @@ internal readonly record struct FalloutActorDefense(float Threshold, float Resis
         if (records.IsStandaloneFallout3 || Threshold <= 0 || damage <= 0) return FalloutArmorShown.None;
         var threshold = Threshold;
         foreach (var effect in ammoEffects ?? []) if (effect.Type == FalloutAmmoEffect.DamageThreshold) threshold = effect.Apply(threshold);
-        if (threshold >= damage * (1 - FalloutGameSettingFloats.Read(records, "fMinDamMultiplier"))) return FalloutArmorShown.Holds;
+        if (threshold >= damage - Least(records, damage, ammoEffects)) return FalloutArmorShown.Holds;
         return threshold < Threshold ? FalloutArmorShown.Pierced : FalloutArmorShown.None;
     }
 }
@@ -94,8 +97,7 @@ internal sealed class FalloutActorDefenseResolver(FalloutPluginStack records)
                 _armorDefense.Add(key, armor = FalloutArmorDefense.Read(records.GetEffective(key)));
             var item = inventory.Item(key)!;
             var condition = FalloutWeaponCondition.SelectedCondition(item);
-            var rating = (Base: FalloutGameSettingFloats.Read(records, "fArmorRatingBase"), Maximum: FalloutGameSettingFloats.Read(records, "fArmorRatingMax"));
-            var factor = rating.Base + condition * (rating.Maximum - rating.Base);
+            var factor = FalloutArmorDefense.ConditionShare(records, condition);
             armorThreshold += armor.Threshold * factor;
             armorResistance += armor.Resistance * factor;
             if (!_armorEffects.TryGetValue(key, out var modifiers))

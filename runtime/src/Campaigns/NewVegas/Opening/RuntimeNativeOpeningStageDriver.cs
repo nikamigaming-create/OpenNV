@@ -120,12 +120,12 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         FalloutStrike? strike = null;
         if (damage.By is { } attacker && _scripts.References is { } world)
         {
-            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, false, false);
+            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blast, false);
             defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
         }
         if (amount > 0) Look(HitLook);
         LastArmor = defense.Shown(_pluginStack, amount, damage.AmmoEffects);
-        _vitals.Damage(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), part, limb);
+        SufferBlow(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), amount, limb, damage, part);
         foreach (var (spell, onlyWhenKilled) in strike?.Effects ?? []) if (!onlyWhenKilled) _scripts.References!.ReceiveSpell?.Invoke(PlayerKey, damage.By!.Value, spell);
     }
     internal object? SpeechState => _speech?.State;

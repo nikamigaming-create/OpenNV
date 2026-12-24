@@ -44,12 +44,17 @@ internal static class FalloutWeaponCondition
         FalloutCampaignItem item, float loss)
     {
         if (loss == 0) return item;
+        if (SelectVariant(item).Condition <= 0) throw new InvalidOperationException("A broken weapon cannot lose more condition.");
+        return AfterLoss(item, weapon.ConditionHealth, loss);
+    }
+
+    /// <summary>A thing in use after it has lost some of its health; what more of its kind is carried stays as it was.</summary>
+    internal static FalloutCampaignItem AfterLoss(FalloutCampaignItem item, float health, float loss)
+    {
+        if (!float.IsFinite(health) || health <= 0 || !float.IsFinite(loss) || loss < 0) throw new InvalidDataException("Item wear is invalid.");
         var selected = SelectVariant(item);
-        if (selected.Condition <= 0) throw new InvalidOperationException("A broken weapon cannot lose more condition.");
-        var current = selected.Condition;
-        var remainingHealth = Math.Max(0, current * weapon.ConditionHealth - loss);
-        var condition = (float)(remainingHealth / weapon.ConditionHealth);
-        if (!float.IsFinite(condition)) throw new InvalidDataException("Weapon condition loss is not finite.");
+        if (loss == 0 || selected.Condition <= 0) return item;
+        var condition = Math.Max(0, selected.Condition * health - loss) / health;
         var worn = selected.Variant with { Count = 1, Condition = condition };
         var variants = new List<FalloutItemVariant>(selected.Variants.Count + 1);
         for (var index = 0; index < selected.Variants.Count; index++)

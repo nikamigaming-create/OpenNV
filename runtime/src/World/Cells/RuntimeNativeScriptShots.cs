@@ -95,7 +95,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
         burst.Left--; burst.Wait += burst.Pause;
         var (from, way) = burst.Aim();
         if (!from.IsFinite() || !way.IsFinite() || way.LengthSquared() < .0001f) throw new InvalidDataException("A script's shot has no direction.");
-        var shot = burst.Armed.Shot; var each = new FalloutWeaponDamage((float)shot.BaseDamage / shot.Projectiles, burst.Armed.Limbs, 100, 1, shot.AmmoEffects);
+        var shot = burst.Armed.Shot; var each = new FalloutWeaponDamage((float)shot.BaseDamage / shot.Projectiles * FalloutAmmoEffect.DamageScale(shot.AmmoEffects), burst.Armed.Limbs, 100, 1, shot.AmmoEffects);
         for (var pellet = 0; pellet < shot.Projectiles; pellet++)
         {
             var direction = FalloutWeaponSpread.DeviateLaunch(way.Normalized(), Mathf.DegToRad(shot.MinimumSpread), () => _spread.NextSingle());

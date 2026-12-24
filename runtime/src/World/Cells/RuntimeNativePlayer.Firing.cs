@@ -36,7 +36,8 @@ internal partial class RuntimeNativePlayer
         Func<int, float> actorValue, Func<IReadOnlyList<FalloutPerkEntry>> perks,
         Func<FalloutCondition, float> evaluateCondition, Action<FalloutWeaponDamage, byte> damageSelf)
     {
-        _damage = new(records, _presentationInventory!, actorValue, perks, evaluateCondition);
+        // Whoever does not feel a crippled limb strikes as hard with it as ever.
+        _damage = new(records, _presentationInventory!, value => value == FalloutHitRules.WeaponArm && actorValue(72) > 0 ? 100 : actorValue(value), perks, evaluateCondition);
         _combatActorValue = actorValue;
         _combatPerks = perks;
         _combatCondition = evaluateCondition;
