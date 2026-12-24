@@ -1,0 +1,53 @@
+using Godot;
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Cells;
+
+namespace OpenNV.Runtime;
+
+/// <summary>
+/// What a tool needs to play a quest in the running game: it goes to somebody, talks, takes, reads, kills and opens as a player does,
+/// and looks at what came of it. The way there is a script's own move. Nothing here sets a stage or answers for the game.
+/// </summary>
+public partial class RuntimeCoordinator
+{
+    internal FalloutFormKey PlayKey(uint form) => _nativePluginStack!.RuntimeFormKey(form);
+    internal FalloutQuestState PlayQuests => _nativeQuestState!;
+    internal bool PlayExists(uint form) { try { return _nativePluginStack!.TryGetEffective(PlayKey(form), out _); } catch (Exception) { return false; } }
+
+    /// <summary>Why somebody or something cannot be met now, or nothing.</summary>
+    internal string? PlayAbsent(FalloutFormKey reference)
+    {
+        var world = _nativeReferences!;
+        try { return !world.IsEnabled(reference) ? "switched off" : world.Get(reference) is { Deleted: true } or { DeletePending: true } ? "gone" : null; }
+        catch (Exception error) { return error.Message; }
+    }
+    internal bool PlayDead(FalloutFormKey reference) => _nativeReferences!.IsDead(reference);
+    internal string PlayKind(FalloutFormKey reference) => _nativePluginStack!.GetEffective(_nativeReferences!.Get(reference).Base).Signature;
+    internal Node3D? PlayNode(FalloutFormKey reference) => _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference) is { } node && IsInstanceValid(node) && node.IsInsideTree() ? node : null;
+    internal bool PlayNear(FalloutFormKey reference) => PlayNode(reference) is { } node && node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) < 25;
+    internal void PlayGo(FalloutFormKey reference) => _nativeReferences!.PlayerMoves.Enqueue(new FalloutPlayerMove(_nativePluginStack!.RuntimeFormKey(0x14), reference, 0, 0, 0));
+
+    /// <summary>Stands a step in front of somebody or something, facing it.</summary>
+    internal void PlayFace(FalloutFormKey reference, float metres)
+    {
+        if (PlayNode(reference) is not { } node) return;
+        var side = node.GlobalBasis.Orthonormalized() * Vector3.Forward; side.Y = 0; if (side.LengthSquared() < .01f) side = Vector3.Forward;
+        _nativePlayer!.GlobalPosition = node.GlobalPosition + side.Normalized() * metres + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
+        _nativePlayer.LookToward(node.GlobalPosition + Vector3.Up * 1.2f);
+    }
+
+    internal bool PlayTouch(FalloutFormKey reference) => PlayNode(reference) is { } node && _nativeReferenceEvents!.TryActivate(node);
+    internal bool PlayKill(FalloutFormKey reference) => _nativeReferences!.KillActor(reference, NativePlayerReference, 1, _nativeGlobals);
+    internal string PlaySay(FalloutFormKey who, string line)
+    {
+        try { _nativeReferenceEvents!.Say(who, line); return "ok"; }
+        catch (Exception error) { return error.Message; }
+    }
+    internal double PlayHas(FalloutFormKey item) => _nativeInventory.Items.Where(row => row.FormKey == item).Sum(row => (double)row.Count);
+    internal RuntimeNativeConversation? PlayTalk => _nativeOpeningStageDriver?.PlayTalk;
+    internal string? PlayFault => _nativeOpeningStageDriver?.BlockingExecutionFault ?? _nativeQuestScripts?.StartupError;
+    internal bool PlayReading => _nativeTerminalMenu is { } menu && IsInstanceValid(menu) && menu.IsInsideTree();
+    internal string PlayHello(FalloutFormKey who) { try { return _nativeOpeningStageDriver!.Hello(who); } catch (Exception error) { return error.Message; } }
+}

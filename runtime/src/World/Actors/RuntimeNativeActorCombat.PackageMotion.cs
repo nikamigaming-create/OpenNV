@@ -158,25 +158,10 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         PrepareMovement();
         var route = _context!.Route(authored, authored);
-        return ProjectPackageDestination(authored, route, _radius);
+        return ProjectPackageDestination(authored, route);
     }
 
-    internal Vector3 ProjectPackagePortalDestination(Vector3 authored, FalloutFormKey door, CellNavigationGraph navigation)
-    {
-        PrepareMovement();
-        var route = _context!.Route(authored, authored);
-        var parent = _actor.GetParent<Node3D>();
-        bool AuthoredDoorFloor(Vector3 point)
-        {
-            var local = parent.ToLocal(point) / _skeleton.UnitsToMetres;
-            return navigation.ContainsDoorFloor(door, new(local.X, -local.Z, local.Y),
-                _mover!.SafeMargin / _skeleton.UnitsToMetres);
-        }
-        return ProjectPackageDestination(authored, route, _radius, AuthoredDoorFloor);
-    }
-
-    internal static Vector3 ProjectPackageDestination(Vector3 authored, IReadOnlyList<Vector3> route, float radius,
-        Func<Vector3, bool>? authoredDoorFloor = null)
+    internal static Vector3 ProjectPackageDestination(Vector3 authored, IReadOnlyList<Vector3> route)
     {
         // Source markers may float above their NAVM floor. Their elevation is
         // not a locomotion step: movement still follows and physically refines

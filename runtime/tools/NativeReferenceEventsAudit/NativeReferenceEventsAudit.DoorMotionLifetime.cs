@@ -80,7 +80,8 @@ public partial class NativeReferenceEventsAudit
             Refuse(first.Root, [], "Door has no unique source Open/Close controller.");
             Refuse(first.Root, [first.Controller, second.Controller], "Door has no unique source Open/Close controller.");
             var looping = Build(loop: true);
-            Refuse(looping.Root, [looping.Controller], "Door motion requires a finite managed source animation sequence.");
+            // A door built to go round stops at its end like any other.
+            using (var turning = RuntimeNativeDoorMotion.Attach(looping.Root, state, [looping.Controller], () => { })) turning.Free();
 
             var singleRoot = new Node3D(); roots.Add(singleRoot); nodes.Add(singleRoot); AddChild(singleRoot);
             var single = new RuntimeNifControllerPlayer

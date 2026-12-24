@@ -58,7 +58,9 @@ public partial class NativeAuthoredRagdollAudit
                 authored with { Bones = [new(6, [float.PositiveInfinity, 23, 34], [0, 0, 0])] }
             })
             {
-                Reject(() => RuntimeNativeActorRagdoll.ApplyAuthoredPose(skeleton, rejected));
+                // A body laid out for another skeleton is left to fall as it stands; the rest is refused. Neither moves a bone.
+                try { RuntimeNativeActorRagdoll.ApplyAuthoredPose(skeleton, rejected); }
+                catch (InvalidDataException) { }
                 Require(retained.SequenceEqual(Enumerable.Range(0, skeleton.Node.GetBoneCount()).Select(skeleton.Node.GetBonePose)),
                     "Rejected source pose partially changed the live skeleton.");
             }

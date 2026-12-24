@@ -106,10 +106,13 @@ public partial class NativeReferenceEventsAudit
             var missingMotion = world.Get(Key(0xb43));
             Require(missingMotion.ScriptError is not null && missingMotion.Read(1) == 1 && !missingMotion.DoorOpen,
                 "Absent native default owner silently completed its source suffix.");
-            foreach (var key in new[] { Key(0xb44), Key(0xb46), Key(0xb47) })
+            foreach (var key in new[] { Key(0xb44), Key(0xb47) })
                 Refuse(() => events.DefaultActivate(key, player));
-            Require(!world.Get(Key(0xb44)).DoorOpen && !world.Get(Key(0xb46)).DoorOpen && !world.Get(Key(0xb47)).DoorOpen,
-                "Missing presentation/motion or ambiguous motion mutated shared state.");
+            Require(!world.Get(Key(0xb44)).DoorOpen && !world.Get(Key(0xb47)).DoorOpen,
+                "Missing or ambiguous motion mutated shared state.");
+            // What nobody can see switches all the same.
+            events.DefaultActivate(Key(0xb46), player);
+            Require(world.Get(Key(0xb46)).DoorOpen, "An activator out of sight did not switch.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
             using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
             var oldClock = JsonSerializer.Serialize(controllers[Key(0xb41)].CaptureScriptState());

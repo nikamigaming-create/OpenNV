@@ -65,6 +65,14 @@ internal partial class RuntimeNativeConversation : Node
         Guard(() => StartAnswer(found)); return "said " + found.Text;
     }
 
+    /// <summary>The talk as it stands and the choice of one line of it, for tools.</summary>
+    internal (string Phase, FalloutFormKey Speaker, FalloutFormKey? Line, IReadOnlyList<FalloutConversationChoice> Choices, string? Error) Stands =>
+        (_conversation.Phase, _speaker, _conversation.Info?.Record.FormKey, _conversation.Choices, _conversation.Error ?? _lastFailure);
+    internal bool Pending => _pending.Count != 0;
+    internal bool Leads(FalloutFormKey topic) => !_conversation.IsGoodbye(topic);
+    internal void Hurry() => _speech.SkipResponse();
+    internal void Pick(FalloutConversationChoice choice) => Guard(() => StartAnswer(choice));
+
     /// <summary>What can be said now, for tools.</summary>
     internal string Offered => $"{_conversation.Phase} says={_conversation.Response?.Text} choices=" + string.Join(" / ", _conversation.Choices.Select(choice => choice.Text));
     internal object State => new

@@ -46,7 +46,10 @@ has moved.
 | Every placed person and creature armed with what they carry, struck and killed, by the same rules | 6,385 and 7,635, none refused. Before, 27 kinds of them could freeze in the middle of a fight |
 | Every quest stage and ending of both later games, asked whether anything in the game can ever bring it about | Fallout 3: all 48 quests of the journal have an ending that can come about. New Vegas: 77 of 83; the other six look like things that were left out of the finished game. This assumes that the player can win every fight and reach every place, so it finds what is impossible and does not prove that a quest plays |
 | Places that come back to life after three days away | People and boxes that carry the game's own mark return and refill, merchants restock on two days of the week, scripts hear of it. By test only, not yet in play |
-| The three casino games in the running New Vegas | Slots open and are drawn. Blackjack and roulette failed to open on their table model; corrected, not yet seen again |
+| The casino tables in the running New Vegas | Roulette, blackjack and slot machines open at The Tops, take a bet, play it out, pay or keep it, and close; seen in pictures. Losing no longer shuts the player out. Caravan has its own table, bids and deck builder, by test only |
+| V.A.T.S. in both running games | Opens, names the target, queues shots, plays them through its own cameras and comes back. The target's friends then fight back. Special unarmed moves, objects and weapon parts as targets are by test only |
+| Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
+| Hex view panels of both later games | New 3D consoles, each modelled for its game, with dials, drums, lamps and a compass driven by the live game, and buttons that move. Health, action points, ammunition and heading seen changing in play. Clicking each button in play is not yet tried |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
 | Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
 | People speaking up by themselves | Heard: shouts in fights in both games, greetings in Megaton and in the Silver Rush. Talking Megaton's sheriff into a better price was won once and lost once in a running game, with the right words and reward |
@@ -54,6 +57,8 @@ has moved.
 | Walking from the open land into a building | Five New Vegas rooms and one in Megaton are drawn whole after a fault that left the first one empty. Every other room in both games is still to be visited, and no door has been walked through in this check |
 | Sleeping, waiting and paid repair | The games' own screens open and pass the hours in a running New Vegas. Not yet tried: a repair paid for, the well rested bonus, hours with companions, and any of it in Fallout 3 |
 | Things put into the world by a script in play | Pass in both later games for every kind of record tried; what was placed is saved |
+| Difficulty, and level caps by add-on | Five settings scale blows both ways and experience for kills, by the games' own numbers; New Vegas allows level 30 and five more for each story add-on. By test only |
+| Followers, pursuit through doors, noises, giving up a search, worn armor, lost limbs, trade, breath, drinking, theft | Written to the games' records and settings and covered by contract probes. Almost none of it has been seen in play yet |
 | Meetings on the road in Fallout 3 and New Vegas | Pass: an option, on in the hex view and off elsewhere. Chance and kinds are our own |
 | Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |
 | Ray scan of every reachable hex on 338 floors | Findings left: surfaces that shimmer into each other 599 and 1,216 (were 1,267 and 2,927), hollow backs 97 and 241, no ground 1,802 and 3,839, things in a wall 484 and 1,519. Sampled in pictures, most of the last two are floor edges and things that sit right; the rule is stricter than the eye. One later change to how walls make room for each other was rescanned on 14 floors only |
@@ -156,6 +161,8 @@ add a check that fails without the fix, then update this file.
 ### 5. Tale of Two Wastelands
 
 - Both campaigns under one stack, the train between them, and saves that cross.
+- The mod's scripts lean on about 370 commands that script extenders added. The
+  reader takes all but a few; giving them meaning is under way.
 - The TTWVR plugin faults during PostLoad. Native extensions stay disabled in
   play until their interfaces are bound to the C# owners.
 
@@ -188,14 +195,13 @@ add a check that fails without the fix, then update this file.
   The display now has an enemy's health, the stealth state, radiation taken in,
   crippled limbs, the side a blow came from, a warning of live grenades and, in
   New Vegas, armor shields, the ammunition kind and the hardcore needs. No
-  picture of them has been checked yet, and their places are our own. The
-  breath meter is still missing.
+  picture of them has been checked yet, and their places are our own.
 - **Casinos (New Vegas):** blackjack, roulette and slot machines are played at
   the game's own tables with its cards, chips, sounds and house rules; winnings
   are kept per casino, saved, and lead to the casino's own quest and to a ban.
   The rules are checked for every bet, every reel stop and thousands of rounds.
-  Nobody has looked at the tables in a running game yet. The return of the slot
-  machines and the weight of Luck are our own; the wait after loading is missing.
+  The return of the slot machines and the weight of Luck are our own; the wait
+  after loading is missing.
 - **Mods:** unmodified plugins, then script extender behavior. JAM modules have
   no runtime support today.
 - **Speed:** 3840x2160 at a sustained 60 frames per second.

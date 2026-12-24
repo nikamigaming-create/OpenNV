@@ -36,7 +36,7 @@ internal sealed class QuestProof
         internal readonly uint Script = script; internal readonly HashSet<string> Own = own;
         internal readonly List<uint> Bearers = [], Selves = [], Links = [];
     }
-    private sealed record Piece(uint Source, string Label, Scope Scope, Func<bool> Runs, IReadOnlyList<Line> Lines);
+    private sealed record Piece(uint Source, string Label, Scope Scope, Func<bool> Runs, IReadOnlyList<Line> Lines, string When = "");
     private sealed record Stage(int Index, int Flags, FalloutPluginSubrecord[] Conditions, FalloutPluginRecord Quest);
 
     private readonly FalloutPluginStack _records;
@@ -51,7 +51,9 @@ internal sealed class QuestProof
     private readonly List<(uint Id, Func<bool> May, uint[] Topics)> _infos = []; private readonly HashSet<uint> _said = [];
     private readonly Dictionary<(uint, string), Worth> _values = []; private readonly Dictionary<(uint, string), int> _grown = [];
     private readonly Dictionary<(string Kind, uint Form, int Index), string> _facts = [];
-    private readonly HashSet<string> _strange = []; private bool _changed; private string _why = "a new game";
+    private readonly HashSet<string> _strange = []; private bool _changed; private string _why = "a new game"; private Piece? _by;
+    // Every way a quest comes on, not only the first one found. A player who follows them needs to know what to do, not only that it can be done.
+    private readonly HashSet<(string Kind, uint Quest, int Index, uint Source, string When, string Text)> _ways = [];
 
     private QuestProof(FalloutPluginStack records) => _records = records;
 
@@ -77,7 +79,12 @@ internal sealed class QuestProof
     // ---- What happens ----
 
     private bool Has(string kind, uint form, int index = 0) => _facts.ContainsKey((kind, form, index));
-    private void Fact(string kind, uint form, int index = 0) { if (form != 0 && _facts.TryAdd((kind, form, index), _why)) { _changed = true; if (kind == "thing") Holds(form); } }
+    private void Fact(string kind, uint form, int index = 0)
+    {
+        if (form == 0) return;
+        if (_by is { } by && kind is "runs" or "stage" or "done" or "failed" or "shown" or "met") _ways.Add((kind, form, index, by.Source, by.When, _why));
+        if (_facts.TryAdd((kind, form, index), _why)) { _changed = true; if (kind == "thing") Holds(form); }
+    }
 
     // Whatever exists brings along what it carries, what may stand in for it and what it does all day.
     private void Holds(uint form)
@@ -121,7 +128,7 @@ internal sealed class QuestProof
                 if (_said.Contains(info.Id) || !info.May()) continue;
                 _said.Add(info.Id); _changed = true; _why = Label(info.Id) + " of " + Label(_topicOf[info.Id]); Fact("said", info.Id); foreach (var topic in info.Topics) Fact("topic", topic);
             }
-            foreach (var piece in _pieces) if (piece.Runs()) Walk(piece);
+            foreach (var piece in _pieces) if (piece.Runs()) { _by = piece; Walk(piece); _by = null; }
         } while (_changed && rounds < 400);
         return rounds;
     }
@@ -382,10 +389,10 @@ internal sealed class QuestProof
         if (record.Signature is not ("SCPT" or "INFO" or "QUST" or "TERM" or "PACK" or "PERK" or "IDLE")) return;
         var fields = record.ReadSubrecords().ToArray(); var label = Label(id);
         FalloutPluginSubrecord[] Conditions(int from, int to) => [.. fields[from..to].Where(field => field.Signature == "CTDA")];
-        void Add(string at, Func<bool> runs, int from, int to)
+        void Add(string at, Func<bool> runs, int from, int to, string when = "")
         {
             for (var index = from; index < to; index++)
-                if (fields[index].Signature == "SCTX" && Parse(FalloutDialogueTopic.ScriptText(fields[index].Data.Span), null) is { Count: > 0 } lines) _pieces.Add(new(id, at, new(id, new(StringComparer.OrdinalIgnoreCase)), runs, lines));
+                if (fields[index].Signature == "SCTX" && Parse(FalloutDialogueTopic.ScriptText(fields[index].Data.Span), null) is { Count: > 0 } lines) _pieces.Add(new(id, at, new(id, new(StringComparer.OrdinalIgnoreCase)), runs, lines, when));
         }
         switch (record.Signature)
         {
@@ -399,7 +406,7 @@ internal sealed class QuestProof
                         {
                             // What stands in the world switched off is still told that its place is there and that time goes by, except people and animals.
                             var asleep = when is "gamemode" or "onload" && things.Any(thing => _forms[thing].Kind is not ("NPC_" or "CREA") && _refsOf.ContainsKey(thing));
-                            _pieces.Add(new(id, label, scope, () => always || asleep || quests.Any(quest => Has("runs", quest)) || things.Any(thing => Has("thing", thing)) || when == "onactivate" && scope.Selves.Any(self => Has("worked", self)), block));
+                            _pieces.Add(new(id, label, scope, () => always || asleep || quests.Any(quest => Has("runs", quest)) || things.Any(thing => Has("thing", thing)) || when == "onactivate" && scope.Selves.Any(self => Has("worked", self)), block, when));
                         }
                     break;
                 }
@@ -435,7 +442,7 @@ internal sealed class QuestProof
                 {
                     if (fields[at].Signature != "ITXT") continue;
                     var to = at + 1; while (to < fields.Length && fields[to].Signature != "ITXT") to++;
-                    var conditions = Conditions(at, to); Add($"{label} choice", () => Has("thing", id) && May(record, conditions), at, to);
+                    var conditions = Conditions(at, to); Add($"{label} choice", () => Has("thing", id) && May(record, conditions), at, to, FalloutDialogueTopic.Text(fields[at].Data.Span));
                 }
                 Add(label, () => Has("thing", id), 0, Array.FindIndex(fields, field => field.Signature == "ITXT") is var first and >= 0 ? first : fields.Length);
                 break;
@@ -543,6 +550,13 @@ internal sealed class QuestProof
                 Console.WriteLine($"QUEST\t{Label(quest)[5..]}\t{(goals.Count > 0 ? "journal" : "hidden")}\t{(!runs ? "NEVER STARTS" : hasEnd && !ok ? "NO ENDING" : "ok")}\tstages {indices.Length - missing.Length}/{indices.Length}\tmissing {string.Join(',', missing)}\tgoals {string.Join(',', unseen)}");
         }
         foreach (var name in wanted) if (_names.TryGetValue(name, out var quest)) Why(quest);
+        if (wanted.Contains("ways"))
+        {
+            foreach (var (quest, list) in _stages) foreach (var stage in list) Console.WriteLine($"STAGE\t{quest:x8}\t{Label(quest)[5..]}\t{stage.Index}\t{stage.Flags}");
+            foreach (var way in _ways.OrderBy(way => way.Quest).ThenBy(way => way.Index).ThenBy(way => way.Source)) Console.WriteLine($"WAY\t{way.Quest:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text}");
+            foreach (var source in _ways.Select(way => way.Source).Distinct().Order()) Console.WriteLine($"WHERE\t{source:x8}\t{_topicOf.GetValueOrDefault(source):x8}\t{string.Join(' ', Bodies(source).Distinct().Take(24).Select(body => $"{body.Reference:x8}:{body.Thing:x8}"))}");
+            foreach (var link in _infos.Where(info => _forms[info.Id].Kind == "INFO").SelectMany(info => info.Topics.Where(topic => topic != 0).Select(topic => (From: _topicOf[info.Id], To: topic))).Distinct().Order()) Console.WriteLine($"LINK\t{link.From:x8}\t{link.To:x8}");
+        }
         if (wanted.Contains("strange")) foreach (var word in _strange.Order(StringComparer.OrdinalIgnoreCase)) Console.WriteLine("STRANGE\t" + word);
         Console.WriteLine($"PROOF\trounds={rounds}\tquests={_stages.Count}\tstart={starts}\tendings={ended}/{ends}\tstages={reached}/{stages}\tblocked={blocked}\tcut={stages - reached - blocked}\tcut endings={cutEnds}\tlines said={_infos.Count(info => _said.Contains(info.Id))}/{_infos.Count}\tpieces={_pieces.Count}\tstrange={_strange.Count}");
         return 0;
@@ -580,6 +594,34 @@ internal sealed class QuestProof
             case "TERM": return Has("thing", source) ? Asked() : _refsOf.ContainsKey(source) ? "it stands switched off" : "it is nowhere";
             case "QUST": return "its stage is never reached";
             default: return "";
+        }
+    }
+
+    /// <summary>Who or what in the world a cause belongs to: the speaker of a line, the bearer of a script, the holder of an item.</summary>
+    private IEnumerable<(uint Reference, uint Thing)> Bodies(uint source)
+    {
+        var record = _forms[source].Record;
+        IEnumerable<(uint, uint)> Stands(uint thing)
+        {
+            foreach (var stands in _refsOf.GetValueOrDefault(thing) ?? []) yield return (stands, 0);
+            foreach (var (holder, inside) in _holds) if (inside.Contains(thing)) foreach (var stands in _refsOf.GetValueOrDefault(holder) ?? []) yield return (stands, _forms[thing].Kind is "TERM" or "NPC_" or "CREA" ? 0 : thing);
+        }
+        switch (record.Signature)
+        {
+            case "SCPT": return _scopes[source].Bearers.SelectMany(Stands);
+            case "TERM": return Stands(source);
+            case "PACK": return _routines.Where(pair => pair.Value.Contains(source)).SelectMany(pair => _refsOf.ContainsKey(pair.Key) ? _refsOf[pair.Key].Select(stands => (stands, 0u)) : [(pair.Key, 0u)]);
+            case "INFO":
+                {
+                    var quest = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "QSTI").Data is { IsEmpty: false } whose ? Form(record, whose.Span) : 0;
+                    var asked = new[] { source, quest }.Where(_forms.ContainsKey).SelectMany(id => _forms[id].Record.ReadSubrecords().TakeWhile(field => field.Signature is not ("INDX" or "QOBJ")).Where(field => field.Signature == "CTDA")
+                        .Select(field => FalloutCondition.Read(_forms[id].Record, field.Data.Span)).Where(condition => condition.RunOn == 0 && condition.Comparison == 1 && condition.Flags >> 5 == 0).Select(condition => (condition.Function, Form: Real(_forms[id].Record, condition.Argument1)))).ToArray();
+                    var named = asked.Where(ask => ask.Function is 72).SelectMany(ask => Stands(ask.Form)).Concat(asked.Where(ask => ask.Function is 136).Select(ask => (ask.Form, 0u))).ToArray(); if (named.Length > 0) return named;
+                    // Nobody by name: whoever has the voice or belongs to the group.
+                    return asked.Where(ask => ask.Function is 71 or 427).SelectMany(ask => _refsOf.Where(pair => _forms.TryGetValue(pair.Key, out var body) && body.Kind is "NPC_" or "CREA" &&
+                        _forms[pair.Key].Record.ReadSubrecords().Any(field => field.Signature == (ask.Function == 71 ? "SNAM" : "VTCK") && Form(_forms[pair.Key].Record, field.Data.Span) == ask.Form)).SelectMany(pair => pair.Value.Select(stands => (stands, 0u))));
+                }
+            default: return [];
         }
     }
 

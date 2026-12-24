@@ -11,27 +11,16 @@ internal static partial class NativeNavigationContracts
     {
         var marker = new Vector3(0, 3, 0);
         var floor = new Vector3(.05f, 0, .05f);
-        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [floor], .3f) != floor)
+        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [floor]) != floor)
             throw new InvalidOperationException("Elevated package marker rejected its nearby source floor.");
-        foreach (var route in new Vector3[][] { [], [new(3, 0, 0)], [new(0, 6, 0)] })
-        {
-            try { RuntimeNativeActorCombat.ProjectPackageDestination(marker, route, .3f); }
-            catch (NotSupportedException) { continue; }
-            throw new InvalidOperationException("Package projection admitted an absent, distant or overhead floor.");
-        }
-        var portalFloor = floor + Vector3.Right * 10;
-        var visits = 0;
-        bool AuthoredDoorFloor(Vector3 point) { visits++; return point == portalFloor; }
-        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [portalFloor], .3f, AuthoredDoorFloor) != portalFloor || visits != 1)
-            throw new InvalidOperationException("An authored portal floor retained the generic marker-radius restriction.");
-        try
-        {
-            RuntimeNativeActorCombat.ProjectPackageDestination(marker, [], .3f, AuthoredDoorFloor);
-            throw new InvalidOperationException("A portal association invented an absent floor.");
-        }
-        catch (NotSupportedException) { }
-        if (visits != 1) throw new InvalidOperationException("Absent floor invoked portal membership without an actual endpoint.");
-        Console.WriteLine("OPENNV_PACKAGE_MARKER_FLOOR_PASS elevated=true lateralAndOverheadRefused=true missingRefused=true");
+        // Where the floor ends short of the spot, one stops at its edge. No floor at all is refused.
+        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [new(3, 0, 0)]) != new Vector3(3, 0, 0))
+            throw new InvalidOperationException("Package projection did not stop at the edge of the floor.");
+        var absent = false;
+        try { RuntimeNativeActorCombat.ProjectPackageDestination(marker, []); }
+        catch (NotSupportedException) { absent = true; }
+        if (!absent) throw new InvalidOperationException("Package projection admitted an absent floor.");
+        Console.WriteLine("OPENNV_PACKAGE_MARKER_FLOOR_PASS elevated=true edgeStops=true missingRefused=true");
     }
 
     private static void CheckReferenceApproachRegionFallback()
