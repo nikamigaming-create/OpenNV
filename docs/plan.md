@@ -37,8 +37,9 @@ has moved.
 | Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
 | Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
 | Arrive at every place the Fallout 3 and New Vegas maps name | Pass: 188 of 188 and 158 of 158. Five more Fallout 3 markers are switched off by the game itself and are no longer shown |
-| Script lines run one by one against the real records, New Vegas | 71,016 lines, 66 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
-| Same, Fallout 3 | 69,046 lines, 73 refused |
+| Script lines run one by one against the real records, New Vegas | 71,016 lines, 61 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
+| Same, Fallout 3 | 69,046 lines, 61 refused |
+| Same, Tale of Two Wastelands, with the helper commands of the script extenders | 285 refused in twelve parts, most of them because the check has no running game. 335 scripts are still unreadable. Nothing of this has been tried in a running game |
 | Every chem, food, drink, poison, spell, illness, worn effect, perk and challenge of both later games | 1,428 and 862 taken, worn, learned or finished, none refused. Conditions are stand-ins, and the lines of effect scripts are covered by the check above. All 105 New Vegas challenges can be finished and pay once. Chems, whiskey, addiction and stealth also tried in both running games, a poisoned blade in New Vegas. Withdrawal, hardcore needs over days and poison striking somebody are not yet tried in play. Heavy blows, blocking, the taught unarmed moves and the three senses of companions are built; only the hammer in hand has been seen in play |
 | Every item of both later games used, worn, sold, dropped and read | 3,475 and 2,763 items, 35,368 and 28,317 deeds; 33 and 45 refused, all because the check has no placed owner for them |
 | Every placed object of both later games touched, opened, read, sat on or unlocked | 57,820 objects in New Vegas and the same check in Fallout 3: 168,726 and 283,372 deeds, 3 and 0 refused. The three are pieces of furniture without a movement for the player |
@@ -49,7 +50,7 @@ has moved.
 | The casino tables in the running New Vegas | Roulette, blackjack and slot machines open at The Tops, take a bet, play it out, pay or keep it, and close; seen in pictures. Losing no longer shuts the player out. Caravan has its own table, bids and deck builder, by test only |
 | V.A.T.S. in both running games | Opens, names the target, queues shots, plays them through its own cameras and comes back. The target's friends then fight back. Special unarmed moves, objects and weapon parts as targets are by test only |
 | Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
-| Hex view panels of both later games | New 3D consoles, each modelled for its game, with dials, drums, lamps and a compass driven by the live game, and buttons that move. Health, action points, ammunition and heading seen changing in play. Clicking each button in play is not yet tried |
+| Hex view panels of both later games | One plain worn bar each, laid out like the panels of Fallout and Fallout 2 and faced with sheet metal read from the installed game. Every key was clicked in both running games and does its work, except Use and V.A.T.S., which were clicked with nobody to use them on |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
 | Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
 | People speaking up by themselves | Heard: shouts in fights in both games, greetings in Megaton and in the Silver Rush. Talking Megaton's sheriff into a better price was won once and lost once in a running game, with the right words and reward |
@@ -77,6 +78,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
 | Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
 | Hand-made sites in the connected land | 56 (26 and 30) load with every model found. Looked at in pictures from one side each; not yet walked round in play or seen in a headset |
+| A quest player in the running game | Works backwards from what a quest waits for, walks there with the player's keys, goes through doors, talks, takes, reads and shoots. So far it has played the first two steps of one quest, Sunny's in Goodsprings. It starts after the opening scene, is healed as it goes and still jumps where a walk is too long or fails, and says so |
 | Fallout 3 and New Vegas title menu and New Game | Pass with 5 and 9 add-ons |
 | Live OpenXR rig, no headset | Bindings and poses resolve |
 
@@ -161,8 +163,8 @@ add a check that fails without the fix, then update this file.
 ### 5. Tale of Two Wastelands
 
 - Both campaigns under one stack, the train between them, and saves that cross.
-- The mod's scripts lean on about 370 commands that script extenders added. The
-  reader takes all but a few; giving them meaning is under way.
+- The mod's scripts lean on about 370 commands that script extenders added. They
+  have meanings now; a real start of the mod in play comes next.
 - The TTWVR plugin faults during PostLoad. Native extensions stay disabled in
   play until their interfaces are bound to the C# owners.
 
