@@ -20,13 +20,14 @@ public sealed partial class FlightAudit
     private readonly Dictionary<uint, (uint Topic, (uint Reference, uint Thing)[] Bodies)> _where = [];
     private readonly Dictionary<uint, (uint Reference, uint Thing)[]> _placed = [];
     private readonly Dictionary<uint, List<uint>> _leadsTo = [];
-    private readonly Dictionary<uint, List<(uint Info, uint[] Who, Need[] Needs)>> _lines = [];
+    private readonly Dictionary<uint, List<(uint Info, uint[] Who, Need[] Needs, uint[] Leads)>> _lines = [];
     private readonly Dictionary<uint, (uint Reference, bool Opposite)> _parents = [];
     private readonly Dictionary<uint, string[]> _bearers = [];
     private readonly HashSet<uint> _told = [];
 
     private async Task PlayQuests(string asked)
     {
+        OpenNV.Runtime.World.Cells.NativeNavigationWorkSchedule.BudgetMilliseconds = 10; // Finding the way sooner changes nothing about the way.
         var parts = asked.Split(';');
         foreach (var row in File.ReadLines(parts[0]).Select(line => line.Split('\t')))
             if (row[0] == "STAGE") { var quest = Hex(row[1]); if (!_steps.TryGetValue(quest, out var steps)) _steps.Add(quest, steps = []); steps.Add((int.Parse(row[3], CultureInfo.InvariantCulture), int.Parse(row[4], CultureInfo.InvariantCulture))); _quests[row[2]] = quest; }
@@ -35,10 +36,12 @@ public sealed partial class FlightAudit
             else if (row[0] == "PLACED") _placed[Hex(row[1])] = Bodies(row[2]);
             else if (row[0] == "PARENT") _parents[Hex(row[1])] = (Hex(row[2]), row[3] == "1");
             else if (row[0] == "BEARER") _bearers[Hex(row[1])] = row[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            else if (row[0] == "ASK") { var topic = Hex(row[2]); if (!_lines.TryGetValue(topic, out var lines)) _lines.Add(topic, lines = []); lines.Add((Hex(row[1]), [.. row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)], Needs(row[4]))); }
+            else if (row[0] == "ASK") { var topic = Hex(row[2]); if (!_lines.TryGetValue(topic, out var lines)) _lines.Add(topic, lines = []); lines.Add((Hex(row[1]), [.. row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)], Needs(row[4]), [.. row[5].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)])); }
             else if (row[0] == "LINK") { var to = Hex(row[2]); if (!_leadsTo.TryGetValue(to, out var from)) _leadsTo.Add(to, from = []); from.Add(Hex(row[1])); }
         OpenNotes(); _game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage"); _game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols");
         // A traveller has a pistol by the time these quests are met.
+        // And they know their trades: what only a skilled hand can do is what is tried here, too.
+        foreach (var skill in new[] { "Barter", "BigGuns", "EnergyWeapons", "Explosives", "Lockpick", "Medicine", "MeleeWeapons", "Repair", "Science", "SmallGuns", "Sneak", "Speech", "Throwing", "Unarmed" }) _game.PlaySay(_game.PlayKey(0x14), $"player.setav {skill} 100");
         _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200");
         var wanted = parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries); var ended = 0;
         foreach (var name in wanted)
@@ -74,7 +77,7 @@ public sealed partial class FlightAudit
             var again = false;
             var stood = Standing(quest);
             // The nearest open steps are thought through first; what lies further on only once those give nothing.
-            foreach (var step in _steps[quest].Where(step => (step.Flags & 2) == 0).OrderBy(step => step.Index).Select(step => step.Index).Distinct().Where(step => !state.StageDone(key, (short)step)).OrderBy(step => step < Furthest(quest)).Take(_reach + 1).ToArray())
+            foreach (var step in _steps[quest].Where(step => (step.Flags & 2) == 0).OrderBy(step => step.Index).Select(step => step.Index).Distinct().Where(step => !state.StageDone(key, (short)step) && (_reach >= 7 || step > Furthest(quest))).OrderBy(step => step < Furthest(quest)).Take(_reach + 1).ToArray())
             {
                 if (Ended()) break; if (state.StageDone(key, (short)step)) continue;
                 // No single step may use up all the time.
@@ -83,7 +86,7 @@ public sealed partial class FlightAudit
                 // Once the quest has moved on by itself, the first open step is looked at anew.
                 if (Standing(quest) != stood) { again = true; break; }
             }
-            if (!Ended() && Standing(quest) == stood && (_reach >= 7 || _steps[quest].All(step => (step.Flags & 2) != 0 || state.StageDone(key, (short)step.Index))) && await Achieve(new("done", quest, 0, "==", 1, false), [], tried)) again = true;
+            if (!Ended() && Standing(quest) == stood && (_reach >= 7 || _steps[quest].All(step => (step.Flags & 2) != 0 || step.Index < Furthest(quest) || state.StageDone(key, (short)step.Index))) && await Achieve(new("done", quest, 0, "==", 1, false), [], tried)) again = true;
             _reach = again ? 1 : _reach + 3;
         }
         return Ended();
@@ -140,13 +143,13 @@ public sealed partial class FlightAudit
             {
                 if (So(need) == true) return true; if (Time.GetTicksMsec() > _until || Skipped()) return false;
                 // What is asked for outright comes first. One of several that would do is only looked for where nobody has to die for it.
-                foreach (var first in way.Needs.OrderBy(first => first.Kind is "dead" or "fallen")) if (So(first) == false && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
-                if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false) is { } lacking) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
+                foreach (var first in way.Needs.OrderBy(first => first.Kind is "dead" or "fallen")) if (So(need) == true) return true; else if (So(first) == false && !(Pressing(way, first) && Button(first) is null) && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
+                if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false && !Pressing(way, first)) is { } lacking) { Report($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
                 if (So(need) == true) return true;
                 if (way.Cause == "QUST") { await Wait(1); continue; }
                 if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
                 Report($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
-                try { came = await Carry(way, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
+                try { came = Asks(way) ? await Choose(way, need) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
                 for (var since = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
                 if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
                 Note("deed", Deed(name, way), so == true, so == true ? "" : came.Length > 160 ? came[..160] : came); if (so != false) return true;
@@ -154,6 +157,22 @@ public sealed partial class FlightAudit
             if (So(need) == true) return true; if (cut == _cut) _vain[name] = _game.PlayQuests.ProgressRevision; return false;
         }
         finally { _depth--; trail.Remove(name); }
+    }
+
+    // A thing that asks what to do with it: it is touched, and the answer that leads on is given. What its script keeps in mind between
+    // the question and the answer is gone the moment the answer is there, so nobody can wait for that.
+    private bool Asks(Way way) => way.Cause == "SCPT" && way.When == "gamemode" && way.Kind == "var" && way.Value == "?" && way.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase);
+    private bool Pressing(Way way, Need need) => way.Cause == "SCPT" && need.Kind == "var" && need.Form == way.Source && (Asks(way) || way.Needs.Any(other => other.Kind == "var" && other.Form == way.Source && Button(other) is not null));
+    private Way? Button(Need need) => (_ways.GetValueOrDefault((need.Kind, need.Form, need.Index)) ?? []).FirstOrDefault(Asks);
+    private async Task<string> Choose(Way way, Need need)
+    {
+        if (!_where.TryGetValue(way.Source, out var at)) return "nobody in the world bears the question"; var said = new List<string>();
+        foreach (var (form, _) in at.Bodies.Take(4))
+        {
+            if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
+            await Reach(reference); _choice = (int)need.Value; _chosen = false; try { said.Add($"{form:x8} answered {need.Value}: {await Touch(reference)} given={_chosen}"); } finally { _choice = null; }
+        }
+        return string.Join("; ", said);
     }
 
     // Somebody has to fall, or something has to be in the player's pack.
@@ -170,7 +189,7 @@ public sealed partial class FlightAudit
         return So(need) == true;
     }
 
-    private async Task<string> Carry(Way way, HashSet<string> trail, HashSet<string> tried)
+    private async Task<string> Carry(Way way, Need need, HashSet<string> trail, HashSet<string> tried)
     {
         if (!_where.TryGetValue(way.Source, out var at) || at.Bodies.Length == 0) { await Wait(3); return "nobody in the world bears the cause"; }
         var said = new List<string>(); var mark = _game.PlayQuests.ProgressRevision;
@@ -181,31 +200,34 @@ public sealed partial class FlightAudit
             if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             var signature = _game.PlayKind(reference); var body = signature is "NPC_" or "CREA"; if (body && _game.PlayDead(reference) && way.Cause != "SCPT") { said.Add($"{form:x8} dead"); continue; }
             if (way.When == "ondeath" && body && _reach < 13 && Speaks(way.Quest, form)) { _cut++; said.Add($"{form:x8} is spared: this quest needs them to talk"); continue; }
-            var stood = Standing(way.Quest); bool Come() => Standing(way.Quest) != stood || So(new(way.Kind, way.Quest, way.Index, "==", 1, false)) == true;
-            await Reach(reference); said.Add($"{form:x8} " + (way.Cause switch
+            var stood = Standing(way.Quest); bool Come() => Standing(way.Quest) != stood || So(need) == true;
+            // What is to be shot is shot from where the player stands, if it can be seen from there.
+            var shot = way.Cause == "SCPT" && way.When is "onhitwith" or "onhit" && !body;
+            if (!shot || _game.PlayAway(reference) > 6 || !_game.PlaySees(reference)) await Reach(reference, shot ? 5 : 1.6f);
+            said.Add($"{form:x8} " + (way.Cause switch
             {
                 "INFO" => await Hear(reference, at.Topic, way.Source, trail, tried, Come),
                 "TERM" => await ReadScreen(reference, way.When),
-                "SCPT" when way.When is "onhitwith" or "onhit" && !body => await Shoot(reference, way),
+                _ when shot => await Shoot(reference, way),
                 "SCPT" when way.When == "ondeath" && body => $"killed={_game.PlayKill(reference)}",
-                "PACK" => await Follow(reference, 200, Come),
+                "PACK" => await Follow(reference, 360, Come),
                 "SCPT" when way.When is "ontriggerenter" or "ontrigger" or "ontriggerleave" => await Tread(reference, Come),
                 "SCPT" when way.When is "onactivate" && thing == 0 => await Touch(reference),
                 "SCPT" when way.When is "onadd" or "onequip" or "onactivate" or "ongrab" => await Take(reference, thing, body),
                 _ => await Stay(8)
             }));
-            await Wait(1); if (_game.PlayQuests.ProgressRevision != mark) break;
+            await Wait(1); if (way.Kind == "var" ? So(need) == true : _game.PlayQuests.ProgressRevision != mark || So(need) == true) break;
         }
         return string.Join("; ", said);
     }
 
-    private async Task Reach(FalloutFormKey reference)
+    private async Task Reach(FalloutFormKey reference, float near = 1.6f)
     {
-        await EndTalk();
+        await EndTalk(); Unbind();
         // A menu that a deed left open is closed as a player closes it.
         for (var since = Time.GetTicksMsec(); (!_game.FlightReady || _game.PlayModal) && Time.GetTicksMsec() - since < 12000;) { await Wait(1); if (_game.PlayModal && !_game.Travelling) Press(Key.Escape); }
-        await Until(() => _game.FlightReady, 60, "The player is not free"); if (_game.PlayAway(reference) <= 2.5f) return;
-        await GoTo(reference); await Wait(1);
+        await Until(() => _game.FlightReady, 60, "The player is not free"); if (_game.PlayAway(reference) <= near + .9f) return;
+        await GoTo(reference, near); await Wait(1);
     }
 
     private async Task<string> Touch(FalloutFormKey reference)
@@ -218,21 +240,21 @@ public sealed partial class FlightAudit
     private async Task<string> Tread(FalloutFormKey reference, Func<bool> come)
     {
         _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady, 60, "The way was not free"); await Wait(3); if (come() || _company is not { } company || _game.PlayAbsent(company) is not null || _game.PlayDead(company)) return "trodden";
-        await Reach(company); return "trodden, then " + await Follow(company, 200, come);
+        await Reach(company); return "trodden, then " + await Follow(company, 360, come);
     }
 
     // Some lines are only said on the way, or once somebody has got where they are going: then the player keeps them company.
     private async Task<string> Hear(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried, Func<bool> come)
     {
         var came = await TalkTo(reference, topic, line, trail, tried); _company = reference; if (come() || came.StartsWith("said", StringComparison.Ordinal)) return came;
-        await EndTalk(); return came + "; " + await Follow(reference, 200, come);
+        await EndTalk(); return came + "; " + await Follow(reference, 360, come);
     }
 
     /// <summary>Walks beside somebody until it comes about, or until they have stood still for long enough to say that nothing will.</summary>
     private async Task<string> Follow(FalloutFormKey reference, double seconds, Func<bool> come)
     {
         _company = reference; if (_game.PlayNode(reference) is not { } first) return "not shown"; var legs = _game.LiveHarness; var last = first.GlobalPosition; var walked = 0f; var still = Time.GetTicksMsec(); var began = still;
-        while (!come() && !Skipped() && Time.GetTicksMsec() - began < seconds * 1000 && Time.GetTicksMsec() - still < 16000)
+        while (!come() && !Skipped() && Time.GetTicksMsec() - began < seconds * 1000 && Time.GetTicksMsec() - still < 30000)
         {
             await Wait(2); Unbind(); if (_game.PlayModal) { Press(Key.Escape); continue; }
             if (_game.PlayNode(reference) is not { } node) { legs?.Halt(); if (_game.PlayAbsent(reference) is not null) return "went away"; await Reach(reference); continue; }
@@ -254,10 +276,32 @@ public sealed partial class FlightAudit
     // Takes the gun that the script asks about, or any at hand, and fires at it until something happens.
     private async Task<string> Shoot(FalloutFormKey reference, Way way)
     {
-        if (_game.PlayNode(reference) is not { } node) return "not shown"; var gun = _game.PlayGun(); var mark = Marks(); _game.PlayFace(reference, 4); await Wait(1.5); var shots = 0;
-        for (; shots < 12 && Marks() == mark; shots++) { _game.PlayAim(reference); foreach (var down in new[] { true, false }) { if (down) Input.ActionPress("fallout_control_4"); else Input.ActionRelease("fallout_control_4"); await Frames(6); } await Wait(.6); }
-        return $"fired {gun} {shots} times";
+        if (_game.PlayNode(reference) is not { } node) return "not shown"; var gun = await TakeGun(); var mark = Marks(); if (!_game.PlaySees(reference)) { _game.PlayFace(reference, 4); await Wait(1.5); }
+        var from = _game.PlayAway(reference); var shots = 0;
+        var full = _game.PlayRounds; for (; shots < 18 && Marks() == mark && (shots < 4 || _game.PlayRounds != full); shots++)
+        {
+            if (_game.PlayRounds is { Loaded: 0, Reserve: > 0 }) { await Tap(_game.ReloadAction); await Wait(3.5); }
+            _game.PlayAim(reference); await Frames(2); await Tap(_game.FireAction); await Wait(1.2);
+        }
+        return $"fired {gun} {shots} times from {from:0} m, {_game.PlayRounds.Loaded}+{_game.PlayRounds.Reserve} left {_game.HandState}";
         string Marks() => string.Join(',', way.Needs.Select(So)) + So(new(way.Kind, way.Quest, way.Index, "!=", 0, false)) + _game.PlayQuests.ProgressRevision;
+    }
+
+    private async Task Tap(string action)
+    { foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = down, Strength = down ? 1 : 0 }); await Frames(6); } }
+
+    // The gun in hand, or else the newest one there are rounds for, drawn.
+    private async Task<string> TakeGun()
+    {
+        var taken = "nothing";
+        foreach (var gun in _game.PlayGuns)
+        {
+            if (_game.PlayGuns[0] != gun) { _game.PlaySay(_game.PlayKey(0x14), "player.equipitem " + gun); await Wait(1.2); }
+            if (_game.PlayRounds is { Loaded: 0, Reserve: 0 }) continue;
+            taken = gun; if (!_game.PlayRounds.Drawn) { await Tap(_game.ReloadAction); await Wait(1.5); }
+            break;
+        }
+        return taken;
     }
 
     private async Task<string> Stay(double seconds) { await Wait(seconds); return "stayed there"; }
@@ -288,7 +332,10 @@ public sealed partial class FlightAudit
     private async Task<string> TalkTo(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried)
     {
         var came = await Talk(reference, topic, _game.PlayKey(line)); if (came.StartsWith("said", StringComparison.Ordinal) || came.StartsWith("not", StringComparison.Ordinal)) return came;
-        var basis = _game.PlayBase(reference); var near = Distances(topic).Where(pair => pair.Value is > 0 and < 5).OrderBy(pair => pair.Value).SelectMany(pair => _lines.GetValueOrDefault(pair.Key) ?? []).Where(other => other.Who.Length == 0 ? false : other.Who.Any(who => _game.PlayKey(who) == basis)).Take(24).ToArray(); var moved = false;
+        var basis = _game.PlayBase(reference); var away = Distances(topic);
+        // Only a line that itself offers the way on is worth waiting for, and first those of the same quest that lack the least.
+        var owner = _lines.GetValueOrDefault(topic)?.FirstOrDefault(own => own.Info == line).Needs?.FirstOrDefault()?.Form ?? 0;
+        var near = away.Where(pair => pair.Value is > 0 and < 5).OrderBy(pair => pair.Value).SelectMany(pair => (_lines.GetValueOrDefault(pair.Key) ?? []).Where(other => other.Leads.Any(next => away.GetValueOrDefault(next, 99) < pair.Value))).OrderBy(other => other.Needs.FirstOrDefault()?.Form == owner ? 0 : 1).ThenBy(other => other.Needs.Count(need => !need.Either && So(need) == false)).Where(other => other.Who.Length == 0 ? false : other.Who.Any(who => _game.PlayKey(who) == basis)).Take(24).ToArray(); var moved = false;
         foreach (var other in near)
         {
             var lacking = other.Needs.Where(need => !need.Either && So(need) == false).ToArray(); if (lacking.Length is 0 or > 3) continue; var all = true;

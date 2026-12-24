@@ -210,9 +210,15 @@ public sealed partial class FlightAudit : Node
         var now = (GC.GetTotalPauseDuration().TotalMilliseconds, GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalAllocatedBytes() / 1048576.0); var was = _memory; _memory = now;
         return $"stood={now.Item1 - was.Item1:f0}ms tidied={now.Item2 - was.Item2}/{now.Item3 - was.Item3}/{now.Item4 - was.Item4} used={now.Item5 - was.Item5:f0}MB kept={GC.GetTotalMemory(false) / 1048576}MB process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:f1} setup={RenderingServer.GetFrameSetupTimeCpu():f1} cpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(seen):f1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(seen):f1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} corners={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:f1}M objects={Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):f0} nodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):f0} bodies={Performance.GetMonitor(Performance.Monitor.Physics3DActiveObjects):f0}";
     }
+    private ulong _answered; private int? _choice; private bool _chosen;
     private void Answer()
     {
-        if (GetTree().Root.FindChildren("*", "Control", true, false).OfType<BaseButton>().FirstOrDefault(row => row.IsVisibleInTree() && !row.IsQueuedForDeletion() && row.GetMeta("opennv_source_choice_kind", "").AsString() == "message") is { } answer) answer.EmitSignal(BaseButton.SignalName.Pressed);
+        if (Engine.GetProcessFrames() - _answered < 12) return; _answered = Engine.GetProcessFrames();
+        BaseButton[] rows = [.. GetTree().Root.FindChildren("*", "Control", true, false).OfType<BaseButton>().Where(row => row.IsVisibleInTree() && !row.IsQueuedForDeletion() && row.GetMeta("opennv_source_choice_kind", "").AsString() == "message")];
+        if (rows.Length == 0) return;
+        // A deed may want one particular answer. The first is given otherwise.
+        var wanted = rows.Length > 1 && _choice is { } choice ? rows.FirstOrDefault(row => row.GetMeta("opennv_source_choice_id", -1).AsInt32() == choice) : null; if (wanted is not null) _chosen = true;
+        (wanted ?? rows[0]).EmitSignal(BaseButton.SignalName.Pressed);
     }
     private async Task Frames(int count) { for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     private async Task Until(Func<bool> done, double seconds, string what)
@@ -223,7 +229,7 @@ public sealed partial class FlightAudit : Node
             await Frames(1); var now = Time.GetTicksMsec(); if (now - from > seconds * 1000) { await Shot(OS.GetEnvironment("OPENNV_FLIGHT").Split(';')[0], "stuck"); throw new TimeoutException(what + ": " + _game.FlightState + " says=" + string.Join(" | ", GetTree().Root.FindChildren("*", "Control", true, false).OfType<Control>().Where(row => row.IsVisibleInTree()).Select(row => row switch { BaseButton button => "[" + button.Name + "]", Label label => label.Text, _ => "" }).Where(text => text.Length > 0).Take(30))); }
             Answer();
             if (now - said > 5000) { said = now; GD.Print($"OPENNV_FLIGHT_WAITS {what} {_game.FlightState} open={string.Join(',', GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Where(row => row.Visible).Select(row => row.Name))}"); }
-            if (now - pressed > 1500 && GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Any(row => row.Visible && row.Name.ToString() == "NativeMovie")) { pressed = now; foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = down }, true); }
+            if (now - pressed > 1500 && (pressed = now) > 0 && GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Any(row => row.Visible && row.Name.ToString() == "NativeMovie")) { pressed = now; foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = down }, true); }
         }
     }
     /// <summary>The opening of a game holds the screen black. Nothing worth filming is there until it lets go.</summary>

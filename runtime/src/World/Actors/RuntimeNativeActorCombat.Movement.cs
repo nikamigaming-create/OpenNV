@@ -256,7 +256,7 @@ internal sealed partial class RuntimeNativeActorCombat
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.ActorMove);
         var body = _mover!;
         var motion = body.GlobalBasis.Orthonormalized() * localMotion * _motionScale *
-            CrippledLegMovementSpeedMultiplier();
+            CrippledLegMovementSpeedMultiplier() * ScriptedSpeed();
         motion.Y = 0;
         // Preserve the signed KF direction after actual body yaw. Waypoints
         // cap distance; the actual trajectory must independently pass the same
@@ -306,6 +306,10 @@ internal sealed partial class RuntimeNativeActorCombat
             _movementBlock = path.ToString();
         }
     }
+
+    // A script may hurry somebody along or slow them down after they were made.
+    private float ScriptedSpeed() => _state.ActorValues.TryGetValue(FalloutActorValue.SourceSlot("SpeedMult"), out var speed) && speed.Base > 0
+        ? Math.Max(0, speed.Current / speed.Base) : 1;
 
     private float CrippledLegMovementSpeedMultiplier()
     {

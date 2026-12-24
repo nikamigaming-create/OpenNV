@@ -41,6 +41,9 @@ internal sealed partial class RuntimeNativeActorCombat
     internal bool PackageMovementReady => _context is not null &&
         _context.Resident(_actor.GlobalPosition) && _world.IsEnabled(_state.Reference) &&
         !Dead && !_state.Unconscious && !HeldStill;
+    /// <summary>One line on how the way goes, for whoever watches.</summary>
+    internal string Gait => $"goes={(PackageRoutePending ? "looks for the way" : _pursuitPath.Length > 0 ? $"on the way {_pursuitCursor}/{_pursuitPath.Length}" : "stands")} searches={_routeRequests} failed={_routeFailures} " +
+        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} no={PackageRouteFailure?.ToString() ?? "-"}";
     internal bool PackageRouteRestorable => _routeSearch is null && _pursuitPath.Length > 0;
     internal bool PackageRoutePending => _routeSearch is not null;
     internal FalloutTravelRouteFailure? PackageRouteFailure => _routeSearch is null && _routeDoor is null &&

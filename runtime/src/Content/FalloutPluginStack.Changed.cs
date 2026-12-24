@@ -12,7 +12,7 @@ internal sealed partial class FalloutPluginStack
     /// <summary>Goes up with every change, for whoever keeps something that was read from a record.</summary>
     internal long ChangeRevision { get; private set; }
 
-    private FalloutPluginRecord AsChanged(FalloutFormKey key, FalloutPluginRecord winner) => _changed.IsEmpty ? winner : _changed.GetValueOrDefault(key, winner);
+    private FalloutPluginRecord AsChanged(FalloutFormKey key, FalloutPluginRecord winner) => ChangeRevision == 0 ? winner : _changed.GetValueOrDefault(key, winner);
 
     /// <summary>Sets one field of a record, takes it away where there is no data, or puts it in where the record has none.</summary>
     internal void ChangeField(FalloutFormKey key, string signature, byte[]? data)

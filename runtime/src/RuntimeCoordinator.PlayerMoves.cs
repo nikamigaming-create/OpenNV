@@ -39,6 +39,8 @@ public partial class RuntimeCoordinator
             CompleteDiagnosticPlayerMove(references, move, error);
             SetMeta("opennv_player_move_error", error.Message);
             GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_FAIL source={move.Source} target={move.Destination} {error}");
+            // The place the player left is whole again: the transfer was taken back.
+            if (ReferenceEquals(_nativeActiveCell, active)) references.PlayerMoves.Recover(move);
         }
         finally
         {

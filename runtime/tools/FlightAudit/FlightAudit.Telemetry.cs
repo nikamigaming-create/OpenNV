@@ -49,7 +49,8 @@ public sealed partial class FlightAudit
             $"left\t{(_until > Time.GetTicksMsec() ? (_until - Time.GetTicksMsec()) / 1000 : 0)} s",
             $"deed\t{(Time.GetTicksMsec() - _deedSince) / 1000} s ago",
             $"player\t{_game.PlayWhere}{(_game.PlayModal ? " in a menu" : "")}{(_game.Travelling ? " travelling" : "")}{(_game.FlightReady ? "" : " not free")}",
-            $"speed\t{Engine.GetFramesPerSecond().ToString("f0", CultureInfo.InvariantCulture)} frames a second, {OS.GetStaticMemoryUsage() >> 20} MB",
+            $"hand\t{(_game.FlightReady ? $"{_game.PlayRounds.Loaded}+{_game.PlayRounds.Reserve} {_game.HandState}" : "")}",
+            $"speed\t{Engine.GetFramesPerSecond().ToString("f0", CultureInfo.InvariantCulture)} frames a second, {OS.GetStaticMemoryUsage() >> 20} MB, frame {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f0} ms, physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:f0} ms, {Performance.GetMonitor(Performance.Monitor.Physics3DActiveObjects):f0} bodies in {Performance.GetMonitor(Performance.Monitor.Physics3DIslandCount):f0} islands, {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):f0} nodes",
         };
         if (_game.LiveHarness?.WalkingNow is { Length: > 0 } doing) rows.Add("legs\t" + doing);
         if (_company is { } company) rows.Add($"beside\t{company} {_game.PlayAbout(company)}");

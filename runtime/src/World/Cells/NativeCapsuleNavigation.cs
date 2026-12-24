@@ -9,6 +9,7 @@ namespace OpenNV.Runtime.World.Cells;
 internal static partial class NativeCapsuleNavigation
 {
     internal const float SourceHeightTolerance = .6f;
+    private static readonly float[] Lip = [.35f, .7f, -.35f], LastLip = [-.35f, .35f];
     private static NativeNavigationWorkSchedule? _workSchedule;
     private static NativeNavigationWorkSchedule WorkSchedule
     {
@@ -171,10 +172,22 @@ internal static partial class NativeCapsuleNavigation
         var directional = body.HasMeta(DirectionalEnvelope) && body.GetMeta(DirectionalEnvelope).AsBool();
         var sampleLength = edgeQueries.SampleLength;
         NativeNavigationContact? rejected = null;
-        bool SingleEdge(Vector3 from, Vector3 desired, out Vector3 landing, bool allowStep)
+        bool SingleEdge(Vector3 from, Vector3 desired, out Vector3 landing, bool allowStep, bool last = false)
         {
-            var accepted = edgeQueries.TrySingleEdge(from, desired, directional ? PlanningBasis(basis, from, desired) : basis, out landing, allowStep);
+            var turned = directional ? PlanningBasis(basis, from, desired) : basis;
+            var accepted = edgeQueries.TrySingleEdge(from, desired, turned, out landing, allowStep);
             rejected = edgeQueries.RejectedContact;
+            // A sample may balance on the lip of a tread or a ledge, where nothing can stand though the way goes on. A little
+            // further or a little less far is looked at before the way counts as shut. Every look is the same full sweep.
+            if (!accepted && allowStep && edgeQueries.RejectionReason is "landing-slope" or "step-landing-support")
+            {
+                var stride = desired - from; stride.Y = 0;
+                foreach (var part in last ? LastLip : Lip)
+                {
+                    if (!edgeQueries.TrySingleEdge(from, desired + stride * part, turned, out var beside, allowStep)) continue;
+                    landing = beside; accepted = true; rejected = null; break;
+                }
+            }
             if (accepted && sourceFloor?.Invoke(landing) == false)
             {
                 probe?.Reject("source-corridor-floor", from, desired, null);
@@ -192,7 +205,7 @@ internal static partial class NativeCapsuleNavigation
             var origin = from;
             for (var index = 1; index <= samples; index++)
             {
-                var accepted = SingleEdge(landing, origin.Lerp(desired, (float)index / samples), out var next, allowStep);
+                var accepted = SingleEdge(landing, origin.Lerp(desired, (float)index / samples), out var next, allowStep, index == samples);
                 // A lattice neighbor or smoothing segment can contain many
                 // complete capsule samples. Give the shared scheduler a budget
                 // boundary after each one, retaining the exact query order.

@@ -109,11 +109,12 @@ internal sealed partial class QuestProof
             Console.WriteLine($"WAY\t{way.Form:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text.Replace('\t', ' ')}\t{value}\t{way.Needs}");
         foreach (var source in _ways.Keys.Select(way => way.Source).Distinct().Order()) Console.WriteLine($"WHERE\t{source:x8}\t{_topicOf.GetValueOrDefault(source):x8}\t{string.Join(' ', Bodies(source).Distinct().Take(24).Select(body => $"{body.Reference:x8}:{body.Thing:x8}"))}");
         foreach (var link in _infos.Where(info => _forms[info.Id].Kind == "INFO").SelectMany(info => info.Topics.Where(topic => topic != 0).Select(topic => (From: _topicOf[info.Id], To: topic))).Distinct().Order()) Console.WriteLine($"LINK\t{link.From:x8}\t{link.To:x8}");
+        var offers = _infos.ToLookup(info => info.Id, info => info.Topics);
         foreach (var (info, piece) in _forms.Where(form => form.Value.Kind == "INFO").Select(form => (form.Key, form.Value.Record)))
         {
             var fields = piece.ReadSubrecords().ToArray(); var quest = fields.FirstOrDefault(field => field.Signature == "QSTI").Data is { IsEmpty: false } whose ? Form(piece, whose.Span) : 0; var asked = fields.Where(field => field.Signature == "CTDA").ToArray();
             var who = asked.Select(field => FalloutCondition.Read(piece, field.Data.Span)).Where(condition => condition.Function == 72 && condition.RunOn == 0 && condition.Comparison == 1).Select(condition => Real(piece, condition.Argument1).ToString("x8"));
-            var needs = (quest == 0 ? [] : new[] { Need("runs", quest, 0, "==", 1, false) }).Concat(Needs(piece, asked)); Console.WriteLine($"ASK\t{info:x8}\t{_topicOf[info]:x8}\t{string.Join(' ', who)}\t{string.Join(' ', needs)}");
+            var needs = (quest == 0 ? [] : new[] { Need("runs", quest, 0, "==", 1, false) }).Concat(Needs(piece, asked)); Console.WriteLine($"ASK\t{info:x8}\t{_topicOf[info]:x8}\t{string.Join(' ', who)}\t{string.Join(' ', needs)}\t{string.Join(' ', offers[info].SelectMany(topics => topics).Where(topic => topic != 0).Distinct().Select(topic => topic.ToString("x8")))}");
         }
         foreach (var (reference, stands) in _refs.Where(pair => pair.Value.Parent != 0).OrderBy(pair => pair.Key)) Console.WriteLine($"PARENT\t{reference:x8}\t{stands.Parent:x8}\t{(stands.Opposite ? 1 : 0)}");
         foreach (var script in _ways.Keys.Where(way => way.Kind == "var").Select(way => way.Form).Distinct().Order())

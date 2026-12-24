@@ -42,11 +42,34 @@ public partial class RuntimeCoordinator
         _nativePlayer.LookToward(node.GlobalPosition + Vector3.Up * 1.2f);
     }
 
+    /// <summary>The ground around the player's feet as rays find it: how much higher or lower, how steep, and whose it is. For whoever wants to know why nobody gets on.</summary>
+    internal string PlayGround(int reach, float step)
+    {
+        var from = _nativePlayer!.GlobalPosition; var space = _nativePlayer.GetWorld3D().DirectSpaceState; var rows = new List<string>(); var owners = new Dictionary<string, char>();
+        for (var z = -reach; z <= reach; z++)
+        {
+            var row = "";
+            for (var x = -reach; x <= reach; x++)
+            {
+                var over = from + new Vector3(x * step, 1.2f, z * step); using var ray = PhysicsRayQueryParameters3D.Create(over, over + Vector3.Down * 4, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()];
+                var met = space.IntersectRay(ray); if (met.Count == 0) { row += "        -"; continue; }
+                var owner = _nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land";
+                if (!owners.TryGetValue(owner, out var letter)) owners.Add(owner, letter = (char)('a' + owners.Count % 26));
+                row += $" {met["position"].AsVector3().Y - from.Y,5:f2}{Mathf.RadToDeg(met["normal"].AsVector3().AngleTo(Vector3.Up)),2:f0}{letter}";
+            }
+            rows.Add(row);
+        }
+        return $"at {from:f2} every {step:f2} m, x to the right, z down; {string.Join(' ', owners.Select(owner => $"{owner.Value}={owner.Key}"))}\n{string.Join('\n', rows)}";
+    }
+    /// <summary>What the search for the player's way is doing: its step, its reach and what the tries before it came to.</summary>
+    internal string PlaySearch => _botRouteRequest is not { } now ? "no search" : string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"spacing={now.Spacing:f2} prefix={now.PrefixLength:f0} extended={now.ExtendedPrefix} wide={now.WideGridAttempt} retained={now.RetainedPrefix} partial={now.PartialRoute} to={now.LocalTarget:f2} radius={now.ArrivalRadius:f1} source={now.SourceMilliseconds:f0}ms work={NativeCapsuleNavigation.Work(now.Search) ?? now.Work} coarse={now.CoarseError} waiting={NativeCapsuleNavigation.RegisteredSearches}");
+    internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
     internal string PlayWhere => $"{_nativePlayer!.GlobalPosition:f1} health={_nativeOpeningStageDriver?.Vitals.HitPoints}";
     /// <summary>What somebody is about, for whoever watches from outside.</summary>
     internal string PlayAbout(FalloutFormKey who) => PlayNode(who) is not { } node ? "not shown" :
         $"{node.GlobalPosition:f1} away={PlayAway(who):f1} package={_nativeReferences!.CurrentPackage(who)}{(PlayDead(who) ? " dead" : "")}{(_nativeReferences.Get(who).Engagement is not null ? " fighting" : "")}" +
-        (World.Actors.RuntimeNativeActorCombat.Find(node) is { PackageRouteFailure: { } fault } ? $" finds no way: {fault.Error}" : "");
+        (World.Actors.RuntimeNativeActorCombat.Find(node) is { } gait ? " " + gait.Gait : "");
     internal FalloutFormKey PlayPlace => _nativeReferences!.TravelRegion(_nativeActiveCell!.Cell.FormKey);
     /// <summary>The ten-metre corner of the place where the player stands, so that a way learned from here is known again.</summary>
     internal string PlayCorner => $"{Mathf.FloorToInt(_nativePlayer!.GlobalPosition.X / 10)},{Mathf.FloorToInt(_nativePlayer.GlobalPosition.Z / 10)}";
@@ -66,14 +89,27 @@ public partial class RuntimeCoordinator
         catch (Exception error) { return error.Message; }
     }
     internal bool PlayModal => GetTree().Paused || _nativePlayer is { ModalInput: true };
-    /// <summary>Takes the last gun of the pack in hand and says which.</summary>
-    internal string PlayGun()
+    /// <summary>The guns of the pack: the one in hand first, then the newest.</summary>
+    internal string[] PlayGuns
     {
-        var gun = _nativeInventory.Items.LastOrDefault(row => row.RecordType == "WEAP" && FalloutWeaponPresentation.Read(_nativePluginStack!, row.FormKey).WeaponAnimationType is >= 3 and <= 9); if (gun is null) return "nothing";
-        PlaySay(NativePlayerReference, $"player.equipitem {gun.EditorId}"); return gun.EditorId;
+        get
+        {
+            var held = _nativePlayer!.WeaponConditionHud?.Weapon;
+            return [.. _nativeInventory.Items.Where(row => row.RecordType == "WEAP" && FalloutWeaponPresentation.Read(_nativePluginStack!, row.FormKey).WeaponAnimationType is >= 3 and <= 9).Reverse().OrderBy(row => row.FormKey == held ? 0 : 1).Select(row => row.EditorId)];
+        }
     }
-    internal void PlayAim(FalloutFormKey reference)
-    { if (PlayNode(reference) is { } node) _nativePlayer!.LookToward(node.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.IsVisibleInTree()).Select(part => (Vector3?)(part.GlobalTransform * part.GetAabb()).GetCenter()).FirstOrDefault() ?? node.GlobalPosition); }
+    /// <summary>The rounds in the gun in hand and in the bag for it, and whether it is drawn.</summary>
+    internal (int Loaded, int Reserve, bool Drawn) PlayRounds => _nativePlayer!.CarriedAmmunition is { } rounds ? (rounds.Loaded, rounds.Reserve, _nativePlayer.WeaponDrawn) : (0, 0, false);
+    /// <summary>Nothing stands between the player's eye and the middle of this thing.</summary>
+    internal bool PlaySees(FalloutFormKey reference)
+    {
+        if (PlayMiddle(reference) is not { } middle || GetViewport().GetCamera3D() is not { } eye) return false;
+        var ray = PhysicsRayQueryParameters3D.Create(eye.GlobalPosition, middle); ray.Exclude = [_nativePlayer!.GetRid()];
+        var met = _nativePlayer.GetWorld3D().DirectSpaceState.IntersectRay(ray); return met.Count == 0 || met["position"].AsVector3().DistanceTo(middle) < .35f;
+    }
+    internal void PlayAim(FalloutFormKey reference) { if (PlayMiddle(reference) is { } middle) _nativePlayer!.LookToward(middle); }
+    private Vector3? PlayMiddle(FalloutFormKey reference)
+        => PlayNode(reference) is not { } node ? null : node.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.IsVisibleInTree()).Select(part => (Vector3?)(part.GlobalTransform * part.GetAabb()).GetCenter()).FirstOrDefault() ?? node.GlobalPosition;
     internal FalloutFormKey PlayBase(FalloutFormKey reference) => _nativeReferences!.Get(reference).Base;
     internal bool PlayQuestless(uint form) => _nativePluginStack!.GetEffective(PlayKey(form)).Signature != "QUST";
     internal bool PlayTopic(uint topic) => _nativeOpeningStageDriver!.BroughtUp(PlayKey(topic));

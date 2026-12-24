@@ -48,9 +48,10 @@ public sealed partial class FlightAudit
     private Lesson? Known(string kind, string what) => _lessons.GetValueOrDefault(kind + "\t" + what);
 
     /// <summary>Goes to somebody or something, on foot as far as that is a walk, and says how it went.</summary>
-    private async Task<bool> GoTo(FalloutFormKey reference)
+    private async Task<bool> GoTo(FalloutFormKey reference, float near = 1.6f)
     {
         var doors = _game.PlayDoors(reference);
+        if (_game.PlayTalk is { Stands.Phase: not "closed" }) await EndTalk();
         if (doors is { Count: > 0 })
             foreach (var door in doors)
             {
@@ -58,13 +59,13 @@ public sealed partial class FlightAudit
                 if (_game.PlayAway(door) > FarMetres) await Jump(door); else if (_game.PlayAway(door) > 2.5f) await Walk(door, 1.5f);
                 if (_game.PlayNode(door) is null) { Note("door", door.ToString(), false, "not shown"); break; }
                 var from = _game.PlayPlace; _game.PlayFace(door, 1.2f); await Wait(.3); _game.PlaySay(door, "unlock"); var touched = _game.PlayTouch(door);
-                for (var since = Time.GetTicksMsec(); _game.PlayPlace == from && Time.GetTicksMsec() - since < 12000;) { Answer(); await Frames(1); }
+                for (var since = Time.GetTicksMsec(); _game.PlayPlace == from && (_game.Travelling || Time.GetTicksMsec() - since < 12000) && Time.GetTicksMsec() - since < 90000;) { Answer(); await Frames(1); }
                 var opened = _game.PlayPlace != from; if (opened) await Until(() => _game.FlightReady && !_game.Travelling && _game.GroundSettled, 120, "The door did not open the way");
                 Note("door", door.ToString(), opened, $"from {from} touched={touched}"); Report($"OPENNV_QUEST_DOOR {way} {(opened ? "leads to " + _game.PlayPlace : "does not open")}"); if (!opened) break;
             }
         for (var since = Time.GetTicksMsec(); _game.PlayNode(reference) is null && _game.PlaySamePlace(reference) && Time.GetTicksMsec() - since < 4000;) { Answer(); await Frames(1); }
         if (_game.PlayAway(reference) > FarMetres) await Jump(reference);
-        else if (_game.PlayAway(reference) > 2.5f && !await Walk(reference, 1.6f)) await Jump(reference);
+        else if (_game.PlayAway(reference) > near + .9f && !await Walk(reference, near)) await Jump(reference);
         return _game.PlayNode(reference) is not null;
     }
 
@@ -77,6 +78,7 @@ public sealed partial class FlightAudit
     // The scene a new game opens with gives the player their legs back when it is over. It is skipped here, so a word does it, and the log says so.
     private void Unbind()
     {
+        if (!_game.PlayModal && _game.HandState.Contains("furniture=0 camera=True", StringComparison.Ordinal)) Report($"OPENNV_QUEST_UNBOUND the opening scene still holds the eyes: {_game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage")}");
         if (_game.PlayModal || _game.PlayTalk is { Stands.Phase: not "closed" } || _game.LiveHarness?.WalkingNow is not { } now || !now.Contains("is disabled", StringComparison.Ordinal)) return;
         Report($"OPENNV_QUEST_UNBOUND {now}: {_game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols")}");
     }
@@ -84,7 +86,7 @@ public sealed partial class FlightAudit
     private async Task<bool> Walk(FalloutFormKey reference, float near)
     {
         if (_game.LiveHarness is not { } legs) return false; var from = _game.PlayPlace; var leg = $"{from} {_game.PlayCorner} {reference}"; if (Known("walk", leg) is { Worked: 0, Failed: > 1 }) return false;
-        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 20 + far; var ended = "too slow"; var doing = ""; var held = 0ul; legs.Walk(reference.ToString(), "approach", near);
+        var far = _game.PlayAway(reference); var began = Time.GetTicksMsec(); var limit = 45 + far * 1.5; var ended = "too slow"; var doing = ""; var held = 0ul; var stood = _game.PlayStands; var since = began; legs.Walk(reference.ToString(), "approach", near);
         while (Time.GetTicksMsec() - began < limit * 1000)
         {
             await Wait(.2); Unbind();
@@ -92,9 +94,12 @@ public sealed partial class FlightAudit
             if (_game.PlayTalk is { Stands.Phase: not "closed" }) { var spent = Time.GetTicksMsec(); await EndTalk(); began += Time.GetTicksMsec() - spent; }
             if (!_game.PlayModal) held = 0; else if (held == 0) held = Time.GetTicksMsec(); else if (Time.GetTicksMsec() - held > 2000) { Press(Key.Escape); held = 0; }
             if (legs.WalkingNow is { Length: > 0 } now0) doing = now0; if (_game.PlayAway(reference) <= near + .6f) { ended = ""; break; }
-            if (legs.Walking is not { Active: true } now) { ended = _game.PlayAway(reference) <= near + 1.5f ? "" : "stopped"; break; }
+            if (legs.Walking is not { Active: true } now) { ended = _game.PlayAway(reference) <= near + 1.5f ? "" : "stopped " + legs.Walking?.Error; break; }
             if (now.Error is { Length: > 0 } error) { ended = error; break; }
             if (_game.PlayPlace != from) { ended = "came to " + _game.PlayPlace; break; }
+            // Who has not got any further for a while will not get any further by waiting.
+            if (_game.PlayModal || _game.PlayStands.DistanceTo(stood) > .7f) { stood = _game.PlayStands; since = Time.GetTicksMsec(); }
+            else if (Time.GetTicksMsec() - since > 15000) { ended = "wedged"; GD.Print("OPENNV_QUEST_SEARCH " + _game.PlaySearch); GD.Print("OPENNV_QUEST_GROUND " + _game.PlayGround(6, .25f)); break; }
         }
         legs.Halt(); var seconds = (Time.GetTicksMsec() - began) / 1000.0; var where = _game.PlayWhere;
         if (!doing.Contains("is disabled", StringComparison.Ordinal)) Note("walk", leg, ended.Length == 0, ended.Length == 0 ? "" : $"{ended.Split(". ")[0]} while {doing} at {where}");

@@ -260,6 +260,8 @@ internal sealed class NativeOwnedMenuTree
         "io()" => Root,
         "globals()" => _globals,
         _ when string.Equals(source, (string?)Root.Attribute("name"), StringComparison.OrdinalIgnoreCase) => Root,
+        _ when FalloutMenuXml.RelativeName(source, "parent") is { } above => tile.Ancestors().FirstOrDefault(value => string.Equals((string?)value.Attribute("name"), above, StringComparison.OrdinalIgnoreCase)) ??
+            throw new NotSupportedException($"Owned tile source {source} is not above its tile."),
         _ when FalloutMenuXml.RelativeName(source, "sibling") is { } sibling => tile.Parent!.Elements().Single(value => string.Equals((string?)value.Attribute("name"), sibling, StringComparison.OrdinalIgnoreCase)),
         _ when FalloutMenuXml.RelativeName(source, "child") is { } childName => tile.Elements().Single(value => string.Equals((string?)value.Attribute("name"), childName, StringComparison.OrdinalIgnoreCase)),
         _ => _named.Resolve(tile, source),

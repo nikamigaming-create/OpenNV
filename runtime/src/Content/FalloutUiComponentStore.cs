@@ -300,6 +300,11 @@ internal sealed partial class FalloutUiComponentStore
         if (token.Equals("screen()", StringComparison.OrdinalIgnoreCase) ||
             token.Equals("globals()", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException($"Owned UI source {token} needs a presentation trait owner.");
+        if (FalloutMenuXml.RelativeName(token, "parent") is { } above)
+        {
+            var over = tile.Parent; while (over is not null && !over.Name.Equals(above, StringComparison.OrdinalIgnoreCase)) over = over.Parent;
+            return over;
+        }
         if (FalloutMenuXml.RelativeName(token, "sibling") is { } sibling)
             return tile.Parent?.Children.FirstOrDefault(child => child.Name.Equals(sibling, StringComparison.OrdinalIgnoreCase));
         if (FalloutMenuXml.RelativeName(token, "child") is { } childName)

@@ -215,8 +215,9 @@ internal partial class RuntimeNativeReferenceEvents : Node
         var size = new Vector3(primitive.X, primitive.Z, primitive.Y) * (2 * unitsToMeters);
         if (!size.IsFinite() || size.X <= 0 || size.Y <= 0 || size.Z <= 0)
             throw new InvalidDataException("Primitive dimensions cannot be represented by the physics owner.");
-        // 12 is an ordinary trigger, 22 one that only minds people and beasts, which is all these ever notice.
-        if (primitive.CollisionLayer is not (null or 12 or 22))
+        // 12 is an ordinary trigger, 22 one that only minds people and beasts, which is all these ever notice. A few boxes with a
+        // script on them are drawn in the layer of the sound rooms (21); they are trodden like the rest.
+        if (primitive.CollisionLayer is not (null or 12 or 21 or 22))
             throw new NotSupportedException($"Script primitive collision layer {primitive.CollisionLayer} has no trigger filter owner.");
         Shape3D shape = primitive.Type switch
         {

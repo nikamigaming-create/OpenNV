@@ -422,6 +422,12 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _scripts.ShowMessage(effect.Target ?? throw new InvalidDataException("ShowMessage target is absent."), script,
                     messageOwner.Signature == "QUST" ? null : effect.Source, effect.Words);
                 break;
+            case FalloutReferenceEffectKind.DefaultActivate:
+                // Somebody out of sight, a quest or a conversation switches something: it does what it does when it is switched.
+                (GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>().FirstOrDefault(events => events.IsProcessing()) ??
+                    throw new NotSupportedException($"Nothing in this place can switch {effect.Target ?? effect.Source}."))
+                    .DefaultActivate(effect.Target ?? effect.Source, effect.Argument);
+                break;
             case FalloutReferenceEffectKind.SpecialMenu:
                 OpenVigorMenu(effect.Value);
                 break;

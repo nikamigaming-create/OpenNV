@@ -27,10 +27,12 @@ internal sealed partial class FalloutPluginStack
 
     // Pieces of walkable ground a script has shut. Every map of the ground reads this, so a door blown shut stops everybody.
     private readonly ConcurrentDictionary<string, bool> _closedNavigation = new(StringComparer.OrdinalIgnoreCase);
-    internal bool NavigationClosed(string mesh) => !_closedNavigation.IsEmpty && _closedNavigation.ContainsKey(mesh);
+    // Asked for every step of every way. Whether a table like this one is empty takes all its locks; a mark does not.
+    private volatile bool _anyNavigationClosed;
+    internal bool NavigationClosed(string mesh) => _anyNavigationClosed && _closedNavigation.ContainsKey(mesh);
     internal void CloseNavigation(FalloutFormKey mesh, bool closed)
     {
-        if (closed) _closedNavigation[mesh.ToString()] = true;
+        if (closed) { _closedNavigation[mesh.ToString()] = true; _anyNavigationClosed = true; }
         else _closedNavigation.TryRemove(mesh.ToString(), out _);
     }
 

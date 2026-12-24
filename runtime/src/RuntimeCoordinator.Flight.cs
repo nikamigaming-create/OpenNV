@@ -16,7 +16,7 @@ public partial class RuntimeCoordinator
     internal bool UnderOpenSky => FlightReady && _nativeActiveCell!.Cell.Worldspace is not null;
     /// <summary>How the land beyond the full world stands, for tools.</summary>
     internal string FarLand => _nativeCurrentCellRoot?.GetChildren().OfType<Presentation.Rendering.RuntimeNativeExteriorLod>().FirstOrDefault() is { } far ? System.Text.Json.JsonSerializer.Serialize(far.State) : "none";
-    internal bool GroundSettled => _nativeGridRead is null && _nativeGridUploads is null;
+    internal bool GroundSettled => _nativeGridRead is null && _nativeGridUploads is null or { Count: 0 };
     internal string FlightState => $"cell={_nativeActiveCell?.Cell.FormKey} at={_nativeActiveCell?.Cell.Coordinates} resident={_nativeWalkableGrid.Count} reading={_nativeGridRead is not null} uploads={_nativeGridUploads?.Count ?? 0} player={_nativePlayer?.GlobalPosition} paused={GetTree().Paused} modal={_nativePlayer?.ModalInput} error={_nativeGridError}";
 
     /// <summary>Every place the owned world map names, in metres.</summary>
@@ -106,6 +106,7 @@ public partial class RuntimeCoordinator
 
     internal string HandState => _nativePlayer!.HandState;
     internal string FireAction => _configuration.Player.DesktopInput.Fire.Action;
+    internal string ReloadAction => _configuration.Player.DesktopInput.Reload.Action;
 
     /// <summary>What the player is offered to do with the nearest person, and doing it, for tools.</summary>
     internal string TouchNearest()

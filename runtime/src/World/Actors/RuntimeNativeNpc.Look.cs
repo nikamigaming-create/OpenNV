@@ -154,9 +154,14 @@ internal partial class RuntimeNativeNpc
             throw new NotSupportedException(_headError ?? "Look command has no physical head-tracking owner.");
         if (target is { } reference)
         {
+            // There is nothing to look at while the other one is not in the world. The rest of the script goes on.
+            if (bindingTarget is null && _headTargetPoint(reference) is null)
+            {
+                GD.Print($"OPENNV_NATIVE_LOOK_RESULT actor={Appearance.Reference} target={reference} absent=true");
+                return;
+            }
             // Resolve through real loaded owners before admitting the command.
-            if (bindingTarget is null ? _headTargetPoint(reference) is null :
-                bindingTarget.Appearance.Reference != reference || bindingTarget._headPose is null || bindingTarget._headError is not null)
+            if (bindingTarget is not null && (bindingTarget.Appearance.Reference != reference || bindingTarget._headPose is null || bindingTarget._headError is not null))
                 throw new NotSupportedException($"Look target {reference} has no loaded target-point owner.");
             _headTargets.Look(reference);
         }

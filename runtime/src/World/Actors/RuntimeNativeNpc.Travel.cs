@@ -15,7 +15,7 @@ internal partial class RuntimeNativeNpc
     private FalloutTravelProgress? _nativeMarkerTravelProgress;
     private Vector3? _nativeMarkerTravelDestination;
     private bool _nativeMarkerTravelRestored;
-    private (FalloutPluginRecord Package, bool Initializing)? _pendingCurrentLocationTravel;
+    private (FalloutPluginRecord Package, bool Initializing, FalloutPackageTravelGoal? Goal)? _pendingCurrentLocationTravel;
     private bool _travelActive => _travelProgress?.Active == true || _nativeMarkerTravelProgress is { Complete: false } ||
         _pendingCurrentLocationTravel is not null;
     private Transform3D _travelDestination;
@@ -108,7 +108,7 @@ internal partial class RuntimeNativeNpc
             // The combat child's Ready restores the saved global pose after
             // attachment. Capture this new package's anchor only afterward,
             // when the actual parent coordinate frame is also available.
-            _pendingCurrentLocationTravel = (package, initializing);
+            _pendingCurrentLocationTravel = (package, initializing, goal);
             _aiPackage = package;
             state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
             return;
@@ -122,9 +122,9 @@ internal partial class RuntimeNativeNpc
             currentLocation = [position.X, -position.Z, position.Y];
         }
         var progress = restored ?? source.Start(_aiStack!, world, actor, currentLocation);
-        if (restored is null && goal is null && !completedFromLifecycle && IsInsideTree() && !world.TravelPrepared(actor, progress.Cell))
+        if (restored is null && (goal is null || goal.Post) && !completedFromLifecycle && IsInsideTree() && !world.TravelPrepared(actor, progress.Cell))
         {
-            _pendingCurrentLocationTravel = (package, initializing); _aiPackage = package; state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker; return;
+            _pendingCurrentLocationTravel = (package, initializing, goal); _aiPackage = package; state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker; return;
         }
         if (completedFromLifecycle)
         {
@@ -197,7 +197,7 @@ internal partial class RuntimeNativeNpc
             if (_pendingCurrentLocationTravel is { } pending)
             {
                 _pendingCurrentLocationTravel = null;
-                BeginMarkerTravel(pending.Package, pending.Initializing);
+                BeginMarkerTravel(pending.Package, pending.Initializing, pending.Goal);
                 if (_pendingCurrentLocationTravel is not null) return;
             }
             var source = _nativeMarkerTravel ?? throw new InvalidOperationException("Current-location Travel did not acquire its native start anchor.");
@@ -209,6 +209,7 @@ internal partial class RuntimeNativeNpc
                 EnterFurnitureTravelRegion(furniture);
                 return;
             }
+            if (source.Post && progress.PortalDoor is null) { EnterGuardRegion(); return; }
             if (!progress.Complete && progress.PortalDoor is null && source.ActorDestination is { } target)
             {
                 // Travel uses the current center of the other actor's radius,

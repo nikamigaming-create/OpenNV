@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Content;
 // PACK for a parent procedure or completes its interaction at a cell boundary.
 internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, FalloutActorSleepProgress? Sleep = null,
     FalloutActorEatPackageProgress? Eat = null, FalloutFormKey? Furniture = null,
-    FalloutFormKey? ActorDestination = null)
+    FalloutFormKey? ActorDestination = null, bool Post = false)
 {
     internal FalloutFormKey Form => Movement.Form;
     internal int LocationType => Sleep is null && Eat is null ? Movement.LocationType : 1;

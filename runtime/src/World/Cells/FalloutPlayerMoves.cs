@@ -42,6 +42,13 @@ internal sealed class FalloutPlayerMoves
     /// <summary>Lets go of a move that has nowhere to go: what it aimed at is gone. The player stays where they are.</summary>
     internal void Drop(FalloutPlayerMove move) => Complete(move);
 
+    /// <summary>A move that failed and left everything as it was costs that move, and not the player's legs for good.</summary>
+    internal void Recover(FalloutPlayerMove move)
+    {
+        if (Error is null || !_pending.TryPeek(out var failed) || !ReferenceEquals(failed, move)) throw new InvalidOperationException("Player MoveTo recovery has a different request owner.");
+        Error = null; _pending.Dequeue();
+    }
+
     internal void Fail(FalloutPlayerMove move, Exception error)
     {
         if (!ReferenceEquals(Next, move)) throw new InvalidOperationException("Player MoveTo failure has a different request owner.");

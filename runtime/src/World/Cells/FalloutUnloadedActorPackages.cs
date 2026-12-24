@@ -224,8 +224,16 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
             _actors.Remove(actor); _deferred.Remove(actor);
             return;
         }
+        // What was begun out of sight and could not be written down in full is begun again from where they stand. Their old way led
+        // somewhere they are no longer going.
         if (_deferred.Contains(actor) && state.ProcedureCaptureBlocker == ContinuationBlocker)
-            throw new NotSupportedException("Unloaded package transition has no retained native continuation.");
+        {
+            var going = _actors.TryGetValue(actor, out var chosen) ? chosen.Active?.Form : state.PackageAssignment?.Package;
+            if (state.PackageMotion is { } old && old.Package != going) state.PackageMotion = null;
+            if (state.FurnitureContinuation is { } seat && seat.Assignment.Package != going) state.FurnitureContinuation = null;
+            if (state.DialogueContinuation is { } talk && talk.Assignment.Package != going) state.DialogueContinuation = null;
+            FalloutPackageParts.Report(going ?? actor, "what was under way when it was chosen out of sight");
+        }
         FalloutScriptPackage? active;
         bool done;
         if (events.Active is not null || events.Revision != 0 || events.LastEvent is not null || events.LastPackage is not null || events.Error is not null)

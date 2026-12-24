@@ -19,13 +19,33 @@ internal partial class RuntimeNativeNpc
             ? world.Get(actor).PackageMotion!.Guard : null;
         var progress = retained ?? source.Start(_aiStack!, world, actor);
         source.Validate(_aiStack!, world, actor, progress);
-        if (progress.Cell != _aiCell!.Cell.FormKey) throw new NotSupportedException("Guard needs its other-cell route owner.");
+        // A post behind a door is walked to first. The door hands them on in the middle of that walk, so it is also where it is taken up again.
+        if (!world.SameTravelRegion(world.Placement(actor).Cell, progress.Cell) ||
+            initializing && retained is null && world.Get(actor).PackageMotion is { Travel: not null } walk && walk.Package == package.FormKey)
+        {
+            BeginMarkerTravel(package, initializing, new(new(source.Form, source.Flags, source.LocationType, source.Reference, 0), Post: true));
+            return;
+        }
         _guardPackage = source; _guardProgress = progress; _aiPackage = package;
         _travelProgress?.Cancel();
         world.Get(actor).ProcedureCaptureBlocker = retained is null
             ? "Guard approach has no first native motion observation." : null;
         if (retained is null) _packageEvents!.Change(_packageIdleSource);
         else _packageEvents!.Restore(_packageIdleSource!, false);
+    }
+
+    /// <summary>The last door to the post is behind them: from here on they go to it and stand there.</summary>
+    private void EnterGuardRegion()
+    {
+        var world = _aiWorld!; var actor = Appearance.Reference!.Value;
+        var package = _aiPackage ?? throw new InvalidDataException("The way to a post has no retained package.");
+        var source = FalloutGuardPackage.Read(package);
+        Combat!.RetirePackageMotionNavigation(package.FormKey);
+        if (world.Get(actor).PackageMotion is { } motion) world.Get(actor).PackageMotion = motion with { Travel = null };
+        _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null; _nativeMarkerTravelRestored = false;
+        _guardPackage = source; _guardProgress = source.Start(_aiStack!, world, actor);
+        world.Get(actor).ProcedureCaptureBlocker = "Guard approach has no first native motion observation.";
+        Godot.GD.Print($"OPENNV_GUARD_REACHES_REGION reference={actor} package={package.FormKey}");
     }
 
     private void AdvanceGuard(double delta)

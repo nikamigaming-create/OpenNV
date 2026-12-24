@@ -379,7 +379,7 @@ internal partial class RuntimeNativeSpeech : Node
         try { StartCore(command); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {
-            Fail(error);
+            if (error is SpeakerAwayException) GD.Print($"OPENNV_SPEAKER_AWAY {error.Message}"); else Refuse(error);
         }
     }
 
@@ -729,10 +729,11 @@ internal partial class RuntimeNativeSpeech : Node
                         Refuse(error); GiveUp(entry.Voice);
                     }
                 }
-            AdvanceShouts();
-            AdvanceBroadcasts(delta);
-            AdvanceDeferredSpeech();
-            AdvanceToldToTalk(delta);
+            // Whatever goes wrong in one of these costs that one thing, and not everybody's voice.
+            Gesture(AdvanceShouts);
+            Gesture(() => AdvanceBroadcasts(delta));
+            Gesture(AdvanceDeferredSpeech);
+            Gesture(() => AdvanceToldToTalk(delta));
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or
             InvalidOperationException or KeyNotFoundException or OverflowException)
