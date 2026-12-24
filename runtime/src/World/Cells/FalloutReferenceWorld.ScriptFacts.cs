@@ -12,7 +12,7 @@ internal enum FalloutScriptFactKind
     CellOwner, OwnerCleared, ActorName, CellName, CellImageSpace, MerchantContainer, ItemValue, Disposition,
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
-    Murders, MurderGrudge,
+    Murders, MurderGrudge, VatsTarget,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -83,9 +83,24 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.CriticalStage or FalloutScriptFactKind.MinorCrimes or FalloutScriptFactKind.MajorCrimes or
                 FalloutScriptFactKind.TrespassWarnings or FalloutScriptFactKind.DeathCause or FalloutScriptFactKind.CaughtPocket:
                 Is(fact.Subject, "ACHR", "ACRE"); break;
+            case FalloutScriptFactKind.VatsTarget: Is(fact.Subject, "REFR", "ACHR", "ACRE", "PGRE"); break;
             case FalloutScriptFactKind.AshPile: Is(fact.Subject, "REFR"); Is(fact.Form, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.NavMeshClosed: Is(fact.Subject, "NAVM"); break;
             default: _ = records.GetEffective(fact.Subject); break;
+        }
+    }
+
+    private Dictionary<FalloutFormKey, bool> _vatsTargets = [];
+    private long _vatsTargetRevision = -1;
+
+    /// <summary>What scripts have opened to aiming in V.A.T.S., or closed to it. Everything else goes by its record.</summary>
+    internal IReadOnlyDictionary<FalloutFormKey, bool> VatsTargets
+    {
+        get
+        {
+            if (_vatsTargetRevision != ScriptFactRevision)
+                (_vatsTargets, _vatsTargetRevision) = (_scriptFacts.Values.Where(fact => fact.Kind == FalloutScriptFactKind.VatsTarget).ToDictionary(fact => fact.Subject, fact => fact.Number != 0), ScriptFactRevision);
+            return _vatsTargets;
         }
     }
 
@@ -162,12 +177,13 @@ internal sealed partial class FalloutReferenceWorld
     /// Raises an alarm about somebody. The one wronged turns on them, and with an assault so do all those nearby who are of the
     /// faction it is raised for, or on the side of the one wronged.
     /// </summary>
-    internal void RaiseAlarm(FalloutFormKey wronged, FalloutFormKey culprit, FalloutFormKey? faction, bool assault)
+    /// <param name="counted">Whether the one wronged already holds this crime against the player.</param>
+    internal void RaiseAlarm(FalloutFormKey wronged, FalloutFormKey culprit, FalloutFormKey? faction, bool assault, bool counted = false)
     {
         var player = records.RuntimeFormKey(0x14); if (culprit == wronged) culprit = player;
         if (faction is { } named) _ = FactionSource(named);
         var isActor = wronged != player && records.GetEffective(wronged).Signature is "ACHR" or "ACRE";
-        if (isActor && culprit == player) CountCrime(wronged, assault);
+        if (isActor && !counted && culprit == player) CountCrime(wronged, assault);
         foreach (var other in ResidentInstances.ToArray())
         {
             if (other.Reference == culprit || records.GetEffective(other.Reference).Signature is not ("ACHR" or "ACRE")) continue;

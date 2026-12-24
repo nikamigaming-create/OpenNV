@@ -137,7 +137,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             var level = world.ActorLevel(victim); var tier = 0;
             for (var index = 0; index < Tiers.Length; index++)
                 if (level >= (int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPLevelKillNPC" : "iXPLevelKillCreature") + Tiers[index])) tier = index;
-            earned = (int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPRewardKillNPC" : "iXPRewardKillOpponent") + Tiers[tier]);
+            earned = _pluginStack.Difficulty.ForKill((int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPRewardKillNPC" : "iXPRewardKillOpponent") + Tiers[tier]));
             RewardExperience(earned);
         }
         GD.Print($"OPENNV_KILL victim={victim} base={state.Base} experience={earned} share={share:f0} mine={mine} unprovoked={wound.Unprovoked}");
@@ -258,7 +258,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var world = _scripts.References!; _ = _stolen.Remove(owner);
         _ = world.Shout?.Invoke(witnesses[0], line, PlayerKey, 3);
         Disgrace(witnesses[0], "fReputationMinorCrimeNeg");
-        foreach (var witness in witnesses) world.RaiseAlarm(witness, PlayerKey, _pluginStack.GetEffective(owner).Signature == "FACT" ? owner : null, false);
+        foreach (var witness in witnesses) world.RaiseAlarm(witness, PlayerKey, _pluginStack.GetEffective(owner).Signature == "FACT" ? owner : null, false, counted: witness == witnesses[0]);
     }
 
     /// <summary>Told when a lock that is somebody else's has been picked.</summary>
@@ -319,7 +319,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         GD.Print($"OPENNV_POCKET who={who} item={item} count={count} chance={chance:f0} works={works}");
         ChangeName(_pluginStack.NumericSettings.Float("fKarmaModStealing"));
         if (works) { Tally("Pockets Picked"); return true; }
-        world.SetScriptFact(FalloutScriptFactKind.CaughtPocket, who, 1); world.CountCrime(who, false);
+        world.SetScriptFact(FalloutScriptFactKind.CaughtPocket, who, 1);
         SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, "sPickpocketFail"));
         _ = world.Shout?.Invoke(who, "Pickpocket", PlayerKey, 3);
         Disgrace(who, "fReputationMinorCrimeNeg"); world.RaiseAlarm(who, PlayerKey, null, false);

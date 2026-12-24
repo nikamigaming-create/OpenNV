@@ -116,6 +116,10 @@ internal sealed partial class FalloutReferenceWorld
         return FalloutHitRules.Resisted(damage, target == _enginePlayer ? PlayerValue?.Invoke(against) ?? 0 : ActorResistance(target, against, level, globals));
     }
 
+    /// <summary>What reaches the body of a blow that armour has let through: what is not withstood, more or less of it by how hard the game was asked to be.</summary>
+    internal float Arrives(float damage, FalloutFormKey? attacker, FalloutFormKey target, FalloutFormKey? weapon, bool blast, int level, FalloutGlobalState? globals) =>
+        (blast ? damage : Withstood(damage, target, weapon, level, globals)) * records.Difficulty.Share(attacker == _enginePlayer, target == _enginePlayer);
+
     /// <summary>What somebody other than the player has to strike with: what strength gives (17), what fists do (56) and how whole the weapon arm is (28).</summary>
     internal float StrikingValue(FalloutFormKey reference, int value)
     {

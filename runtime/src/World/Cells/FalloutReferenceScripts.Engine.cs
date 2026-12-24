@@ -189,7 +189,9 @@ internal sealed partial class FalloutReferenceScripts
             case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
             case "resetquest" when arguments.Count == 1: quests.Reset(Form(0)); return true;
             case "setsecuritronexpression": Diverges(call.Source, operation, "leaves the face on the screen as it is"); return true;
-            case "setvatstarget": Diverges(call.Source, operation, "leaves V.A.T.S. as it is"); return true;
+            case "setvatstarget" when arguments.Count <= 1:
+                if (target == records.RuntimeFormKey(0x14)) throw new InvalidDataException("The player cannot be aimed at.");
+                world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0); return true;
             case "pickidle" when arguments.Count == 0: (world.Get(target).AmbientIdle ??= new()).Hurry(); return true;
             case "fadesfx" or "remapwatertype" or "triggerlodapocalypse" or "wait" or "stopwaiting":
                 Diverges(call.Source, operation, "is not carried out yet"); return true;

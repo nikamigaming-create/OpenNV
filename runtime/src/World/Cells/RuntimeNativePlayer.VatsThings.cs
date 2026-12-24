@@ -11,10 +11,9 @@ internal partial class RuntimeNativePlayer
     private sealed record VatsThing(Node3D Node, FalloutFormKey Reference, FalloutFormKey Base, string Name, Func<bool> Whole, Action? SetOff);
     private const string LooseThing = "opennv-vats-thing";
     private readonly Dictionary<FalloutFormKey, VatsThing> _vatsThings = [];
-    private readonly Dictionary<FalloutFormKey, bool> _vatsAllowed = [];
-
-    /// <summary>Lets a script open something to aiming, or close it. This goes for people as well as for things and lasts as long as the game runs.</summary>
-    internal void AllowVatsTarget(FalloutFormKey reference, bool allowed) => _vatsAllowed[reference] = allowed;
+    private static readonly IReadOnlyDictionary<FalloutFormKey, bool> NoVatsTargets = new Dictionary<FalloutFormKey, bool>();
+    // What a script opened to aiming, or closed. This goes for people as well as for things.
+    private IReadOnlyDictionary<FalloutFormKey, bool> _vatsAllowed => _hitReferences?.VatsTargets ?? NoVatsTargets;
 
     private void DiscoverVatsThings(IReadOnlyList<Node> nodes)
     {

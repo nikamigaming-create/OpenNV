@@ -29,8 +29,10 @@ internal sealed partial class FalloutReferenceWorld
     internal void EvaluateUnseen(FalloutFormKey actor, bool reset)
     {
         if (IsResident(actor)) return;
-        if (reset && Get(actor) is { DialogueContinuation: null, Engagement: null }) LeaveOff(actor);
-        _lastLooked[actor] = UnseenNow; _called.Add(actor);
+        var state = Get(actor);
+        if (reset && state is { DialogueContinuation: null, Engagement: null, Investigation: null }) LeaveOff(actor);
+        if (!Roused(state)) _lastLooked[actor] = UnseenNow;
+        _called.Add(actor);
     }
 
     private void ForgetWay(FalloutFormKey actor) { Get(actor).Journey = null; _ways.Remove(actor); }
@@ -77,6 +79,7 @@ internal sealed partial class FalloutReferenceWorld
         var packages = UnloadedPackages!; var now = UnseenNow; var called = _called.Remove(actor);
         try
         {
+            CoolDown(actor);
             for (var turn = 0; turn < RoutinesInARow; turn++)
             {
                 if (IsResident(actor) || !RoutineFree(actor) || _led.Contains(actor)) return false;
@@ -175,9 +178,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         var state = Get(actor);
         if (IsResident(actor)) throw new InvalidOperationException("Whoever is in sight leaves their place themselves.");
-        FalloutReferencePlacement here;
-        try { here = PlacementOf(actor); }
-        catch (Exception error) when (RoutineFault(error)) { here = Placement(actor); }
+        var here = WhereLeft(actor);
         RiseFromSeat(actor);
         if (state.SandboxMarker is { } marker) { if (OwnsIdleMarker(marker.Marker, 0, actor)) ReleaseIdleMarker(marker.Marker, 0, actor); state.SandboxMarker = null; }
         if (state.PackageMotion is not null) state.Placement = here;
@@ -237,7 +238,7 @@ internal sealed partial class FalloutReferenceWorld
 
     // Where somebody's body is, or where it was left when they went out of sight.
     private FalloutReferencePlacement PlacementOf(FalloutFormKey one) => IsResident(one) ? PlacementNow(one) :
-        Get(one) is { PackageMotion: null, Engagement: null } ? Placement(one) : SpatialPlacement(one, null, UnloadedPackages?.UnitsToMetres ?? 1);
+        Get(one) is { PackageMotion: null, Engagement: null, Investigation: null } ? Placement(one) : SpatialPlacement(one, null, UnloadedPackages?.UnitsToMetres ?? 1);
 
     private FalloutFormKey? Leader(FalloutFormKey actor, FalloutPluginRecord record)
     {

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -14,16 +13,9 @@ internal sealed partial class FalloutReferenceWorld
     {
         var state = Get(thing); var kind = records.GetEffective(state.Base);
         if (records.GetEffective(thing).Signature != "REFR" || !IsInventoryItem(kind.Signature) || !CanActivate(thing)) return false;
-        var fields = records.GetEffective(thing).ReadSubrecords().ToArray();
-        ReadOnlyMemory<byte> Word(string name) => fields.FirstOrDefault(field => field.Signature == name) is { Data.Length: 4 } field ? field.Data : default;
-        var count = Word("XCNT") is { IsEmpty: false } many ? Math.Max(1, BinaryPrimitives.ReadInt32LittleEndian(many.Span)) : 1;
-        float? health = Word("XHLP") is { IsEmpty: false } worn && BinaryPrimitives.ReadSingleLittleEndian(worn.Span) is var share && float.IsFinite(share) ? Math.Clamp(share / 100, 0, 1) : null;
-        var ownership = Ownership(thing);
-        var variant = new FalloutItemVariant(count, health, ownership.Owner, ownership.Global, ownership.FactionRank);
-        if (count == 1) variant = variant with { ScriptState = Remembered(state) };
-        var taken = false;
+        var stack = PlacedStack(thing); var taken = false;
         using var lease = new FalloutInventoryChangeLease(() => { state.Taken = true; taken = true; }, () => { if (taken) state.Taken = false; });
-        Inventory(actor, level, globals).Contents.AddWithPreparedOwner(records, state.Base, count, level, true, lease, globals, variant);
+        Inventory(actor, level, globals).Contents.AddWithPreparedOwner(records, state.Base, stack.Count, level, true, lease, globals, stack);
         return true;
     }
 

@@ -90,7 +90,7 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
         refreshMilliseconds = _lastRefreshMilliseconds,
         maximumRefreshMilliseconds = _maximumRefreshMilliseconds,
         selectedNote = _state.SelectedNote?.ToString(),
-        unbound = "limb-movement-and-effect-rules,skill-advancement,radio-broadcast-playback,fast-travel-time-and-followers,scripted-and-addictive-aid-effects,note-removal-console-output"
+        unbound = "limb-movement-and-effect-rules,skill-advancement,radio-broadcast-playback,scripted-and-addictive-aid-effects,note-removal-console-output"
     };
 
     internal NativeOwnedPipBoyMenu(FalloutPluginStack records, FalloutPipBoyState state, FalloutPlayerInventory inventory,

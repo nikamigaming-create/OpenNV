@@ -11,7 +11,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>What a blow costs the player's body once armour has stopped its part, and what it does to that armour.</summary>
     private void SufferBlow(float amount, float faced, float limb, FalloutWeaponDamage damage, byte part)
     {
-        if (!damage.Blast && _scripts.References is { } world) amount = world.Withstood(amount, PlayerKey, damage.With, SourcePlayerLevel, _globals);
+        if (_scripts.References is { } world) amount = world.Arrives(amount, damage.By, PlayerKey, damage.With, damage.Blast, SourcePlayerLevel, _globals);
         // Nobody is quite defenceless while an aimed volley plays and they cannot move.
         if (_player.VatsExecuting) amount *= _pluginStack.NumericSettings.Float("fVATSPlayerDamageMult");
         _harmedBody ??= FalloutBodyPartData.Read(_pluginStack.GetEffective(_pluginStack.RuntimeFormKey(0x1d)));

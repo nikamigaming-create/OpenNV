@@ -58,8 +58,8 @@ internal static class UnseenRoutineContracts
         {
             File.WriteAllBytes(Path.Combine(directory.FullName, "Errand.esm"), Fixture());
             using var records = FalloutPluginStack.Load(directory.FullName, ["Errand.esm"]);
-            Endings(); Ways(); Chain(records); Halfway(records); Escort(records); Stays(records); Follows(records); Takes(records); Seat(records); Doors(records); Weapons(records);
-            Console.WriteLine("OPENNV_UNSEEN_ROUTINE_CONTRACT_PASS endScript=stage chain=3 escort=true halfway=true saved=true sandbox=never follow=never takes=true seat=true doors=true volleys=true");
+            Endings(); Ways(); Chain(records); Halfway(records); Escort(records); Stays(records); Follows(records); Takes(records); Seat(records); Doors(records); Weapons(records); Fights(records); Aims(records);
+            Console.WriteLine("OPENNV_UNSEEN_ROUTINE_CONTRACT_PASS endScript=stage chain=3 escort=true halfway=true saved=true sandbox=never follow=never takes=true seat=true doors=true volleys=true fights=end aims=saved");
         }
         finally { directory.Delete(true); }
     }
@@ -179,6 +179,49 @@ internal static class UnseenRoutineContracts
             !FalloutUseWeaponPackage.Serves(22, 5, false) && FalloutUseWeaponPackage.Serves(23, 5, false) && FalloutUseWeaponPackage.Serves(12, 5, false), "A kind of weapon was misread.");
     }
 
+    private static void Fights(FalloutPluginStack records)
+    {
+        // Half a minute without a foe is a quarter of an hour of the game's.
+        const double second = 30 / 3600d;
+        using var trial = new Trial(records); var state = trial.World.Get(Key(0xa1)); trial.Start(0xa1);
+        trial.World.StartCombat(Key(0xa1), Key(0xa3), ordered: false);
+        state.Engagement = state.Engagement! with { Position = [3000, 0, 0], Rotation = [0, 0, 0, 1] };
+        trial.Pass(0); trial.Pass(20 * second);
+        Require(state is { Engagement.Search.UnseenSeconds: > 19 and < 21, Journey: null }, "Somebody left a fight too early, or time stood still for them.");
+        trial.Start(0xa1); var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(trial.World.Capture()))!;
+        using (var later = new Trial(records, trial.Hours, saved))
+        {
+            later.Pass(0); later.Pass(10 * second);
+            Require(later.World.Get(Key(0xa1)) is { Engagement: null, Journey: not null }, "A fight that was saved never ended.");
+        }
+        trial.Pass(10 * second);
+        Require(state is { Engagement: null, Journey: not null } && trial.At(0xa1).Position[0] is >= 3000 and < 4000, $"A fight out of sight did not end, or whoever left it was somewhere else ({trial.At(0xa1).Position[0]}).");
+        trial.Pass(20000 / UnitsAnHour); Require(trial.At(0xa1).Cell == Key(Shop) && trial.Stage == 50, "Whoever left a fight did not go on with their day.");
+
+        using var ordered = new Trial(records); var told = ordered.World.Get(Key(0xa1)); told.Engagement = new(Key(0xa3), Search: new(Ordered: true));
+        ordered.Pass(0); ordered.Pass(50 * second); Require(told.Engagement is not null, "Whoever was told to fight gave up as soon as others.");
+        ordered.Pass(11 * second); Require(told is { Engagement: null }, "Whoever was told to fight fights for ever.");
+
+        using var curious = new Trial(records); var one = curious.World.Get(Key(0xa1)); one.Investigation = new(Key(0xa3), [100, 0, 0]);
+        curious.Pass(0); curious.Pass(50 * second); Require(one is { Investigation: not null, Journey: null }, "Somebody forgot at once about a noise.");
+        curious.Pass(11 * second); Require(one is { Investigation: null, Journey: not null }, "Somebody looks for a noise for ever.");
+        var busy = one.Journey; curious.World.StartCombat(Key(0xa1), Key(0xa3), ordered: false); curious.World.StopCombat(Key(0xa1)); curious.Pass(second);
+        Require(one is { Engagement: null, Journey: not null } && busy!.Package == one.Journey!.Package, "A fight that a script called off stopped somebody's day.");
+    }
+
+    private static void Aims(FalloutPluginStack records)
+    {
+        using var trial = new Trial(records); Require(trial.World.VatsTargets.Count == 0, "Something is closed to aiming from the start.");
+        trial.Start(0xab); trial.Pass(0); trial.Pass(1);
+        Require(trial.World.VatsTargets is { Count: 1 } targets && !targets[Key(0xab)], "A script could not close somebody to aiming.");
+        using var later = new FalloutReferenceWorld(records); later.RestoreScriptFacts(JsonSerializer.Deserialize<FalloutScriptFact[]>(JsonSerializer.Serialize(trial.World.CaptureScriptFacts())));
+        Require(!later.VatsTargets[Key(0xab)], "What a script closed to aiming was open again after loading.");
+        later.SetScriptFact(FalloutScriptFactKind.VatsTarget, Key(0xab), 1); Require(later.VatsTargets[Key(0xab)], "A script could not open somebody to aiming again.");
+        try { later.SetScriptFact(FalloutScriptFactKind.VatsTarget, Key(0x24), 1); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidDataException("A kind of thing was opened to aiming instead of one of them.");
+    }
+
     private static byte[] Fixture()
     {
         byte[] Stage(int stage) => Script("POEA", $"SetStage Errand {stage}");
@@ -189,6 +232,7 @@ internal static class UnseenRoutineContracts
         return Join(Record("TES4", 0, Field("HEDR", new byte[12])),
             Global(0x38, "GameHour", 12), Global(0x39, "GameDaysPassed", 1), Global(0x3a, "TimeScale", 30), Global(0x35, "GameYear", 2281), Global(0x36, "GameMonth", 9), Global(0x37, "GameDay", 19),
             Setting(0x10, "fMoveBaseSpeed", 100), Setting(0x11, "fMoveRunMult", 4),
+            Setting(0x12, "fCombatDetectionLostTime", 20), Setting(0x13, "fCombatSearchTargetHiddenRemoveTime", 10), Setting(0x14f, "fCombatTargetLostRemoveTime", 60),
             Record("QUST", Errand, Field("EDID", Text("Errand"))),
             Record("SCPT", 0x50, Local(1, "heard"), Field("SCTX", Text("short heard\n" + string.Concat(new[] { 0x40, 0x41, 0x42 }.Select(routine => $"begin OnPackageDone Routine{routine}\nset heard to heard + 1\nend\n")))),
                 Field("SCRO", BitConverter.GetBytes(0x40)), Field("SCRO", BitConverter.GetBytes(0x41)), Field("SCRO", BitConverter.GetBytes(0x42))),
@@ -196,14 +240,14 @@ internal static class UnseenRoutineContracts
             Package(0x40, 6, Location(0, 0x90), Stage(10)), Package(0x41, 6, Location(0, 0x92), AtLeast(10), Stage(20)), Package(0x42, 6, Location(0, 0x90), AtLeast(20), Stage(30)),
             Package(0x43, 6, Location(0, 0x92), Stage(50)), Package(0x44, 2, Location(0, 0x92), Target("PTDT", 0, 0xa3, 64), Stage(60)),
             Package(0x46, 12, Location(0, 0x92, 512), Stage(70)), Package(0x47, 1, [], Target("PTDT", 0, 0xaa, 128), Stage(71)), Package(0x48, 1, [], Target("PTDT", 3, 0, 128)),
-            Package(0x4c, 0, Location(0, 0x92, 2048), Target("PTDT", 1, 0x24, 1), Stage(80)),
+            Package(0x4c, 0, Location(0, 0x92, 2048), Target("PTDT", 1, 0x24, 1), Stage(80)), Package(0x4d, 6, Location(0, 0x90), Script("POEA", "SetVATSTarget 0")),
             FlaggedPackage(0x49, 6, 0x08 | 0x80, Location(1, 0x83)),
             Package(0x4a, 16, Target("PTDT", 1, 0x25, 1), Field("PKW3", Firing(0x01010101, 1, 0, 2, 5, 3, 1, 2)), Target("PTD2", 0, 0x92, 0)),
             Package(0x4b, 16, Target("PTDT", 2, 23, 0), Field("PKW3", Firing(0, 1, 1, 1, 1, 1, 1, 2))),
-            Person(0x70, 0x50, 0x42, 0x41, 0x40), Person(0x71, 0, 0x43), Person(0x72, 0, 0x44), Person(0x73, 0), Person(0x74, 0, 0x46), Person(0x75, 0, 0x47), Person(0x76, 0, 0x48), Person(0x77, 0, 0x4c),
+            Person(0x70, 0x50, 0x42, 0x41, 0x40), Person(0x71, 0, 0x43), Person(0x72, 0, 0x44), Person(0x73, 0), Person(0x74, 0, 0x46), Person(0x75, 0, 0x47), Person(0x76, 0, 0x48), Person(0x77, 0, 0x4c), Person(0x78, 0, 0x4d),
             Record("CELL", Home, Field("DATA", [1])), Group(Home, Placed("REFR", 0x90, 0x20, 0), Placed("REFR", 0xc0, 0x22, 15000, Teleport(0xc1)),
                 Placed("ACHR", 0xa0, 0x70, 0), Placed("ACHR", 0xa1, 0x71, 0), Placed("ACHR", 0xa2, 0x72, 0), Placed("ACHR", 0xa3, 0x73, 0), Placed("ACHR", 0xa4, 0x74, 0),
-                Placed("ACHR", 0xa5, 0x75, 0), Placed("ACHR", 0xa6, 0x76, 0), Placed("ACHR", 0xa7, 0x77, 0)),
+                Placed("ACHR", 0xa5, 0x75, 0), Placed("ACHR", 0xa6, 0x76, 0), Placed("ACHR", 0xa7, 0x77, 0), Placed("ACHR", 0xab, 0x78, 0)),
             Record("CELL", Shop, Field("DATA", [1])), Group(Shop, Placed("REFR", 0x92, 0x20, 5000), Placed("REFR", 0x96, 0x21, 5100), Placed("REFR", 0x97, 0x24, 5200),
                 Placed("REFR", 0xc1, 0x22, 0, Teleport(0xc0)), Placed("ACHR", 0xaa, 0x73, 5000)),
             Record("CELL", Elsewhere, Field("DATA", [1])),

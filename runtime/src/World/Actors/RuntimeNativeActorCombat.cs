@@ -64,7 +64,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         packageAnimation = PackageAnimationSelection,
         packageAnimationHandoff = PackageAnimationHandoff,
         hitReaction = HitReactionObservation,
-        unbound = "forced-hit-reactions,combat-AI-tactics,confidence-threat-ratios,target-priority,hit-script-events,death-XP,dynamic-equipment"
+        unbound = "forced-hit-reactions,combat-AI-tactics,confidence-threat-ratios,target-priority,hit-script-events,dynamic-equipment"
     };
 
     internal static RuntimeNativeActorCombat Attach(Node3D actor, RuntimeNativeNifSkeleton skeleton, string skeletonPath,
@@ -181,7 +181,7 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             var strike = _world.Strike(damage, attacker, _state.Reference, hitWeapon, explosionDamage, Unaware(attacker));
             var defense = _world.Against(_world.Defense(_state.Reference, level, globals), strike, _state.Reference, attacker, hitWeapon);
             var amount = defense.Absorb(_records, strike.Amount, damage.AmmoEffects);
-            if (!explosionDamage) amount = _world.Withstood(amount, _state.Reference, hitWeapon, level, globals);
+            amount = _world.Arrives(amount, attacker, _state.Reference, hitWeapon, explosionDamage, level, globals);
             if (attacker == _records.RuntimeFormKey(0x14))
                 _world.LastArmorStruck = (_state.Reference, defense.Shown(_records, strike.Amount, damage.AmmoEffects), _world.LastArmorStruck.Blow + 1);
             var health = _world.Health(_state.Reference);

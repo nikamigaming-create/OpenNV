@@ -39,6 +39,7 @@ internal sealed partial class FalloutReferenceWorld
             actor.Engagement = null; actor.StopCombat?.Invoke();
         }
         actor.AggroWarning = null; actor.Investigation = null;
+        if (!IsResident(reference)) LeaveSight(reference);
         actor.Engagement = new(target, Search: ordered ? new(Ordered: true) : null);
     }
 

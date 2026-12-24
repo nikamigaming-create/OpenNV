@@ -18,6 +18,9 @@ internal sealed partial class FalloutUnloadedActorPackages
     internal int Level => playerLevel();
     internal FalloutGlobalState? Globals => globals;
 
+    internal double Seconds(double hours) => hours * 3600 / Math.Max(1, clock?.TimeScale ?? 1);
+    internal double Hours(double seconds) => seconds * Math.Max(1, clock?.TimeScale ?? 1) / 3600;
+
     internal double Speed(FalloutFormKey actor, bool runs)
     {
         double speed = FalloutGameSettingFloats.Read(records, "fMoveBaseSpeed");

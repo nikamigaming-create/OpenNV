@@ -100,7 +100,7 @@ internal sealed partial class FalloutReferenceWorld
     private const float RoutineNear = 2048, RoutineUnseen = 4200;
     private readonly Dictionary<FalloutFormKey, long> _routineLooked = [];
     private Queue<FalloutFormKey> _routineTurn = new();
-    private long _routineFilled = long.MinValue;
+    private long _routineFilled = -1000;
     private Task<FalloutRoutineIndex>? _routines;
 
     internal static bool RoutineFault(Exception error) => error is InvalidDataException or NotSupportedException or InvalidOperationException
@@ -131,7 +131,7 @@ internal sealed partial class FalloutReferenceWorld
         var state = Get(actor);
         return state is
         {
-            Deleted: false, DeletePending: false, Restrained: false, Unconscious: false, PlayerTeammate: false, Engagement: null, Ragdoll: null, DialogueContinuation: null
+            Deleted: false, DeletePending: false, Restrained: false, Unconscious: false, PlayerTeammate: false, Engagement: null, Investigation: null, Ragdoll: null, DialogueContinuation: null
         } && state.Templates?.Absent != true && state.Injury?.Dead != true;
     }
 
@@ -154,7 +154,8 @@ internal sealed partial class FalloutReferenceWorld
         }
         var before = Travellers().ToDictionary(traveller => traveller.Reference, traveller => Here(traveller.Reference));
         _ = MoveTravellers(around);
-        foreach (var actor in RoutineComers(scene, cells).Concat(scene.References.Where(reference => scene.BaseObjects[reference.Base].Signature is "NPC_" or "CREA").Select(reference => reference.FormKey)).Distinct().ToArray())
+        foreach (var actor in RoutineComers(scene, cells).Concat(scene.References.Where(reference => scene.BaseObjects[reference.Base].Signature is "NPC_" or "CREA").Select(reference => reference.FormKey))
+            .Concat(_instances.Values.Where(Roused).Select(actor => actor.Reference)).Distinct().ToArray())
         {
             if (Dormant(actor)) continue;
             before.TryAdd(actor, Here(actor));
@@ -210,7 +211,7 @@ internal sealed partial class FalloutReferenceWorld
         {
             _routineFilled = milliseconds;
             _routineTurn = new(RoutineComers(scene, cells).Concat(RoutinesRead ? _routines!.Result.Movers : [])
-                .Concat(_instances.Values.Where(actor => actor.PackageAssignment is not null && !IsResident(actor.Reference)).Select(actor => actor.Reference)).Distinct());
+                .Concat(_instances.Values.Where(actor => (actor.PackageAssignment is not null || Roused(actor)) && !IsResident(actor.Reference)).Select(actor => actor.Reference)).Distinct());
         }
         // One at least, and as many more as go into a small part of a frame.
         while (_routineTurn.TryDequeue(out var actor))

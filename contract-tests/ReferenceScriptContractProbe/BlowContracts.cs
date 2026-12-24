@@ -23,7 +23,7 @@ internal static class BlowContracts
             }
             finally { Directory.Delete(directory, recursive: true); }
         }
-        Console.WriteLine("OPENNV_BLOW_CONTRACT_PASS limb-fates bloody-mess critical-pellets ammunition resistances claws arm-condition armor-condition armor-wear blast-shares player-body let-go throw");
+        Console.WriteLine("OPENNV_BLOW_CONTRACT_PASS limb-fates bloody-mess critical-pellets ammunition resistances claws arm-condition armor-condition difficulty armor-wear blast-shares player-body let-go throw");
     }
 
     private static void Fates()
@@ -72,6 +72,16 @@ internal static class BlowContracts
         values[60] = 130; Require(world.Withstood(50, player, key(Laser), 1, null) == 0, "Whoever withstands everything was hurt.");
         Require(Near(world.Withstood(50, claw, key(Laser), 1, null), 37.5f) && world.Withstood(50, man, key(Laser), 1, null) == 50, "A creature's own nature does not stand against energy.");
 
+        // The harder the game, the less of the player's blows arrives and the more of those against them. What others do to each other stays the same.
+        values[60] = 40; records.Difficulty.Level = FalloutDifficultyLevel.VeryHard; var (gives, takes) = (records.Difficulty.ByPlayer, records.Difficulty.ToPlayer);
+        float Arrives(FalloutFormKey? from, FalloutFormKey to, uint? with = Rifle, bool blast = false) => world.Arrives(50, from, to, with is { } held ? key(held) : null, blast, 1, null);
+        Require(gives < 1 && takes > 1 && Near(Arrives(player, man), 50 * gives) && Near(Arrives(player, claw, null), 50 * gives) && Near(Arrives(player, claw, Laser), 37.5f * gives) && Near(Arrives(player, man, null, true), 50 * gives),
+            "A blow of the player's lands as in an ordinary game.");
+        Require(Near(Arrives(claw, player, null), 50 * takes) && Near(Arrives(man, player, Laser), 30 * takes) && Near(Arrives(man, player, null, true), 50 * takes) && Near(Arrives(null, player, null, true), 50 * takes),
+            "The player suffers as in an ordinary game.");
+        Require(Arrives(claw, man, null) == 50 && Arrives(man, claw) == 50 && Arrives(player, player, null, true) == 50, "A blow that is not between the player and somebody else changed.");
+        records.Difficulty.Level = FalloutDifficultyLevel.Normal; Require(Arrives(player, man) == 50 && Arrives(man, player) == 50, "An ordinary game changed a blow.");
+
         // What there is to strike with.
         Require(Near(world.StrikingValue(man, 17), 3) && Near(world.StrikingValue(man, 56), 2.5f) && world.StrikingValue(man, 28) == 100 && Near(FalloutHitRules.Arm(records, 0), .2f) && Near(FalloutHitRules.Arm(records, 50), .6f), "Strength, fists or a hurt arm count for something else.");
 
@@ -117,6 +127,7 @@ internal static class BlowContracts
         return Join(Record("TES4", 0, Field("HEDR", [.. BitConverter.GetBytes(1.34f), .. new byte[8]])),
             Setting("fDamageArmConditionBase", .2f), Setting("fDamageArmConditionMult", .8f), Setting("fArmorRatingBase", .2f), Setting("fArmorRatingMax", 1), Setting("fMaxArmorRating", 85), Setting("fMinDamMultiplier", .2f),
             Setting("fDamageToArmorPercentage", .35f), Setting("fCombatPlayerLimbDamageMult", .5f), Setting("fAVDMeleeDamageStrengthOffset", 0), Setting("fAVDMeleeDamageStrengthMult", .5f), Setting("fAVDUnarmedDamageBase", .5f),
+            Setting("fDiffMultHPByPCN", 1), Setting("fDiffMultHPToPCN", 1), Setting("fDiffMultHPByPCVH", .5f), Setting("fDiffMultHPToPCVH", 2),
             Setting("fAVDUnarmedDamageMult", .05f), Setting("fAVDCritLuckBase", 0), Setting("fAVDCritLuckMult", 1), Setting("fCombatDamageBonusSneakingMult", 2), Setting("fCombatDamageBonusMeleeSneakingMult", 5),
             Setting("fAVDNPCHealthEnduranceOffset", 0), Setting("fAVDNPCHealthEnduranceMult", 0), Setting("fAVDNPCHealthLevelMult", 0),
             Record("BPTD", 0x1d, Part(0, 1, 26), Part(1, 2, 25), Part(5, 1, 28), Part(7, 1, 29), Part(10, 1, 30)),
