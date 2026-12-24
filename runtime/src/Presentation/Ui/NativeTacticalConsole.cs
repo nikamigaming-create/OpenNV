@@ -11,8 +11,8 @@ internal sealed partial class NativeTacticalConsole : Control
 {
     internal const int PanelWidth = 1280;
     internal const float PanelHeight = PanelWidth * NativeTacticalHardware.Tall / NativeTacticalHardware.Wide;
-    /// <summary>How far up the panel its hoods reach, leaving out the one compass that stands higher.</summary>
-    internal const int Skyline = 226;
+    /// <summary>How far up the panel its rim reaches.</summary>
+    internal const int Skyline = 208;
     private readonly RuntimeNativePlayer _player;
     private readonly FalloutPluginStack _records;
     private readonly Func<bool> _show;
@@ -146,7 +146,7 @@ internal sealed partial class NativeTacticalConsole : Control
             if (_hardware is null)
             {
                 _letters = NativeTacticalLettering.For(RuntimeLiveContentSource.Current!);
-                _hardware = new(_amber);
+                _hardware = new(_amber, Metal());
                 AddChild(_hardware);
                 _hardware.MainScreen.AddChild(_journalPage); _hardware.WeaponScreen.AddChild(_weaponPage);
                 ResizePanel();
@@ -172,10 +172,9 @@ internal sealed partial class NativeTacticalConsole : Control
     // The needles and wheels follow the body and the view every frame; only the lettering waits for a change.
     private void Turn(Frame frame)
     {
-        var vitals = _vitals(); var body = _body(); var ammo = _player.AmmunitionHud; var grid = _player.GridDisplay;
-        _hardware!.Show(new((float)Math.Round(Share(vitals.ExactHitPoints, vitals.MaximumHitPoints), 3), Math.Max(0, vitals.HitPoints), (float)Math.Round(Share(vitals.ExactActionPoints, vitals.MaximumActionPoints), 2), Math.Max(0, vitals.ActionPoints),
-            MathF.Round(vitals.RadiationRads), (float)Math.Round(frame.Weapon?.Fraction ?? 0, 2), ammo?.Loaded ?? 0, ammo?.Reserve ?? 0, (float)Math.Round(_player.HexBearing + _north(_cell()), 3),
-            body.Thirst, body.Hunger, body.Tiredness, grid.Mode switch { TacticalGridMode.Off => 0, TacticalGridMode.On => 1, _ => grid.Rings / 7f }, frame.Inspect, body.Danger), _ready);
+        var vitals = _vitals();
+        _hardware!.Show(new(Math.Max(0, vitals.HitPoints), (float)Math.Round(Share(vitals.ExactActionPoints, vitals.MaximumActionPoints), 2), Math.Max(0, vitals.ActionPoints),
+            (int)MathF.Round(vitals.RadiationRads), (float)Math.Round(_player.HexBearing + _north(_cell()), 3), _body().Danger), _ready);
 
         static double Share(float now, int most) => most <= 0 ? 0 : Math.Clamp(now / most, 0, 1);
     }
@@ -191,8 +190,8 @@ internal sealed partial class NativeTacticalConsole : Control
     private void Click(TacticalAction id, bool down) =>
         _letters?.Switches?.Play(this, id switch
         {
-            TacticalAction.Center or TacticalAction.Grid => 2,
-            TacticalAction.Use or TacticalAction.Eye or TacticalAction.Vats => 3,
+            TacticalAction.Center or TacticalAction.Eye => 2,
+            TacticalAction.Use or TacticalAction.Vats => 3,
             _ => 1,
         }, down);
 
@@ -204,15 +203,6 @@ internal sealed partial class NativeTacticalConsole : Control
         var id = _hardware?.Under(mouse.Position / Size);
         if (id != _hover) { _hover = id; _readIn = 0; }
         MouseDefaultCursorShape = id is { } hit && Enabled(hit) ? CursorShape.PointingHand : CursorShape.Arrow;
-        if (id == TacticalAction.Grid && input is InputEventMouseButton
-            {
-                Pressed: true,
-                ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown
-            } wheel)
-        {
-            _player.GridDisplay.Resize(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
-            _readIn = 0;
-        }
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
             var request = !button.Pressed && id == _pressed ? id : null;
@@ -229,6 +219,9 @@ internal sealed partial class NativeTacticalConsole : Control
         MoveKey();
         AcceptEvent();
     }
+
+    /// <summary>Where on the screen a key of the console is, once the console has been raised.</summary>
+    internal Vector2? Reach(TacticalAction action) => Visible && _hardware is { } hardware ? GetGlobalTransformWithCanvas() * (hardware.Middle(action) * Size) : null;
 
     private float LengthOf(string text, float h) =>
         _font.GetStringSize(text, HorizontalAlignment.Left, -1, _font.FixedSize).X * h / _font.GetHeight(_font.FixedSize);
@@ -303,23 +296,15 @@ internal sealed partial class NativeTacticalConsole : Control
             TacticalAction.Options => "Game options",
             TacticalAction.Use => frame.Target?.Action ?? "Click a person or object.",
             TacticalAction.Vats => frame.Targeting ? "Select a combat target" : "Targeting unavailable",
-            TacticalAction.Grid => $"G   {frame.Grid}   Wheel to size",
             TacticalAction.Center => "Home   Find player",
             TacticalAction.Eye => "F6   Return to ground view",
             _ => frame.Status
         };
         var log = string.IsNullOrWhiteSpace(frame.Objective) ? "Click a hex to move." : frame.Objective;
         // The hood hangs over the top of the glass, so the lettering starts under its edge.
-        if (_amber)
-        {
-            Readout(page, frame.Location, new(16, 28, 346, 20), 1, _cream); Readout(page, log, new(16, 48, 346, 42), tip.Length > 0 ? 1 : 2, _ink);
-            if (tip.Length > 0) Readout(page, tip, new(16, 70, 346, 20), 1, _cream);
-        }
-        else
-        {
-            Readout(page, frame.Location, new(14, 20, 270, 20), 1, _cream); Readout(page, log, new(14, 42, 270, 42), 2, _ink);
-            if (tip.Length > 0) Readout(page, tip, new(14, 88, 270, 20), 1, _cream);
-        }
+        Readout(page, frame.Location, new(18, 22, 290, 20), 1, _cream); Readout(page, log, new(18, 44, 290, 42), 2, _ink);
+        var body = _body(); if (_hover is null && body.Thirst + body.Hunger + body.Tiredness > 0) tip = $"H2O {body.Thirst * 1000:0}   FOD {body.Hunger * 1000:0}   SLP {body.Tiredness * 1000:0}";
+        if (tip.Length > 0) Readout(page, tip, new(18, 88, 290, 20), 1, _cream);
     }
 
     private void Command(Page page)
@@ -330,9 +315,45 @@ internal sealed partial class NativeTacticalConsole : Control
         else if (frame.Weapon is { } weapon && !frame.Toddler) (first, second) = (Title(weapon.Weapon), "");
         else (first, second) = (frame.Toddler ? "Walk" : "Unarmed", "");
         if (!string.IsNullOrWhiteSpace(frame.Notice)) second = frame.Notice;
-        var top = _amber ? 8 : 20; var wide = _amber ? 185 : 240;
-        Readout(page, first, new(_amber ? 10 : 12, second.Length == 0 ? top + 11 : top, wide, 20), 1, _hover == TacticalAction.Use ? _cream : _ink, true);
-        if (second.Length != 0) Readout(page, second, new(_amber ? 10 : 12, top + 22, wide, 20), 1, _cream, true);
+        // What is in hand is painted on the plate itself, with its name stencilled above and its rounds below.
+        var held = frame.Target is null && frame.Weapon is not null && !frame.Toddler; var paint = new Color("d8c9a0"); var wide = HardwareWide - 20;
+        if (held && Icon(frame.Weapon!.Weapon) is { } art)
+        {
+            var room = new Rect2(HardwareWide * .5f - 78, 20, 156, 60); var size = art.GetSize(); var fit = Math.Min(room.Size.X / size.X, room.Size.Y / size.Y * 1.5f);
+            page.DrawTextureRect(art, new Rect2(room.GetCenter() - size * fit * .5f, size * fit), false, paint with { A = .92f });
+        }
+        Readout(page, first, new(10, held ? 3 : 28, wide, 20), 1, _hover == TacticalAction.Use ? Colors.White : paint, !held);
+        if (held)
+        {
+            if (frame.Ammo is { } ammo) Readout(page, $"{ammo.Loaded}/{ammo.Reserve}", new(10, 78, 90, 20), 1, paint);
+            if (second.Length != 0) Readout(page, second, new(96, 78, wide - 86, 20), 1, paint);
+            // A worn-down weapon shows as a short bar at the edge of the plate.
+            var bar = new Rect2(HardwareWide - 13, 8, 5, HardwareTall - 16); page.DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, .7f));
+            var full = Math.Clamp(frame.Weapon!.Fraction, 0, 1); page.DrawRect(new Rect2(bar.Position.X, bar.End.Y - bar.Size.Y * full, bar.Size.X, bar.Size.Y * full), full > .25f ? new Color("7f9a3c") : new Color("a8361c"));
+        }
+        else if (second.Length != 0) Readout(page, second, new(10, 52, wide, 20), 1, paint, true);
+    }
+
+    private static float HardwareWide => NativeTacticalHardware.WeaponPage.X;
+    private static float HardwareTall => NativeTacticalHardware.WeaponPage.Y;
+
+    private readonly Dictionary<FalloutFormKey, Texture2D?> _art = [];
+    private Texture2D? Icon(FalloutFormKey weapon)
+    {
+        if (_art.TryGetValue(weapon, out var art)) return art;
+        var path = _records.GetEffective(weapon).ReadSubrecords().FirstOrDefault(row => row.Signature == "ICON").Data;
+        if (!path.IsEmpty) art = Owned("textures/" + FalloutDialogueTopic.Text(path.Span).Replace('\\', '/'));
+        return _art[weapon] = art;
+    }
+
+    // The casing is cut from sheet metal of the game being played: the rusting green of the capital's own machine cases, the grey steel of the desert's lockers.
+    private TacticalMetal? Metal() => Owned(_amber ? "textures/clutter/office/metalbox01.dds" : "textures/clutter/metalconsolebase03.dds") is { } sheet
+        ? new(sheet, _amber ? new Rect2(.03f, .06f, .38f, .88f) : new Rect2(.53f, .04f, .38f, .92f)) : null;
+
+    private static Texture2D? Owned(string path)
+    {
+        if (RuntimeLiveContentSource.Current!.TryRead(path, null, out _, out _)) return NativeOwnedMediaLoader.LoadTexture(path);
+        GD.PushWarning($"OPENNV_TACTICAL_PICTURE_MISSING {path}"); return null;
     }
 
     public override void _Draw()

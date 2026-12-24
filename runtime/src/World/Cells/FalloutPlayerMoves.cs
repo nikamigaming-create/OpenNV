@@ -39,6 +39,9 @@ internal sealed class FalloutPlayerMoves
         _pending.Dequeue();
     }
 
+    /// <summary>Lets go of a move that has nowhere to go: what it aimed at is gone. The player stays where they are.</summary>
+    internal void Drop(FalloutPlayerMove move) => Complete(move);
+
     internal void Fail(FalloutPlayerMove move, Exception error)
     {
         if (!ReferenceEquals(Next, move)) throw new InvalidOperationException("Player MoveTo failure has a different request owner.");

@@ -45,6 +45,19 @@ public partial class RuntimeCoordinator
         try { _nativeReferenceEvents!.Say(who, line); return "ok"; }
         catch (Exception error) { return error.Message; }
     }
+    internal bool PlayModal => GetTree().Paused || _nativePlayer is { ModalInput: true };
+    /// <summary>Takes the last gun of the pack in hand and says which.</summary>
+    internal string PlayGun()
+    {
+        var gun = _nativeInventory.Items.LastOrDefault(row => row.RecordType == "WEAP" && FalloutWeaponPresentation.Read(_nativePluginStack!, row.FormKey).WeaponAnimationType is >= 3 and <= 9); if (gun is null) return "nothing";
+        PlaySay(NativePlayerReference, $"player.equipitem {gun.EditorId}"); return gun.EditorId;
+    }
+    internal void PlayAim(FalloutFormKey reference)
+    { if (PlayNode(reference) is { } node) _nativePlayer!.LookToward(node.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.IsVisibleInTree()).Select(part => (Vector3?)(part.GlobalTransform * part.GetAabb()).GetCenter()).FirstOrDefault() ?? node.GlobalPosition); }
+    internal FalloutFormKey PlayBase(FalloutFormKey reference) => _nativeReferences!.Get(reference).Base;
+    internal bool PlayTopic(uint topic) => _nativeOpeningStageDriver!.BroughtUp(PlayKey(topic));
+    internal double PlayGlobal(uint form) => _nativeGlobals!.Get(PlayKey(form));
+    internal double PlayVariable(uint owner, uint index) => _nativeReferences!.ReadVariable(_nativeQuestState!, PlayKey(owner), index);
     internal double PlayHas(FalloutFormKey item) => _nativeInventory.Items.Where(row => row.FormKey == item).Sum(row => (double)row.Count);
     internal RuntimeNativeConversation? PlayTalk => _nativeOpeningStageDriver?.PlayTalk;
     internal string? PlayFault => _nativeOpeningStageDriver?.BlockingExecutionFault ?? _nativeQuestScripts?.StartupError;

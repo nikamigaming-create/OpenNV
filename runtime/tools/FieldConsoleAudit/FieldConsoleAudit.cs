@@ -1,11 +1,12 @@
 using Godot;
+using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Tools;
 
 // Puts both field consoles through their paces without a game: at rest, at work, and every key pressed in turn.
-// Arguments: <output folder> [panel width in dots]
+// Arguments: <output folder> [panel width in dots] [capital sheet metal .dds] [mojave sheet metal .dds]
 public sealed partial class FieldConsoleAudit : Node
 {
     public override async void _Ready()
@@ -15,25 +16,25 @@ public sealed partial class FieldConsoleAudit : Node
         {
             foreach (var amber in new[] { false, true })
             {
-                var name = amber ? "mojave" : "capital"; var console = new NativeTacticalHardware(amber); AddChild(console); console.Fill(width);
+                var name = amber ? "mojave" : "capital"; var sheet = arguments.Length > 3 ? new TacticalMetal(NativeDdsTexture.Load(System.IO.File.ReadAllBytes(arguments[amber ? 3 : 2]), arguments[amber ? 3 : 2]), amber ? new Rect2(.03f, .06f, .38f, .88f) : new Rect2(.53f, .04f, .38f, .92f)) : null; var console = new NativeTacticalHardware(amber, sheet); AddChild(console); console.Fill(width);
                 foreach (var page in new[] { console.MainScreen, console.WeaponScreen })
                     page.AddChild(new Label { Text = page == console.MainScreen ? "\nGoodsprings\nFind the men who shot you." : "9mm Pistol", Modulate = amber ? new Color("f3b850") : new Color("84ef50"), Position = new(12, 4) }.Also(label => label.AddThemeFontSizeOverride("font_size", 15)));
-                var all = Enum.GetValues<TacticalAction>().ToHashSet(); var rest = new TacticalReadings(1, 200, 1, 80, 0, .9f, 12, 148, 0, .1f, .2f, .1f, .28f, true, false);
+                var all = Enum.GetValues<TacticalAction>().Where(action => action != TacticalAction.Grid).ToHashSet(); var rest = new TacticalReadings(200, 1, 80, 0, 0, false);
                 console.Show(rest, all); console.Paint(); await Wait(1.6); await Keep(console, folder, name + "-rest");
-                console.Show(new(.34f, 68, .45f, 36, 420, .35f, 7, 1095, 1.2f, .4f, .75f, .55f, 1, true, true), all); console.Press(TacticalAction.Vats, null); await Wait(1.8); await Keep(console, folder, name + "-work");
+                console.Show(new(68, .45f, 36, 420, 1.2f, true), all); console.Press(TacticalAction.Vats, null); await Wait(1.8); await Keep(console, folder, name + "-work");
                 foreach (var action in all)
                 {
                     console.Press(action, action); await Wait(.09); if (action is TacticalAction.Use or TacticalAction.Vats or TacticalAction.Eye) await Keep(console, folder, $"{name}-press-{action}");
                     console.Press(null, null); await Wait(.05);
                 }
                 await Wait(1.2); var found = new Dictionary<TacticalAction, int>(); var solid = 0;
-                for (var y = 0; y < 27; ++y) for (var x = 0; x < 128; ++x)
+                for (var y = 0; y < 22; ++y) for (var x = 0; x < 128; ++x)
                 {
-                    var at = new Vector2((x + .5f) / 128, (y + .5f) / 27); if (console.Solid(at)) ++solid;
+                    var at = new Vector2((x + .5f) / 128, (y + .5f) / 22); if (console.Solid(at)) ++solid;
                     if (console.Under(at) is { } hit) found[hit] = found.GetValueOrDefault(hit) + 1;
                 }
-                GD.Print($"OPENNV_FIELD_CONSOLE {name} resting={!console.IsProcessing()} solid={solid * 100 / (27 * 128)}% parts={string.Join(' ', all.Select(action => $"{action}:{found.GetValueOrDefault(action)}"))}");
-                if (console.IsProcessing() || solid > 27 * 128 * .97f) throw new InvalidOperationException($"{name} never comes to rest, or has no skyline.");
+                GD.Print($"OPENNV_FIELD_CONSOLE {name} resting={!console.IsProcessing()} solid={solid * 100 / (22 * 128)}% parts={string.Join(' ', all.Select(action => $"{action}:{found.GetValueOrDefault(action)}"))}");
+                if (console.IsProcessing() || solid > 22 * 128 * .97f) throw new InvalidOperationException($"{name} never comes to rest, or has no skyline.");
                 foreach (var action in all) if (found.GetValueOrDefault(action) < 6) throw new InvalidOperationException($"{name}: {action} is too small to hit.");
                 console.QueueFree();
             }

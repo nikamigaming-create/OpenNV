@@ -38,6 +38,21 @@ public sealed partial class FlightAudit : Node
                 {
                     var parts = spoken.Split(' ', 2); string answer = "";
                     if (parts[0] == "key") foreach (var down in new[] { true, false }) { var key = Enum.Parse<Key>(parts[1]); Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await Frames(2); }
+                    else if (parts[0] == "panel")
+                    {
+                        // The mouse goes to the key and presses it, as a hand would.
+                        if (_game.PanelKey(parts[1]) is not { } spot) answer = "no console";
+                        else
+                        {
+                            var mouse = GetViewport().GetFinalTransform() * spot; Input.ParseInputEvent(new InputEventMouseMotion { Position = mouse, GlobalPosition = mouse }); await Frames(14);
+                            foreach (var down in new[] { true, false })
+                            {
+                                Input.ParseInputEvent(new InputEventMouseButton { Position = mouse, GlobalPosition = mouse, ButtonIndex = MouseButton.Left, ButtonMask = down ? MouseButtonMask.Left : 0, Pressed = down });
+                                await Frames(8); if (down) await Shot(plan[0], "press");
+                            }
+                            answer = $"at {mouse.Round()} {_game.PanelState}";
+                        }
+                    }
                     else if (parts[0] == "use") answer = _game.UseNearest(parts[1]);
                     else if (parts[0] == "face") { var how = parts[1].Split(' '); answer = _game.FaceNearest(float.Parse(how[0], CultureInfo.InvariantCulture), how.Length > 1); }
                     else if (parts[0] == "burst") answer = _game.BurstNearest(byte.Parse(parts[1], CultureInfo.InvariantCulture));

@@ -13,6 +13,8 @@ public partial class RuntimeCoordinator
             _nativeReferences is not { } references || references.PlayerMoves.Next is not { } move ||
             _nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeActiveCell is not { } active)
             return;
+        if (_nativePluginStack!.RuntimeFormId(move.Destination) != 0x14 && references.Get(move.Destination) is { Deleted: true } or { DeletePending: true })
+        { GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_NOWHERE source={move.Source} target={move.Destination}"); references.PlayerMoves.Drop(move); return; }
         _nativePlayerMoveRead = ConsumeNativePlayerMove(references, player, driver, active, move);
     }
 

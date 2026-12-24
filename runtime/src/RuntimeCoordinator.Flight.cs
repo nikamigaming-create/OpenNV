@@ -79,6 +79,8 @@ public partial class RuntimeCoordinator
         try { _nativeReferenceEvents!.Say(who, line); return $"{who} ok {MenuState}"; }
         catch (Exception error) { return $"{who} REFUSED {error.Message}"; }
     }
+    internal Vector2? PanelKey(string name) => _nativeTacticalConsole?.Reach(Enum.Parse<TacticalAction>(name));
+    internal string PanelState => $"hex={_nativePlayer?.HexWorldView} pipboy={_nativePipBoy is { Visible: true }} paused={GetTree().Paused} vats={_nativePlayer?.VatsMenuActive} status={_nativePlayer?.HexBoard?.Status} console={_nativeTacticalConsole?.Error ?? "ok"}";
     internal string MenuState => $"menu={_nativeOpeningStageDriver?.ServiceMenu?.Name} error={_nativeOpeningStageDriver?.ServiceMenuError} time={(_nativeGameTime is null ? "" : NativeRestTime())} " +
         $"{_nativeOpeningStageDriver?.EffectState} health={_nativeOpeningStageDriver?.Vitals.ExactHitPoints:f0}/{_nativeOpeningStageDriver?.Vitals.MaximumHitPoints} sleeping={_nativeSleeping} notice={_nativeInventory.Notifications.Current?.Event.Text}";
     /// <summary>Uses the nearest thing of this kind as the player would, for tools.</summary>

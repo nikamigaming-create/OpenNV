@@ -89,7 +89,7 @@ internal static class ActorDamageContracts
             var invalidDecal = (byte[])decal.Clone(); Float(invalidDecal, 16, -1);
             Reject(() => FalloutImpactDecal.Decode(invalidDecal, "source.dds", null));
             invalidDecal = (byte[])decal.Clone(); Float(invalidDecal, 4, 1);
-            Reject(() => FalloutImpactDecal.Decode(invalidDecal, "source.dds", null));
+            Check(FalloutImpactDecal.Decode(invalidDecal, "source.dds", null) is { MinimumWidth: 1 } turned && turned.MaximumWidth > 1, "A decal with its widths the wrong way round lost its size.");
             Check(FalloutActorHealthSource.Read(records, Key(0x10)).Health == 40.5f &&
                 FalloutActorHealthSource.Read(records, Key(0x11)).Health == 75 &&
                 FalloutActorHealthSource.Read(records, Key(0x12)).Health == 0 &&

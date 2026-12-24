@@ -1,0 +1,130 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using OpenNV.Runtime.Content;
+
+/// <summary>
+/// Writes down every way that something comes about and what each way asks for first, so that a tool can play a quest in the running game
+/// from its end back to what can be done now.
+/// </summary>
+internal sealed partial class QuestProof
+{
+    private readonly Dictionary<(string Kind, uint Form, int Index, uint Source, string When, string Text, string Needs), string> _ways = [];
+    private readonly Dictionary<Line, string> _asks = new(ReferenceEqualityComparer.Instance);
+    private readonly Stack<Term?> _within = new(); private Line? _line;
+    private Dictionary<(uint, string), uint>? _numbers;
+    private readonly Dictionary<uint, Piece> _asked = [];
+
+    private void Within(Line line)
+    {
+        _line = line;
+        if (line.Step == Step.If) _within.Push(line.Term);
+        else if (line.Step is Step.ElseIf or Step.Else or Step.EndIf && _within.Count > 0) { _within.Pop(); if (line.Step != Step.EndIf) _within.Push(line.Term); }
+    }
+
+    private void Way(string kind, uint form, int index, string value = "")
+    {
+        if (_by is not { } by || _line is null) return;
+        if (!_asks.TryGetValue(_line, out var asks)) _asks.Add(_line, asks = string.Join(' ', (by.Needs?.Invoke() ?? []).Concat(_within.Where(term => term is not null).SelectMany(term => Needs(term!, by.Scope, false))).Distinct()));
+        _ways[(kind, form, index, by.Source, by.When, _why, asks)] = value;
+    }
+
+    private void WayTo(uint owner, string name, Worth worth) => Way("var", owner, (int)VariableNumber(owner, name), worth.Values is null ? "?" : string.Join(',', worth.Values.Take(12).Select(value => value.ToString(CultureInfo.InvariantCulture))));
+    private uint VariableNumber(uint owner, string name) => (_numbers ??= _variables.GroupBy(pair => (pair.Key.Item1, pair.Value)).ToDictionary(group => group.Key, group => group.Min(pair => pair.Key.Item2))).GetValueOrDefault((owner, name));
+
+    // ---- What has to be so first ----
+
+    private static bool Fits(string sign, double value, double wanted) => Both(sign, new Worth([value]), new Worth([wanted])).MayHold;
+
+    private IEnumerable<string> Needs(Term term, Scope scope, bool either)
+    {
+        if (term is Two { Sign: "&&" or "||" } both) return Needs(both.Left, scope, either || both.Sign == "||").Concat(Needs(both.Right, scope, either || both.Sign == "||"));
+        var (left, sign, value) = term is Two { Right: Number right } two ? (two.Left, two.Sign, right.Value) : (term, "!=", 0d);
+        return left switch
+        {
+            Name name when !scope.Own.Contains(name.Text) && !name.Text.Contains('.') && _names.TryGetValue(name.Text, out var form) && _forms[form].Kind != "GLOB" => [],
+            Name name => Owners(name.Text, scope).Select(owner => Need("var", owner.Owner, (int)VariableNumber(owner.Owner, owner.Name), sign, value, either)),
+            Ask ask => Asked(ask.Command, ask.Target is null ? scope.Selves : Each(Lookup(ask.Target, scope)), [.. ask.Arguments.Select(argument => argument is Name or Number ? Work(argument, scope) : Worth.Any)], sign, value, either),
+            _ => [],
+        };
+    }
+
+    private static string Need(string kind, uint form, int index, string sign, double value, bool either) => $"{kind},{form:x8},{index},{sign},{value.ToString(CultureInfo.InvariantCulture)},{(either ? "or" : "and")}";
+
+    private IEnumerable<string> Asked(string command, IEnumerable<uint> whom, Worth[] arguments, string sign, double value, bool either)
+    {
+        IEnumerable<uint> Forms() => arguments.Length > 0 ? Each(arguments[0]).Take(4) : []; var second = arguments.Length > 1 && arguments[1].Values is [var one, ..] ? (int)one : 0;
+        bool yes = Fits(sign, 1, value) && !Fits(sign, 0, value), no = Fits(sign, 0, value) && !Fits(sign, 1, value);
+        IEnumerable<string> True(string kind, int index = 0) => yes ? Forms().Select(form => Need(kind, form, index, "==", 1, either)) : [];
+        switch (command)
+        {
+            case "getstage": return Fits(sign, 0, value) ? [] : Forms().SelectMany(quest => (_stages.GetValueOrDefault(quest) ?? []).Select(stage => stage.Index).Where(stage => Fits(sign, stage, value)).Order().Take(1).Select(stage => Need("stage", quest, stage, "==", 1, either)));
+            case "getstagedone": return True("stage", second);
+            case "getquestrunning": return True("runs");
+            case "getquestcompleted": return True("done");
+            case "getobjectivedisplayed": return True("shown", second);
+            case "getobjectivecompleted": return True("met", second);
+            case "getitemcount" or "gethasnote": return Fits(sign, 0, value) ? [] : Forms().Select(item => Need("thing", item, 0, sign, value, either));
+            case "getdeadcount": return Fits(sign, 0, value) ? [] : Forms().Select(body => Need("fallen", body, 0, sign, value, either));
+            case "getdead": return yes ? whom.Where(_refs.ContainsKey).Take(8).Select(body => Need("dead", body, 0, "==", 1, either)) : [];
+            case "getdisabled": return yes || no ? whom.Where(_refs.ContainsKey).Take(8).Select(body => Need(yes ? "off" : "on", body, 0, "==", 1, either)) : [];
+            case "getglobalvalue": return Forms().Select(global => Need("var", global, 0, sign, value, either));
+            default: return [];
+        }
+    }
+
+    private IEnumerable<string> Needs(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> conditions)
+    {
+        var before = false;
+        foreach (var field in conditions)
+        {
+            var condition = FalloutCondition.Read(record, field.Data.Span); var either = before || (condition.Flags & 1) != 0; before = (condition.Flags & 1) != 0;
+            if ((condition.Flags & 4) != 0 || !Commands.TryGetValue((ushort)(condition.Function + 0x1000), out var command)) continue;
+            var sign = (condition.Flags >> 5) switch { 0 => "==", 1 => "!=", 2 => ">", 3 => ">=", 4 => "<", _ => "<=" }; var name = command.Name.ToLowerInvariant(); double value = condition.Comparison;
+            if (name is "getquestvariable" or "getscriptvariable")
+            {
+                if (ScriptOf(Real(record, condition.Argument1)) is var script and not 0) yield return Need("var", script, (int)condition.Argument2, sign, value, either); continue;
+            }
+            var raw = new[] { condition.Argument1, condition.Argument2 };
+            var arguments = raw.Select((one, index) => index < command.ParameterSignature.Length && command.ParameterSignature[index] is 'R' ? Worth.Of(Real(record, one)) : new Worth([one])).ToArray();
+            foreach (var need in Asked(name, condition.SubjectRunOn == 2 ? [Real(record, condition.Reference)] : [], arguments, sign, value, either)) yield return need;
+        }
+    }
+
+    // Whether some other line of talk offers this topic. Otherwise somebody has to bring it up first.
+    private HashSet<uint>? _linked;
+    private bool Linked(uint topic) => (_linked ??= [.. Lines("TCLT", "TCFU").Select(link => link.Topic).Concat(_forms.Where(form => form.Value.Kind == "INFO" && form.Value.Record.ReadSubrecords().Any(field => field.Signature == "TCLF")).Select(form => _topicOf[form.Key]))]).Contains(topic);
+    private IEnumerable<(uint Info, uint Topic)> Lines(params string[] fields) => _forms.Where(form => form.Value.Kind == "INFO").SelectMany(form => form.Value.Record.ReadSubrecords().Where(field => fields.Contains(field.Signature))
+        .Select(field => (form.Key, field.Signature == "TCFU" ? _topicOf.GetValueOrDefault(Form(form.Value.Record, field.Data.Span)) : Form(form.Value.Record, field.Data.Span))));
+
+    private void Tell()
+    {
+        foreach (var piece in _pieces.Where(piece => _forms[piece.Source].Kind == "INFO")) _asked[piece.Source] = piece;
+        foreach (var (info, topic) in Lines("NAME").Where(link => _said.Contains(link.Info) && !Linked(link.Topic)))
+        {
+            var needs = _asked.TryGetValue(info, out var piece) ? string.Join(' ', piece.Needs!().Distinct()) : string.Join(' ', Needs(_forms[info].Record, [.. _forms[info].Record.ReadSubrecords().Where(field => field.Signature == "CTDA")]).Distinct());
+            _ways[("topic", topic, 0, info, "", $"{Label(info)} of {Label(_topicOf[info])}: brings up {Label(topic)}", needs)] = "";
+        }
+        foreach (var (quest, list) in _stages) foreach (var stage in list) Console.WriteLine($"STAGE\t{quest:x8}\t{Label(quest)[5..]}\t{stage.Index}\t{stage.Flags}");
+        foreach (var (way, value) in _ways.OrderBy(way => way.Key.Form).ThenBy(way => way.Key.Index).ThenBy(way => way.Key.Source).ThenBy(way => way.Key.Text, StringComparer.Ordinal))
+            Console.WriteLine($"WAY\t{way.Form:x8}\t{way.Kind}\t{way.Index}\t{_forms[way.Source].Kind}\t{way.Source:x8}\t{way.When}\t{way.Text.Replace('\t', ' ')}\t{value}\t{way.Needs}");
+        foreach (var source in _ways.Keys.Select(way => way.Source).Distinct().Order()) Console.WriteLine($"WHERE\t{source:x8}\t{_topicOf.GetValueOrDefault(source):x8}\t{string.Join(' ', Bodies(source).Distinct().Take(24).Select(body => $"{body.Reference:x8}:{body.Thing:x8}"))}");
+        foreach (var link in _infos.Where(info => _forms[info.Id].Kind == "INFO").SelectMany(info => info.Topics.Where(topic => topic != 0).Select(topic => (From: _topicOf[info.Id], To: topic))).Distinct().Order()) Console.WriteLine($"LINK\t{link.From:x8}\t{link.To:x8}");
+        foreach (var (info, piece) in _forms.Where(form => form.Value.Kind == "INFO").Select(form => (form.Key, form.Value.Record)))
+        {
+            var fields = piece.ReadSubrecords().ToArray(); var quest = fields.FirstOrDefault(field => field.Signature == "QSTI").Data is { IsEmpty: false } whose ? Form(piece, whose.Span) : 0; var asked = fields.Where(field => field.Signature == "CTDA").ToArray();
+            var who = asked.Select(field => FalloutCondition.Read(piece, field.Data.Span)).Where(condition => condition.Function == 72 && condition.RunOn == 0 && condition.Comparison == 1).Select(condition => Real(piece, condition.Argument1).ToString("x8"));
+            var needs = (quest == 0 ? [] : new[] { Need("runs", quest, 0, "==", 1, false) }).Concat(Needs(piece, asked)); Console.WriteLine($"ASK\t{info:x8}\t{_topicOf[info]:x8}\t{string.Join(' ', who)}\t{string.Join(' ', needs)}");
+        }
+        foreach (var (reference, stands) in _refs.Where(pair => pair.Value.Parent != 0).OrderBy(pair => pair.Key)) Console.WriteLine($"PARENT\t{reference:x8}\t{stands.Parent:x8}\t{(stands.Opposite ? 1 : 0)}");
+        foreach (var script in _ways.Keys.Where(way => way.Kind == "var").Select(way => way.Form).Distinct().Order())
+            Console.WriteLine($"BEARER\t{script:x8}\t{(_forms[script].Kind == "GLOB" ? "GLOB" : string.Join(' ', (_scopes[script].Bearers.Where(bearer => _forms[bearer].Kind == "QUST").Concat(_scopes[script].Selves)).Take(4).Select(form => form.ToString("x8"))))}");
+        var wanted = _ways.Keys.SelectMany(way => way.Needs.Split(' ')).Where(need => need.StartsWith("thing,", StringComparison.Ordinal) || need.StartsWith("fallen,", StringComparison.Ordinal)).Select(need => uint.Parse(need.Split(',')[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).Distinct().Order();
+        foreach (var form in wanted) Console.WriteLine($"PLACED\t{form:x8}\t{string.Join(' ', Stands(form).Distinct().OrderBy(stands => stands.Item2 != 0).Take(24).Select(body => $"{body.Item1:x8}:{body.Item2:x8}"))}");
+    }
+
+    private IEnumerable<(uint, uint)> Stands(uint thing)
+    {
+        foreach (var stands in _refsOf.GetValueOrDefault(thing) ?? []) yield return (stands, 0);
+        foreach (var (holder, inside) in _holds) if (inside.Contains(thing)) foreach (var stands in _refsOf.GetValueOrDefault(holder) ?? []) yield return (stands, _forms[thing].Kind is "TERM" or "NPC_" or "CREA" ? 0 : thing);
+    }
+}

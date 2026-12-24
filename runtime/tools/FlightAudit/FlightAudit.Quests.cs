@@ -11,22 +11,35 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 public sealed partial class FlightAudit
 {
-    private sealed record Way(uint Quest, string Kind, int Index, string Cause, uint Source, string When, string Text);
+    private sealed record Way(uint Quest, string Kind, int Index, string Cause, uint Source, string When, string Text, string Value, Need[] Needs);
+    /// <summary>Something that has to be so first. With <c>Either</c> it is one of several that would do.</summary>
+    private sealed record Need(string Kind, uint Form, int Index, string Sign, double Value, bool Either);
     private readonly Dictionary<uint, List<(int Index, int Flags)>> _steps = [];
     private readonly Dictionary<string, uint> _quests = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<Way> _ways = [];
+    private readonly Dictionary<(string Kind, uint Form, int Index), List<Way>> _ways = [];
     private readonly Dictionary<uint, (uint Topic, (uint Reference, uint Thing)[] Bodies)> _where = [];
+    private readonly Dictionary<uint, (uint Reference, uint Thing)[]> _placed = [];
     private readonly Dictionary<uint, List<uint>> _leadsTo = [];
+    private readonly Dictionary<uint, List<(uint Info, uint[] Who, Need[] Needs)>> _lines = [];
+    private readonly Dictionary<uint, (uint Reference, bool Opposite)> _parents = [];
+    private readonly Dictionary<uint, string[]> _bearers = [];
+    private readonly HashSet<uint> _told = [];
 
     private async Task PlayQuests(string asked)
     {
         var parts = asked.Split(';');
         foreach (var row in File.ReadLines(parts[0]).Select(line => line.Split('\t')))
             if (row[0] == "STAGE") { var quest = Hex(row[1]); if (!_steps.TryGetValue(quest, out var steps)) _steps.Add(quest, steps = []); steps.Add((int.Parse(row[3], CultureInfo.InvariantCulture), int.Parse(row[4], CultureInfo.InvariantCulture))); _quests[row[2]] = quest; }
-            else if (row[0] == "WAY") _ways.Add(new(Hex(row[1]), row[2], int.Parse(row[3], CultureInfo.InvariantCulture), row[4], Hex(row[5]), row[6], row[7]));
-            else if (row[0] == "WHERE") _where[Hex(row[1])] = (Hex(row[2]), [.. row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(body => body.Split(':')).Select(body => (Hex(body[0]), Hex(body[1])))]);
+            else if (row[0] == "WAY") { var way = new Way(Hex(row[1]), row[2], Whole(row[3]), row[4], Hex(row[5]), row[6], row[7], row[8], Needs(row[9])); var key = (way.Kind, way.Quest, way.Index); if (!_ways.TryGetValue(key, out var ways)) _ways.Add(key, ways = []); ways.Add(way); }
+            else if (row[0] == "WHERE") _where[Hex(row[1])] = (Hex(row[2]), Bodies(row[3]));
+            else if (row[0] == "PLACED") _placed[Hex(row[1])] = Bodies(row[2]);
+            else if (row[0] == "PARENT") _parents[Hex(row[1])] = (Hex(row[2]), row[3] == "1");
+            else if (row[0] == "BEARER") _bearers[Hex(row[1])] = row[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            else if (row[0] == "ASK") { var topic = Hex(row[2]); if (!_lines.TryGetValue(topic, out var lines)) _lines.Add(topic, lines = []); lines.Add((Hex(row[1]), [.. row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Hex)], Needs(row[4]))); }
             else if (row[0] == "LINK") { var to = Hex(row[2]); if (!_leadsTo.TryGetValue(to, out var from)) _leadsTo.Add(to, from = []); from.Add(Hex(row[1])); }
         _game.PlaySay(_game.PlayKey(0x14), "player.removescriptpackage"); _game.PlaySay(_game.PlayKey(0x14), "enableplayercontrols");
+        // A traveller has a pistol by the time these quests are met.
+        _game.PlaySay(_game.PlayKey(0x14), "player.additem 0000434F 1"); _game.PlaySay(_game.PlayKey(0x14), "player.additem 00004241 200");
         var wanted = parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries); var ended = 0;
         foreach (var name in wanted)
         {
@@ -37,6 +50,9 @@ public sealed partial class FlightAudit
         }
         GD.Print($"OPENNV_FLIGHT_PASS quests={wanted.Length} ended={ended}"); GetTree().Quit();
         static uint Hex(string text) => uint.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        static int Whole(string text) => int.Parse(text, CultureInfo.InvariantCulture);
+        static (uint, uint)[] Bodies(string text) => [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(body => body.Split(':')).Select(body => (Hex(body[0]), Hex(body[1])))];
+        static Need[] Needs(string text) => [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(need => need.Split(',')).Select(need => new Need(need[0], Hex(need[1]), Whole(need[2]), need[3], double.Parse(need[4], CultureInfo.InvariantCulture), need[5] == "or"))];
     }
 
     private string Standing(uint quest)
@@ -46,45 +62,120 @@ public sealed partial class FlightAudit
         return $"{(state.IsFailed(key) ? "FAILED" : state.IsCompleted(key) ? "ENDED" : state.IsRunning(key) ? "OPEN" : "NOT STARTED")} done={string.Join(',', steps.Where(step => state.StageDone(key, (short)step)))} missing={string.Join(',', steps.Where(step => !state.StageDone(key, (short)step)))}";
     }
 
+    private int _depth, _cut, _reach; private ulong _until; private readonly Dictionary<string, long> _vain = [];
     private async Task<bool> PlayQuest(string name, uint quest)
     {
-        var state = _game.PlayQuests; var key = _game.PlayKey(quest); GD.Print($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}");
-        bool Ended() => state.IsCompleted(key) || state.IsFailed(key); string Mark() => string.Join(',', _steps[quest].Where(step => state.StageDone(key, (short)step.Index)).Select(step => step.Index)) + state.IsRunning(key) + Ended();
-        var failing = _steps[quest].Where(step => (step.Flags & 2) != 0).Select(step => step.Index).ToHashSet(); var tried = new HashSet<(uint, string, string)>();
-        for (var round = 0; round < 60 && !Ended(); round++)
+        var state = _game.PlayQuests; var key = _game.PlayKey(quest); GD.Print($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _until = Time.GetTicksMsec() + 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture);
+        bool Ended() => state.IsCompleted(key) || state.IsFailed(key); var tried = new HashSet<string>();
+        // From the first step on; steps that spoil the quest come last.
+        // What can be done straight away comes before what takes a long chain of errands.
+        for (_reach = 1; _reach <= 13 && !Ended() && Time.GetTicksMsec() < _until;)
         {
-            // From the first step on; steps that spoil the quest and blows that end a life come last.
-            var open = _ways.Where(way => way.Quest == quest && way.Cause != "QUST" && (way.Kind == "stage" && !state.StageDone(key, (short)way.Index) || way.Kind is "done" || way.Kind == "runs" && !state.IsRunning(key)))
-                .OrderBy(way => way.Kind == "stage" && failing.Contains(way.Index) || way.Kind == "failed").ThenBy(way => way.When == "ondeath").ThenBy(way => way.Kind == "done").ThenBy(way => way.Kind == "runs").ThenBy(way => way.Index).ToArray();
-            var before = Mark(); var moved = false;
-            foreach (var way in open)
+            var again = false;
+            foreach (var step in _steps[quest].OrderBy(step => (step.Flags & 2) != 0).ThenBy(step => step.Index).Select(step => step.Index).Distinct().ToArray())
             {
-                if (!tried.Add((way.Source, way.When, before))) continue;
-                GD.Print($"OPENNV_QUEST_TRY {name} {way.Kind} {way.Index} {way.Cause} {way.Source:x8} {way.When} {way.Text}");
-                string came; try { came = await Carry(way); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
-                for (var since = Time.GetTicksMsec(); Mark() == before && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
-                if (_game.PlayFault is { } fault) came += " FAULT " + fault;
-                moved = Mark() != before; GD.Print($"OPENNV_QUEST_{(moved ? "MOVED" : "STILL")} {name} {way.Kind} {way.Index}: {came} -> {Standing(quest)}");
-                if (moved) break;
+                if (Ended()) break; if (state.StageDone(key, (short)step)) continue;
+                if (await Achieve(new("stage", quest, step, "==", 1, false), [], tried)) again = true;
             }
-            if (!moved) break;
+            if (!Ended() && await Achieve(new("done", quest, 0, "==", 1, false), [], tried)) again = true;
+            _reach = again ? 1 : _reach + 3;
         }
         return Ended();
     }
 
-    private async Task<string> Carry(Way way)
+    private static bool Fits(string sign, double value, double wanted) => sign switch { "==" => value == wanted, "!=" => value != wanted, ">" => value > wanted, ">=" => value >= wanted, "<" => value < wanted, _ => value <= wanted };
+
+    /// <summary>Whether it is so in the running game now. Nothing when the game cannot say.</summary>
+    private bool? So(Need need)
+    {
+        var state = _game.PlayQuests;
+        try
+        {
+            switch (need.Kind)
+            {
+                case "stage": return state.StageDone(_game.PlayKey(need.Form), (short)need.Index);
+                case "runs": return state.IsRunning(_game.PlayKey(need.Form));
+                case "done": return state.IsCompleted(_game.PlayKey(need.Form));
+                case "failed": return state.IsFailed(_game.PlayKey(need.Form));
+                case "shown": return state.ObjectiveDisplayed(_game.PlayKey(need.Form), (uint)need.Index);
+                case "met": return state.ObjectiveCompleted(_game.PlayKey(need.Form), (uint)need.Index);
+                case "on": return _game.PlayAbsent(_game.PlayKey(need.Form)) is null;
+                case "off": return _game.PlayAbsent(_game.PlayKey(need.Form)) is not null;
+                case "topic": return _game.PlayTopic(need.Form);
+                case "dead": return _game.PlayDead(_game.PlayKey(need.Form));
+                case "thing": return Fits(need.Sign, _game.PlayHas(_game.PlayKey(need.Form)), need.Value);
+                case "fallen": return Fits(need.Sign, _placed.GetValueOrDefault(need.Form)?.Count(body => _game.PlayExists(body.Reference) && _game.PlayDead(_game.PlayKey(body.Reference))) ?? 0, need.Value);
+                case "var" when _bearers.GetValueOrDefault(need.Form) is { Length: > 0 } bearers:
+                    return bearers[0] == "GLOB" ? Fits(need.Sign, _game.PlayGlobal(need.Form), need.Value) : bearers.Any(bearer => Fits(need.Sign, _game.PlayVariable(uint.Parse(bearer, NumberStyles.HexNumber, CultureInfo.InvariantCulture), (uint)need.Index), need.Value));
+                default: return null;
+            }
+        }
+        catch (Exception error) when (error is InvalidOperationException or KeyNotFoundException or InvalidDataException or NotSupportedException or ArgumentException) { return null; }
+    }
+    private static string Told(Need need) => $"{need.Kind} {need.Form:x8} {need.Index} {need.Sign} {need.Value}";
+
+    /// <summary>Makes something come about in the running game: what it asks for first, then the deed itself.</summary>
+    private async Task<bool> Achieve(Need need, HashSet<string> trail, HashSet<string> tried)
+    {
+        if (So(need) == true) return true; var name = Told(need); if (_depth >= _reach || trail.Contains(name)) { _cut++; return false; }
+        if (Time.GetTicksMsec() > _until || _vain.GetValueOrDefault(name, -1) == _game.PlayQuests.ProgressRevision || !trail.Add(name)) return false;
+        _depth++; var pad = new string(' ', _depth); var cut = _cut;
+        try
+        {
+            if (need.Kind is "dead" or "fallen" or "thing" && await Fetch(need)) return true;
+            var ways = (_ways.GetValueOrDefault((need.Kind, need.Form, need.Index)) ?? []).Where(way => need.Kind != "var" || way.Value == "?" || way.Value.Split(',').Any(value => Fits(need.Sign, double.Parse(value, CultureInfo.InvariantCulture), need.Value)))
+                .OrderBy(way => way.When == "ondeath" || way.Needs.Any(first => !first.Either && first.Kind is "dead" or "fallen")).ThenBy(way => way.Needs.Count(first => !first.Either && So(first) == false)).ThenBy(way => way.Cause is "PACK" or "QUST").ThenBy(way => way.Value == "?").ToArray();
+            if (need.Kind == "on" && _parents.TryGetValue(need.Form, out var parent) && await Achieve(new(parent.Opposite ? "off" : "on", parent.Reference, 0, "==", 1, false), trail, tried)) { await Wait(1); if (So(need) == true) return true; }
+            if (ways.Length == 0) GD.Print($"OPENNV_QUEST_NOWAY {pad}{name}");
+            foreach (var way in ways)
+            {
+                if (So(need) == true) return true; if (Time.GetTicksMsec() > _until) return false;
+                // What is asked for outright comes first. One of several that would do is only looked for where nobody has to die for it.
+                foreach (var first in way.Needs.OrderBy(first => first.Kind is "dead" or "fallen")) if (So(first) == false && !(first.Either && first.Kind is "dead" or "fallen" or "off")) { if (!await Achieve(first, trail, tried) && !first.Either) break; }
+                if (way.Needs.FirstOrDefault(first => !first.Either && So(first) == false) is { } lacking) { GD.Print($"OPENNV_QUEST_LACKS {pad}{name} <- {way.Text}: {Told(lacking)}"); continue; }
+                if (So(need) == true) return true;
+                if (way.Cause == "QUST") { await Wait(1); continue; }
+                if (!tried.Add($"{way.Source:x8} {way.When} {name} {string.Join(',', way.Needs.Select(So))} {_game.PlayQuests.ProgressRevision}")) continue;
+                GD.Print($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
+                try { came = await Carry(way, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
+                for (var since = Time.GetTicksMsec(); So(need) != true && Time.GetTicksMsec() - since < 3000;) { Answer(); await Frames(1); }
+                if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); GD.Print($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
+                if (so != false) return true;
+            }
+            if (So(need) == true) return true; if (cut == _cut) _vain[name] = _game.PlayQuests.ProgressRevision; return false;
+        }
+        finally { _depth--; trail.Remove(name); }
+    }
+
+    // Somebody has to fall, or something has to be in the player's pack.
+    private async Task<bool> Fetch(Need need)
+    {
+        var bodies = need.Kind == "dead" ? [(need.Form, 0u)] : _placed.GetValueOrDefault(need.Form) ?? [];
+        foreach (var (form, thing) in bodies.Take(need.Kind == "thing" ? 8 : 24))
+        {
+            if (So(need) == true) return true; if (!_game.PlayExists(form)) continue; var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) continue;
+            var body = _game.PlayKind(reference) is "NPC_" or "CREA"; if (need.Kind == "thing" && body && !_game.PlayDead(reference)) continue;
+            try { await Reach(reference); GD.Print($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} " + (need.Kind == "thing" ? await Take(reference, thing == 0 ? need.Form : thing, body) : $"killed={_game.PlayKill(reference)}")); await Wait(1); }
+            catch (Exception error) when (error is TimeoutException or InvalidOperationException) { GD.Print($"OPENNV_QUEST_FETCH {Told(need)} {form:x8} FAILED {error.Message.Split(" says=")[0]}"); }
+        }
+        return So(need) == true;
+    }
+
+    private async Task<string> Carry(Way way, HashSet<string> trail, HashSet<string> tried)
     {
         if (!_where.TryGetValue(way.Source, out var at) || at.Bodies.Length == 0) { await Wait(3); return "nobody in the world bears the cause"; }
         var said = new List<string>(); var mark = _game.PlayQuests.ProgressRevision;
         foreach (var (form, thing) in at.Bodies.Take(6))
         {
             if (!_game.PlayExists(form)) { said.Add($"{form:x8} not there"); continue; }
-            var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
+            var reference = _game.PlayKey(form); if (_game.PlayAbsent(reference) is not null) await Achieve(new("on", form, 0, "==", 1, false), trail, tried);
+            if (_game.PlayAbsent(reference) is { } absent) { said.Add($"{form:x8} {absent}"); continue; }
             var signature = _game.PlayKind(reference); var body = signature is "NPC_" or "CREA"; if (body && _game.PlayDead(reference) && way.Cause != "SCPT") { said.Add($"{form:x8} dead"); continue; }
             await Reach(reference); said.Add($"{form:x8} " + (way.Cause switch
             {
-                "INFO" => await Talk(reference, at.Topic, _game.PlayKey(way.Source)),
+                "INFO" => await TalkTo(reference, at.Topic, way.Source, trail, tried),
                 "TERM" => await ReadScreen(reference, way.When),
+                "SCPT" when way.When is "onhitwith" or "onhit" && !body => await Shoot(reference, way),
                 "SCPT" when way.When == "ondeath" && body => $"killed={_game.PlayKill(reference)}",
                 "SCPT" when way.When is "ontriggerenter" or "ontrigger" or "ontriggerleave" => await Tread(reference),
                 "SCPT" when way.When is "onactivate" && thing == 0 => await Touch(reference),
@@ -98,7 +189,10 @@ public sealed partial class FlightAudit
 
     private async Task Reach(FalloutFormKey reference)
     {
-        await EndTalk(); await Until(() => _game.FlightReady, 60, "The player is not free"); if (_game.PlayNear(reference)) return;
+        await EndTalk();
+        // A menu that a deed left open is closed as a player closes it.
+        for (var since = Time.GetTicksMsec(); (!_game.FlightReady || _game.PlayModal) && Time.GetTicksMsec() - since < 12000;) { await Wait(1); if (_game.PlayModal && !_game.Travelling) Press(Key.Escape); }
+        await Until(() => _game.FlightReady, 60, "The player is not free"); if (_game.PlayNear(reference)) return;
         _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady && !_game.Travelling && _game.GroundSettled, 120, "The place did not open");
         for (var since = Time.GetTicksMsec(); _game.PlayNode(reference) is null && Time.GetTicksMsec() - since < 15000;) { Answer(); await Frames(1); }
         await Wait(1.5);
@@ -111,6 +205,15 @@ public sealed partial class FlightAudit
 
     private async Task<string> Tread(FalloutFormKey reference)
     { _game.PlayGo(reference); await Frames(4); await Until(() => _game.FlightReady, 60, "The way was not free"); await Wait(3); return "trodden"; }
+
+    // Takes the gun that the script asks about, or any at hand, and fires at it until something happens.
+    private async Task<string> Shoot(FalloutFormKey reference, Way way)
+    {
+        if (_game.PlayNode(reference) is not { } node) return "not shown"; var gun = _game.PlayGun(); var mark = Marks(); _game.PlayFace(reference, 4); await Wait(1.5); var shots = 0;
+        for (; shots < 12 && Marks() == mark; shots++) { _game.PlayAim(reference); foreach (var down in new[] { true, false }) { if (down) Input.ActionPress("fallout_control_4"); else Input.ActionRelease("fallout_control_4"); await Frames(6); } await Wait(.6); }
+        return $"fired {gun} {shots} times";
+        string Marks() => string.Join(',', way.Needs.Select(So)) + So(new(way.Kind, way.Quest, way.Index, "!=", 0, false)) + _game.PlayQuests.ProgressRevision;
+    }
 
     private async Task<string> Stay(double seconds) { await Wait(seconds); return "stayed there"; }
 
@@ -134,6 +237,20 @@ public sealed partial class FlightAudit
         }
         while (_game.PlayReading && read++ < 80) { Press(Key.Escape); await Frames(10); }
         return $"read {gone.Count} entries";
+    }
+
+    // When a line does not come up, what the lines before it wait for has to come about.
+    private async Task<string> TalkTo(FalloutFormKey reference, uint topic, uint line, HashSet<string> trail, HashSet<string> tried)
+    {
+        var came = await Talk(reference, topic, _game.PlayKey(line)); if (came.StartsWith("said", StringComparison.Ordinal) || came.StartsWith("not", StringComparison.Ordinal)) return came;
+        var basis = _game.PlayBase(reference); var near = Distances(topic).Where(pair => pair.Value is > 0 and < 5).OrderBy(pair => pair.Value).SelectMany(pair => _lines.GetValueOrDefault(pair.Key) ?? []).Where(other => other.Who.Length == 0 ? false : other.Who.Any(who => _game.PlayKey(who) == basis)).Take(24).ToArray(); var moved = false;
+        foreach (var other in near)
+        {
+            var lacking = other.Needs.Where(need => !need.Either && So(need) == false).ToArray(); if (lacking.Length is 0 or > 3) continue; var all = true;
+            foreach (var need in lacking) if (!await Achieve(need, trail, tried)) { all = false; break; }
+            if (all) { moved = true; break; }
+        }
+        if (!moved) return came; await Reach(reference); return came.Split(';')[0] + "; again: " + await Talk(reference, topic, _game.PlayKey(line));
     }
 
     private async Task<string> Talk(FalloutFormKey reference, uint topic, FalloutFormKey line)

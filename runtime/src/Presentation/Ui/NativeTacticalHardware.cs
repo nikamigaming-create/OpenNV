@@ -4,15 +4,17 @@ using OpenNV.Runtime.World.Cells;
 namespace OpenNV.Runtime.Presentation.Ui;
 
 /// <summary>What the moving parts of the console show. Shares run from nothing to full.</summary>
-internal sealed record TacticalReadings(float Health, int HitPoints, float Points, int ActionPoints, float Rads, float Condition,
-    int Loaded, int Reserve, float Heading, float Thirst, float Hunger, float Tiredness, float Grid, bool Linked, bool Danger);
+internal sealed record TacticalReadings(int HitPoints, float Points, int ActionPoints, int Rads, float Heading, bool Danger);
 
-// The console as a real object: its own small room with a lamp over it, seen by one fixed eye. Needles swing, number wheels
-// roll, keys sink and the guard lifts; a panel at rest keeps its last picture and costs nothing.
+/// <summary>A stretch of the game's own rusted sheet metal that the casing is cut from: its picture and the clean part of it.</summary>
+internal sealed record TacticalMetal(Texture2D Picture, Rect2 Clean);
+
+// The console as a real object: its own small room with a lamp over it, seen by one fixed eye. Number wheels roll, the compass
+// tape turns, keys sink and the hatch slides open; a panel at rest keeps its last picture and costs nothing.
 internal sealed partial class NativeTacticalHardware : SubViewport
 {
-    // The eye stands where the panel was modelled for it: 12.8 units wide, 2.7 tall, 60 degrees above the bed.
-    internal const float Wide = 12.8f, Tall = 2.7f;
+    // The eye stands where the panel was modelled for it: 12.8 units wide, 2.2 tall, 60 degrees above the bed.
+    internal const float Wide = 12.8f, Tall = 2.2f;
     private const float Reach = 26, Rise = MathF.PI / 3, Figure = MathF.Tau / 10, Finger = .46f;
 
     private sealed class Part(MeshInstance3D node)
@@ -27,6 +29,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
     private readonly List<(StandardMaterial3D Glow, Func<float> Level)> _lamps = [];
     private readonly Dictionary<TacticalAction, StandardMaterial3D> _hover = [];
     private readonly bool _amber;
+    private readonly TacticalMetal? _metal;
     private readonly Camera3D _eye;
     private TacticalReadings? _shown;
     private IReadOnlySet<TacticalAction> _ready = new HashSet<TacticalAction>();
@@ -36,22 +39,24 @@ internal sealed partial class NativeTacticalHardware : SubViewport
     private Image? _shape;
     private bool _stale;
 
+    /// <summary>The tube and the weapon plate in panel points, as the eye sees them.</summary>
+    internal static readonly Vector2I MainPage = new(326, 122), WeaponPage = new(292, 100);
     internal SubViewport MainScreen { get; }
     internal SubViewport WeaponScreen { get; }
 
-    internal NativeTacticalHardware(bool amber)
+    internal NativeTacticalHardware(bool amber, TacticalMetal? metal)
     {
-        _amber = amber; Name = "FieldConsole"; OwnWorld3D = true; TransparentBg = true; HandleInputLocally = false; GuiDisableInput = true;
+        _amber = amber; _metal = metal; Name = "FieldConsole"; OwnWorld3D = true; TransparentBg = true; HandleInputLocally = false; GuiDisableInput = true;
         Msaa3D = Msaa.Msaa4X; MeshLodThreshold = 0; RenderTargetUpdateMode = UpdateMode.Disabled; PositionalShadowAtlasSize = 0;
         var up = new Vector3(0, MathF.Cos(Rise), -MathF.Sin(Rise)); var ahead = new Vector3(0, -MathF.Sin(Rise), -MathF.Cos(Rise)); var aim = new Vector3(0, 0, .12f) + up * (Tall / 2);
         AddChild(_eye = new Camera3D { Transform = new Transform3D(Basis.LookingAt(ahead, up), aim - ahead * Reach), KeepAspect = Camera3D.KeepAspectEnum.Width, Fov = Mathf.RadToDeg(2 * MathF.Atan(Wide / 2 / Reach)), Near = 18, Far = 34, Current = true });
-        MainScreen = Page("Main", amber ? new(378, 104) : new(298, 118)); WeaponScreen = Page("Weapon", amber ? new(205, 53) : new(264, 72));
+        MainScreen = Page("Main", MainPage); WeaponScreen = Page("Weapon", WeaponPage);
         var model = GD.Load<PackedScene>($"res://assets/interface/{(amber ? "mojave" : "capital")}.glb").Instantiate<Node3D>(); AddChild(model);
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) Fit(node);
-        foreach (var action in Enum.GetValues<TacticalAction>())
+        // The grid is set from the keyboard and the wheel; every other order has its own key.
+        foreach (var action in Enum.GetValues<TacticalAction>().Where(action => action != TacticalAction.Grid))
         {
-            var part = _parts.GetValueOrDefault($"key_{action}") ?? _parts.GetValueOrDefault($"knob_{action}") ?? _parts.GetValueOrDefault($"lever_{action}") ??
-                throw new InvalidDataException($"The console has no part for {action}.");
+            var part = _parts.GetValueOrDefault($"key_{action}") ?? throw new InvalidDataException($"The console has no part for {action}.");
             _keys.Add(action, (part, Outline(part.Node, _parts.GetValueOrDefault($"cover_{action}")?.Node)));
             _hover.Add(action, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = Colors.Black });
             part.Node.MaterialOverlay = _hover[action];
@@ -69,22 +74,46 @@ internal sealed partial class NativeTacticalHardware : SubViewport
     private void Fit(MeshInstance3D node)
     {
         var name = node.Name.ToString(); node.CastShadow = GeometryInstance3D.ShadowCastingSetting.DoubleSided; _parts.Add(name, new(node));
-        if (name.StartsWith("lens_", StringComparison.Ordinal)) { node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; node.MaterialOverride = new ShaderMaterial { Shader = new() { Code = Pane } }; return; }
-        if (name.StartsWith("screen_", StringComparison.Ordinal))
+        if (name == "screen_weapon")
         {
-            var glass = new ShaderMaterial { Shader = new() { Code = Tube } }; var page = name == "screen_main" ? MainScreen : WeaponScreen;
-            glass.SetShaderParameter("page", page.GetTexture()); glass.SetShaderParameter("lines", page.Size.Y / 6f); glass.SetShaderParameter("tint", _amber ? new Color(.60f, .37f, .06f) : new Color(.05f, .42f, .10f));
+            // Stencilled on the bare plate, lit by the same lamp as the metal.
+            var print = new ShaderMaterial { Shader = new() { Code = Print } }; print.SetShaderParameter("page", WeaponScreen.GetTexture()); print.SetShaderParameter("pane", Pane(node));
+            node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; node.MaterialOverride = print; return;
+        }
+        if (name == "screen_main")
+        {
+            var glass = new ShaderMaterial { Shader = new() { Code = Tube } };
+            glass.SetShaderParameter("page", MainScreen.GetTexture()); glass.SetShaderParameter("pane", Pane(node)); glass.SetShaderParameter("lines", MainScreen.Size.Y / 6f); glass.SetShaderParameter("tint", _amber ? new Color(.60f, .37f, .06f) : new Color(.05f, .42f, .10f));
             node.MaterialOverride = glass; return;
         }
         for (var i = 0; i < node.Mesh.GetSurfaceCount(); ++i)
         {
-            if (node.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D source || !(source.ResourceName.StartsWith("lamp", StringComparison.Ordinal) || source.ResourceName.StartsWith("lit_", StringComparison.Ordinal))) continue;
+            if (node.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D source) continue;
+            if (source.ResourceName == "worn" && _metal is not null) { node.SetSurfaceOverrideMaterial(i, _cut ??= Cut(source, _metal)); continue; }
+            if (!source.ResourceName.StartsWith("lamp", StringComparison.Ordinal)) continue;
             var glow = (StandardMaterial3D)source.Duplicate(); var full = glow.AlbedoColor; glow.EmissionEnabled = true; glow.Emission = full; glow.AlbedoColor = full.Darkened(.45f); node.SetSurfaceOverrideMaterial(i, glow);
-            if (name.StartsWith("lamp_ap_", StringComparison.Ordinal)) { var place = int.Parse(name[8..], System.Globalization.CultureInfo.InvariantCulture); _lamps.Add((glow, () => Math.Clamp((_shown?.Points ?? 0) * 10 - place, 0, 1) * 2.6f)); }
-            else if (name == "lamp_ready") _lamps.Add((glow, () => _shown?.Linked == true ? 2.2f : 0));
-            else if (name == "lamp_danger") _lamps.Add((glow, () => _shown?.Danger == true ? 2.8f : 0));
-            else if (Enum.TryParse<TacticalAction>(name.AsSpan(4), out var action)) _lamps.Add((glow, () => !_ready.Contains(action) ? 0 : _held == action ? 1.5f : _focus == action ? 1.05f : .55f));
+            if (name.StartsWith("lamp_ap_", StringComparison.Ordinal)) { var place = int.Parse(name[8..], System.Globalization.CultureInfo.InvariantCulture); _lamps.Add((glow, () => Math.Clamp((_shown?.Points ?? 0) * 10 - place, 0, 1) * 1.15f)); }
         }
+    }
+
+    // Where a page lies in the eye's own picture, so that its lettering stands upright however the glass is set.
+    private Vector4 Pane(MeshInstance3D node)
+    {
+        var to = _eye.Transform.AffineInverse() * node.GlobalTransformOf(this); var box = node.GetAabb(); Vector2 low = new(9, 9), high = new(-9, -9);
+        for (var i = 0; i < 8; ++i) { var p = to * box.GetEndpoint(i); var at = new Vector2(p.X, -p.Y) * (Reach / -p.Z) / new Vector2(Wide / 2, Tall / 2); low = low.Min(at); high = high.Max(at); }
+        return new(low.X, low.Y, high.X - low.X, high.Y - low.Y);
+    }
+
+    private ShaderMaterial? _cut;
+    private static ShaderMaterial Cut(StandardMaterial3D baked, TacticalMetal metal)
+    {
+        var picture = metal.Picture.GetImage(); if (picture.IsCompressed()) picture.Decompress(); picture.Convert(Image.Format.Rgb8);
+        var clean = new Rect2I((Vector2I)(metal.Clean.Position * picture.GetSize()), (Vector2I)(metal.Clean.Size * picture.GetSize())); picture = picture.GetRegion(clean); picture.Resize(8, 8, Image.Interpolation.Lanczos);
+        var light = 0f; for (var y = 0; y < 8; ++y) for (var x = 0; x < 8; ++x) light += picture.GetPixel(x, y).SrgbToLinear().Luminance / 64;
+        var cut = new ShaderMaterial { Shader = new() { Code = Casing } };
+        cut.SetShaderParameter("colour", baked.AlbedoTexture); cut.SetShaderParameter("surface", baked.RoughnessTexture); cut.SetShaderParameter("relief", baked.NormalTexture);
+        cut.SetShaderParameter("metal", metal.Picture); cut.SetShaderParameter("clean", new Vector4(metal.Clean.Position.X, metal.Clean.Position.Y, metal.Clean.Size.X, metal.Clean.Size.Y)); cut.SetShaderParameter("mean", Math.Max(.004f, light));
+        return cut;
     }
 
     private void Light()
@@ -127,13 +156,10 @@ internal sealed partial class NativeTacticalHardware : SubViewport
             DirectionalShadowFadeStart = 1
         });
         AddChild(new DirectionalLight3D { Basis = Basis.LookingAt(new(-.7f, -.5f, -.45f), Vector3.Up), LightColor = new Color(.62f, .76f, 1), LightEnergy = .22f });
-        // The screens and the bulbs light what hangs over them.
+        // The tube lights what hangs over it.
         var tint = _amber ? new Color(1, .55f, .14f) : new Color(.25f, 1, .36f);
-        foreach (var name in new[] { "screen_main", "screen_weapon" })
-        {
-            var box = _parts[name].Node.GlobalTransformOf(this) * _parts[name].Node.GetAabb();
-            for (var i = -1; i <= 1; ++i) AddChild(new OmniLight3D { Position = box.GetCenter() + new Vector3(i * box.Size.X * .33f, .42f, .10f), LightColor = tint, LightEnergy = .55f, OmniRange = 1.5f, LightSpecular = 0 });
-        }
+        var box = _parts["screen_main"].Node.GlobalTransformOf(this) * _parts["screen_main"].Node.GetAabb();
+        for (var i = -1; i <= 1; ++i) AddChild(new OmniLight3D { Position = box.GetCenter() + new Vector3(i * box.Size.X * .33f, .42f, .10f), LightColor = tint, LightEnergy = .30f, OmniRange = 1.3f, LightSpecular = 0 });
     }
 
     /// <summary>How many dots wide the panel is drawn. The picture follows the real screen, so that nothing is ever enlarged.</summary>
@@ -165,7 +191,13 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         return null;
     }
 
-    /// <summary>Whether there is metal at this place, or only air above the console's crooked skyline.</summary>
+    /// <summary>The middle of a part, in shares of the panel, for whoever has to reach for it.</summary>
+    internal Vector2 Middle(TacticalAction action)
+    {
+        var outline = _keys[action].Outline; return outline.Aggregate((a, b) => a + b) / outline.Length / new Vector2(Wide, Tall);
+    }
+
+    /// <summary>Whether there is metal at this place, or only air above the console's rim.</summary>
     internal bool Solid(Vector2 at)
     {
         if (at.X is < 0 or >= 1 || at.Y is < 0 or >= 1) return false;
@@ -174,7 +206,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         {
             _stale = false;
             var picture = GetTexture()?.GetImage(); if (picture is null || picture.IsEmpty()) return true;
-            picture.Convert(Image.Format.Rgba8); picture.Resize(320, 68, Image.Interpolation.Nearest); _shape = picture;
+            picture.Convert(Image.Format.Rgba8); picture.Resize(320, 55, Image.Interpolation.Nearest); _shape = picture;
         }
         return _shape.GetPixel((int)(at.X * _shape.GetWidth()), (int)(at.Y * _shape.GetHeight())).A > .4f;
     }
@@ -225,7 +257,6 @@ internal sealed partial class NativeTacticalHardware : SubViewport
             part.At = Mathf.MoveToward(part.At, goal, speed * seconds); put(part); moved = true;
         }
         static void Turn(Part part, Vector3 axis, float angle) => part.Node.Transform = part.Rest * new Transform3D(new Basis(axis, angle), Vector3.Zero);
-        void Dial(string name, float share) => Swing(name, Mathf.DegToRad(125 - 250 * Math.Clamp(share, 0, 1)), part => Turn(part, Vector3.Up, part.At));
         void Wheels(string name, int count, int value)
         {
             value = Math.Clamp(value, 0, (int)Math.Pow(10, count) - 1);
@@ -237,24 +268,25 @@ internal sealed partial class NativeTacticalHardware : SubViewport
                 wheel.At = Mathf.MoveToward(wheel.At, goal, (3 + 9 * MathF.Abs(goal - wheel.At)) * seconds); Turn(wheel, Vector3.Right, wheel.At); moved = true;
             }
         }
-        void Level(string name, float goal, bool across, float span) => Swing(name, (Math.Clamp(goal, 0, 1) - .5f) * span, part => part.Node.Transform = part.Rest * new Transform3D(Basis.Identity, across ? new(part.At, 0, 0) : new(0, 0, -part.At)), 60, 13);
-        Dial("needle_hp", show.Health); Dial("needle_rad", show.Rads / 1000);
-        Wheels("drum_hp", 3, show.HitPoints); Wheels("drum_ap", 3, show.ActionPoints); Wheels("drum_loaded", 3, show.Loaded); Wheels("drum_reserve", 4, show.Reserve);
-        Level("slide_cnd", show.Condition, _amber, _amber ? .54f : .52f); Level("slide_h2o", show.Thirst, false, .42f); Level("slide_fod", show.Hunger, false, .42f); Level("slide_slp", show.Tiredness, false, .42f);
+        Wheels("drum_hp", 3, show.HitPoints); Wheels("drum_ap", 3, show.ActionPoints); Wheels("drum_rad", 3, show.Rads);
         if (_parts.TryGetValue("card_compass", out var card))
         {
             var goal = card.At + Mathf.Wrap(show.Heading - card.At, -MathF.PI, MathF.PI);
-            Swing("card_compass", goal, part => Turn(part, _amber ? Vector3.Up : Vector3.Back, part.At), 38, 7.5f);
+            Swing("card_compass", goal, part => Turn(part, Vector3.Back, part.At), 38, 7.5f);
         }
-        Swing("knob_Grid", Mathf.DegToRad(120 - 240 * show.Grid), part => Turn(part, Vector3.Up, part.At), 260, 26);
         foreach (var (action, (part, _)) in _keys)
         {
             var name = part.Node.Name.ToString(); var ready = _ready.Contains(action); var down = _held == action;
-            if (name.StartsWith("key_", StringComparison.Ordinal)) Slide(name, down ? .115f : ready ? 0 : .03f, down ? 3.2f : 1.1f, key => key.Node.Transform = key.Rest * new Transform3D(Basis.Identity, Vector3.Down * key.At));
-            else if (name.StartsWith("lever_", StringComparison.Ordinal)) Swing(name, down ? Mathf.DegToRad(action == TacticalAction.Vats ? 74 : 48) : 0, lever => Turn(lever, Vector3.Right, lever.At), down ? 420 : 130, down ? 30 : 13);
+            // The weapon plate is a key too: it gives a little, with everything printed on it.
+            var wide = action == TacticalAction.Use; Slide(name, down ? wide ? .06f : .10f : ready || wide ? 0 : .02f, down ? 3.2f : 1.1f, key =>
+            {
+                var sunk = new Transform3D(Basis.Identity, Vector3.Down * key.At); key.Node.Transform = key.Rest * sunk;
+                if (wide && _parts.TryGetValue("screen_weapon", out var print)) print.Node.Transform = print.Rest * sunk;
+            });
             var light = _focus == action && ready ? .055f : 0; if (_hover[action].AlbedoColor.R != light) { _hover[action].AlbedoColor = new(light, light * .92f, light * .75f); moved = true; }
         }
-        Swing("cover_Vats", _ready.Contains(TacticalAction.Vats) && (_focus == TacticalAction.Vats || show.Danger) ? Mathf.DegToRad(-112) : 0, part => Turn(part, Vector3.Right, part.At), 110, 12);
+        // The hatch drops clear of its frame and runs off into the casing.
+        Slide("cover_Vats", _ready.Contains(TacticalAction.Vats) && (_focus == TacticalAction.Vats || _held == TacticalAction.Vats || show.Danger) ? 1 : 0, 3.4f, door => door.Node.Transform = door.Rest * new Transform3D(Basis.Identity, new(Math.Max(0, door.At - .1f) * 1.4f, -.09f * Math.Min(1, door.At * 10), 0)));
         foreach (var (glow, level) in _lamps)
         {
             var goal = level(); if (glow.EmissionEnergyMultiplier == goal) continue;
@@ -263,11 +295,41 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         return moved;
     }
 
-    private const string Pane = """
+    private const string Casing = """
         shader_type spatial;
-        render_mode blend_add, depth_draw_never, shadows_disabled;
+        uniform sampler2D colour : source_color, filter_linear_mipmap_anisotropic;
+        uniform sampler2D surface : filter_linear_mipmap_anisotropic;
+        uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
+        uniform sampler2D metal : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform vec4 clean;
+        uniform float mean;
+        varying vec3 place;
+        varying vec3 facing;
+        void vertex() { place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; facing = abs(normalize(MODEL_NORMAL_MATRIX * NORMAL)); }
         void fragment() {
-            ALBEDO = vec3(0.0); ROUGHNESS = .05; SPECULAR = .14; METALLIC = 0.0;
+            vec3 wear = texture(colour, UV).rgb; vec3 hand = texture(surface, UV).rgb;
+            vec2 q = facing.y > .5 ? place.xz : facing.z > facing.x ? place.xy : place.zy;
+            vec2 turn = abs(fract(q * .055 / clean.zw + vec2(.31, .17)) * 2.0 - 1.0);
+            vec3 sheet = texture(metal, clean.xy + clean.zw * turn).rgb / mean * .64;
+            float grime = clamp(dot(sheet, vec3(.2126, .7152, .0722)), .25, 2.6);
+            sheet = mix(vec3(dot(sheet, vec3(.2126, .7152, .0722))), sheet, .72);
+            float body = dot(wear, vec3(.2126, .7152, .0722));
+            ALBEDO = mix(wear, mix(wear * sheet, body * sheet, .55), hand.r);
+            ROUGHNESS = clamp(hand.g + (1.0 - grime) * .16 * hand.r, .2, 1.0); METALLIC = hand.b;
+            NORMAL_MAP = texture(relief, UV).rgb;
+        }
+        """;
+    private const string Print = """
+        shader_type spatial;
+        render_mode depth_draw_never, shadows_disabled;
+        uniform sampler2D page : source_color, filter_linear, repeat_disable;
+        uniform vec4 pane;
+        varying vec2 seen;
+        void vertex() { vec4 p = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); seen = (p.xy / p.w - pane.xy) / pane.zw; }
+        void fragment() {
+            vec4 ink = texture(page, seen);
+            ALBEDO = ink.a > .003 ? ink.rgb / ink.a : vec3(0.0); EMISSION = ALBEDO * .30; ALPHA = ink.a;
+            ROUGHNESS = .8; SPECULAR = .1;
         }
         """;
     private const string Tube = """
@@ -275,9 +337,12 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         uniform sampler2D page : source_color, filter_linear, repeat_disable;
         uniform vec3 tint : source_color;
         uniform float lines;
+        uniform vec4 pane;
+        varying vec2 seen;
+        void vertex() { vec4 p = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); seen = (p.xy / p.w - pane.xy) / pane.zw; }
         void fragment() {
             vec2 q = UV * 2.0 - 1.0;
-            vec2 at = UV;
+            vec2 at = seen;
             float edge = smoothstep(1.0, .80, abs(q.x)) * smoothstep(1.0, .72, abs(q.y));
             vec2 dot_ = 1.0 / vec2(textureSize(page, 0));
             vec3 ink = texture(page, at).rgb;
