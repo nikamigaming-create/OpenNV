@@ -46,6 +46,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var path = FalloutExecutableStringTable.ReadCaravanMenuPath(source.FalloutExecutablePath);
         var seat = new NativeCaravanSeat(opponentName, PlayerName, () => (_scripts.MiscStatistics.TryRead(statistics.Won) ?? 0, _scripts.MiscStatistics.TryRead(statistics.Lost) ?? 0), MenuSound);
         OpenServiceMenu(close => new NativeCaravanMenu(_pluginStack, path, session, seat, close));
+        if (_serviceMenu is { } table) ShowHelpOnce(table, "HelpCaravanBetting", "HelpCaravanDeckBuilding", "HelpCaravanStartingCaravans", "HelpCaravanContractWar");
         GD.Print($"OPENNV_NATIVE_CARAVAN_MENU_OPEN opponent={request.Opponent} deck={request.Deck.Form} difficulty={request.AiType} " +
             $"maxBetFraction={request.BetPercentage.ToString(CultureInfo.InvariantCulture)} source={path} " +
             "owner=shared-caravan-match;source-card-collection;source-currency-inventories native-ai-strategy-and-matched-ui=unverified");

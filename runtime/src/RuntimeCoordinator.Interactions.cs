@@ -29,6 +29,9 @@ public partial class RuntimeCoordinator
             () => _nativePlayer!.SourceControls, NativeCompass, () => _nativePlayer?.WeaponConditionHud, status: NativeHudStatus)
         { Breath = () => _nativePlayer?.BreathLeft };
         layer.AddChild(_nativeGameplayHud);
+        _nativeGameplayHud.BindExperience(() => _nativeOpeningStageDriver?.ExperienceShown);
+        _nativeOpeningStageDriver!.ExperienceSeen = () => _nativeXr is not null || _nativePlayer is not { HexWorldView: false } ||
+            !IsInstanceValid(_nativeGameplayHud) ? null : _nativeGameplayHud!.ExperienceSeen;
         _nativePlayer!.HexAction = ResolveTacticalAction;
         _nativePlayer.HexSpeaker = () => _nativeOpeningStageDriver?.SpeakingActor as CharacterBody3D;
         if (_nativeXr is null)
@@ -148,6 +151,13 @@ public partial class RuntimeCoordinator
             UseAidInstance = driver.UseAid,
             RepairJuryRigging = () => driver.PlayerJuryRigging,
             LocalMap = color => CreateNativeLocalMap(player, color),
+            EffectsAtWork = () => driver.EffectsAtWork,
+            BodilyNeeds = () => driver.Needs,
+            TreatLimb = driver.TreatLimb,
+            DeedCounts = () => driver.DeedCounts,
+            KarmaTitle = () => driver.KarmaTitle,
+            Standings = () => driver.Standings,
+            ChallengeRows = () => driver.ChallengeRows,
             ActiveEffects = () => driver.IngestibleState,
             InventoryCarryCapacity = player.InventoryCarryCapacity,
             InventoryDefense = driver.PlayerInventoryDefense,

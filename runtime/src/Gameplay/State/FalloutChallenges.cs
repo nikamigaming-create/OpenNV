@@ -248,6 +248,25 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
             throw;
         }
     }
+    /// <summary>The challenges that the player may know of, in the order of their names.</summary>
+    internal IReadOnlyList<FalloutChallengeRow> Rows(Action<FalloutFormKey, Exception>? unread = null)
+    {
+        var result = new List<FalloutChallengeRow>();
+        foreach (var record in records.EffectiveRecordsInRegistrationOrder("CHAL"))
+            try
+            {
+                var definition = Definition(record.FormKey); if (definition.Name.Length == 0 || Locked(record.FormKey)) continue;
+                var state = State(record.FormKey);
+                result.Add(new(record.FormKey, (FalloutDeedKind)definition.Type switch
+                {
+                    FalloutDeedKind.Hit or FalloutDeedKind.Damage => FalloutChallengeKind.Damage,
+                    FalloutDeedKind.Kill or FalloutDeedKind.KillOne or FalloutDeedKind.KillKind => FalloutChallengeKind.Kill,
+                    _ => FalloutChallengeKind.Other
+                }, definition.Name, definition.Description, state.Progress, definition.Needed, state.Completed || state.EverCompleted, Recurring(definition), definition.Icon));
+            }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException) { unread?.Invoke(record.FormKey, error); }
+        return [.. result.OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
     private static long Interval(FalloutChallengeDefinition definition) => definition.Interval == 0 ? 100 : definition.Interval;
     private void Finish(FalloutChallengeDefinition definition)
     {

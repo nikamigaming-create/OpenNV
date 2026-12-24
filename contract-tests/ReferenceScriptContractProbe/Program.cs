@@ -2086,6 +2086,7 @@ Each(() => AttackVariantContracts.Run());
 Each(() => WeaponHandlingContracts.Run());
 Each(() => WeaponFiringContracts.Run());
 Each(() => DestructionContracts.Run());
+Each(() => PlayerDisplayContracts.Run());
 if (failedGroups.Count != 0) throw new InvalidOperationException($"{failedGroups.Count} contract groups failed:\n" + string.Join("\n", failedGroups));
 var disabledControls = new FalloutPlayerControlState(false, false, false, false, false, false, false);
 Require(new FalloutPlayerControlCommand(true, []).Apply(disabledControls) == FalloutPlayerControlState.AllEnabled,

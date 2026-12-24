@@ -93,7 +93,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             Acquire);
     }
 
-    private void AdvancePlayerAdvancement()
+    private void AdvancePlayerAdvancement(bool waits)
     {
         if (_advancement is null) return;
         if (_advancement.FinishMenu()) return;
@@ -102,7 +102,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (_levelUpMenu is null) _advancement.ReopenMenu();
             return;
         }
-        _advancement.TryOpen(_scripts.Session.InCharGen);
+        if (!waits) _advancement.TryOpen(_scripts.Session.InCharGen);
     }
 
     private void PresentLevelUpMenu(FalloutLevelUpMenuSession session)
@@ -112,7 +112,14 @@ internal partial class RuntimeNativeOpeningStageDriver
         NativeOwnedLevelUpMenu? menu = null;
         try
         {
-            menu = new NativeOwnedLevelUpMenu(_pluginStack, session, _levelUpSkills, _levelUpPerks,
+            var player = _pluginStack.RuntimeFormKey(0x14); var world = _scripts.References!;
+            bool Ready(FalloutFormKey form)
+            {
+                var perk = _levelUpPerks.First(perk => perk.Form == form);
+                try { return perk.Enabled(session.Level, world.AcquiredPerkRank(player, form), PlayerExperienceCondition); }
+                catch (NotSupportedException error) { GD.PushWarning($"OPENNV_PERK_CONDITION_UNBOUND perk={form} reason={error.Message}"); return false; }
+            }
+            menu = new NativeOwnedLevelUpMenu(_pluginStack, session, _levelUpSkills, FalloutPerkWords.Sort(_levelUpPerks, Ready),
                 () => _advancement!.FinishMenu(), FailLevelUpMenu);
             var tree = GetTree();
             var paused = tree.Paused;

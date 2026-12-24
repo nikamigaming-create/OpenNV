@@ -72,7 +72,8 @@ internal sealed partial class FalloutReferenceWorld
             throw new InvalidDataException("Reputation percentage has no finite source ratio.");
     }
 
-    private int ReputationTier(FalloutFormKey form, int axis)
+    /// <summary>How far fame (1) or infamy (0) has come with a people, from none to three.</summary>
+    internal int ReputationTier(FalloutFormKey form, int axis)
     {
         var ratio = ReputationRatio(form, Reputation(form, axis));
         float Read(string name) => FalloutGameSettingFloats.Read(records, name);

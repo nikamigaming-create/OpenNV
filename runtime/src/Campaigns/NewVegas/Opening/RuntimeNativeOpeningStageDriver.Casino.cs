@@ -37,6 +37,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             "roulette" => new NativeOwnedRouletteMenu(_pluginStack, seat, close),
             _ => new NativeOwnedSlotMachineMenu(_pluginStack, seat, close),
         });
+        if (_serviceMenu is { } table) ShowHelpOnce(table, game switch { "blackjack" => "HelpBlackjack", "roulette" => "HelpRoulette", _ => "HelpSlots" });
     }
 
     private void MenuSound(string editorId)

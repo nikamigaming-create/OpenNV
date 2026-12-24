@@ -31,7 +31,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void BindPlayerEffects()
     {
-        _playerSkills.Timed = _ingestibles.Modifiers; _playerSkills.States = _ingestibles.States;
+        _playerSkills.Timed = _ingestibles.Modifiers; _playerSkills.Taken = _ingestibles.Taken; _playerSkills.States = _ingestibles.States;
         _playerSkills.Limbs = value => DialogueActorValue(PlayerKey, value);
         _playerSkills.Needs = value => (float)_ingestibles.Need(value);
         _playerSkills.World = condition => EffectCondition(PlayerKey, PlayerKey, condition);

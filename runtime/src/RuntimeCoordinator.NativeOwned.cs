@@ -763,6 +763,7 @@ public partial class RuntimeCoordinator
             _nativeReferences.RestoreReputations(restore.State.Reputations);
             _nativeReferences.RestoreScriptFacts(restore.State.ScriptFacts);
             _nativeReferences.RestorePlacesLeft(restore.State.PlacesLeft);
+            _nativeReferences.SetOwnMarker(restore.State.OwnMarker);
             _nativeReferences.PlayerNotes.Restore(restore.State.PlayerNotes);
             _nativeReferences.PlayerCaravanCards.Restore(restore.State.PlayerCaravanCards);
             _nativeReferences.RestoreDroppedItems(restore.State.DroppedItems);

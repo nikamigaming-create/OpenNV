@@ -45,7 +45,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!float.IsFinite(stripWidth) || stripWidth <= 70)
             throw new InvalidDataException("Source compass strip has no positive heading band.");
         var cell = FalloutCellSceneReader.ReadDefinition(records, player.Cell);
-        var unbound = new List<string> { "player-placed-marker" };
+        var unbound = new List<string>();
         var world = cell.Worldspace;
         var north = world is null ? CompassNorthRotation(player.Cell, unbound) : 0;
         if (north is null) return new(null, null, [], unbound);
@@ -125,6 +125,16 @@ internal sealed partial class FalloutReferenceWorld
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
             { unbound.Add($"quest:{quest}:{error.Message}"); }
         }
+        if (world is { } land)
+            try
+            {
+                if (OwnMarkerFrom(land, player.Position[0], player.Position[1]) is { } way)
+                {
+                    var mark = new FalloutReferencePlacement(player.Cell, [player.Position[0] + way.X, player.Position[1] + way.Y, player.Position[2]], [0, 0, 0]);
+                    Add(OwnMarker!.World, "own", mark, DistanceTo(mark, true), false, true);
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException) { unbound.Add($"own-marker:{error.Message}"); }
         return new(heading, phase, markers, unbound);
 
         bool SameSpace(FalloutReferencePlacement placement) => placement.Cell == player.Cell ||

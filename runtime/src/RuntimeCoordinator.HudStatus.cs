@@ -53,19 +53,18 @@ public partial class RuntimeCoordinator
         return new(FoeInSights(player, world, self), stealth, vitals.RadiationRads, _hudRadsRate, crippled,
             driver.LastHitBy is { } attacker && _nativeReferencePresentation?.Nodes.GetValueOrDefault(attacker) is { } by && IsInstanceValid(by) ? Around(by.GlobalPosition) : null,
             driver.HitsTaken, [.. RuntimeNativeProjectileFlight.AboutToExplode(GetTree()).Where(point => point.DistanceSquaredTo(player.GlobalPosition) < BlastWorry * BlastWorry).Select(Around)],
-            driver.LastArmor, world.LastArmorStruck.Armor, world.LastArmorStruck.Blow, player.AmmunitionKind, BodilyNeeds(driver, records, vitals, crippled.Count != 0));
+            driver.LastArmor, world.LastArmorStruck.Armor, world.LastArmorStruck.Blow, player.AmmunitionKind, BodilyNeeds(driver, records, vitals, crippled.Count != 0),
+            FalloutDisplayRules.Severity(records, "RADS", vitals.RadiationRads) ?? 0);
     }
 
     private FalloutBodyPartData? _hudBody;
-    private static readonly HashSet<string> NoNeeds = [];
 
-    // What the body goes without by now, each once it has reached its first stage.
+    // What the body goes without by now, each once it has reached its first stage. Radiation and broken limbs matter to everybody.
     private static HashSet<string> BodilyNeeds(Campaigns.NewVegas.Opening.RuntimeNativeOpeningStageDriver driver, FalloutPluginStack records, GameplayVitals vitals, bool crippled)
     {
-        if (!driver.Hardcore) return NoNeeds;
         var result = new HashSet<string>();
         foreach (var (kind, level, tile) in new[] { ("DEHY", driver.Needs.Dehydration, "Dehydration"), ("HUNG", driver.Needs.Hunger, "Hunger"), ("SLPD", driver.Needs.SleepDeprivation, "Sleep"), ("RADS", vitals.RadiationRads, "Rads") })
-            if (FalloutBodilyStage.At(records, kind, level)?.Spell is not null) result.Add(tile);
+            if ((driver.Hardcore || kind == "RADS") && FalloutBodilyStage.At(records, kind, level)?.Spell is not null) result.Add(tile);
         if (crippled) result.Add("LMBs");
         return result;
     }
@@ -88,7 +87,7 @@ public partial class RuntimeCoordinator
         query.CollideWithAreas = true;
         using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0 || hit["collider"].AsGodotObject() is not Node collider || RuntimeNativeActorCombat.Find(collider) is not { Dead: false } actor) return null;
-        if (!actor.FightsPlayer && !actor.WarnsPlayer && world.ActorRelation(actor.Who, self) != 1) return null;
+        var hostile = actor.FightsPlayer || actor.WarnsPlayer || world.ActorRelation(actor.Who, self) == 1;
         var health = world.Health(actor.Who); var most = Math.Max(1, health.Base + health.Permanent + health.Temporary);
         string? numbers = null;
         if (world.Perks.Has(FalloutPerkPoint.SeesHealth, self, null, actor.Who))
@@ -96,6 +95,7 @@ public partial class RuntimeCoordinator
             var defense = world.Defense(actor.Who, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals!);
             numbers = $"{MathF.Ceiling(health.Current):0}/{most:0}" + (defense.Threshold > 0 ? $"  DT {defense.Threshold:0}" : "");
         }
-        return new(world.ActorDisplayName(actor.Who), Math.Clamp(health.Current / most, 0, 1), numbers);
+        var hurt = FalloutDisplayRules.Hurt(health.Current, most);
+        return hurt is null && numbers is null ? null : new(world.ActorDisplayName(actor.Who), hurt, numbers, hostile);
     }
 }

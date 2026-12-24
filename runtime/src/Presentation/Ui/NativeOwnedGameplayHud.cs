@@ -50,6 +50,8 @@ internal partial class NativeOwnedGameplayHud : Control
         conditionError = _conditionError,
         status = _lastStatus,
         statusError = _statusError,
+        experience = _lastExperience,
+        experienceError = _experienceError,
         statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-ring-stands-in-for-its-model",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
@@ -180,6 +182,7 @@ internal partial class NativeOwnedGameplayHud : Control
             UpdateCondition();
             UpdateStatus((float)delta);
             UpdateBreath();
+            UpdateExperience();
             var controls = _controls();
             if (controls != _lastControls)
             {

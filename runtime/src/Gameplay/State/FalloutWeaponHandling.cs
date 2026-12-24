@@ -74,6 +74,24 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
         return null;
     }
 
+    /// <summary>The kind of ammunition after the one in use, among those carried, or nothing when there is no other.</summary>
+    internal FalloutFormKey? NextAmmunition(FalloutWeaponPresentation weapon)
+    {
+        if (weapon.AmmoRegenerationSeconds > 0 || !weapon.HasAmmunitionSource || weapon.AmmoUse == 0 || !CanUse(weapon) || Ammunition(weapon) is not { } current) return null;
+        var kinds = weapon.Ammunition.Distinct().ToArray(); var at = Array.IndexOf(kinds, current);
+        for (var step = 1; step <= kinds.Length; step++)
+            if (kinds[(at + step + kinds.Length) % kinds.Length] is var kind && kind != current && inventory.Item(kind) is { Count: > 0 }) return kind;
+        return null;
+    }
+
+    /// <summary>Takes out what is loaded and gets the other kind ready. The weapon is empty until it is loaded again.</summary>
+    internal void SwapAmmunition(FalloutWeaponPresentation weapon, FalloutFormKey next)
+    {
+        if (!weapon.Ammunition.Contains(next) || inventory.Item(next) is not { Count: > 0 } || !CanUse(weapon))
+            throw new InvalidOperationException("The weapon in hand cannot take that ammunition.");
+        inventory.SetWeaponMagazine(weapon.Form, inventory.EnsureWeaponInstance(weapon.Form).Extra.Instance!.Value, new(next, 0));
+    }
+
     internal void CompleteReload(FalloutWeaponPresentation weapon)
     {
         if (weapon.AmmoRegenerationSeconds > 0) return;
