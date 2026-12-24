@@ -11,6 +11,8 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutFormKey? CurrentPackage(FalloutFormKey reference)
     {
         var instance = Get(reference);
+        // A talking tree or an intercom keeps to no routine.
+        if (IsTalkingActivator(reference)) return null;
         if (records.GetEffective(reference).Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException($"Current-package target {reference} is not an actor.");
         if (instance.QueryCurrentPackage is { } query) return query();

@@ -109,6 +109,9 @@ internal sealed partial class QuestProof
             case "getquestcompleted": return True("done");
             case "getobjectivedisplayed": return True("shown", second);
             case "getobjectivecompleted": return True("met", second);
+            // What lies in a chest was put there by somebody: the player carries it over.
+            case "getitemcount" when !whom.Contains(0x14u) && whom.Where(chest => _baseOf.TryGetValue(chest, out var kind) && _forms.TryGetValue(kind, out var stands) && stands.Kind == "CONT").ToArray() is { Length: > 0 } chests:
+                return Fits(sign, 0, value) ? [] : Forms().SelectMany(item => chests.Take(2).Select(chest => Need("laid", item, (int)chest, sign, value, either || chests.Length > 1)));
             case "getitemcount" or "gethasnote": return Fits(sign, 0, value) ? [] : Forms().Select(item => Need("thing", item, 0, sign, value, either));
             case "getdeadcount": return Fits(sign, 0, value) ? [] : Forms().Select(body => Need("fallen", body, 0, sign, value, either));
             case "getdead": return yes ? whom.Where(_refs.ContainsKey).Take(8).Select(body => Need("dead", body, 0, "==", 1, either)) : [];

@@ -223,6 +223,8 @@ public partial class RuntimeCoordinator
     internal double PlayGlobal(uint form) => _nativeGlobals!.Get(PlayKey(form));
     internal double PlayVariable(uint owner, uint index) => _nativeReferences!.ReadVariable(_nativeQuestState!, PlayKey(owner), index);
     internal double PlayHas(FalloutFormKey item) => _nativeInventory.Items.Where(row => row.FormKey == item).Sum(row => (double)row.Count);
+    internal double PlayLaid(FalloutFormKey chest, FalloutFormKey item) => _nativeReferences!.Inventory(chest, _nativeOpeningStageDriver!.Vitals.Level, _nativeGlobals).Contents.Items.Where(row => row.FormKey == item).Sum(row => (double)row.Count);
+    internal bool PlayBusy(FalloutFormKey who) => _nativeOpeningStageDriver!.Busy(who);
     internal RuntimeNativeConversation? PlayTalk => _nativeOpeningStageDriver?.PlayTalk;
     internal string? PlayFault => _nativeOpeningStageDriver?.BlockingExecutionFault ?? _nativeQuestScripts?.StartupError;
     internal bool PlayReading => _nativeTerminalMenu is { } menu && IsInstanceValid(menu) && menu.IsInsideTree();

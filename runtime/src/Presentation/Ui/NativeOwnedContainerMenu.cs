@@ -246,7 +246,7 @@ internal partial class NativeOwnedContainerMenu : Control
                 _tiles.Bind(tile, "height", height); _tiles.Bind(tile, "_y", y);
                 var font = _tiles.Font(text);
                 var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { Text = label, DrawText = false };
-                var selectedSide = side;
+                var selectedSide = side; button.SetMeta("opennv_container_row", $"{side} {item.FormKey}");
                 button.Pressed += () => { SelectRow(tile); Move(selectedSide, item); };
                 button.MouseEntered += () => SelectRow(tile);
                 button.FocusEntered += () => SelectRow(tile);

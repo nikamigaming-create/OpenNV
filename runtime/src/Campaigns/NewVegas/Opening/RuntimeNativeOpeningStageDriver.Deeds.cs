@@ -25,6 +25,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     internal bool Greets(FalloutFormKey who) => _speech!.Greets(who);
     internal string Hello(FalloutFormKey who) => _speech!.WhySilent(who, "HELLO");
+    internal bool Busy(FalloutFormKey who) => _speech!.IsDialogueBusy(who);
     internal string Judge(FalloutDialogueInfo line, FalloutFormKey who) => _speech!.Judge(line, who);
     internal float Worth(FalloutCondition asked, FalloutFormKey who) => _speech!.Worth(asked, who);
     internal void Conclude(FalloutDialogueInfo line, FalloutFormKey who, bool begin) => _speech!.ExecuteResults!(line, who, begin);
