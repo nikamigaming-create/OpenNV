@@ -30,6 +30,7 @@ internal sealed partial class NativeVatsMenu : Control
     private readonly NativeOwnedMenuTree _tiles;
     private readonly FalloutInstallationSettings _settings;
     private readonly XElement _glow, _partTemplate, _queueTemplate, _queued, _notice, _accept;
+    private readonly XElement[] _choices;
     private readonly FalloutMenuPcButtonBindings<Key> _shortcuts;
     private readonly List<(FalloutVatsSession.Target Target, XElement Tile, XElement Text)> _parts = [];
     private readonly List<XElement> _rows = [];
@@ -60,9 +61,12 @@ internal sealed partial class NativeVatsMenu : Control
         _glow = Named("GlowBranch"); _partTemplate = new(Named("body_part_percent").Elements().Single());
         _queueTemplate = new(Named("queued_action").Elements().Single()); _queued = Named("queued_actions");
         _accept = Named("accept_button");
+        _choices = [_accept, Named("return_button"), Named("left_arrow"), Named("right_arrow")];
         _notice = new(Named("template_aiming_text").Elements().Single()); _glow.Add(_notice);
         _tiles.Bind(source, "alpha", 255); _tiles.Bind(source, "visible", 1);
         _tiles.Bind(_queued, "alpha", 255);
+        // The list has no width of its own, and its lines run leftward out of it.
+        _tiles.Bind(_queued, "clipwindow", 0);
         _shortcuts = new(source, key => Enum.TryParse<Key>(key, true, out var parsed) ? parsed :
             throw new NotSupportedException("VATS source PC key is unowned: " + key), declaration => declaration.TargetName switch
             {
@@ -153,6 +157,8 @@ internal sealed partial class NativeVatsMenu : Control
         _tiles.Bind(_queued, "height", _rows.Sum(row => _tiles.Number(row, "height")));
         _tiles.Bind(_queued, "childcount", _rows.Count + 1);
         _tiles.Bind(_accept, "target", queue.Count > 0 ? 1 : 0);
+        // Nothing is left to choose once the shots are on their way.
+        foreach (var tile in _choices) _tiles.Bind(tile, "visible", _session.CurrentPhase == FalloutVatsSession.Phase.Selecting ? 1 : 0);
         Notice(_preparing() ? "Scanning targets…" : choices.Count == 0 ? "No targets in range." : SelectionText());
         PositionParts(); QueueRedraw();
     }
@@ -194,9 +200,10 @@ internal sealed partial class NativeVatsMenu : Control
     private void Notice(string text)
     {
         _tiles.Text[_notice] = text; _tiles.Bind(_notice, "visible", text.Length == 0 ? 0 : 1);
+        if (text.Length != 0) { _tiles.Bind(_notice, "x", (_tiles.Screen.X - _tiles.Number(_notice, "width")) / 2); _tiles.Bind(_notice, "y", 60); }
     }
-    private string SelectionText() => Selected is not { } target ? "" :
-        $"{Title(target)}  {target.Chance:0}%  {_session.AvailableActionPoints - _session.ReservedActionPoints:0.##} / {_session.AvailableActionPoints:0.##} AP";
+    // The part, its chance and the points left all stand where they belong; only who it is is not written anywhere else.
+    private string SelectionText() => Selected?.ActorName ?? "";
 
     private static string Title(FalloutVatsSession.Target target) => target.ActorName == target.PartName ? target.ActorName : target.ActorName + " — " + target.PartName;
 

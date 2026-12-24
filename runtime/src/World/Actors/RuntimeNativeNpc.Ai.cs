@@ -740,6 +740,8 @@ internal partial class RuntimeNativeNpc
         Function.IsCurrentFurnitureRef => _furnitureReference == condition.FormArgument1 ? 1 : 0,
         Function.IsCurrentFurnitureObj => _seat?.Furniture == condition.FormArgument1 ? 1 : 0,
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("AI equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
+        Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("AI equipment has no live owner."))
+            .PackageWeaponInList(_aiStack ?? throw new NotSupportedException("Weapon list has no source owner."), condition.FormArgument1) ? 1 : 0,
         Function.IsSneaking => Activity.Sneaking || Appearance.Reference is { } self && _aiWorld?.ForcedSneak(self) == true ? 1 : 0,
         Function.IsRunning => Activity.Running ? 1 : 0,
         Function.IsPC1stPerson => 0, // An NPC is never the player first-person camera owner.

@@ -31,6 +31,14 @@ internal sealed partial class RuntimeNativeActorCombat
         return _world.IsEquipped(_state.Reference, item, context.Level(), context.Globals);
     }
 
+    /// <summary>Whether what this one fights with, bare hands included, is on a list of weapons.</summary>
+    internal bool PackageWeaponInList(FalloutPluginStack records, FalloutFormKey list)
+    {
+        var context = _context ?? throw new NotSupportedException("Actor equipment query has no gameplay context.");
+        var weapon = _world.EquippedObject(_state.Reference, 5, context.Level(), context.Globals) ?? FalloutDefaultUnarmedWeapon.Require(records);
+        return FalloutFormList.Entries(records, list, _world.FormLists).Any(member => member == weapon);
+    }
+
     internal void PrepareInventoryChange()
     {
         // In a fight the hands change over at the next free moment, as when a

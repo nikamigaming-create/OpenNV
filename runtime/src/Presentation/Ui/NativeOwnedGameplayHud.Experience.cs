@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Presentation.Ui;
 /// <summary>The meter that slides in when experience is earned.</summary>
 internal partial class NativeOwnedGameplayHud
 {
-    private const float ExperienceWidth = 380, ExperienceHeight = 130;
+    private const float ExperienceWidth = 400, ExperienceHeight = 130, ExperienceMargin = 50;
     private Func<FalloutExperienceShown?>? _experience;
     private FalloutExperienceShown? _lastExperience;
     private XElement? _xp;
@@ -36,7 +36,7 @@ internal partial class NativeOwnedGameplayHud
             {
                 var edge = _tiles.Number(_hp!, "x") + 20;
                 // The layout does not say where the meter stands; the upper corner on the side of its numbers is our own.
-                _tiles.Bind(_xp, "x", Size.X - now.In * (edge + ExperienceWidth)); _tiles.Bind(_xp, "y", edge);
+                _tiles.Bind(_xp, "x", Size.X - now.In * (ExperienceMargin + ExperienceWidth)); _tiles.Bind(_xp, "y", edge);
                 var pointer = Named(_xp, "XPPointer"); var least = _tiles.Number(pointer, "_x_min");
                 _tiles.Bind(pointer, "x", least + now.Along * (_tiles.Number(pointer, "_x_max") - least));
                 Part("XPBracket", true); Part("XPPointer", true); Part("XPLastLevel", true); Part("XPNextLevel", true);

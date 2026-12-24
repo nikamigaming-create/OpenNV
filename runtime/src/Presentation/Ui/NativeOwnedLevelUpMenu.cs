@@ -66,7 +66,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
             Name = "LevelUpMenu"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Ignore;
             _records = records; _owner = owner; _completed = completed; _failed = failed;
             if (!skills.Select(skill => skill.ActorValue).SequenceEqual(owner.Skills) ||
-                !perks.Select(perk => new FalloutLevelUpPerkChoice(perk.Form, perk.SourceSha256, perk.MaximumRank)).SequenceEqual(owner.Perks))
+                perks.Count != owner.Perks.Count || !perks.Select(perk => new FalloutLevelUpPerkChoice(perk.Form, perk.SourceSha256, perk.MaximumRank)).ToHashSet().SetEquals(owner.Perks))
                 throw new InvalidDataException("Level-up presentation differs from its authoritative source rows.");
             var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read(SourcePath)).Elements("menu").Single();
             if ((string?)menu.Attribute("name") != "LevelUpMenu")
@@ -220,7 +220,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
         if (_submitted) return;
         var viewportSize = GetViewportRect().Size;
         if (viewportSize.Y <= 0) return;
-        Scale = new(viewportSize.Y / 720, viewportSize.Y / 720);
+        Scale = Vector2.One * viewportSize.Y / 960;
         _tiles.Screen = viewportSize / Scale;
         _tiles.ResolutionConverter = 1 / Scale.Y;
         if (_owner.Page != _lastPage)

@@ -168,7 +168,7 @@ internal partial class RuntimeNativePlayer
                         _combatPerks?.Invoke() ?? [], VatsPerkCondition) * 100);
                 }
                 finally { _vatsConditionTarget = null; }
-                targets.Add(new(actor.Reference, part.Type, name, whole ? name : part.Name.Length == 0 ? "Part " + part.Type : part.Name,
+                targets.Add(new(actor.Reference, part.Type, name, whole ? name : part.Name.Length == 0 ? name : part.Name,
                     Math.Clamp(chance, 0, 100), cost, fraction > 0 && (!whole || chance > 0), source.FormKey, part.ActorValue));
             }
         }

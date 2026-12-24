@@ -19,7 +19,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var casino = Casino(form); var winnings = _scripts.CasinoWinnings;
         int Chips() => _inventory.Item(casino.Chip)?.Count ?? 0;
         var refused = winnings.Level(casino) >= FalloutCasinoWinnings.Banned ? "sGamblingBannedText" : Chips() < Math.Max(1, least) ? "sGamblingBrokeText" :
-            winnings.Earned(form) < earnedBefore ? "sGamblingMinWinText" : null;
+            earnedBefore > 0 && winnings.Earned(form) < earnedBefore ? "sGamblingMinWinText" : null;
         if (refused is not null) { SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, refused)); GD.Print($"OPENNV_CASINO_REFUSED casino={form} game={game} reason={refused}"); return; }
         var fortune = new FalloutFortune(Math.Clamp((int)_playerSkills.Value("Luck"), 1, 10), Random.Shared.NextDouble);
         var seat = new NativeCasinoSeat(casino, least, most, fortune, Chips, change =>

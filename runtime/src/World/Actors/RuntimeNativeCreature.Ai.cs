@@ -259,6 +259,8 @@ internal sealed partial class RuntimeNativeCreature
         Function.GetCurrentAIPackage => Combat?.ScriptCombatPackage ??
             FalloutPackageData.CurrentAiPackageCode(_aiPackage is null ? null : FalloutPackageData.Read(_aiPackage).Procedure),
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("Creature equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
+        Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("Creature equipment has no live owner."))
+            .PackageWeaponInList(_aiRecords ?? throw new NotSupportedException("Weapon list has no source owner."), condition.FormArgument1) ? 1 : 0,
         Function.IsSneaking => Activity.Sneaking || Appearance.Reference is { } self && _aiWorld?.ForcedSneak(self) == true ? 1 : 0,
         Function.IsRunning => Activity.Running ? 1 : 0,
         _ => throw new NotSupportedException($"Creature condition {condition.Owner.FormKey}/{condition.Function} has no native owner."),

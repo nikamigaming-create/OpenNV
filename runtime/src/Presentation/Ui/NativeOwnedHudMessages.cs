@@ -209,6 +209,8 @@ internal sealed partial class NativeOwnedHudMessages : Control
                     _tiles.Text[_objective] = value.Text;
                     var record = _records.GetEffective(current.Event.Source);
                     _tiles.Text[_questTitle] = FalloutDialogueTopic.Text(record.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
+                    // A title of two lines grows upward, away from what is asked beneath it.
+                    _tiles.Bind(_questTitle, "y", Math.Min(0, _tiles.Number(_objective.Parent!, "y") - _tiles.Number(_questTitle, "height")));
                     _tiles.Bind(_checkbox, "visible", current.Event.Kind == FalloutHudEventKind.ObjectiveDisplayed ? 1 : 0);
                     _tiles.Bind(_filledCheckbox, "visible", current.Event.Kind == FalloutHudEventKind.ObjectiveCompleted ? 1 : 0);
                 }
