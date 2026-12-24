@@ -42,6 +42,9 @@ internal static class ReputationContracts
                         "if 0 && GetReputationPct FirstRep 2\nUnownedBadCommand\nendif\n" +
                         "SetReputation FirstRep 0 -8.5\nend"))),
                 Record("GMST", 16, Field("EDID", Text("fReputationBumpVeryMajor")), Field("DATA", BitConverter.GetBytes(12f))),
+                Record("GMST", 17, Field("EDID", Text("fReputationThresholdOne")), Field("DATA", BitConverter.GetBytes(.25f))),
+                Record("GMST", 18, Field("EDID", Text("fReputationThresholdTwo")), Field("DATA", BitConverter.GetBytes(.5f))),
+                Record("GMST", 19, Field("EDID", Text("fReputationThresholdThree")), Field("DATA", BitConverter.GetBytes(.75f))),
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80,
                     Record("REFR", 0x90, Field("NAME", BitConverter.GetBytes(7u)), Field("DATA", new byte[24])),
                     Record("REFR", 0x91, Field("NAME", BitConverter.GetBytes(10u)), Field("DATA", new byte[24])),
@@ -50,6 +53,10 @@ internal static class ReputationContracts
             using var world = new FalloutReferenceWorld(records);
             Require(world.Reputation(Key(1), 0) == 0 && world.Reputation(Key(1), 1) == 0, "Fresh reputation was not source zero.");
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+            var told = new List<(int Fame, int Infamy)>(); world.StandingChanged = (_, fame, infamy) => told.Add((fame, infamy));
+            world.MoveReputation(Key(2), 1, 40); world.MoveReputation(Key(2), 1, 20); world.MoveReputation(Key(2), 1, 10); world.MoveReputation(Key(2), 0, 160);
+            world.SetReputation(Key(2), 1, 0); world.SetReputation(Key(2), 0, 0);
+            Require(told.SequenceEqual([(1, 0), (1, 3)]), "A new standing was not told once, or a value set outright was told.");
             var effects = 0;
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => ++effects));
             var activated = scripts.Activate(Key(0x90), records.RuntimeFormKey(0x14));

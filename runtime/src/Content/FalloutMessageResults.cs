@@ -22,6 +22,9 @@ internal sealed class FalloutMessageResults
         return new(form, caller, _sequence);
     }
 
+    /// <summary>A box that the game puts up by itself. No script asks which button was pressed, and an answer that one still waits for stays its own.</summary>
+    internal FalloutMessageRequest Unasked(FalloutFormKey about, string words) => new(about, about, _sequence = checked(_sequence + 1), words);
+
     internal bool Select(FalloutMessageRequest request, int button)
     {
         if (button is < 0 or > 9) throw new ArgumentOutOfRangeException(nameof(button));

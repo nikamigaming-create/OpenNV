@@ -118,8 +118,16 @@ internal sealed partial class FalloutReferenceWorld
     }
 
     /// <summary>Moves one side of a reputation by so many points, never below nothing nor above what the reputation holds.</summary>
-    internal void MoveReputation(FalloutFormKey form, double axis, double points) =>
+    internal void MoveReputation(FalloutFormKey form, double axis, double points)
+    {
+        var before = (ReputationTier(form, 1), ReputationTier(form, 0));
         SetReputation(form, axis, Math.Clamp(Reputation(form, axis) + points, 0, ReputationSource(form).Capacity));
+        var after = (Fame: ReputationTier(form, 1), Infamy: ReputationTier(form, 0));
+        if (after != before) StandingChanged?.Invoke(form, after.Fame, after.Infamy);
+    }
+
+    /// <summary>What a people thinks of the player has a new name. A value that is set outright says nothing.</summary>
+    internal Action<FalloutFormKey, int, int>? StandingChanged { get; set; }
 
     /// <summary>GetReputationThreshold: how a group sees the player, as seen from both sides (0), the good (1) or the bad (2).</summary>
     internal int ReputationStanding(FalloutFormKey form, double selector) => selector is 0 or 1 or 2

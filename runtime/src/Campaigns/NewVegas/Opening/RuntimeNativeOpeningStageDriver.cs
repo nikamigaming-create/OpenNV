@@ -219,6 +219,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _quests = quests;
         _scripts = scripts;
         _scripts.References!.BindHardcore(() => _scripts.Session.Hardcore);
+        _scripts.References!.StandingChanged = _scripts.ShowStanding;
         BindSourceManualSaves();
         _scripts.References!.BindActorAlert(_pluginStack.RuntimeFormKey(0x14), _player.Activity);
         _player.Activity.Restore(_player.Activity.Capture() with { Sneaking = restore?.State.PlayerSneaking ?? false });

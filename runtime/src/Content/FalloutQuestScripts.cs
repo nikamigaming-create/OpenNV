@@ -11,6 +11,7 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
 {
     internal static FalloutSourceMessage Read(FalloutPluginRecord record)
     {
+        if (record.Signature == "REPU") return new(record.FormKey, "", "", true, []);
         if (record.Signature != "MESG") throw new InvalidDataException("ShowMessage target is not MESG.");
         var fields = record.ReadSubrecords().ToArray();
         string Text(string name, bool required = false)
@@ -38,6 +39,10 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             iconId == 0 ? null : record.Plugin.AdjustFormId(iconId), seconds, (bits & 2) != 0,
             ConditionalButtons: fields.Any(field => field.Signature == "CTDA"));
     }
+
+    /// <summary>The box as it was asked for, with words of its own where it has some. What people think of the player has a heading over them.</summary>
+    internal FalloutSourceMessage Worded(FalloutMessageRequest request, string signature) => signature == "REPU" && request.Words?.Split('\n', 2) is [var title, var text]
+        ? this with { Request = request, Title = title, Text = text } : this with { Request = request, Text = request.Words ?? Text };
 
     internal FalloutSourceMessage ResolveButtons(FalloutPluginStack records, Func<FalloutCondition, float> evaluate)
     {
@@ -360,7 +365,7 @@ internal sealed partial class FalloutQuestScripts
     {
         ArgumentNullException.ThrowIfNull(request);
         if (_presentedMessage?.Request != request) return false;
-        MessageResults.PublishButton(button);
+        if (_records.GetEffective(request.Form).Signature != "REPU") MessageResults.PublishButton(button);
         _presentedMessage = null;
         return true;
     }
@@ -384,6 +389,14 @@ internal sealed partial class FalloutQuestScripts
         message = message with { Request = MessageResults.Begin(form, owner) with { Words = words }, Text = words ?? message.Text };
         if (message.Modal) _messages.Enqueue(message);
         else _inventory.Notifications.Publish([new(FalloutHudEventKind.Message, message.Form, 0, Script: script, Text: words)]);
+    }
+
+    /// <summary>People think otherwise of the player than before, and the game says what they think now.</summary>
+    internal void ShowStanding(FalloutFormKey people, int fame, int infamy)
+    {
+        var standing = FalloutStanding.Read(_records, people, fame, infamy);
+        var request = MessageResults.Unasked(people, standing.Title + "\n" + standing.Description);
+        _messages.Enqueue(FalloutSourceMessage.Read(_records.GetEffective(people)).Worded(request, "REPU"));
     }
 
     internal void SetDelay(FalloutFormKey quest, double seconds)
@@ -440,7 +453,7 @@ internal sealed partial class FalloutQuestScripts
             if (state.PendingCommand is { } pending && pending.SourceSha256 != ScriptHash(instance))
                 throw new InvalidDataException("Saved command continuation differs from its winning script source.");
         }
-        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)) is var read ? read with { Request = request, Text = request.Words ?? read.Text } : read).ToArray();
+        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)).Worded(request, _records.GetEffective(request.Form).Signature)).ToArray();
         if (messages.Any(message => !message.Modal)) throw new NotSupportedException("Saved message needs a timed HUD owner.");
         if (snapshot.Notifications is { } notifications) _inventory.Notifications.Restore(notifications);
         if (snapshot.MessageResults is { } results) MessageResults.Restore(results);
