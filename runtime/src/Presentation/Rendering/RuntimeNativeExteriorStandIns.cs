@@ -19,7 +19,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     // What was read of a block, then which of it stands, then the finished shape.
     private sealed record Listed(Block Block, Thing[] Things);
     private sealed record Baked(Block Block, Thing[] Things, bool[] Shown, ArrayMesh[] Solid, int[] Layers, (ArrayMesh Mesh, int[] Things)[] Trees, ArrayMesh Shade);
-    private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, Color[]? Colors, int[] Indices, string Picture, float Cut, bool BothSides);
+    private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, Color[]? Colors, int[] Indices, int[] Coarse, string Picture, float Cut, bool BothSides);
     private sealed class Resident(Node3D root, GeometryInstance3D[] meshes, Thing[] things, bool[] shown, int[] layers)
     {
         internal readonly Node3D Root = root; internal readonly GeometryInstance3D[] Meshes = meshes; internal readonly Thing[] Things = things;
@@ -29,6 +29,9 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     // A thing is worth drawing until it is about a dot and a half per hundred of the picture's height.
     private const float ReachPerRadius = 60, SmallReach = 320, MostReach = 820, ArriveSeconds = .8f;
     private const int SmallCells = 2, BigCells = 4;
+    // How far, in metres, a shape may stray from the thing itself: about a dot of the picture where it takes over from it, and once more
+    // for the card to choose as soon as that, too, is less than a dot.
+    private const float Fine = .13f, Coarse = .4f, DotsPerRadian = 935;
     private static readonly HashSet<string> Kinds = ["STAT", "SCOL", "TREE", "ACTI", "FURN", "CONT", "DOOR", "TACT", "TERM", "LIGH"];
 
     private FalloutPluginStack _records = null!;
@@ -38,7 +41,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     private bool _retailObjects;
     private Func<FalloutPlacedReference, bool> _enabled = _ => true;
     private Lazy<ILookup<(int X, int Y), (FalloutPlacedReference Reference, FalloutBaseObjectDefinition Base)>> _persistent = null!;
-    private readonly ConcurrentDictionary<(string Model, bool Big), Lazy<Shape[]>> _shapes = new();
+    private readonly ConcurrentDictionary<string, Lazy<Shape[]>> _shapes = new();
     private readonly ConcurrentDictionary<FalloutFormKey, float> _radii = new();
     private NativeFarPictures _pictures = null!;
     private ShaderMaterial _look = null!;
@@ -131,7 +134,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         { Drop(resident); _blocks.Remove(block); _asked.Remove(block); }
         if (_shapes.Count > 2500 && !Busy)
         {
-            var used = _blocks.SelectMany(pair => pair.Value.Things.Select(thing => (thing.Key, pair.Key.Big))).ToHashSet();
+            var used = _blocks.SelectMany(pair => pair.Value.Things.Select(thing => thing.Key)).ToHashSet();
             foreach (var key in _shapes.Keys.Where(key => !used.Contains(key)).ToArray()) _shapes.TryRemove(key, out _);
         }
         var wanted = new List<Block>();
@@ -205,18 +208,17 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     });
 
     /// <summary>A model as it looks from far off: at rest, and with no more corners than can be told apart at that distance.</summary>
-    private Shape[] Simplified(string path, bool big, CancellationToken cancellation)
+    private Shape[] Simplified(string path, CancellationToken cancellation)
     {
         try
         {
             if (!_source.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException("The model is missing.");
-            // About one dot of the picture at the nearest distance this shape is ever seen from.
-            var coarse = big ? .4f : .13f; var shapes = new List<Shape>();
+            var shapes = new List<Shape>();
             foreach (var surface in RuntimeNativeNifMeshBuilder.FarSurfaces(FalloutNifFile.Read(bytes), _units))
             {
                 cancellation.ThrowIfCancellationRequested();
                 var turn = surface.Place.Basis.Orthonormalized(); var bounds = new Aabb(surface.Place * surface.Vertices[0], Vector3.Zero); foreach (var point in surface.Vertices) bounds = bounds.Expand(surface.Place * point);
-                if (bounds.Size.Length() < coarse * 3) continue;
+                if (bounds.Size.Length() < Fine * 3) continue;
                 // Corners that only differ in how they catch the light are one corner from here.
                 var welded = new Dictionary<(Vector3I, Vector2I), int>(); var names = new int[surface.Vertices.Length]; var firsts = new List<int>(); var sums = new List<Vector3>();
                 for (var at = 0; at < names.Length; at++)
@@ -230,33 +232,46 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 var indices = Enumerable.Range(0, surface.Indices.Length / 3).Select(at => (names[surface.Indices[at * 3]], names[surface.Indices[at * 3 + 1]], names[surface.Indices[at * 3 + 2]]))
                     .Where(face => face.Item1 != face.Item2 && face.Item2 != face.Item3 && face.Item3 != face.Item1).SelectMany(face => new[] { face.Item1, face.Item2, face.Item3 }).ToArray();
                 if (indices.Length == 0) continue;
+                var fewer = indices;
                 if (indices.Length > 36)
                 {
                     using var whole = new ImporterMesh(); using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
                     arrays[(int)Mesh.ArrayType.Vertex] = points; arrays[(int)Mesh.ArrayType.Normal] = normals; arrays[(int)Mesh.ArrayType.TexUV] = texture; arrays[(int)Mesh.ArrayType.Index] = indices;
                     whole.AddSurface(Mesh.PrimitiveType.Triangles, arrays); whole.GenerateLods(180, 180, []);
-                    for (var level = 0; level < whole.GetSurfaceLodCount(0); level++) if (whole.GetSurfaceLodSize(0, level) <= coarse) indices = whole.GetSurfaceLodIndices(0, level);
+                    for (var level = 0; level < whole.GetSurfaceLodCount(0); level++)
+                    {
+                        if (whole.GetSurfaceLodSize(0, level) <= Fine) indices = whole.GetSurfaceLodIndices(0, level);
+                        if (whole.GetSurfaceLodSize(0, level) <= Coarse) fewer = whole.GetSurfaceLodIndices(0, level);
+                    }
                 }
-                var kept = new Dictionary<int, int>(); var renamed = new int[indices.Length];
-                for (var at = 0; at < indices.Length; at++) { if (!kept.TryGetValue(indices[at], out var name)) kept.Add(indices[at], name = kept.Count); renamed[at] = name; }
-                var order = new int[kept.Count]; foreach (var (from, to) in kept) order[to] = from;
+                var order = Used(ref indices, ref fewer);
                 shapes.Add(new(Array.ConvertAll(order, at => points[at]), Array.ConvertAll(order, at => normals[at]), Array.ConvertAll(order, at => texture[at]),
-                    paint is null ? null : Array.ConvertAll(order, at => paint[at]), renamed, surface.Picture, surface.Cut, surface.BothSides));
+                    paint is null ? null : Array.ConvertAll(order, at => paint[at]), indices, fewer, surface.Picture, surface.Cut, surface.BothSides));
             }
             // A thing is never seen larger than its own size over the nearest distance; more corners than that shows would be wasted.
             var box = new Aabb(); var any = false; foreach (var point in shapes.SelectMany(shape => shape.Vertices)) { box = any ? box.Expand(point) : new(point, Vector3.Zero); any = true; }
-            var across = box.Size.Length() * 935 / (big ? SmallReach : _least); var total = shapes.Sum(shape => shape.Vertices.Length); var allowed = 60 + across * across * .11f;
-            return total <= allowed ? [.. shapes] : [.. shapes.Select(shape => Clustered(shape, Math.Max(12, shape.Vertices.Length * allowed / total), coarse))];
+            var across = box.Size.Length() * DotsPerRadian / _least; var total = shapes.Sum(shape => shape.Vertices.Length); var allowed = 60 + across * across * .11f;
+            return total <= allowed ? [.. shapes] : [.. shapes.Select(shape => Clustered(shape, Math.Max(12, shape.Vertices.Length * allowed / total)))];
         }
         catch (Exception error) when (error is not OperationCanceledException) { Fault(path, error); return []; }
     }
 
+    /// <summary>Numbers the corners that either set of triangles uses afresh, and returns the old number of each.</summary>
+    private static int[] Used(ref int[] fine, ref int[] coarse)
+    {
+        var names = new Dictionary<int, int>();
+        int Name(int corner) { if (!names.TryGetValue(corner, out var name)) names.Add(corner, name = names.Count); return name; }
+        fine = Array.ConvertAll(fine, Name); coarse = Array.ConvertAll(coarse, Name);
+        var order = new int[names.Count]; foreach (var (from, to) in names) order[to] = from;
+        return order;
+    }
+
     /// <summary>Joins corners that lie close together, in ever larger cells, until few enough are left or the thing would start to thin out.</summary>
-    private static Shape Clustered(Shape whole, float most, float coarse)
+    private static Shape Clustered(Shape whole, float most)
     {
         static float Area(Vector3[] points, int[] faces) { var sum = 0f; for (var at = 0; at < faces.Length; at += 3) sum += (points[faces[at + 1]] - points[faces[at]]).Cross(points[faces[at + 2]] - points[faces[at]]).Length(); return sum; }
         var covered = Area(whole.Vertices, whole.Indices); var best = whole;
-        for (var cell = coarse; cell < coarse * 12 && best.Vertices.Length > most; cell *= 1.4f)
+        for (var cell = Fine; cell < Fine * 12 && best.Vertices.Length > most; cell *= 1.4f)
         {
             var names = new int[whole.Vertices.Length]; var cells = new Dictionary<(Vector3I, int), int>(); var kept = new List<int>();
             for (var at = 0; at < names.Length; at++)
@@ -265,16 +280,19 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 var key = (new Vector3I((int)MathF.Floor(point.X), (int)MathF.Floor(point.Y), (int)MathF.Floor(point.Z)), side);
                 if (!cells.TryGetValue(key, out names[at])) { cells.Add(key, names[at] = kept.Count); kept.Add(at); }
             }
-            var faces = new List<int>(); var seen = new HashSet<(int, int, int)>();
-            for (var at = 0; at < whole.Indices.Length; at += 3)
+            int[] Joined(int[] before)
             {
-                int a = names[whole.Indices[at]], b = names[whole.Indices[at + 1]], c = names[whole.Indices[at + 2]]; if (a == b || b == c || c == a) continue;
-                var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b); if (seen.Add(turned)) { faces.Add(a); faces.Add(b); faces.Add(c); }
+                var faces = new List<int>(); var seen = new HashSet<(int, int, int)>();
+                for (var at = 0; at < before.Length; at += 3)
+                {
+                    int a = names[before[at]], b = names[before[at + 1]], c = names[before[at + 2]]; if (a == b || b == c || c == a) continue;
+                    var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b); if (seen.Add(turned)) { faces.Add(a); faces.Add(b); faces.Add(c); }
+                }
+                return [.. faces];
             }
-            var points = kept.Select(at => whole.Vertices[at]).ToArray(); var indices = faces.ToArray(); if (indices.Length == 0 || Area(points, indices) < covered * .72f) break;
-            var used = new Dictionary<int, int>(); for (var at = 0; at < indices.Length; at++) { if (!used.TryGetValue(indices[at], out var name)) used.Add(indices[at], name = used.Count); indices[at] = name; }
-            var order = new int[used.Count]; foreach (var (from, to) in used) order[to] = kept[from];
-            best = whole with { Vertices = Array.ConvertAll(order, at => whole.Vertices[at]), Normals = Array.ConvertAll(order, at => whole.Normals[at]), Uv = Array.ConvertAll(order, at => whole.Uv[at]), Colors = whole.Colors is { } paint ? Array.ConvertAll(order, at => paint[at]) : null, Indices = indices };
+            var points = kept.Select(at => whole.Vertices[at]).ToArray(); int[] indices = Joined(whole.Indices), fewer = Joined(whole.Coarse); if (indices.Length == 0 || Area(points, indices) < covered * .72f) break;
+            var order = Array.ConvertAll(Used(ref indices, ref fewer), at => kept[at]);
+            best = whole with { Vertices = Array.ConvertAll(order, at => whole.Vertices[at]), Normals = Array.ConvertAll(order, at => whole.Normals[at]), Uv = Array.ConvertAll(order, at => whole.Uv[at]), Colors = whole.Colors is { } paint ? Array.ConvertAll(order, at => paint[at]) : null, Indices = indices, Coarse = fewer };
         }
         return best;
     }
@@ -282,7 +300,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     private Baked Bake(Block block, Thing[] things, bool[] shown, CancellationToken cancellation)
     {
         var origin = Origin(block); var layers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); var solid = new List<ArrayMesh>(); var trees = new Dictionary<string, (ArrayMesh Mesh, Vector3[] Shade, List<int> Things)>();
-        var points = new List<Vector3>(); var normals = new List<Vector3>(); var uv = new List<Vector2>(); var colours = new List<Color>(); var indices = new List<int>(); var looks = new List<byte>(); var stands = new List<byte>();
+        var points = new List<Vector3>(); var normals = new List<Vector3>(); var uv = new List<Vector2>(); var colours = new List<Color>(); var indices = new List<int>(); var fewer = new List<int>(); var looks = new List<byte>(); var stands = new List<byte>();
         // What keeps the sun away. Only the corners' places count for that, so the whole block is one shape.
         var shade = new List<Vector3>();
         void Half4(float a, float b, float c, float d) { foreach (var value in (ReadOnlySpan<float>)[a, b, c, d]) { var bits = BitConverter.HalfToUInt16Bits((Half)value); stands.Add((byte)bits); stands.Add((byte)(bits >> 8)); } }
@@ -292,9 +310,9 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray(); arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.Color] = colours.ToArray();
             arrays[(int)Mesh.ArrayType.Custom0] = looks.ToArray(); arrays[(int)Mesh.ArrayType.Custom1] = stands.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift | (ulong)Mesh.ArrayCustomFormat.RgbaHalf << (int)Mesh.ArrayFormat.FormatCustom1Shift));
-            solid.Add(mesh); points.Clear(); normals.Clear(); uv.Clear(); colours.Clear(); indices.Clear(); looks.Clear(); stands.Clear();
+            var mesh = new ArrayMesh(); using var choices = new Godot.Collections.Dictionary(); if (fewer.Count != 0 && fewer.Count < indices.Count) choices.Add(Coarse, fewer.ToArray());
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, lods: choices, flags: (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift | (ulong)Mesh.ArrayCustomFormat.RgbaHalf << (int)Mesh.ArrayFormat.FormatCustom1Shift));
+            solid.Add(mesh); points.Clear(); normals.Clear(); uv.Clear(); colours.Clear(); indices.Clear(); fewer.Clear(); looks.Clear(); stands.Clear();
         }
         try
         {
@@ -318,7 +336,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                     continue;
                 }
                 var turn = thing.Place.Basis.Orthonormalized(); var at = thing.Place.Origin - origin;
-                foreach (var shape in _shapes.GetOrAdd((thing.Key, block.Big), key => new(() => Simplified(key.Model, key.Big, cancellation))).Value)
+                foreach (var shape in _shapes.GetOrAdd(thing.Key, key => new(() => Simplified(key, cancellation))).Value)
                 {
                     if (!layers.TryGetValue(shape.Picture, out var layer)) layers.Add(shape.Picture, layer = _pictures.Take(shape.Picture));
                     if (layer < 0) continue;
@@ -330,6 +348,8 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                         looks.Add((byte)layer); looks.Add((byte)(layer >> 8)); looks.Add((byte)Math.Round(shape.Cut * 255)); looks.Add(shape.BothSides ? (byte)255 : (byte)0); Half4(at.X, at.Z, thing.Reach, 0);
                     }
                     foreach (var corner in shape.Indices) indices.Add(first + corner);
+                    // Small things are gone before they could do with less.
+                    if (block.Big) foreach (var corner in shape.Coarse) fewer.Add(first + corner);
                     // Wire and leaves let about half of the sun through: every other triangle of them stands in its way.
                     var stride = shape.Cut > 0 ? 6 : 3;
                     for (var face = 0; face < shape.Indices.Length; face += stride)
@@ -410,7 +430,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 if (!FRONT_FACING && both < 0.5 || opennv_detail_hidden(FRAGCOORD.xy)) discard;
                 vec4 seen = texture(pictures, vec3(UV, layer));
                 // Leaves and wire keep their fullness though the picture is small.
-                vec2 span = UV * 256.0; float level = max(0.0, 0.5 * log2(max(dot(dFdx(span), dFdx(span)), dot(dFdy(span), dFdy(span)))));
+                vec2 span = UV * {{NativeFarPictures.Side}}.0; float level = max(0.0, 0.5 * log2(max(dot(dFdx(span), dFdx(span)), dot(dFdy(span), dFdy(span)))));
                 if (cut > 0.0 && seen.a * (1.0 + level * 0.25) < cut) discard;
                 vec3 base = seen.rgb * COLOR.rgb;
                 ALBEDO = base; EMISSION = base * owned_environment_ambient(); FOG = vec4(owned_environment_fog_color(), source_fog_factor);

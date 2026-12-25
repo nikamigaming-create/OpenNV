@@ -151,10 +151,13 @@ internal static class NativeRayProgram
             return blocked(at.place, toward, FAR, max(6.0, leaves), 20000.0) ? 0.0 : 1.0;
         }
         float sky_open(Surface at, int part) {
-            if (at.away > 150.0) return 1.0;
+            // Corners darken until, far off, what they darken is only a few dots across.
+            float gone = smoothstep(300.0, 700.0, at.away);
+            if (gone >= 1.0) return 1.0;
             float share = (float(part) + 0.5) / 16.0;
             vec3 toward = normalize(at.facing * sqrt(1.0 - share) + around(at.facing, float(part) * 2.39996, sqrt(share)));
-            return blocked(at.place, toward, NEAR, 0.0, 0.3 + 2.2 * fract(float(part) * 0.618034)) ? 0.0 : 1.0;
+            uint around_it = leaves_full_world(at.place, toward) > 0.0 ? NEAR : FAR;
+            return blocked(at.place, toward, around_it, 0.0, 0.3 + 2.2 * fract(float(part) * 0.618034)) ? gone : 1.0;
         }
         void sun_and_sky(ivec2 at) {
             Surface seen = surface_at(min(at * what.share + what.share / 2, size() - 1));

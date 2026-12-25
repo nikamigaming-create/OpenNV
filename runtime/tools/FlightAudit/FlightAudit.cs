@@ -177,6 +177,7 @@ public sealed partial class FlightAudit : Node
             GD.Print($"OPENNV_FILM_TO {Engine.GetProcessFrames()}");
             var landing = Time.GetTicksMsec(); _game.Flight.Land(); await Until(() => !FreeFlight.Settling, 60, "The ground was not loaded again"); GD.Print($"OPENNV_FLIGHT_SETTLED seconds={(Time.GetTicksMsec() - landing) / 1000f:f2}"); await Frames(60); await Shot(plan[0], "landed");
             var off = GetViewport().GetCamera3D().GlobalPosition.DistanceTo(stood); GD.Print($"OPENNV_FLIGHT_LANDED off={off:f2} {_game.FlightState}"); if (off > 2) throw new InvalidOperationException($"The player is {off:f1} m from where the camera left them.");
+            GD.Print($"OPENNV_FLIGHT_OWNERS {Diagnostics.RuntimeFrameWork.Busiest(Engine.GetProcessFrames())}");
             GD.Print($"OPENNV_FLIGHT_PASS metres={total:f0} frames={frames} slow={slow} {work}"); GetTree().Quit();
         }
         catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }

@@ -18,6 +18,10 @@ internal static class RuntimeFrameWork
         maximumMilliseconds = Maximum[(int)owner] * (1000.0 / Stopwatch.Frequency)
     }).ToArray();
 
+    /// <summary>The owners that took longest, in milliseconds of every one of so many frames.</summary>
+    internal static string Busiest(ulong frames, int count = 12) => string.Join(' ', Enum.GetValues<Owner>().OrderByDescending(owner => Ticks[(int)owner]).Take(count)
+        .Select(owner => FormattableString.Invariant($"{owner}={Ticks[(int)owner] * 1000.0 / Stopwatch.Frequency / Math.Max(1.0, frames):f2}")));
+
     internal readonly struct Scope(Owner owner) : IDisposable
     {
         private readonly long _started = Stopwatch.GetTimestamp();

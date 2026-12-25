@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// </summary>
 internal sealed class NativeFarPictures : IDisposable
 {
-    private const int Side = 256, Most = 2048;
+    internal const int Side = 256; private const int Most = 2048;
     private readonly object _gate = new();
     private readonly Dictionary<string, int> _layers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, int> _uses = [];
