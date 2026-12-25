@@ -48,7 +48,7 @@ internal static class ClassicPropMaterials
         recolored.GenerateMipmaps();
         var replacement = (ShaderMaterial)shader.Duplicate();
         replacement.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(recolored)));
-        replacement.SetMeta("classic_source_palette", rule.Color); return replacement;
+        replacement.SetMeta("classic_source_palette", rule.Color); return NativeHold.Keep(replacement);
     }
 
     /// <summary>Gives a model the overall colour of its picture and leaves its own markings as they are.</summary>

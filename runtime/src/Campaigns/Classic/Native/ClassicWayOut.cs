@@ -80,7 +80,7 @@ internal static class ClassicWayOut
                 Vector3 a = At(step, row), b = At(step + 1, row), c = At(step + 1, row + 1), d = At(step, row + 1); var clock = (c - a).Cross(b - a).Dot(-way) > 0;
                 foreach (var corner in clock ? new[] { a, b, c, a, c, d } : [a, c, b, a, d, c]) made.AddVertex(corner);
             }
-        made.Index(); made.GenerateNormals(); root.AddChild(new MeshInstance3D { Name = "WayOutFaceRock", Mesh = made.Commit(), MaterialOverride = stone, Layers = ClassicWorldPreview.CaveCeilingLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        made.Index(); made.GenerateNormals(); root.AddChild(new MeshInstance3D { Name = "WayOutFaceRock", Mesh = NativeHold.Keep(made.Commit()), MaterialOverride = stone, Layers = ClassicWorldPreview.CaveCeilingLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return root;
     }
 
@@ -118,7 +118,7 @@ internal static class ClassicWayOut
                     Vector3 a = At(ring, step), b = At(ring, step + 1), c = At(ring + 1, step + 1), d = At(ring + 1, step); var inward = from + way * rings[ring] + Vector3.Up * high * .4f - (a + c) / 2; var clock = (c - a).Cross(b - a).Dot(inward) > 0;
                     foreach (var corner in clock ? new[] { a, b, c, a, c, d } : [a, c, b, a, d, c]) walls.AddVertex(corner);
                 }
-            walls.Index(); walls.GenerateNormals(); Add(walls.Commit(), stone, "WayOutRock");
+            walls.Index(); walls.GenerateNormals(); Add(NativeHold.Keep(walls.Commit()), stone, "WayOutRock");
         }
         using (var floor = new SurfaceTool())
         {
@@ -127,7 +127,7 @@ internal static class ClassicWayOut
             {
                 Vector3 a = At(ring, 0), b = At(ring, round), c = At(ring + 1, round), d = At(ring + 1, 0); foreach (var corner in (c - a).Cross(b - a).Y > 0 ? new[] { a, b, c, a, c, d } : [a, c, b, a, d, c]) floor.AddVertex(corner with { Y = -.035f });
             }
-            Add(floor.Commit(), ground, "WayOutFloor");
+            Add(NativeHold.Keep(floor.Commit()), ground, "WayOutFloor");
         }
         var end = from + way * (Deep - .05f) + side * (cave ? Deep * Deep * .02f : 0) + Vector3.Up * high / 2; var pane = NativeHold.Keep(new ShaderMaterial { Shader = Light });
         pane.SetShaderParameter("bright", outside ? 2.6f : .1f); var beyond = Add(NativeHold.Keep(new QuadMesh { Size = new(wide * 1.3f, high * 1.3f) }), pane, "WayOutLight"); beyond.Position = end; beyond.Basis = Basis.LookingAt(way, Vector3.Up);

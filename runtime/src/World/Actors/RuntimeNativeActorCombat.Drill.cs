@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -84,7 +85,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private Node? FirstInReach(Vector3 to)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(BodyPoint, to, _mask);
+        using var query = NativeRays.Between(BodyPoint, to, _mask);
         query.Exclude = CollisionRids;
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 ? null : hit["collider"].AsGodotObject() as Node;

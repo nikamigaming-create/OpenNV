@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Xml.Linq;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -60,8 +61,8 @@ internal partial class NativeOwnedNameMenu : Control
         var nativeFont = _font.CreateFontFile();
         _entry.AddThemeFontOverride("font", nativeFont);
         _entry.AddThemeFontSizeOverride("font_size", nativeFont.FixedSize);
-        _entry.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
-        _entry.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        _entry.AddThemeStyleboxOverride("normal", NativeHold.Keep(new StyleBoxEmpty()));
+        _entry.AddThemeStyleboxOverride("focus", NativeHold.Keep(new StyleBoxEmpty()));
         _entry.AddThemeColorOverride("font_color", _color);
         _entry.AddThemeColorOverride("caret_color", _color);
         AddChild(_entry);

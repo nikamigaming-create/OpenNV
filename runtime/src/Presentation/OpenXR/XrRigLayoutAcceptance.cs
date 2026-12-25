@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Gameplay.Settings;
 
@@ -97,7 +98,7 @@ internal static class XrRigLayoutAcceptance
             .ToArray();
         if (!actionNames.SequenceEqual(expectedActions, StringComparer.Ordinal))
             throw new InvalidOperationException("OpenNV OpenXR action names are incomplete.");
-        var interactionProfiles = actionMap.Get("interaction_profiles").AsGodotArray()
+        var interactionProfiles = NativeHold.Keep(actionMap).Get("interaction_profiles").AsGodotArray()
             .Select(value => value.AsGodotObject() as Resource
                 ?? throw new InvalidOperationException(
                     "OpenNV OpenXR interaction profile is invalid."))

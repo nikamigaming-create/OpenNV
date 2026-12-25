@@ -81,14 +81,14 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             Current = true,
             // Functional fragment masks must not inherit the world image-space
             // compositor or advance its shared HDR adaptation history.
-            Compositor = new Compositor(),
-            Environment = new Godot.Environment
+            Compositor = NativeHold.Keep(new Compositor()),
+            Environment = NativeHold.Keep(new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Colors.Black,
                 TonemapMode = Godot.Environment.ToneMapper.Linear,
                 TonemapExposure = 1,
-            }
+            })
         };
         try
         {
@@ -158,7 +158,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
                         var name = uniform.AsGodotDictionary()["name"].AsString();
                         material.SetShaderParameter(name, original.GetShaderParameter(name));
                     }
-                    _materials.Add(material); copy.SetSurfaceOverrideMaterial(surface, material);
+                    _materials.Add(material); copy.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(material));
                 }
             }
             _camera.CullMask = QueryLayer;

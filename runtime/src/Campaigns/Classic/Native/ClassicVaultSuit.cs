@@ -25,7 +25,7 @@ internal static class ClassicVaultSuit
         var female = suit.Groups[1].Value is "f" or "F"; var letter = female ? "f" : "m";
         if (Sewn(content, letter + ".dds", female, true) is not { } cloth || Sewn(content, letter + "_n.dds", female, false) is not { } relief) return source;
         var numbered = (ShaderMaterial)shader.Duplicate(); numbered.ResourceName = source.ResourceName;
-        numbered.SetShaderParameter("base_map", cloth); numbered.SetShaderParameter("normal_map", relief); return numbered;
+        numbered.SetShaderParameter("base_map", cloth); numbered.SetShaderParameter("normal_map", relief); return NativeHold.Keep(numbered);
     }
 
     private static Texture2D? Sewn(RuntimeLiveContentSource content, string ending, bool female, bool collar)

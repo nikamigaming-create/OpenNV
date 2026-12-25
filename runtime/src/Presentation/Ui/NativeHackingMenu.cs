@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -34,11 +35,11 @@ internal sealed partial class NativeHackingMenu : Control
             ProcessMode = ProcessModeEnum.Always;
             MouseFilter = MouseFilterEnum.Stop;
             SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            Theme = new Theme
+            Theme = NativeHold.Keep(new Theme
             {
-                DefaultFont = new SystemFont { FontNames = ["Consolas", "DejaVu Sans Mono", "Liberation Mono"] },
+                DefaultFont = NativeHold.Keep(new SystemFont { FontNames = ["Consolas", "DejaVu Sans Mono", "Liberation Mono"] }),
                 DefaultFontSize = 18
-            };
+            });
             var ink = new Color(.35f, 1, .55f);
             AddThemeColorOverride("font_color", ink);
             var background = new ColorRect { Color = new(0, .025f, .01f, .98f), MouseFilter = MouseFilterEnum.Ignore };
@@ -99,14 +100,14 @@ internal sealed partial class NativeHackingMenu : Control
         catch { DisconnectButtons(); Free(); throw; }
     }
 
-    private static StyleBoxFlat Style(Color color) => new()
+    private static StyleBoxFlat Style(Color color) => NativeHold.Keep(new StyleBoxFlat()
     {
         BgColor = color,
         ContentMarginLeft = 0,
         ContentMarginRight = 0,
         ContentMarginTop = 0,
         ContentMarginBottom = 0
-    };
+    });
 
     private static int Index(int column, int row, int character) => (column * Rows + row) * Characters + character;
 

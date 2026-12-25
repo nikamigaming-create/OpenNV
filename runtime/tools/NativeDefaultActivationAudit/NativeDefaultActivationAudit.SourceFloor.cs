@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Godot;
@@ -87,7 +88,7 @@ public partial class NativeDefaultActivationAudit
         string? support = null;
         foreach (var point in rig.AimPoints)
         {
-            using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * .2f, point - Vector3.Up * .8f, 1);
+            using var ray = NativeRays.Between(point + Vector3.Up * .2f, point - Vector3.Up * .8f, 1);
             ray.CollideWithAreas = false;
             var hit = actor.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (hit.Count == 0 || hit["normal"].AsVector3().Y < .7f) continue;

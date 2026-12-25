@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -18,8 +19,8 @@ internal sealed partial class RuntimeNativeEffectShader : Node
             ALBEDO = ALPHA > 0.0 ? (edge.rgb * glow + fill.rgb * flat_part) / (glow + flat_part) : vec3(0.0);
         }
         """;
-    private static readonly Lazy<Shader> Added = new(() => new Shader { Code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;\n" + Body });
-    private static readonly Lazy<Shader> Mixed = new(() => new Shader { Code = "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;\n" + Body });
+    private static readonly Lazy<Shader> Added = new(() => NativeShare.Share(new Shader { Code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;\n" + Body }));
+    private static readonly Lazy<Shader> Mixed = new(() => NativeShare.Share(new Shader { Code = "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;\n" + Body }));
     private FalloutEffectShader _source = null!;
     private ShaderMaterial _material = null!;
     private GeometryInstance3D[] _parts = [];

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -30,7 +31,7 @@ internal sealed partial class RuntimeNativePool : Node3D
                 var from = at + Vector3.Up * .1f;
                 if (level > from.Y)
                 {
-                    using var query = PhysicsRayQueryParameters3D.Create(new(at.X, level, at.Z), from, solid);
+                    using var query = NativeRays.Between(new(at.X, level, at.Z), from, solid);
                     if (who is CollisionObject3D own) query.Exclude = [own.GetRid()];
                     using var hit = here.DirectSpaceState.IntersectRay(query); if (hit.Count != 0) continue;
                 }

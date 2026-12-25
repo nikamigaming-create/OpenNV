@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Presentation.Ui;
 
@@ -71,7 +72,7 @@ public partial class NativeMenuGeometryProjectionAudit : Node
                     using var indexValue = Variant.From(new[] { 0, 1, 2 });
                     arrays[(int)Mesh.ArrayType.Index] = indexValue;
                 }
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                mesh.AddTriangles(arrays);
                 mesh.SurfaceSetMaterial(0, material);
                 var instance = new MeshInstance3D { Name = name, Mesh = mesh };
                 view.AddChild(instance); return instance;

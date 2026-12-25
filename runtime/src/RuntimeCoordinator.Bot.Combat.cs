@@ -9,6 +9,7 @@ using OpenNV.Runtime.InputSystem;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
 using NumericVector = System.Numerics.Vector3;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -233,9 +234,9 @@ public partial class RuntimeCoordinator
     private (string? Reference, string? Collider) NativeBotCombatRay(RuntimeNativePlayer player, Vector3 from, Vector3 to)
     {
         if (!from.IsFinite() || !to.IsFinite() || from.DistanceSquaredTo(to) < .0001f) return (null, "invalid-ray");
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, player.CollisionMask | player.CollisionLayer);
+        using var query = NativeRays.Between(from, to, player.CollisionMask | player.CollisionLayer);
         query.CollideWithAreas = true; query.HitBackFaces = false;
-        query.Exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
+        query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
         using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node contact)
             return (null, "no-native-source-contact");

@@ -24,7 +24,7 @@ internal static class NativeNifEnvironmentTexture
         if (caps != 0xfe00 || (payload.Length - 128) % 6 != 0)
             throw new InvalidDataException($"NIF environment DDS has incomplete cube faces or unsupported dimensions: {source}");
         var faceBytes = (payload.Length - 128) / 6;
-        var images = new Godot.Collections.Array<Image>();
+        var images = new Godot.Collections.Array<Image>(); var passing = new List<PassingPicture>();
         try
         {
             foreach (var face in FaceOrder)
@@ -34,13 +34,13 @@ internal static class NativeNifEnvironmentTexture
                 BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(112), 0);
                 payload.AsSpan(128 + face * faceBytes, faceBytes).CopyTo(bytes.AsSpan(128));
                 var image = NativeHold.Keep(new Image());
-                images.Add(image);
+                images.Add(image); passing.Add(new(image));
                 var error = image.LoadDdsFromBuffer(bytes);
                 if (error != Error.Ok || image.IsEmpty())
                     throw new InvalidDataException($"NIF environment cube face {face} failed decoding: {source}, {error}");
             }
             NativeDdsTexture.PreserveCubeAlpha(images);
-            var texture = new Cubemap();
+            var texture = NativeHold.Keep(new Cubemap());
             var result = texture.CreateFromImages(images);
             if (result != Error.Ok)
             {
@@ -50,6 +50,6 @@ internal static class NativeNifEnvironmentTexture
             texture.SetMeta("opennv_environment_texture_kind", "cube");
             return texture;
         }
-        finally { foreach (var image in images) image.Dispose(); }
+        finally { foreach (var picture in passing) picture.Dispose(); }
     }
 }

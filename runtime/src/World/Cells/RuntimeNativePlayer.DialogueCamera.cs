@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -49,7 +50,7 @@ internal partial class RuntimeNativePlayer
         var offsets = new[] { 0f, .45f, -.45f, Mathf.Pi, Mathf.Pi - .45f, Mathf.Pi + .45f };
         var best = yaw;
         float bestScore = float.NegativeInfinity;
-        using var ray = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Up, CollisionMask, SelfQueryBodies);
+        using var ray = NativeRays.Between(Vector3.Zero, Vector3.Up, CollisionMask, SelfQueryBodies);
         ray.HitBackFaces = false;
         foreach (float offset in offsets)
         {

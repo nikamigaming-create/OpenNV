@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
@@ -43,6 +44,6 @@ internal sealed class NativeRayPictures
             UsageBits = RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.StorageBit
         };
         using var view = new RDTextureView();
-        return _device.TextureCreate(format, view);
+        return _device.TextureCreate(format, view, NativeHold.Keep(new Godot.Collections.Array<byte[]>()));
     }
 }

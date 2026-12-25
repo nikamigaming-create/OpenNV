@@ -76,7 +76,7 @@ internal static class ClassicTwinFaces
         {
             var own = sheets[surface][(int)Mesh.ArrayType.Vertex].AsVector3Array();
             for (var at = 0; at < own.Length; at++) if (shift.TryGetValue(spot[starts[surface] + at], out var step)) own[at] += step;
-            sheets[surface][(int)Mesh.ArrayType.Vertex] = own; parted.AddSurfaceFromArrays(mesh.SurfaceGetPrimitiveType(surface), sheets[surface]); parted.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); parted.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+            sheets[surface][(int)Mesh.ArrayType.Vertex] = own; parted.Add(mesh.SurfaceGetPrimitiveType(surface), NativeHold.Keep(sheets[surface])); parted.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); parted.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
         }
         return parted;
 

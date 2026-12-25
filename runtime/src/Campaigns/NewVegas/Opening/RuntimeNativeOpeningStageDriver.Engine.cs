@@ -99,7 +99,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             case "resetxp": _experience.SetLevel(1); return true;
             case "killplayer": _vitals.Publish(Vitals with { HitPoints = 0 }); return true;
             case "setpackduration": _packageEnds[target] = Math.Max(0, numbers[0]); return true;
-            case "setweather" when _skyLighting is not null: _skyLighting.ForceWeather(forms[0], numbers.Count > 0 && numbers[0] != 0); return true;
+            case "setweather" when _skyLighting is not null: _skyLighting.ForceWeather(forms[0], numbers.Count > 0 && numbers[0] != 0, atOnce: false); return true;
             case "pipboyradio":
                 if (forms.Count == 1) Radio.SelectPipBoy(forms[0]);
                 else if (numbers[0] == 0) _scripts.References!.PipBoyRadio.Off();

@@ -14,6 +14,13 @@ internal static class NativeWaterMaterial
     private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey, bool), Filled>> Made = new();
     private static Texture2D? _still;
 
+    // Water without waves.
+    private static ImageTexture Still()
+    {
+        using var level = new PassingPicture(Image.CreateFromData(1, 1, false, Image.Format.L8, [128]));
+        return NativeShare.Share(ImageTexture.CreateFromImage(level.Image));
+    }
+
     /// <summary>A look, and the water that it shows now.</summary>
     private sealed class Filled(ShaderMaterial look, float units) { internal readonly ShaderMaterial Look = look; internal readonly float Units = units; internal FalloutFormKey? Of; }
 
@@ -48,7 +55,7 @@ internal static class NativeWaterMaterial
         var made = Made.GetOrCreateValue(content);
         if (!made.TryGetValue((water, far), out var filled) || !GodotObject.IsInstanceValid(filled.Look))
         {
-            if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = NativeHold.Keep(new Shader { Code = Code(far) }));
+            if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = NativeShare.Share(new Shader { Code = Code(far) }));
             made[(water, far)] = filled = new(NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity }), units);
         }
         Fill(records, content, water, filled);
@@ -68,7 +75,7 @@ internal static class NativeWaterMaterial
             path = FalloutNifSurfaceInputs.TexturePath(path); if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
             if (content.TryRead(path, null, out var bytes, out var identity)) noise = NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path);
         }
-        Set("noise", noise ?? (_still ??= ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.L8, [128])))); Set("tile", look.Tile * units);
+        Set("noise", noise ?? (_still ??= Still())); Set("tile", look.Tile * units);
         Set("wind", new Vector3(Mathf.DegToRad(look.WindDegrees[0]), Mathf.DegToRad(look.WindDegrees[1]), Mathf.DegToRad(look.WindDegrees[2]))); Set("speed", Three(look.WindSpeed));
         Set("amplitude", Three(look.LayerAmplitude)); Set("shallow", Three(look.Shallow)); Set("deep", Three(look.Deep)); Set("mirror", Three(look.Reflection));
         Set("murk", new Vector3(look.FogNear * units, look.FogFar * units, look.FogAmount)); Set("under", new Vector3(look.UnderNear * units, look.UnderFar * units, look.UnderAmount));

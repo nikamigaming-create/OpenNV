@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -163,8 +164,8 @@ public partial class RuntimeCoordinator
                         var blocked = 0;
                         foreach (var aim in new[] { target, target + Vector3.Up * radius * 0.6f, target - Vector3.Up * radius * 0.6f })
                         {
-                            var query = PhysicsRayQueryParameters3D.Create(aim, candidate);
-                            if (root.GetWorld3D().DirectSpaceState.IntersectRay(query).Count != 0) blocked++;
+                            var query = NativeRays.Between(aim, candidate);
+                            if (root.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query)).Count != 0) blocked++;
                         }
                         if (blocked >= bestBlocked) continue;
                         bestBlocked = blocked; bestPosition = candidate; selectedAngle = degrees;
@@ -274,8 +275,8 @@ public partial class RuntimeCoordinator
                 var position = target + initialOffset.Rotated(Vector3.Up, angle);
                 if (position.DistanceSquaredTo(camera.GlobalPosition) > 0.000001f)
                 {
-                    var motion = PhysicsRayQueryParameters3D.Create(camera.GlobalPosition, position);
-                    if (camera.GetWorld3D().DirectSpaceState.IntersectRay(motion).Count == 0)
+                    var motion = NativeRays.Between(camera.GlobalPosition, position);
+                    if (camera.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(motion)).Count == 0)
                         camera.GlobalPosition = position;
                 }
                 camera.LookAt(target, Vector3.Up);

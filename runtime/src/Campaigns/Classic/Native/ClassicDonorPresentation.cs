@@ -57,7 +57,7 @@ internal static class ClassicDonorPresentation
             var plain = NativeHold.Keep(new ArrayMesh()); var fewer = false;
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
-                var arrays = mesh.SurfaceGetArrays(surface); var kind = mesh.SurfaceGetPrimitiveType(surface);
+                using var arrays = mesh.SurfaceGetArrays(surface); var kind = mesh.SurfaceGetPrimitiveType(surface);
                 if (kind == Mesh.PrimitiveType.Triangles && arrays[(int)Mesh.ArrayType.Index].AsInt32Array() is { Length: > 0 } order)
                 {
                     var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var seen = new Dictionary<Vector3I, List<(Vector3 Middle, Vector3 Way)>>(); var kept = new List<int>(order.Length);
@@ -78,7 +78,7 @@ internal static class ClassicDonorPresentation
                     }
                     if (kept.Count < order.Length && kept.Count > 0) { arrays[(int)Mesh.ArrayType.Index] = kept.ToArray(); fewer = true; }
                 }
-                plain.AddSurfaceFromArrays(kind, arrays, null, null, mesh.SurfaceGetFormat(surface) & (Mesh.ArrayFormat)~((1L << (int)Mesh.ArrayType.Max) - 1)); plain.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); plain.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+                plain.Add(kind, arrays, mesh.SurfaceGetFormat(surface) & (Mesh.ArrayFormat)~((1L << (int)Mesh.ArrayType.Max) - 1)); plain.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); plain.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
             }
             if (!fewer) { plain.Dispose(); return mesh; }
             plain.CustomAabb = mesh.CustomAabb; return plain;
@@ -111,7 +111,7 @@ internal static class ClassicDonorPresentation
                 if (mesh.GetActiveMaterial(surface) is not StandardMaterial3D plain) continue;
                 var cull = Sides(mesh.Mesh, surface) == "classic_open_shell" ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back; if (plain.CullMode == cull) continue;
                 if (!made.TryGetValue((plain, cull), out var turned)) { turned = (StandardMaterial3D)plain.Duplicate(); turned.CullMode = cull; made.Add((plain, cull), turned); }
-                mesh.SetSurfaceOverrideMaterial(surface, turned);
+                mesh.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(turned));
             }
     }
 
@@ -228,6 +228,6 @@ internal static class ClassicDonorPresentation
         if (NativeSurfacePass.For(source.Shader)?.Blend != FalloutNifBlendMode.SourceAlpha) return material;
         var result = (ShaderMaterial)source.Duplicate();
         result.SetMeta("classic_opaque_coverage", "constant-material-alpha;opaque-texture;no-vertex-alpha-or-controller");
-        return result;
+        return NativeHold.Keep(result);
     }
 }

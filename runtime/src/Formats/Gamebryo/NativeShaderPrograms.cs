@@ -13,7 +13,7 @@ internal static class NativeShaderPrograms
         // Models are made on more than one thread.
         lock (Programs)
         {
-            if (!Programs.TryGetValue(code, out var program)) Programs.Add(code, program = NativeHold.Keep(new Shader { Code = code }));
+            if (!Programs.TryGetValue(code, out var program)) Programs.Add(code, program = NativeShare.Share(new Shader { Code = code }));
             return program;
         }
     }

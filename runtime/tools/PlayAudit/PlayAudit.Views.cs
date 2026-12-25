@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.World.Actors;
@@ -126,7 +127,7 @@ public sealed partial class PlayAudit
                 var hit = ray.HasValue ? player.HexBoard?.AimPoint(ray.Value) : null;
                 var excluded = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
                 using var owner = (Godot.Collections.Array)excluded;
-                using var query = PhysicsRayQueryParameters3D.Create(player.Camera.GlobalPosition, point,
+                using var query = NativeRays.Between(player.Camera.GlobalPosition, point,
                     player.CollisionMask | player.CollisionLayer, excluded);
                 query.CollideWithAreas = true;
                 using var probe = space.IntersectRay(query);

@@ -200,16 +200,16 @@ internal sealed partial class NativeGround : Node3D
             names[at] = (Half)Take(texture.DiffusePath, _usual.DiffusePath);
             if (texture.NormalPath is { } relief) names[at + 1] = (Half)Take(relief, _usual.NormalPath!);
         }
-        using var image = Image.CreateFromData(width, FalloutGroundPaint.Quadrants, false, Image.Format.Rgbah, MemoryMarshal.AsBytes<Half>(names).ToArray());
-        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
+        using var picture = new PassingPicture(Image.CreateFromData(width, FalloutGroundPaint.Quadrants, false, Image.Format.Rgbah, MemoryMarshal.AsBytes<Half>(names).ToArray()));
+        return NativeHold.Keep(ImageTexture.CreateFromImage(picture.Image));
     }
 
     private int Take(string path, string instead) => _pictures.Take(path) is >= 0 and var place ? place : _pictures.Take(instead);
 
     private static ImageTexture Picture(int side, Image.Format format, byte[] dots)
     {
-        using var image = Image.CreateFromData(side, side, false, format, dots);
-        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
+        using var picture = new PassingPicture(Image.CreateFromData(side, side, false, format, dots));
+        return NativeHold.Keep(ImageTexture.CreateFromImage(picture.Image));
     }
 
     // Counted in points of the land, eastward and northward. The shader lifts them to where they belong.
@@ -220,7 +220,7 @@ internal sealed partial class NativeGround : Node3D
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         arrays[(int)Mesh.ArrayType.Index] = FalloutLandscapeTriangles.Of(side - 1);
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
         return mesh;
     }
 
@@ -269,7 +269,7 @@ internal sealed partial class NativeGround : Node3D
             }
             """);
         RetailLighting.AppendDiffuseLightFunction(code);
-        return NativeHold.Keep(new Shader { Code = code.ToString() });
+        return NativeShare.Share(new Shader { Code = code.ToString() });
     }
 
     private const string Declarations = """

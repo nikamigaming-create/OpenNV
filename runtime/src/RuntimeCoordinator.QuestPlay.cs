@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
@@ -57,7 +58,7 @@ public partial class RuntimeCoordinator
             var row = "";
             for (var x = -reach; x <= reach; x++)
             {
-                var over = from + new Vector3(x * step, 1.2f, z * step); using var ray = PhysicsRayQueryParameters3D.Create(over, over + Vector3.Down * 4, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()];
+                var over = from + new Vector3(x * step, 1.2f, z * step); using var ray = NativeRays.Between(over, over + Vector3.Down * 4, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()];
                 var met = space.IntersectRay(ray); if (met.Count == 0) { row += "        -"; continue; }
                 var owner = _nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land";
                 if (!owners.TryGetValue(owner, out var letter)) owners.Add(owner, letter = (char)('a' + owners.Count % 26));
@@ -81,7 +82,7 @@ public partial class RuntimeCoordinator
                 var from = at; var parts = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(corner) / .25f));
                 for (var part = 1; part <= parts; part++)
                 {
-                    at = from.Lerp(corner, (float)part / parts); using var ray = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 1.2f, at + Vector3.Down * 1.5f, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()]; var met = space.IntersectRay(ray);
+                    at = from.Lerp(corner, (float)part / parts); using var ray = NativeRays.Between(at + Vector3.Up * 1.2f, at + Vector3.Down * 1.5f, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()]; var met = space.IntersectRay(ray);
                     said.Append(met.Count == 0 ? $"\n {at:f2} nothing" : $"\n {at:f2} ground {met["position"].AsVector3().Y:f2} {Mathf.RadToDeg(met["normal"].AsVector3().AngleTo(Vector3.Up)):f0} deg {_nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land"}");
                 }
                 said.Append(" CORNER"); if ((length += from.DistanceTo(corner)) > 10) break;
@@ -111,7 +112,7 @@ public partial class RuntimeCoordinator
     internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
     internal string[] PlaySideActions => [_configuration.Player.DesktopInput.MoveLeft.Action, _configuration.Player.DesktopInput.MoveRight.Action];
     internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;
-    internal void PlayDuck(bool low) { if (_nativePlayer!.Activity.Sneaking != low) Input.ParseInputEvent(new InputEventAction { Action = InputSystem.RuntimeNativeInputControls.Action(8), Pressed = true }); }
+    internal void PlayDuck(bool low) { if (_nativePlayer!.Activity.Sneaking != low) Input.ParseInputEvent(NativeHold.Keep(new InputEventAction { Action = InputSystem.RuntimeNativeInputControls.Action(8), Pressed = true })); }
     internal void PlayLook(Vector3 point) => _nativePlayer!.LookToward(point);
     internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
     internal string PlayWhere => $"{_nativePlayer!.GlobalPosition:f1} health={_nativeOpeningStageDriver?.Vitals.HitPoints}";
@@ -214,8 +215,8 @@ public partial class RuntimeCoordinator
     internal bool PlaySees(FalloutFormKey reference)
     {
         if (PlayMiddle(reference) is not { } middle || GetViewport().GetCamera3D() is not { } eye) return false;
-        var ray = PhysicsRayQueryParameters3D.Create(eye.GlobalPosition, middle); ray.Exclude = [_nativePlayer!.GetRid()];
-        var met = _nativePlayer.GetWorld3D().DirectSpaceState.IntersectRay(ray); return met.Count == 0 || met["position"].AsVector3().DistanceTo(middle) < .35f;
+        var ray = NativeRays.Between(eye.GlobalPosition, middle); ray.Exclude = [_nativePlayer!.GetRid()];
+        var met = _nativePlayer.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(ray)); return met.Count == 0 || met["position"].AsVector3().DistanceTo(middle) < .35f;
     }
     internal void PlayAim(FalloutFormKey reference) { if (PlayMiddle(reference) is { } middle) _nativePlayer!.LookToward(middle); }
     private Vector3? PlayMiddle(FalloutFormKey reference)

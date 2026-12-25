@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -100,7 +101,7 @@ internal partial class RuntimeNativePlayer
                 continue;
             }
 
-            var exclusions = new Godot.Collections.Array<Rid>();
+            var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>());
             foreach (var body in SelfQueryBodies) exclusions.Add(body);
             var start = origin;
             int? terminalHavokLayer = null;

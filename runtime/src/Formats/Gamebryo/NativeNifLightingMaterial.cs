@@ -211,7 +211,7 @@ internal static class NativeNifLightingMaterial
             RetailLighting.AddShine(code, "source_specular * source_specular_mask", "source_glossiness");
             var pass = new NativeSurfacePass(modeText, textureRepeat,
                 state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
-            compiled = pass.Describe(NativeHold.Keep(new Shader { Code = code.ToString() }));
+            compiled = pass.Describe(NativeShare.Share(new Shader { Code = code.ToString() }));
             lock (Shaders) if (!Shaders.TryAdd(key, compiled)) compiled = Shaders[key];
         }
         return compiled!;

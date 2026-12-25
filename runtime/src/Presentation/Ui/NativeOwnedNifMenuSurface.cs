@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -65,7 +66,7 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
                     // geometries that originally shared one material property.
                     for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
                         if (mesh.GetActiveMaterial(surface) is { } material)
-                            mesh.SetSurfaceOverrideMaterial(surface, (Material)material.Duplicate());
+                            mesh.SetSurfaceOverrideMaterial(surface, (Material)NativeHold.Keep(material.Duplicate()));
                     // A menu stands in no room: neither the light nor the fog of the place the player is in reaches it.
                     NativeNifMaterialEnvironment.Bind(mesh, Vector3.One * .4f, Vector3.Zero, new(100000, 200000, 1), 1);
                 }

@@ -146,7 +146,7 @@ public sealed partial class ClassicCountryAudit : Node
                     foreach (var (kind, speed, metres, eye) in new[] { ("walk", 5f, 60f, 1.7f), ("drive", 25f, 420f, 1.7f), ("fly", 60f, Math.Max(500, near), 26f) })
                     {
                         var from = kind == "fly" ? 0 : Math.Min(60, total * .1f); var until = Math.Min(metres, Math.Max(20, near - from)); browser.Flight.Place(Over(Smooth(from), eye), Over(Smooth(from + 30), eye * .8f)); await Frames(150);
-                        await new PopWatch(this, args[3], kind).Follow(gone => (Over(Smooth(from + gone), eye), Over(Smooth(from + gone + 30), eye * .8f)), until, speed, (at, look) => browser.Flight.Place(at, look), () => { });
+                        await new PopWatch(this, args[3], kind, () => "").Follow(gone => (Over(Smooth(from + gone), eye), Over(Smooth(from + gone + 30), eye * .8f)), until, speed, (at, look) => browser.Flight.Place(at, look), () => { });
                     }
                 // A look at the town alone starts where the road comes into sight of it.
                 if (OS.GetEnvironment("OPENNV_STREET") == "near" && near > 260)

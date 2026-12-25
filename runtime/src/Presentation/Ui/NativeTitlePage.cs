@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Xml.Linq;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -49,13 +50,13 @@ internal sealed class NativeTitleStyle
         }
         Theme.SetColor("selection_color", "LineEdit", new Color(ink, .35f));
         Theme.SetColor("font_selected_color", "LineEdit", ink);
-        Theme.SetStylebox("scroll", "VScrollBar", new StyleBoxFlat
+        Theme.SetStylebox("scroll", "VScrollBar", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color(ink, fill),
             ContentMarginRight = padding / 2
-        });
+        }));
         foreach (var state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
-            Theme.SetStylebox(state, "VScrollBar", new StyleBoxFlat { BgColor = ink });
+            Theme.SetStylebox(state, "VScrollBar", NativeHold.Keep(new StyleBoxFlat { BgColor = ink }));
     }
 
     internal Texture2D Texture(string name)

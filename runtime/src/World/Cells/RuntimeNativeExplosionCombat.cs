@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -148,8 +149,8 @@ internal static partial class RuntimeNativeExplosionCombat
             if (!IsValid(target) || !IsValid(destructible)) continue;
             if (!explosion.IgnoresLineOfSight)
             {
-                var excluded = new Godot.Collections.Array<Rid>(CollisionRids((Node3D)destructible.GetParent()).Concat(CollisionRids(shooter)));
-                using var ray = PhysicsRayQueryParameters3D.Create(point, target.GlobalPosition, collisionMask, excluded);
+                var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids((Node3D)destructible.GetParent()).Concat(CollisionRids(shooter))));
+                using var ray = NativeRays.Between(point, target.GlobalPosition, collisionMask, excluded);
                 using var obstruction = space.IntersectRay(ray);
                 if (obstruction.Count != 0) continue;
             }
@@ -163,8 +164,8 @@ internal static partial class RuntimeNativeExplosionCombat
             var offset = body.GlobalPosition - point;
             if (!explosion.IgnoresLineOfSight)
             {
-                using var ray = PhysicsRayQueryParameters3D.Create(point, body.GlobalPosition, collisionMask,
-                    new Godot.Collections.Array<Rid> { body.GetRid() });
+                using var ray = NativeRays.Between(point, body.GlobalPosition, collisionMask,
+                    NativeHold.Keep(new Godot.Collections.Array<Rid> { body.GetRid() }));
                 using var obstruction = space.IntersectRay(ray);
                 if (obstruction.Count != 0) continue;
             }
@@ -220,9 +221,9 @@ internal static partial class RuntimeNativeExplosionCombat
         if (from.DistanceSquaredTo(to) < 0.000001f) return true;
         var excluded = new HashSet<Rid>(CollisionRids(shooter));
         excluded.UnionWith(target.CollisionRids);
-        var rids = new Godot.Collections.Array<Rid>();
+        var rids = NativeHold.Keep(new Godot.Collections.Array<Rid>());
         foreach (var rid in excluded) rids.Add(rid);
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, collisionMask, rids);
+        using var query = NativeRays.Between(from, to, collisionMask, rids);
         query.CollideWithAreas = true;
         query.CollideWithBodies = true;
         using var obstruction = space.IntersectRay(query);

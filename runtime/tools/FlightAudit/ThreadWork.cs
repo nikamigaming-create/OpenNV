@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Godot;
+using OpenNV.Runtime.Diagnostics;
 
 namespace OpenNV.Runtime.Tools;
 
@@ -12,7 +13,7 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 internal sealed class ThreadWork : IDisposable
 {
-    private readonly record struct Picture(double Physics, double Game, double Drawing, double Tidying)
+    private readonly record struct Picture(double Physics, double Game, double Drawing, double Tidying, double[] Owners)
     {
         internal double Whole => Physics + Game + Drawing;
     }
@@ -22,6 +23,7 @@ internal sealed class ThreadWork : IDisposable
     private readonly List<Picture> _pictures = [];
     private Picture _picture;
     private Func<Picture, double, Picture> _doing = Game;
+    private double[] _ownersBefore = [];
     private ulong _lastCycles;
     private long _allocatedAtStart;
     private TimeSpan _pausedAtStart, _pausedBefore;
@@ -69,6 +71,7 @@ internal sealed class ThreadWork : IDisposable
     {
         _picture = default; _doing = Game;
         _pausedBefore = GC.GetTotalPauseDuration();
+        _ownersBefore = RuntimeFrameWork.Spent();
         _lastCycles = ReadCycles();
     }
 
@@ -76,8 +79,9 @@ internal sealed class ThreadWork : IDisposable
     {
         Turn(Game);
         var paused = GC.GetTotalPauseDuration();
-        _pictures.Add(_picture with { Tidying = (paused - _pausedBefore).TotalMilliseconds });
-        (_picture, _pausedBefore) = (default, paused);
+        var owners = RuntimeFrameWork.Spent();
+        _pictures.Add(_picture with { Tidying = (paused - _pausedBefore).TotalMilliseconds, Owners = [.. owners.Zip(_ownersBefore, (now, before) => now - before)] });
+        (_picture, _pausedBefore, _ownersBefore) = (default, paused, owners);
     }
 
     public override string ToString()
@@ -92,11 +96,17 @@ internal sealed class ThreadWork : IDisposable
         return string.Create(CultureInfo.InvariantCulture,
             $"work={sorted.Average():f1}ms median={Quantile(.5):f1} under99%={Quantile(.99):f1} worst1%={worst.Average(picture => picture.Whole):f1} most={sorted[^1]:f0} " +
             $"over16={Above(16.7)} over33={Above(33.3)} over100={Above(100)} of={sorted.Length} " +
-            $"allocatedKB={allocated:f0} gcPauseMs={paused:f0} each=({Parts(_pictures)}) worst=({Parts(worst)})");
+            $"allocatedKB={allocated:f0} gcPauseMs={paused:f0} each=({Parts(_pictures)}) worst=({Parts(worst)}) worstOwners=({Owners(worst)})");
 
         string Parts(IReadOnlyCollection<Picture> of) => string.Create(CultureInfo.InvariantCulture,
             $"physics {of.Average(picture => picture.Physics):f1} game {of.Average(picture => picture.Game):f1} drawing {of.Average(picture => picture.Drawing):f1} stood-still-for-memory {of.Average(picture => picture.Tidying):f1}");
     }
+
+    // Who took longest within the longest pictures, and how long at the most.
+    private static string Owners(Picture[] pictures) => string.Join(' ', Enum.GetValues<RuntimeFrameWork.Owner>()
+        .Select(owner => (owner, spent: Array.ConvertAll(pictures, picture => picture.Owners[(int)owner])))
+        .OrderByDescending(one => one.spent.Sum()).Take(12)
+        .Select(one => string.Create(CultureInfo.InvariantCulture, $"{one.owner}={one.spent.Average():f1}/{one.spent.Max():f0}")));
 
     // The counter runs at one fixed rate. Of a few short spins the fastest is the one nobody interrupted.
     private static double MeasureCycleRate()

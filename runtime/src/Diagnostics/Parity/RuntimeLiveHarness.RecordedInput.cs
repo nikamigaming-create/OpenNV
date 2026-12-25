@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -131,8 +132,8 @@ internal sealed partial class RuntimeLiveHarness
         if (pressed && button is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
             _heldPointerButtons[button] = position;
         else _heldPointerButtons.Remove(button);
-        PushHarnessInput(GetViewport(), new InputEventMouseButton
-        { Position = position, GlobalPosition = position, ButtonIndex = button, Pressed = pressed });
+        PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = position, GlobalPosition = position, ButtonIndex = button, Pressed = pressed }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "pointer",
@@ -154,13 +155,13 @@ internal sealed partial class RuntimeLiveHarness
         }
         else if (!_heldMouse.Remove(button)) return;
         if (!repeated)
-            ParseHarnessInput(new InputEventMouseButton
+            ParseHarnessInput(NativeHold.Keep(new InputEventMouseButton
             {
                 ButtonIndex = button,
                 Pressed = pressed,
                 Position = GetViewport().GetMousePosition(),
                 GlobalPosition = GetViewport().GetMousePosition(),
-            });
+            }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "mouse",
@@ -173,7 +174,7 @@ internal sealed partial class RuntimeLiveHarness
     private void DeliverLook(float dx, float dy)
     {
         var stateKey = _inputRecording is null ? null : _captureIdentity().StateKey;
-        ParseHarnessInput(new InputEventMouseMotion { Relative = new(dx, dy) });
+        ParseHarnessInput(NativeHold.Keep(new InputEventMouseMotion { Relative = new(dx, dy) }));
         RecordInput(JsonSerializer.SerializeToElement(new { op = "look", dx, dy }, Json), stateKey);
     }
 

@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -60,9 +61,9 @@ internal sealed partial class NativeHexBoard
         var found = new Dictionary<Node3D, Selection> { [first.Action.Root] = first };
         var contact = first.Action.Root.GlobalPosition;
         if (Horizontal(contact, first.Contact) > Floor.Spacing) contact = first.Contact;
-        var excluded = new Godot.Collections.Array<Rid>(_player.CombatCollisionRids);
+        var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(_player.CombatCollisionRids));
         using var owner = (Godot.Collections.Array)excluded;
-        using var probe = PhysicsRayQueryParameters3D.Create(ray.From, ray.To, _interact.CollisionMask, excluded);
+        using var probe = NativeRays.Between(ray.From, ray.To, _interact.CollisionMask, excluded);
         probe.CollideWithAreas = true;
         probe.HitBackFaces = true;
         bool InPile(Vector3 p) => Horizontal(p, contact) <= Floor.Spacing * 1.06f &&

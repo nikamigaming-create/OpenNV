@@ -191,7 +191,7 @@ internal sealed class ClassicGorge
         tool.GenerateNormals(); var look = NativeHold.Keep(new ShaderMaterial { Shader = Look });
         look.SetShaderParameter("rock", assets.Texture(binding.Rock)); look.SetShaderParameter("rock_n", assets.Texture(binding.RockNormal)); look.SetShaderParameter("bed", assets.Texture(binding.Bed)); look.SetShaderParameter("bed_n", assets.Texture(binding.BedNormal));
         look.SetShaderParameter("depth", binding.Depth); look.SetShaderParameter("soil", soil); tool.SetMaterial(look);
-        _sag = binding.BridgeSag; var root = new Node3D { Name = "Gorge" }; parent.AddChild(root); root.AddChild(new MeshInstance3D { Name = "Rock", Mesh = tool.Commit(), Layers = ClassicWorldPreview.ModelLayer });
+        _sag = binding.BridgeSag; var root = new Node3D { Name = "Gorge" }; parent.AddChild(root); root.AddChild(new MeshInstance3D { Name = "Rock", Mesh = NativeHold.Keep(NativeHold.Keep(tool).Commit()), Layers = ClassicWorldPreview.ModelLayer });
         // Fallen rocks along the edges, on the ledges and all over the bed.
         var random = new RandomNumberGenerator { Seed = 4711 }; var stones = binding.Boulders.Select(model => ClassicRockShell.Close(assets.Parts(model, false))).Where(parts => parts.Length != 0).ToArray();
         void Drop(Vector3 at, float size)
@@ -215,7 +215,7 @@ internal sealed class ClassicGorge
             }
         if (Bridge.Size.X > 0 && ResourceLoader.Exists(binding.Bridge))
         {
-            var bridge = ResourceLoader.Load<PackedScene>(binding.Bridge).Instantiate<Node3D>(); bridge.Name = "Bridge"; root.AddChild(bridge);
+            var bridge = NativeHold.Keep(ResourceLoader.Load<PackedScene>(binding.Bridge)).Instantiate<Node3D>(); bridge.Name = "Bridge"; root.AddChild(bridge);
             bridge.Position = new(Bridge.GetCenter().X, 0, Bridge.GetCenter().Y);
             foreach (var mesh in bridge.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {

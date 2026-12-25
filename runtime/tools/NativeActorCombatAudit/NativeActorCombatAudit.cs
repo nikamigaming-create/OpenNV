@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -188,7 +189,7 @@ public partial class NativeActorCombatAudit : Node3D
                     throw new InvalidDataException("Cold corpse lost pose, resurrected, or rerolled its inventory.");
                 await Frames(3);
                 var center = bodies[0].GlobalPosition;
-                using var query = PhysicsRayQueryParameters3D.Create(center + Vector3.Up * 2, center - Vector3.Up, 2);
+                using var query = NativeRays.Between(center + Vector3.Up * 2, center - Vector3.Up, 2);
                 var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                 if (hit.Count == 0 || RuntimeNativeActorCombat.Find(hit["collider"].AsGodotObject() as Node) != cold.Combat)
                     throw new InvalidDataException("Cold corpse cannot be targeted through the normal physics query.");

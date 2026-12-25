@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -43,9 +44,9 @@ internal partial class RuntimeNativePlayer
         if (!selected.Stackable || !selected.Present || !peers.Contains(selected.Root) ||
             !direction.IsFinite() || direction.LengthSquared() < .000001f || HexBoard is null) return null;
         var space = GetWorld3D().DirectSpaceState;
-        var excluded = new Godot.Collections.Array<Rid>(CombatCollisionRids);
+        var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(CombatCollisionRids));
         using var owner = (Godot.Collections.Array)excluded;
-        using var probe = PhysicsRayQueryParameters3D.Create(eye, eye + direction.Normalized() * HexReach,
+        using var probe = NativeRays.Between(eye, eye + direction.Normalized() * HexReach,
             CollisionMask | CollisionLayer, excluded);
         probe.CollideWithAreas = true;
         probe.HitBackFaces = false;

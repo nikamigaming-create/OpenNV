@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using System.Diagnostics;
 using Godot;
@@ -1649,14 +1650,16 @@ public partial class RuntimeCoordinator
     private void AddNativeReferenceEmittance(Node3D instance, FalloutPlacedReference reference)
     {
         if (reference.Emittance is not { } emittance) return;
-        var source = new FalloutExternalEmittance(_nativePluginStack!, emittance,
-            region => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
-                .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour));
         var binding = new RuntimeNativeReferenceEmittance { Name = "NativeMaterialEmittance" };
-        binding.Configure(source.Sample);
+        binding.Configure(NativeEmittance(emittance));
         binding.SetMeta("opennv_material_emittance_source", emittance.ToString());
         instance.AddChild(binding);
     }
+
+    /// <summary>The colour that a region or a lamp lends to whatever glows after it, as it is at the moment.</summary>
+    private Func<float[]> NativeEmittance(FalloutFormKey source) => new FalloutExternalEmittance(_nativePluginStack!, source,
+        region => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
+            .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour)).Sample;
 
     private void AddNativePlacedLight(
         Node3D root,
@@ -1831,9 +1834,9 @@ public partial class RuntimeCoordinator
         var world = new WorldEnvironment
         {
             Name = $"NativeEnvironment_{cell.Cell.FormKey}",
-            Environment = environment,
+            Environment = NativeHold.Keep(environment),
         };
-        world.Compositor = AddNativeImageSpace(root, NativeScriptedImageSpace(cell.Cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey)) ?? new Compositor();
+        world.Compositor = AddNativeImageSpace(root, NativeScriptedImageSpace(cell.Cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey)) ?? NativeHold.Keep(new Compositor());
         if (RuntimeNativeRayLighting.For(root.Rays, world.Compositor, towardSun: null) is { } rays) root.AddChild(rays);
         root.AddChild(world);
         var surfaceToLight = RetailLighting.SurfaceToLightFromXcllDegrees(

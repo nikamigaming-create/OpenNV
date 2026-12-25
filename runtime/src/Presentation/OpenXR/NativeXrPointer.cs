@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.OpenXR;
@@ -99,12 +100,12 @@ internal sealed partial class NativeXrPointer : Node3D
             Add(normal, top1);
             Add(normal, bottom1);
         }
-        return mesh.Commit();
+        return NativeHold.Keep(mesh.Commit());
 
         void Add(Vector3 normal, Vector3 vertex)
         {
             mesh.SetNormal(normal);
-            mesh.AddVertex(vertex);
+            NativeHold.Keep(mesh).AddVertex(vertex);
         }
     }
 

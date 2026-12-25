@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -37,7 +38,7 @@ internal sealed partial class RuntimeNativeActorCombat
     // Nothing solid between these ears and a spot; people in between do not count.
     private bool OpenTo(Vector3 spot)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(InteractionOrigin, spot, _mask, CollisionRids);
+        using var query = NativeRays.Between(InteractionOrigin, spot, _mask, CollisionRids);
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider && Find(collider) is not null || hit["position"].AsVector3().DistanceTo(spot) < 1;
     }

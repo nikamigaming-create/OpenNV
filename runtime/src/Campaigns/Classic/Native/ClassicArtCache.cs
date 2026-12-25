@@ -148,7 +148,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             rgba[pixel * 4 + 3] = color == 0 && own is null ? (byte)0 : (byte)255;
         }
         // What is not drawn takes the colour beside it, or it would shine through at every outline.
-        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return image;
+        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return NativeHold.Keep(image);
     }
 
     internal ImageTexture Floor(string path, int size, bool extendPadding = true)
@@ -212,7 +212,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             }
         }
         result.GenerateMipmaps();
-        return result;
+        return NativeHold.Keep(result);
     }
 
     internal ImageTexture FloorNormal(string path, int size)

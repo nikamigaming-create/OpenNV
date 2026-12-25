@@ -61,7 +61,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     };
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
-        Func<FalloutFormKey, bool, bool> stands, Func<bool> inRuins)
+        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance, Func<bool> inRuins)
     {
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
@@ -72,7 +72,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
-        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, grid.Radius, stands);
+        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, grid.Radius, stands, emittance);
         AddChild(_standIns);
         AddChild(_ground);
     }

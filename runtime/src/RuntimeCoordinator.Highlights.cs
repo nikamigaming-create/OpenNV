@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -43,6 +44,6 @@ public partial class RuntimeCoordinator
     private bool Useful(FalloutFormKey form) => _nativePluginStack!.TryGetEffective(form, out var thing) && (thing.Signature is "WEAP" or "AMMO" ||
         thing.Signature == "ALCH" && thing.ReadSubrecords().FirstOrDefault(field => field.Signature == "ENIT").Data is { Length: > 4 } data && (data.Span[4] & 4) != 0);
 
-    private static StandardMaterial3D Glow(Color colour) => new()
-    { AlbedoColor = colour with { A = .3f }, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add };
+    private static StandardMaterial3D Glow(Color colour) => NativeHold.Keep(new StandardMaterial3D()
+    { AlbedoColor = colour with { A = .3f }, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add });
 }

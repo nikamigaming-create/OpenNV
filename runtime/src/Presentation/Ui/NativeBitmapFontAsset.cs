@@ -41,7 +41,7 @@ internal sealed record NativeBitmapFontAsset(FalloutBitmapFont Font, Texture2D A
                 (glyph.Right - glyph.Left) * Atlas.GetWidth(), (glyph.Bottom - glyph.Top) * Atlas.GetHeight()));
             result.SetGlyphTextureIdx(0, cacheSize, codepoint, 0);
         }
-        return result;
+        return NativeHold.Keep(result);
     }
 
     internal static NativeBitmapFontAsset Read(FalloutInstallationSettings settings, int id)

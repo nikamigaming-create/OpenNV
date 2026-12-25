@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -190,7 +191,7 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
             return;
         }
 
-        using var query = PhysicsRayQueryParameters3D.Create(start, destination, _collisionMask, _exclusions);
+        using var query = NativeRays.Between(start, destination, _collisionMask, _exclusions);
         query.CollideWithAreas = true;
         using var collision = GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (collision.Count != 0)

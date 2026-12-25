@@ -36,9 +36,9 @@ internal static class ClassicDistance
             {
                 plain.DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.ObjectDither; plain.DistanceFadeMaxDistance = until; plain.DistanceFadeMinDistance = gone;
             }
-            result.SurfaceSetMaterial(surface, own);
+            result.SurfaceSetMaterial(surface, NativeHold.Keep(own));
         }
-        return result;
+        return NativeHold.Keep(result);
     }
 
     private static Shader Program(Shader shader)

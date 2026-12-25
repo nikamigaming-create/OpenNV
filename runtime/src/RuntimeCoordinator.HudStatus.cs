@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -99,7 +100,7 @@ public partial class RuntimeCoordinator
     private NativeHudFoe? FoeInSights(RuntimeNativePlayer player, FalloutReferenceWorld world, FalloutFormKey self)
     {
         var eye = player.Camera.GlobalTransform;
-        using var query = PhysicsRayQueryParameters3D.Create(eye.Origin, eye.Origin - eye.Basis.Z * FoeInSight, player.CollisionMask | player.CollisionLayer, new(player.CombatCollisionRids));
+        using var query = NativeRays.Between(eye.Origin, eye.Origin - eye.Basis.Z * FoeInSight, player.CollisionMask | player.CollisionLayer, NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids)));
         // The same way a shot goes, which meets the parts of a body.
         query.CollideWithAreas = true;
         using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);

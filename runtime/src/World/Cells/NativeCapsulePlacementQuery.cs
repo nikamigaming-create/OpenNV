@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -23,7 +24,7 @@ internal sealed class NativeCapsulePlacementQuery(CharacterBody3D body) : IDispo
 
     private bool Query(Vector3 point)
     {
-        using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * .6f,
+        using var ray = NativeRays.Between(point + Vector3.Up * .6f,
             point - Vector3.Up * .6f, body.CollisionMask, [body.GetRid()]);
         using var floor = body.GetWorld3D().DirectSpaceState.IntersectRay(ray);
         var floorCosine = MathF.Cos(body.FloorMaxAngle);

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using Godot;
 
@@ -30,7 +31,7 @@ internal sealed class NativeVatsGpuCounts : IDisposable
             using var spirV = device.ShaderCompileSpirVFromSource(source);
             if (!string.IsNullOrEmpty(spirV.CompileErrorCompute)) throw new InvalidOperationException(spirV.CompileErrorCompute);
             _shader = Own(device.ShaderCreateFromSpirV(spirV, "OpenNV_VatsExactMaskCounts"));
-            _pipeline = Own(device.ComputePipelineCreate(_shader));
+            _pipeline = Own(device.ComputePipelineCreate(_shader, NativeHold.Keep(new Godot.Collections.Array<RDPipelineSpecializationConstant>())));
             using var sampler = new RDSamplerState
             {
                 MinFilter = RenderingDevice.SamplerFilter.Nearest,
@@ -87,7 +88,7 @@ internal sealed class NativeVatsGpuCounts : IDisposable
             UsageBits = RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.CanCopyToBit
         };
         using var view = new RDTextureView();
-        for (var i = 0; i < _snapshots.Length; i++) _snapshots[i] = Own(_device.TextureCreate(format, view));
+        for (var i = 0; i < _snapshots.Length; i++) _snapshots[i] = Own(_device.TextureCreate(format, view, NativeHold.Keep(new Godot.Collections.Array<byte[]>())));
         _partials = Own(_device.StorageBufferCreate(checked(_groupsX * _groupsY * 8)));
         _result = Own(_device.StorageBufferCreate(8));
         var uniforms = new Godot.Collections.Array<RDUniform>();
@@ -104,7 +105,7 @@ internal sealed class NativeVatsGpuCounts : IDisposable
                 var uniform = new RDUniform { UniformType = RenderingDevice.UniformType.StorageBuffer, Binding = binding };
                 uniform.AddId(buffer); uniforms.Add(uniform); wrappers.Add(uniform);
             }
-            _uniforms = Own(_device.UniformSetCreate(uniforms, _shader, 0));
+            _uniforms = Own(_device.UniformSetCreate(NativeHold.Keep(uniforms), _shader, 0));
         }
         finally { foreach (var uniform in wrappers) uniform.Dispose(); }
     }

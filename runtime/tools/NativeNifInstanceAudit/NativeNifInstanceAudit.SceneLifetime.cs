@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Godot;
@@ -49,7 +50,7 @@ public partial class NativeNifInstanceAudit
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var liveResources = Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
-            using var ray = PhysicsRayQueryParameters3D.Create(new(4, 3, 0), new(4, -3, 0), 1);
+            using var ray = NativeRays.Between(new(4, 3, 0), new(4, -3, 0), 1);
             foreach (var (bytes, error) in refused)
             {
                 RequireSceneLifetimeRefusal(bytes, error);

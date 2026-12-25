@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -161,7 +162,7 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = places.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = lit.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = picture.ToArray(); arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         return true;
     }

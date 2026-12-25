@@ -69,7 +69,7 @@ internal static class ClassicStoneCeiling
                 var batch = NativeHold.Keep(new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    Mesh = mesh,
+                    Mesh = NativeHold.Keep(mesh),
                     InstanceCount = group.Count()
                 });
                 var i = 0;

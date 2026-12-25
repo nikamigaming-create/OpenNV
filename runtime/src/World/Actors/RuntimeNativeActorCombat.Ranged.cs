@@ -3,6 +3,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -118,7 +119,7 @@ internal sealed partial class RuntimeNativeActorCombat
         for (var pellet = 0; pellet < _enemyShot.Projectiles; pellet++)
         {
             var pelletDirection = FalloutWeaponSpread.DeviateLaunch(direction, launchExtentRadians, handling.NextShotRandomUnit);
-            var exclusions = new Godot.Collections.Array<Rid>(CollisionRids);
+            var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids));
             var end = from + pelletDirection * (_enemyShot.Projectile.Range * _skeleton.UnitsToMetres);
             var visualEnd = end;
             var start = from;

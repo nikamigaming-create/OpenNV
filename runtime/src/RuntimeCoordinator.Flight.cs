@@ -16,6 +16,17 @@ public partial class RuntimeCoordinator
     internal bool UnderOpenSky => FlightReady && _nativeActiveCell!.Cell.Worldspace is not null;
     /// <summary>How the land beyond the full world stands, for tools.</summary>
     internal string FarLand => _nativeCurrentCellRoot?.DistantLand is { } far ? System.Text.Json.JsonSerializer.Serialize(far.State) : "none";
+    /// <summary>What is loaded and enabled and has a model, but does not stand or cannot be seen: how many, and the nearest few to an eye. Nothing should ever be.</summary>
+    internal string Absent(Vector3 eye)
+    {
+        if (_nativeActiveCell is not { } cell || _nativeArrivalOrder.Count != 0) return "still arriving";
+        var absent = cell.References.Where(reference => cell.BaseObjects[reference.Base] is { ModelPath: { } model, Signature: "STAT" or "SCOL" or "ACTI" or "TREE" or "FURN" or "DOOR" or "MSTT" } &&
+                !model.Contains("marker", StringComparison.OrdinalIgnoreCase) && _nativeReferences!.IsEnabled(reference.FormKey) &&
+                !(_nativeReferencePresentation!.Nodes.GetValueOrDefault(reference.FormKey) is { Visible: true } node && node.IsInsideTree()))
+            .Select(reference => (reference, Away: (GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * _configuration.World.GameUnitsToMeters).DistanceTo(eye)))
+            .OrderBy(row => row.Away).ToArray();
+        return $"{absent.Length} {string.Join(' ', absent.Take(8).Select(row => $"{row.reference.FormKey}={Path.GetFileName(cell.BaseObjects[row.reference.Base].ModelPath!.Replace('\\', '/'))}@{row.Away:f0}m{(_nativeReferencePresentation!.Nodes.ContainsKey(row.reference.FormKey) ? " hidden" : "")}"))}";
+    }
     internal bool GroundSettled => _nativeGridRead is null && _nativeGridUploads is null or { Count: 0 };
     /// <summary>Everything around the player stands: the land they are in is the one that is loaded, and nothing of it is still arriving.</summary>
     private bool GroundWholeAroundPlayer => _nativePlayer is not { } player || _nativeActiveCell?.Cell is not { Worldspace: not null } cell ||

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Godot;
@@ -71,7 +72,7 @@ public partial class NativeNifInstanceAudit
             for (var index = 0; index < shapes.Length; ++index)
             {
                 var center = new Vector3(index * 2.1f, 0, 0);
-                using var query = PhysicsRayQueryParameters3D.Create(center + Vector3.Up * 4, center - Vector3.Up * 4, 1);
+                using var query = NativeRays.Between(center + Vector3.Up * 4, center - Vector3.Up * 4, 1);
                 var hit = world.IntersectRay(query);
                 if (hit.Count == 0 || hit["collider"].AsGodotObject() != body ||
                     body.ShapeOwnerGetOwner(body.ShapeFindOwner(hit["shape"].AsInt32())) != shapes[index])
@@ -128,7 +129,7 @@ public partial class NativeNifInstanceAudit
             var origin = new Vector3(10, 0, 0);
             Godot.Collections.Dictionary Ray(Vector3 center)
             {
-                using var query = PhysicsRayQueryParameters3D.Create(origin + center + Vector3.Up * 4,
+                using var query = NativeRays.Between(origin + center + Vector3.Up * 4,
                     origin + center - Vector3.Up * 4, 1);
                 return world.IntersectRay(query);
             }

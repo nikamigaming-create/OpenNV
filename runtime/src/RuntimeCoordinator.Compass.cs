@@ -3,6 +3,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -15,6 +16,7 @@ public partial class RuntimeCoordinator
 
     private FalloutCompassFrame NativeCompass(float stripWidth)
     {
+        using var frameWork = Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.Compass);
         var player = _nativePlayer!;
         var position = NativePipBoyMapPosition(player);
         var rotation = GamebryoCoordinate.ReferenceEuler(player.GlobalBasis);
@@ -32,8 +34,8 @@ public partial class RuntimeCoordinator
             // always the source bounds quarter-height, even when cached bone
             // nodes replace the first two. One clear exact candidate suffices.
             var quarter = target.DetectionQuarterHeightPoint;
-            var exclusions = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
-            using var query = PhysicsRayQueryParameters3D.Create(player.DetectionOrigin, quarter,
+            var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
+            using var query = NativeRays.Between(player.DetectionOrigin, quarter,
                 player.CollisionMask | player.CollisionLayer, exclusions);
             using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
             var visible = hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider && RuntimeNativeActorCombat.Find(collider) == target;

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -59,8 +60,8 @@ internal static partial class RuntimeNativeExplosionCombat
         {
             var from = bodies[origin.Reference].Body; var to = bodies[target.Reference].Body;
             if (from.GlobalPosition.DistanceSquaredTo(to.GlobalPosition) < .000001f) return true;
-            using var ray = PhysicsRayQueryParameters3D.Create(from.GlobalPosition, to.GlobalPosition, mask,
-                new Godot.Collections.Array<Rid>(CollisionRids(from).Concat(CollisionRids(to)).Distinct()));
+            using var ray = NativeRays.Between(from.GlobalPosition, to.GlobalPosition, mask,
+                NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids(from).Concat(CollisionRids(to)).Distinct())));
             ray.CollideWithAreas = true; ray.CollideWithBodies = true;
             using var obstruction = owner.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             return obstruction.Count == 0;

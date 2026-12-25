@@ -52,7 +52,7 @@ public partial class RuntimeCoordinator
             return Finish("invalid-camera-query");
         // The first native hit must be the intended nearby floor. Never search
         // past a roof or scan other positions for a more flattering view.
-        using var ray = PhysicsRayQueryParameters3D.Create(
+        using var ray = NativeRays.Between(
             intendedFoot + Vector3.Up * _configuration.Proof.SpawnFloorRayStartMeters,
             intendedFoot + Vector3.Up * _configuration.Proof.SpawnFloorRayEndMeters,
             player.CollisionMask);
@@ -92,7 +92,7 @@ public partial class RuntimeCoordinator
         }
         // Same root support/slope/snap rules as NativeCharacterStep.TrySupport,
         // expressed as a pure query because there is no gameplay body to move.
-        using var rootRay = PhysicsRayQueryParameters3D.Create(foot + Vector3.Up * _configuration.Proof.PortalAlignmentToleranceMeters,
+        using var rootRay = NativeRays.Between(foot + Vector3.Up * _configuration.Proof.PortalAlignmentToleranceMeters,
             foot - Vector3.Up * MathF.Min(body.PhysicalStepHeight, body.PhysicalRadius), player.CollisionMask);
         rootRay.CollideWithAreas = false; rootRay.CollideWithBodies = true;
         using var rootSupport = space.IntersectRay(rootRay);

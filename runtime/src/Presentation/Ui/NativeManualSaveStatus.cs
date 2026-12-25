@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -23,7 +24,7 @@ internal sealed partial class NativeManualSaveStatus(Action cancel, Action dismi
         if (source is not null)
         {
             var font = NativeBitmapFontAsset.Read(FalloutInstallationSettings.Read(source), 3);
-            Theme = new Theme { DefaultFont = font.CreateFontFile(), DefaultFontSize = 22 };
+            Theme = NativeHold.Keep(new Theme { DefaultFont = font.CreateFontFile(), DefaultFontSize = 22 });
         }
         var row = new HBoxContainer
         {
@@ -36,7 +37,7 @@ internal sealed partial class NativeManualSaveStatus(Action cancel, Action dismi
         row.OffsetRight = -24;
         row.OffsetTop = 28;
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        panel.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color("10150fed"),
             BorderColor = ink,
@@ -45,7 +46,7 @@ internal sealed partial class NativeManualSaveStatus(Action cancel, Action dismi
             ContentMarginRight = 14,
             ContentMarginTop = 8,
             ContentMarginBottom = 8
-        });
+        }));
         row.AddChild(panel);
         var body = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", 16);

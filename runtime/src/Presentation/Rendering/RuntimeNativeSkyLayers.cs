@@ -11,10 +11,9 @@ internal partial class RuntimeNativeSkyLayers : Node3D
     private readonly List<ShaderMaterial> _stars = [];
     private readonly List<(MeshInstance3D Mesh, ShaderMaterial Material, int Layer)> _clouds = [];
     private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.OrdinalIgnoreCase);
-    private FalloutFormKey? _weather;
-    private FalloutPluginSubrecord[] _weatherFields = [];
+    private readonly Dictionary<FalloutFormKey, Clouds> _weathers = [];
     private readonly double[] _cloudOffsets = new double[4];
-    private float[] _cloudRates = new float[4];
+    private readonly float[] _cloudRates = new float[4];
 
     internal void BindScale(float value)
     {
@@ -92,19 +91,32 @@ internal partial class RuntimeNativeSkyLayers : Node3D
             material.SetShaderParameter("uv_offset_y", (float)_cloudOffsets[layer]);
     }
 
-    internal void Sample(FalloutPluginStack records, FalloutWeatherLighting weather, FalloutWeatherTimeWeights weights, float multiplier)
+    // What a weather puts into the sky: a picture for each layer, or none, their colours, and how fast they drift.
+    private sealed record Clouds(Texture2D?[] Pictures, ReadOnlyMemory<byte> Colors, FalloutWeatherMotion Motion);
+
+    private static readonly string[] CloudSlots = ["DNAM", "CNAM", "ANAM", "BNAM"];
+
+    private Clouds CloudsOf(FalloutPluginStack records, FalloutFormKey weather)
     {
-        if (_weather != weather.Form)
-        {
-            _weather = weather.Form;
-            _weatherFields = records.GetEffective(weather.Form).ReadSubrecords().ToArray();
-            var motion = FalloutWeatherMotion.Read(records.GetEffective(weather.Form),
-                FalloutGameSettingFloats.ReadRetained(records, "fWeatherCloudSpeedMax", nameof(RuntimeNativeSkyLayers)));
-            _cloudRates = motion.CloudUvPerSecond;
-            SetMeta("opennv_source_wind_speed", motion.WindSpeed);
-            SetMeta("opennv_source_cloud_uv_rates", _cloudRates);
-        }
-        Vector3 Color(int kind) { var rgb = weather.Sample(weights, kind); return new(rgb[0], rgb[1], rgb[2]); }
+        if (_weathers.TryGetValue(weather, out var known)) return known;
+        var record = records.GetEffective(weather); var fields = record.ReadSubrecords().ToArray();
+        return _weathers[weather] = new([.. CloudSlots.Select(slot => Picture(fields.SingleOrDefault(field => field.Signature == slot).Data))],
+            fields.Single(field => field.Signature == "PNAM").Data,
+            FalloutWeatherMotion.Read(record, FalloutGameSettingFloats.ReadRetained(records, "fWeatherCloudSpeedMax", nameof(RuntimeNativeSkyLayers))));
+    }
+
+    private Texture2D? Picture(ReadOnlyMemory<byte> declaration)
+    {
+        var path = declaration.IsEmpty ? string.Empty : FalloutDialogueTopic.Text(declaration.Span).Replace('/', '\\');
+        if (path.Length == 0) return null;
+        if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
+        if (!_textures.TryGetValue(path, out var texture)) _textures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
+        return texture;
+    }
+
+    internal void Sample(FalloutPluginStack records, FalloutSkyLightingState sky, float hour, float multiplier)
+    {
+        Vector3 Color(int kind) { var rgb = sky.SampleColor(kind, hour); return new(rgb[0], rgb[1], rgb[2]); }
         var upper = Color(0); var lower = Color(7); var horizon = Color(8); var stars = Color(6);
         foreach (var material in _atmosphere)
         {
@@ -113,21 +125,29 @@ internal partial class RuntimeNativeSkyLayers : Node3D
             material.SetShaderParameter("horizon_encoded", horizon);
             material.SetShaderParameter("rgb_multiplier", multiplier);
         }
+        var weights = sky.TimeOf(sky.ActiveWeather, hour);
         var night = (weights.First == 3 ? weights.FirstWeight : 0) + (weights.Second == 3 ? weights.SecondWeight : 0);
         foreach (var material in _stars) material.SetShaderParameter("stars_encoded", new Vector4(stars.X, stars.Y, stars.Z, night));
-        var colors = _weatherFields.Single(field => field.Signature == "PNAM").Data;
-        string[] slots = ["DNAM", "CNAM", "ANAM", "BNAM"];
+
+        var change = sky.Change; var (old, next) = (CloudsOf(records, change.From.Form), CloudsOf(records, change.To.Form));
+        for (var layer = 0; layer < _cloudRates.Length; layer++)
+            _cloudRates[layer] = Mathf.Lerp(old.Motion.CloudUvPerSecond[layer], next.Motion.CloudUvPerSecond[layer], change.Share);
+        SetMeta("opennv_source_wind_speed", next.Motion.WindSpeed);
+        SetMeta("opennv_source_cloud_uv_rates", _cloudRates);
         foreach (var (mesh, material, layer) in _clouds)
         {
-            var declaration = _weatherFields.SingleOrDefault(field => field.Signature == slots[layer]).Data;
-            var path = declaration.IsEmpty ? string.Empty : FalloutDialogueTopic.Text(declaration.Span).Replace('/', '\\');
-            mesh.Visible = path.Length != 0;
+            Vector3 Tint(Clouds clouds, FalloutWeatherLighting weather)
+            {
+                var rgb = weather.SampleCloud(clouds.Colors.Span, sky.TimeOf(weather, hour), layer); return new(rgb[0], rgb[1], rgb[2]);
+            }
+            var (before, after) = (old.Pictures[layer], next.Pictures[layer]);
+            mesh.Visible = (before ?? after) is not null;
             if (!mesh.Visible) continue;
-            if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
-            if (!_textures.TryGetValue(path, out var texture)) _textures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
-            var color = weather.SampleCloud(colors.Span, weights, layer);
-            material.SetShaderParameter("cloud_map", texture);
-            material.SetShaderParameter("cloud_color_encoded", new Vector3(color[0], color[1], color[2]));
+            material.SetShaderParameter("cloud_map", (before ?? after)!);
+            material.SetShaderParameter("next_cloud_map", (after ?? before)!);
+            material.SetShaderParameter("cloud_shares", new Vector2(before is null ? 0 : 1 - change.Share, after is null ? 0 : change.Share));
+            material.SetShaderParameter("cloud_color_encoded", before is null ? Tint(next, change.To) : after is null ? Tint(old, change.From) :
+                Tint(old, change.From).Lerp(Tint(next, change.To), change.Share));
             material.SetShaderParameter("sky_upper_encoded", upper);
             material.SetShaderParameter("sky_lower_encoded", lower);
             material.SetShaderParameter("rgb_multiplier", multiplier);

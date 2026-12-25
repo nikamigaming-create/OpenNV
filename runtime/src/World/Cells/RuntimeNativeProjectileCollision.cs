@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -86,7 +87,7 @@ internal static class RuntimeNativeProjectileCollision
             transparentContactsPassedThrough++;
             var next = point + direction * ContactClearanceMeters;
             if (!next.IsFinite() || next.DistanceTo(to) >= start.DistanceTo(to))
-                return new();
+                return NativeHold.Keep(new Godot.Collections.Dictionary());
             exclusions.Add(rid);
             start = next;
         }
@@ -96,7 +97,7 @@ internal static class RuntimeNativeProjectileCollision
 
         Godot.Collections.Dictionary Cast(Vector3 rayStart)
         {
-            using var query = PhysicsRayQueryParameters3D.Create(rayStart, to, collisionMask, exclusions);
+            using var query = NativeRays.Between(rayStart, to, collisionMask, exclusions);
             query.CollideWithAreas = true;
             return world.DirectSpaceState.IntersectRay(query);
         }

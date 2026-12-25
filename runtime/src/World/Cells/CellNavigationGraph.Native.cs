@@ -17,6 +17,11 @@ internal sealed partial class CellNavigationGraph
     internal IReadOnlyList<NavigationDoorAssociation> DoorAssociations { get; private set; } = [];
     internal IReadOnlyList<string> DoorAssociationErrors { get; private set; } = [];
 
+    private ILookup<(string Mesh, int Triangle), NavigationDoorAssociation> _doors = Array.Empty<NavigationDoorAssociation>().ToLookup(_ => ("", 0));
+
+    /// <summary>The doors that stand on one triangle of the ground.</summary>
+    internal IEnumerable<NavigationDoorAssociation> DoorsOn(FalloutWanderTriangle triangle) => _doors[(triangle.Mesh, triangle.Triangle)];
+
     internal void RequireDoorAssociations(FalloutFormKey door)
     {
         foreach (var association in DoorAssociations.Where(value => value.Source.Door == door))
@@ -44,6 +49,9 @@ internal sealed partial class CellNavigationGraph
         var graph = new CellNavigationGraph(meshes) { Closed = stack.NavigationClosed };
         graph.DoorAssociations = sources.SelectMany(source => source.Doors.Select(door =>
             new NavigationDoorAssociation(source.Form, door, source.Triangles.Length))).ToArray();
+        graph._doors = graph.DoorAssociations.ToLookup(value => (value.Mesh.ToString(), (int)value.Source.Triangle));
+        // Made here, where whoever reads the map waits for it, and not when somebody first goes for a stroll.
+        graph._openBoundaryEdges = graph.EdgesBySquare();
         graph.DoorAssociationErrors = graph.DoorAssociations.Where(value => !value.Resolvable)
             .Select(value => value.Error!).ToArray();
         var sourceIdentity = string.Join("\n", sources.OrderBy(value => value.Form.ToString(), StringComparer.OrdinalIgnoreCase)

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -426,13 +427,13 @@ internal partial class RuntimeNativePlayer
     internal Vector3? AimedSpot(float metres)
     {
         Node3D eye = _xr is { BoardActive: false } xr ? xr.RightAim : Camera; var from = eye.GlobalPosition;
-        using var query = PhysicsRayQueryParameters3D.Create(from, from - eye.GlobalBasis.Orthonormalized().Z * metres, CollisionMask, SelfQueryBodies);
+        using var query = NativeRays.Between(from, from - eye.GlobalBasis.Orthonormalized().Z * metres, CollisionMask, SelfQueryBodies);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query); return hit.Count == 0 ? null : (Vector3)hit["position"];
     }
 
     private Godot.Collections.Dictionary CastShotRay(Vector3 from, Vector3 to, Godot.Collections.Array<Rid>? exclusions = null)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, CollisionMask | CollisionLayer);
+        using var query = NativeRays.Between(from, to, CollisionMask | CollisionLayer);
         query.CollideWithAreas = true;
         query.Exclude = exclusions ?? SelfQueryBodies;
         return GetWorld3D().DirectSpaceState.IntersectRay(query);

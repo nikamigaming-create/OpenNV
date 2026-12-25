@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -37,10 +38,10 @@ internal sealed partial class ClassicQuantityScreen : Control
             SelectAllOnFocus = true,
             CaretBlink = true
         };
-        _amount.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = Colors.Black });
-        _amount.AddThemeStyleboxOverride("focus", new StyleBoxFlat { BgColor = Colors.Black });
+        _amount.AddThemeStyleboxOverride("normal", NativeHold.Keep(new StyleBoxFlat { BgColor = Colors.Black }));
+        _amount.AddThemeStyleboxOverride("focus", NativeHold.Keep(new StyleBoxFlat { BgColor = Colors.Black }));
         _amount.AddThemeColorOverride("font_color", new Color(0.2f, 1, 0.1f));
-        _amount.AddThemeFontOverride("font", new SystemFont { FontNames = ["Consolas"] });
+        _amount.AddThemeFontOverride("font", NativeHold.Keep(new SystemFont { FontNames = ["Consolas"] }));
         _amount.AddThemeFontSizeOverride("font_size", 14);
         _amount.TextChanged += _ => { _error = ""; QueueRedraw(); };
         _amount.TextSubmitted += _ => Confirm();

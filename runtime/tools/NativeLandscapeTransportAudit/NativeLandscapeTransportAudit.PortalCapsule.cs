@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -162,7 +163,7 @@ public partial class NativeLandscapeTransportAudit
             static float[] Point(Vector3 value) => [value.X, value.Y, value.Z];
             object? Floor(Vector3 point)
             {
-                using var request = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * configuration.Player.StepHeightMeters,
+                using var request = NativeRays.Between(point + Vector3.Up * configuration.Player.StepHeightMeters,
                     point - Vector3.Up * configuration.Player.StepHeightMeters, player.CollisionMask, [player.GetRid()]);
                 using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(request);
                 return hit.Count == 0 ? null : new

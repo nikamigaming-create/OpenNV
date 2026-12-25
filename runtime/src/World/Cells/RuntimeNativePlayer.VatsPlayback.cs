@@ -3,6 +3,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -66,7 +67,7 @@ internal partial class RuntimeNativePlayer
         var eye = GlobalPosition + Vector3.Up * records.NumericSettings.Float("fVATSSmartCameraCheckHeight") * UnitsToMeters; var ignored = VatsBodies();
         bool Clear(Vector3 from, Vector3 goal)
         {
-            using var query = PhysicsRayQueryParameters3D.Create(from, goal, CollisionMask, ignored); using var hit = space.IntersectRay(query); return hit.Count == 0;
+            using var query = NativeRays.Between(from, goal, CollisionMask, ignored); using var hit = space.IntersectRay(query); return hit.Count == 0;
         }
         FalloutCameraRoom Room(Vector3 side)
         {
@@ -128,7 +129,7 @@ internal partial class RuntimeNativePlayer
     // Bodies do not stand in the way of a view; walls and furniture do.
     private Godot.Collections.Array<Rid> VatsBodies()
     {
-        var bodies = new Godot.Collections.Array<Rid>(SelfQueryBodies);
+        var bodies = NativeHold.Keep(new Godot.Collections.Array<Rid>(SelfQueryBodies));
         foreach (var actor in _vatsActors.Values) if (IsInstanceValid(actor.Node)) foreach (var body in actor.Combat.CollisionRids) bodies.Add(body);
         return bodies;
     }
@@ -213,7 +214,7 @@ internal partial class RuntimeNativePlayer
         using var ball = new SphereShape3D { Radius = .1f }; var ignored = VatsBodies(); var space = GetWorld3D().DirectSpaceState;
         using var inside = new PhysicsShapeQueryParameters3D { Shape = ball, Transform = new(Basis.Identity, pose.Origin), CollisionMask = CollisionMask, Exclude = ignored };
         if (space.IntersectShape(inside, 1).Count > 0) return false;
-        using var line = PhysicsRayQueryParameters3D.Create(shot.LooksAtTarget ? subject : anchor, pose.Origin, CollisionMask, ignored); using var hit = space.IntersectRay(line); return hit.Count == 0;
+        using var line = NativeRays.Between(shot.LooksAtTarget ? subject : anchor, pose.Origin, CollisionMask, ignored); using var hit = space.IntersectRay(line); return hit.Count == 0;
     }
 
     private void BeginVatsShot(FalloutVatsSession.Attack attack)

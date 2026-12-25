@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -90,7 +91,7 @@ internal static partial class NativeOwnedNavigationAudit
             float[] Coordinates(Vector3 value) => [value.X, value.Y, value.Z];
             object? Floor(Vector3 point, float verticalReach)
             {
-                using var request = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * verticalReach,
+                using var request = NativeRays.Between(point + Vector3.Up * verticalReach,
                     point - Vector3.Up * verticalReach, body.CollisionMask, [body.GetRid()]);
                 using var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(request);
                 var collider = hit.Count == 0 ? 0 : checked((ulong)hit["collider_id"].AsInt64());

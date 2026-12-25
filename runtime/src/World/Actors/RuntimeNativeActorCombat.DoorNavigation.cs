@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
@@ -126,8 +127,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (offset.X * offset.X + offset.Z * offset.Z > (range + _radius) * (range + _radius)) return null;
         var excluded = new Godot.Collections.Array<Rid>(CollisionRids);
         using var owner = (Godot.Collections.Array)excluded;
-        using var query = PhysicsRayQueryParameters3D.Create(origin, door.Contact.Point,
-            _mover.CollisionMask | _mover.CollisionLayer, excluded);
+        using var query = NativeRays.Between(origin, door.Contact.Point,
+            _mover.CollisionMask | _mover.CollisionLayer, NativeHold.Keep(excluded));
         query.CollideWithAreas = true;
         query.HitBackFaces = false;
         var space = _mover.GetWorld3D().DirectSpaceState;

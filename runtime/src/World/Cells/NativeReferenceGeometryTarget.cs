@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -27,10 +28,10 @@ internal static class NativeReferenceGeometryTarget
         // NAVM/capsule floor owner instead of this model-floor projection.
         var floorStart = Math.Max(merged.Position.Y, reference.GlobalPosition.Y) +
             Math.Max(player.SafeMargin, player.FloorSnapLength);
-        using var query = PhysicsRayQueryParameters3D.Create(
+        using var query = NativeRays.Between(
             new(center.X, floorStart, center.Z),
             new(center.X, floorStart - floorReach, center.Z), player.CollisionMask);
-        query.Exclude = new Godot.Collections.Array<Rid>(excluded);
+        query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(excluded));
         query.CollideWithAreas = false;
         // Keep the same floor-ray flags as NativeCharacterStep.TrySupport;
         // interaction surface culling is a separate query below.
@@ -62,8 +63,8 @@ internal static class NativeReferenceGeometryTarget
         var merged = bounds.Aggregate((left, right) => left.Merge(right));
         var center = merged.GetCenter();
         var space = player.GetWorld3D().DirectSpaceState;
-        using var query = PhysicsRayQueryParameters3D.Create(camera, center, player.CollisionMask | player.CollisionLayer);
-        query.Exclude = new Godot.Collections.Array<Rid>(excluded);
+        using var query = NativeRays.Between(camera, center, player.CollisionMask | player.CollisionLayer);
+        query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(excluded));
         query.CollideWithAreas = true;
         query.HitBackFaces = false;
         (Vector3 Point, ulong Collider, int Shape)? selected = null;

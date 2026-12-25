@@ -104,7 +104,7 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
     }
 
     private static NoiseTexture2D? _ripples;
-    private static NoiseTexture2D Ripples => _ripples ??= new() { Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 5, Noise = new FastNoiseLite { Frequency = .014f, FractalOctaves = 2 } };
+    private static NoiseTexture2D Ripples => _ripples ??= new() { Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 5, Noise = NativeHold.Keep(new FastNoiseLite { Frequency = .014f, FractalOctaves = 2 }) };
     private static ClassicSpill Kind(string path)
     {
         var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
@@ -280,7 +280,7 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
             if (from[index] < 0) continue;
             Array.Copy(data, from[index] * 4, spread, index * 4, 3); spread[index * 4 + 3] = 255;
         }
-        return Image.CreateFromData(width, height, false, Image.Format.Rgba8, spread);
+        return NativeHold.Keep(Image.CreateFromData(width, height, false, Image.Format.Rgba8, spread));
     }
 }
 
@@ -305,7 +305,7 @@ internal sealed class Faces
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = _points.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = _picture.ToArray(); arrays[(int)Mesh.ArrayType.Index] = _order.ToArray();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 }

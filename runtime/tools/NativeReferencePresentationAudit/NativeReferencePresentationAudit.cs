@@ -110,7 +110,7 @@ public partial class NativeReferencePresentationAudit : Node3D
             projection.Advance(0);
             var residencyTiming = new Dictionary<string, double>();
             projection.SetResidency([], _ => throw new InvalidOperationException("Inactive cache constructed new 3D."), _ => true, residencyTiming);
-            string[] phases = ["index", "departing", "departing-unbind", "departing-sound", "departing-disable", "departing-retain", "warm", "warm-reentry", "warm-eviction", "enable-state", "publish-index"];
+            string[] phases = ["index", "exchange", "settle"];
             if (residencyTiming.Count != phases.Length || phases.Any(phase =>
                     !residencyTiming.TryGetValue("reference-residency-" + phase, out var elapsed) || !double.IsFinite(elapsed) || elapsed < 0))
                 throw new InvalidOperationException("Residency phase timing is incomplete or invalid.");
@@ -207,7 +207,7 @@ public partial class NativeReferencePresentationAudit : Node3D
             world.UnloadCell(first.Scene.Cell.FormKey);
             var timing = new Dictionary<string, double>();
             projection.SetResidency(second.Scene.References, _ => null, _ => includeStatics, timing);
-            if (timing.Count != 11 || timing.Values.Any(value => !double.IsFinite(value) || value < 0))
+            if (timing.Count != 3 || timing.Values.Any(value => !double.IsFinite(value) || value < 0))
                 throw new InvalidDataException("Owned exterior residency timings are incomplete.");
             GD.Print($"OPENNV_EXTERIOR_RESIDENCY_INDEX firstReferences={first.Scene.References.Count} secondReferences={second.Scene.References.Count} " +
                 $"phases={System.Text.Json.JsonSerializer.Serialize(timing)} sampledStaticReferences={selected} sourceFailures={failures} warmNodes={projection.WarmNodeCount} gameplayAndStreaming=unverified");

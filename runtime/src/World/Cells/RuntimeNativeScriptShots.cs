@@ -4,6 +4,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -123,11 +124,11 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
     private void Ray(Burst burst, Vector3 from, Vector3 direction, FalloutWeaponDamage damage)
     {
         var source = burst.Armed.Shot.Projectile;
-        var query = PhysicsRayQueryParameters3D.Create(from, from + direction * Math.Min(source.Range * units, 2000), mask);
+        var query = NativeRays.Between(from, from + direction * Math.Min(source.Range * units, 2000), mask);
         query.CollideWithAreas = true;
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (burst.Sure is { } sure) hit = Through(query, hit, sure);
-        var end = hit.Count == 0 ? query.To : hit["position"].AsVector3();
+        var end = hit.Count == 0 ? NativeHold.Keep(query).To : hit["position"].AsVector3();
         if (source.Type == 4) burst.Armed.Effects.Beam(source, from, end);
         if (hit.Count == 0) return;
         if (source.ExplosionSource is { } blast) Explode(burst, blast, end);
@@ -137,7 +138,7 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
     // What a shot that cannot miss goes on to hit: the mark itself if it stands anywhere on the way, else whatever comes first.
     private Godot.Collections.Dictionary Through(PhysicsRayQueryParameters3D query, Godot.Collections.Dictionary first, FalloutFormKey mark)
     {
-        var hit = first; var passed = new Godot.Collections.Array<Rid>(query.Exclude);
+        var hit = first; var passed = NativeHold.Keep(new Godot.Collections.Array<Rid>(query.Exclude));
         for (var turn = 0; turn < 16 && hit.Count != 0; turn++)
         {
             if (Struck(hit["collider"].AsGodotObject() as Node) == mark) return hit;

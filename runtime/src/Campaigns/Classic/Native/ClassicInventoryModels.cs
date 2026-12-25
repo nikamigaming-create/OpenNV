@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -73,7 +74,7 @@ internal sealed partial class ClassicInventoryModels : Control
             AddChild(view); view.AddChild(model);
             view.AddChild(new WorldEnvironment
             {
-                Environment = new Godot.Environment
+                Environment = NativeHold.Keep(new Godot.Environment
                 {
                     BackgroundMode = Godot.Environment.BGMode.Color,
                     BackgroundColor = Colors.Transparent,
@@ -81,7 +82,7 @@ internal sealed partial class ClassicInventoryModels : Control
                     AmbientLightColor = new Color(0.82f, 0.86f, 0.91f),
                     AmbientLightEnergy = 0.3f,
                     TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                }
+                })
             });
             view.AddChild(new DirectionalLight3D
             {

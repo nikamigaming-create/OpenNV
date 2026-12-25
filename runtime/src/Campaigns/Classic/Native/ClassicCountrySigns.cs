@@ -73,7 +73,7 @@ internal sealed partial class ClassicCountrySigns : Node3D
             void Write(string line, float high, float wide, Vector3 middle)
             {
                 var letters = new TextMesh { Text = line, Font = font, FontSize = 64, PixelSize = high / 64 * 1.35f, Depth = .012f, CurveStep = 3, Material = paint }; var size = letters.GetAabb().Size;
-                post.AddChild(new MeshInstance3D { Mesh = letters, Position = middle, Scale = new(Math.Min(1, wide / Math.Max(.01f, size.X)), 1, 1), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                post.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(letters), Position = middle, Scale = new(Math.Min(1, wide / Math.Max(.01f, size.X)), 1, 1), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             }
         }
     }

@@ -3,6 +3,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -201,9 +202,9 @@ internal partial class RuntimeNativePlayer
         var torso = _fatigueBody!.TorsoTransform;
         var idle = PlayerRecoveryIdle(_fatigueBody.RecoveryOrientation);
         var clip = idle is null ? null : PlayerRecoveryClip(idle);
-        var excluded = new Godot.Collections.Array<Rid>(SelfQueryBodies);
+        var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(SelfQueryBodies));
         foreach (var body in _fatigueBody.FindChildren("*", "CollisionObject3D", true, false).OfType<CollisionObject3D>()) excluded.Add(body.GetRid());
-        using var ray = PhysicsRayQueryParameters3D.Create(torso.Origin + Vector3.Up * .05f,
+        using var ray = NativeRays.Between(torso.Origin + Vector3.Up * .05f,
             torso.Origin + Vector3.Down * (256 * UnitsToMeters), _fatigueFilters[this].Mask, excluded);
         using var floor = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if (!floor.TryGetValue("position", out var point)) return;

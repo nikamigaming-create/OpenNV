@@ -49,6 +49,9 @@ internal static class RetailEnvironmentRenderer
         render_mode unshaded, blend_mix, cull_back, depth_draw_never, fog_disabled;
 
         uniform sampler2D cloud_map : filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D next_cloud_map : filter_linear_mipmap_anisotropic, repeat_enable;
+        // How much there is of the old clouds and of those that take their place.
+        uniform vec2 cloud_shares = vec2(1.0, 0.0);
         uniform vec3 cloud_color_encoded;
         uniform vec3 sky_lower_encoded;
         uniform vec3 sky_upper_encoded;
@@ -61,6 +64,15 @@ internal static class RetailEnvironmentRenderer
         uniform float transfer_exponent;
 
         varying vec4 source_vertex_color;
+
+        // With the captured Params.x == 0 and identical TexMap/TexMapBlend
+        // bindings, SKYTEX.pso reduces to this source sample and forces
+        // alpha to zero only when the sampled red channel is exactly zero.
+        vec4 clouds(sampler2D map, vec2 at) {
+            vec4 sampled = texture(map, at);
+            if (sampled.r * sampled.r == 0.0) sampled.a = 0.0;
+            return sampled;
+        }
 
         vec3 encoded_to_linear(vec3 encoded_color) {
             vec3 linear_segment = encoded_color / transfer_linear_scale;
@@ -81,13 +93,9 @@ internal static class RetailEnvironmentRenderer
         }
 
         void fragment() {
-            vec4 source = texture(cloud_map, UV + vec2(0.0, uv_offset_y));
-            // With the captured Params.x == 0 and identical TexMap/TexMapBlend
-            // bindings, SKYTEX.pso reduces to this source sample and forces
-            // alpha to zero only when the sampled red channel is exactly zero.
-            if (source.r * source.r == 0.0) {
-                source.a = 0.0;
-            }
+            vec2 at = UV + vec2(0.0, uv_offset_y);
+            vec4 source = clouds(cloud_map, at) * cloud_shares.x + clouds(next_cloud_map, at) * cloud_shares.y;
+            source.rgb /= max(cloud_shares.x + cloud_shares.y, 0.0001);
             vec3 encoded_tint =
                 cloud_color_encoded * source_vertex_color.r +
                 sky_lower_encoded * source_vertex_color.g +
@@ -131,13 +139,13 @@ internal static class RetailEnvironmentRenderer
         return margin;
     }
 
-    private static ShaderMaterial InvisibleMaterial() => new()
+    private static ShaderMaterial InvisibleMaterial() => NativeHold.Keep(new ShaderMaterial()
     {
         Shader = NativeHold.Keep(new Shader
         {
             Code = "shader_type spatial; render_mode unshaded; void fragment() { discard; }",
         }),
-    };
+    });
 
     private static void ApplyTransfer(
         ShaderMaterial material,

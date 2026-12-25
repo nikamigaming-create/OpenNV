@@ -53,7 +53,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         var up = new Vector3(0, MathF.Cos(Rise), -MathF.Sin(Rise)); var ahead = new Vector3(0, -MathF.Sin(Rise), -MathF.Cos(Rise)); var aim = new Vector3(0, 0, .12f) + up * (Tall / 2);
         AddChild(_eye = new Camera3D { Transform = new Transform3D(Basis.LookingAt(ahead, up), aim - ahead * Reach), KeepAspect = Camera3D.KeepAspectEnum.Width, Fov = Mathf.RadToDeg(2 * MathF.Atan(Wide / 2 / Reach)), Near = 18, Far = 34, Current = true });
         MainScreen = Page("Main", MainPage); WeaponScreen = Page("Weapon", WeaponPage);
-        var model = GD.Load<PackedScene>($"res://assets/interface/{(amber ? "mojave" : "capital")}.glb").Instantiate<Node3D>(); AddChild(model);
+        var model = NativeHold.Keep(GD.Load<PackedScene>($"res://assets/interface/{(amber ? "mojave" : "capital")}.glb")).Instantiate<Node3D>(); AddChild(model);
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) Fit(node);
         // The grid is set from the keyboard and the wheel; every other order has its own key.
         foreach (var action in Enum.GetValues<TacticalAction>().Where(action => action != TacticalAction.Grid))
@@ -79,12 +79,12 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         if (name == "screen_weapon")
         {
             // Stencilled on the bare plate, lit by the same lamp as the metal.
-            var print = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Print } }); print.SetShaderParameter("page", WeaponScreen.GetTexture()); print.SetShaderParameter("pane", Pane(node));
+            var print = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader() { Code = Print }) }); print.SetShaderParameter("page", WeaponScreen.GetTexture()); print.SetShaderParameter("pane", Pane(node));
             node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; node.MaterialOverride = print; return;
         }
         if (name == "screen_main")
         {
-            var glass = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Tube } });
+            var glass = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader() { Code = Tube }) });
             glass.SetShaderParameter("page", MainScreen.GetTexture()); glass.SetShaderParameter("pane", Pane(node)); glass.SetShaderParameter("lines", MainScreen.Size.Y / 6f); glass.SetShaderParameter("tint", _amber ? new Color(.60f, .37f, .06f) : new Color(.05f, .42f, .10f));
             node.MaterialOverride = glass; return;
         }
@@ -112,7 +112,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         var picture = metal.Picture.GetImage(); if (picture.IsCompressed()) picture.Decompress(); picture.Convert(Image.Format.Rgb8);
         var clean = new Rect2I((Vector2I)(metal.Clean.Position * picture.GetSize()), (Vector2I)(metal.Clean.Size * picture.GetSize())); picture = picture.GetRegion(clean); picture.Resize(8, 8, Image.Interpolation.Lanczos);
         var light = 0f; for (var y = 0; y < 8; ++y) for (var x = 0; x < 8; ++x) light += picture.GetPixel(x, y).SrgbToLinear().Luminance / 64;
-        var cut = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Casing } });
+        var cut = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader() { Code = Casing }) });
         cut.SetShaderParameter("colour", baked.AlbedoTexture); cut.SetShaderParameter("surface", baked.RoughnessTexture); cut.SetShaderParameter("relief", baked.NormalTexture);
         cut.SetShaderParameter("metal", metal.Picture); cut.SetShaderParameter("clean", new Vector4(metal.Clean.Position.X, metal.Clean.Position.Y, metal.Clean.Size.X, metal.Clean.Size.Y)); cut.SetShaderParameter("mean", Math.Max(.004f, light));
         return cut;
@@ -155,18 +155,18 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         }
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = NativeHold.Keep(new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Colors.Transparent,
-                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = NativeHold.Keep(ImageTexture.CreateFromImage(room)) }, RadianceSize = Sky.RadianceSizeEnum.Size128 },
+                Sky = NativeHold.Keep(new Sky { SkyMaterial = NativeHold.Keep(new PanoramaSkyMaterial { Panorama = NativeHold.Keep(ImageTexture.CreateFromImage(NativeHold.Keep(room))) }), RadianceSize = Sky.RadianceSizeEnum.Size128 }),
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
                 AmbientLightEnergy = .22f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
                 TonemapExposure = .92f,
                 TonemapWhite = 5,
-            }
+            })
         });
         AddChild(new DirectionalLight3D
         {

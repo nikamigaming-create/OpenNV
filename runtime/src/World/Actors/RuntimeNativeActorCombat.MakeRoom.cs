@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Actors;
@@ -19,7 +20,7 @@ internal sealed partial class RuntimeNativeActorCombat
         foreach (var turn in new[] { 0f, .7f, -.7f, 1.4f, -1.4f })
         {
             var way = away.Rotated(Vector3.Up, turn);
-            using var query = PhysicsRayQueryParameters3D.Create(eye, eye + way * (RoomMetres + WallMetres), (_actor as CollisionObject3D)?.CollisionMask ?? uint.MaxValue);
+            using var query = NativeRays.Between(eye, eye + way * (RoomMetres + WallMetres), (_actor as CollisionObject3D)?.CollisionMask ?? uint.MaxValue);
             query.Exclude = CollisionRids;
             using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
             var room = (hit.Count == 0 ? RoomMetres + WallMetres : eye.DistanceTo((Vector3)hit["position"])) - WallMetres;

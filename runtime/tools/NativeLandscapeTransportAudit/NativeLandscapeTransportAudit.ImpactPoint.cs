@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Globalization;
 using System.Text.Json;
 using Godot;
@@ -45,7 +46,7 @@ public partial class NativeLandscapeTransportAudit
             land = assembly.Take(); AddChild(land);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            using var query = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 2, point + Vector3.Down * 2, 1);
+            using var query = NativeRays.Between(point + Vector3.Up * 2, point + Vector3.Down * 2, 1);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count == 0 || !hit.TryGetValue("position", out var position) ||
                 position.AsVector3().DistanceTo(point) > .02f)

@@ -169,7 +169,7 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         _viewport.Size = new(Math.Max(1, (int)MathF.Ceiling(Size.X)), Math.Max(1, (int)MathF.Ceiling(Size.Y)));
         var visible = new Rect2(pan, Vector2.One * CanvasSize).Intersection(new(Vector2.Zero, Size));
         _image.Visible = visible.HasArea(); _image.Position = visible.Position; _image.Size = visible.Size;
-        _image.Texture = new AtlasTexture { Atlas = _viewport.GetTexture(), Region = visible };
+        _image.Texture = NativeHold.Keep(new AtlasTexture { Atlas = _viewport.GetTexture(), Region = visible });
         _tiles.Bind(_parent, "x", pan.X); _tiles.Bind(_parent, "y", pan.Y);
         _tiles.Bind(_parent, "width", CanvasSize); _tiles.Bind(_parent, "height", CanvasSize);
         var zoom = (view.Magnification - source.MinimumZoom) / (source.MaximumZoom - source.MinimumZoom);
@@ -179,7 +179,7 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         var arrowSize = new Vector2(width, width * 1.28f);
         var texture = NativeOwnedMediaLoader.LoadTexture("textures/interface/icons/misc/glow_cursor.dds");
         var sample = NativeUiImage.Sample(new(Vector2.Zero, arrowSize), new(Vector2.Zero, texture.GetSize()), width * 3.5f, Vector2.Zero);
-        _arrow.Texture = sample is { } region ? new AtlasTexture { Atlas = texture, Region = region.Source } : null;
+        _arrow.Texture = sample is { } region ? NativeHold.Keep(new AtlasTexture { Atlas = texture, Region = region.Source }) : null;
         _arrow.Size = arrowSize; _arrow.PivotOffset = arrowSize / 2;
         var playerPoint = (source.Player - view.Center) * scale;
         _arrow.Position = Size / 2 + new Vector2(playerPoint.X, -playerPoint.Y) - arrowSize / 2;

@@ -62,10 +62,10 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             var box = mesh.GetAabb(); var shorter = NativeHold.Keep(new ArrayMesh());
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
-                var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var inward = surface * .0021f;
+                using var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var inward = surface * .0021f;
                 for (var at = 0; at < points.Length; at++)
                     if (points[at].X < box.Position.X + .0005f) points[at].X += inward; else if (points[at].X > box.End.X - .0005f) points[at].X -= inward;
-                arrays[(int)Mesh.ArrayType.Vertex] = points; shorter.AddSurfaceFromArrays(mesh.SurfaceGetPrimitiveType(surface), arrays); shorter.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); shorter.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+                arrays[(int)Mesh.ArrayType.Vertex] = points; shorter.Add(mesh.SurfaceGetPrimitiveType(surface), arrays); shorter.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); shorter.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
             }
             worn.Mesh = shorter;
         }

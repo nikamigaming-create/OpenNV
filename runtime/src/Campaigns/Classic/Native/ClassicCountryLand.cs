@@ -94,7 +94,7 @@ internal sealed partial class ClassicCountryLand : Node3D
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = built.Points; arrays[(int)Mesh.ArrayType.Normal] = built.Normals; arrays[(int)Mesh.ArrayType.TexUV] = built.Places; arrays[(int)Mesh.ArrayType.Index] = _order;
             arrays[(int)Mesh.ArrayType.Custom0] = built.Coarser;
-            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
+            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays, (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
             _waiting[built.Patch] = new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground, Position = new(corner.X, 0, corner.Y), Layers = ClassicWorldPreview.PresentationLayer, CastShadow = built.Patch.Step <= 2 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         }
     }

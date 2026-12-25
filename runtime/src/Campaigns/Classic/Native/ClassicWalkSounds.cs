@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -65,7 +66,7 @@ internal sealed class ClassicWalkSounds
             NativeOwnedMediaFormat.ValidateWav(bytes);
             using var options = new Godot.Collections.Dictionary();
             var wave = AudioStreamWav.LoadFromBuffer(bytes, options) ?? throw new InvalidDataException($"Cannot decode {identity}.");
-            output = new AudioStreamPlayer { Stream = wave, VolumeDb = _mix.Decibels, MaxPolyphony = 2 };
+            output = new AudioStreamPlayer { Stream = NativeHold.Keep(wave), VolumeDb = _mix.Decibels, MaxPolyphony = 2 };
             output.SetMeta("opennv_owned_media_source", identity);
             _owner.AddChild(output);
             _players.Add(path, output);

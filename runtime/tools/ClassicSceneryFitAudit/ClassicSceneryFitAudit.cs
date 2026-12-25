@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
@@ -479,7 +480,7 @@ public sealed partial class ClassicSceneryFitAudit : Node
             var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, 1, 1), new(100, 100, 100) };
             arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2 };
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             var child = new MeshInstance3D { Mesh = mesh, Position = new(0.4f, 0, -0.2f), Scale = new(2, 1, 3) };
             root.AddChild(child);
             ClassicWorldAudit.ValidateWallShell(0, null);

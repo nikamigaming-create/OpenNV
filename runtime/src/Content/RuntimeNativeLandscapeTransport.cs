@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
@@ -85,7 +86,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = prepared.Faces;
         using var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         Presentation.Rendering.RayTracing.NativeRayShape.Attach(mesh, prepared.Faces, [.. Enumerable.Range(0, prepared.Faces.Length)]);
         using var collisionResource = new ConcavePolygonShape3D { Data = prepared.Faces };
         yield return false;

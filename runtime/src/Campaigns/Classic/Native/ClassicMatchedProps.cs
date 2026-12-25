@@ -193,7 +193,7 @@ internal sealed partial class ClassicOwnedWorldAssets
                 if (MatchedRecipe.Value.Finishes?.GetValueOrDefault(name) is not { } finish)
                 {
                     // Glass and lamps keep their plain colour. The model's shade is not paint.
-                    if (plain.VertexColorUseAsAlbedo) { var bare = (StandardMaterial3D)plain.Duplicate(); bare.VertexColorUseAsAlbedo = false; mesh.SetSurfaceOverrideMaterial(surface, bare); }
+                    if (plain.VertexColorUseAsAlbedo) { var bare = (StandardMaterial3D)plain.Duplicate(); bare.VertexColorUseAsAlbedo = false; mesh.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(bare)); }
                     continue;
                 }
                 var both = plain.CullMode == BaseMaterial3D.CullModeEnum.Disabled;
@@ -220,7 +220,7 @@ internal sealed partial class ClassicOwnedWorldAssets
                     else if (source is StandardMaterial3D plain) { toned = (Material)source.Duplicate(); ((StandardMaterial3D)toned).AlbedoColor = plain.AlbedoColor * tint; }
                     done.Add(source, toned);
                 }
-                if (toned != source) mesh.SetSurfaceOverrideMaterial(surface, toned);
+                if (toned != source) mesh.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(toned));
             }
     }
 

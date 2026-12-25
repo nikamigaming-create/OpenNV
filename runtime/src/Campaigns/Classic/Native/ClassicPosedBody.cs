@@ -76,7 +76,7 @@ internal sealed partial class ClassicOwnedHumanoids
             var frozen = NativeHold.Keep(new ArrayMesh());
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
-                var arrays = mesh.Mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); if (points.Length == 0) continue;
+                using var arrays = mesh.Mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); if (points.Length == 0) continue;
                 var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(); var tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array(); var dropped = new bool[points.Length];
                 var joints = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array(); var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array(); var each = palette is null ? 0 : joints.Length / points.Length;
                 for (var index = 0; index < points.Length; index++)
@@ -101,7 +101,7 @@ internal sealed partial class ClassicOwnedHumanoids
                     for (var corner = 0; corner + 2 < corners.Length; corner += 3) if (!(dropped[corners[corner]] && dropped[corners[corner + 1]] && dropped[corners[corner + 2]])) kept.AddRange([corners[corner], corners[corner + 1], corners[corner + 2]]);
                     if (kept.Count == 0) continue; arrays[(int)Mesh.ArrayType.Index] = kept.ToArray();
                 }
-                frozen.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); frozen.SurfaceSetMaterial(frozen.GetSurfaceCount() - 1, mesh.GetActiveMaterial(surface));
+                frozen.AddTriangles(arrays); frozen.SurfaceSetMaterial(frozen.GetSurfaceCount() - 1, mesh.GetActiveMaterial(surface));
             }
             if (frozen.GetSurfaceCount() > 0) result.AddChild(new MeshInstance3D { Mesh = frozen });
         }

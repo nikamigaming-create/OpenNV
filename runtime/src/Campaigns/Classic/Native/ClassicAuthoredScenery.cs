@@ -160,7 +160,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
                 throw new FileNotFoundException("Classic authored mesh is absent: " + path);
             var scene = ResourceLoader.Load<PackedScene>(path)
                 ?? throw new InvalidDataException("Classic authored scene could not load: " + path);
-            var root = scene.Instantiate();
+            var root = NativeHold.Keep(scene).Instantiate();
             if (root is Node3D model) { ClassicDonorPresentation.OwnSides(model); return model; }
             root?.Free();
             throw new InvalidDataException("Classic authored scene needs a 3D root: " + path);

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -6,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal static class ClassicCountrySky
 {
     internal static Godot.Environment Air() { var air = Clear(); Haze(air); return air; }
-    private static Godot.Environment Clear() => new()
+    private static Godot.Environment Clear() => NativeHold.Keep(new Godot.Environment()
     {
         BackgroundMode = Godot.Environment.BGMode.Sky,
         Sky = ClassicHorizon.Sky(),
@@ -27,7 +28,7 @@ internal static class ClassicCountrySky
         AdjustmentEnabled = true,
         AdjustmentSaturation = .84f,
         AdjustmentContrast = 1.03f,
-    };
+    });
 
     /// <summary>Dust in the air between here and the far hills.</summary>
     internal static void Haze(Godot.Environment air)

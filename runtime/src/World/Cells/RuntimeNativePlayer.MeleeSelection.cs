@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -64,7 +65,7 @@ internal partial class RuntimeNativePlayer
             new(-GlobalBasis.Z.X, -GlobalBasis.Z.Y, -GlobalBasis.Z.Z), viewCone)) return false;
         return FalloutActorSight.AnyClear(actor.DetectionSightPoints, point =>
         {
-            using var query = PhysicsRayQueryParameters3D.Create(DetectionOrigin, new(point.X, point.Y, point.Z),
+            using var query = NativeRays.Between(DetectionOrigin, new(point.X, point.Y, point.Z),
                 CollisionMask | CollisionLayer, SelfQueryBodies);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider && RuntimeNativeActorCombat.Find(collider) == actor;

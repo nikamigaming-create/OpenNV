@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -176,7 +177,7 @@ public partial class RuntimeCoordinator
     {
         var back = new Vector3(-forward.X, 0, -forward.Z).Normalized(); var away = radius + _nativePlayer!.CombatRadius + .1f;
         if (body is null || !body.IsInsideTree()) return origin + back * away;
-        using var ray = PhysicsRayQueryParameters3D.Create(origin + Vector3.Up * .9f, origin + Vector3.Up * .9f + back * (away + radius), body.CollisionMask,
+        using var ray = NativeRays.Between(origin + Vector3.Up * .9f, origin + Vector3.Up * .9f + back * (away + radius), body.CollisionMask,
             [body.GetRid(), _nativePlayer.GetRid()]);
         using var wall = body.GetWorld3D().DirectSpaceState.IntersectRay(ray);
         return origin + back * (wall.Count == 0 ? away : Mathf.Clamp(wall["position"].AsVector3().DistanceTo(origin + Vector3.Up * .9f) - radius, 0, away));

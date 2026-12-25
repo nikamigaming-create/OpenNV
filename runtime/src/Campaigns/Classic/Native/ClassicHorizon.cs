@@ -99,7 +99,7 @@ internal static class ClassicHorizon
     internal static Sky Sky()
     {
         var air = NativeHold.Keep(new ShaderMaterial { Shader = SkyProgram }); air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
-        return new Sky { SkyMaterial = air, ProcessMode = Godot.Sky.ProcessModeEnum.Quality };
+        return NativeHold.Keep(new Sky { SkyMaterial = air, ProcessMode = Godot.Sky.ProcessModeEnum.Quality });
     }
 
     // The land right behind the map is of the same soil as the map.
@@ -238,7 +238,7 @@ internal static class ClassicHorizon
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = indices;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         return mesh;
     }
 }

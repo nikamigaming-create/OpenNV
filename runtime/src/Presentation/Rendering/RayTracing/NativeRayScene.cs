@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Godot;
+using OpenNV.Runtime.Diagnostics;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering.RayTracing;
@@ -24,7 +26,9 @@ internal sealed class NativeRayScene
     {
         internal NativeRayShape Shape { get; } = shape;
         internal RDAccelerationStructureInstance Instance { get; } = instance;
-        internal int Place { get; set; }
+        /// <summary>Where it is in the list, or less than nothing while it is not in it.</summary>
+        internal int Place { get; set; } = -1;
+        internal bool Left { get; set; }
     }
 
     private sealed class Owner(NativeRayScene scene, Node3D root, byte kind, bool shell, MeshInstance3D[] meshes)
@@ -106,7 +110,13 @@ internal sealed class NativeRayScene
 
     private readonly HashSet<Owner> _waiting = [];
     private List<Piece> _arriving = [], _leaving = [];
+    // The first of a place come all together, while the loading screen still hides them.
+    private bool _empty = true;
+    private volatile bool _unfinished;
+    // How long one picture may spend on shapes the card has not seen before. The rest of them follow with the next pictures.
+    private const double ShapesMilliseconds = 1;
     // These belong to the render thread.
+    private readonly Queue<Piece> _toStand = new();
     private readonly List<Piece> _standing = [];
     private readonly Godot.Collections.Array<RDAccelerationStructureInstance> _instances = [];
     private Rid _world;
@@ -185,32 +195,30 @@ internal sealed class NativeRayScene
         // The whole world is put together anew for every change, however small. Behind the loading screen nobody sees it before the last one.
         if (NativePublicationBudget.Loading) return;
         _waiting.RemoveWhere(owner => owner.Arrived());
-        if (_arriving.Count == 0 && _leaving.Count == 0) return;
-        var (arriving, leaving) = (_arriving, _leaving);
-        (_arriving, _leaving) = ([], []);
-        RenderingServer.CallOnRenderThread(Callable.From(() => Change(arriving, leaving)));
+        if (_arriving.Count == 0 && _leaving.Count == 0 && !_unfinished) return;
+        var (arriving, leaving, atOnce) = (_arriving, _leaving, _empty || FreeFlight.Settling);
+        (_arriving, _leaving, _empty) = ([], [], false);
+        RenderingServer.CallOnRenderThread(Callable.From(() => Change(arriving, leaving, atOnce)));
     }
 
     /// <summary>What rays are followed through, or nothing while the place is empty. On the render thread only.</summary>
     internal Rid World => _standing.Count == 0 ? default : _world;
 
-    private void Change(List<Piece> arriving, List<Piece> leaving)
+    private void Change(List<Piece> arriving, List<Piece> leaving, bool atOnce)
     {
         var device = RenderingServer.GetRenderingDevice();
-        foreach (var piece in arriving)
-        {
-            piece.Instance.Blas = piece.Shape.Structure(device);
-            piece.Instance.HitSbtRange = NativeRayHitTable.Entry(device);
-            piece.Place = _standing.Count;
-            _standing.Add(piece); _instances.Add(piece.Instance);
-        }
+        foreach (var piece in arriving) _toStand.Enqueue(piece);
+        foreach (var piece in leaving) piece.Left = true;
+        using (RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.RayShapes)) StandUp(device, atOnce);
         foreach (var piece in leaving)
         {
+            if (piece.Place < 0) continue;
             // The last one takes the place of the one that goes.
             var last = _standing[^1];
             _standing[piece.Place] = last; _instances[piece.Place] = last.Instance; last.Place = piece.Place;
             _standing.RemoveAt(_standing.Count - 1); _instances.RemoveAt(_instances.Count - 1);
         }
+        using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.RayWorld);
         if (_standing.Count > _room)
         {
             if (_world.IsValid) device.FreeRid(_world);
@@ -220,10 +228,25 @@ internal sealed class NativeRayScene
         if (_standing.Count != 0) device.TlasBuild(_world, _instances);
     }
 
+    private void StandUp(RenderingDevice device, bool atOnce)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while ((atOnce || Stopwatch.GetElapsedTime(started).TotalMilliseconds < ShapesMilliseconds) && _toStand.TryDequeue(out var piece))
+        {
+            // It may have gone again before its turn came.
+            if (piece.Left) continue;
+            piece.Instance.Blas = piece.Shape.Structure(device);
+            piece.Instance.HitSbtRange = NativeRayHitTable.Entry(device);
+            piece.Place = _standing.Count;
+            _standing.Add(piece); _instances.Add(piece.Instance);
+        }
+        _unfinished = _toStand.Count != 0;
+    }
+
     /// <summary>The place is gone, and everything that stood in it.</summary>
     internal void Retire() => RenderingServer.CallOnRenderThread(Callable.From(() =>
     {
         if (_world.IsValid) RenderingServer.GetRenderingDevice()?.FreeRid(_world);
-        _world = default; _room = 0; _standing.Clear(); _instances.Clear();
+        _world = default; _room = 0; _standing.Clear(); _instances.Clear(); _toStand.Clear();
     }));
 }

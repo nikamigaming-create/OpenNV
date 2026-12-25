@@ -118,7 +118,7 @@ internal static class Fo2NativeMap3Presentation
                 false,
                 Image.Format.Rgba8,
                 ExpandPalette(frame.PaletteIndexes, palette));
-            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(NativeHold.Keep(image)));
             var material = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoTexture = texture,
@@ -199,7 +199,7 @@ internal static class Fo2NativeMap3Presentation
                     false,
                     Image.Format.Rgba8,
                     ExpandPalette(frame.PaletteIndexes, palette));
-                decoded = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), frame);
+                decoded = (NativeHold.Keep(ImageTexture.CreateFromImage(NativeHold.Keep(image))), frame);
                 decodedObjects.Add(frameKey, decoded);
             }
             var sprite = new Sprite3D

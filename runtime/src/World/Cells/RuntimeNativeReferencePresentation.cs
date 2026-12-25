@@ -16,7 +16,9 @@ internal partial class RuntimeNativeReferencePresentation : Node
     private IReadOnlyList<FalloutPlacedReference> _references;
     private Func<FalloutPlacedReference, Node3D?> _materialize;
     private readonly Dictionary<FalloutFormKey, Node3D> _nodes = [];
-    private readonly Dictionary<FalloutFormKey, (FalloutPlacedReference Source, Node3D Node)> _warmNodes = [];
+    private readonly Dictionary<FalloutFormKey, WarmNode> _warmNodes = [];
+    private readonly Queue<FalloutFormKey> _leaving = [];
+    private Func<FalloutPlacedReference, bool>? _retainWarm;
     private readonly Dictionary<FalloutFormKey, FalloutPlacedReference> _referencesByKey = [];
     private readonly HashSet<FalloutFormKey> _unresolvable = [];
     private readonly Dictionary<FalloutFormKey, bool> _enabled;
@@ -37,7 +39,12 @@ internal partial class RuntimeNativeReferencePresentation : Node
     internal IEnumerable<OpenNV.Runtime.World.Actors.RuntimeNativeNpc> Actors => _nodes.Values.OfType<OpenNV.Runtime.World.Actors.RuntimeNativeNpc>();
     internal IReadOnlyDictionary<FalloutFormKey, Node3D> Nodes => _nodes;
     internal int WarmNodeCount => _warmNodes.Count;
-    internal bool HasPrepared(FalloutFormKey key) => _nodes.ContainsKey(key) || _warmNodes.ContainsKey(key) || _unresolvable.Contains(key);
+    internal bool HasPrepared(FalloutFormKey key) => _nodes.ContainsKey(key) || _unresolvable.Contains(key) ||
+        _warmNodes.TryGetValue(key, out var warm) && (_referencesByKey.ContainsKey(key) || _retainWarm?.Invoke(warm.Source) == true);
+
+    /// <summary>A model whose thing is not here at the moment.</summary>
+    /// <param name="Active">It has only just left and can still be seen, heard and touched.</param>
+    private readonly record struct WarmNode(FalloutPlacedReference Source, Node3D Node, bool Active);
 
     internal async Task PrepareActorAudioTransferAsync(IReadOnlyList<Node> sourceProducers)
     {
@@ -144,102 +151,90 @@ internal partial class RuntimeNativeReferencePresentation : Node
         actor.QueueFree();
     }
 
+    /// <summary>Makes these the things that are here. The models of those that left are put away, and may be kept for a quick return.</summary>
+    /// <param name="retainWarm">Whether a model is worth keeping although its thing has left.</param>
+    /// <param name="gradually">Leaves what can wait to <see cref="PutAway"/> and <see cref="Return"/>, because all at once would hold up a frame.</param>
     internal void SetResidency(IReadOnlyList<FalloutPlacedReference> references, Func<FalloutPlacedReference, Node3D?> materialize,
-        Func<FalloutPlacedReference, bool>? retainWarm = null, IDictionary<string, double>? timing = null)
+        Func<FalloutPlacedReference, bool>? retainWarm = null, IDictionary<string, double>? timing = null, bool gradually = false)
     {
-        var started = timing is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         void Mark(string name)
         {
-            if (timing is null) return;
             var now = System.Diagnostics.Stopwatch.GetTimestamp();
-            timing.Add("reference-residency-" + name, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
+            timing?.Add("reference-residency-" + name, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
             started = now;
         }
+        // Whoever left before and is still about would be in the way of those who come now.
+        PutAway();
         var retained = references.Select(reference => reference.FormKey).ToHashSet();
         if (retained.Count != references.Count)
             throw new InvalidDataException("Resident presentation contains duplicate source references.");
         Mark("index");
-        // The retained index still describes the previous residency until the
-        // end of this transaction. Reuse it instead of rebuilding a second
-        // dictionary for every exterior-grid commit.
-        var previous = _referencesByKey;
-        double unbindMilliseconds = 0, soundMilliseconds = 0, disableMilliseconds = 0, retainMilliseconds = 0;
-        long StartPart() => timing is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
-        void FinishPart(ref double total, long partStarted)
-        {
-            if (timing is not null) total += System.Diagnostics.Stopwatch.GetElapsedTime(partStarted).TotalMilliseconds;
-        }
         foreach (var key in _enabled.Keys.Where(key => !retained.Contains(key)).ToArray())
         {
             if (_nodes.Remove(key, out var node))
             {
-                var partStarted = StartPart();
                 UnbindObjectAnimation(key);
-                FinishPart(ref unbindMilliseconds, partStarted);
-                // A warm model is only a construction cache. It has left the
-                // authoritative resident set, so attached loops unload exactly
-                // as they do when its model is freed. Finite voices stay hosted.
-                partStarted = StartPart();
-                NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
-                FinishPart(ref soundMilliseconds, partStarted);
-                partStarted = StartPart();
-                GamebryoReferenceEnableRuntime.Apply(node, false);
-                FinishPart(ref disableMilliseconds, partStarted);
-                partStarted = StartPart();
-                if (retainWarm?.Invoke(previous[key]) == true) _warmNodes.Add(key, (previous[key], node));
-                else
-                {
-                    RuntimeCoordinator.ReleaseNativeActorBindings(node);
-                    node.QueueFree();
-                }
-                FinishPart(ref retainMilliseconds, partStarted);
+                _warmNodes.Add(key, new(_referencesByKey[key], node, Active: true));
+                // Somebody who is no longer here must not go on living for even one frame.
+                if (node is CharacterBody3D) PutAway(key, retainWarm);
             }
             _enabled.Remove(key); _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
-        }
-        Mark("departing");
-        if (timing is not null)
-        {
-            timing.Add("reference-residency-departing-unbind", unbindMilliseconds);
-            timing.Add("reference-residency-departing-sound", soundMilliseconds);
-            timing.Add("reference-residency-departing-disable", disableMilliseconds);
-            timing.Add("reference-residency-departing-retain", retainMilliseconds);
-        }
-        double warmReentryMilliseconds = 0, warmEvictionMilliseconds = 0;
-        foreach (var (key, warm) in _warmNodes.ToArray())
-        {
-            if (retained.Contains(key))
-            {
-                var partStarted = StartPart();
-                _warmNodes.Remove(key);
-                Register(key, warm.Node);
-                FinishPart(ref warmReentryMilliseconds, partStarted);
-            }
-            else if (retainWarm?.Invoke(warm.Source) != true)
-            {
-                var partStarted = StartPart();
-                _warmNodes.Remove(key);
-                RuntimeCoordinator.ReleaseNativeActorBindings(warm.Node);
-                NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm.Node);
-                warm.Node.QueueFree();
-                FinishPart(ref warmEvictionMilliseconds, partStarted);
-            }
-        }
-        Mark("warm");
-        if (timing is not null)
-        {
-            timing.Add("reference-residency-warm-reentry", warmReentryMilliseconds);
-            timing.Add("reference-residency-warm-eviction", warmEvictionMilliseconds);
         }
         foreach (var reference in references)
             if (!_enabled.ContainsKey(reference.FormKey))
                 _enabled.Add(reference.FormKey, _world.IsEnabled(reference.FormKey));
-        Mark("enable-state");
-        _references = references; _materialize = materialize;
+        _references = references; _materialize = materialize; _retainWarm = retainWarm;
         _referencesByKey.Clear();
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _unresolvable.Clear();
         _publishedStateRevision = -1;
-        Mark("publish-index");
+        foreach (var key in _warmNodes.Keys.Where(key => !retained.Contains(key))) _leaving.Enqueue(key);
+        Mark("exchange");
+        if (gradually) return;
+        PutAway();
+        foreach (var key in Returning.ToArray()) Return(key);
+        Mark("settle");
+    }
+
+    /// <summary>What is here again and whose model has been kept.</summary>
+    internal IEnumerable<FalloutFormKey> Returning => _warmNodes.Keys.Where(_referencesByKey.ContainsKey);
+
+    /// <summary>Puts a kept model back in its place, if there is one and its thing is here.</summary>
+    internal void Return(FalloutFormKey key)
+    {
+        if (!_referencesByKey.ContainsKey(key) || !_warmNodes.Remove(key, out var warm)) return;
+        Register(key, warm.Node);
+        Materialized?.Invoke(key, warm.Node);
+    }
+
+    /// <summary>Puts away what has left: all of it, or as much as there is time for but at least one.</summary>
+    internal void PutAway(TimeSpan? budget = null)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (_leaving.TryDequeue(out var key))
+        {
+            if (!_referencesByKey.ContainsKey(key)) PutAway(key, _retainWarm);
+            if (budget is { } limit && System.Diagnostics.Stopwatch.GetElapsedTime(started) >= limit) return;
+        }
+    }
+
+    private void PutAway(FalloutFormKey key, Func<FalloutPlacedReference, bool>? retainWarm)
+    {
+        if (!_warmNodes.TryGetValue(key, out var warm)) return;
+        if (warm.Active)
+        {
+            // A warm model is only a construction cache. It has left the
+            // authoritative resident set, so attached loops unload exactly
+            // as they do when its model is freed. Finite voices stay hosted.
+            NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm.Node);
+            GamebryoReferenceEnableRuntime.Apply(warm.Node, false);
+            _warmNodes[key] = warm with { Active = false };
+        }
+        if (retainWarm?.Invoke(warm.Source) == true) return;
+        _warmNodes.Remove(key);
+        RuntimeCoordinator.ReleaseNativeActorBindings(warm.Node);
+        warm.Node.QueueFree();
     }
 
     internal RuntimeNativeReferencePresentation(FalloutReferenceWorld world, IReadOnlyList<FalloutPlacedReference> references,
@@ -285,6 +280,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
     {
         if (_nodes.TryGetValue(key, out var node)) return node;
         if (_unresolvable.Contains(key) || !_referencesByKey.TryGetValue(key, out var source)) return null;
+        Return(key);
+        if (_nodes.TryGetValue(key, out node)) return node;
         node = _materialize(source);
         if (node is null)
         {

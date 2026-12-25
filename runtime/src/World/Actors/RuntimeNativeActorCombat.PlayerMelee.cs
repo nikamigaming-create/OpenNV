@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
@@ -28,7 +29,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var torso = BodyTargetPoint();
         foreach (var point in DetectionSightPoints.Prepend(new(torso.X, torso.Y, torso.Z)))
         {
-            using var query = PhysicsRayQueryParameters3D.Create(origin, new(point.X, point.Y, point.Z), _layer, exclusions);
+            using var query = NativeRays.Between(origin, new(point.X, point.Y, point.Z), _layer, exclusions);
             query.CollideWithAreas = true; query.CollideWithBodies = _ragdoll?.Active == true; query.HitFromInside = true;
             using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count != 0 && hit["collider"].AsGodotObject() is Node collider && Find(collider) == this)

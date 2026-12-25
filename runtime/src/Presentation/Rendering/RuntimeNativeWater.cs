@@ -98,7 +98,7 @@ internal sealed partial class RuntimeNativeWater : Node3D
             var (a, b, c) = (data.Vertices[row.A], data.Vertices[row.B], data.Vertices[row.C]); var up = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
             return up > 0 ? new int[] { row.A, row.C, row.B } : [row.A, row.B, row.C];
         }).ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); return mesh;
     }
 
     /// <summary>How high the water stands over this spot and what kind it is, or null where there is none. The highest of several counts.</summary>

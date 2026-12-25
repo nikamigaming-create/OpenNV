@@ -57,9 +57,9 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         for (var index = 0; index < towns.Length; index++)
         {
             if (made[index] is not { At.Length: > 0 } shape) continue;
-            var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+            using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
-            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
+            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
             var place = towns[index]; var ground = ClassicCountryMap.Ground(place.At); Corners += shape.At.Length;
             var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(drawn); _towns.Add(place, new() { Drawn = drawn, Surface = surface });
@@ -88,7 +88,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                 for (var rim = Rim; rim > 0; rim--) foreach (var step in new Vector2I[] { new(-rim, -rim), new(rim, -rim), new(-rim, rim), new(rim, rim), new(0, -rim), new(0, rim), new(-rim, 0), new(rim, 0) }) sheet.BlitRect(picture, whole, at + step);
                 sheet.BlitRect(picture, whole, at); picture.Dispose();
             }
-            sheet.GenerateMipmaps(); return sheet;
+            sheet.GenerateMipmaps(); return NativeHold.Keep(sheet);
         }
     }
 
@@ -175,7 +175,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                     if (u >= 0 && v >= 0 && u < frame.Width && v < frame.Height && picture.GetPixel(u, v) is { A: > .5f } colour) last = colour;
                     flat.SetPixel(along, down, last with { A = 1 });
                 }
-            return flat;
+            return NativeHold.Keep(flat);
         }
     }
 
@@ -190,7 +190,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                 for (var part = 0; part < 4; part++) { int px = Math.Min(width - 1, x * width / w + (part & 1)), py = Math.Min(height - 1, y * height / h + (part >> 1)); sum += spread[px, py] with { A = 0 }; if (picture[px, py].A != 0) solid++; }
                 var at = (y * w + x) * 4; bytes[at] = (byte)(sum.R * 63.7f); bytes[at + 1] = (byte)(sum.G * 63.7f); bytes[at + 2] = (byte)(sum.B * 63.7f); bytes[at + 3] = (byte)(ragged ? solid * 255 / 4 : 255);
             }
-        return Image.CreateFromData(w, h, false, Image.Format.Rgba8, bytes);
+        return NativeHold.Keep(Image.CreateFromData(w, h, false, Image.Format.Rgba8, bytes));
     }
 
     /// <summary>Whether the simple form covers everything, so that the whole town behind it can come or go unseen.</summary>

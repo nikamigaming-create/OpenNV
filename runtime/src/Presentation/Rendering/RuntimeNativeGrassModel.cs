@@ -59,7 +59,7 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
             arrays[(int)Godot.Mesh.ArrayType.Color] = data.Colors.Select(c => new Color(c.R, c.G, c.B, c.A)).ToArray();
             arrays[(int)Godot.Mesh.ArrayType.TexUV] = data.TextureCoordinates[0].Select(p => new Vector2(p.U, p.V)).ToArray();
             arrays[(int)Godot.Mesh.ArrayType.Index] = FalloutNifTriangleWinding.ToGodotIndices(data.Triangles);
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             var radius = data.Vertices.Max(p => new Vector3(p.X, p.Y, p.Z).Length());
             return new(mesh, texture, alpha.Threshold / 255f, radius, data.Colors.Max(c => c.A * c.A), data.Normals.Length != 0);
         }

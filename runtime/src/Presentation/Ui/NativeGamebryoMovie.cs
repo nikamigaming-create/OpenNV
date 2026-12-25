@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -91,12 +92,12 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
                 {
                     Name = "MovieSoundtrack",
                     ProcessMode = ProcessModeEnum.Always,
-                    Stream = new AudioStreamGenerator
+                    Stream = NativeHold.Keep(new AudioStreamGenerator
                     {
                         MixRateMode = AudioStreamGenerator.AudioStreamGeneratorMixRate.Custom,
                         MixRate = _decoder.Info.AudioRate,
                         BufferLength = 0.5f
-                    },
+                    }),
                 };
                 _audio.AddToGroup(NativeSoundHush.Music);
                 AddChild(_audio);

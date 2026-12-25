@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Text.Json;
 using Godot;
@@ -318,7 +319,7 @@ internal sealed partial class RuntimeLiveHarness : Node
                 }
                 else
                 {
-                    PushHarnessInput(GetViewport(), new InputEventMouseMotion { Position = position, GlobalPosition = position });
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventMouseMotion { Position = position, GlobalPosition = position }));
                     RecordInput(JsonSerializer.SerializeToElement(new
                     {
                         op = "pointer",
@@ -339,8 +340,8 @@ internal sealed partial class RuntimeLiveHarness : Node
                 }
                 foreach (var rune in text.EnumerateRunes())
                 {
-                    PushHarnessInput(GetViewport(), new InputEventKey { Unicode = (uint)rune.Value, Pressed = true });
-                    PushHarnessInput(GetViewport(), new InputEventKey { Unicode = (uint)rune.Value, Pressed = false });
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventKey { Unicode = (uint)rune.Value, Pressed = true }));
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventKey { Unicode = (uint)rune.Value, Pressed = false }));
                 }
                 RecordInput(JsonSerializer.SerializeToElement(new { op = "text", text }, Json), textStateKey);
                 break;
@@ -396,7 +397,7 @@ internal sealed partial class RuntimeLiveHarness : Node
             }
         }
         else if (!_held.Remove(key)) return;
-        ParseHarnessInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = pressed, Echo = false });
+        ParseHarnessInput(NativeHold.Keep(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = pressed, Echo = false }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "key",
@@ -417,7 +418,7 @@ internal sealed partial class RuntimeLiveHarness : Node
         foreach (var key in _recordedHumanKeys.Keys.ToArray())
         {
             _recordedHumanKeys.Remove(key);
-            ParseHarnessInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = false });
+            ParseHarnessInput(NativeHold.Keep(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = false }));
             RecordInput(JsonSerializer.SerializeToElement(new
             {
                 op = "key",

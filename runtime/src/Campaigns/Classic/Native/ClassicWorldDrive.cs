@@ -46,10 +46,10 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         var haze = new Color(.60f, .47f, .32f);
         view.AddChild(new WorldEnvironment
         {
-            Environment = new()
+            Environment = NativeHold.Keep(new Godot.Environment()
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new() { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new(.24f, .34f, .46f), SkyHorizonColor = haze, GroundHorizonColor = haze, GroundBottomColor = haze, SkyCurve = .12f } },
+                Sky = NativeHold.Keep(new Sky() { SkyMaterial = NativeHold.Keep(new ProceduralSkyMaterial { SkyTopColor = new(.24f, .34f, .46f), SkyHorizonColor = haze, GroundHorizonColor = haze, GroundBottomColor = haze, SkyCurve = .12f }) }),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new(.62f, .64f, .70f),
                 AmbientLightEnergy = .42f,
@@ -58,7 +58,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                 FogLightColor = haze,
                 FogDensity = .0016f,
                 FogSkyAffect = 0,
-            }
+            })
         });
         view.AddChild(new DirectionalLight3D { RotationDegrees = new(-32, -52, 0), LightEnergy = 1.15f, LightColor = new(1, .90f, .76f), ShadowEnabled = true, DirectionalShadowMaxDistance = 260 });
         foreach (var (name, at) in towns)
@@ -75,7 +75,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         }
         if (carShare > 0)
         {
-            _car = GD.Load<PackedScene>("res://assets/classic/vehicles/highwayman_whole.glb").Instantiate<Node3D>(); _car.Scale = Vector3.One * CarScale; view.AddChild(_car);
+            _car = NativeHold.Keep(GD.Load<PackedScene>("res://assets/classic/vehicles/highwayman_whole.glb")).Instantiate<Node3D>(); _car.Scale = Vector3.One * CarScale; view.AddChild(_car);
             foreach (var part in _car.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) part.MaterialOverride = Weathered();
             _wheels = [.. _car.FindChildren("wheel*", "Node3D", true, false).Cast<Node3D>()];
         }
@@ -101,7 +101,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 AlbedoColor = new(.68f, .54f, .38f, .22f),
-                AlbedoTexture = new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(.5f, 0), Gradient = NativeHold.Keep(new Gradient { Colors = [Colors.White, new(1, 1, 1, 0)] }) },
+                AlbedoTexture = NativeHold.Keep(new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(.5f, 0), Gradient = NativeHold.Keep(new Gradient { Colors = [Colors.White, new(1, 1, 1, 0)] }) }),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             }),
         };
@@ -204,7 +204,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
             }
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = points; arrays[(int)Godot.Mesh.ArrayType.Normal] = normals; arrays[(int)Godot.Mesh.ArrayType.TexUV] = picture; arrays[(int)Godot.Mesh.ArrayType.Index] = order.ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
         _map.GenerateMipmaps();
         var shader = NativeHold.Keep(new Shader
         {
@@ -243,7 +243,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
 
     private static ShaderMaterial? _paint;
     internal static ShaderMaterial Paint => _paint ??= Weathered();
-    private static ShaderMaterial Weathered() => new()
+    private static ShaderMaterial Weathered() => NativeHold.Keep(new ShaderMaterial()
     {
         Shader = NativeHold.Keep(new Shader
         {
@@ -265,7 +265,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                 }
                 """
         })
-    };
+    });
 
     private void Pose(double delta)
     {

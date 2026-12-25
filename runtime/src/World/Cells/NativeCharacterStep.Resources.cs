@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -19,7 +20,7 @@ internal static partial class NativeCharacterStep
         try
         {
             exclusions.Add(excluded);
-            return PhysicsRayQueryParameters3D.Create(from, to, mask, exclusions);
+            return NativeHold.Keep(NativeRays.Between(from, to, mask, exclusions));
         }
         finally
         {

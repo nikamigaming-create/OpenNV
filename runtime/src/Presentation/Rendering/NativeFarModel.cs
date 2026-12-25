@@ -26,10 +26,9 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
     private float _arrived;
     internal bool Ready => _crowds.Length != 0;
 
-    /// <param name="look">What it is painted with; a tree brings its own.</param>
-    internal void Stand(Node3D land, Material look, bool arrived)
+    internal void Stand(Node3D land, bool arrived)
     {
-        var crowds = Shapes.Distinct().ToDictionary(shape => shape, shape => new Crowd(land, shape, Tree ? null : look));
+        var crowds = Shapes.Distinct().ToDictionary(shape => shape, shape => new Crowd(land, shape));
         _steps = Array.ConvertAll(Shapes, shape => crowds[shape]); _crowds = [.. crowds.Values];
         _arrived = arrived ? 1 : 0;
         Arrive(0);
@@ -43,7 +42,9 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
         return _arrived >= 1;
     }
 
-    internal void Add(in Transform3D place, float reach, int step) => _steps[Math.Min(step, _steps.Length - 1)].Add(place, reach);
+    /// <param name="light">The colour of light it has been given, or nothing (less than nought) if it keeps its own.</param>
+    /// <param name="alone">Whether the full thing has not been loaded, so that nothing takes its place near by.</param>
+    internal void Add(in Transform3D place, float reach, bool alone, Vector3 light, int step) => _steps[Math.Min(step, _steps.Length - 1)].Add(place, alone ? -reach : reach, light);
 
     /// <summary>Everything that was added since the last time is shown, and nothing else.</summary>
     internal int Show()
@@ -55,7 +56,7 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
 
     private sealed class Crowd
     {
-        // Three rows of the place, then four numbers of our own, of which the first is the thing's reach.
+        // Three rows of the place, then four numbers of our own: the thing's reach and the colour of light it has been given.
         private const int Numbers = 16;
         private static readonly Aabb Everywhere = new(new(-1e6f, -1e6f, -1e6f), new(2e6f, 2e6f, 2e6f));
         private readonly MultiMeshInstance3D _node;
@@ -63,10 +64,10 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
         private float[] _places = new float[Numbers * 4];
         private int _count, _shown;
 
-        internal Crowd(Node3D land, Mesh mesh, Material? look)
+        internal Crowd(Node3D land, Mesh mesh)
         {
             _crowd = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, CustomAabb = Everywhere });
-            _node = new() { Multimesh = _crowd, MaterialOverride = look, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _node = new() { Multimesh = _crowd, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             NativeExteriorDetailBlend.Mark(_node, NativeExteriorDetailBlend.StandIn);
             _node.SetInstanceShaderParameter("source_exterior_environment", true);
             land.AddChild(_node);
@@ -74,7 +75,7 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
 
         internal void Arrive(float share) => _node.SetInstanceShaderParameter(NativeExteriorDetailBlend.Arrive, share);
 
-        internal void Add(in Transform3D place, float reach)
+        internal void Add(in Transform3D place, float reach, Vector3 light)
         {
             if ((_count + 1) * Numbers > _places.Length) Array.Resize(ref _places, _places.Length * 2);
             var to = _places.AsSpan(_count++ * Numbers, Numbers);
@@ -83,7 +84,7 @@ internal sealed class NativeFarModel(string path, bool tree, FalloutFormKey form
                 (to[row * 4], to[row * 4 + 1], to[row * 4 + 2]) = (place.Basis.X[row], place.Basis.Y[row], place.Basis.Z[row]);
                 to[row * 4 + 3] = place.Origin[row];
             }
-            to[12] = reach;
+            (to[12], to[13], to[14], to[15]) = (reach, light.X, light.Y, light.Z);
         }
 
         internal int Show()

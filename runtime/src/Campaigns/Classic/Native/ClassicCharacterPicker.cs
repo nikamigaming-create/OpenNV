@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -42,7 +43,7 @@ internal sealed partial class ClassicCharacterPicker : CanvasLayer
         _previousPause = GetTree().Paused; _ownsPause = true; GetTree().Paused = true;
         var curtain = new ColorRect { Color = Colors.Black }; AddChild(curtain);
         curtain.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _canvas = new Control { Name = "ClassicCharacterSourceCanvas", Size = new(640, 480), Theme = new Theme { DefaultFontSize = 11 } }; AddChild(_canvas);
+        _canvas = new Control { Name = "ClassicCharacterSourceCanvas", Size = new(640, 480), Theme = NativeHold.Keep(new Theme { DefaultFontSize = 11 }) }; AddChild(_canvas);
         _canvas.AddChild(new TextureRect
         {
             Texture = _art.Frame("art/intrface/pickchar.frm").Texture,
@@ -72,7 +73,7 @@ internal sealed partial class ClassicCharacterPicker : CanvasLayer
         _heading = LabelAt("", new(275, 39), new(310, 20), 12);
         _heading.HorizontalAlignment = HorizontalAlignment.Center; _heading.VerticalAlignment = VerticalAlignment.Center;
         var actions = new Panel { Position = new(38, 296), Size = new(564, 168), MouseFilter = Control.MouseFilterEnum.Ignore };
-        actions.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        actions.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color("171e19"),
             BorderColor = new Color("626447"),
@@ -84,7 +85,7 @@ internal sealed partial class ClassicCharacterPicker : CanvasLayer
             CornerRadiusTopRight = 5,
             CornerRadiusBottomLeft = 5,
             CornerRadiusBottomRight = 5
-        });
+        }));
         _canvas.AddChild(actions);
         _counter = LabelAt("", new(50, 384), new(540, 18), 12);
         _counter.HorizontalAlignment = HorizontalAlignment.Center; _counter.VerticalAlignment = VerticalAlignment.Center;
@@ -236,7 +237,7 @@ internal sealed partial class ClassicCharacterPicker : CanvasLayer
         _portrait.UpdateProjection();
         // The classic screen shows a head-and-shoulders crop of the live source
         // render. It retains the same geometry, pose and facial coefficients.
-        _picture.Texture = new AtlasTexture { Atlas = _portrait.View.GetTexture(), Region = new Rect2(0, 0, 848 * 0.70f, 848 * 0.6175f) };
+        _picture.Texture = NativeHold.Keep(new AtlasTexture { Atlas = _portrait.View.GetTexture(), Region = new Rect2(0, 0, 848 * 0.70f, 848 * 0.6175f) });
         SetMode(_campaign == "fallout-1" ? ClassicPortraitMode.Illustrated : ClassicPortraitMode.Live3D);
         _envision.Visible = _campaign == "fallout-1";
         _status.Text = "Your approved character. Save the selection to use this appearance.";

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
@@ -125,7 +126,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 clip = new(source.AnimationPath, _content, _skeleton, _enemyObject, false);
                 if (clip.Animation.Sequence.CycleType != 2) throw new NotSupportedException("Knockdown recovery must have a finite source KF.");
             }
-            using var ray = PhysicsRayQueryParameters3D.Create(torso.Origin + Vector3.Up * .05f,
+            using var ray = NativeRays.Between(torso.Origin + Vector3.Up * .05f,
                 torso.Origin + Vector3.Down * (256 * _skeleton.UnitsToMetres), _mask, CollisionRids);
             using var floor = _actor.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (!floor.TryGetValue("position", out var position)) return true;

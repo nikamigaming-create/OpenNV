@@ -187,7 +187,7 @@ internal sealed partial class NativeIsolatedViewLighting : Node
         {
             _nextShade = Time.GetTicksMsec() + ShadeEveryMilliseconds;
             var eye = _worldCamera.GlobalPosition;
-            using var ray = PhysicsRayQueryParameters3D.Create(eye, eye + sun.GlobalBasis.Z * SunReach, _solid);
+            using var ray = NativeRays.Between(eye, eye + sun.GlobalBasis.Z * SunReach, _solid);
             using var met = _worldCamera.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             _sunGoal = met.Count == 0 ? 1 : 1 - RayTracing.RuntimeNativeRayLighting.Shade;
         }

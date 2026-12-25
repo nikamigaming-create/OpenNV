@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Runtime.InteropServices;
 using Godot;
 
@@ -133,7 +134,7 @@ internal sealed partial class NativeRayEffect : CompositorEffect
     {
         var uniform = new RDUniform { Binding = binding, UniformType = type };
         foreach (var id in ids) uniform.AddId(id);
-        return uniform;
+        return NativeHold.Keep(uniform);
     }
 
     private void Prepare(RenderingDevice device)
@@ -143,7 +144,7 @@ internal sealed partial class NativeRayEffect : CompositorEffect
         using var compiled = device.ShaderCompileSpirVFromSource(source);
         if (compiled.CompileErrorCompute is { Length: > 0 } fault) throw new InvalidOperationException(fault);
         _shader = device.ShaderCreateFromSpirV(compiled, "OpenNV_Rays");
-        _pipeline = device.ComputePipelineCreate(_shader);
+        _pipeline = device.ComputePipelineCreate(_shader, NativeHold.Keep(new Godot.Collections.Array<RDPipelineSpecializationConstant>()));
         using var state = new RDSamplerState();
         _sampler = device.SamplerCreate(state);
     }

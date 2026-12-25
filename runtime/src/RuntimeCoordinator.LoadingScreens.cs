@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
@@ -32,14 +33,14 @@ public partial class RuntimeCoordinator
             OffsetTop = -112,
             OffsetBottom = -28,
         };
-        feedback.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        feedback.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color(0.008f, 0.012f, 0.011f, 0.9f),
             ContentMarginLeft = 18,
             ContentMarginRight = 18,
             ContentMarginTop = 12,
             ContentMarginBottom = 12,
-        });
+        }));
         _nativeLoadingProgress = new LoadingProgressIndicator("Loading area");
         _nativeLoadingLayer.AddChild(feedback);
         feedback.AddChild(_nativeLoadingProgress);

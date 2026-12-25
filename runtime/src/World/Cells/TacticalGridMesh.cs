@@ -23,7 +23,7 @@ internal static class TacticalGridMesh
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         var mesh = NativeHold.Keep(new ArrayMesh());
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         var shader = NativeHold.Keep(new Shader { Code = """
             shader_type spatial;
             render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;

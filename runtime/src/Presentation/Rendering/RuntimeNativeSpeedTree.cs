@@ -18,7 +18,6 @@ internal static class RuntimeNativeSpeedTree
     private const float ThinnedFrom = 45, ThinnedMargin = 6;
     private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey Tree, int Seed), Grown>> Made = new();
     private static readonly object Gate = new();
-    private static Shader? _bark, _leaf;
     private sealed record Grown(ArrayMesh Near, ArrayMesh Far, Vector3[] Shade, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
 
     /// <summary>Which of a tree's few shapes stands at a place. Each place always holds the same one.</summary>
@@ -118,7 +117,7 @@ internal static class RuntimeNativeSpeedTree
         ShaderMaterial Material(bool leaves, string path)
         {
             if (!content.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException($"Tree picture {path} is missing.", path);
-            var shader = plain ? NativeHold.Keep(new Shader { Code = Plain(leaves) }) : leaves ? _leaf ??= new Shader { Code = Code(true) } : _bark ??= new Shader { Code = Code(false) };
+            var shader = NativeShaderPrograms.For(plain ? Plain(leaves) : Code(leaves));
             var material = NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity });
             material.SetShaderParameter("picture", NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path));
             if (leaves) { material.SetShaderParameter("rock", Math.Clamp(rock, 0, 8)); material.SetShaderParameter("rustle", Math.Clamp(rustle, 0, 8)); }
@@ -138,7 +137,7 @@ internal static class RuntimeNativeSpeedTree
                 arrays[(int)Mesh.ArrayType.TexUV] = growth.Texture.Select(at => new Vector2(at.X, at.Y)).ToArray();
                 arrays[(int)Mesh.ArrayType.Color] = growth.Points.Select(point => { var lit = 1 - branchDim * (1 - Math.Clamp((point - middle).Length() / half, 0, 1)); return new Color(lit, lit, lit); }).ToArray();
                 arrays[(int)Mesh.ArrayType.Index] = every > 1 ? Boughs(growth.Triangles, 200) : growth.Triangles.ToArray();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
+                mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
             }
             if (leaf is not null && growth.Leaves.Count != 0)
             {
@@ -161,7 +160,7 @@ internal static class RuntimeNativeSpeedTree
                 using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
                 arrays[(int)Mesh.ArrayType.Vertex] = points; arrays[(int)Mesh.ArrayType.Normal] = normals; arrays[(int)Mesh.ArrayType.TexUV] = uv; arrays[(int)Mesh.ArrayType.TexUV2] = corners;
                 arrays[(int)Mesh.ArrayType.Color] = colours; arrays[(int)Mesh.ArrayType.Index] = triangles;
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, leaf);
+                mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, leaf);
                 // The cards stand out beyond the points they hang on.
                 var reach = file.Leaves.Max(card => MathF.Max(card.Width, card.Height)) * size * larger;
                 mesh.CustomAabb = new Aabb(Scene(growth.Low) * size, Vector3.Zero).Expand(Scene(growth.High) * size).Grow(reach);

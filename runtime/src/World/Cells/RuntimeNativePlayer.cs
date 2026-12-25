@@ -501,11 +501,14 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal event Action? OpenPauseMenu;
     internal event Action? OpenWait;
 
+    private bool _leftStanding;
+
     public override void _PhysicsProcess(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.PlayerPhysics);
-        // Left standing while the camera flies, and until the ground here is loaded again.
-        if (Presentation.FreeFlight.Active || Presentation.FreeFlight.Settling && CanOccupyPosition?.Invoke(GlobalPosition) == false) { Velocity = Vector3.Zero; return; }
+        // Left standing while the camera flies, and until the ground here is loaded again, however long that takes: without it there is only a fall.
+        _leftStanding = Presentation.FreeFlight.Active || _leftStanding && CanOccupyPosition?.Invoke(GlobalPosition) == false;
+        if (_leftStanding) { Velocity = Vector3.Zero; return; }
         PublishXrPointer();
         AdvancePipBoyButton(delta);
         AdvanceGrab();
@@ -705,7 +708,7 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         var from = aim.Origin;
         var to = from - aim.Basis.Z * (_xr is { BoardActive: false, WorldPointer: true } ? 12f : _configuration.Player.ActivationDistanceMeters);
         hitPosition = to;
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, CollisionMask | CollisionLayer);
+        using var query = NativeRays.Between(from, to, CollisionMask | CollisionLayer);
         query.CollideWithAreas = true;
         query.Exclude = SelfQueryBodies;
         query.HitBackFaces = false;

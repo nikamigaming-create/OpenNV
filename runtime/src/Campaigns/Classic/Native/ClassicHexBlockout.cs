@@ -124,12 +124,12 @@ internal static class ClassicHexBlockout
             normals[a] += normal; normals[b] += normal; normals[c] += normal;
         }
         for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
         var mesh = NativeHold.Keep(new ArrayMesh());
-        if (triangles.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        if (triangles.Count > 0) mesh.AddTriangles(arrays);
         material ??= NativeHold.Keep(new StandardMaterial3D { AlbedoColor = stone, Roughness = 0.96f, CullMode = BaseMaterial3D.CullModeEnum.Back });
         var result = new MeshInstance3D { Name = "SourceJoinedWallBlockout", Mesh = mesh, MaterialOverride = material };
         if (canopy is not null && rim.Count > 0)
@@ -170,12 +170,12 @@ internal static class ClassicHexBlockout
             indices.Add(a); indices.Add(b + 1); indices.Add(a + 1);
             indices.Add(a); indices.Add(b); indices.Add(b + 1);
         }
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = NativeHold.Keep(new ArrayMesh());
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         return new MeshInstance3D
         {
             Name = "RockCeilingJoint",
@@ -266,10 +266,10 @@ internal static class ClassicHexBlockout
             }
             for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
         }
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals;
-        var mesh = NativeHold.Keep(new ArrayMesh()); if (indices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); if (indices.Count > 0) mesh.AddTriangles(arrays);
         return new MeshInstance3D { Name = ceiling is null ? "ClassicContinuousGround" : "ClassicCaveCeiling", Mesh = mesh, MaterialOverride = material };
     }
 
@@ -279,12 +279,12 @@ internal static class ClassicHexBlockout
         Vector3[] vertices = [new(-halfWidth, 0, -1), new(-halfWidth, 0, 1), new(halfWidth, 0, 1), new(halfWidth, 0, -1)];
         // The picture's columns run with the map's, towards negative X.
         Vector2[] uv = [new(1, 0), new(1, 1), new(0, 1), new(0, 0)];
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices; arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();
         arrays[(int)Mesh.ArrayType.Tangent] = new float[] { -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1 };
         arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 3, 2, 0, 2, 1 };
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(0, material);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }
 
@@ -298,10 +298,10 @@ internal static class ClassicHexBlockout
             var a = side * 2; var b = (side + 1) % 6 * 2;
             indices.AddRange([a, b, b + 1, a, b + 1, a + 1]);
         }
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 12).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); return mesh;
     }
 
     internal static ArrayMesh GridMesh(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
@@ -329,12 +329,12 @@ internal static class ClassicHexBlockout
                 indices.Add(b); indices.Add(b + 1); indices.Add(a + 1);
             }
         }
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = NativeHold.Keep(new ArrayMesh());
-        if (vertices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        if (vertices.Count > 0) mesh.AddTriangles(arrays);
         return mesh;
     }
 

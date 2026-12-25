@@ -8,10 +8,11 @@ namespace OpenNV.Runtime.Tools;
 /// between those three pictures changed in the world and not in the view. A blend alters a few dots of a patch each frame; a thing
 /// that pops alters most of it at once, and then stays. Grass in the wind and flames go on changing.
 /// </summary>
-internal sealed class PopWatch(Node owner, string folder, string name)
+internal sealed class PopWatch(Node owner, string folder, string name, Func<string> state)
 {
     private const int Patch = 16;
     private Vector2I _size;
+    private string _before = "";
     internal int Looks { get; private set; }
     internal int Pops { get; private set; }
     internal int Worst { get; private set; }
@@ -20,12 +21,13 @@ internal sealed class PopWatch(Node owner, string folder, string name)
     internal async Task Look(Action hold)
     {
         var moved = await Picture(); hold(); var held = await Picture(); hold(); var after = await Picture();
+        var (before, now) = (_before, state()); _before = now;
         Looks++; var patches = new List<Vector2I>();
         for (var y = 0; y + Patch <= _size.Y; y += Patch)
             for (var x = 0; x + Patch <= _size.X; x += Patch)
                 if (Changed(moved, held, x, y) >= Patch * Patch * .4f && Changed(held, after, x, y) < Patch * Patch * .1f) patches.Add(new(x, y));
         if (patches.Count < 3) return;
-        Pops++;
+        Pops++; GD.Print($"OPENNV_POP {name} look={Looks} patches={patches.Count} before=({before}) now=({now})");
         if (patches.Count <= Worst) return;
         Worst = patches.Count; Save(moved, held, patches);
     }

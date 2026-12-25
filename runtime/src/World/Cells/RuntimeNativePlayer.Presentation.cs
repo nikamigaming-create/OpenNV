@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -161,9 +162,9 @@ internal partial class RuntimeNativePlayer
         var offset = _thirdPersonMode ? basis.Z * _thirdPersonDistance : Vector3.Zero;
         if (_thirdPersonMode && IsInsideTree())
         {
-            var query = PhysicsRayQueryParameters3D.Create(ToGlobal(head), ToGlobal(head + offset), CollisionMask);
+            var query = NativeRays.Between(ToGlobal(head), ToGlobal(head + offset), CollisionMask);
             query.Exclude = SelfQueryBodies;
-            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query));
             if (hit.TryGetValue("position", out var value))
                 offset = offset.Normalized() * Math.Max(0, ToLocal(value.AsVector3()).DistanceTo(head) - .1f);
         }

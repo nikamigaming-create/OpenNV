@@ -4,6 +4,7 @@ using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -233,11 +234,11 @@ internal partial class RuntimeNativePlayer
         var cone = FalloutGameSettingFloats.Read(_presentationRecords!, "fDetectionViewCone");
         if (!FalloutActorSight.InCone(new(offset.X, offset.Y, offset.Z),
             new(-GlobalBasis.Z.X, -GlobalBasis.Z.Y, -GlobalBasis.Z.Z), cone)) return false;
-        var exclusions = new Godot.Collections.Array<Rid>(CombatCollisionRids);
+        var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>(CombatCollisionRids));
         var points = actor.Combat.DetectionSightPoints;
         return FalloutActorSight.AnyClear(points, point =>
         {
-            using var query = PhysicsRayQueryParameters3D.Create(DetectionOrigin, new(point.X, point.Y, point.Z),
+            using var query = NativeRays.Between(DetectionOrigin, new(point.X, point.Y, point.Z),
                 CollisionMask | CollisionLayer, exclusions);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider &&

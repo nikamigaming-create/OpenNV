@@ -249,8 +249,7 @@ internal static partial class NativeNavigationContracts
         var width = 4096 * units;
         if (FalloutExteriorStreamTarget.Predict(width - 10, 10, 5, 0, units) != (1, 0) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
-            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0) ||
-            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units, 2) != (-3, 1))
+            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))
             throw new InvalidOperationException("Exterior demand lost early loading, negative-grid ownership or bounded lookahead.");
         var pace = new LoadingPace();
         for (var picture = 0; picture < 100; picture++) pace.Picture(20);

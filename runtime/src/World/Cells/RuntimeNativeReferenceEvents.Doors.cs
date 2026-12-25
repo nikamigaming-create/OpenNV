@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -57,7 +58,7 @@ internal partial class RuntimeNativeReferenceEvents
             contact => CollisionReference(contact.GetInstanceId()) == door, _ => _world.IsResident(door),
             combat.PackagePortalContact(door));
         if (origin.DistanceTo(surface.Aim) > combat.PackageActivationRange) return false;
-        using var query = PhysicsRayQueryParameters3D.Create(origin,
+        using var query = NativeRays.Between(origin,
             surface.Aim + (surface.Aim - origin).Normalized() * .01f, npc.CollisionMask | npc.CollisionLayer);
         query.Exclude = combat.CollisionRids;
         query.CollideWithAreas = true;

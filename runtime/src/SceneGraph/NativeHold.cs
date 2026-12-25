@@ -12,12 +12,13 @@ internal static class NativeHold
     // By the time this many more have been made on the same thread, the first of them has long been handed over.
     private const int Most = 64;
 
-    [ThreadStatic] private static GodotObject?[]? _recent;
+    [ThreadStatic] private static object?[]? _recent;
     [ThreadStatic] private static int _next;
 
-    internal static T Keep<T>(T made) where T : GodotObject
+    /// <summary>For objects, and for the short lists that go into a question to the engine.</summary>
+    internal static T Keep<T>(T made) where T : class
     {
-        (_recent ??= new GodotObject?[Most])[_next++ % Most] = made;
+        (_recent ??= new object?[Most])[_next++ % Most] = made;
         return made;
     }
 }

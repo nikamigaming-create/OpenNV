@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Diagnostics;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.World.Cells;
@@ -130,6 +131,7 @@ public partial class RuntimeCoordinator
         if (_nativePlayer is not { } player || _nativeActiveCell?.Cell.Worldspace is not { } world ||
             _nativeDoorLoading || GetTree().Paused) return;
         AdmitNativeArrivals(Presentation.FreeFlight.Settling ? null : NativeArrivalBudget);
+        _nativeReferencePresentation?.PutAway(NativeArrivalBudget / 4);
         var units = _configuration.World.GameUnitsToMeters;
         // The world is loaded around whoever looks at it: the player, or the camera that flew off.
         var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
@@ -163,6 +165,7 @@ public partial class RuntimeCoordinator
                 // item at most once this frame, without waiting on a worker.
                 try
                 {
+                    using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.LandUploads);
                     var initialCount = uploads.Count;
                     var remaining = initialCount;
                     while (remaining-- > 0 && NativePublicationBudget.TryBegin(false, out var operationStarted) && uploads.TryDequeue(out var upload))
@@ -185,7 +188,7 @@ public partial class RuntimeCoordinator
             var target = coordinates;
             if (flying || coordinates == _nativeActiveCell.Cell.Coordinates)
             {
-                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units, flying ? 2 : 1);
+                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units);
                 target = (ahead.X, ahead.Y);
             }
             if (target == _nativeActiveCell.Cell.Coordinates || target == _nativeGridFailed) return;
@@ -333,7 +336,7 @@ public partial class RuntimeCoordinator
             if (prepared.Landscapes[cell.FormKey] is not { } source) continue;
             var preparation = new RuntimeNativeLandscapeTransportBuilder.Assembly(source,
                 _configuration.World.GameUnitsToMeters);
-            _nativeLandPreparations.Add(preparation);
+            _nativeLandPreparations.Add(preparation); root.Grass?.Prepare(source);
             _nativeGridUploads.Enqueue((cell.FormKey.ToString(), () =>
             {
                 while (!preparation.Advance()) if (!NativePublicationBudget.Room) return false;
@@ -399,13 +402,13 @@ public partial class RuntimeCoordinator
 
     private void CommitNativeExteriorGrid()
     {
+        using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.LandCommit);
         var started = Stopwatch.GetTimestamp();
-        var phases = _options.ContainsKey("live-harness") ? new Dictionary<string, double>() : null;
+        var phases = new Dictionary<string, double>();
         _nativeGridCommitPhases = phases;
         var phaseStarted = started;
         void Mark(string phase)
         {
-            if (phases is null) return;
             var now = Stopwatch.GetTimestamp();
             phases.Add(phase, Stopwatch.GetElapsedTime(phaseStarted, now).TotalMilliseconds);
             phaseStarted = now;
@@ -435,10 +438,11 @@ public partial class RuntimeCoordinator
         root.DistantLand?.LeaveDetailGrid(grid);
         _nativeReferencePresentation!.SetResidency(grid.Scene.References, reference => MaterializeNativeReference(root, grid.Scene, reference),
             reference => Math.Abs((int)MathF.Floor(reference.Position[0] / 4096) - center.X) <= grid.Radius + 1 &&
-                Math.Abs((int)MathF.Floor(reference.Position[1] / 4096) - center.Y) <= grid.Radius + 1, phases);
+                Math.Abs((int)MathF.Floor(reference.Position[1] / 4096) - center.Y) <= grid.Radius + 1, phases, gradually: true);
         Mark("reference-residency");
         var references = grid.Scene.References.ToDictionary(reference => reference.FormKey);
         // Putting up everything at once was the longest hitch on the road, so it follows in the next frames.
+        foreach (var key in _nativeReferencePresentation.Returning) _nativeArrivalOrder.Enqueue(key);
         foreach (var (key, model) in _nativeGridModels) ExpectNativeArrival(new(references[key], Scenery: model));
         ExpectNativeLand(grid);
         foreach (var (key, actor) in _nativeGridNpcModels) ExpectNativeArrival(new(references[key], Npc: actor));
@@ -464,6 +468,7 @@ public partial class RuntimeCoordinator
         }
         Mark("terrain-residency");
         root.Grass!.Register(root.Landscapes, grid.Scene.Cell.Coordinates!.Value, grid.Radius);
+        Mark("grass");
         _nativeReferenceEvents!.SetResidency(grid.Scene, root);
         _nativeReferencePresentation!.PublishImposterRegions();
         Mark("reference-events");
@@ -485,7 +490,7 @@ public partial class RuntimeCoordinator
         Mark("prototype-eviction");
         _nativeGridCommitMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         GD.Print($"OPENNV_EXTERIOR_STREAM_READY previous={previous} active={grid.Scene.Cell.FormKey} cells={grid.Cells.Count} overlap=retained commitMs={_nativeGridCommitMilliseconds:F3} " +
-            (phases is null ? "" : $"phases={string.Join(',', phases.OrderByDescending(row => row.Value).Take(9).Select(row => $"{row.Key}:{row.Value:F0}"))} ") +
+            $"phases={string.Join(',', phases.OrderByDescending(row => row.Value).Take(9).Select(row => $"{row.Key}:{row.Value:F0}"))} " +
             $"seconds={(Time.GetTicksMsec() - _nativeGridStagedAt) / 1000.0:F1} read={(_nativeGridStagedAt - _nativeGridAskedAt) / 1000.0:F1} cost={string.Join(',', _nativeUploadCosts.OrderByDescending(row => row.Value.Milliseconds).Take(6).Select(row => $"{row.Key}:{row.Value.Steps}x{row.Value.Milliseconds:F0}ms/{row.Value.Longest:F0}"))}");
         _nativeUploadCosts.Clear(); _nativeGridBases.Clear();
     }

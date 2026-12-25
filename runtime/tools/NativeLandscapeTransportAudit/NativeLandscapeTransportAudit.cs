@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime;
@@ -23,6 +24,18 @@ public partial class NativeLandscapeTransportAudit : Node3D
             if (args.Length != 0 && args[0] == "--portal-capsule")
             {
                 await RunPortalCapsuleAsync(args);
+                GetTree().Quit();
+                return;
+            }
+            if (args.Length != 0 && args[0] == "--many-threads")
+            {
+                await RunManyThreadsAsync(args);
+                GetTree().Quit();
+                return;
+            }
+            if (args.Length != 0 && args[0] == "--far-shapes")
+            {
+                await RunFarShapesAsync(args);
                 GetTree().Quit();
                 return;
             }
@@ -103,7 +116,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 var source = land.Source;
                 var point = new Vector3(source.ActiveCoordinates.X * 4096 + 16 * 128,
                     source.Heights[16 * 33 + 16], -(source.ActiveCoordinates.Y * 4096 + 16 * 128)) * units;
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 20, point + Vector3.Down * 20, 1));
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(NativeRays.Between(point + Vector3.Up * 20, point + Vector3.Down * 20, 1));
                 if (hit.Count == 0 || hit["normal"].AsVector3().Y <= 0 || Math.Abs(hit["position"].AsVector3().Y - point.Y) > .02f)
                     throw new InvalidDataException($"LAND {source.Landscape} has no upward collision at its authored height.");
                 VerifyInteriorTriangleHeights(source, units);
@@ -117,7 +130,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 {
                     var face = Array.IndexOf(materials, material) * 3;
                     var center = shape.ToGlobal((faces[face] + faces[face + 1] + faces[face + 2]) / 3);
-                    using var query = PhysicsRayQueryParameters3D.Create(center + Vector3.Up, center + Vector3.Down, 1);
+                    using var query = NativeRays.Between(center + Vector3.Up, center + Vector3.Down, 1);
                     var materialHit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                     // A uniform painted face is not an impact-material oracle:
                     // the runtime selector has its own source slot bound.
@@ -130,7 +143,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 {
                     var offset = face * 3;
                     var center = shape.ToGlobal((faces[offset] + faces[offset + 1] + faces[offset + 2]) / 3);
-                    using var query = PhysicsRayQueryParameters3D.Create(center + Vector3.Up, center + Vector3.Down, 1);
+                    using var query = NativeRays.Between(center + Vector3.Up, center + Vector3.Down, 1);
                     var materialHit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (materialHit.Count == 0 || !sourceMaterials.Contains(NativeNifCollisionBuilder.HitMaterial(materialHit)))
                         throw new InvalidDataException("Blended LAND hit did not resolve an owned source material.");
@@ -211,7 +224,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
     {
         var (x, y) = grid.Scene.Cell.Coordinates!.Value; var started = System.Diagnostics.Stopwatch.GetTimestamp(); var allocated = GC.GetTotalAllocatedBytes();
         var lod = new RuntimeNativeExteriorLod { ProcessMode = ProcessModeEnum.Pausable };
-        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, () => false); AddChild(lod); lod.SetDetailGrid(grid);
+        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], () => false); AddChild(lod); lod.SetDetailGrid(grid);
         GetTree().Paused = true;
         await lod.PrepareInitialSelection(new Vector3(x + .5f, 0, -(y + .5f)) * 4096 * units);
         GetTree().Paused = false;
@@ -259,7 +272,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 expectedHeight,
                 -(source.ActiveCoordinates.Y * FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits +
                 (selectedY + v) * FalloutLandscapeTransportResolver.VertexSpacingGameUnits)) * units;
-            using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 20, point + Vector3.Down * 20, 1);
+            using var ray = NativeRays.Between(point + Vector3.Up * 20, point + Vector3.Down * 20, 1);
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (hit.Count == 0 || hit["normal"].AsVector3().Y <= 0 ||
                 MathF.Abs(hit["position"].AsVector3().Y - point.Y) > .02f)

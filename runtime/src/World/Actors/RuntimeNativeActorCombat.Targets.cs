@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
@@ -170,7 +171,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var head = SightBone();
         var eye = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
-        using var query = PhysicsRayQueryParameters3D.Create(eye, target, _mask, CollisionRids);
+        using var query = NativeRays.Between(eye, target, _mask, CollisionRids);
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0) return true;
         if (hit["collider"].AsGodotObject() is not Node collider) return false;
@@ -195,7 +196,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private Node? TargetContact(Vector3 origin)
     {
         if (_opponent is null) return null;
-        using var query = PhysicsRayQueryParameters3D.Create(origin, _opponent.BodyTargetPoint(), _mask | _layer, CollisionRids);
+        using var query = NativeRays.Between(origin, _opponent.BodyTargetPoint(), _mask | _layer, CollisionRids);
         query.CollideWithAreas = true;
         query.HitFromInside = true;
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);

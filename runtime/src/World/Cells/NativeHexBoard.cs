@@ -1,5 +1,6 @@
 using Godot;
 using Tile = OpenNV.Runtime.World.Cells.NativeHexFloor.Tile;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -64,12 +65,12 @@ internal sealed partial class NativeHexBoard : IDisposable
         _grid.GlobalTransform = Transform3D.Identity;
         _mesh = _grid.Multimesh;
         _clearance = new(player, player.PhysicalStepHeight, .2f, p => player.CanOccupyPosition?.Invoke(p) != false);
-        var exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
+        var exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
         using var exclusionOwner = (Godot.Collections.Array)exclude;
-        _probe = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down, player.CollisionMask, exclude);
-        _aim = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down,
+        _probe = NativeRays.Between(Vector3.Up, Vector3.Down, player.CollisionMask, exclude);
+        _aim = NativeRays.Between(Vector3.Up, Vector3.Down,
             player.CollisionMask | player.CollisionLayer, exclude);
-        _interact = PhysicsRayQueryParameters3D.Create(Vector3.Up, Vector3.Down,
+        _interact = NativeRays.Between(Vector3.Up, Vector3.Down,
             player.CollisionMask | player.CollisionLayer, exclude);
         _aim.CollideWithAreas = true;
         _interact.CollideWithAreas = true;
@@ -335,7 +336,7 @@ internal sealed partial class NativeHexBoard : IDisposable
     {
         // Replacing an outfit rebuilds the player's contact areas, including
         // on the way into a tracked board. Retired RIDs cannot filter them.
-        var current = new Godot.Collections.Array<Rid>(_player.CombatCollisionRids);
+        var current = NativeHold.Keep(new Godot.Collections.Array<Rid>(_player.CombatCollisionRids));
         using var owner = (Godot.Collections.Array)current;
         _aim.Exclude = current;
         _interact.Exclude = current;

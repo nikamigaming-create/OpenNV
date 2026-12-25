@@ -497,10 +497,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     skin.SetBindPose(bind, ConvertTransform(skinData.Bones[sourceBone].SkinTransform));
                 }
                 var mesh = NativeHold.Keep(new ArrayMesh());
-                var arrays = BuildHardwareSkinArrays(geometry, data, partition);
-                var morphs = BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray());
+                using var arrays = BuildHardwareSkinArrays(geometry, data, partition);
+                var morphs = NativeHold.Keep(BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray()));
                 var format = partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, morphs, flags: format);
+                mesh.AddTriangles(arrays, format, morphs: morphs);
                 mesh.SurfaceSetMaterial(0, material);
                 var rendered = new MeshInstance3D
                 {
@@ -579,7 +579,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             arrays[(int)Mesh.ArrayType.Bones] = partition.BoneIndices;
             arrays[(int)Mesh.ArrayType.Weights] = partition.Weights;
             arrays[(int)Mesh.ArrayType.Index] = FalloutNifTriangleWinding.ToGodotIndices(partition.Triangles);
-            return arrays;
+            return NativeHold.Keep(arrays);
         }
 
         internal Node3D Build(int blockIndex)
@@ -1542,9 +1542,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 }
                 arrays[(int)Mesh.ArrayType.Index] = indices;
                 var mesh = NativeHold.Keep(new ArrayMesh());
-                if (shareMesh) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                else mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
-                    BuildMorphArrays(mesh, source, data, arrays, Enumerable.Range(0, data.Vertices.Length).ToArray()));
+                if (shareMesh) mesh.AddTriangles(arrays);
+                else mesh.AddTriangles(arrays, morphs: NativeHold.Keep(BuildMorphArrays(mesh, source, data, arrays, Enumerable.Range(0, data.Vertices.Length).ToArray())));
                 if (immutable && StopsLight(material)) NativeRayShape.Attach(mesh, vertices, indices);
                 return mesh;
             }
@@ -1645,9 +1644,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     arrays[(int)Mesh.ArrayType.Normal] = sourceArrays[(int)Mesh.ArrayType.Normal];
                 if (sourceArrays[(int)Mesh.ArrayType.Tangent].VariantType != Variant.Type.Nil)
                     arrays[(int)Mesh.ArrayType.Tangent] = sourceArrays[(int)Mesh.ArrayType.Tangent];
-                result.Add(arrays);
+                result.Add(NativeHold.Keep(arrays));
             }
-            return result;
+            return NativeHold.Keep(result);
         }
 
         private FalloutNifMeshData ReadOwnedMeshData(FalloutNifGeometry geometry)
@@ -2427,8 +2426,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             lock (ReportedParts)
             {
                 if (_flatNormal is not null && GodotObject.IsInstanceValid(_flatNormal)) return _flatNormal;
-                var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); image.Fill(new Color(.5f, .5f, 1, 1));
-                return _flatNormal = ImageTexture.CreateFromImage(image);
+                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8)); picture.Image.Fill(new Color(.5f, .5f, 1, 1));
+                return _flatNormal = NativeShare.Share(ImageTexture.CreateFromImage(picture.Image));
             }
         }
 

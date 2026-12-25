@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -57,8 +58,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
         const float Furthest = 512; var units = _configuration.World.GameUnitsToMeters;
         if ((who == NativePlayerReference ? _nativePlayer : _nativeReferencePresentation?.Nodes.GetValueOrDefault(who)) is not { } body) return 0;
         var from = body.GlobalPosition + Vector3.Up * ShoulderMetres; var to = from + body.GlobalBasis.Orthonormalized() * side * Furthest * units;
-        var query = PhysicsRayQueryParameters3D.Create(from, to); if (body is CollisionObject3D own) query.Exclude = [own.GetRid()];
-        var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        var query = NativeRays.Between(from, to); if (body is CollisionObject3D own) query.Exclude = [own.GetRid()];
+        var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query));
         return hit.Count == 0 ? Furthest : from.DistanceTo((Vector3)hit["position"]) / units;
     }
 
@@ -136,10 +137,10 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
     private bool NativeSees(FalloutFormKey from, FalloutFormKey to)
     {
         if (!NativeScriptSceneHolds(from) || !NativeScriptSceneHolds(to)) return false;
-        var ray = PhysicsRayQueryParameters3D.Create(NativeScriptPoint(from) + Vector3.Up * .5f, NativeScriptPoint(to), _configuration.Player.CollisionMask);
+        var ray = NativeRays.Between(NativeScriptPoint(from) + Vector3.Up * .5f, NativeScriptPoint(to), _configuration.Player.CollisionMask);
         ray.Exclude = [.. new[] { NativeScriptNode(from), NativeScriptNode(to) }.OfType<Node3D>().SelectMany(node =>
             node.FindChildren("*", "", true, false).Prepend(node)).OfType<CollisionObject3D>().Select(body => body.GetRid())];
-        using var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(ray); return hit.Count == 0;
+        using var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(NativeHold.Keep(ray)); return hit.Count == 0;
     }
 
     private RuntimeNativeScriptShots NativeScriptShots

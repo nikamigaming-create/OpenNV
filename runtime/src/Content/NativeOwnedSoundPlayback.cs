@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Content;
@@ -200,7 +201,7 @@ internal static class NativeOwnedSoundPlayback
         result.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
         result.LoopBegin = checked((int)loop.Start);
         result.LoopEnd = loop.End == 0 ? checked((int)frames) : checked((int)loop.End);
-        return result;
+        return NativeHold.Keep(result);
     }
 
     private static NotSupportedException Unsupported(FalloutSoundRecord descriptor, string behavior) =>

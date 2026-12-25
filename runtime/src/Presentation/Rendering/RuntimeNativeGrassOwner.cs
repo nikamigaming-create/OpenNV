@@ -10,6 +10,8 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 internal partial class RuntimeNativeGrassOwner : Node
 {
     private sealed record SourceCell(RuntimeNativeLandscapeTransport Node, float Water, IReadOnlyList<FalloutGrassArea> Areas);
+    private sealed record Growth(float Water, IReadOnlyList<FalloutGrassArea> Areas);
+    private readonly Dictionary<FalloutFormKey, Task<Growth>> _growing = [];
     private sealed record LiveArea(FalloutFormKey Cell, byte Quadrant, RuntimeNativeGrassDraw Draw, int Count);
     private readonly Dictionary<(int X, int Y), SourceCell> _cells = [];
     private readonly Dictionary<(FalloutFormKey Grass, uint Area), LiveArea> _live = [];
@@ -77,6 +79,12 @@ internal partial class RuntimeNativeGrassOwner : Node
         _program = new() { Code = RuntimeNativeGrassShader.Code };
     }
 
+    /// <summary>Works out, away from the game's own thread, what grows on land that will soon be resident.</summary>
+    internal void Prepare(FalloutLandscapeTransport land) => _growing.TryAdd(land.ActiveCell, FalloutContentWorkers.Run(() => GrowthOf(land), CancellationToken.None));
+
+    private Growth GrowthOf(FalloutLandscapeTransport land) =>
+        new(FalloutGrassWater.Read(_records, FalloutCellSceneReader.ReadDefinition(_records, land.ActiveCell)), _areas.Build(land, _settings));
+
     internal void Register(IEnumerable<RuntimeNativeLandscapeTransport> nodes, (int X, int Y) center, int radius)
     {
         if (_center != center || _radius != radius)
@@ -92,11 +100,13 @@ internal partial class RuntimeNativeGrassOwner : Node
                 if (!ReferenceEquals(existing.Node, node)) throw new InvalidOperationException("Grass LAND coordinate has two live owners.");
                 continue;
             }
-            var cell = FalloutCellSceneReader.ReadDefinition(_records, land.ActiveCell);
-            _cells.Add(land.ActiveCoordinates, new(node, FalloutGrassWater.Read(_records, cell), _areas.Build(land, _settings)));
+            var growth = _growing.Remove(land.ActiveCell, out var prepared) ? prepared.GetAwaiter().GetResult() : GrowthOf(land);
+            _cells.Add(land.ActiveCoordinates, new(node, growth.Water, growth.Areas));
             node.TreeExiting += () => RetireLand(node);
             _dirty = true;
         }
+        // Land that was asked for but not entered after all.
+        _growing.Clear();
     }
 
     private void RetireLand(RuntimeNativeLandscapeTransport node)
@@ -108,6 +118,7 @@ internal partial class RuntimeNativeGrassOwner : Node
 
     public override void _Process(double delta)
     {
+        using var frameWork = Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.Grass);
         if (Error is not null || _disposed) return;
         try
         {

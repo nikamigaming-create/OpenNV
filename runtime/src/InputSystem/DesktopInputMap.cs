@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.InputSystem;
@@ -36,7 +37,7 @@ internal static class DesktopInputMap
         ResetAction(action);
         InputMap.ActionAddEvent(
             action,
-            new InputEventKey { PhysicalKeycode = ParseKey(physicalKey) });
+            NativeHold.Keep(new InputEventKey { PhysicalKeycode = ParseKey(physicalKey) }));
         var events = InputMap.ActionGetEvents(action);
         if (events.Count != 1 || events[0] is not InputEventKey key ||
             key.PhysicalKeycode != ParseKey(physicalKey))
@@ -46,20 +47,20 @@ internal static class DesktopInputMap
 
     internal static InputEventKey CreateEvent(
         DesktopKeyBindingConfiguration binding,
-        bool pressed) => new()
+        bool pressed) => NativeHold.Keep(new InputEventKey()
         {
             PhysicalKeycode = ParseKey(binding.PhysicalKey),
             Pressed = pressed,
             Echo = false,
-        };
+        });
 
     internal static InputEventMouseButton CreateEvent(
         DesktopMouseBindingConfiguration binding,
-        bool pressed) => new()
+        bool pressed) => NativeHold.Keep(new InputEventMouseButton()
         {
             ButtonIndex = ParseMouseButton(binding.Button),
             Pressed = pressed,
-        };
+        });
 
     private static void ResetAction(string action)
     {

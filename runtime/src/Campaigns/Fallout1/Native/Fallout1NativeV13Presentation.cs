@@ -282,7 +282,7 @@ internal static class Fallout1NativeV13Presentation
     private static void Increment(IDictionary<string, int> buckets, string name) =>
         buckets[name] = buckets.TryGetValue(name, out var value) ? value + 1 : 1;
 
-    private static StandardMaterial3D Material(Fallout1NativeFrmFrame frame, byte[] palette) => new()
+    private static StandardMaterial3D Material(Fallout1NativeFrmFrame frame, byte[] palette) => NativeHold.Keep(new StandardMaterial3D()
     {
         AlbedoTexture = Texture(frame, palette),
         AlbedoColor = Colors.White,
@@ -293,15 +293,15 @@ internal static class Fallout1NativeV13Presentation
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
         TextureRepeat = false,
-    };
+    });
 
     private static ImageTexture Texture(Fallout1NativeFrmFrame frame, byte[] palette) =>
-        NativeHold.Keep(ImageTexture.CreateFromImage(Image.CreateFromData(
+        NativeHold.Keep(ImageTexture.CreateFromImage(NativeHold.Keep(Image.CreateFromData(
             frame.Width,
             frame.Height,
             false,
             Image.Format.Rgba8,
-            ExpandPalette(frame.PaletteIndexes, palette))));
+            ExpandPalette(frame.PaletteIndexes, palette)))));
 
     private static byte[] ExpandPalette(byte[] indexes, byte[] palette)
     {

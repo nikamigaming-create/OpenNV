@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -54,7 +55,7 @@ internal sealed partial class NativeGameSessionMenu : Control
             return;
         }
         var font = NativeBitmapFontAsset.Read(FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!), 3);
-        Theme = new Theme { DefaultFont = font.CreateFontFile(), DefaultFontSize = 26 };
+        Theme = NativeHold.Keep(new Theme { DefaultFont = font.CreateFontFile(), DefaultFontSize = 26 });
         var background = new ColorRect { Color = new(0.035f, .025f, .015f, .96f), MouseFilter = MouseFilterEnum.Stop };
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(background);
         var center = new CenterContainer(); center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(center);

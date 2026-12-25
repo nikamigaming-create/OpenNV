@@ -64,7 +64,7 @@ internal sealed partial class NativeGodotLauncher
             AddChild(_deviceView);
             var scene = ResourceLoader.Load<PackedScene>(DeviceScenePath)
                 ?? throw new InvalidDataException("Original device GLB could not be loaded.");
-            _deviceModel = scene.Instantiate<Node3D>();
+            _deviceModel = NativeHold.Keep(scene).Instantiate<Node3D>();
             _deviceView.AddChild(_deviceModel);
             var nodes = _deviceModel.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(_deviceModel).ToArray();
             var screen = nodes.OfType<MeshInstance3D>().Single(node => node.Name == "CRT_Screen");
@@ -133,7 +133,7 @@ internal sealed partial class NativeGodotLauncher
             _deviceView.AddChild(_deviceCamera);
             var environment = new WorldEnvironment
             {
-                Environment = new Godot.Environment
+                Environment = NativeHold.Keep(new Godot.Environment
                 {
                     BackgroundMode = Godot.Environment.BGMode.Color,
                     BackgroundColor = new Color("101410"),
@@ -141,7 +141,7 @@ internal sealed partial class NativeGodotLauncher
                     AmbientLightColor = new Color("b8c1ac"),
                     AmbientLightEnergy = .30f,
                     TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                },
+                }),
             };
             _deviceView.AddChild(environment);
             var key = new DirectionalLight3D { RotationDegrees = new Vector3(-35, -28, 0), LightEnergy = .55f, ShadowEnabled = true };

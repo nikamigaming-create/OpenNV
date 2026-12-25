@@ -86,7 +86,7 @@ internal sealed class NativeHumanoidMovementEnvelope
         // Jolt rounds inward from its input hull. Offset its input planes first
         // so inward rounding recovers the source core and its external radius.
         // This is distinct from inflating a movement tolerance or a step limit.
-        var outer = new Godot.Collections.Array<Plane>();
+        var outer = NativeHold.Keep(new Godot.Collections.Array<Plane>());
         foreach (var plane in CorePlanes) outer.Add(new(plane.Normal, plane.D + Margin));
         _outerPoints = Geometry3D.ComputeConvexMeshPoints(outer);
         if (_outerPoints.Length < 4 || _outerPoints.Any(point => !point.IsFinite()))

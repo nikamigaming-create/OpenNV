@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -178,7 +179,7 @@ public partial class NativePlayerBodyAudit : Node3D
     private bool Hit(RuntimeNativePlayerActor body, Area3D target)
     {
         var shape = target.GetChildren().OfType<CollisionShape3D>().First(value => !value.Disabled);
-        using var ray = PhysicsRayQueryParameters3D.Create(shape.GlobalPosition + Vector3.Back * 5, shape.GlobalPosition, 2);
+        using var ray = NativeRays.Between(shape.GlobalPosition + Vector3.Back * 5, shape.GlobalPosition, 2);
         ray.CollideWithAreas = true; ray.CollideWithBodies = false;
         ray.Exclude = new(body.BodyContacts.Where(area => area != target).Select(area => area.GetRid()));
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -334,7 +335,7 @@ public partial class NativeShotEffectsAudit : Node3D
                     var normal = (b - a).Cross(c - a).Normalized();
                     if (normal.LengthSquared() < .99f) continue;
                     var center = (a + b + c) / 3;
-                    using var query = PhysicsRayQueryParameters3D.Create(center + normal * .001f, center - normal * .001f);
+                    using var query = NativeRays.Between(center + normal * .001f, center - normal * .001f);
                     var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (hit.Count == 0) throw new InvalidOperationException("Source packed triangle rejected its direct ray.");
                     if (NativeNifCollisionBuilder.HitMaterial(hit) != expected)

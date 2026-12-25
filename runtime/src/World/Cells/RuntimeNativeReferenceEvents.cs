@@ -227,7 +227,9 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     private void BindMaterialized(FalloutFormKey reference, Node3D node)
     {
-        _bindings[reference].Node = node;
+        // Not known here yet: it will be found with all the others.
+        if (!_bindings.TryGetValue(reference, out var binding)) return;
+        binding.Node = node;
         _nodeReferences[node.GetInstanceId()] = reference;
     }
 

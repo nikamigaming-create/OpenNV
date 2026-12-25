@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -29,7 +30,7 @@ internal sealed partial class NativeGodotLauncher
         var housing = new PipBoyHousing { Name = "PipBoyHousing" };
         housing.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(housing);
-        Theme = new Theme { DefaultFont = _interfaceFont, DefaultFontSize = 15 };
+        Theme = NativeHold.Keep(new Theme { DefaultFont = _interfaceFont, DefaultFontSize = 15 });
         Theme.SetColor("font_color", "Label", Ink);
         Theme.SetColor("font_color", "Button", Ink);
         Theme.SetColor("font_hover_color", "Button", Ink);
@@ -429,7 +430,7 @@ internal sealed partial class NativeGodotLauncher
         return panel;
     }
 
-    private static StyleBoxFlat Box(Color background, Color borderColor, int padding = 12, int border = 1) => new()
+    private static StyleBoxFlat Box(Color background, Color borderColor, int padding = 12, int border = 1) => NativeHold.Keep(new StyleBoxFlat()
     {
         BgColor = background,
         BorderColor = borderColor,
@@ -448,7 +449,7 @@ internal sealed partial class NativeGodotLauncher
         ContentMarginRight = padding,
         ContentMarginTop = 8,
         ContentMarginBottom = 8,
-    };
+    });
 
     private Button ActionButton(string text, int height) => new()
     {

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -141,7 +142,7 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
                         LinearDamp = body.LinearDamping,
                         AngularDampMode = RigidBody3D.DampMode.Replace,
                         AngularDamp = body.AngularDamping,
-                        PhysicsMaterialOverride = new() { Friction = body.Friction, Bounce = body.Restitution },
+                        PhysicsMaterialOverride = NativeHold.Keep(new PhysicsMaterial() { Friction = body.Friction, Bounce = body.Restitution }),
                         ContinuousCd = true
                     };
                     result.AddChild(rigid);
@@ -402,8 +403,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         for (var index = _nailed.Count - 1; index >= 0; index--)
         {
             var (part, held, way, left) = _nailed[index]; var step = NailedSpeed * (float)delta; var from = held.GlobalPosition;
-            var query = PhysicsRayQueryParameters3D.Create(from, from + way * (step + .1f), held.CollisionMask); query.Exclude = [.. _bodies.Select(body => body.Node.GetRid())];
-            var wall = held.GetWorld3D().DirectSpaceState.IntersectRay(query); left -= step;
+            var query = NativeRays.Between(from, from + way * (step + .1f), held.CollisionMask); query.Exclude = [.. _bodies.Select(body => body.Node.GetRid())];
+            var wall = held.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query)); left -= step;
             if (wall.Count != 0 && wall["collider"].AsGodotObject() is StaticBody3D)
             {
                 held.GlobalPosition = wall["position"].AsVector3() - way * .05f; held.LinearVelocity = held.AngularVelocity = Vector3.Zero; held.Freeze = true; _nailed.RemoveAt(index); continue;

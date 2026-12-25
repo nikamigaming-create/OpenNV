@@ -203,11 +203,11 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             using var arrays = mesh.SurfaceGetArrays(surface); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             if (order.Length > Math.Min(180, corners))
             {
-                using var importer = new ImporterMesh(); importer.AddSurface(Mesh.PrimitiveType.Triangles, arrays); importer.GenerateLods(60, 25, []);
+                using var importer = new ImporterMesh(); importer.AddTriangles(arrays); using var bones = new Godot.Collections.Array(); importer.GenerateLods(60, 25, bones);
                 for (var level = 0; level < importer.GetSurfaceLodCount(0); level++) if (importer.GetSurfaceLodIndices(0, level) is { Length: >= 36 } less && less.Length < order.Length) { order = less; fewer = true; if (less.Length < corners) break; }
                 arrays[(int)Mesh.ArrayType.Index] = order;
             }
-            coarse.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); coarse.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
+            coarse.AddTriangles(arrays); coarse.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
         }
         return fewer ? coarse : mesh;
     }

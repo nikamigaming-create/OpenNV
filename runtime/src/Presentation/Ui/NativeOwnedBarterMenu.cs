@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
@@ -40,7 +41,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
         var center = new CenterContainer { Name = "Center" };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(center);
         var panel = new PanelContainer { Name = "BarterPanel", CustomMinimumSize = new(1120, 760) };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        panel.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new(0.035f, 0.045f, 0.055f, 0.98f),
             BorderColor = new(0.64f, 0.74f, 0.54f),
@@ -52,7 +53,7 @@ internal sealed partial class NativeOwnedBarterMenu : Control
             ContentMarginTop = 18,
             ContentMarginRight = 22,
             ContentMarginBottom = 18
-        });
+        }));
         center.AddChild(panel);
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 10); panel.AddChild(column);

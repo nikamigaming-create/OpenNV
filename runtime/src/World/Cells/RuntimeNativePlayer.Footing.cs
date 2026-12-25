@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -23,7 +24,7 @@ internal sealed partial class RuntimeNativePlayer
             return;
         }
         if (_footing is not { } last || Activity.Swimming || last.Newer.Y - GlobalPosition.Y < LostFallMetres) return;
-        using var below = PhysicsRayQueryParameters3D.Create(GlobalPosition, GlobalPosition + Vector3.Down * GroundSearchMetres, CollisionMask);
+        using var below = NativeRays.Between(GlobalPosition, GlobalPosition + Vector3.Down * GroundSearchMetres, CollisionMask);
         below.Exclude = [GetRid()];
         if (GetWorld3D().DirectSpaceState.IntersectRay(below).Count != 0) return;
         GD.PushWarning($"OPENNV_PLAYER_LEFT_THE_WORLD at={GlobalPosition} stood={last.Older}");

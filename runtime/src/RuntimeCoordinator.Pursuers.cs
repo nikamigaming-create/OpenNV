@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -66,7 +67,7 @@ public partial class RuntimeCoordinator
         {
             var at = At(spot);
             if (at.DistanceTo(center) > 5 || others.Any(other => other.DistanceTo(at) < PursuerRoom * 2.2f)) continue;
-            using var query = new PhysicsShapeQueryParameters3D { Shape = body, Transform = new(Basis.Identity, at + Vector3.Up * (PursuerHeight / 2 + .25f)), CollisionMask = player.CollisionMask, Exclude = new(player.CombatCollisionRids) };
+            using var query = new PhysicsShapeQueryParameters3D { Shape = body, Transform = new(Basis.Identity, at + Vector3.Up * (PursuerHeight / 2 + .25f)), CollisionMask = player.CollisionMask, Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids)) };
             if (player.GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0) return new(arrival.Cell, [spot[0], spot[1], spot[2]], (float[])arrival.RotationRadians.Clone());
         }
         return null;

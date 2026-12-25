@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Diagnostics;
 using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.World.Actors;
 
@@ -45,6 +46,7 @@ public partial class RuntimeCoordinator
     /// <summary>Admits those who wait, in order: all of them, or as many as fit the budget but at least one.</summary>
     private void AdmitNativeArrivals(TimeSpan? budget = null)
     {
+        using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.LandArrivals);
         var started = Stopwatch.GetTimestamp();
         while (true)
         {
@@ -55,7 +57,13 @@ public partial class RuntimeCoordinator
             }
             if (!_nativeArrivalOrder.TryDequeue(out var reference)) return;
             if (_nativeLandArriving is { } land) _nativeLandArriving = land with { Before = land.Before - 1 };
-            if (TakeNativeArrival(reference) is not { } arrival) continue;
+            if (TakeNativeArrival(reference) is not { } arrival)
+            {
+                // Its model was still there from the last time, or somebody asked for it by name meanwhile.
+                _nativeReferencePresentation!.Return(reference);
+                if (OutOfTime()) return;
+                continue;
+            }
             // Somebody may have been sent elsewhere while they waited.
             if (!_nativeReferences!.IsResident(reference)) { arrival.Discard(); continue; }
             if (PlaceNativeArrival(arrival) is { } node)
@@ -63,8 +71,10 @@ public partial class RuntimeCoordinator
                 _nativeReferencePresentation!.Register(reference, node);
                 _nativeReferenceEvents!.BindArrival(reference, node);
             }
-            if (budget is { } limit && Stopwatch.GetElapsedTime(started) >= limit) return;
+            if (OutOfTime()) return;
         }
+
+        bool OutOfTime() => budget is { } limit && Stopwatch.GetElapsedTime(started) >= limit;
     }
 
     private Node3D? PlaceNativeArrival(NativeArrival arrival)

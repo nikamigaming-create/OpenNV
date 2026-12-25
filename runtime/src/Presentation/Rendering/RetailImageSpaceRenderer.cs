@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Threading;
 using System.Globalization;
 using Godot;
@@ -15,7 +16,7 @@ internal static class RetailImageSpaceRenderer
             throw new InvalidOperationException("Owned image-space content is absent."));
         var frame = new FalloutImageSpaceState().Compose(source);
         var effect = new RetailHdrCompositorEffect(frame, effects.Kernels, configuration, capture, outputTransfer, effects);
-        var compositor = new Compositor { CompositorEffects = new Godot.Collections.Array<CompositorEffect> { effect } };
+        var compositor = new Compositor { CompositorEffects = NativeHold.Keep(new Godot.Collections.Array<CompositorEffect> { effect }) };
         return new Application(frame, effect, compositor);
     }
 
@@ -414,7 +415,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             "OpenNV_RetailHdrImageSpace");
         if (!_shader.IsValid)
             throw new InvalidOperationException("RenderingDevice rejected the retail HDR shader.");
-        _pipeline = _renderingDevice.ComputePipelineCreate(_shader);
+        _pipeline = _renderingDevice.ComputePipelineCreate(_shader, NativeHold.Keep(new Godot.Collections.Array<RDPipelineSpecializationConstant>()));
         if (!_pipeline.IsValid)
             throw new InvalidOperationException("RenderingDevice rejected the retail HDR pipeline.");
         _pointSampler = _renderingDevice.SamplerCreate(Sampler(linear: false));
@@ -687,7 +688,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             using var output = ImageUniform(2, destination);
             var uniforms = new Godot.Collections.Array<RDUniform> { first, second, output };
             using var uniformsOwner = (Godot.Collections.Array)uniforms;
-            uniformSet = UniformSetCacheRD.GetCache(_shader, 0, uniforms);
+            uniformSet = UniformSetCacheRD.GetCache(_shader, 0, NativeHold.Keep(uniforms));
             if (_uniformSets.Count > 128)
                 foreach (var obsolete in _uniformSets.Where(pair => !_renderingDevice!.UniformSetIsValid(pair.Value)).Select(pair => pair.Key).ToArray())
                     _uniformSets.Remove(obsolete);
@@ -760,7 +761,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
         };
         uniform.AddId(sampler);
         uniform.AddId(texture);
-        return uniform;
+        return NativeHold.Keep(uniform);
     }
 
     private static RDUniform ImageUniform(int binding, Rid texture)
@@ -771,10 +772,10 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             Binding = binding,
         };
         uniform.AddId(texture);
-        return uniform;
+        return NativeHold.Keep(uniform);
     }
 
-    private static RDSamplerState Sampler(bool linear) => new()
+    private static RDSamplerState Sampler(bool linear) => NativeHold.Keep(new RDSamplerState()
     {
         MagFilter = linear
             ? RenderingDevice.SamplerFilter.Linear
@@ -788,7 +789,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
         RepeatW = RenderingDevice.SamplerRepeatMode.ClampToEdge,
         MinLod = 0.0f,
         MaxLod = 0.0f,
-    };
+    });
 
     private uint Groups(int pixels) =>
         (uint)((pixels + _hdr.WorkGroupSidePixels - 1) / _hdr.WorkGroupSidePixels);

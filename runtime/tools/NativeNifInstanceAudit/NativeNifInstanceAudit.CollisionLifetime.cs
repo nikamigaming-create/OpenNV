@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -61,7 +62,7 @@ public partial class NativeNifInstanceAudit
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var world = secondBody.GetWorld3D().DirectSpaceState;
-            using var ray = PhysicsRayQueryParameters3D.Create(new(4, 3, 0), new(4, -3, 0), 1);
+            using var ray = NativeRays.Between(new(4, 3, 0), new(4, -3, 0), 1);
             if (world.IntersectRay(ray)["collider"].AsGodotObject() != secondBody)
                 throw new InvalidDataException("The successful collision build has no live independent physics body.");
             first.Root.Free(); first = null;

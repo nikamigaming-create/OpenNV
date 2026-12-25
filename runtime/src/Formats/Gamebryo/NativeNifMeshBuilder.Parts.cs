@@ -95,8 +95,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 ref var kept = ref effect ? ref _absentEffect : ref _absentSurface;
                 if (kept is not null && GodotObject.IsInstanceValid(kept)) return kept;
-                var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); image.Fill(effect ? new Color(0, 0, 0, 0) : new Color(.47f, .45f, .42f));
-                return kept = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8)); picture.Image.Fill(effect ? new Color(0, 0, 0, 0) : new Color(.47f, .45f, .42f));
+                return kept = NativeShare.Share(ImageTexture.CreateFromImage(picture.Image));
             }
         }
 

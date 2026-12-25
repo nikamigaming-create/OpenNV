@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Gameplay.Bots;
@@ -112,10 +113,10 @@ internal sealed partial class RuntimeLiveHarness
         var center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
         if (!button.GetViewport().GetVisibleRect().HasPoint(center))
             throw new InvalidOperationException("Observed button has no clickable center inside its viewport.");
-        PushHarnessInput(button.GetViewport(), new InputEventMouseButton
-        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true });
-        PushHarnessInput(button.GetViewport(), new InputEventMouseButton
-        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = false });
+        PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true }));
+        PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = false }));
         RecordInput(JsonSerializer.SerializeToElement(new { op = "button", path, text = caption }, Json), stateKey);
     }
 }

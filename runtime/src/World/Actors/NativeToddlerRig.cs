@@ -27,7 +27,7 @@ internal sealed class NativeToddlerRig
     {
         _bones = source.Node;
         var scene = GD.Load<PackedScene>(Suit) ?? throw new FileNotFoundException("Missing play suit.", Suit);
-        var tailor = scene.Instantiate();
+        var tailor = NativeHold.Keep(scene).Instantiate();
         try
         {
             var pattern = tailor.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Single();

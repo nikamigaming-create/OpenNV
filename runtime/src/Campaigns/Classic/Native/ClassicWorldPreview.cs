@@ -584,7 +584,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result._ownsAssets = sharedAssets is null && !string.IsNullOrWhiteSpace(appearanceRoot);
             result._assets = sharedAssets ?? (result._ownsAssets ? new ClassicOwnedWorldAssets(appearanceRoot) : null);
             var assets = result._assets;
-            if (assets is not null) assets.Picture = path => { try { return art.Frame(path).Texture.GetImage(); } catch (Exception error) when (error is FileNotFoundException or InvalidDataException) { return null; } };
+            if (assets is not null) assets.Picture = path => { try { return NativeHold.Keep(art.Frame(path).Texture.GetImage()); } catch (Exception error) when (error is FileNotFoundException or InvalidDataException) { return null; } };
             if (assets is not null) result._interior = new ClassicInteriorKit(assets, result._wallMaterials);
             Aabb? levelBounds = null;
             void Include(Vector3 point) => levelBounds = levelBounds?.Expand(point) ?? new Aabb(point, Vector3.Zero);
