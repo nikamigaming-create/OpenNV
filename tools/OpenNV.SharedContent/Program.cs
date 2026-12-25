@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.Text.Json;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.SharedContent;
+using OpenNV.SharedContent.People;
 
-IContentModule[] modules = [];
+IContentModule[] modules = [new PeopleModule()];
 
 try
 {
@@ -15,6 +18,9 @@ try
         case ["compare", var older, var newer]:
             new ExportComparison(older, newer).Print(Console.Out);
             return 0;
+        case ["local-faces", var olderCast, var to]:
+            WriteLocalFaces(olderCast, to);
+            return 0;
         case ["schemas"]:
             SchemaFiles.Write(Path.Combine(Repository(), "shared", "schemas"));
             return 0;
@@ -25,6 +31,7 @@ try
                        [--only <module>[/<part>],...] [--godot <program>] [--local-faces <file>]
                 check <folder> [--partial] [--package]
                 compare <older folder> <newer folder>
+                local-faces <older cast of T4WVR> <new local file outside this repository's Git>
                 schemas
                 """);
             return 2;
@@ -59,6 +66,14 @@ int Check(string folder, Options options)
     foreach (var complaint in complaints) Console.WriteLine(complaint);
     Console.WriteLine($"OPENNV_SHARED_CHECK exports={games.Length} complaints={complaints.Length}");
     return complaints.Length == 0 ? 0 : 1;
+}
+
+static void WriteLocalFaces(string olderCast, string to)
+{
+    var spelled = JsonSerializer.SerializeToUtf8Bytes(FittedCast.ToLocalFaces(File.ReadAllBytes(olderCast)));
+    _ = ClassicLocalFaces.Read(spelled);
+    using var file = new FileStream(to, FileMode.CreateNew);
+    file.Write(spelled);
 }
 
 static string Repository()

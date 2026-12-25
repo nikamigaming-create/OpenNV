@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -20,13 +21,22 @@ internal sealed record ClassicPersonVoice(string Like, string Depth, string Age,
 /// and Paint a picture of our own that is painted on the face. Creatures have a Body, or keep the one of their picture.
 /// Sculpted names a model of ours for somebody nobody in the owned games resembles. It is clothed and takes the place of all they look like.
 /// Stance names a body pose they never quite leave.
-/// Where several people share a script, each has a description: for one Map only, or wherever the script is met.
+/// Where several people share a script, each has a description: for one Map only, or wherever the script is met. An Id of our
+/// own then tells them apart, and stays theirs for good.
 /// </summary>
 internal sealed record ClassicPerson(string Campaign, string Script, string Who, string? Map = null, bool Female = false, string Age = "adult",
     uint? Face = null, int? Years = null, Dictionary<string, float>? Features = null, string? Hair = null, string? HairColor = null,
     string? Eyes = null, string[]? Beard = null, string[]? Wears = null, ClassicPropPalette[]? Palette = null,
     float Height = 1, float Shoulders = 1, float Waist = 1, ClassicPersonBody? Body = null, ClassicPersonVoice? Voice = null, string? Glows = null, string? Paint = null,
-    string? Sculpted = null, string? Stance = null);
+    string? Sculpted = null, string? Stance = null, string? Id = null)
+{
+    /// <summary>What names them within their campaign, wherever they go.</summary>
+    internal string Key => Id is null ? Script : $"{Script}.{Id}";
+
+    /// <summary>What names them in the shared content.</summary>
+    internal string Identity => SharedIdentity.Person(Campaign, Key);
+}
+
 internal sealed record ClassicPeopleList(string Schema, ClassicPerson[] People);
 
 /// <summary>What a critter is, in the order in which the original numbers them.</summary>
@@ -57,13 +67,17 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
         // A companion is the person they were on the map they came from.
         if (level.Residents.FirstOrDefault(row => row.Object.Serial == critter.Serial)?.Origin is { } origin) return origin;
         var (female, kind) = Prototype(critter);
-        var script = ScriptIndex(level, critter) is { } index ? ScriptName(index) : null;
+        var script = Script(level, critter);
         var person = script is null ? null : KnownHolder(level, critter, script);
         var number = critter.ObjectId < 0 ? critter.Serial : critter.ObjectId;
-        var key = person is not null ? Key(person) : script is not null && IsOnlyHolder(level, critter) ? script : null;
+        var key = person is not null ? person.Key : script is not null && IsOnlyHolder(level, critter) ? script : null;
         return new(key ?? $"{script ?? level.Path}/{number}", key is null ? number : Number(key), female, kind,
             person is null ? Picture(critter).Equals(OldManPicture, StringComparison.OrdinalIgnoreCase) : person.Age == "old", person);
     }
+
+    /// <summary>The script that speaks and acts for a critter. Null when it has none.</summary>
+    internal string? Script(ClassicMapLevel level, Fallout1NativeMapObject critter) =>
+        ScriptIndex(level, critter) is { } index ? Path.GetFileNameWithoutExtension(catalog.ScriptPath(index)) : null;
 
     /// <summary>
     /// The name the original shows: the one kept for the critter's script, or else the one of its kind. Null when it has neither.
@@ -79,7 +93,18 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
         using var stream = typeof(ClassicPeople).Assembly.GetManifestResourceStream("OpenNV.ClassicCast")
             ?? throw new InvalidDataException("The classic cast is absent.");
         var list = JsonSerializer.Deserialize<ClassicPeopleList>(stream) ?? throw new InvalidDataException("The classic cast is empty.");
-        return list.Schema == "opennv-classic-cast/v1" ? list.People : throw new InvalidDataException("Unsupported classic cast.");
+        if (list.Schema != "opennv-classic-cast/v1") throw new InvalidDataException("Unsupported classic cast.");
+        RequireIdentities(list.People);
+        return list.People;
+    }
+
+    private static void RequireIdentities(ClassicPerson[] people)
+    {
+        foreach (var sharing in people.GroupBy(person => (person.Campaign, person.Script)).Where(group => group.Count() > 1))
+            if (sharing.FirstOrDefault(person => person.Id is null) is { } nameless)
+                throw new InvalidDataException($"{nameless.Who} shares the script {nameless.Script} and needs an Id.");
+        if (people.CountBy(person => person.Identity).FirstOrDefault(row => row.Value > 1) is { Key: { } twice })
+            throw new InvalidDataException($"{twice} is two people.");
     }
 
     private ClassicPerson? KnownHolder(ClassicMapLevel level, Fallout1NativeMapObject critter, string script)
@@ -92,16 +117,8 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
         return place >= 0 && place < here.Length ? here[place] : null;
     }
 
-    private string Key(ClassicPerson person)
-    {
-        var sharing = _known[person.Script].ToList();
-        return sharing.Count == 1 ? person.Script : $"{person.Script}:{sharing.IndexOf(person) + 1}";
-    }
-
     private static int? ScriptIndex(ClassicMapLevel level, Fallout1NativeMapObject critter) => level.BoundScripts
         .Where(row => row.ScriptId == critter.ScriptId && row.ObjectId == critter.ObjectId).Select(row => (int?)row.ScriptProgramIndex).FirstOrDefault();
-
-    private string ScriptName(int index) => Path.GetFileNameWithoutExtension(catalog.ScriptPath(index));
 
     // Newcomers are only ever added behind those who were there, so nobody turns into somebody else when one arrives.
     private static bool IsOnlyHolder(ClassicMapLevel level, Fallout1NativeMapObject critter)

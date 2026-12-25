@@ -41,17 +41,26 @@ internal sealed class SharedPart
         return new(path, File.Create(OnDisk(path)));
     }
 
-    /// <summary>Names a model of ours, by its path below runtime/assets/classic without an ending. Each is copied once, whoever asks for it.</summary>
-    internal string Model(string name)
+    /// <summary>
+    /// Names a model of ours, by its path below runtime/assets/classic without an ending. Returns the path in the export, to
+    /// which each is copied once, whoever asks for it.
+    /// </summary>
+    internal string Model(string name) => Authored($"{name}.glb");
+
+    /// <summary>The same for a picture of ours.</summary>
+    internal string Picture(string name) => Authored($"{name}.png");
+
+    private string Authored(string file)
     {
-        _models.Add(name);
-        return SharedModels.InExport(name);
+        _models.Add(file);
+        return SharedModels.InExport(file);
     }
 
     /// <summary>Notes something this part was made from. What was looked for in vain is noted too, because its arrival would change the part.</summary>
-    internal void MadeFrom(SharedStore store, string path, ReadOnlySpan<byte> bytes) => Note(store, path, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    internal void MadeFrom(SharedStore store, string path, ReadOnlySpan<byte> bytes) => MadeFrom(store, path, Convert.ToHexStringLower(SHA256.HashData(bytes)));
 
-    internal void LookedInVain(SharedStore store, string path) => Note(store, path, sha256: null);
+    /// <summary>The same for a file too large to be read whole. Without a hash it was looked for in vain.</summary>
+    internal void MadeFrom(SharedStore store, string path, string? sha256) => _madeFrom[(store, path)] = new(store, path, sha256);
 
     /// <summary>Reads a file of ours, by its path from the root of the repository, and notes it.</summary>
     internal byte[] ReadRepository(string root, string path)
@@ -68,8 +77,6 @@ internal sealed class SharedPart
     internal void Finish() => File.WriteAllBytes(Path.Combine(_folder, HandoverName),
         JsonSerializer.SerializeToUtf8Bytes(new SharedHandover([.. _files.Values], [.. _models], [.. _madeFrom.Values], [.. _unsupported]), SharedDocument.Spelling));
 
-    private void Note(SharedStore store, string path, string? sha256) => _madeFrom[(store, path)] = new(store, path, sha256);
-
     private string Register(string name, SharedOrigin origin, string? schema)
     {
         var path = $"{_module}/{name}";
@@ -85,10 +92,10 @@ internal sealed class SharedPart
     }
 }
 
-/// <summary>Our own models: where the repository keeps them and what the export calls them.</summary>
+/// <summary>Our own models and pictures: where the repository keeps them and what the export calls them.</summary>
 internal static class SharedModels
 {
-    internal static string InExport(string name) => $"models/{name}.glb";
+    internal static string InExport(string file) => $"models/{file}";
 
-    internal static string InRepository(string name) => $"runtime/assets/classic/{name}.glb";
+    internal static string InRepository(string file) => $"runtime/assets/classic/{file}";
 }

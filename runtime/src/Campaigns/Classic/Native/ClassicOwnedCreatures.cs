@@ -15,27 +15,34 @@ internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame,
     internal bool IsOwn => Model.StartsWith(OwnPrefix, StringComparison.Ordinal);
     internal string OwnName => Model[OwnPrefix.Length..];
 }
-internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
+internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings)
+{
+    internal const string Path = "config/classic-creatures-v1.json";
+
+    internal static ClassicCreatureRecipe Read(ReadOnlySpan<byte> bytes)
+    {
+        var recipe = JsonSerializer.Deserialize<ClassicCreatureRecipe>(bytes) ?? throw new InvalidDataException("Classic creature recipe is absent.");
+        if (recipe.Schema != "opennv-classic-owned-creatures/v1" || recipe.Bindings.Any(HasUnusedSequence) ||
+            recipe.Bindings.DistinctBy(row => row.ArtBase.ToLowerInvariant()).Count() != recipe.Bindings.Length)
+            throw new InvalidDataException("Classic creature bindings are unsupported or ambiguous.");
+        return recipe;
+    }
+
+    /// <summary>The body for a picture. Its name ends with two letters for the pose.</summary>
+    internal ClassicCreatureBinding? Binding(string picture) => Bindings.SingleOrDefault(row =>
+        picture.Length == row.ArtBase.Length + 2 && picture.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
+
+    private static bool HasUnusedSequence(ClassicCreatureBinding binding) => binding.SequenceNames?.Any(link =>
+        !binding.Animations.ContainsKey(link.Key) || string.IsNullOrWhiteSpace(link.Value)) == true;
+}
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
 internal sealed class ClassicOwnedCreatures
 {
     private sealed record ModelSource(RuntimeLiveContentSource Library, byte[] Skeleton, byte[]? Model, byte[][] Parts,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> Clips);
-    private readonly ClassicCreatureRecipe _recipe;
+    private readonly ClassicCreatureRecipe _recipe = ClassicCreatureRecipe.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicCreatureRecipe.Path));
     private readonly Dictionary<(ClassicCreatureBinding Binding, int Weapon), ModelSource> _sources = [];
-
-    internal ClassicOwnedCreatures()
-    {
-        _recipe = JsonSerializer.Deserialize<ClassicCreatureRecipe>(
-            Godot.FileAccess.GetFileAsString("res://config/classic-creatures-v1.json"))
-            ?? throw new InvalidDataException("Classic creature recipe is absent.");
-        if (_recipe.Schema != "opennv-classic-owned-creatures/v1" ||
-            _recipe.Bindings.Any(row => row.SequenceNames?.Any(link =>
-                !row.Animations.ContainsKey(link.Key) || string.IsNullOrWhiteSpace(link.Value)) == true) ||
-            _recipe.Bindings.Select(row => row.ArtBase).Distinct(StringComparer.OrdinalIgnoreCase).Count() != _recipe.Bindings.Length)
-            throw new InvalidDataException("Classic creature bindings are unsupported or ambiguous.");
-    }
 
     internal static int SelectSequence(IReadOnlyList<string> names, string? expected, string path)
     {
@@ -53,9 +60,7 @@ internal sealed class ClassicOwnedCreatures
     internal ClassicCreatureBody? Create(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed,
         ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf, Func<string, Node3D?> ownWeapon, ClassicPersonBody? person = null)
     {
-        var name = Path.GetFileNameWithoutExtension(artPath);
-        var binding = _recipe.Bindings.SingleOrDefault(row => name.Length == row.ArtBase.Length + 2 &&
-            name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
+        var binding = _recipe.Binding(Path.GetFileNameWithoutExtension(artPath));
         if (binding is null) return null;
         // Somebody known by name has a body of their own, which moves like everyone else of the kind.
         if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without, Hide = person.Hide };

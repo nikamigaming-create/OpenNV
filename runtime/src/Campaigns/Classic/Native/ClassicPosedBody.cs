@@ -40,12 +40,12 @@ internal sealed partial class ClassicOwnedHumanoids
     {
         var words = text.Split(':');
         if (words.Length != 3 || !props.TryGetValue(words[2], out var pose) && _recipe.Poses?.TryGetValue(words[2], out pose) != true || pose is null) throw new InvalidDataException("Unknown body: " + text);
-        var (ours, owned) = Wardrobe([words[0]]);
+        var (ours, owned) = _dressing.Wardrobe([words[0]]);
         var face = new FalloutFormKey("FalloutNV.esm", Convert.ToUInt32(words[1], 16));
         var body = new ClassicPlayerBody { Name = "Body" };
         try
         {
-            body.Configure(source, _records, FalloutNpcAppearanceResolver.Resolve(_records, face, equippedArmor: owned), ours: ours);
+            body.Configure(_source, _records, FalloutNpcAppearanceResolver.Resolve(_records, face, equippedArmor: owned), ours: ours);
             return Freeze(body, pose);
         }
         finally { body.Free(); }

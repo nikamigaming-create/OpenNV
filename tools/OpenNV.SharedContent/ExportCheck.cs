@@ -158,7 +158,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|map|talk|film|mission)/\S+$")]
     private static partial Regex Identity();
 
-    [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|bin|json)$")]
+    [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]
     private static partial Regex ExportedPath();
 }
 

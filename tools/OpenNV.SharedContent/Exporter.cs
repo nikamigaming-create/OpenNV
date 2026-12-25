@@ -12,8 +12,6 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
     /// <summary>Raised when the exporter itself writes the same content differently.</summary>
     internal const int Version = 1;
 
-    private readonly InputHashes _inputs = new(job);
-
     internal void Run(IReadOnlyList<ExportChoice> choices, string sourceRevision)
     {
         var older = ExportManifest.ReadIfPresent(job.Folder);
@@ -49,7 +47,7 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
 
     private bool IsCurrent(ExportedPart? part, ExportedModule? before, IContentModule module, ExportManifest? older) =>
         part is not null && older!.Exporter == Version && before!.Version == module.Version
-        && _inputs.AreUnchanged(part.MadeFrom) && part.Files.All(file => file.IsIntact(job.Folder));
+        && job.Hashes.AreUnchanged(part.MadeFrom) && part.Files.All(file => file.IsIntact(job.Folder));
 
     /// <summary>Moves a finished part from its folder into the export.</summary>
     private ExportedPart Collect(IContentModule module, string name)
