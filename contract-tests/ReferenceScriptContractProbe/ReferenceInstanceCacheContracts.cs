@@ -36,11 +36,20 @@ internal static class ReferenceInstanceCacheContracts
         allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Require(allocated == 0, $"Cached resident snapshots allocated {allocated} bytes.");
         var scene = FalloutCellSceneReader.Read(fixture.Records, fixture.Cell);
-        fixture.World.ReplaceResidentCell(scene with { References = scene.References.Where(value => value.FormKey != fixture.Caller).ToArray() });
+        fixture.World.FollowResidency(new(scene, new Dictionary<FalloutFormKey, FalloutPlacedReference>(), new HashSet<FalloutFormKey> { fixture.Caller }));
         var replaced = fixture.World.ResidentSnapshot();
         Require(replaced.Count == 2 && !ReferenceEquals(snapshot, replaced) && snapshot.Count == 3 &&
             replaced.All(value => value.Reference != fixture.Caller),
             "Residency replacement changed a retained snapshot or left a stale current member.");
+        fixture.World.UnloadCell(fixture.Cell);
+        // From one place to another that shares all but one of its things, and back.
+        var beside = scene with { Cell = scene.Cell with { FormKey = new("Saves.esm", 0xfff) }, References = scene.References.Where(value => value.FormKey != fixture.Caller).ToArray() };
+        fixture.World.LoadCell(scene);
+        fixture.World.ExchangeCell(fixture.Cell, beside);
+        Require(!fixture.World.IsCellResident(fixture.Cell) && !fixture.World.IsResident(fixture.Caller) &&
+            beside.References.All(value => fixture.World.IsResident(value.FormKey)), "An exchange of places lost what they share or kept what they do not.");
+        fixture.World.ExchangeCell(beside.Cell.FormKey, scene);
+        Require(scene.References.All(value => fixture.World.IsResident(value.FormKey)), "An exchange of places did not bring back who had left.");
         fixture.World.UnloadCell(fixture.Cell);
         Require(fixture.World.ResidentSnapshot().Count == 0, "Unloading retained stale sandbox candidates.");
         fixture.World.LoadCell(scene);

@@ -350,7 +350,9 @@ public partial class RuntimeCoordinator
         var previous = _nativeActiveCell!.References.Select(reference => reference.FormKey).ToHashSet();
         var missing = grid.Scene.References.Where(reference => !previous.Contains(reference.FormKey) &&
             _nativeReferencePresentation?.HasPrepared(reference.FormKey) != true).ToArray();
-        DropUnwanted(missing.Where(reference => _nativeReferences!.IsEnabled(reference.FormKey)).Select(reference => reference.FormKey).ToHashSet());
+        // Only of the few that stand ready is it asked whether they are enabled. The question brings a reference to life, and
+        // for all the others that can wait for their turn.
+        DropUnwanted(missing.Select(reference => reference.FormKey).Where(key => Carried(key) && _nativeReferences!.IsEnabled(key)).ToHashSet());
         // What is nearest the eye comes first, and the big things before the small.
         var eye = (Presentation.FreeFlight.Eye?.Origin ?? _nativePlayer!.GlobalPosition) / _configuration.World.GameUnitsToMeters;
         var builds = _nativeGridBuilds = new();
@@ -417,19 +419,20 @@ public partial class RuntimeCoordinator
         var previous = _nativeActiveCell!.Cell.FormKey;
         var retained = grid.Cells.Select(cell => cell.FormKey).ToHashSet();
         ++_nativeGridGeneration;
-        var sky = new FalloutSkyLightingState(_nativePluginStack!, _nativeSkyLighting!.DaytimeExtension);
-        sky.Restore(_nativeSkyLighting.Capture());
         var position = _nativePlayer!.GlobalPosition / _configuration.World.GameUnitsToMeters;
-        sky.EnterCell(grid.Scene.Cell, _nativeGlobals, [position.X, -position.Z, position.Y]);
         using var regionEntry = _nativeReferences!.BeginRegionCellEntry(grid.Scene.Cell, [position.X, -position.Z, position.Y]);
         _nativeReferenceEvents?.SettleHits();
-        grid = grid with { Scene = _nativeReferences.ComposeResidency(grid.Scene, _configuration.World.GameUnitsToMeters, grid.Cells) };
-        _nativeReferences!.LoadCell(grid.Scene);
-        _nativeReferences.UnloadCell(previous);
-        _nativeActiveCell = grid.Scene;
-        regionEntry.Commit();
-        _nativeOpeningStageDriver?.EnterWorldCell(grid.Scene.Cell.FormKey);
-        _nativeSkyLighting.Restore(sky.Capture());
+        var skyBefore = _nativeSkyLighting!.Capture();
+        try
+        {
+            _nativeSkyLighting.EnterCell(grid.Scene.Cell, _nativeGlobals, [position.X, -position.Z, position.Y]);
+            grid = grid with { Scene = _nativeReferences.ComposeResidency(grid.Scene, _configuration.World.GameUnitsToMeters, grid.Cells) };
+            _nativeReferences.ExchangeCell(previous, grid.Scene);
+            _nativeActiveCell = grid.Scene;
+            regionEntry.Commit();
+            _nativeOpeningStageDriver?.EnterWorldCell(grid.Scene.Cell.FormKey);
+        }
+        catch { _nativeSkyLighting.Restore(skyBefore); throw; }
         EnterNativeImposterCell(_nativeReferencePresentation!, root, grid.Scene, [position.X, -position.Z, position.Y]);
         Mark("world-and-weather");
         var center = grid.Scene.Cell.Coordinates!.Value;
@@ -454,7 +457,8 @@ public partial class RuntimeCoordinator
         foreach (var land in root.Landscapes)
         {
             var active = retained.Contains(land.Source.ActiveCell);
-            GamebryoReferenceEnableRuntime.Apply(land, active);
+            // Most of the land was here before and stays, or was put away before and stays away.
+            if (land.Visible != active) GamebryoReferenceEnableRuntime.Apply(land, active);
             if (active) _nativeLandLastUse[land.Source.ActiveCell] = _nativeGridGeneration;
         }
         // Keep a bounded inactive terrain fringe for boundary reversals. It has

@@ -467,9 +467,16 @@ internal static partial class ActorSourceContracts
             world.MoveTo(Key(0x901), Key(0x908), 2, 3, 4);
             world.SetRestrained(Key(0x901), true);
             world.SetPlayerTeammate(Key(0x901), true);
-            var sourceAfterMove = world.ComposeResidency(sourceScene, 1);
+            var departure = world.CompareResidency(sourceScene, 1, null, null);
+            var sourceAfterMove = departure.Scene;
             var destinationAfterMove = world.ComposeResidency(destinationScene, 1);
-            world.ReplaceResidentCell(sourceAfterMove);
+            Check(departure.Left.SetEquals([Key(0x901)]) && !departure.Placed.ContainsKey(Key(0x901)) &&
+                sourceAfterMove.References.Where(reference => !departure.Placed.ContainsKey(reference.FormKey)).All(sourceScene.References.Contains) &&
+                sourceAfterMove.References.Count == sourceScene.References.Count - 1,
+                "MoveTo touched more of its source cell than the one who left.");
+            world.FollowResidency(departure);
+            Check(!world.IsResident(Key(0x901)) && sourceAfterMove.References.All(reference => world.IsResident(reference.FormKey)),
+                "A loaded cell did not keep up with the one who left.");
             world.LoadCell(destinationAfterMove);
             Check(world.Get(Key(0x901)).Cell == Key(0x880) && world.Placement(Key(0x901)).Cell == Key(0x881) &&
                 world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }) &&

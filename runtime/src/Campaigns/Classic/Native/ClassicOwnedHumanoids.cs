@@ -115,10 +115,11 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         try
         {
             body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, idle ?? binding.Idle, ours, person?.Glows, person?.Paint, Sculpture(person));
-            if (binding.Station is not null)
+            // Only somebody of a map sits at their place there. In a film the scene gives them their seat.
+            if (binding.Station is not null && (placed is not null || who is null))
             {
-                if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
-                body.SetMeta("station_model", binding.Station);
+                if (placed is null) throw new InvalidDataException("Station requires an actor.");
+                body.Station = binding.Station;
             }
             if (choice?.Appearance is null) body.ConfigureShape(person?.Shoulders ?? look?.Shoulders ?? binding.ShoulderWidth, person?.Waist ?? look?.Waist ?? binding.WaistWidth, binding.Build);
             if (held is not null) body.BindHeldItem(source, held, own);

@@ -40,8 +40,8 @@ internal sealed partial class ClassicSuitFilm(ClassicFilmSet set) : ClassicStage
             var light = new OmniLight3D { Position = bowl + Vector3.Up * .42f, LightColor = Fire, OmniRange = 9, OmniAttenuation = 1.25f, ShadowEnabled = true, ShadowBias = .04f, LightVolumetricFogEnergy = .5f };
             AddChild(light);
             _fires.Add(light);
-            AddChild(Flames(bowl));
-            AddChild(Smoke(bowl + Vector3.Up * .5f));
+            AddChild(ClassicFilmFire.Flames(bowl, high: .5f));
+            AddChild(Smoke(bowl + Vector3.Up * .42f));
         }
         AddChild(Motes(new(0, 3.2f, -6.6f), around: new(1.3f, 2.2f, 1.5f)));
         _camera = new Camera3D { Fov = 44, Near = .05f, Far = 60 };
@@ -58,7 +58,7 @@ internal sealed partial class ClassicSuitFilm(ClassicFilmSet set) : ClassicStage
         var step = new Vector3(.012f * Mathf.Sin(seconds * 2.1f), .016f * Mathf.Sin(seconds * 4.2f), 0) * (1 - way);
         _camera.Position = Outside.Lerp(Before, way) + step + Vector3.Down * .18f * Mathf.Sin(way * Mathf.Pi);
         _camera.LookAt(Altar + new Vector3(0, Mathf.Lerp(1.7f, 1.82f, way), 0));
-        for (var fire = 0; fire < _fires.Count; fire++) _fires[fire].LightEnergy = 1.7f * Flicker(seconds + fire * 17.3f);
+        for (var fire = 0; fire < _fires.Count; fire++) _fires[fire].LightEnergy = 1.35f * Flicker(seconds + fire * 17.3f);
         var sway = Mathf.DegToRad(.7f) * Mathf.Sin(seconds * 1.15f) + Mathf.DegToRad(.25f) * Mathf.Sin(seconds * 2.6f);
         _suit.Transform = new Transform3D(new Basis(Vector3.Right, sway), Shoulders - new Basis(Vector3.Right, sway) * Shoulders) * _hangs;
     }

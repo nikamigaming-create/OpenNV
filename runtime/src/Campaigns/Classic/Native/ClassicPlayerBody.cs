@@ -20,6 +20,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
     private double _idleSeconds;
     private Node3D? _station;
 
+    /// <summary>The name of the seat or surroundings that belong to this person; empty for everybody who has none.</summary>
+    internal string Station { get; set; } = "";
     internal void AttachStation(Node3D assembly)
     {
         _station = assembly;

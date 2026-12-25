@@ -288,13 +288,14 @@ internal static class FalloutCellSceneReader
     internal static FalloutCellDefinition ReadDefinition(FalloutPluginStack stack, FalloutFormKey cellKey)
     {
         ArgumentNullException.ThrowIfNull(stack);
-        return DefinitionCache.GetOrCreateValue(stack).GetOrAdd(cellKey, key =>
+        // Asked many times in every frame, so what the reading needs is handed over and not captured.
+        return DefinitionCache.GetOrCreateValue(stack).GetOrAdd(cellKey, static (key, records) =>
         {
-            var record = stack.GetEffective(key);
+            var record = records.GetEffective(key);
             if (record.Signature != "CELL")
                 throw new InvalidDataException($"Requested cell {key} is {record.Signature}, not CELL.");
             return ReadDefinition(key, record, Values(record));
-        });
+        }, stack);
     }
 
     private static FalloutCellDefinition ReadDefinition(

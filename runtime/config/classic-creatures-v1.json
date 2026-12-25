@@ -27,7 +27,6 @@
     {"ArtBase": "mafeye", "SourceGame": "opennv", "Skeleton": "", "Model": "own:jaw_robot", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "marobo", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/robobrain/skeleton.nif", "Model": "meshes/creatures/robobrain/robobrian.nif", "Animations": {"idle": "meshes/creatures/robobrain/mtidle.kf", "attack": "meshes/creatures/robobrain/1hpattackright.kf", "move": "meshes/creatures/robobrain/locomotion/mtforward.kf", "hit": "meshes/creatures/robobrain/idleanims/specialidle_hitleftarm.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack"}, "Parts": ["meshes/creatures/robobrain/brain.nif", "meshes/creatures/robobrain/braintalk.nif", "meshes/creatures/robobrain/lefttrack.nif", "meshes/creatures/robobrain/righttrack.nif"], "Speech": {"Heads": ["Bip01 Head"]}},
     {"ArtBase": "mahand", "SourceGame": "opennv", "Skeleton": "", "Model": "own:mister_handy", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["eye"]}},
-    {"ArtBase": "maboss", "SourceGame": "opennv", "Skeleton": "", "Model": "own:horrigan", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"]}},
     {"ArtBase": "mabos2", "SourceGame": "opennv", "Skeleton": "", "Model": "own:horrigan_torso", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "mamant", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvmantis/skeleton.nif", "Model": "meshes/creatures/nvmantis/nvmantis.nif", "Animations": {"idle": "meshes/creatures/nvmantis/mtidle.kf", "attack": "meshes/creatures/nvmantis/h2hattackright.kf", "move": "meshes/creatures/nvmantis/locomotion/mtforward.kf", "hit": "meshes/creatures/nvmantis/idleanims/specialidle_hittorso.kf", "run": "meshes/creatures/nvmantis/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvmantis/idleanims/specialidle_cleanweapon.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse"}, "Parts": []},
     {"ArtBase": "malien", "SourceGame": "opennv", "Skeleton": "", "Model": "own:wanamingo", "Animations": {}, "SourceAnimations": {}},
@@ -36,7 +35,6 @@
     {"ArtBase": "magun2", "SourceGame": "opennv", "Skeleton": "", "Model": "own:drum_turret", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "magunn", "SourceGame": "opennv", "Skeleton": "", "Model": "own:post_turret", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "marobe", "SourceGame": "opennv", "Skeleton": "", "Model": "own:robed_mutant", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"]}},
-    {"ArtBase": "mamstr", "SourceGame": "opennv", "Skeleton": "", "Model": "own:master", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"], "Jaws": [{"Bone": "jaw", "Open": [22, 0, 0]}], "Rooted": true}},
     {"ArtBase": "madegg", "SourceGame": "opennv", "Skeleton": "", "Model": "own:claw_egg", "Animations": {}, "SourceAnimations": {}}
   ]
 }

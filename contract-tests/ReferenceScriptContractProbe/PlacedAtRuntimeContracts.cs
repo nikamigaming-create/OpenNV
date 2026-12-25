@@ -28,10 +28,10 @@ internal static class PlacedAtRuntimeContracts
                 made = (uint)world.Get(Key(0x900)).Read(1); kept = world.CapturePlacedAtRuntime();
                 Check(run.Error is null && kept.Count == 3 && made >= FalloutPlacedAtRuntime.First && kept.Select(one => one.Id).Distinct().Count() == 3, "Three things were not placed: " + run.Error);
                 var named = FalloutScriptValue.Form(made).FormKey(records); Check(records.RuntimeFormId(named) == made && !world.IsEnabled(named), "A script cannot name what it placed.");
-                var scene = world.ComposeResidency(cell, .0142875f); var there = scene.References.Where(one => FalloutPluginStack.IsPlaced(one.FormKey)).ToArray();
+                var arrival = world.CompareResidency(cell, .0142875f, null, null); var scene = arrival.Scene; var there = scene.References.Where(one => FalloutPluginStack.IsPlaced(one.FormKey)).ToArray();
                 Check(there.Length == 3 && there.All(one => one.Base == Key(0x804) && one.Cell == Key(0x810) && scene.BaseObjects.ContainsKey(one.Base)), "The cell does not hold what was placed in it.");
                 Check(there.Select(one => (one.Position[0], one.Position[1])).Distinct().Count() == 3 && there.Any(one => Math.Abs(one.Position[0] - 10) < .01f && Math.Abs(one.Position[1] + 80) < .01f), "Distance and direction were not kept.");
-                world.ReplaceResidentCell(scene); foreach (var one in there) if (world.IsEnabled(one.FormKey)) Check(scripts.Dispatch(one.FormKey, "GameMode").Error is null && world.Get(one.FormKey).Read(1) == 1, "What was placed does not run its own script.");
+                world.FollowResidency(arrival); foreach (var one in there) if (world.IsEnabled(one.FormKey)) Check(scripts.Dispatch(one.FormKey, "GameMode").Error is null && world.Get(one.FormKey).Read(1) == 1, "What was placed does not run its own script.");
                 states = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!; kept = JsonSerializer.Deserialize<FalloutPlacedAtRuntime[]>(JsonSerializer.Serialize(kept))!;
                 // A place somebody points at: nothing there, too far, and there.
                 float asked = 0; world.Reticle = reach => { asked = reach; return null; };

@@ -145,14 +145,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     internal void SetResidency(FalloutCellScene cell, Node3D root)
     {
-        var records = _records; var world = _world;
         var retained = cell.References.Select(reference => reference.FormKey).ToHashSet();
-        foreach (var key in _bindings.Keys.Where(key => !retained.Contains(key)).ToArray())
-        {
-            var old = _bindings[key];
-            if (old.Trigger is { } trigger) { GamebryoReferenceEnableRuntime.Apply(trigger, false); trigger.QueueFree(); }
-            _bindings.Remove(key);
-        }
+        foreach (var key in _bindings.Keys.Where(key => !retained.Contains(key)).ToArray()) Unbind(key);
         // A place has thousands of children, so its presentation is looked for among them only once.
         var presentation = _presentation?.GetParent() == root ? _presentation : root.GetChildren().OfType<RuntimeNativeReferencePresentation>().SingleOrDefault();
         // The presentation owner already indexes complete resident models and
@@ -160,49 +154,77 @@ internal partial class RuntimeNativeReferenceEvents : Node
         // through thousands of native metadata calls at every grid boundary.
         var nodes = presentation?.Nodes ?? IndexUnownedNodes(cell, root);
         _nodeReferences.Clear();
-        foreach (var reference in cell.References)
-        {
-            var node = nodes.GetValueOrDefault(reference.FormKey);
-            if (node is not null && node.IsQueuedForDeletion()) node = null;
-            if (node is not null) _nodeReferences.Add(node.GetInstanceId(), reference.FormKey);
-            if (_bindings.TryGetValue(reference.FormKey, out var existing))
-            {
-                existing.Node = node;
-                continue; // Keep OnLoad, contact membership and source clocks.
-            }
-            var instance = world.Get(reference.FormKey);
-            Area3D? trigger = null;
-            try
-            {
-                if (instance.Script is not null && FalloutReferencePrimitive.Read(records.GetEffective(reference.FormKey)) is { } primitive)
-                {
-                    trigger = CreateTrigger(primitive, _unitsToMeters, _collisionMask);
-                    trigger.Name = $"NativeTrigger_{reference.FormKey}";
-                    trigger.Transform = _transform(reference);
-                    root.AddChild(trigger);
-                    GamebryoReferenceEnableRuntime.Apply(trigger, world.IsEnabled(reference.FormKey));
-                }
-            }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-            {
-                instance.ScriptError ??= "Contact binding: " + error.Message;
-            }
-            var binding = new Binding(reference, instance, cell.BaseObjects[reference.Base].Signature, node, trigger, new());
-            binding.WatchTrigger();
-            _bindings.Add(reference.FormKey, binding);
-        }
-        // Volumes that wait to be entered come first.
-        _attended = [.. _bindings.Values.Where(NeedsAttention).OrderByDescending(binding => binding.Trigger is not null)];
+        foreach (var reference in cell.References) Bind(cell, reference, nodes.GetValueOrDefault(reference.FormKey), root);
+        Attend(_bindings.Values);
         if (_presentation != presentation)
         {
             if (_presentation is not null) _presentation.Materialized -= BindMaterialized;
             _presentation = presentation;
             if (_presentation is not null) _presentation.Materialized += BindMaterialized;
         }
-        // All selected references now own their real persistent instance/VM
-        // binding, whether or not their independently imported 3D is available.
-        if (world.RegionPublicationPending)
-            world.CompleteRegionActivation(cell.Cell.FormKey, _bindings.Keys.ToHashSet());
+        CompleteRegion(cell);
+    }
+
+    /// <summary>Keeps up with the few that came, left or were put elsewhere. Everybody else keeps their binding and is not looked at.</summary>
+    internal void FollowResidency(FalloutResidencyChange change, Node3D root)
+    {
+        foreach (var key in change.Left) Unbind(key);
+        var arrived = new List<Binding>();
+        foreach (var (key, reference) in change.Placed)
+            if (Bind(change.Scene, reference, _presentation?.Nodes.GetValueOrDefault(key), root) is { } binding) arrived.Add(binding);
+        if (change.Left.Count + arrived.Count != 0)
+            Attend(_attended.Where(binding => !change.Left.Contains(binding.Reference.FormKey)).Concat(arrived));
+        CompleteRegion(change.Scene);
+    }
+
+    // Volumes that wait to be entered come first.
+    private void Attend(IEnumerable<Binding> bindings) =>
+        _attended = [.. bindings.Where(NeedsAttention).OrderByDescending(binding => binding.Trigger is not null)];
+
+    // All selected references now own their real persistent instance/VM
+    // binding, whether or not their independently imported 3D is available.
+    private void CompleteRegion(FalloutCellScene cell)
+    {
+        if (_world.RegionPublicationPending) _world.CompleteRegionActivation(cell.Cell.FormKey, _bindings.Keys.ToHashSet());
+    }
+
+    private void Unbind(FalloutFormKey key)
+    {
+        if (!_bindings.Remove(key, out var old)) return;
+        if (old.Trigger is { } trigger) { GamebryoReferenceEnableRuntime.Apply(trigger, false); trigger.QueueFree(); }
+    }
+
+    /// <summary>Ties a reference to its body, if it has one. The new binding, or nothing for whoever had one and keeps their OnLoad, contacts and clocks.</summary>
+    private Binding? Bind(FalloutCellScene cell, FalloutPlacedReference reference, Node3D? node, Node3D root)
+    {
+        if (node is not null && node.IsQueuedForDeletion()) node = null;
+        if (node is not null) _nodeReferences[node.GetInstanceId()] = reference.FormKey;
+        if (_bindings.TryGetValue(reference.FormKey, out var existing))
+        {
+            existing.Node = node;
+            return null;
+        }
+        var instance = _world.Get(reference.FormKey);
+        Area3D? trigger = null;
+        try
+        {
+            if (instance.Script is not null && FalloutReferencePrimitive.Read(_records.GetEffective(reference.FormKey)) is { } primitive)
+            {
+                trigger = CreateTrigger(primitive, _unitsToMeters, _collisionMask);
+                trigger.Name = $"NativeTrigger_{reference.FormKey}";
+                trigger.Transform = _transform(reference);
+                root.AddChild(trigger);
+                GamebryoReferenceEnableRuntime.Apply(trigger, _world.IsEnabled(reference.FormKey));
+            }
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            instance.ScriptError ??= "Contact binding: " + error.Message;
+        }
+        var binding = new Binding(reference, instance, cell.BaseObjects[reference.Base].Signature, node, trigger, new());
+        binding.WatchTrigger();
+        _bindings.Add(reference.FormKey, binding);
+        return binding;
     }
 
     private static IReadOnlyDictionary<FalloutFormKey, Node3D> IndexUnownedNodes(FalloutCellScene cell, Node3D root)
@@ -463,6 +485,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         _activated.Add(binding.Reference.FormKey);
     }
 
+    private static readonly FalloutReferenceScriptEvent EveryFrame = new("GameMode");
     private bool _scriptRan;
 
     /// <summary>Has somebody carry out one line of script, for tools.</summary>
@@ -555,7 +578,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
         if (grabBatch?.Grab > 0) events.Add(new("OnGrab", _records.RuntimeFormKey(0x14)));
         if (grabBatch?.Release > 0) events.Add(new("OnRelease", _records.RuntimeFormKey(0x14)));
         events.AddRange(binding.Instance.TakeHappenings());
-        events.Add(new("GameMode"));
+        if (events.Count == 0 && relay is null && !hasPackageEvents && !hasHitEvents && !hasGrabEvents && !_scripts.RunsEveryFrame(binding.Instance)) return;
+        events.Add(EveryFrame);
         IReadOnlyList<FalloutReferenceScriptEventResult> results;
         if (relay is not null) _dispatchingActivationRelays.Add(binding.Reference.FormKey);
         try

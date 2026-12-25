@@ -235,11 +235,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         model.Position = Relief.Foot(anchor);
         try
         {
-            if (model is ClassicPlayerBody body && body.HasMeta("station_model"))
-            {
-                var station = body.GetMeta("station_model").AsString();
-                if (_assets.OwnStation(station) is { } seat) body.AttachStation(seat); else _interior!.BindStation(body, station);
-            }
+            if (model is ClassicPlayerBody { Station.Length: > 0 } body && !_assets.Seat(body)) _interior!.BindStation(body, body.Station);
             ClassicGroundContact.Follow(model);
             AddChild(model);
             PairOriginal(model, art, placed, path, frame, anchor);

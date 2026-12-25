@@ -58,7 +58,7 @@ internal sealed class ClassicOwnedCreatures
             name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
         if (binding is null) return null;
         // Somebody known by name has a body of their own, which moves like everyone else of the kind.
-        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without, Hide = person.Hide };
+        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without, Hide = person.Hide, Speech = person.Speech ?? binding.Speech };
         // A model of ours without an owned skeleton brings its own bones and motions.
         if (binding.IsOwn && binding.Skeleton.Length == 0)
         {

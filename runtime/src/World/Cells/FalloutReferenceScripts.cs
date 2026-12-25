@@ -60,7 +60,10 @@ internal sealed record FalloutReferenceScriptEvent(string Name, FalloutFormKey? 
 internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records, FalloutReferenceWorld world,
     FalloutQuestState quests, FalloutReferenceScriptHost host)
 {
-    private sealed record InstanceProgram(FalloutScriptBindings Bindings, IReadOnlyList<FalloutScriptEventProgram> Events);
+    private sealed record InstanceProgram(FalloutScriptBindings Bindings, IReadOnlyList<FalloutScriptEventProgram> Events)
+    {
+        internal bool RunsEveryFrame { get; } = Events.Any(block => block.Event.Equals("GameMode", StringComparison.OrdinalIgnoreCase));
+    }
     private readonly Dictionary<FalloutFormKey, InstanceProgram> _programs = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutScriptEventProgram>> _definitions = [];
     private readonly Dictionary<(FalloutFormKey Owner, FalloutFormKey Script), FalloutScriptBindings> _questBindings = [];
@@ -268,6 +271,11 @@ internal sealed partial class FalloutReferenceScripts(FalloutPluginStack records
     internal IReadOnlyList<FalloutReferenceScriptEventResult> Advance(double seconds) =>
         world.ResidentInstances.Where(instance => instance.Script is not null)
             .Select(instance => Dispatch(instance.Reference, "GameMode", elapsedSeconds: seconds)).ToArray();
+
+    /// <summary>Whether a frame in which nothing happens to somebody or something can still matter to their script. Most only wait to be used or
+    /// walked into. One that has not been read yet has to be, and one that has stopped may be able to go on.</summary>
+    internal bool RunsEveryFrame(FalloutReferenceInstance instance) =>
+        instance.ScriptError is not null || !_programs.TryGetValue(instance.Reference, out var program) || program.RunsEveryFrame;
 
     /// <summary>Whether what stands here has something to do while a menu is open.</summary>
     internal bool WatchesMenus(FalloutReferenceInstance instance) => instance.Script is not null && instance.ScriptError is null &&

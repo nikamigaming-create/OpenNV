@@ -1728,7 +1728,7 @@ try
     }
     using var world = new FalloutReferenceWorld(records);
     ScriptRecoveryContracts.Verify(records);
-    var first = world.LoadCell(firstCell);
+    world.LoadCell(firstCell); var first = firstCell.References.Select(reference => world.Get(reference.FormKey)).ToArray();
     var peer = world.LoadCell(secondCell).Single();
     Require(world.InstanceCount == 3 && firstCell.BaseObjects.Values.All(value => value.ModelPath is null), "Model-less reference lifetime failed.");
     Require(ReferenceEquals(first[0].Script, first[1].Script) && ReferenceEquals(first[0].Script, peer.Script), "Script definitions are not reused.");
