@@ -52,7 +52,7 @@ if (args is ["save-check", var checkedSave]) return SaveCheck.Run(checkedSave);
 if (args is ["save-restore", var savedGame, var savedFile]) return SaveCheck.Restore(savedGame, savedFile);
 if (args.Length >= 1 && args[0] == "corpus") return CorpusInventory.RunCommand(args[1..]);
 
-if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
+if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "country-grid" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
 {
     Console.Error.WriteLine("Development only; reads owned files in place.\n" +
         "runtime-knowledge-graph <private-reference-checkout> <fresh-local-output> [quest-audit-directory ...]\n" +
@@ -235,7 +235,8 @@ if (args[0] == "menu-source-events")
         ? bytes : throw new FileNotFoundException("Included menu resource is missing.", path));
     Console.WriteLine(JsonSerializer.Serialize(new
     {
-        schema = "opennv-menu-source-events/v1", root = args[2],
+        schema = "opennv-menu-source-events/v1",
+        root = args[2],
         sourceEntries = events.Count(value => value.Kind == FalloutMenuSourceEventKind.EnterSource),
         tokens = events.Count(value => value.Kind == FalloutMenuSourceEventKind.Token),
         sources = events.Where(value => value.Kind == FalloutMenuSourceEventKind.EnterSource)
@@ -353,6 +354,8 @@ if (args[0] == "light-graph") return LightSourceGraph.Run(records);
 if (args[0] == "effect-run") return EffectRun.Run(records);
 if (args[0] == "item-run") return ItemRun.Run(records, Directory.GetFiles(args[1], "Fallout*.exe").First(file => Path.GetFileName(file).ToLowerInvariant() is "falloutnv.exe" or "fallout3.exe"));
 if (args[0] == "place-run") return PlaceRun.Run(records, path => content.TryRead(path, null, out var bytes, out _) ? bytes : null);
+if (args[0] == "country-grid")
+    return CountryGrid.Run(records, path => content.TryRead(path, null, out var bytes, out _) ? bytes : null, path => content.TryResolve(path, null, out _), args[2]);
 if (args[0] == "hand-run") return HandRun.Run(records, content);
 if (args[0] == "fight-run") return FightRun.Run(records, content);
 if (args[0] == "quest-proof") return QuestProof.Run(records, args[2..]);
@@ -366,9 +369,13 @@ if (args[0] == "record-layout")
         var key = string.Join(" ", record.ReadSubrecords().Select(field => field.Signature + ":" + field.Data.Length));
         layouts[key] = layouts.TryGetValue(key, out var prior) ? (prior.Count + 1, prior.First) : (1, record.FormKey);
     }
-    Console.WriteLine(JsonSerializer.Serialize(new { signature = args[2], records = selected.Count,
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        signature = args[2],
+        records = selected.Count,
         layouts = layouts.OrderByDescending(pair => pair.Value.Count).Select(pair => new { fields = pair.Key, pair.Value.Count, pair.Value.First }),
-        boundary = "source-layout-only; no semantic or runtime acceptance" }));
+        boundary = "source-layout-only; no semantic or runtime acceptance"
+    }));
     return 0;
 }
 if (args[0] == "weapon-moves") return WeaponMoves.Run(records, args.ElementAtOrDefault(2) ?? "");

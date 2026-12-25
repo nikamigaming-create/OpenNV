@@ -222,6 +222,9 @@ total at the end. None of them draws anything or shows that a campaign plays.
   take back every item.
 - `place-run <install>` opens, locks, reads, activates, sits on or goes through
   every placed door, box, terminal, note, seat, person and creature.
+- `country-grid <install> <folder>` goes over every square of every land and every
+  room, looks for the ground, each placed model and each of its pictures, and
+  draws one map for each land.
 - `hand-run <install>` puts every weapon in the player's hands and looks for each
   movement, sound and shot, from both views, heavy blows and blocking included.
 - `fight-run <install>` settles every placed person and creature at level 20 and

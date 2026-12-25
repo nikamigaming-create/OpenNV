@@ -139,7 +139,7 @@ public sealed partial class FlightAudit : Node
             Vector2 On(float along) { for (var leg = 0; leg + 1 < line.Count; leg++) { var span = line[leg].DistanceTo(line[leg + 1]); if (along <= span) return line[leg].Lerp(line[leg + 1], along / span); along -= span; } return line[^1]; }
             Vector2 Smooth(float along) => Enumerable.Range(-6, 13).Select(step => On(Math.Clamp(along + step * 8, 0, total))).Aggregate(Vector2.Zero, (sum, at) => sum + at) / 13;
             var ground = stood.Y; float Ground(Vector2 at) { using var ray = PhysicsRayQueryParameters3D.Create(new(at.X, 900, at.Y), new(at.X, -400, at.Y)); var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(ray); return hit.TryGetValue("position", out var spot) ? spot.AsVector3().Y : float.NaN; }
-            float along = 0, high = stood.Y, round = 0; double seconds = 0, shot = 0; Vector3? toward = null; long frames = 0, slow = 0; var work = new ThreadWork(); var edge = new RingWatch();
+            float along = 0, high = stood.Y, round = 0; double seconds = 0, shot = 0; Vector3? toward = null; long frames = 0, slow = 0; using var work = new ThreadWork(GetTree()); var edge = new RingWatch();
             while (round < (OS.HasEnvironment("OPENNV_STREET") ? .55f : 1) * Mathf.Tau)
             {
                 await Frames(1); work.EndPicture(); edge.Look();
