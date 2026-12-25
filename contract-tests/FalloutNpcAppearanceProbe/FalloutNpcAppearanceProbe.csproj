@@ -26,6 +26,7 @@
     <Compile Include="../../runtime/src/Content/FalloutSpecialRendering.cs" Link="FalloutSpecialRendering.cs" />
     <Compile Include="../../runtime/src/Content/FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
     <Compile Include="../../runtime/src/Content/RuntimeLiveContentSource.cs" Link="RuntimeLiveContentSource.cs" />
     <Compile Include="../../runtime/src/Content/RuntimeLiveContentSource.Reuse.cs" Link="RuntimeLiveContentSource.Reuse.cs" />
     <Compile Include="../../runtime/src/Content/FalloutContentLayers.cs" Link="FalloutContentLayers.cs" />

@@ -103,6 +103,7 @@
     <Compile Include="../../runtime/src/Content/NativeGameInstallation.cs" Link="NativeGameInstallation.cs" />
     <Compile Include="../../runtime/src/Content/FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
     <Compile Include="../../runtime/src/Content/FalloutNumericGameSettings.cs" Link="FalloutNumericGameSettings.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutConditionFunction.cs" Link="FalloutConditionFunction.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutActorValueId.cs" Link="FalloutActorValueId.cs" />

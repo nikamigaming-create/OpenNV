@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using Microsoft.Win32.SafeHandles;
@@ -144,28 +145,42 @@ internal sealed class FalloutBsaArchive : IDisposable
         var canonical = CanonicalPath(logicalPath);
         if (!_members.TryGetValue(canonical, out var member))
             throw new FileNotFoundException($"BSA member not found: {canonical}", _path);
-        var payload = new byte[checked((int)member.StoredBytes)];
-        var read = 0;
-        while (read < payload.Length)
+        var buffer = ArrayPool<byte>.Shared.Rent(checked((int)member.StoredBytes));
+        try
         {
-            var count = RandomAccess.Read(_readHandle, payload.AsSpan(read), member.Offset + read);
+            var stored = new ArraySegment<byte>(buffer, 0, (int)member.StoredBytes);
+            ReadStored(stored, member.Offset, canonical);
+            var content = _embeddedNames ? stored[EmbeddedNameBytes(stored, canonical)..] : stored;
+            return member.Compressed ? Inflate(content, canonical) : new(content.ToArray(), FalloutBsaMemberEncoding.Stored);
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
+    }
+
+    private void ReadStored(Span<byte> stored, long offset, string canonical)
+    {
+        for (var read = 0; read < stored.Length;)
+        {
+            var count = RandomAccess.Read(_readHandle, stored[read..], offset + read);
             if (count == 0)
                 throw new EndOfStreamException($"BSA member data is truncated: {canonical}");
             read += count;
         }
-        var content = _embeddedNames ? StripEmbeddedName(payload, canonical) : payload;
-        if (!member.Compressed)
-            return new(content, FalloutBsaMemberEncoding.Stored);
-        if (content.Length < sizeof(uint))
+    }
+
+    private static FalloutBsaMemberRead Inflate(ArraySegment<byte> content, string canonical)
+    {
+        if (content.Count < sizeof(uint))
             throw new InvalidDataException($"Compressed BSA member is truncated: {canonical}");
         var expectedBytes = BinaryPrimitives.ReadUInt32LittleEndian(content);
-        var compressedBytes = content.AsSpan(sizeof(uint));
-        if (expectedBytes == 0 && compressedBytes.IsEmpty)
+        var compressedBytes = content[sizeof(uint)..];
+        if (expectedBytes == 0 && compressedBytes.Count == 0)
             return new([], FalloutBsaMemberEncoding.PrefixOnlyEmpty);
+        if (FalloutZlibFrame.TryInflate(compressedBytes, expectedBytes, out var whole))
+            return new(whole, FalloutBsaMemberEncoding.ZlibFramed);
         var encoding = SelectCompressedEncoding(compressedBytes, expectedBytes, canonical);
         var headerBytes = encoding == FalloutBsaMemberEncoding.ZlibHeaderDeflate ? 2 : 0;
-        using var compressed = new MemoryStream(content, sizeof(uint) + headerBytes,
-            content.Length - sizeof(uint) - headerBytes, writable: false);
+        using var compressed = new MemoryStream(compressedBytes.Array!, compressedBytes.Offset + headerBytes,
+            compressedBytes.Count - headerBytes, writable: false);
         // Checksum failure of a structurally framed member is a final refusal.
         // The archive's header/body encoding is selected before any inflater,
         // and cannot become a retry after framed checksum validation fails.
@@ -227,15 +242,16 @@ internal sealed class FalloutBsaArchive : IDisposable
         return string.Join('\\', segments).ToLowerInvariant();
     }
 
-    private static byte[] StripEmbeddedName(byte[] payload, string expectedPath)
+    /// <summary>How many bytes at the front repeat the name of the member.</summary>
+    private static int EmbeddedNameBytes(ReadOnlySpan<byte> payload, string expectedPath)
     {
         if (payload.Length == 0 || payload[0] >= payload.Length)
             throw new InvalidDataException($"Embedded BSA member name is truncated: {expectedPath}");
         var nameBytes = payload[0];
-        var embedded = CanonicalPath(Encoding.UTF8.GetString(payload, 1, nameBytes));
+        var embedded = CanonicalPath(Encoding.UTF8.GetString(payload.Slice(1, nameBytes)));
         if (!string.Equals(embedded, expectedPath, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Embedded BSA member name differs: {expectedPath}");
-        return payload[(nameBytes + 1)..];
+        return nameBytes + 1;
     }
 
     private static byte[] ReadExact(BinaryReader reader, int count, string label)

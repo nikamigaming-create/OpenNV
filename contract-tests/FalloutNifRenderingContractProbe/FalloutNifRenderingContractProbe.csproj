@@ -24,5 +24,6 @@
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifAlpha.cs" Link="FalloutNifAlpha.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
   </ItemGroup>
 </Project>

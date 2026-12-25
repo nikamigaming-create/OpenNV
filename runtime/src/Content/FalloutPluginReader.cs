@@ -211,6 +211,8 @@ internal sealed class FalloutPluginRecord
         // exception, so admit the envelope before asking it to inflate.
         if (!HasSupportedZlibHeader(payload.Span))
             throw Error("has invalid zlib data: missing or unsupported compressed envelope");
+        if (FalloutZlibFrame.TryInflate(new(stored, sizeof(uint), payload.Length), expectedSize, out var whole)) return whole;
+        // Something is not as it should be. What exactly is looked into step by step.
         try
         {
             _ = FalloutDeflateExtent.ValidateZlibFrame(payload.Span, expectedSize);
