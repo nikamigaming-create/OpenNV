@@ -58,7 +58,7 @@ internal sealed class PopWatch(Node owner, string folder, string name)
     /// <summary>Follows a way at a given speed, stopping for each look. The way goes by the clock on the wall: slow pictures must not give the loading more time than a traveller would.</summary>
     internal async Task Follow(Func<float, (Vector3 At, Vector3 Toward)> way, float length, float speed, Action<Vector3, Vector3> place, Action idle)
     {
-        var gone = 0f; var paused = 0; var clock = Stopwatch.GetTimestamp();
+        var ring = new RingWatch(); var gone = 0f; var paused = 0; var clock = Stopwatch.GetTimestamp();
         while (gone < length)
         {
             await owner.ToSignal(owner.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -68,9 +68,10 @@ internal sealed class PopWatch(Node owner, string folder, string name)
                 idle(); clock = Stopwatch.GetTimestamp(); continue;
             }
             gone += speed * (float)Stopwatch.GetElapsedTime(clock).TotalSeconds; clock = Stopwatch.GetTimestamp();
-            var (at, toward) = way(gone); place(at, toward);
+            var (at, toward) = way(gone); place(at, toward); ring.Look();
             await Look(() => place(at, toward));
         }
         GD.Print($"OPENNV_POP_WATCH {name} speed={speed:f0} metres={length:f0} looks={Looks} pops={Pops} worstPatches={Worst}");
+        ring.Report(name);
     }
 }

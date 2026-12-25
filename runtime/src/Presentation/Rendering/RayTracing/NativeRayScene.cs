@@ -9,8 +9,9 @@ namespace OpenNV.Runtime.Presentation.Rendering.RayTracing;
 /// </summary>
 internal sealed class NativeRayScene
 {
-    // The two kinds are told apart by the rays: the distant land is still there underneath the full world, and does not count within it.
-    internal const byte Near = 1, Far = 2;
+    // The rays tell them apart: the distant land is still there underneath the full world and does not count within it, and the shipped
+    // far things are still there where stand-ins of our own take their place.
+    internal const byte Near = 1, Far = 2, Horizon = 16;
     private const byte Fitting = 4, Shell = 8;
     private static readonly StringName FittingMark = "opennv_lamp_fitting";
     // Tables, lockers and beds are smaller than this; walls, floors and whole houses are larger.

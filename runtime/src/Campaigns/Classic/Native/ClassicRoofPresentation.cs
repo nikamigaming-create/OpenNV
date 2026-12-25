@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -64,14 +65,14 @@ internal sealed partial class ClassicRoofPresentation : Node3D
                 var texture = art.Floor(path, policy.FloorTexturePixels, false);
                 if (!originals.TryGetValue(pieces.Key, out var source))
                 {
-                    source = ClassicHexBlockout.FloorPatch(new StandardMaterial3D
+                    source = ClassicHexBlockout.FloorPatch(NativeHold.Keep(new StandardMaterial3D
                     {
                         AlbedoTexture = texture,
                         Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
                         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-                    });
+                    }));
                     originals.Add(pieces.Key, source);
                 }
                 Add(source, "SourceRoofArt", policy.RoofHeight, assets is null ? ClassicWorldPreview.SharedLayer : ClassicWorldPreview.SpriteLayer);
@@ -80,12 +81,12 @@ internal sealed partial class ClassicRoofPresentation : Node3D
 
                 void Add(Mesh mesh, string name, float height, uint layers)
                 {
-                    var instances = new MultiMesh
+                    var instances = NativeHold.Keep(new MultiMesh
                     {
                         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                         Mesh = mesh,
                         InstanceCount = indices.Length
-                    };
+                    });
                     for (var i = 0; i < indices.Length; i++)
                         instances.SetInstanceTransform(i, new Transform3D(Basis.Identity,
                             Fo1HexMath.FloorPatchCenter(indices[i]) + Vector3.Up * height));

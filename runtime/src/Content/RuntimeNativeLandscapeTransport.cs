@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Content;
 
@@ -178,7 +179,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             geometry.SetMeta("opennv_land_impact_material_owner", "source-point-nearest-vertex-texture-weight");
             collision.AddChild(collisionShape);
             root.AddChild(collision);
-            NativeExteriorDetailBlend.Bind(root, terrain: true);
+            NativeExteriorDetailBlend.BindLand(root);
             complete(root);
             transferred = true;
         }
@@ -190,7 +191,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
     {
         var layers = source.AlphaLayers.Where(layer => layer.Quadrant == quadrant).OrderBy(layer => layer.LayerIndex).ToArray();
         var weights = FalloutLandscapeMaterialInputs.Weights(layers);
-        var material = new ShaderMaterial { ResourceName = MaterialIdentity };
+        var material = NativeHold.Keep(new ShaderMaterial { ResourceName = MaterialIdentity });
         var parameters = new Dictionary<string, Variant>();
         var shader = new StringBuilder("""
             shader_type spatial;
@@ -240,7 +241,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             .AppendLine("ALBEDO = albedo * COLOR.rgb; EMISSION = ALBEDO * owned_environment_ambient() * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz); NORMAL_MAP = normalize(normal_sample) * 0.5 + 0.5; FOG = vec4(owned_environment_fog_color(), source_fog_factor); }");
         RetailLighting.AppendDiffuseLightFunction(shader);
         var code = shader.ToString();
-        Shader? compiled; lock (Shaders) if (!Shaders.TryGetValue(code, out compiled)) Shaders.Add(code, compiled = new Shader { Code = code });
+        Shader? compiled; lock (Shaders) if (!Shaders.TryGetValue(code, out compiled)) Shaders.Add(code, compiled = NativeHold.Keep(new Shader { Code = code }));
         material.Shader = compiled;
         foreach (var (name, value) in parameters) material.SetShaderParameter(name, value);
         return material;
@@ -258,7 +259,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
                 System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan((vertex * 4 + channel) * sizeof(float)), value);
             }
         using var image = Image.CreateFromData(side, side, false, Image.Format.Rgbaf, bytes);
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     private static Quadrant BuildQuadrant(

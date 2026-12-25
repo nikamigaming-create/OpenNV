@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -113,7 +114,7 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore
         };
-        var material = new ShaderMaterial { Shader = new Shader { Code = """
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = """
             shader_type canvas_item;
             uniform vec4 map_tint : source_color;
             void fragment() {
@@ -121,7 +122,7 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
                 float luminance = dot(source, vec3(0.2126, 0.7152, 0.0722));
                 COLOR = vec4(map_tint.rgb * luminance, map_tint.a);
             }
-            """ } };
+            """ }) });
         material.SetShaderParameter("map_tint", color); _image.Material = material;
         AddChild(_image);
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/main/map_menu.xml"));

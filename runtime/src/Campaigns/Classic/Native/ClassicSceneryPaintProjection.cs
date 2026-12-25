@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -85,7 +86,7 @@ internal sealed class ClassicSceneryPaintProjection
         for (var index = 0; index < depth.Length; index++)
             System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * sizeof(float)), depth[index]);
         using var image = Image.CreateFromData(width, height, false, Image.Format.Rf, bytes);
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     private static void Rasterize(Vector3 a, Vector3 b, Vector3 c, float[] depth, int width, int height)

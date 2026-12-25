@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Presentation.Rendering.RayTracing;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -112,9 +113,9 @@ internal static class NativeFaceGenMaterial
         lock (Shaders) if (!Shaders.TryGetValue(code, out compiled))
         {
             var pass = new NativeSurfacePass(string.Join(", ", modes), repeats, alphaTest, FalloutNifBlendMode.Opaque, Face: true);
-            Shaders.Add(code, compiled = pass.Describe(new Shader { Code = code }));
+            Shaders.Add(code, compiled = pass.Describe(NativeHold.Keep(new Shader { Code = code })));
         }
-        var result = new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity };
+        var result = NativeHold.Keep(new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity });
         result.SetShaderParameter("base_map", Load(content, inputs.BaseTexturePath));
         result.SetShaderParameter("normal_map", Load(content, inputs.NormalTexturePath));
         result.SetShaderParameter("base_mod_map", Load(content, inputs.BaseMod));
@@ -232,7 +233,7 @@ internal static class NativeFaceGenMaterial
         if (input.Width <= 0 || input.Height <= 0 || (long)input.Width * input.Height * 4 != input.Rgba8.Length)
             throw new InvalidDataException($"Source engine texture has invalid RGBA8 extent: {input.SourceName}.");
         using var image = Image.CreateFromData(input.Width, input.Height, false, Image.Format.Rgba8, input.Rgba8);
-        var result = ImageTexture.CreateFromImage(image);
+        var result = NativeHold.Keep(ImageTexture.CreateFromImage(image));
         result.SetMeta("opennv_source_engine_texture", input.SourceName);
         return result;
     }

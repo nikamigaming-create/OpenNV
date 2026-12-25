@@ -8,13 +8,13 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 internal sealed class NativeLodTile(Node3D root, Node3D? land, Node3D? things)
 {
     internal Node3D Root { get; } = root;
-    internal Part Land { get; } = new(land);
-    internal Part Things { get; } = new(things);
+    internal Part Land { get; } = new(land, NativeRayScene.Far);
+    internal Part Things { get; } = new(things, NativeRayScene.Horizon);
     internal bool Shown => Land.Shown || Things.Shown;
     internal void MeetRays() { Land.MeetRays(); Things.MeetRays(); }
 
     /// <summary>One tile taking over from another draws exactly the grains that the other has already given up.</summary>
-    internal sealed class Part(Node3D? node)
+    internal sealed class Part(Node3D? node, byte kind)
     {
         private const float FadeSeconds = .7f;
         private readonly ShaderMaterial[] _surfaces = node is null ? [] : [.. node.FindChildren("*", "", true, false).OfType<MeshInstance3D>()
@@ -27,7 +27,7 @@ internal sealed class NativeLodTile(Node3D root, Node3D? land, Node3D? things)
         internal bool Shown => node is not null && (_wanted || _share > 0);
 
         /// <summary>Lets rays meet this from now on. Needed each time it enters the scene.</summary>
-        internal void MeetRays() { if (node is not null) NativeRayScene.Admit(node, NativeRayScene.Far, _wanted); }
+        internal void MeetRays() { if (node is not null) NativeRayScene.Admit(node, kind, _wanted); }
 
         /// <summary>Shows or hides this, and says whether it takes time to.</summary>
         internal bool Want(bool wanted, bool atOnce)

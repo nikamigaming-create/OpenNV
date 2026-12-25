@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -134,7 +135,7 @@ internal static class ClassicGroundLayers
     {
         if (!float.IsFinite(binding.Dampness) || binding.Dampness is < 0 or > 1)
             throw new InvalidDataException("Ground dampness is outside [0, 1].");
-        var material = new ShaderMaterial { Shader = Shader };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = Shader });
         material.SetShaderParameter("source_tiles", original);
         material.SetShaderParameter("soil_color", surface.AlbedoTexture);
         material.SetShaderParameter("woven", binding.Woven);
@@ -168,6 +169,6 @@ internal static class ClassicGroundLayers
                 atlas.BlitRect(image, new Rect2I(0, 0, tilePixels, tilePixels), new Vector2I(index % side * tilePixels, index / side * tilePixels));
         }
         atlas.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(atlas);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(atlas));
     }
 }

@@ -31,7 +31,7 @@ public sealed partial class FlightAudit
     // What is read from the disk meanwhile takes its own time, and that is waited for by the clock on the wall.
     private double _now; private ulong _wall;
     private ulong Now => (ulong)_now;
-    private bool Late => Now > _until || Time.GetTicksMsec() > _sitting;
+    private bool Late => Now > _until || Now > _stepUntil || Time.GetTicksMsec() > _sitting;
     private void Pass(double delta)
     {
         var wall = Time.GetTicksMsec(); var passed = (double)(wall - _wall); _wall = wall; var played = delta * 1000;
@@ -104,32 +104,37 @@ public sealed partial class FlightAudit
         return $"{(state.IsFailed(key) ? "FAILED" : state.IsCompleted(key) ? "ENDED" : state.IsRunning(key) ? "OPEN" : "NOT STARTED")} done={string.Join(',', steps.Where(step => state.StageDone(key, (short)step)))} missing={string.Join(',', steps.Where(step => !state.StageDone(key, (short)step)))}";
     }
 
-    private int _depth, _cut, _reach; private ulong _until; private readonly Dictionary<string, long> _vain = [];
+    private int _depth, _cut, _reach; private ulong _until, _stepUntil = ulong.MaxValue, _patience; private readonly Dictionary<string, long> _vain = [];
     // Everything brought about so far, each counted once, so that doing the same thing over and over is not taken for getting on.
     private readonly HashSet<string> _gained = [];
+    // Whoever gets on with a quest stays with it.
+    private void Gain(string name)
+    {
+        if (!_gained.Add(name)) return;
+        _until = Now + _patience; if (_stepUntil != ulong.MaxValue) _stepUntil = Math.Max(_stepUntil, Now + 60000);
+    }
     private async Task<bool> PlayQuest(string name, uint quest)
     {
-        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); var patience = 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture); _until = Now + patience;
+        var state = _game.PlayQuests; var key = _game.PlayKey(quest); _questInHand = name; _questForm = quest; Report($"OPENNV_QUEST_BEGIN {name} {Standing(quest)}"); _patience = 1000 * ulong.Parse(OS.GetEnvironment("OPENNV_QUEST_SECONDS") is { Length: > 0 } given ? given : "420", CultureInfo.InvariantCulture); _until = Now + _patience;
         bool Ended() => state.IsCompleted(key) || state.IsFailed(key); var tried = new HashSet<string>();
         // From the first step on; steps that spoil the quest come last.
         // What can be done straight away comes before what takes a long chain of errands.
         for (_reach = 1; _reach <= 13 && !Ended() && !Late;)
         {
             var again = false;
-            var stood = Standing(quest); var gained = _gained.Count;
+            var stood = Standing(quest);
             // The nearest open steps are thought through first; what lies further on only once those give nothing.
             foreach (var step in _steps[quest].Where(step => (step.Flags & 2) == 0).OrderBy(step => step.Index).Select(step => step.Index).Distinct().Where(step => !state.StageDone(key, (short)step) && (_reach >= 7 || step > Furthest(quest))).OrderBy(step => step < Furthest(quest)).Take(_reach + 1).ToArray())
             {
                 if (Ended()) break; if (state.StageDone(key, (short)step)) continue;
                 // No single step may use up all the time.
-                var all = _until; _until = Math.Min(all, Now + (ulong)(60 + 30 * _reach) * 1000);
-                try { if (await Achieve(new("stage", quest, step, "==", 1, false), [], tried)) again = true; } finally { _until = all; }
+                _stepUntil = Now + (ulong)(60 + 30 * _reach) * 1000;
+                try { if (await Achieve(new("stage", quest, step, "==", 1, false), [], tried)) again = true; } finally { _stepUntil = ulong.MaxValue; }
                 // Once the quest has moved on by itself, the first open step is looked at anew.
                 if (Standing(quest) != stood) { again = true; break; }
             }
             if (!Ended() && Standing(quest) == stood && (_reach >= 7 || _steps[quest].All(step => (step.Flags & 2) != 0 || step.Index < Furthest(quest) || state.StageDone(key, (short)step.Index))) && await Achieve(new("done", quest, 0, "==", 1, false), [], tried)) again = true;
-            // Whoever gets on with a quest stays with it.
-            if (Standing(quest) != stood || _gained.Count > gained) _until = Now + patience;
+            if (Standing(quest) != stood) _until = Now + _patience;
             _reach = again ? 1 : _reach + 3;
         }
         return Ended();
@@ -242,7 +247,7 @@ public sealed partial class FlightAudit
                 Report($"OPENNV_QUEST_TRY {pad}{name} <- {way.Cause} {way.When} {way.Text}"); string came;
                 try { came = Asks(way) ? await Choose(way, need, trail, tried) : Asked(way) is { } answer ? await Choose(way, answer, trail, tried) : await Carry(way, need, trail, tried); } catch (Exception error) when (error is TimeoutException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { came = "FAILED " + error.Message.Split(" says=")[0]; }
                 for (var since = Now; So(need) != true && Now - since < 3000;) { Answer(); await Frames(1); }
-                if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); if (so == true) _gained.Add(name); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
+                if (_game.PlayFault is { } fault) came += " FAULT " + fault; var so = So(need); if (so == true) Gain(name); Report($"OPENNV_QUEST_{(so == true ? "MOVED" : so is null ? "UNSEEN" : "STILL")} {pad}{name}: {came}");
                 Note("deed", Deed(name, way), so == true, so == true ? "" : came.Length > 160 ? came[..160] : came); if (so != false) return true;
             }
             if (So(need) == true) return true; if (cut == _cut) _vain[name] = _game.PlayQuests.ProgressRevision; return false;

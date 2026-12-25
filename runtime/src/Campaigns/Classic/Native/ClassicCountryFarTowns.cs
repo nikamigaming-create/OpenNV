@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -58,7 +59,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             if (made[index] is not { At.Length: > 0 } shape) continue;
             var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
-            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); var surface = new ShaderMaterial { Shader = Program.Value }; surface.SetShaderParameter("sheet", ImageTexture.CreateFromImage(shape.Sheet)); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
+            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
             var place = towns[index]; var ground = ClassicCountryMap.Ground(place.At); Corners += shape.At.Length;
             var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(drawn); _towns.Add(place, new() { Drawn = drawn, Surface = surface });

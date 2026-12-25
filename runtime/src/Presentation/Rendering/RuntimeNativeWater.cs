@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -44,12 +45,12 @@ internal sealed partial class RuntimeNativeWater : Node3D
             var mesh = new MeshInstance3D
             {
                 Name = $"Water_{cell.FormKey}".Replace(':', '_').Replace('.', '_'),
-                Mesh = new PlaneMesh { Size = new(reach.Size.X, reach.Size.Z) },
+                Mesh = NativeHold.Keep(new PlaneMesh { Size = new(reach.Size.X, reach.Size.Z) }),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Position = new(reach.GetCenter().X, height, reach.GetCenter().Z),
                 MaterialOverride = NativeWaterMaterial.For(_records, _content, kind, _units, false)
             };
-            AddChild(mesh); if (cell.Worldspace is not null) NativeExteriorDetailBlend.Mark(mesh, 1);
+            AddChild(mesh); if (cell.Worldspace is not null) NativeExteriorDetailBlend.MarkLand(mesh);
             return new(mesh, reach, land is not null, kind);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
@@ -97,7 +98,7 @@ internal sealed partial class RuntimeNativeWater : Node3D
             var (a, b, c) = (data.Vertices[row.A], data.Vertices[row.B], data.Vertices[row.C]); var up = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
             return up > 0 ? new int[] { row.A, row.C, row.B } : [row.A, row.B, row.C];
         }).ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
     }
 
     /// <summary>How high the water stands over this spot and what kind it is, or null where there is none. The highest of several counts.</summary>

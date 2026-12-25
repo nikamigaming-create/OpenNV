@@ -1,6 +1,7 @@
 using Godot;
 using System.Text.RegularExpressions;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -34,7 +35,7 @@ internal static class ClassicDonorPresentation
                     @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind|opennv_detail_arrive)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",
                     match => "uniform " + match.Groups[1].Value + " " + match.Groups[2].Value + match.Groups[3].Value + ";",
                     RegexOptions.CultureInvariant);
-                material.Shader = new Shader { Code = code };
+                material.Shader = NativeHold.Keep(new Shader { Code = code });
                 // Classic world lighting/fog uses Godot. These reference-only
                 // inputs retain their original zero/false shader defaults.
                 material.SetShaderParameter("source_ambient", ambient);
@@ -53,7 +54,7 @@ internal static class ClassicDonorPresentation
         if (worn.Mesh is not ArrayMesh mesh || mesh.GetBlendShapeCount() != 0 || !Enumerable.Range(0, mesh.GetSurfaceCount()).Any(surface => worn.GetActiveMaterial(surface) is { } skin && (skin.HasMeta("classic_open_shell") || skin is BaseMaterial3D { CullMode: BaseMaterial3D.CullModeEnum.Disabled }))) return;
         worn.Mesh = Unfolded.GetValue(mesh, _ =>
         {
-            var plain = new ArrayMesh(); var fewer = false;
+            var plain = NativeHold.Keep(new ArrayMesh()); var fewer = false;
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
                 var arrays = mesh.SurfaceGetArrays(surface); var kind = mesh.SurfaceGetPrimitiveType(surface);

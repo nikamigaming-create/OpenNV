@@ -555,7 +555,7 @@ internal partial class RuntimeNativeSpeech : Node
         FalloutDialogueSpeaker.Read(_stack, FalloutDialogueTopic.RequiredForm(_stack.GetEffective(speaker), "NAME"), _templates?.Invoke(speaker));
 
     // Told to speak while they are nowhere near: nobody hears it, and nothing is wrong.
-    private sealed class SpeakerAwayException(FalloutFormKey speaker) : NotSupportedException($"Source speaker {speaker} has no visible resident runtime actor.");
+    internal sealed class SpeakerAwayException(FalloutFormKey speaker) : NotSupportedException($"Source speaker {speaker} has no visible resident runtime actor.");
 
     private Node3D ResidentSpeaker(FalloutPluginRecord speaker)
     {

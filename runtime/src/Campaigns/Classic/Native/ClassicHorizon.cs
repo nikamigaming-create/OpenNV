@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -97,7 +98,7 @@ internal static class ClassicHorizon
 
     internal static Sky Sky()
     {
-        var air = new ShaderMaterial { Shader = SkyProgram }; air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
+        var air = NativeHold.Keep(new ShaderMaterial { Shader = SkyProgram }); air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
         return new Sky { SkyMaterial = air, ProcessMode = Godot.Sky.ProcessModeEnum.Quality };
     }
 
@@ -117,7 +118,7 @@ internal static class ClassicHorizon
         var middle = (Fo1HexMath.FloorPatchCenter(0) + Fo1HexMath.FloorPatchCenter(9999)) / 2;
         environment.BackgroundMode = Godot.Environment.BGMode.Sky;
         environment.Sky = Sky();
-        var material = new ShaderMaterial { Shader = RidgeProgram };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = RidgeProgram });
         material.SetShaderParameter("strata", rock.AlbedoTexture);
         if (shafts is { Count: > 0 }) { material.SetShaderParameter("shaft", Enumerable.Range(0, 8).Select(index => index < shafts.Count ? shafts[index] : default).ToArray()); material.SetShaderParameter("shafts", Math.Min(8, shafts.Count)); }
         if (world.Gorge is { } gorge) { material.SetShaderParameter("gorge", gorge.Mask); material.SetShaderParameter("gorge_origin", ClassicGorge.Origin); material.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
@@ -152,7 +153,7 @@ internal static class ClassicHorizon
                         spots.Add((here + column * across + row * down, index));
         }
         if (spots.Count == 0) return;
-        var ring = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = patch, InstanceCount = spots.Count };
+        var ring = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = patch, InstanceCount = spots.Count });
         for (var i = 0; i < spots.Count; i++)
         {
             ring.SetInstanceTransform(i, new Transform3D(Basis.Identity, spots[i].At + Vector3.Up * (depth - .01f)));
@@ -231,7 +232,7 @@ internal static class ClassicHorizon
             indices[slot++] = i;
             indices[slot++] = i + 1;
         }
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;

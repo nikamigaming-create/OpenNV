@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.CharacterCreation;
 
@@ -21,10 +22,10 @@ internal static class ClassicPortraitProjection
         if (mode == ClassicPortraitMode.WireMesh)
             return ClassicGreenWireframeShader.Create("Reflectron 2.0 contour projection");
         if (mode != ClassicPortraitMode.Illustrated) throw new ArgumentOutOfRangeException(nameof(mode));
-        return new ShaderMaterial
+        return NativeHold.Keep(new ShaderMaterial
         {
             ResourceName = "Reflectron 2.0 illustrated Fallout portrait",
-            Shader = new Shader
+            Shader = NativeHold.Keep(new Shader
             {
                 Code = """
                     shader_type canvas_item;
@@ -74,7 +75,7 @@ internal static class ClassicPortraitProjection
                         COLOR = vec4(color, source.a);
                     }
                     """,
-            },
-        };
+            }),
+        });
     }
 }

@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -85,7 +86,7 @@ internal sealed partial class ClassicInteriorAssembly : Node3D
         _sheet = new ShaderMaterial { Shader = Spillway };
         mount.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new(.98f, 3.54f), SubdivideWidth = 27, SubdivideDepth = 9 },
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(.98f, 3.54f), SubdivideWidth = 27, SubdivideDepth = 9 }),
             Position = new(0, -1.765f, .369f),
             MaterialOverride = _sheet,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off

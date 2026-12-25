@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -58,7 +59,7 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         foreach (var worn in block.FindChildren("*", "MeshInstance3D", true, false).Prepend(block).OfType<MeshInstance3D>())
         {
             if (worn.Mesh is not ArrayMesh mesh || mesh.GetSurfaceCount() < 2) continue;
-            var box = mesh.GetAabb(); var shorter = new ArrayMesh();
+            var box = mesh.GetAabb(); var shorter = NativeHold.Keep(new ArrayMesh());
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
                 var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var inward = surface * .0021f;

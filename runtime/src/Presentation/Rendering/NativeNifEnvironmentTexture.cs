@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -32,7 +33,7 @@ internal static class NativeNifEnvironmentTexture
                 payload.AsSpan(0, 128).CopyTo(bytes);
                 BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(112), 0);
                 payload.AsSpan(128 + face * faceBytes, faceBytes).CopyTo(bytes.AsSpan(128));
-                var image = new Image();
+                var image = NativeHold.Keep(new Image());
                 images.Add(image);
                 var error = image.LoadDdsFromBuffer(bytes);
                 if (error != Error.Ok || image.IsEmpty())

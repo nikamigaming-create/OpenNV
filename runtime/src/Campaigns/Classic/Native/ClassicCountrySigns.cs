@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -36,7 +37,7 @@ internal sealed partial class ClassicCountrySigns : Node3D
 
     internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets)
     {
-        Name = "ClassicCountrySigns"; var paint = new StandardMaterial3D { AlbedoColor = new Color("d8d0b8"), Roughness = .92f }; var font = ThemeDB.FallbackFont; var welcomed = new HashSet<ClassicCountryPlace>();
+        Name = "ClassicCountrySigns"; var paint = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color("d8d0b8"), Roughness = .92f }); var font = ThemeDB.FallbackFont; var welcomed = new HashSet<ClassicCountryPlace>();
         foreach (var road in map.Roads)
             foreach (var way in new[] { road, [.. road.Reverse()] })
             {

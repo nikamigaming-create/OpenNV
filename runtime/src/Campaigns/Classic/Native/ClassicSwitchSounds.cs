@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -29,13 +30,13 @@ internal sealed class ClassicSwitchSounds
                         for (int index = 0; index < count; index++, written += 2)
                             BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(written), buffer[index]);
                     if (written != pcm.Length) throw new InvalidDataException("Incomplete switch sound.");
-                    _cues.Add((size, down), new AudioStreamWav
+                    _cues.Add((size, down), NativeHold.Keep(new AudioStreamWav
                     {
                         Format = AudioStreamWav.FormatEnum.Format16Bits,
                         MixRate = info.SampleRate,
                         Stereo = false,
                         Data = pcm,
-                    });
+                    }));
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
                 {

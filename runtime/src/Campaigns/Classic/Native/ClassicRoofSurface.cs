@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -127,11 +128,11 @@ internal static partial class ClassicRoofSurface
                 if (mud) for (var beam = .55f; beam < length - .3f; beam += 1.15f) Block(from + way * (beam - .055f), from + way * (beam + .055f), .3f, .02f, -.21f, -.1f, beams);
             }
         bool Inside(Vector2 at) { var crossed = false; foreach (var (from, to) in rims) if (from.Y > at.Y != to.Y > at.Y && at.X < (to.X - from.X) * (at.Y - from.Y) / (to.Y - from.Y) + from.X) crossed = !crossed; return crossed; }
-        var roofing = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(sheet), Roughness = .9f }, radius, true); finishes.Apply(roofing, finish);
+        var roofing = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(sheet)), Roughness = .9f }), radius, true); finishes.Apply(roofing, finish);
         Material lined = canvas ? roofing : ClassicWallCutaway.From(lining, radius);
-        var board = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }, radius); finishes.Apply(board, finish?.RimAlbedo is { } plaster ? finish with { Albedo = plaster, Normal = plaster.Replace(".dds", "_n.dds", StringComparison.Ordinal), Weight = .55f } : finish);
-        var timber = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }, radius);
-        var mesh = new ArrayMesh(); beams.Close(mesh, timber); above.Close(mesh, roofing); below.Close(mesh, lined); edge.Close(mesh, canvas ? roofing : board); return (mesh, origin + Vector3.Up * level, carried.Count);
+        var board = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }), radius); finishes.Apply(board, finish?.RimAlbedo is { } plaster ? finish with { Albedo = plaster, Normal = plaster.Replace(".dds", "_n.dds", StringComparison.Ordinal), Weight = .55f } : finish);
+        var timber = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }), radius);
+        var mesh = NativeHold.Keep(new ArrayMesh()); beams.Close(mesh, timber); above.Close(mesh, roofing); below.Close(mesh, lined); edge.Close(mesh, canvas ? roofing : board); return (mesh, origin + Vector3.Up * level, carried.Count);
     }
 
     // The ribs drawn on a tile are finer than what is kept of it and would come out as broad waves. The material has its own.

@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -209,7 +210,7 @@ internal sealed partial class ClassicPlayerController
             OneShot = true,
             Explosiveness = .95f,
             Emitting = true,
-            DrawPass1 = new SphereMesh { Radius = .22f, Height = .44f, RadialSegments = 6, Rings = 3, Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new("ff9a3a") } },
+            DrawPass1 = NativeHold.Keep(new SphereMesh { Radius = .22f, Height = .44f, RadialSegments = 6, Rings = 3, Material = NativeHold.Keep(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new("ff9a3a") }) }),
             ProcessMaterial = new ParticleProcessMaterial { Direction = Vector3.Up, Spread = 90, InitialVelocityMin = 3, InitialVelocityMax = 8, ScaleMin = .4f, ScaleMax = 1.4f, Gravity = new(0, -4, 0) },
         };
         AddChild(light); AddChild(fire);

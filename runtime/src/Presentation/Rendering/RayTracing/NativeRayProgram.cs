@@ -74,14 +74,14 @@ internal static class NativeRayProgram
             vec4 eye;       // w: whether the picture runs down the way the lens does, or against it
             vec4 sun;       // toward it; w: how wide it is, or less than nothing when there is none
             vec4 lens;      // the two numbers that turn depth into distance, and the size of the picture
-            vec4 full;      // where the full world is drawn: its middle, where it begins to give way, and where it ends
+            vec4 full;      // where the full world is drawn: its middle, how far away the shipped far things begin, and where the full world ends
             vec4 bounds;    // the land that is loaded
             vec4 lamps[24]; // where each one is and how far it shines; less than nothing for one that walls do not keep in
         } view;
         layout(push_constant, std430) uniform Pass { int pass; int share; int beside; int lamps; } what;
 
-        // Which rays meet what: all that is near, the distant land, near things that are not the fitting of a lamp, and walls and houses.
-        const uint NEAR = 0x0D, FAR = 0x02, THINGS = 0x01, SHELL = 0x08;
+        // Which rays meet what: all that is near, the distant land, what was shipped to stand on it, near things that are not the fitting of a lamp, and walls and houses.
+        const uint NEAR = 0x0D, FAR = 0x02, HORIZON = 0x10, THINGS = 0x01, SHELL = 0x08;
 
         ivec2 size() { return ivec2(view.lens.zw); }
         ivec2 answers() { return (size() + what.share - 1) / what.share; }
@@ -118,6 +118,8 @@ internal static class NativeRayProgram
             return rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
+        uint far_kinds(vec3 from) { return length(from.xz - view.full.xy) < view.full.z ? FAR : FAR | HORIZON; }
+
         // How far a ray goes before it leaves the full world; nothing when it starts outside.
         float leaves_full_world(vec3 from, vec3 toward) {
             vec2 middle = from.xz - view.full.xy;
@@ -148,7 +150,7 @@ internal static class NativeRayProgram
             float leaves = leaves_full_world(at.place, toward);
             if (leaves > 0.0 && blocked(at.place, toward, NEAR, 0.0, leaves + 60.0)) return 0.0;
             // The distant land is still there underneath the full world, a little above or below what it stands for.
-            return blocked(at.place, toward, FAR, max(6.0, leaves), 20000.0) ? 0.0 : 1.0;
+            return blocked(at.place, toward, far_kinds(at.place), max(6.0, leaves), 20000.0) ? 0.0 : 1.0;
         }
         float sky_open(Surface at, int part) {
             // Corners darken until, far off, what they darken is only a few dots across.
@@ -156,7 +158,7 @@ internal static class NativeRayProgram
             if (gone >= 1.0) return 1.0;
             float share = (float(part) + 0.5) / 16.0;
             vec3 toward = normalize(at.facing * sqrt(1.0 - share) + around(at.facing, float(part) * 2.39996, sqrt(share)));
-            uint around_it = leaves_full_world(at.place, toward) > 0.0 ? NEAR : FAR;
+            uint around_it = leaves_full_world(at.place, toward) > 0.0 ? NEAR : far_kinds(at.place);
             return blocked(at.place, toward, around_it, 0.0, 0.3 + 2.2 * fract(float(part) * 0.618034)) ? gone : 1.0;
         }
         void sun_and_sky(ivec2 at) {

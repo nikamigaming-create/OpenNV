@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -215,7 +216,7 @@ internal sealed partial class ClassicPlayerController
                 }
             }
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max); arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray(); arrays[(int)Mesh.ArrayType.TexUV] = marks.ToArray(); arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         if (_lattice is null) { _lattice = ClassicHexBlockout.Grid(mesh); _lattice.Name = "CountryHexGrid"; _lattice.Layers = ClassicWorldPreview.PresentationLayer; AddChild(_lattice); } else _lattice.Mesh = mesh;
     }
 

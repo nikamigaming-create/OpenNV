@@ -17,12 +17,12 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private RuntimeLiveContentSource _source = null!;
     private FalloutExteriorLod _catalog = null!;
     private (string World, IReadOnlyList<string> Files) _shipped;
-    private Func<bool> _inRuins = () => false;
-    private RuntimeNativeExteriorStandIns? _standIns;
+    private Func<bool> _inRuins = null!;
+    private RuntimeNativeExteriorStandIns _standIns = null!;
     private NativeFarGround _ground = null!;
     private FalloutFormKey _world;
     private float _units;
-    private bool _farObjects, _loading;
+    private bool _loading;
 
     private readonly Dictionary<FalloutLodBlock, NativeLodTile> _tiles = [];
     private readonly HashSet<FalloutLodBlock> _failed = [];
@@ -52,25 +52,25 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         landWhole = _landWhole,
         thingsWhole = _thingsWhole,
         reading = Reading,
-        standIns = _standIns?.State,
+        standIns = _standIns.State,
         errors = _errors.ToArray(),
         maximumUploadMilliseconds = _uploadTiming.MaximumStepMilliseconds,
         maximumUploadSource = _uploadTiming.MaximumStepSource
     };
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
-        Func<FalloutPlacedReference, bool>? enabled = null, Func<bool>? inRuins = null)
+        Func<FalloutPlacedReference, bool> enabled, Func<bool> inRuins)
     {
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
         var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
         _ground = new(records, source, shown, units);
-        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins ?? _inRuins;
+        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins;
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
-        _farObjects = _catalog.Blocks.Any(block => block.Objects is not null);
-        if (enabled is null) return;
-        _standIns = new(); _standIns.Configure(records, source, _world, grid.PersistentCell, units, grid.Radius, _farObjects, enabled); AddChild(_standIns);
+        _standIns = new();
+        _standIns.Configure(records, source, _world, grid.PersistentCell, units, grid.Radius, enabled);
+        AddChild(_standIns);
     }
 
     /// <summary>Tells the distant land where the full world stands, so that it gives way there and nowhere else.</summary>
@@ -86,7 +86,6 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _cellBounds = new Vector4(west, -(north + 1), east + 1, -south) * 4096 * _units;
         RenderingServer.GlobalShaderParameterSet("opennv_detail_cells", _cells);
         RenderingServer.GlobalShaderParameterSet("opennv_detail_bounds", _cellBounds);
-        NativeExteriorDetailBlend.LoadedLand = _cellBounds;
     }
 
     /// <summary>Loads the first view of the whole world behind the loading screen, where a frame may take as long as it likes.</summary>
@@ -98,7 +97,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         try
         {
             Advance(viewPosition, 0);
-            while (Reading && !(_landWhole && _thingsWhole) || _standIns is { Busy: true })
+            while (Reading && !(_landWhole && _thingsWhole) || _standIns.Busy)
             {
                 _cancellation.Token.ThrowIfCancellationRequested();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -109,7 +108,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         if (_wanted is { Count: not 0 } && _tiles.Count == 0)
             throw new InvalidDataException("The selected distant world has no admitted geometry; see its source failures.");
         GD.Print($"OPENNV_NATIVE_LOD_PREPARED tiles={_tiles.Count} failed={_failed.Count} landWhole={_landWhole} thingsWhole={_thingsWhole} " +
-            $"sourceFailures={_errors.Count} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns?.State)}");
+            $"sourceFailures={_errors.Count} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns.State)}");
     }
 
     // The land is kept while the player is indoors, and comes back into another scene.
@@ -127,8 +126,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
 
     private void Advance(Vector3 eye, float delta)
     {
-        var edge = Math.Min(Math.Min(eye.X - _cellBounds.X, _cellBounds.Z - eye.X), Math.Min(eye.Z - _cellBounds.Y, _cellBounds.W - eye.Z));
-        _reach.Publish(eye, 4096 * _units, _cellRadius, edge, _landWhole, _thingsWhole, _farObjects, delta, _loading || FreeFlight.Settling);
+        _reach.Publish(eye, 4096 * _units, _cellRadius, _cellBounds, _landWhole, RuntimeNativeExteriorStandIns.MostReach, delta, _loading || FreeFlight.Settling);
         // One change of tiles comes to its end before the next begins. What is shown stays whole all the while.
         if (_fading.Count != 0 && _fading.RemoveAll(part => part.Advance(delta)) != 0 && _fading.Count == 0) ShowBest();
         if (_read is { IsCompleted: true } read)
@@ -137,8 +135,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
             if (read.Exception is { } failure) Report("source-read", failure.GetBaseException());
         }
         var waiting = _arrived is { Count: not 0 };
-        NativePublicationBudget.SetPending(true, waiting || _standIns is { Uploading: true });
-        if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns?.Advance(eye, delta, _loading);
+        NativePublicationBudget.SetPending(true, waiting || _standIns.Uploading);
+        if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns.Advance(eye, delta, _loading);
         if (_arrived is { } arrived) Publish(arrived);
         if (Reading) return;
         if (_catalog.InRuins != _inRuins()) { _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins); Want(_catalog.Finest, eye); }

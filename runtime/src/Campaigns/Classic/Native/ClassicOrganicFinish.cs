@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -64,7 +65,7 @@ internal static class ClassicOrganicFinish
             _ => 0,
         };
         if (kind == 0) return null;
-        var finish = new ShaderMaterial { Shader = Weathering, ResourceName = source.ResourceName };
+        var finish = NativeHold.Keep(new ShaderMaterial { Shader = Weathering, ResourceName = source.ResourceName });
         finish.SetShaderParameter("pigment", source.AlbedoColor);
         finish.SetShaderParameter("rough", source.Roughness);
         finish.SetShaderParameter("metal", source.Metallic);

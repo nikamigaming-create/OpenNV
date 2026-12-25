@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -64,13 +65,13 @@ internal sealed class ClassicDrawnActors(ClassicArtCache art, ClassicBlockoutPol
         reach = Math.Max(.15f, reach);
         var span = new Vector3(reach * 2, (crown + ClassicSceneryPlacement.ScreenY(0).Length() * reach) / policy.PixelsPerMeter, reach * 2);
         var count = new Vector3I(Math.Clamp((int)(span.X / Fineness), 4, Most), Math.Clamp((int)(span.Y / Fineness), 4, Most + 16), Math.Clamp((int)(span.Z / Fineness), 4, Most));
-        var solid = new ClassicSolid(new(-reach, 0, -reach), span, count, policy.PixelsPerMeter); var mesh = new ArrayMesh();
-        solid.Close(mesh, solid.Carve(views, 1), views, new StandardMaterial3D
+        var solid = new ClassicSolid(new(-reach, 0, -reach), span, count, policy.PixelsPerMeter); var mesh = NativeHold.Keep(new ArrayMesh());
+        solid.Close(mesh, solid.Carve(views, 1), views, NativeHold.Keep(new StandardMaterial3D
         {
             Roughness = .9f,
-            AlbedoTexture = ImageTexture.CreateFromImage(sheet),
+            AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(sheet)),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-        });
+        }));
         return mesh;
     }
 }

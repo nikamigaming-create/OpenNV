@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -24,13 +25,13 @@ internal static class NativeNifSkyMaterial
         if (declaration.Controller != -1 || declaration.ExtraData.Length != 0)
             throw new NotSupportedException("Sky material has an unbound controller or extra data.");
         Shader? shader; lock (Shaders) if (!Shaders.TryGetValue(declaration.SkyObjectType, out shader))
-            Shaders.Add(declaration.SkyObjectType, shader = new Shader { Code = code });
-        var result = new ShaderMaterial
+            Shaders.Add(declaration.SkyObjectType, shader = NativeHold.Keep(new Shader { Code = code }));
+        var result = NativeHold.Keep(new ShaderMaterial
         {
             Shader = shader,
             ResourceName = Identity,
             RenderPriority = declaration.SkyObjectType switch { 2 => -128, 5 => -127, _ => -126 }
-        };
+        });
         result.SetMeta("opennv_sky_object_type", declaration.SkyObjectType);
         result.SetMeta("opennv_sky_property_block", declaration.Block.Index);
         result.SetShaderParameter("rgb_multiplier", 1f);

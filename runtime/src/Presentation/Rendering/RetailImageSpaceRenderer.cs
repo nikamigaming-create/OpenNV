@@ -62,9 +62,9 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             vec4 double_vision;
         } params;
 
-        __SOURCE_EFFECT_FUNCTIONS__
-
         __BLUR_KERNELS__
+
+        __SOURCE_EFFECT_FUNCTIONS__
 
         vec4 sampled(sampler2D source, vec2 uv) {
             return textureLod(source, uv, 0.0);

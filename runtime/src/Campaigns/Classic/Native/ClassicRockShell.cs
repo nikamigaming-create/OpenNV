@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -81,7 +82,7 @@ internal static class ClassicRockShell
             }
         }
         made[(int)Mesh.ArrayType.Vertex] = corners3; made[(int)Mesh.ArrayType.Normal] = leans; made[(int)Mesh.ArrayType.TexUV] = marks; made[(int)Mesh.ArrayType.Tangent] = along; made[(int)Mesh.ArrayType.Color] = Enumerable.Repeat(hue, faces.Count).ToArray(); made[(int)Mesh.ArrayType.Index] = Enumerable.Range(0, faces.Count).ToArray();
-        var cap = new ArrayMesh(); cap.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, made); cap.SurfaceSetMaterial(0, stone);
+        var cap = NativeHold.Keep(new ArrayMesh()); cap.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, made); cap.SurfaceSetMaterial(0, stone);
         return [.. parts, (cap, Transform3D.Identity)];
 
         void Fill(Vector3[] rim)

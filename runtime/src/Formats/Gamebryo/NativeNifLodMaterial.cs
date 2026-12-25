@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -37,7 +38,7 @@ internal static class NativeNifLodMaterial
         // pass. Their serialized flags do not carry the ordinary material's
         // ZBuffer_Test/Write bits; treating them as ordinary SLS disables depth.
         if (landscape && ground?.Invoke(PutPictures) is { } painted) return painted;
-        var material = new ShaderMaterial { Shader = (landscape ? Land : Things).Value, ResourceName = ResourceIdentity };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = (landscape ? Land : Things).Value, ResourceName = ResourceIdentity });
         PutPictures(material);
         material.SetMeta("opennv_nif_shader_flags", declaration.ShaderFlags);
         material.SetMeta("opennv_nif_shader_flags2", declaration.ShaderFlags2);
@@ -88,7 +89,7 @@ internal static class NativeNifLodMaterial
             void fragment() {
                 float grain = opennv_detail_threshold(FRAGCOORD.xy);
                 if (grain < shown.x || grain >= shown.y) discard;
-                if (opennv_detail_stands(source_world_xz) && opennv_detail_coverage(source_world_xz, landscape) > grain) discard;
+                if (landscape ? opennv_far_land_hidden(source_world_xz, grain) : opennv_far_things_hidden(source_world_xz, grain)) discard;
                 {{(painted ? "vec3 ground_color, ground_facing_there; bool known = ground_look(ground_color, ground_facing_there);" : "")}}
                 vec4 atlas = texture(base_map, UV);
                 // Distant object alpha is a runtime pass state, absent from
@@ -108,6 +109,6 @@ internal static class NativeNifLodMaterial
             }
             """);
         RetailLighting.AppendDiffuseLightFunction(code);
-        return new Shader { Code = code.ToString() };
+        return NativeHold.Keep(new Shader { Code = code.ToString() });
     }
 }

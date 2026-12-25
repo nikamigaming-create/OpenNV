@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
@@ -20,7 +21,7 @@ internal sealed partial class NativeRayShape : RefCounted
     {
         if (corners.Length == 0) return;
         // Where no ray is ever followed only the mark counts: this is solid.
-        mesh.SetMeta(Name, NativeRayScene.Supported ? new NativeRayShape { _points = points, _corners = corners } : new NativeRayShape());
+        mesh.SetMeta(Name, NativeRayScene.Supported ? NativeHold.Keep(new NativeRayShape { _points = points, _corners = corners }) : NativeHold.Keep(new NativeRayShape()));
     }
 
     internal static NativeRayShape? Of(Mesh? mesh) =>

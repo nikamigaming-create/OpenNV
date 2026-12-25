@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -486,7 +487,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var material = BuildMaterial(geometry);
             foreach (var partition in FalloutNifHardwareSkin.Read(instance, skinData, partitionData, data.Vertices.Length, data.Triangles))
             {
-                var skin = new Skin();
+                var skin = NativeHold.Keep(new Skin());
                 skin.SetBindCount(partition.BonePalette.Length);
                 for (var bind = 0; bind < partition.BonePalette.Length; bind++)
                 {
@@ -496,7 +497,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     skin.SetBindName(bind, boneName);
                     skin.SetBindPose(bind, ConvertTransform(skinData.Bones[sourceBone].SkinTransform));
                 }
-                var mesh = new ArrayMesh();
+                var mesh = NativeHold.Keep(new ArrayMesh());
                 var arrays = BuildHardwareSkinArrays(geometry, data, partition);
                 var morphs = BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray());
                 var format = partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
@@ -1541,7 +1542,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     arrays[(int)Mesh.ArrayType.Weights] = skinBinding.Weights;
                 }
                 arrays[(int)Mesh.ArrayType.Index] = indices;
-                var mesh = new ArrayMesh();
+                var mesh = NativeHold.Keep(new ArrayMesh());
                 if (shareMesh) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
                 else mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
                     BuildMorphArrays(mesh, source, data, arrays, Enumerable.Range(0, data.Vertices.Length).ToArray()));
@@ -1582,7 +1583,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (skinBinding is not null && skinBone is not null)
                 {
                     var boneName = SourceName(skinBone.Name, skinBone.Block.Index);
-                    var skin = new Skin();
+                    var skin = NativeHold.Keep(new Skin());
                     skin.SetBindCount(1);
                     skin.SetBindBone(0, 0);
                     skin.SetBindName(0, boneName);
@@ -2055,7 +2056,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             // The parallax flag selects slot 3. Owned hair/armor can retain an
             // inactive texture there; its presence alone does not select a
             // different shader or remove the whole actor.
-            var result = new StandardMaterial3D
+            var result = NativeHold.Keep(new StandardMaterial3D
             {
                 TextureRepeat = Repeats(shader.TextureClampMode, shader.Block.Index),
                 Metallic = 0.0f,
@@ -2065,7 +2066,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 Roughness = material is null ? 1.0f : GlossToRoughness(material.Glossiness),
                 VertexColorUseAsAlbedo =
                     (shader.ShaderFlags & ShaderFlagVertexAlpha) != 0,
-            };
+            });
             if (material is not null)
             {
                 if ((material.Controller != -1 &&
@@ -2159,14 +2160,14 @@ internal static partial class RuntimeNativeNifMeshBuilder
         {
             // The engine draws nothing without one of its own shader blocks: such a shape is a leftover of the modeller, whatever else it wears.
             var mesh = _source.ReadMeshData(geometry.Data);
-            var result = new StandardMaterial3D
+            var result = NativeHold.Keep(new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = mesh.Colors.Length != 0,
                 AlbedoColor = new Color(1.0f, 1.0f, 1.0f, material?.Alpha ?? 1),
                 Metallic = 0.0f,
                 Roughness = material is null ? 1 : GlossToRoughness(material.Glossiness),
                 ResourceName = $"NIF vertex material {material?.Block.Index ?? geometry.Block.Index}",
-            };
+            });
             result.SetMeta("opennv_nif_no_render_shader", true);
             return result;
         }
@@ -2526,10 +2527,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
             float scale,
             bool lightFade)
         {
-            var result = new ShaderMaterial
+            var result = NativeHold.Keep(new ShaderMaterial
             {
                 Shader = NativeShaderPrograms.For(lightFade ? EnvironmentLightFadeShader : EnvironmentShader),
-            };
+            });
             result.SetShaderParameter("normal_map", normal);
             result.SetShaderParameter(environment is Texture2D ? "environment_2d" : "environment_cube", environment);
             result.SetShaderParameter("use_environment_2d", environment is Texture2D);

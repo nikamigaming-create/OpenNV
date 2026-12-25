@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -21,9 +22,9 @@ internal static class TacticalGridMesh
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Index] = indices;
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        var shader = new Shader { Code = """
+        var shader = NativeHold.Keep(new Shader { Code = """
             shader_type spatial;
             render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
             varying vec2 tile;
@@ -48,20 +49,20 @@ internal static class TacticalGridMesh
                 ALBEDO = ink * mix(0.74, 1.18, edge);
                 ALPHA = mix(priority, 1.0, max(rim * 0.66, edge)) * tone.a;
             }
-            """ };
+            """ });
         return new MultiMeshInstance3D
         {
             Name = name,
             ExtraCullMargin = 2f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Multimesh = new MultiMesh
+            Multimesh = NativeHold.Keep(new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
                 UseCustomData = true,
                 Mesh = mesh
-            },
-            MaterialOverride = new ShaderMaterial { Shader = shader }
+            }),
+            MaterialOverride = NativeHold.Keep(new ShaderMaterial { Shader = shader })
         };
     }
 

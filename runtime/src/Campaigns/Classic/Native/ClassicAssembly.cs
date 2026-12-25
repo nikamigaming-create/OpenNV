@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -172,7 +173,7 @@ internal static class ClassicAssembly
     // What has no back of its own is drawn from behind as well.
     private static Shader Open(Shader front)
     {
-        lock (OpenSides) return OpenSides.TryGetValue(front, out var both) ? both : OpenSides[front] = new Shader { Code = front.Code.Replace("render_mode ", "render_mode cull_disabled, ", StringComparison.Ordinal) };
+        lock (OpenSides) return OpenSides.TryGetValue(front, out var both) ? both : OpenSides[front] = NativeHold.Keep(new Shader { Code = front.Code.Replace("render_mode ", "render_mode cull_disabled, ", StringComparison.Ordinal) });
     }
 
     internal static void Dress(Node3D instance, StandardMaterial3D substrate, Dictionary<(ulong, ulong), ShaderMaterial> cache,
@@ -190,7 +191,7 @@ internal static class ClassicAssembly
                 var key = (color.GetInstanceId(), source.GetInstanceId());
                 if (!cache.TryGetValue(key, out var finish))
                 {
-                    finish = new ShaderMaterial { Shader = (color.ResourceName == "Wire glass" ? Glazing : WornSurface) is var front && color.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Open(front) : front, ResourceName = color.ResourceName };
+                    finish = NativeHold.Keep(new ShaderMaterial { Shader = (color.ResourceName == "Wire glass" ? Glazing : WornSurface) is var front && color.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Open(front) : front, ResourceName = color.ResourceName });
                     finish.SetShaderParameter("paint", color.AlbedoColor);
                     finish.SetShaderParameter("rough", color.Roughness);
                     finish.SetShaderParameter("metal", color.Metallic);

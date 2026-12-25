@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -22,7 +23,7 @@ internal static class NativeNifLightingMaterial
         var observer = BuildObserver;
         var started = observer is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
         var compiled = GetShader(source, alpha, textures.CullMode, textures.TextureRepeat, out var created);
-        var result = new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity };
+        var result = NativeHold.Keep(new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity });
         if (textures.NextPass is ShaderMaterial environment && environment.HasMeta("opennv_environment_light_fade"))
         {
             // Compose the source cube contribution with source lighting before
@@ -207,10 +208,10 @@ internal static class NativeNifLightingMaterial
             RetailLighting.AppendDiffuseLightFunction(code, isolatedInputs: true);
             // Specular remains a separate source lane. This is the NIF gloss core;
             // native variant/constant and per-light selection still require matching.
-            code.Replace("    DIFFUSE_LIGHT +=", "    SPECULAR_LIGHT += source_specular * source_specular_mask * (LIGHT_COLOR / PI) * retail_attenuation * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), source_glossiness);\n    DIFFUSE_LIGHT +=");
+            RetailLighting.AddShine(code, "source_specular * source_specular_mask", "source_glossiness");
             var pass = new NativeSurfacePass(modeText, textureRepeat,
                 state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
-            compiled = pass.Describe(new Shader { Code = code.ToString() });
+            compiled = pass.Describe(NativeHold.Keep(new Shader { Code = code.ToString() }));
             lock (Shaders) if (!Shaders.TryAdd(key, compiled)) compiled = Shaders[key];
         }
         return compiled!;

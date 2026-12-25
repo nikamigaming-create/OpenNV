@@ -133,10 +133,10 @@ internal static class RetailEnvironmentRenderer
 
     private static ShaderMaterial InvisibleMaterial() => new()
     {
-        Shader = new Shader
+        Shader = NativeHold.Keep(new Shader
         {
             Code = "shader_type spatial; render_mode unshaded; void fragment() { discard; }",
-        },
+        }),
     };
 
     private static void ApplyTransfer(

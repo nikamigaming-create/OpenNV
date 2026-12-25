@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -70,7 +71,7 @@ internal static class ClassicTwinFaces
         var run = bounds.Size.X >= bounds.Size.Z ? Vector3.Axis.X : Vector3.Axis.Z; float from = bounds.Position[(int)run], to = bounds.End[(int)run];
         for (var at = 0; at < points.Count; at++)
             if (shift.TryGetValue(spot[at], out var step) && (points[at][(int)run] < from + .02f || points[at][(int)run] > to - .02f)) { step[(int)run] = 0; shift[spot[at]] = step; }
-        var parted = new ArrayMesh();
+        var parted = NativeHold.Keep(new ArrayMesh());
         for (var surface = 0; surface < sheets.Length; surface++)
         {
             var own = sheets[surface][(int)Mesh.ArrayType.Vertex].AsVector3Array();

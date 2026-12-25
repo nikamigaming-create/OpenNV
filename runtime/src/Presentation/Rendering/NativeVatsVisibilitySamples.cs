@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -222,7 +223,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             foreach (var mode in new[] { "unshaded", "fog_disabled" }) if (!values.Contains(mode)) values.Add(mode);
             code = code.Remove(modes.Index, modes.Length).Insert(modes.Index, "render_mode " + string.Join(", ", values) + ";");
         }
-        return new Shader { Code = code };
+        return NativeHold.Keep(new Shader { Code = code });
     }
 
     private async Task<Pair> ColorsAsync()

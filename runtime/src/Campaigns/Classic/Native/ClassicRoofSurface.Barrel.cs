@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -48,9 +49,9 @@ internal static partial class ClassicRoofSurface
                 }
             }
         }
-        sheet.GenerateMipmaps(); var skin = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(sheet), Roughness = .75f }, radius, true); finishes.Apply(skin, finish);
-        var sheetMetal = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(tone.X, tone.Y, tone.Z), Roughness = .8f }, radius); finishes.Apply(sheetMetal, finish);
-        var bare = ClassicWallCutaway.From(new StandardMaterial3D { AlbedoColor = new Color(.27f, .33f, .33f), Roughness = .55f, Metallic = .4f }, radius);
-        var mesh = new ArrayMesh(); above.Close(mesh, skin); below.Close(mesh, sheetMetal); plain.Close(mesh, sheetMetal); metal.Close(mesh, bare); return mesh;
+        sheet.GenerateMipmaps(); var skin = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(sheet)), Roughness = .75f }), radius, true); finishes.Apply(skin, finish);
+        var sheetMetal = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(tone.X, tone.Y, tone.Z), Roughness = .8f }), radius); finishes.Apply(sheetMetal, finish);
+        var bare = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(.27f, .33f, .33f), Roughness = .55f, Metallic = .4f }), radius);
+        var mesh = NativeHold.Keep(new ArrayMesh()); above.Close(mesh, skin); below.Close(mesh, sheetMetal); plain.Close(mesh, sheetMetal); metal.Close(mesh, bare); return mesh;
     }
 }

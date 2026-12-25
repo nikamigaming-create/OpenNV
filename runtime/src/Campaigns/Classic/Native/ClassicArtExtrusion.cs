@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -60,13 +61,13 @@ internal static class ClassicArtExtrusion
         if (!float.IsFinite(min)) throw new InvalidDataException("Wall plate has no opaque source area.");
         Vector3 Point(float x, float y) => new((x + .5f) / frame.Width - .5f,
             (x * slope - y - (max + min) * .5f) / (max - min + 1 + Math.Abs(slope)), .5f);
-        var brass = new StandardMaterial3D
+        var brass = NativeHold.Keep(new StandardMaterial3D
         {
             AlbedoColor = new Color("6b4a2a"),
             Metallic = .64f,
             Roughness = .44f
-        };
-        var enamel = new StandardMaterial3D
+        });
+        var enamel = NativeHold.Keep(new StandardMaterial3D
         {
             AlbedoTexture = original,
             AlbedoColor = new Color(1.34f, 1.33f, 1.31f),
@@ -75,7 +76,7 @@ internal static class ClassicArtExtrusion
             AlphaScissorThreshold = .5f,
             Metallic = .16f,
             Roughness = .52f
-        };
+        });
         return Shell(frame, Vector3.Zero, Vector3.Back, Vector3.Back * .5f, Point, brass, enamel);
     }
 
@@ -83,7 +84,7 @@ internal static class ClassicArtExtrusion
         Vector3 extrusion, Func<float, float, Vector3> Point, Material edgeMaterial, Material faceMaterial)
     {
         bool Solid(int x, int y) => x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && frame.PaletteIndexes[y * frame.Width + x] != 0;
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         void Surface(List<Vector3> vertices, List<Vector3> normals, List<Vector2> uv, List<int> indices, Material material)
         {
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);

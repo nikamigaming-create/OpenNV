@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -46,7 +47,7 @@ internal static class ClassicPropMaterials
         using var recolored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), image.HasMipmaps(), Image.Format.Rgba8, bytes);
         recolored.GenerateMipmaps();
         var replacement = (ShaderMaterial)shader.Duplicate();
-        replacement.SetShaderParameter("base_map", ImageTexture.CreateFromImage(recolored));
+        replacement.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(recolored)));
         replacement.SetMeta("classic_source_palette", rule.Color); return replacement;
     }
 
@@ -74,7 +75,7 @@ internal static class ClassicPropMaterials
                     var bytes = image.GetData();
                     for (var at = 0; at < bytes.Length; at++) if (at % 4 < 3) bytes[at] = (byte)Math.Clamp(bytes[at] * dye[at % 4], 0, 255);
                     using var colored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, bytes); colored.GenerateMipmaps();
-                    var copy = (ShaderMaterial)source.Duplicate(); copy.SetShaderParameter("base_map", ImageTexture.CreateFromImage(colored)); done.Add(source, toned = copy);
+                    var copy = (ShaderMaterial)source.Duplicate(); copy.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(colored))); done.Add(source, toned = copy);
                 }
                 mesh.SetSurfaceOverrideMaterial(surface, toned);
             }

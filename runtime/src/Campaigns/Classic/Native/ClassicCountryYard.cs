@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -36,7 +37,7 @@ internal sealed class ClassicCountryYard
             if (roofed[index]) (shares[index * 2], shares[index * 2 + 1]) = (255, 0);
             var near = Math.Min(made - .5f, thing); squares[index] = near < 1.3f ? Growing.Nothing : near < 2.9f || walked[index] ? Growing.Brush : Growing.Anything;
         }
-        using var picture = Image.CreateFromData(width, width, false, Image.Format.Rg8, shares); return new(squares, ImageTexture.CreateFromImage(picture), gorge);
+        using var picture = Image.CreateFromData(width, width, false, Image.Format.Rg8, shares); return new(squares, NativeHold.Keep(ImageTexture.CreateFromImage(picture)), gorge);
     }
 
     /// <summary>Whether something may grow at a spot given in metres from the middle of the map.</summary>

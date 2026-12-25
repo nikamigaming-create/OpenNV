@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -50,14 +51,14 @@ internal sealed partial class RuntimeNifParticleSystem
 
     private void ConfigureParticleDraw(ShaderMaterial shader)
     {
-        var quad = new QuadMesh();
+        var quad = NativeHold.Keep(new QuadMesh());
         MultiMesh? draw = null;
         MultiMeshInstance3D? visual = null;
         try
         {
             quad.Size = Vector2.One * 2;
             quad.Material = shader;
-            draw = new MultiMesh();
+            draw = NativeHold.Keep(new MultiMesh());
             draw.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
             draw.UseColors = true;
             draw.UseCustomData = true;

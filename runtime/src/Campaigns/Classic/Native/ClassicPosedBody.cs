@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -72,7 +73,7 @@ internal sealed partial class ClassicOwnedHumanoids
             }
             else if (Hangs(mesh, node) is { } socket && gone[socket]) continue;
             var flat = palette is null ? Under(mesh, body, node, after) : Transform3D.Identity;
-            var frozen = new ArrayMesh();
+            var frozen = NativeHold.Keep(new ArrayMesh());
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 var arrays = mesh.Mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); if (points.Length == 0) continue;

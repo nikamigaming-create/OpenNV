@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -207,7 +208,7 @@ internal sealed class ClassicAuthoredScenery : IDisposable
                 {
                     shader ??= GD.Load<Shader>("res://assets/classic/materials/linear-vertex-color.gdshader")
                         ?? throw new InvalidDataException("Linear vertex-color presentation shader is absent.");
-                    material = new ShaderMaterial { Shader = shader, ResourceName = source.ResourceName + " / linear vertex color" };
+                    material = NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = source.ResourceName + " / linear vertex color" });
                     material.SetShaderParameter("surface_roughness", source.Roughness);
                     material.SetShaderParameter("surface_metallic", source.Metallic);
                     material.SetShaderParameter("surface_specular", source.MetallicSpecular);

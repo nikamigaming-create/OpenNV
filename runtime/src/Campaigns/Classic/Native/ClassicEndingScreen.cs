@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -59,7 +60,7 @@ internal sealed partial class ClassicEndingScreen : Control
             if (settings.Enabled && settings.Master != 0 && settings.Effects != 0)
             {
                 var sound = _player.Catalog.Speech.Decode(slide.Narration);
-                _voice = new AudioStreamPlayer { Stream = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = sound.SampleRate, Data = sound.Pcm }, VolumeDb = settings.Decibels };
+                _voice = new AudioStreamPlayer { Stream = NativeHold.Keep(new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = sound.SampleRate, Data = sound.Pcm }), VolumeDb = settings.Decibels };
                 AddChild(_voice); _voice.Play();
                 _length = sound.Pcm.Length / 2.0 / sound.SampleRate + 1.5;
             }

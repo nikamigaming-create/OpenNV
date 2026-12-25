@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -67,7 +68,7 @@ internal static class ClassicFlame
 
     internal static ShaderMaterial Attach(Node3D model, Vector3 socket, float size, int serial, Texture2D? frame = null)
     {
-        var material = new ShaderMaterial { Shader = FlameShader };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = FlameShader });
         material.SetShaderParameter("offset", (serial * .618034f) % 5);
         if (frame is not null)
         {
@@ -77,7 +78,7 @@ internal static class ClassicFlame
         model.AddChild(new MeshInstance3D
         {
             Name = "ClassicFlameVolume",
-            Mesh = new BoxMesh(),
+            Mesh = NativeHold.Keep(new BoxMesh()),
             Layers = ClassicWorldPreview.ModelLayer,
             MaterialOverride = material,
             Position = socket + Vector3.Up * (size * .56f),

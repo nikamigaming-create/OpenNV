@@ -57,6 +57,9 @@ internal sealed class FalloutExteriorGrid(FalloutPluginStack records)
     internal static FalloutFormKey? CellAt(FalloutPluginStack stack, FalloutFormKey world, (int X, int Y) at) =>
         new FalloutExteriorGrid(stack).WorldCells(world).TryGetValue(at, out var cell) ? cell : null;
 
+    /// <summary>Where the cells of a land lie.</summary>
+    internal static IReadOnlyCollection<(int X, int Y)> Extent(FalloutPluginStack stack, FalloutFormKey world) => [.. WorldCells(stack, world).Keys];
+
     private IReadOnlyDictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutFormKey world) => WorldCells(records, world);
 
     private static IReadOnlyDictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutPluginStack records, FalloutFormKey world)

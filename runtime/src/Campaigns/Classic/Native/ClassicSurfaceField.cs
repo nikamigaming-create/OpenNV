@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -55,6 +56,6 @@ internal static class ClassicSurfaceField
             }
         using var image = Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, data);
         if (image.GenerateMipmaps() != Error.Ok) throw new InvalidOperationException("Cannot filter surface field.");
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 }

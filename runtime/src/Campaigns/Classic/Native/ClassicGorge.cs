@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -145,7 +146,7 @@ internal sealed class ClassicGorge
                 var inside = result.Inside(new(Left + (x + .5f) * MaskWidth / MaskSide, 0, Front + (y + .5f) * MaskWidth / MaskSide)); if (inside < -1) continue;
                 var value = Math.Clamp(.5f + inside * .8f, 0, 1); mask.SetPixel(x, y, new(value, value, value));
             }
-        result.Mask = ImageTexture.CreateFromImage(mask); return result;
+        result.Mask = NativeHold.Keep(ImageTexture.CreateFromImage(mask)); return result;
     }
 
     // How a rock face goes down: how far in, how deep. Sheer, with two ledges and a heap of rubble at its foot.
@@ -187,7 +188,7 @@ internal sealed class ClassicGorge
                 int a = column * all + row, b = a + 1, c = a + all, d = c + 1;
                 foreach (var corner in new[] { a, c, b, b, c, d }) tool.AddIndex(corner);
             }
-        tool.GenerateNormals(); var look = new ShaderMaterial { Shader = Look };
+        tool.GenerateNormals(); var look = NativeHold.Keep(new ShaderMaterial { Shader = Look });
         look.SetShaderParameter("rock", assets.Texture(binding.Rock)); look.SetShaderParameter("rock_n", assets.Texture(binding.RockNormal)); look.SetShaderParameter("bed", assets.Texture(binding.Bed)); look.SetShaderParameter("bed_n", assets.Texture(binding.BedNormal));
         look.SetShaderParameter("depth", binding.Depth); look.SetShaderParameter("soil", soil); tool.SetMaterial(look);
         _sag = binding.BridgeSag; var root = new Node3D { Name = "Gorge" }; parent.AddChild(root); root.AddChild(new MeshInstance3D { Name = "Rock", Mesh = tool.Commit(), Layers = ClassicWorldPreview.ModelLayer });
@@ -222,7 +223,7 @@ internal sealed class ClassicGorge
                 for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
                 {
                     var wood = mesh.Mesh.SurfaceGetMaterial(surface)?.ResourceName.Contains("wood") == true;
-                    mesh.SetSurfaceOverrideMaterial(surface, new StandardMaterial3D
+                    mesh.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(new StandardMaterial3D
                     {
                         AlbedoTexture = assets.Texture(wood ? binding.BridgeWood : binding.BridgeRope),
                         NormalEnabled = true,
@@ -234,7 +235,7 @@ internal sealed class ClassicGorge
                         Roughness = .93f,
                         MetallicSpecular = .2f,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
-                    });
+                    }));
                 }
             }
         }

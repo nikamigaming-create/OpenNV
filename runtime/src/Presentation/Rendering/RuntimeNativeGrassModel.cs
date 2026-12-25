@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -43,7 +44,7 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
         if (!source.TryRead(path, null, out var textureBytes, out var textureSource))
             throw new FileNotFoundException("Source grass diffuse texture is missing.", path);
         var texture = NativeDdsTexture.LoadCached(source, textureBytes, textureSource, logicalPath: path);
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         try
         {
             using var arrays = new Godot.Collections.Array();

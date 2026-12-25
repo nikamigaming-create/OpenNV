@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -66,9 +67,9 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
             var spot = Ground(at);
             view.AddChild(new MeshInstance3D
             {
-                Mesh = new TorusMesh { InnerRadius = 9, OuterRadius = 10.4f, Rings = 40, RingSegments = 6 },
+                Mesh = NativeHold.Keep(new TorusMesh { InnerRadius = 9, OuterRadius = 10.4f, Rings = 40, RingSegments = 6 }),
                 Position = spot + Vector3.Up * .8f,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new(.35f, 1, .35f), EmissionEnabled = true, Emission = new(.15f, .8f, .15f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+                MaterialOverride = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new(.35f, 1, .35f), EmissionEnabled = true, Emission = new(.15f, .8f, .15f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }),
             });
             view.AddChild(new Label3D { Text = name, Position = spot + Vector3.Up * 17, PixelSize = .11f, FontSize = 64, OutlineSize = 16, Modulate = new(.65f, 1, .6f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true });
         }
@@ -83,7 +84,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         {
             Amount = 90,
             Lifetime = 1.6,
-            Mesh = new QuadMesh { Size = new(3.4f, 3.4f) },
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(3.4f, 3.4f) }),
             EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
             EmissionBoxExtents = new(2.4f, .3f, 2.4f),
             Direction = Vector3.Up,
@@ -95,14 +96,14 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
             ScaleAmountMax = 1.5f,
             LocalCoords = false,
             Emitting = _car is not null,
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = NativeHold.Keep(new StandardMaterial3D
             {
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 AlbedoColor = new(.68f, .54f, .38f, .22f),
-                AlbedoTexture = new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(.5f, 0), Gradient = new Gradient { Colors = [Colors.White, new(1, 1, 1, 0)] } },
+                AlbedoTexture = new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(.5f, 0), Gradient = NativeHold.Keep(new Gradient { Colors = [Colors.White, new(1, 1, 1, 0)] }) },
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            },
+            }),
         };
         view.AddChild(_dust);
         _camera = new Camera3D { Fov = 52, Far = 1400, Current = true }; view.AddChild(_camera);
@@ -203,9 +204,9 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
             }
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = points; arrays[(int)Godot.Mesh.ArrayType.Normal] = normals; arrays[(int)Godot.Mesh.ArrayType.TexUV] = picture; arrays[(int)Godot.Mesh.ArrayType.Index] = order.ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         _map.GenerateMipmaps();
-        var shader = new Shader
+        var shader = NativeHold.Keep(new Shader
         {
             Code = """
                 shader_type spatial;
@@ -235,8 +236,8 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                     ROUGHNESS = 1.; SPECULAR = .1;
                 }
                 """
-        };
-        var material = new ShaderMaterial { Shader = shader }; material.SetShaderParameter("from", _from); material.SetShaderParameter("to", _to); material.SetShaderParameter("map", ImageTexture.CreateFromImage(_map));
+        });
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = shader }); material.SetShaderParameter("from", _from); material.SetShaderParameter("to", _to); material.SetShaderParameter("map", NativeHold.Keep(ImageTexture.CreateFromImage(_map)));
         return new() { Name = "Land", Mesh = mesh, MaterialOverride = material };
     }
 
@@ -244,7 +245,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
     internal static ShaderMaterial Paint => _paint ??= Weathered();
     private static ShaderMaterial Weathered() => new()
     {
-        Shader = new Shader
+        Shader = NativeHold.Keep(new Shader
         {
             Code = """
                 shader_type spatial;
@@ -263,7 +264,7 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                     ROUGHNESS = .55 + worn * .35; METALLIC = .25;
                 }
                 """
-        }
+        })
     };
 
     private void Pose(double delta)

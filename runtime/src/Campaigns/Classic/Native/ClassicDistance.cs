@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -47,7 +48,7 @@ internal static class ClassicDistance
         {
             if (Programs.TryGetValue(code, out var known)) return known;
             var changed = Into(Into(code, "void vertex()", Place), "void fragment()", Sieve); var at = changed.IndexOf("render_mode", StringComparison.Ordinal); at = changed.IndexOf(';', at < 0 ? 0 : at) + 1;
-            Programs.Add(code, known = new Shader { Code = changed[..at] + Head + changed[at..] }); return known;
+            Programs.Add(code, known = NativeHold.Keep(new Shader { Code = changed[..at] + Head + changed[at..] })); return known;
         }
         static string Into(string code, string opening, string what)
         {

@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -36,7 +37,7 @@ internal sealed partial class ClassicWorldPreview
         var root = new Node3D { Name = $"InteractiveDoor_{serial}" };
         root.SetMeta("source_serial", serial); root.SetMeta("source_tile", placed.Tile); root.SetMeta("source_pid", placed.Pid);
         root.SetMeta("source_door_frame", pose.Frame); root.SetMeta("source_door_open", pose.Open); root.SetMeta("source_door_locked", pose.Locked);
-        var face = new StandardMaterial3D
+        var face = NativeHold.Keep(new StandardMaterial3D
         {
             AlbedoTexture = decoded.Texture,
             Roughness = 0.85f,
@@ -44,8 +45,8 @@ internal sealed partial class ClassicWorldPreview
             AlphaScissorThreshold = 0.5f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
-        };
-        var edge = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.25f, 0.23f), Roughness = 0.9f };
+        });
+        var edge = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.25f, 0.23f), Roughness = 0.9f });
         // Every animation frame uses the closed frame's ground plane. Source
         // offsets move the panel within that plane without moving its hex.
         var model = _interior?.Binding(placed.Prototype.ObjectType, definition.Art) is { } fitted

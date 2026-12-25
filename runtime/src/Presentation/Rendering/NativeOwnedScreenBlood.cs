@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -54,7 +55,7 @@ internal sealed partial class NativeOwnedScreenBlood(FalloutScreenBlood owner,
     private FalloutScreenBloodPresentation Prepare(FalloutScreenBloodRequest request)
     {
         var mask = Read(request.Mask); var color = Read(request.Color);
-        var material = new ShaderMaterial { Shader = _shader };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = _shader });
         material.SetShaderParameter("blood_mask", mask.Image); material.SetShaderParameter("blood_color", color.Image);
         var xr = GetViewport().UseXR;
         var group = new NativeScreenBloodGroup(request.Drops) { Name = $"ScreenBlood_{request.Id}", Material = material, Visible = !xr };

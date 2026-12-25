@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -72,7 +73,7 @@ internal static class ClassicSourceWall
         var root = new Node3D { Position = anchor };
         var shell = new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new(first.DistanceTo(last), height, policy.VaultWallThickness) },
+            Mesh = NativeHold.Keep(new BoxMesh { Size = new(first.DistanceTo(last), height, policy.VaultWallThickness) }),
             MaterialOverride = shellMaterial,
             Transform = new Transform3D(new Basis(along, Vector3.Up, across), center + Vector3.Up * (height / 2)),
         };
@@ -108,7 +109,7 @@ internal static class ClassicSourceWall
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         root.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = faceMaterial });
         root.SetMeta("presentation", "source-ground-line-extrusion");
         return root;

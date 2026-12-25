@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.OpenXR;
 
@@ -67,9 +68,9 @@ internal sealed partial class NativeXrCanvas : Node3D
         {
             Name = "ReadableMenuSurface",
             Visible = false,
-            Mesh = new QuadMesh { Size = new(Width, Height) },
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(Width, Height) }),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = NativeHold.Keep(new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -81,7 +82,7 @@ internal sealed partial class NativeXrCanvas : Node3D
                 NoDepthTest = true,
                 RenderPriority = 10,
                 CullMode = BaseMaterial3D.CullModeEnum.Back
-            }
+            })
         };
         AddChild(_panel);
         var cursorLayer = new CanvasLayer { Layer = 1000 }; _view.AddChild(cursorLayer);

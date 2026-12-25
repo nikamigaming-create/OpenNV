@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -38,7 +39,7 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
                 var materialKey = (colorKey, key, name, part.Meters, part.Source);
                 if (!_materials.TryGetValue(materialKey, out var material))
                 {
-                    material = new ShaderMaterial { Shader = _shader, ResourceName = "Classic source surface: " + name };
+                    material = NativeHold.Keep(new ShaderMaterial { Shader = _shader, ResourceName = "Classic source surface: " + name });
                     material.SetShaderParameter("source_art", paint);
                     material.SetShaderParameter("source_depth", projection.Depth);
                     material.SetShaderParameter("base_color", SourceColor(image, name, source?.AlbedoColor ?? new Color("514b41")));
@@ -90,7 +91,7 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
         }
         using var padded = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         padded.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(padded);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(padded));
     }
 
     private static Color SourceColor(Image image, string materialName, Color fallback)

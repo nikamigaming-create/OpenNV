@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Fallout1.Native;
 
@@ -113,18 +114,18 @@ internal static class Fallout1NativeV13Presentation
             var frame = Fallout1NativeFrmReader.ReadFirstFrame(source.Read(logicalPath).Bytes);
             var material = Material(frame, palette);
             var indices = group.ToArray();
-            var multimesh = new MultiMesh
+            var multimesh = NativeHold.Keep(new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new PlaneMesh
+                Mesh = NativeHold.Keep(new PlaneMesh
                 {
                     Size = new Vector2(
                         Fo1HexMath.ColumnSpacingMeters * 2.0f,
                         Fo1HexMath.FlatToFlatMeters * 2.0f),
                     Material = material,
-                },
+                }),
                 InstanceCount = indices.Length,
-            };
+            });
             for (var instance = 0; instance < indices.Length; ++instance)
                 multimesh.SetInstanceTransform(instance, new Transform3D(
                     Basis.Identity,
@@ -295,12 +296,12 @@ internal static class Fallout1NativeV13Presentation
     };
 
     private static ImageTexture Texture(Fallout1NativeFrmFrame frame, byte[] palette) =>
-        ImageTexture.CreateFromImage(Image.CreateFromData(
+        NativeHold.Keep(ImageTexture.CreateFromImage(Image.CreateFromData(
             frame.Width,
             frame.Height,
             false,
             Image.Format.Rgba8,
-            ExpandPalette(frame.PaletteIndexes, palette)));
+            ExpandPalette(frame.PaletteIndexes, palette))));
 
     private static byte[] ExpandPalette(byte[] indexes, byte[] palette)
     {

@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -32,7 +33,7 @@ internal sealed class NativeToddlerRig
             var pattern = tailor.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Single();
             var skin = pattern.Skin ?? throw new InvalidDataException("Garment is missing its authored skin.");
             var joints = new Dictionary<string, Joint>();
-            var fitted = new Skin();
+            var fitted = NativeHold.Keep(new Skin());
             for (int binding = 0; binding < skin.GetBindCount(); binding++)
             {
                 var name = skin.GetBindName(binding).ToString();
@@ -132,7 +133,7 @@ internal sealed class NativeToddlerRig
 
             """);
         RetailLighting.AppendDiffuseLightFunction(code, isolatedInputs: true);
-        return new Shader { Code = code.ToString() };
+        return NativeHold.Keep(new Shader { Code = code.ToString() });
     }
 
     private static void FinishCloth(MeshInstance3D cloth)
@@ -142,7 +143,7 @@ internal sealed class NativeToddlerRig
         {
             if (cloth.GetActiveMaterial(surface) is not StandardMaterial3D source)
                 throw new InvalidDataException("Missing play suit fabric.");
-            var material = new ShaderMaterial { Shader = _fabric, ResourceName = ClothIdentity };
+            var material = NativeHold.Keep(new ShaderMaterial { Shader = _fabric, ResourceName = ClothIdentity });
             var dye = source.AlbedoColor;
             material.SetShaderParameter("dye", new Vector3(dye.R, dye.G, dye.B));
             material.SetShaderParameter("rough", source.Roughness);

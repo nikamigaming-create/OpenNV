@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -82,7 +83,7 @@ internal sealed partial class ClassicOwnedWorldAssets
     private ShaderMaterial Made(string name, ClassicFinishBinding finish, bool both)
     {
         if (both) name += "|both"; if (_finishes.TryGetValue(name, out var known)) return known;
-        var material = new ShaderMaterial { Shader = both ? TwoSided.Value : PropSurface.Value }; var part = finish.Part ?? [0, 0, 1, 1];
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = both ? TwoSided.Value : PropSurface.Value }); var part = finish.Part ?? [0, 0, 1, 1];
         var colour = new Color(finish.Colour[0] / 255, finish.Colour[1] / 255, finish.Colour[2] / 255).SrgbToLinear();
         material.SetShaderParameter("surface", Texture(finish.Texture)); if (finish.Normal is { } bumps) material.SetShaderParameter("bumps", Texture(bumps));
         material.SetShaderParameter("part", new Vector4(part[0], part[1], part[2], part[3]));
@@ -152,7 +153,7 @@ internal sealed partial class ClassicOwnedWorldAssets
         if (!_portraits.TryGetValue(name, out var portrait) && path.Length > 0 && Picture?.Invoke(path) is { } image)
         {
             image.Convert(Image.Format.Rgba8); Spread(image); image.Resize(image.GetWidth() * 4, image.GetHeight() * 4, Image.Interpolation.Cubic); image.GenerateMipmaps();
-            _portraits.Add(name, portrait = ImageTexture.CreateFromImage(image)); image.Dispose();
+            _portraits.Add(name, portrait = NativeHold.Keep(ImageTexture.CreateFromImage(image))); image.Dispose();
         }
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)

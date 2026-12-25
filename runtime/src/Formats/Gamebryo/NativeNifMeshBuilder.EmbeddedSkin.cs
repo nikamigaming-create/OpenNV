@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -28,7 +29,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 var morphMeshes = new List<MeshInstance3D>();
                 foreach (var partition in partitions)
                 {
-                    var skin = new Skin();
+                    var skin = NativeHold.Keep(new Skin());
                     skin.SetBindCount(partition.BonePalette.Length);
                     for (var bind = 0; bind < partition.BonePalette.Length; bind++)
                     {
@@ -38,7 +39,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         skin.SetBindPose(bind, ConvertTransform(skinData.Bones[bone].SkinTransform));
                     }
                     var arrays = BuildHardwareSkinArrays(geometry, data, partition);
-                    var mesh = new ArrayMesh();
+                    var mesh = NativeHold.Keep(new ArrayMesh());
                     mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
                         BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray()),
                         flags: partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);

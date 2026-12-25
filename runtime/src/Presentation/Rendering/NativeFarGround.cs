@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -37,7 +38,7 @@ internal sealed class NativeFarGround : IDisposable
         // However much land a tile shows, it has about as many points as the finest ones.
         const int finest = 4, coarsest = 16;
         if (_painter.Read(block.X, block.Y, block.Level, Math.Clamp(block.Level / finest, 1, coarsest), cancellation) is not { } paint) return null;
-        var material = new ShaderMaterial { Shader = NativeNifLodMaterial.GroundShader, ResourceName = NativeNifLodMaterial.ResourceIdentity };
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = NativeNifLodMaterial.GroundShader, ResourceName = NativeNifLodMaterial.ResourceIdentity });
         if (paint.Gaps) shipped(material);
         material.SetShaderParameter("ground_names", Names(paint));
         material.SetShaderParameter("ground_weights", Picture(paint.WeightSide, paint.Weights[0]));
@@ -79,7 +80,7 @@ internal sealed class NativeFarGround : IDisposable
                 if (texture.NormalPath is { } relief) names[at + 1] = (Half)Take(relief, _usual.NormalPath!);
             }
         using var image = Image.CreateFromData(width, paint.Quadrants, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes<Half>(names).ToArray());
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     private int Take(string path, string instead) => _pictures.Take(path) is >= 0 and var place ? place : _pictures.Take(instead);
@@ -87,7 +88,7 @@ internal sealed class NativeFarGround : IDisposable
     private static ImageTexture Picture(int side, byte[] dots)
     {
         using var image = Image.CreateFromData(side, side, false, Image.Format.Rgba8, dots);
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     public void Dispose() => _pictures.Dispose();

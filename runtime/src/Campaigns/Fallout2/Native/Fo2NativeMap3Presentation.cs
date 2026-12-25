@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Fallout2.Native;
 
@@ -117,8 +118,8 @@ internal static class Fo2NativeMap3Presentation
                 false,
                 Image.Format.Rgba8,
                 ExpandPalette(frame.PaletteIndexes, palette));
-            var texture = ImageTexture.CreateFromImage(image);
-            var material = new StandardMaterial3D
+            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+            var material = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoTexture = texture,
                 AlbedoColor = Colors.White,
@@ -128,20 +129,20 @@ internal static class Fo2NativeMap3Presentation
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
                 TextureRepeat = false,
-            };
+            });
             var indices = group.ToArray();
-            var multimesh = new MultiMesh
+            var multimesh = NativeHold.Keep(new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new PlaneMesh
+                Mesh = NativeHold.Keep(new PlaneMesh
                 {
                     Size = new Vector2(
                         Fo1HexMath.ColumnSpacingMeters * 2.0f,
                         Fo1HexMath.FlatToFlatMeters * 2.0f),
                     Material = material,
-                },
+                }),
                 InstanceCount = indices.Length,
-            };
+            });
             for (var instance = 0; instance < indices.Length; ++instance)
                 multimesh.SetInstanceTransform(instance, new Transform3D(
                     Basis.Identity,
@@ -198,7 +199,7 @@ internal static class Fo2NativeMap3Presentation
                     false,
                     Image.Format.Rgba8,
                     ExpandPalette(frame.PaletteIndexes, palette));
-                decoded = (ImageTexture.CreateFromImage(image), frame);
+                decoded = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), frame);
                 decodedObjects.Add(frameKey, decoded);
             }
             var sprite = new Sprite3D

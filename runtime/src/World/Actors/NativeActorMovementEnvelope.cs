@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -92,6 +93,6 @@ internal sealed record NativeActorMovementCapsule(float Radius, Vector3 One, Vec
         var length = axis.Length();
         node.Position = (One + Two) * (.5f / actorScale);
         node.Quaternion = length > 0 ? new Quaternion(Vector3.Up, axis / length) : Quaternion.Identity;
-        node.Shape = new CapsuleShape3D { Radius = Radius / actorScale, Height = (length + Radius * 2) / actorScale };
+        node.Shape = NativeHold.Keep(new CapsuleShape3D { Radius = Radius / actorScale, Height = (length + Radius * 2) / actorScale });
     }
 }

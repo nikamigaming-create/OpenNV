@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -161,7 +162,7 @@ public partial class RuntimeCoordinator
             void Box(string name, Vector3 position, Vector3 size, float slope = 0)
             {
                 var body = new StaticBody3D { Name = name, Position = position, CollisionLayer = _configuration.Player.CollisionMask };
-                body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+                body.AddChild(new CollisionShape3D { Shape = NativeHold.Keep(new BoxShape3D { Size = size }) });
                 body.RotateZ(Mathf.DegToRad(slope)); root.AddChild(body);
             }
             Box("Floor", new(0, -.5f, 0), new(20, 1, 20));

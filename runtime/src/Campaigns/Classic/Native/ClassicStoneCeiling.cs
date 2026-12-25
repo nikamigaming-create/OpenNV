@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -65,12 +66,12 @@ internal static class ClassicStoneCeiling
                 if (box.Size.X < 2 * Fo1HexMath.ColumnSpacingMeters || box.Size.Z < 2 ||
                     box.End.Y < Step + .07f || box.Position.Y < -.10f)
                     throw new InvalidDataException("A roof module cannot span one projected floor square and one course.");
-                var batch = new MultiMesh
+                var batch = NativeHold.Keep(new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                     Mesh = mesh,
                     InstanceCount = group.Count()
-                };
+                });
                 var i = 0;
                 foreach (var (index, course) in group)
                 {

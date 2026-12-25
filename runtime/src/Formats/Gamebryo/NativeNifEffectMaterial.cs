@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -108,7 +109,7 @@ internal static class NativeNifEffectMaterial
             FalloutNifBlendMode.Multiply => "blend_mul",
             _ => "blend_mix",
         };
-        var result = new ShaderMaterial
+        var result = NativeHold.Keep(new ShaderMaterial
         {
             ResourceName = ResourceIdentity,
             Shader = NativeShaderPrograms.For(Fragment
@@ -121,7 +122,7 @@ internal static class NativeNifEffectMaterial
                 .Replace("__ADDRESSING__", mixedAddressing ? FalloutNifTextureAddressing.MixedTrilinearShaderSource : "")
                 .Replace("__SAMPLE__", mixedAddressing ?
                     $"owned_mixed_trilinear(source_texture, UV, {source.TextureClampMode})" : "texture(source_texture, UV)")),
-        };
+        });
         if (texture is not null) result.SetShaderParameter("source_texture", texture);
         result.SetShaderParameter("source_has_texture", texture is not null);
         result.SetShaderParameter(EmissiveMultipleParameter, material?.EmissiveMultiple ?? 1);

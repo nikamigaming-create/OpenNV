@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -54,7 +55,7 @@ internal sealed class NativeFarPictures : IDisposable
     private Image? Small(string path)
     {
         if (_read(path) is not { } payload) return null;
-        var image = new Image();
+        var image = NativeHold.Keep(new Image());
         if (image.LoadDdsFromBuffer(payload) != Error.Ok || image.IsEmpty() || image.IsCompressed() && image.Decompress() != Error.Ok) { image.Dispose(); return null; }
         if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
         if (OwnSmaller(image) is { } own) { image.Dispose(); image = own; }
@@ -88,7 +89,7 @@ internal sealed class NativeFarPictures : IDisposable
                 using var plain = Image.CreateEmpty(Side, Side, false, Image.Format.Rgba8); plain.Fill(new Color(.5f, .5f, .5f));
                 plain.GenerateMipmaps(); plain.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba);
                 var all = new Godot.Collections.Array<Image>(); for (var layer = 0; layer < _room; layer++) all.Add(layer < _images.Count && _images[layer] is { } image ? image : plain);
-                var stack = new Texture2DArray(); var error = stack.CreateFromImages(all); if (error != Error.Ok) throw new InvalidOperationException($"The far picture stack could not be made: {error}.");
+                var stack = NativeHold.Keep(new Texture2DArray()); var error = stack.CreateFromImages(all); if (error != Error.Ok) throw new InvalidOperationException($"The far picture stack could not be made: {error}.");
                 _stack = stack; _changed.Clear(); return true;
             }
             var next = _changed.Dequeue(); if (_images[next] is { } changed) _stack.UpdateLayer(changed, next); more = _changed.Count != 0; return false;

@@ -4,6 +4,7 @@ using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Campaigns.Fallout1.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -70,24 +71,24 @@ internal sealed partial class ClassicPlayerController : Node3D
             Name = "ClassicMoveTarget",
             Visible = false,
             Mesh = ClassicHexBlockout.HexRing(0.96f, 0.86f),
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.25f, 1, 0.3f, 0.45f),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-            }
+            })
         };
         AddChild(_hover);
         _selection = new MeshInstance3D
         {
             Name = "ClassicPlayerHex",
             Mesh = ClassicHexBlockout.HexRing(0.96f, 0.90f),
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.96f, 0.75f, 0.15f),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled
-            }
+            })
         };
         AddChild(_selection);
         var layer = new CanvasLayer { Layer = 5 }; AddChild(layer); Hud = new ClassicPlayerHud(); layer.AddChild(Hud); Hud.Configure(_art, player, world);

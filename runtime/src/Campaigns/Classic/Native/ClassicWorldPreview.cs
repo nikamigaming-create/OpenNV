@@ -5,6 +5,7 @@ using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -329,14 +330,14 @@ internal sealed partial class ClassicWorldPreview : Node3D
     // A frame is a little lower than the opening that was drawn for it. A board in the thickness of the wall closes the slit.
     private void CloseOverDoors(List<Node3D> doors, List<(Vector2 From, Vector2 To, float Height)> walls)
     {
-        var material = new StandardMaterial3D { AlbedoColor = new Color(.16f, .12f, .09f), Roughness = .95f };
+        var material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(.16f, .12f, .09f), Roughness = .95f });
         foreach (var door in doors)
         {
             var box = ClassicSceneryPlacement.Bounds(door); if (box.Size.Y is < 1.2f or > 3.2f) continue; var heart = box.GetCenter(); var wide = box.Size.X >= box.Size.Z; var spot = new Vector2(heart.X, heart.Z);
             var over = walls.Where(wall => wall.Height > box.End.Y + .08f && Math.Abs(wall.From.X - wall.To.X) >= Math.Abs(wall.From.Y - wall.To.Y) == wide && Geometry2D.GetClosestPointToSegment(spot, wall.From, wall.To).DistanceTo(spot) < .45f).ToArray();
             if (over.Length == 0) continue; var wall = over.MinBy(row => Geometry2D.GetClosestPointToSegment(spot, row.From, row.To).DistanceTo(spot)); var foot = Geometry2D.GetClosestPointToSegment(spot, wall.From, wall.To);
             var long_ = (wide ? box.Size.X : box.Size.Z) - .02f; var top = Math.Min(wall.Height - .02f, box.End.Y + .24f); var low = box.End.Y - .06f;
-            AddChild(new MeshInstance3D { Name = "OverDoor", Mesh = new BoxMesh { Size = wide ? new(long_, top - low, .07f) : new(.07f, top - low, long_) }, MaterialOverride = material, Layers = ModelLayer, Position = wide ? new(heart.X, (top + low) / 2, foot.Y) : new(foot.X, (top + low) / 2, heart.Z) });
+            AddChild(new MeshInstance3D { Name = "OverDoor", Mesh = NativeHold.Keep(new BoxMesh { Size = wide ? new(long_, top - low, .07f) : new(.07f, top - low, long_) }), MaterialOverride = material, Layers = ModelLayer, Position = wide ? new(heart.X, (top + low) / 2, foot.Y) : new(foot.X, (top + low) / 2, heart.Z) });
         }
     }
 
@@ -753,12 +754,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 }
                 else if (overhead is { CeilingHeight: > 0 } roof && assets is not null)
                 {
-                    var canopy = new MultiMesh
+                    var canopy = NativeHold.Keep(new MultiMesh
                     {
                         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                         Mesh = ClassicHexBlockout.FloorPatch(assets.Material(roof.CeilingSurface ?? roof.Surface)),
                         InstanceCount = indices.Length
-                    };
+                    });
                     for (var i = 0; i < indices.Length; i++)
                     {
                         covered[indices[i]] = true;
@@ -775,11 +776,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 }
                 if (floorProfiles[substrate[indices[0]]] is { GravelDensity: > 0 } ground)
                     surfaceDetail.AddSoil([.. indices.Where(index => drawnFloor[index])], ground.GravelDensity);
-                var instances = new MultiMesh
+                var instances = NativeHold.Keep(new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                     UseCustomData = groundPalette is not null,
-                    Mesh = ClassicHexBlockout.FloorPatch(layered ?? new StandardMaterial3D
+                    Mesh = ClassicHexBlockout.FloorPatch(layered ?? NativeHold.Keep(new StandardMaterial3D
                     {
                         AlbedoTexture = art.Floor(floorPath, policy.FloorTexturePixels),
                         Transparency = marker ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled,
@@ -790,9 +791,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         MetallicSpecular = 0.15f,
                         CullMode = BaseMaterial3D.CullModeEnum.Back,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-                    }),
+                    })),
                     InstanceCount = indices.Length,
-                };
+                });
                 for (var index = 0; index < indices.Length; index++)
                 {
                     instances.SetInstanceTransform(index, new Transform3D(Basis.Identity, Fo1HexMath.FloorPatchCenter(indices[index]) +
@@ -894,8 +895,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
                             }
                             var key = $"{path.Item1}:{placed.Rotation}:{path.Item2}";
                             if (!wallFaces.TryGetValue(key, out var face))
-                                wallFaces.Add(key, face = WallMaterial(new StandardMaterial3D
-                                { AlbedoTexture = decoded.Texture, Roughness = 0.85f }, true));
+                                wallFaces.Add(key, face = WallMaterial(NativeHold.Keep(new StandardMaterial3D
+                                { AlbedoTexture = decoded.Texture, Roughness = 0.85f }), true));
                             var wall = vaultFrame || vaultDoor ? ClassicArtExtrusion.Build(decoded.Frame, anchor, policy, vaultMaterial!, face,
                                 vaultDoor ? art.Frame(path.Item1, placed.Rotation, 0).Frame : null) :
                                 ClassicSourceWall.Build(decoded.Frame, anchor, policy, vaultMaterial!, face,

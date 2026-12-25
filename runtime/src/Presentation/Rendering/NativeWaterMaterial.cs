@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -47,8 +48,8 @@ internal static class NativeWaterMaterial
         var made = Made.GetOrCreateValue(content);
         if (!made.TryGetValue((water, far), out var filled) || !GodotObject.IsInstanceValid(filled.Look))
         {
-            if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = new Shader { Code = Code(far) });
-            made[(water, far)] = filled = new(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity }, units);
+            if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = NativeHold.Keep(new Shader { Code = Code(far) }));
+            made[(water, far)] = filled = new(NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity }), units);
         }
         Fill(records, content, water, filled);
         return filled.Look;
@@ -117,7 +118,7 @@ internal static class NativeWaterMaterial
         }
         void fragment() {
             {{(far ? """
-            if (opennv_detail_stands(place.xz) && opennv_detail_coverage(place.xz, true) > opennv_detail_threshold(FRAGCOORD.xy)) discard;
+            if (opennv_far_land_hidden(place.xz, opennv_detail_threshold(FRAGCOORD.xy))) discard;
             """ : NativeExteriorDetailBlend.NearFragment)}}
             float away = length(VERTEX); bool above = FRONT_FACING;
             float step_size = tile / 256.0 + away * 0.0016; vec2 at = place.xz;

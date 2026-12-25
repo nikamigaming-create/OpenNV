@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Speech;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -51,12 +52,12 @@ internal sealed partial class ClassicPlayerController
             {
                 var sound = Player.Catalog.Speech.Decode(cue);
                 pcm = sound.Pcm;
-                var stream = new AudioStreamWav
+                var stream = NativeHold.Keep(new AudioStreamWav
                 {
                     Format = AudioStreamWav.FormatEnum.Format16Bits,
                     MixRate = sound.SampleRate,
                     Data = sound.Pcm,
-                };
+                });
                 try { speech = SpatialSpeech.Recorded(this, stream, Anchor, settings.Decibels, ownsStream: true); }
                 catch { stream.Dispose(); throw; }
             }

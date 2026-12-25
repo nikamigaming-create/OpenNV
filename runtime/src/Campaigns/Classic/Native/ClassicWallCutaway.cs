@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -101,7 +102,7 @@ internal static class ClassicWallCutaway
 
     internal static ShaderMaterial From(StandardMaterial3D source, float radius, bool sourceUv = false)
     {
-        var result = new ShaderMaterial { Shader = Surface };
+        var result = NativeHold.Keep(new ShaderMaterial { Shader = Surface });
         if (source.AlbedoTexture is not null) result.SetShaderParameter("albedo_map", source.AlbedoTexture);
         if (source.NormalTexture is not null) result.SetShaderParameter("normal_map", source.NormalTexture);
         result.SetShaderParameter("tint", source.AlbedoColor);

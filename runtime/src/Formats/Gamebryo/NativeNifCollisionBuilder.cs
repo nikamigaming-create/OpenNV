@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -86,7 +87,7 @@ internal static partial class NativeNifCollisionBuilder
             if (result is RigidBody3D dynamic)
             {
                 dynamic.Mass = body.Mass;
-                dynamic.PhysicsMaterialOverride = new PhysicsMaterial { Friction = body.Friction, Bounce = body.Restitution };
+                dynamic.PhysicsMaterialOverride = NativeHold.Keep(new PhysicsMaterial { Friction = body.Friction, Bounce = body.Restitution });
                 dynamic.LinearDampMode = RigidBody3D.DampMode.Replace; dynamic.LinearDamp = body.LinearDamping;
                 dynamic.AngularDampMode = RigidBody3D.DampMode.Replace; dynamic.AngularDamp = body.AngularDamping;
             }
@@ -134,7 +135,7 @@ internal static partial class NativeNifCollisionBuilder
             else
             {
                 var least = Convert(box!.Least, unitsToMetres); var most = Convert(box.Most, unitsToMetres);
-                Add(result, shapes, new BoxShape3D { Size = (most - least).Abs().Max(new Vector3(.001f, .001f, .001f)) }, new(Basis.Identity, (least + most) * .5f), phantom.Block.Index);
+                Add(result, shapes, NativeHold.Keep(new BoxShape3D { Size = (most - least).Abs().Max(new Vector3(.001f, .001f, .001f)) }), new(Basis.Identity, (least + most) * .5f), phantom.Block.Index);
             }
             return new(result, shapes.Count, triangles);
         }
@@ -192,7 +193,7 @@ internal static partial class NativeNifCollisionBuilder
                     // Collision already owns exact source triangles. Build its
                     // physics shape directly, without a temporary rendered mesh
                     // and native Mesh.CreateTrimeshShape resource lifetime.
-                    var concave = new ConcavePolygonShape3D { BackfaceCollision = true };
+                    var concave = NativeHold.Keep(new ConcavePolygonShape3D { BackfaceCollision = true });
                     concave.SetFaces(faces);
                     var materials = (data.SubShapes.Length != 0 ? data.SubShapes : packed.SubShapes).Select(value => value.Material).Distinct().ToArray();
                     var packedNode = Add(owner, output, concave, localTransform, packed.Block.Index, materials.Length == 1 ? materials[0] : null);
@@ -209,7 +210,7 @@ internal static partial class NativeNifCollisionBuilder
                             .SelectMany(triangle => new[] { part.Vertices[triangle.A], part.Vertices[triangle.B], part.Vertices[triangle.C] }))
                             .Select(point => GamebryoCoordinate.ConvertVector(new Vector3(point.X, point.Y, point.Z)) * unitsToMetres).ToArray();
                         if (points.Length == 0) throw new InvalidDataException($"NIF strips shape {strips.Block.Index} has no triangles.");
-                        var skin = new ConcavePolygonShape3D { BackfaceCollision = true }; skin.SetFaces(points);
+                        var skin = NativeHold.Keep(new ConcavePolygonShape3D { BackfaceCollision = true }); skin.SetFaces(points);
                         Add(owner, output, skin, localTransform, strips.Block.Index, strips.Material); triangles += points.Length / 3;
                         break;
                     }
@@ -217,26 +218,26 @@ internal static partial class NativeNifCollisionBuilder
                     if (convex.Vertices.Length < 4 || convex.Vertices.Any(vertex => vertex.W != 0.0f))
                         throw new InvalidDataException(
                             $"NIF convex shape {convex.Block.Index} has invalid homogeneous vertices.");
-                    Add(owner, output, new ConvexPolygonShape3D
+                    Add(owner, output, NativeHold.Keep(new ConvexPolygonShape3D
                     {
                         Points = convex.Vertices.Select(vertex => Convert(vertex, unitsToMetres)).ToArray(),
                         Margin = convex.Radius * HavokToGameUnits * unitsToMetres,
-                    }, localTransform, convex.Block.Index, convex.Material);
+                    }), localTransform, convex.Block.Index, convex.Material);
                     break;
                 case FalloutNifBoxShape box:
                     RequirePositive(box.Dimensions, box.Block.Index, "box dimensions");
-                    Add(owner, output, new BoxShape3D
+                    Add(owner, output, NativeHold.Keep(new BoxShape3D
                     {
                         Size = ConvertAbsolute(box.Dimensions) * (2.0f * HavokToGameUnits * unitsToMetres),
                         Margin = box.Radius * HavokToGameUnits * unitsToMetres,
-                    }, localTransform, box.Block.Index, box.Material);
+                    }), localTransform, box.Block.Index, box.Material);
                     break;
                 case FalloutNifSphereShape sphere:
                     RequirePositive(sphere.Radius, sphere.Block.Index, "sphere radius");
-                    Add(owner, output, new SphereShape3D
+                    Add(owner, output, NativeHold.Keep(new SphereShape3D
                     {
                         Radius = sphere.Radius * HavokToGameUnits * unitsToMetres,
-                    }, localTransform, sphere.Block.Index, sphere.Material);
+                    }), localTransform, sphere.Block.Index, sphere.Material);
                     break;
                 case FalloutNifCapsuleShape capsule:
                     RequirePositive(capsule.FirstRadius, capsule.Block.Index, "capsule first radius");
@@ -253,11 +254,11 @@ internal static partial class NativeNifCollisionBuilder
                         new Basis(Quaternion.FromEuler(Vector3.Zero)),
                         (first + second) * MidpointFactor);
                     capsuleTransform.Basis = BasisLookingAlongY(axis.Normalized());
-                    Add(owner, output, new CapsuleShape3D
+                    Add(owner, output, NativeHold.Keep(new CapsuleShape3D
                     {
                         Radius = radius,
                         Height = axis.Length() + 2.0f * radius,
-                    }, localTransform * capsuleTransform, capsule.Block.Index, capsule.Material);
+                    }), localTransform * capsuleTransform, capsule.Block.Index, capsule.Material);
                     break;
                 case FalloutNifListShape list:
                     if (list.Children.Length == 0)

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -64,7 +65,7 @@ internal sealed class NativePipBoyScreenEffect
         _scanlinePath = settings.String("InterfaceFX", "SScanlineTexture").Replace('\\', '/');
         if (_scanlinePath.StartsWith("Data/", StringComparison.OrdinalIgnoreCase)) _scanlinePath = _scanlinePath[5..];
         _shader ??= new Shader { Code = ShaderSource };
-        Material = new ShaderMaterial { Shader = _shader, ResourceName = "Owned Pip-Boy interface screen" };
+        Material = NativeHold.Keep(new ShaderMaterial { Shader = _shader, ResourceName = "Owned Pip-Boy interface screen" });
         Material.SetShaderParameter("source_menu", canvas.GetTexture());
         Material.SetShaderParameter("source_scanlines", NativeOwnedMediaLoader.LoadTexture(_scanlinePath));
         Material.SetShaderParameter("source_disturbance", NativeOwnedMediaLoader.LoadTexture("textures/pipboy3000/pipboydistorteffectmap.dds"));

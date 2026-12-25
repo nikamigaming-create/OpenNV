@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -40,7 +41,7 @@ internal static class NativeNifRefractionMaterial
     {
         if (result.NormalTexture is null)
             throw new NotSupportedException("Refraction requires its source normal map.");
-        var output = new ShaderMaterial { ResourceName = ResourceIdentity, Shader = NativeShaderPrograms.For($$"""
+        var output = NativeHold.Keep(new ShaderMaterial { ResourceName = ResourceIdentity, Shader = NativeShaderPrograms.For($$"""
             shader_type spatial;
             render_mode unshaded, blend_mix, {{(result.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? "cull_disabled" : "cull_back")}},
                 {{((source.ShaderFlags2 & 1) != 0 ? "depth_draw_always" : "depth_draw_never")}};
@@ -62,7 +63,7 @@ internal static class NativeNifRefractionMaterial
                 ALBEDO = texture(scene_color, SCREEN_UV + direction.xy * source_strength).rgb;
                 ALPHA = source_alpha;
             }
-            """) };
+            """) });
         output.SetShaderParameter("source_normal", result.NormalTexture);
         output.SetShaderParameter("source_alpha", material?.Alpha ?? 1);
         output.SetShaderParameter("source_period", (source.ShaderFlags & (1u << 16)) != 0 ? Math.Abs(source.RefractionFirePeriod) : 0);

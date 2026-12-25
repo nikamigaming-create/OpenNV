@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -40,7 +41,7 @@ internal static class ClassicVaultSuit
         Lay(three, new(216 + over, 146, 66, 122), new(243, 146), false);
         // The collar folds over, so its number is sewn upside down.
         if (collar) Lay(three, new(70 + over, 20, 17, 27), new(72, 20), true);
-        result.GenerateMipmaps(); var texture = ImageTexture.CreateFromImage(result); result.Dispose(); return made[ending] = texture;
+        result.GenerateMipmaps(); var texture = NativeHold.Keep(ImageTexture.CreateFromImage(result)); result.Dispose(); return made[ending] = texture;
 
         void Lay(Image from, Rect2I patch, Vector2I at, bool turned)
         {
@@ -58,7 +59,7 @@ internal static class ClassicVaultSuit
     private static Image? Read(RuntimeLiveContentSource content, string name)
     {
         if (!content.TryRead("textures/armor/vaultsuit/outfit" + name, null, out var bytes, out _)) return null;
-        var image = new Image();
+        var image = NativeHold.Keep(new Image());
         if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsCompressed() && image.Decompress() != Error.Ok || image.IsEmpty())
             throw new InvalidDataException("The owned vault suit number cannot be read.");
         // Some of its relief maps are drawn at half the size.

@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -63,7 +64,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         if (_frames.TryGetValue(key, out var result)) return result;
         var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index); if (_small.Contains(path)) frame = Shrink(frame);
         using var image = Decode(frame);
-        result = (ImageTexture.CreateFromImage(image), frame);
+        result = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), frame);
         _frames.Add(key, result);
         return result;
     }
@@ -105,7 +106,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         {
             using var image = Decode(frame);
             var offset = new Vector2(Left(frame) + frame.Width * 0.5f - center, bottom - Top(frame) - frame.Height * 0.5f);
-            return (ImageTexture.CreateFromImage(image), offset);
+            return (NativeHold.Keep(ImageTexture.CreateFromImage(image)), offset);
         }).ToArray();
     }
 
@@ -116,7 +117,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         try { palette = Read(Path.ChangeExtension(path, ".pal")); }
         catch (FileNotFoundException) { }
         using var image = Decode(Fallout1NativeFrmReader.ReadFrame(Read(path), 0, 0), palette);
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     /// <summary>The colour a picture has from far away, and how much of its frame it fills. Needs no renderer.</summary>
@@ -155,7 +156,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         var key = $"{path.ToLowerInvariant()}:{size}:{extendPadding}";
         if (_floors.TryGetValue(key, out var cached)) return cached;
         using var result = FloorImage(path, size, extendPadding);
-        cached = ImageTexture.CreateFromImage(result); _floors.Add(key, cached); return cached;
+        cached = NativeHold.Keep(ImageTexture.CreateFromImage(result)); _floors.Add(key, cached); return cached;
     }
 
     internal Image FloorImage(string path, int size, bool extendPadding = true, bool speckled = true)
@@ -236,7 +237,7 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
                 normals.SetPixel(x, y, new Color(normal.X * 0.5f + 0.5f, normal.Y * 0.5f + 0.5f, normal.Z * 0.5f + 0.5f));
             }
         normals.GenerateMipmaps();
-        cached = ImageTexture.CreateFromImage(normals); _floorNormals.Add(key, cached); return cached;
+        cached = NativeHold.Keep(ImageTexture.CreateFromImage(normals)); _floorNormals.Add(key, cached); return cached;
     }
 
     internal (string Path, int Frame) Critter(uint fid, int storedFrame)

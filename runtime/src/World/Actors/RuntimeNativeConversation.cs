@@ -156,7 +156,9 @@ internal partial class RuntimeNativeConversation : Node
             }
             if (_releaseView is not null) _player.PublishDialogueView(delta);
             if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
-            var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed;
+            var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed; _lastFailure = null;
+            // Nothing of a talk happens with somebody who is not there.
+            _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var actor = _records.GetEffective(_speaker);
             var npc = _records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"));
             _dialogueSubject = _speech.DialogueSubject(_speaker);
@@ -189,7 +191,6 @@ internal partial class RuntimeNativeConversation : Node
             _player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
             _conversation.Start(identity.Actor, request.Topic ?? FalloutDialogueTopic.Find(_records, "DIAL", "GREETING").FormKey);
             _recordTalkedToPlayer?.Invoke(_dialogueSubject);
-            _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var turnSpeed = FalloutGameSettingFloats.Read(_records, "fCharacterDefaultTurningSpeed");
             if (_facingSpeaker is RuntimeNativeNpc facingNpc)
                 facingNpc.BeginConversationFacing(() => _player.ConversationLookPoint, turnSpeed);
@@ -282,7 +283,7 @@ internal partial class RuntimeNativeConversation : Node
     private void Fail(Exception error)
     {
         // It costs this one talk. The controls go back to the player, whoever waited for its end goes on, and the next one may begin.
-        if (error is FalloutNothingToSayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
+        if (error is FalloutNothingToSayException or RuntimeNativeSpeech.SpeakerAwayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
         else
         {
             ++_failures; _lastFailure = error.Message;

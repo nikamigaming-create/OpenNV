@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -25,7 +26,7 @@ internal sealed partial class ClassicCountryLand : Node3D
     internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets)
     {
         Name = "ClassicCountryLand"; _map = map; _order = Order();
-        _ground = new ShaderMaterial { Shader = new Shader { Code = Program } };
+        _ground = new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Program }) };
         void Set(string name, Variant value) { _ground.SetShaderParameter(name, value); _look.Add((name, value)); }
         void Texture(string name, string path) => Set(name, assets.Texture("textures/landscape/" + path + ".dds"));
         Texture("dirt", "dirtwasteland01"); Texture("dirt_n", "dirtwasteland01_n"); Texture("scrub", "scrubdirtcanyon01"); Texture("scrub_n", "scrubdirtcanyon01_n");
@@ -35,11 +36,11 @@ internal sealed partial class ClassicCountryLand : Node3D
         var marks = new byte[map.Width * map.Height * 2];
         for (var index = 0; index < map.Road.Length; index++) { marks[index * 2] = (byte)Math.Min(255, map.Road[index] * 16); marks[index * 2 + 1] = (byte)(map.Rugged[index] * 255); }
         using var ways = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rg8, marks);
-        Set("paint", ImageTexture.CreateFromImage(paint)); Set("marks", ImageTexture.CreateFromImage(ways));
+        Set("paint", NativeHold.Keep(ImageTexture.CreateFromImage(paint))); Set("marks", NativeHold.Keep(ImageTexture.CreateFromImage(ways)));
         Set("extent", new Vector2(map.Width, map.Height)); Set("sea", ClassicCountryMap.Sea);
-        var water = new ShaderMaterial { Shader = new Shader { Code = SeaProgram } }; water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
+        var water = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = SeaProgram }) }); water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
         var middle = ClassicCountryMap.Ground(new Vector2(map.Width, map.Height) / 2);
-        AddChild(new MeshInstance3D { Name = "Sea", Mesh = new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }, Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
+        AddChild(new MeshInstance3D { Name = "Sea", Mesh = NativeHold.Keep(new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }), Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
     }
 
     private readonly List<(string Name, Variant Value)> _look = [];
@@ -93,7 +94,7 @@ internal sealed partial class ClassicCountryLand : Node3D
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = built.Points; arrays[(int)Mesh.ArrayType.Normal] = built.Normals; arrays[(int)Mesh.ArrayType.TexUV] = built.Places; arrays[(int)Mesh.ArrayType.Index] = _order;
             arrays[(int)Mesh.ArrayType.Custom0] = built.Coarser;
-            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
+            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); var corner = ClassicCountryMap.Ground(new(built.Patch.X, built.Patch.Y));
             _waiting[built.Patch] = new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground, Position = new(corner.X, 0, corner.Y), Layers = ClassicWorldPreview.PresentationLayer, CastShadow = built.Patch.Step <= 2 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         }
     }

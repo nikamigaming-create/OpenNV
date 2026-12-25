@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -38,9 +39,9 @@ internal sealed class ClassicWireFence
         colour.GenerateMipmaps(); normal.GenerateMipmaps(true);
         _mesh = new StandardMaterial3D
         {
-            AlbedoTexture = ImageTexture.CreateFromImage(colour),
+            AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(colour)),
             NormalEnabled = true,
-            NormalTexture = ImageTexture.CreateFromImage(normal),
+            NormalTexture = NativeHold.Keep(ImageTexture.CreateFromImage(normal)),
             Metallic = .35f,
             Roughness = .6f,
             // Laid out by where it stands in the world, so that one piece carries on where the last one stopped.
@@ -131,7 +132,7 @@ internal sealed class ClassicWireFence
             }
             before = next;
         }
-        var mesh = new ArrayMesh(); sheet.Close(mesh, _mesh); steel.Close(mesh, _steel);
+        var mesh = NativeHold.Keep(new ArrayMesh()); sheet.Close(mesh, _mesh); steel.Close(mesh, _steel);
         return mesh;
     }
 }

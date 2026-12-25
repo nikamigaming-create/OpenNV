@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -65,20 +66,20 @@ internal sealed partial class ClassicCountryGrowth : Node3D
                 ring == rings - 1 ? kind.Reach - goes : (ring == 0 ? Near : Shaded) - Blend, ring == rings - 1 ? kind.Reach : ring == 0 ? Near : Shaded);
             var drawn = parts.Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 0) },
+                Multimesh = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 0) }),
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = kind.Reach < 100 || kind.Reach < 430 && kind.Block == 0 && !kind.Model.Contains('#') ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
             }).ToArray();
             // Beyond the near ring everything is drawn with few corners, and only what is big enough to darken the ground there throws a shadow.
             var beyond = rings < 2 ? [] : (kind.Model.Contains('#') ? assets.Parts(kind.Model + ".spt", true, true) : [.. parts.Select(part => (ClassicOwnedWorldAssets.Coarse(part.Item1), part.Item2))]).Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 1) },
+                Multimesh = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(part.Item1, 1) }),
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = kind.Block >= 2 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             }).ToArray();
             var faint = rings < 3 ? [] : parts.Select(part => new MultiMeshInstance3D
             {
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(ClassicOwnedWorldAssets.Coarse(part.Item1, 270), 2) },
+                Multimesh = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Ring(ClassicOwnedWorldAssets.Coarse(part.Item1, 270), 2) }),
                 Layers = ClassicWorldPreview.PresentationLayer,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             }).ToArray();

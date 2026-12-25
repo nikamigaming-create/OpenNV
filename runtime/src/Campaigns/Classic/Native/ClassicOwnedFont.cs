@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -37,7 +38,7 @@ internal sealed class ClassicOwnedFont
                 rgba[pixel * 4 + 3] = (byte)Math.Round(intensity * 255.0 / 7);
             }
             using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-            _glyphs[code] = (ImageTexture.CreateFromImage(image), width, height);
+            _glyphs[code] = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), width, height);
         }
     }
 

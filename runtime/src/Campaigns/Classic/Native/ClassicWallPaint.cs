@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -79,7 +80,7 @@ internal sealed partial class ClassicWallPaint : Decal
                 var grit = spray.GetNoise2D(column, row); var paint = cloth.At(px, py, grit * .1f);
                 if (paint.A > .004f) sheet.SetPixel(column, row, paint with { A = paint.A * Math.Clamp(.94f + grit * .35f, .55f, 1) });
             }
-        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); TextureAlbedo = ImageTexture.CreateFromImage(sheet);
+        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); TextureAlbedo = NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
         // A decal looks down its own Y. The visible faces look towards +Z and towards -X.
         var center = (low + high) / 2; Size = new(high.X - low.X, found ? Depth : Rough, high.Y - low.Y);
         // Rock has no flat face. The paint reaches in and out until it meets one.

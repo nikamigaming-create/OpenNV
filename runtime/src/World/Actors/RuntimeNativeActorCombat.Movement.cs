@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -162,8 +163,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _movementEnvelope.Position = Vector3.Up * height / 2;
             _movementEnvelope.Quaternion = Quaternion.Identity;
             _movementEnvelope.Shape = height >= radius * 2
-                ? new CapsuleShape3D { Radius = radius, Height = height }
-                : new CylinderShape3D { Radius = radius, Height = height };
+                ? NativeHold.Keep(new CapsuleShape3D { Radius = radius, Height = height })
+                : NativeHold.Keep(new CylinderShape3D { Radius = radius, Height = height });
         }
         NativeCharacterStep.SetRootContactOffset(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0);
         NativeCapsuleNavigation.SetDirectionalEnvelope(mover, _sourceMovementEnvelope is not null || _humanoidMovementEnvelope is not null);

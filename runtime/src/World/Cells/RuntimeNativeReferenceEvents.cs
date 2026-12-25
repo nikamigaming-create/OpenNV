@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -250,8 +251,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
             throw new NotSupportedException($"Script primitive collision layer {primitive.CollisionLayer} has no trigger filter owner.");
         Shape3D shape = primitive.Type switch
         {
-            1 => new BoxShape3D { Size = size },
-            2 when primitive.X == primitive.Y && primitive.X == primitive.Z => new SphereShape3D { Radius = primitive.X * unitsToMeters },
+            1 => NativeHold.Keep(new BoxShape3D { Size = size }),
+            2 when primitive.X == primitive.Y && primitive.X == primitive.Z => NativeHold.Keep(new SphereShape3D { Radius = primitive.X * unitsToMeters }),
             _ => throw new NotSupportedException($"Script primitive shape {primitive.Type}/{primitive.X:R}/{primitive.Y:R}/{primitive.Z:R} has no contact owner."),
         };
         var area = new Area3D { CollisionLayer = 0, CollisionMask = collisionMask, Monitoring = true, Monitorable = false };

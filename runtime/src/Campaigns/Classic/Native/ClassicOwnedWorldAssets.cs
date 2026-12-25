@@ -4,6 +4,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -137,9 +138,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
             using var image = new Image();
             if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned cave texture failed to decode: " + path);
-            var texture = ImageTexture.CreateFromImage(image); texture.SetMeta("owned_source", identity); return texture;
+            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image)); texture.SetMeta("owned_source", identity); return texture;
         }
-        var material = new StandardMaterial3D
+        var material = NativeHold.Keep(new StandardMaterial3D
         {
             ResourceName = "Classic owned stone " + profile.Albedo,
             AlbedoTexture = Texture(profile.Albedo),
@@ -156,7 +157,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             TextureRepeat = true,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             CullMode = BaseMaterial3D.CullModeEnum.Back
-        };
+        });
         material.SetMeta("owned_game", source.Game);
         _materials.Add(profile, material); return material;
     }
@@ -170,7 +171,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         if (!Source(path).TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
         using var image = new Image();
         if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned landscape texture failed to decode: " + path);
-        return _textures[path] = ImageTexture.CreateFromImage(image);
+        return _textures[path] = NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     /// <summary>Whether the installation has the ground, rocks and plants open country is made of.</summary>
@@ -196,7 +197,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     /// <summary>The same thing with far fewer corners, for where it is small in the picture.</summary>
     internal static Mesh Coarse(Mesh mesh, int corners = 900)
     {
-        var coarse = new ArrayMesh(); var fewer = false;
+        var coarse = NativeHold.Keep(new ArrayMesh()); var fewer = false;
         for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
         {
             using var arrays = mesh.SurfaceGetArrays(surface); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
@@ -224,7 +225,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         if (!library.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
         if (model.StartsWith("meshes/landscape/grass/", StringComparison.OrdinalIgnoreCase))
         {
-            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model); var look = new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram } };
+            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model); var look = NativeHold.Keep(new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram } });
             look.SetShaderParameter("blades", blades.Texture); look.SetShaderParameter("cut", blades.AlphaCutoff); blades.Mesh.SurfaceSetMaterial(0, look);
             return [(blades.Mesh, new(new Basis(new(units, 0, 0), new(0, 0, -units), new(0, units, 0)), Vector3.Zero))];
         }

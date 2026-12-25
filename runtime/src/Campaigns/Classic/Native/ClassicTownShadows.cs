@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -56,7 +57,7 @@ internal sealed partial class ClassicTownShadows : Node3D
         {
             var (drawn, pieces) = _blocks[place]; var corners = pieces.Where(piece => piece.Stands).SelectMany(piece => piece.Corners).ToArray(); if (corners.Length == 0) { drawn.Mesh = null; continue; }
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max); arrays[(int)Mesh.ArrayType.Vertex] = corners;
-            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             // Walls are seen from both sides, so they shade from both.
             mesh.SurfaceSetMaterial(0, _dark ??= new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }); drawn.Mesh = mesh;
         }

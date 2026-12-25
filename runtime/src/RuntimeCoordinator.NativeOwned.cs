@@ -1424,9 +1424,6 @@ public partial class RuntimeCoordinator
             () => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Mine player skill owner is unavailable.")).PlayerSkillValue("explosives"),
             () => (_nativeOpeningStageDriver ?? throw new NotSupportedException("Mine player perk owner is unavailable.")).PlayerMineTriggerChance,
             error => _nativeReferenceDivergences[reference.FormKey.ToString()] = error);
-        if (cell.Cell.Worldspace is not null && (baseObject.Signature is "STAT" or "SCOL" or "TREE") &&
-            (reference.Flags & 0x00008000) != 0)
-            NativeExteriorDetailBlend.Bind(instance, terrain: false);
         AddNativeReferenceEmittance(instance, reference);
         if (baseObject.Light is not null) AddNativePlacedLight(root, reference, baseObject, instance);
         var controllers = instance.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().ToArray();

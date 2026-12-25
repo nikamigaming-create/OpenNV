@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -75,9 +76,9 @@ internal sealed class ClassicPictureCloth
                 }
             }
             Pass(data, other, true); Pass(other, data, false);
-            using var soft = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data); soft.GenerateMipmaps(); return ImageTexture.CreateFromImage(soft);
+            using var soft = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data); soft.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(soft));
         }
-        sheet.GenerateMipmaps(); return ImageTexture.CreateFromImage(sheet);
+        sheet.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
     }
 
     /// <summary>The whole picture at a finer grain, for something that lies flat.</summary>
@@ -85,6 +86,6 @@ internal sealed class ClassicPictureCloth
     {
         using var sheet = Image.CreateEmpty(_width * finer, _height * finer, false, Image.Format.Rgba8);
         for (var y = 0; y < _height * finer; y++) for (var x = 0; x < _width * finer; x++) sheet.SetPixel(x, y, At((x + .5f) / finer, (y + .5f) / finer));
-        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); return ImageTexture.CreateFromImage(sheet);
+        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
     }
 }

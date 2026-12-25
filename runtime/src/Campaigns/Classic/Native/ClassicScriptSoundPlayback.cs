@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -20,8 +21,8 @@ internal sealed partial class ClassicScriptSoundPlayback : Node
             AudioStreamWav? stream = null; AudioStreamPlayer? player = null;
             try
             {
-                stream = new AudioStreamWav
-                { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = 22050, Stereo = false, Data = request.Pcm.Bytes };
+                stream = NativeHold.Keep(new AudioStreamWav
+                { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = 22050, Stereo = false, Data = request.Pcm.Bytes });
                 player = new AudioStreamPlayer { Stream = stream, VolumeDb = request.Decibels };
                 AddChild(player);
                 _voices.Add(request.Id, new(player, stream));

@@ -1,5 +1,6 @@
 using Godot;
 using System.Text.Json;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -95,19 +96,19 @@ internal sealed partial class NativeGodotLauncher
             _instrumentReadout.Size = new Vector2(1200, 900);
             _instrumentReadout.Scale = new Vector2(1.2f, 1.2f);
             _instrumentReadout.Position = new Vector2(55, 0);
-            var screenMaterial = new StandardMaterial3D
+            var screenMaterial = NativeHold.Keep(new StandardMaterial3D
             {
                 ResourceName = "Dedicated phosphor instrument readout",
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoTexture = _deviceCanvas.GetTexture(),
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            };
+            });
             screen.MaterialOverride = screenMaterial;
             foreach (var glass in nodes.OfType<MeshInstance3D>().Where(node => node.Name == "CRT_Glass"))
             {
                 glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                glass.MaterialOverride = new StandardMaterial3D
+                glass.MaterialOverride = NativeHold.Keep(new StandardMaterial3D
                 {
                     ResourceName = "Original instrument glass",
                     AlbedoColor = new Color(.13f, .22f, .16f, .025f),
@@ -116,7 +117,7 @@ internal sealed partial class NativeGodotLauncher
                     ClearcoatEnabled = true,
                     Clearcoat = .15f,
                     DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-                };
+                });
             }
             var readyLens = nodes.OfType<MeshInstance3D>().Single(node => node.Name == "StatusLamp_ReadyLens");
             _deviceReadyMaterial = new StandardMaterial3D

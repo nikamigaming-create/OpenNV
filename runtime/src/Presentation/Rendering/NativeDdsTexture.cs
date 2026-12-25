@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -18,7 +19,7 @@ internal static class NativeDdsTexture
     private static Texture2D? Outline(byte[] payload)
     {
         if (!Blind || payload.Length < 8192 || !payload.AsSpan(0, 4).SequenceEqual("DDS "u8)) return null;
-        using var speck = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); var texture = ImageTexture.CreateFromImage(speck);
+        using var speck = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); var texture = NativeHold.Keep(ImageTexture.CreateFromImage(speck));
         texture.SetSizeOverride(new(BitConverter.ToInt32(payload, 16), BitConverter.ToInt32(payload, 12))); return texture;
     }
 
@@ -73,7 +74,7 @@ internal static class NativeDdsTexture
         var sourceFormat = image.GetFormat();
         var expanded = PreserveAlpha(image);
         var prepared = observer is null ? 0 : Stopwatch.GetTimestamp();
-        var texture = ImageTexture.CreateFromImage(image);
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
         observer?.Invoke(sourceFormat, image.GetWidth(), image.GetHeight(),
             Stopwatch.GetElapsedTime(started, prepared).TotalMilliseconds,
             Stopwatch.GetElapsedTime(prepared).TotalMilliseconds);

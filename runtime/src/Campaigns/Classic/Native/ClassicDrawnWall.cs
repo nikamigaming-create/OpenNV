@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -324,8 +325,8 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             if (finishes is not null) { var spread = (Color[,])run.Picture.Clone(); ClassicOutline.Spread(spread); for (var x = 0; x < width; x++) for (var y = 0; y < rows; y++) sheet.SetPixel(x, y, spread[x, y] with { A = 1 }); sheet.GenerateMipmaps(); }
             else sheet.FixAlphaEdges();
             var tone = count == 0 ? Colors.Gray : new Color((float)(red / count), (float)(green / count), (float)(blue / count));
-            surface = (dress(new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(sheet), Roughness = .9f }, true),
-                dress(new StandardMaterial3D { AlbedoColor = tone, Roughness = .94f }, false));
+            surface = (dress(NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(sheet)), Roughness = .9f }), true),
+                dress(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = tone, Roughness = .94f }), false));
             if (finishes is not null)
             {
                 // Rails, wire and signs keep their own paint; what is not known gets the plain finish of the list.
@@ -362,7 +363,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 // Filled is to the right of the way with Y downwards: out is to its left.
                 var out_ = (ahead * (b - a).Normalized().Y + Vector3.Up * (b - a).Normalized().X).Normalized(); edge.Quad(from - half, to - half, to + half, from + half, out_);
             }
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         face.Close(mesh, surface.Face); edge.Close(mesh, surface.Edge);
         return mesh;
     }

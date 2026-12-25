@@ -4,6 +4,7 @@ using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.InputSystem;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -23,8 +24,8 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
     internal Shape3D CreatePhysicalQueryShape(out Vector3 offset)
     {
         offset = _sourceEnvelope is null ? Vector3.Up * PhysicalCenterHeight : Vector3.Zero;
-        return _sourceEnvelope?.CreateShape(1) ?? (Shape3D)new CapsuleShape3D
-        { Radius = PhysicalRadius, Height = PhysicalHeight };
+        return _sourceEnvelope?.CreateShape(1) ?? (Shape3D)NativeHold.Keep(new CapsuleShape3D
+        { Radius = PhysicalRadius, Height = PhysicalHeight });
     }
 
     internal float PhysicalSupportLift(Vector3 localNormal) => _sourceEnvelope?.SupportLift(localNormal) ??
@@ -290,11 +291,11 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         {
             Name = "NativePlayerCapsule",
             Position = Vector3.Up * configuration.Player.SpawnCenterHeightMeters,
-            Shape = new CapsuleShape3D
+            Shape = NativeHold.Keep(new CapsuleShape3D
             {
                 Radius = configuration.Player.CapsuleRadiusMeters,
                 Height = configuration.Player.CapsuleHeightMeters,
-            },
+            }),
         };
         if (_sourceEnvelope is not null)
         {

@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -59,7 +60,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         {
             var part = _parts.GetValueOrDefault($"key_{action}") ?? throw new InvalidDataException($"The console has no part for {action}.");
             _keys.Add(action, (part, Outline(part.Node, _parts.GetValueOrDefault($"cover_{action}")?.Node)));
-            _hover.Add(action, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = Colors.Black });
+            _hover.Add(action, NativeHold.Keep(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = Colors.Black }));
             part.Node.MaterialOverlay = _hover[action];
         }
         Light();
@@ -78,12 +79,12 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         if (name == "screen_weapon")
         {
             // Stencilled on the bare plate, lit by the same lamp as the metal.
-            var print = new ShaderMaterial { Shader = new() { Code = Print } }; print.SetShaderParameter("page", WeaponScreen.GetTexture()); print.SetShaderParameter("pane", Pane(node));
+            var print = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Print } }); print.SetShaderParameter("page", WeaponScreen.GetTexture()); print.SetShaderParameter("pane", Pane(node));
             node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; node.MaterialOverride = print; return;
         }
         if (name == "screen_main")
         {
-            var glass = new ShaderMaterial { Shader = new() { Code = Tube } };
+            var glass = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Tube } });
             glass.SetShaderParameter("page", MainScreen.GetTexture()); glass.SetShaderParameter("pane", Pane(node)); glass.SetShaderParameter("lines", MainScreen.Size.Y / 6f); glass.SetShaderParameter("tint", _amber ? new Color(.60f, .37f, .06f) : new Color(.05f, .42f, .10f));
             node.MaterialOverride = glass; return;
         }
@@ -111,7 +112,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
         var picture = metal.Picture.GetImage(); if (picture.IsCompressed()) picture.Decompress(); picture.Convert(Image.Format.Rgb8);
         var clean = new Rect2I((Vector2I)(metal.Clean.Position * picture.GetSize()), (Vector2I)(metal.Clean.Size * picture.GetSize())); picture = picture.GetRegion(clean); picture.Resize(8, 8, Image.Interpolation.Lanczos);
         var light = 0f; for (var y = 0; y < 8; ++y) for (var x = 0; x < 8; ++x) light += picture.GetPixel(x, y).SrgbToLinear().Luminance / 64;
-        var cut = new ShaderMaterial { Shader = new() { Code = Casing } };
+        var cut = NativeHold.Keep(new ShaderMaterial { Shader = new() { Code = Casing } });
         cut.SetShaderParameter("colour", baked.AlbedoTexture); cut.SetShaderParameter("surface", baked.RoughnessTexture); cut.SetShaderParameter("relief", baked.NormalTexture);
         cut.SetShaderParameter("metal", metal.Picture); cut.SetShaderParameter("clean", new Vector4(metal.Clean.Position.X, metal.Clean.Position.Y, metal.Clean.Size.X, metal.Clean.Size.Y)); cut.SetShaderParameter("mean", Math.Max(.004f, light));
         return cut;
@@ -158,7 +159,7 @@ internal sealed partial class NativeTacticalHardware : SubViewport
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Colors.Transparent,
-                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = ImageTexture.CreateFromImage(room) }, RadianceSize = Sky.RadianceSizeEnum.Size128 },
+                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = NativeHold.Keep(ImageTexture.CreateFromImage(room)) }, RadianceSize = Sky.RadianceSizeEnum.Size128 },
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
                 AmbientLightEnergy = .22f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,

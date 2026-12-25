@@ -5,6 +5,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Formats.SpeedTree;
 using OpenNV.Runtime.Presentation.Rendering.RayTracing;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -63,7 +64,7 @@ internal static class RuntimeNativeSpeedTree
             foreach (var part in grown.Obstacles)
                 body.AddChild(new CollisionShape3D
                 {
-                    Shape = part.Height > 0 ? new CylinderShape3D { Radius = part.Radius * size, Height = part.Height * size } : new SphereShape3D { Radius = part.Radius * size },
+                    Shape = part.Height > 0 ? NativeHold.Keep(new CylinderShape3D { Radius = part.Radius * size, Height = part.Height * size }) : NativeHold.Keep(new SphereShape3D { Radius = part.Radius * size }),
                     Position = new Vector3(part.X, part.Z + part.Height / 2, -part.Y) * size
                 });
             root.AddChild(body);
@@ -117,8 +118,8 @@ internal static class RuntimeNativeSpeedTree
         ShaderMaterial Material(bool leaves, string path)
         {
             if (!content.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException($"Tree picture {path} is missing.", path);
-            var shader = plain ? new Shader { Code = Plain(leaves) } : leaves ? _leaf ??= new Shader { Code = Code(true) } : _bark ??= new Shader { Code = Code(false) };
-            var material = new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity };
+            var shader = plain ? NativeHold.Keep(new Shader { Code = Plain(leaves) }) : leaves ? _leaf ??= new Shader { Code = Code(true) } : _bark ??= new Shader { Code = Code(false) };
+            var material = NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity });
             material.SetShaderParameter("picture", NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path));
             if (leaves) { material.SetShaderParameter("rock", Math.Clamp(rock, 0, 8)); material.SetShaderParameter("rustle", Math.Clamp(rustle, 0, 8)); }
             return material;
@@ -128,7 +129,7 @@ internal static class RuntimeNativeSpeedTree
         var size = Scale * units; var middle = (growth.Low + growth.High) / 2; var half = MathF.Max(.001f, (growth.High - growth.Low).Length() / 2);
         ArrayMesh Build(int every, float larger)
         {
-            var mesh = new ArrayMesh();
+            var mesh = NativeHold.Keep(new ArrayMesh());
             if (growth.Points.Count != 0)
             {
                 using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);

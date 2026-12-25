@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -95,7 +96,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 ref var kept = ref effect ? ref _absentEffect : ref _absentSurface;
                 if (kept is not null && GodotObject.IsInstanceValid(kept)) return kept;
                 var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8); image.Fill(effect ? new Color(0, 0, 0, 0) : new Color(.47f, .45f, .42f));
-                return kept = ImageTexture.CreateFromImage(image);
+                return kept = NativeHold.Keep(ImageTexture.CreateFromImage(image));
             }
         }
 
@@ -113,7 +114,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 .Select(set => _source.ReadObject(set)).OfType<FalloutNifShaderTextureSet>().Select(set => set.Textures.FirstOrDefault())
                 .Concat(properties.OfType<FalloutNifNoLightingProperty>().Select(value => value.FileName)).FirstOrDefault(path => !string.IsNullOrEmpty(path));
             var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault(); var bright = properties.OfType<FalloutNifNoLightingProperty>().Any();
-            var result = new StandardMaterial3D
+            var result = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoTexture = picture is null ? Absent(bright) : TextureOr(picture, false, () => Absent(bright)),
                 Roughness = 1,
@@ -122,7 +123,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Alpha,
                 CullMode = properties.OfType<FalloutNifStencilProperty>().Any() ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back,
                 ResourceName = "Owned NIF plain surface",
-            };
+            });
             result.SetMeta("opennv_nif_plain_surface", true);
             return result;
         }

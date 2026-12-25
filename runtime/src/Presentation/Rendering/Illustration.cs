@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -46,11 +47,11 @@ internal static class Illustration
         var contours = new MeshInstance3D
         {
             Name = "SurfaceContours",
-            Mesh = new QuadMesh
+            Mesh = NativeHold.Keep(new QuadMesh
             {
                 Size = Vector2.One * 2,
-                Material = new ShaderMaterial { Shader = Contour, RenderPriority = 100 },
-            },
+                Material = NativeHold.Keep(new ShaderMaterial { Shader = Contour, RenderPriority = 100 }),
+            }),
             Layers = layer,
             Visible = OS.GetEnvironment("OPENNV_CONTOURS") != "off",
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,

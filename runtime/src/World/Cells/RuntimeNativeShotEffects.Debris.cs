@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -26,7 +27,7 @@ internal sealed partial class RuntimeNativeShotEffects
                 // Some are only a shape to look at; those get something to bounce on.
                 if (bodies.Length == 0)
                 {
-                    var carrier = new RigidBody3D { Mass = 1 }; carrier.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = PieceRadius } }); carrier.AddChild(root); root = carrier; bodies = [carrier];
+                    var carrier = new RigidBody3D { Mass = 1 }; carrier.AddChild(new CollisionShape3D { Shape = NativeHold.Keep(new SphereShape3D { Radius = PieceRadius }) }); carrier.AddChild(root); root = carrier; bodies = [carrier];
                 }
                 if (scale is > 0 and not 1) foreach (var shape in bodies.SelectMany(body => body.GetChildren().OfType<Node3D>())) shape.Scale *= scale;
                 foreach (var body in bodies) { body.CollisionLayer = 0; body.CollisionMask = _worldMask; body.Freeze = false; }

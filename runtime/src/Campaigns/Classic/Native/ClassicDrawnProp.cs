@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -63,7 +64,7 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
         Mesh = mesh;
         CastShadow = flat || _veil is not null ? ShadowCastingSetting.Off : ShadowCastingSetting.On;
         if (_veil is not { } veil || mesh.GetSurfaceCount() == 0 || mesh.SurfaceGetMaterial(0) is not StandardMaterial3D solid) return;
-        MaterialOverride = new StandardMaterial3D
+        MaterialOverride = NativeHold.Keep(new StandardMaterial3D
         {
             AlbedoTexture = solid.AlbedoTexture,
             AlbedoColor = veil,
@@ -72,7 +73,7 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
             EmissionEnabled = true,
             Emission = new Color(veil.R, veil.G, veil.B) * .25f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
-        };
+        });
     }
 }
 
@@ -129,7 +130,7 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
         for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
                 if (Solid(x, y)) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); low = Math.Max(low, y); }
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         if (right < 0) return (mesh, true, null);
         if (pile is not null)
         {
@@ -164,12 +165,12 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
             if (match > best) (best, rise, corner) = (match, up, at);
         }
         var foot0 = originY + top + tall; var hung = foot0 < -Hanging ? -foot0 : 0;
-        var material = new StandardMaterial3D
+        var material = NativeHold.Keep(new StandardMaterial3D
         {
             Roughness = .9f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             TextureRepeat = false,
-        };
+        });
         if (corner < 0 || rise < Lying || Kind(path) != ClassicSpill.None)
         {
             // Everything drawn lies on the ground, or on whatever holds it up.

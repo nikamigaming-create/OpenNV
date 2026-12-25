@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -24,7 +25,7 @@ internal static class ClassicSurfaceLighting
         Shader? program;
         lock (Programs) if (!Programs.TryGetValue((pass, plant), out program))
         {
-            program = new Shader { Code = Generate(pass, plant) };
+            program = NativeHold.Keep(new Shader { Code = Generate(pass, plant) });
             Programs.Add((pass, plant), program);
         }
         // Preserve the material itself. Animated properties and texture

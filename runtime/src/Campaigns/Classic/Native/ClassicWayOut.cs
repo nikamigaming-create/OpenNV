@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Campaigns.Fallout1.Native;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -128,8 +129,8 @@ internal static class ClassicWayOut
             }
             Add(floor.Commit(), ground, "WayOutFloor");
         }
-        var end = from + way * (Deep - .05f) + side * (cave ? Deep * Deep * .02f : 0) + Vector3.Up * high / 2; var pane = new ShaderMaterial { Shader = Light };
-        pane.SetShaderParameter("bright", outside ? 2.6f : .1f); var beyond = Add(new QuadMesh { Size = new(wide * 1.3f, high * 1.3f) }, pane, "WayOutLight"); beyond.Position = end; beyond.Basis = Basis.LookingAt(way, Vector3.Up);
+        var end = from + way * (Deep - .05f) + side * (cave ? Deep * Deep * .02f : 0) + Vector3.Up * high / 2; var pane = NativeHold.Keep(new ShaderMaterial { Shader = Light });
+        pane.SetShaderParameter("bright", outside ? 2.6f : .1f); var beyond = Add(NativeHold.Keep(new QuadMesh { Size = new(wide * 1.3f, high * 1.3f) }), pane, "WayOutLight"); beyond.Position = end; beyond.Basis = Basis.LookingAt(way, Vector3.Up);
         var lamp = new SpotLight3D { Name = "WayOutDay", Position = end - way * .4f, LightColor = new Color(outside ? "ffeccf" : "a9b4bd"), LightEnergy = outside ? 7 : .8f, SpotRange = 22, SpotAngle = 52, SpotAttenuation = .8f, ShadowEnabled = false, LightSpecular = .1f }; root.AddChild(lamp); lamp.Basis = Basis.LookingAt(-way + Vector3.Down * .12f, Vector3.Up);
         return root;
         MeshInstance3D Add(Mesh mesh, Material material, string name)

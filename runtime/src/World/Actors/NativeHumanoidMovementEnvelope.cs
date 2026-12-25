@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -118,10 +119,10 @@ internal sealed class NativeHumanoidMovementEnvelope
             ProjectSettings.GetSetting("physics/jolt_physics_3d/collisions/collision_margin_fraction", .08f).AsDouble() < Margin / Radius ||
             _roundingError / actorScale > .05f)
             throw new NotSupportedException("Humanoid source convex radius cannot be retained by the configured physics backend/scale.");
-        return new ConvexPolygonShape3D
+        return NativeHold.Keep(new ConvexPolygonShape3D
         {
             Points = _outerPoints.Select(point => point / actorScale).ToArray(),
             Margin = Margin / actorScale,
-        };
+        });
     }
 }

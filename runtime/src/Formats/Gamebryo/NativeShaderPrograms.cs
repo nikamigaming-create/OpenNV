@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -12,7 +13,7 @@ internal static class NativeShaderPrograms
         // Models are made on more than one thread.
         lock (Programs)
         {
-            if (!Programs.TryGetValue(code, out var program)) Programs.Add(code, program = new Shader { Code = code });
+            if (!Programs.TryGetValue(code, out var program)) Programs.Add(code, program = NativeHold.Keep(new Shader { Code = code }));
             return program;
         }
     }

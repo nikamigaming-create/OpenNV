@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -63,7 +64,7 @@ internal static class ClassicGroundContact
         }
         using var bitmap = Image.CreateFromData(Side, Side, false, Image.Format.R8, contacts);
         bitmap.GenerateMipmaps();
-        var map = ImageTexture.CreateFromImage(bitmap);
+        var map = NativeHold.Keep(ImageTexture.CreateFromImage(bitmap));
         foreach (var material in floors)
         {
             material.SetShaderParameter("contact_map", map);
@@ -89,19 +90,19 @@ internal static class ClassicGroundContact
     {
         var size = body is ClassicCreatureBody creature
             ? Math.Clamp(creature.PresentationHeight * 1.38f, .38f, 1.25f) : .93f;
-        var batch = new MultiMesh
+        var batch = NativeHold.Keep(new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = new PlaneMesh { Size = new Vector2(size, size * .81f) },
+            Mesh = NativeHold.Keep(new PlaneMesh { Size = new Vector2(size, size * .81f) }),
             InstanceCount = 1
-        };
+        });
         batch.SetInstanceTransform(0, Transform3D.Identity);
         body.AddChild(new MultiMeshInstance3D
         {
             Name = "FootOcclusion",
             Multimesh = batch,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new ShaderMaterial { Shader = Footprint },
+            MaterialOverride = NativeHold.Keep(new ShaderMaterial { Shader = Footprint }),
             Position = Vector3.Up * .009f,
             Layers = ClassicWorldPreview.ModelLayer,
             VisibilityRangeEnd = 32

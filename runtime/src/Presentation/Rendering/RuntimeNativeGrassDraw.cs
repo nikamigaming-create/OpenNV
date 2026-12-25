@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -28,7 +29,7 @@ internal sealed class RuntimeNativeGrassDraw : IDisposable
         _grass = batch.Grass;
         _maximumWindDisplacement = maximumWindDisplacement;
         _ownsMaterial = sharedMaterial is null;
-        _material = sharedMaterial ?? new ShaderMaterial { Shader = program };
+        _material = sharedMaterial ?? NativeHold.Keep(new ShaderMaterial { Shader = program });
         _instances = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true };
         _visual = new MultiMeshInstance3D
         {

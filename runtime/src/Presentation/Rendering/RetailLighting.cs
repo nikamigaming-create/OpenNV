@@ -78,4 +78,8 @@ internal static class RetailLighting
         if (isolatedInputs) source.AppendLine("    }");
         source.AppendLine("}");
     }
+
+    /// <summary>Lets what the light function lights shine back as well: in which colour, and how narrowly.</summary>
+    internal static void AddShine(StringBuilder source, string color, string narrowness) => source.Replace("    DIFFUSE_LIGHT +=",
+        $"    SPECULAR_LIGHT += {color} * (LIGHT_COLOR / PI) * retail_attenuation * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), {narrowness});\n    DIFFUSE_LIGHT +=");
 }

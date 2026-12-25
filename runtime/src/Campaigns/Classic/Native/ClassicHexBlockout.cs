@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -127,9 +128,9 @@ internal static class ClassicHexBlockout
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         if (triangles.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        material ??= new StandardMaterial3D { AlbedoColor = stone, Roughness = 0.96f, CullMode = BaseMaterial3D.CullModeEnum.Back };
+        material ??= NativeHold.Keep(new StandardMaterial3D { AlbedoColor = stone, Roughness = 0.96f, CullMode = BaseMaterial3D.CullModeEnum.Back });
         var result = new MeshInstance3D { Name = "SourceJoinedWallBlockout", Mesh = mesh, MaterialOverride = material };
         if (canopy is not null && rim.Count > 0)
             result.AddChild(Seal(rim, canopy.GetAabb().End.Y, material));
@@ -173,7 +174,7 @@ internal static class ClassicHexBlockout
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return new MeshInstance3D
         {
@@ -268,7 +269,7 @@ internal static class ClassicHexBlockout
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals;
-        var mesh = new ArrayMesh(); if (indices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh()); if (indices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return new MeshInstance3D { Name = ceiling is null ? "ClassicContinuousGround" : "ClassicCaveCeiling", Mesh = mesh, MaterialOverride = material };
     }
 
@@ -283,7 +284,7 @@ internal static class ClassicHexBlockout
         arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();
         arrays[(int)Mesh.ArrayType.Tangent] = new float[] { -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1 };
         arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 3, 2, 0, 2, 1 };
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(0, material);
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }
 
@@ -300,7 +301,7 @@ internal static class ClassicHexBlockout
         var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 12).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
+        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
     }
 
     internal static ArrayMesh GridMesh(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
@@ -332,7 +333,7 @@ internal static class ClassicHexBlockout
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
+        var mesh = NativeHold.Keep(new ArrayMesh());
         if (vertices.Count > 0) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
@@ -343,9 +344,9 @@ internal static class ClassicHexBlockout
             Name = "SourceHexGrid",
             Mesh = mesh,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new ShaderMaterial
+            MaterialOverride = NativeHold.Keep(new ShaderMaterial
             {
-                Shader = new Shader
+                Shader = NativeHold.Keep(new Shader
                 {
                     Code = """
                         shader_type spatial;
@@ -361,7 +362,7 @@ internal static class ClassicHexBlockout
                             ALPHA = ink.a * (1.0 - smoothstep(.56 - aa, .69 + aa, UV.x));
                         }
                         """
-                }
-            }
+                })
+            })
         };
 }
