@@ -33,9 +33,15 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 GetTree().Quit();
                 return;
             }
-            if (args.Length != 0 && args[0] == "--far-shapes")
+            if (args.Length != 0 && args[0] == "--far-looks")
             {
-                await RunFarShapesAsync(args);
+                await RunFarLooksAsync(args);
+                GetTree().Quit();
+                return;
+            }
+            if (args.Length != 0 && args[0] == "--far-view")
+            {
+                await RunFarViewAsync(args);
                 GetTree().Quit();
                 return;
             }
@@ -199,7 +205,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
     private async Task CheckGround(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey world, IReadOnlyList<RuntimeNativeLandscapeTransport> terrain, float units)
     {
         var (beyond, _) = FalloutExteriorLod.Shown(records, world); var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var ground = new NativeGround(); ground.Configure(records, content, world, beyond, units); AddChild(ground);
+        var ground = new NativeGround(); ground.Configure(records, content, world, beyond, units, new()); AddChild(ground);
         while (!ground.Advance(Vector3.Zero)) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GD.Print($"OPENNV_GROUND milliseconds={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} {JsonSerializer.Serialize(ground.State)}");
         var painter = new FalloutGroundPainter(records, world, beyond, FalloutLandscapeTransportResolver.ReadDefaultTexture(FalloutInstallationSettings.Read(content)));

@@ -4,6 +4,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 
 Bc1AlphaContracts.Run();
+LeafPictureContracts.Verify();
 ExteriorNifContracts.Run();
 SurfaceInputsContracts.Run();
 LegacyNifLayoutContracts.Run();

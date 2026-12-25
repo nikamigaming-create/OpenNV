@@ -22,6 +22,9 @@ if (args is ["classic-quests", var questInstall, var questCampaign, var questCon
 if (args is ["classic-return", var backInstall, var backCampaign, var backContract, var backSave, var backOutput]) return ClassicReturn.Run(backInstall, backCampaign, backContract, backSave, backOutput);
 if (args is ["classic-road", var roadInstall, var roadCampaign, var roadContract, var roadTrips]) return ClassicRoad.Run(roadInstall, roadCampaign, roadContract, int.Parse(roadTrips));
 if (args is ["classic-reach", var reachInstall, var reachCampaign, var reachContract, .. var reachTold]) return ClassicReach.Run(reachInstall, reachCampaign, reachContract, reachTold);
+if (args is ["classic-films", var filmInstall, var filmCampaign]) return ClassicFilmSurvey.Run(filmInstall, filmCampaign);
+if (args is ["classic-films", var printInstall, var printCampaign, var printedFilm, var printOutput]) return ClassicFilmSurvey.Fingerprint(printInstall, printCampaign, printedFilm, printOutput);
+if (args is ["classic-film-days", var daysInstall, var daysCampaign, var daysContract]) return ClassicFilmDays.Run(daysInstall, daysCampaign, daysContract);
 if (args is ["classic-stairs", var stairInstall, var stairCampaign]) return ClassicStairways.Run(stairInstall, stairCampaign);
 if (args is ["classic-elevators", var liftInstall, var liftCampaign]) return ClassicElevatorSites.Run(liftInstall, liftCampaign);
 if (args is ["classic-item-scripts", var itemInstall, var itemCampaign]) return ClassicItemScripts.Run(itemInstall, itemCampaign);
@@ -33,6 +36,7 @@ if (args is ["classic-opcodes", var listInstall, var listCampaign]) return Class
 if (args is ["classic-opcode", var opcodeInstall, var opcodeCampaign, var opcodeText, var opcodeShown]) return ClassicOpcodeUse.Run(opcodeInstall, opcodeCampaign, Convert.ToUInt16(opcodeText, 16), int.Parse(opcodeShown));
 if (args.Length >= 3 && args[0] == "classic-interactions") return ClassicInteractionProbe.Run(args[1], args[2], args[3..]);
 if (args.Length >= 3 && args[0] == "classic-audio") return ClassicAudioProbe.Run(args[1], args[2], args[3..]);
+if (args is ["classic-speech", var speechInstall, var speechCampaign]) return ClassicSpeechProbe.Run(speechInstall, speechCampaign);
 if (args.Length >= 3 && args[0] == "classic-modules") return ClassicModuleProbe.Run(args[1], args[2], args[3..]);
 if (args is ["script-capability-map", var scriptAudit]) return ScriptCapabilityMap.Run(scriptAudit, Directory.GetCurrentDirectory());
 if (args is ["script-capability-map", var scriptAuditPath, var scriptRepository]) return ScriptCapabilityMap.Run(scriptAuditPath, scriptRepository);
@@ -68,6 +72,8 @@ if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or 
         "actors <installation-or-source-stack> <NPC name fragment> [...]\n" +
         "classic-player <Fallout 1 installation> <owned appearance Data root>\n" +
         "classic-frm <Fallout 1 installation> <logical FRM path> [...]\n" +
+        "classic-films <Fallout 1/2 installation> <fallout-1|fallout-2> [<film> <fresh fingerprint file>]\n" +
+        "classic-film-days <Fallout 1/2 installation> <fallout-1|fallout-2> <random contract.json>\n" +
         "classic-resource <Fallout 1/2 installation> <logical resource path> [...]\n" +
         "classic-text <Fallout 1/2 installation> <logical text path> [...]\n" +
         "classic-script <Fallout 1/2 installation> <logical INT path> [procedure]\n" +
@@ -77,6 +83,7 @@ if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or 
         "classic-item-systems <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-interactions <Fallout 1/2 installation> <fallout-1|fallout-2> [MAP paths | --all | --controls]\n" +
         "classic-audio <Fallout 1/2 installation> <fallout-1|fallout-2> [ACM paths; defaults to all owned audio]\n" +
+        "classic-speech <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-modules <Fallout 1/2 installation> <fallout-1|fallout-2> [INT paths; defaults to scripts.lst]\n" +
         "classic-items <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-scenery <Fallout 1 installation> <authored-scenery recipe.json>\n" +

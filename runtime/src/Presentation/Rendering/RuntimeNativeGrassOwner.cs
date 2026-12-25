@@ -1,244 +1,249 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Godot;
-using OpenNV.Runtime.Presentation.OpenXR;
 using OpenNV.Runtime.Content;
-using NumericsVector3 = System.Numerics.Vector3;
+using OpenNV.Runtime.Diagnostics;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
-// Retains definitions only while the actual decoded LAND owner exists. Grass
-// batches have their own source camera-distance/frustum admission, not a warm ring.
-internal partial class RuntimeNativeGrassOwner : Node
+/// <summary>
+/// What grows on the land, all round the eye and far out. It is worked out one square of the land at a time and away from the game's own
+/// thread, and does not wait for the square itself to be loaded. A square always grows the same tufts at the same places. With distance fewer
+/// and fewer of them stand, one by one and each sinking slowly, so there is no edge where the grass ends.
+/// </summary>
+internal sealed partial class RuntimeNativeGrassOwner : Node3D
 {
-    private sealed record SourceCell(RuntimeNativeLandscapeTransport Node, float Water, IReadOnlyList<FalloutGrassArea> Areas);
-    private sealed record Growth(float Water, IReadOnlyList<FalloutGrassArea> Areas);
-    private readonly Dictionary<FalloutFormKey, Task<Growth>> _growing = [];
-    private sealed record LiveArea(FalloutFormKey Cell, byte Quadrant, RuntimeNativeGrassDraw Draw, int Count);
-    private readonly Dictionary<(int X, int Y), SourceCell> _cells = [];
-    private readonly Dictionary<(FalloutFormKey Grass, uint Area), LiveArea> _live = [];
-    private readonly Dictionary<string, RuntimeNativeGrassModel> _models = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<FalloutFormKey, ShaderMaterial> _materials = [];
+    // How many times farther than the installed settings have it end the grass thins out.
+    private const float Farther = 6;
+    // How far the eye moves before it is asked again which squares lie around it, and how much farther away one has to be to go than to come.
+    private const float Step = 8, Lingers = 60;
+    private const double PublishMilliseconds = 1;
+    private const float Side = 4096;
+
+    /// <summary>All tufts of one kind on one square, those that stand to the last at the front.</summary>
+    private readonly record struct Tufts(FalloutGrassDefinition Grass, RuntimeNativeGrassModel Model, float[] Places, Aabb Bounds)
+    {
+        internal int Count => Places.Length / Numbers;
+    }
+    private sealed class Stand(MultiMeshInstance3D node, MultiMesh crowd, int count)
+    {
+        internal MultiMeshInstance3D Node { get; } = node;
+        internal int Count { get; } = count;
+        internal int Shown { get; private set; } = count;
+
+        /// <summary>The card need not hear of tufts that nobody can see. A few more than needed do no harm, but asking for each one less would.</summary>
+        internal void Show(float share)
+        {
+            var needed = (int)MathF.Ceiling(Count * share);
+            if (needed <= Shown && needed > Shown * .85f) return;
+            Shown = Math.Min(Count, needed + needed / 10); crowd.VisibleInstanceCount = Shown;
+        }
+    }
+    private sealed class Square(Task<Tufts[]> growing)
+    {
+        internal Task<Tufts[]>? Growing { get; set; } = growing;
+        internal List<Stand> Standing { get; } = [];
+        internal float Grown { get; set; }
+    }
+
+    // Twelve numbers for a place that is not used, and four for the tuft itself.
+    private const int Numbers = 16;
+    private static readonly StringName Grown = "opennv_grass_grown", Count = "opennv_grass_count";
+
+    private readonly Dictionary<(int X, int Y), Square> _squares = [];
+    private readonly ConcurrentDictionary<(int X, int Y), Lazy<FalloutLandscapeTransport?>> _lands = [];
+    private readonly ConcurrentDictionary<string, Lazy<RuntimeNativeGrassModel>> _models = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<FalloutFormKey, RuntimeNativeGrassLook> _looks = [];
+    private readonly CancellationTokenSource _cancellation = new();
     private RuntimeLiveContentSource _content = null!;
     private FalloutPluginStack _records = null!;
     private FalloutInstallationSettings _ini = null!;
     private FalloutGrassSettings _settings = null!;
     private FalloutGrassAreas _areas = null!;
     private FalloutGrassPopulation _population = null!;
-    private RuntimeNativeExteriorEnvironment _environment = null!;
-    private Node3D _root = null!;
-    private Shader _program = null!;
-    private float _units, _maximumWind, _start, _fade, _minimumStart, _defaultFov;
-    private NumericsVector3? _lastEye, _lastForward;
-    private NativeXrFrustum? _lastStereo;
-    private bool _dirty = true, _disposed;
-    private (int X, int Y) _center;
-    private int _radius, _deferred;
-    internal string? Error { get; private set; }
+    private FalloutFormKey _world, _persistentCell;
+    private FalloutLandscapeTexture _usual = null!;
+    private float _units, _maximumWind, _whole;
+    private Vector3? _lookedFrom;
     private RuntimeNativeGrassFrame? _lastFrame;
-    private readonly HashSet<FalloutFormKey> _sampled = [];
+
+    /// <summary>What gives the grass its light, wind and haze. Another scene brings another one.</summary>
+    internal RuntimeNativeExteriorEnvironment? Environment { get; set; }
+    internal string? Error { get; private set; }
+    /// <summary>Whether something that would be seen from here is still growing.</summary>
+    internal bool Busy => _squares.Values.Any(square => square.Growing is not null);
+    private float Ends => _whole * Farther;
+
     internal object State => new
     {
         error = Error,
-        sourceCells = _cells.Count,
-        residentCenter = new[] { _center.X, _center.Y },
-        deferredCells = _deferred,
-        batches = _live.Count,
-        instances = _live.Values.Sum(value => value.Count),
-        models = _models.Keys.ToArray(),
-        grasses = _live.GroupBy(value => value.Key.Grass).Select(group => new
-        {
-            form = group.Key.ToString(),
-            definition = group.First().Value.Draw.Source,
-            batches = group.Count(),
-            instances = group.Sum(value => value.Value.Count)
-        }).ToArray(),
-        frame = _lastFrame is not { } frame ? null : new
-        {
-            frame.GameHour,
-            wind = new[] { frame.WindDirection.X, frame.WindDirection.Y, frame.WindMagnitude },
-            ambient = new[] { frame.Ambient.X, frame.Ambient.Y, frame.Ambient.Z },
-            diffuseDirection = new[] { frame.DiffuseDirection.X, frame.DiffuseDirection.Y, frame.DiffuseDirection.Z },
-            diffuseColor = new[] { frame.DiffuseColor.X, frame.DiffuseColor.Y, frame.DiffuseColor.Z },
-            frame.DirectionalScale,
-            fog = new[] { frame.FogColor.X, frame.FogColor.Y, frame.FogColor.Z }
-        }
+        whole = _whole,
+        ends = Ends,
+        squares = _squares.Count,
+        growing = _squares.Values.Count(square => square.Growing is not null),
+        batches = _squares.Values.Sum(square => square.Standing.Count),
+        instances = _squares.Values.Sum(square => square.Standing.Sum(stand => stand.Count)),
+        shown = _squares.Values.Sum(square => square.Standing.Sum(stand => stand.Shown)),
+        models = _models.Keys.Order().ToArray(),
+        grasses = _looks.Keys.Select(form => form.ToString()).Order().ToArray(),
+        frame = _lastFrame?.ToString()
     };
 
-    internal void Configure(Node3D root, RuntimeLiveContentSource content, FalloutPluginStack records,
-        RuntimeNativeExteriorEnvironment environment, float units)
+    internal void Configure(RuntimeLiveContentSource content, FalloutPluginStack records, FalloutFormKey world, FalloutFormKey persistentCell, float units)
     {
-        _root = root; _content = content; _records = records; _environment = environment; _units = units;
+        (Name, _content, _records, _world, _persistentCell, _units) = ("Grass", content, records, world, persistentCell, units);
         _ini = FalloutInstallationSettings.Read(content);
-        _settings = FalloutGrassSettings.Read(_ini); _areas = new(records);
-        var terrain = new FalloutGrassLandscape((x, y) => _cells.TryGetValue((x, y), out var cell) ? cell.Node.Source : null);
-        _population = new(_settings, terrain);
+        _usual = FalloutLandscapeTransportResolver.ReadDefaultTexture(_ini); _settings = FalloutGrassSettings.Read(_ini); _areas = new(records);
+        _population = new(_settings, new((x, y) => LandAt((x, y))));
         _maximumWind = Math.Max(MathF.Abs(_ini.Number("Grass", "fGrassWindMagnitudeMin")), MathF.Abs(_ini.Number("Grass", "fGrassWindMagnitudeMax")));
-        _start = _ini.Number("Grass", "fGrassStartFadeDistance");
-        _fade = _ini.Number("Grass", "fGrassFadeRange");
-        _minimumStart = _ini.Number("Grass", "fGrassMinStartFadeDistance");
-        _defaultFov = FalloutCameraProjection.Read(_ini).ReferenceHorizontalFovDegrees;
-        _program = new() { Code = RuntimeNativeGrassShader.Code };
+        var start = _ini.Number("Grass", "fGrassStartFadeDistance");
+        var wanted = _ini.Boolean("Grass", "bDrawShaderGrass") && start > _ini.Number("Grass", "fGrassMinStartFadeDistance") + .5f;
+        if (wanted && _ini.Boolean("Grass", "bGrassPointLighting")) throw new NotSupportedException("Grass point-light shader inputs have no shared owner.");
+        // The original measures along the ray and the depth together, which makes everything seem farther by the root of two.
+        _whole = wanted ? start * units / MathF.Sqrt(2) : 0;
     }
 
-    /// <summary>Works out, away from the game's own thread, what grows on land that will soon be resident.</summary>
-    internal void Prepare(FalloutLandscapeTransport land) => _growing.TryAdd(land.ActiveCell, FalloutContentWorkers.Run(() => GrowthOf(land), CancellationToken.None));
-
-    private Growth GrowthOf(FalloutLandscapeTransport land) =>
-        new(FalloutGrassWater.Read(_records, FalloutCellSceneReader.ReadDefinition(_records, land.ActiveCell)), _areas.Build(land, _settings));
-
-    internal void Register(IEnumerable<RuntimeNativeLandscapeTransport> nodes, (int X, int Y) center, int radius)
+    /// <summary>Goes on with what grows around an eye, as far as this frame has time for it.</summary>
+    internal void Advance(Vector3 eye, float delta, bool loading)
     {
-        if (_center != center || _radius != radius)
-        {
-            _center = center; _radius = radius;
-            _dirty = true;
-        }
-        foreach (var node in nodes)
-        {
-            var land = node.Source;
-            if (_cells.TryGetValue(land.ActiveCoordinates, out var existing))
-            {
-                if (!ReferenceEquals(existing.Node, node)) throw new InvalidOperationException("Grass LAND coordinate has two live owners.");
-                continue;
-            }
-            var growth = _growing.Remove(land.ActiveCell, out var prepared) ? prepared.GetAwaiter().GetResult() : GrowthOf(land);
-            _cells.Add(land.ActiveCoordinates, new(node, growth.Water, growth.Areas));
-            node.TreeExiting += () => RetireLand(node);
-            _dirty = true;
-        }
-        // Land that was asked for but not entered after all.
-        _growing.Clear();
-    }
-
-    private void RetireLand(RuntimeNativeLandscapeTransport node)
-    {
-        if (_disposed || !_cells.TryGetValue(node.Source.ActiveCoordinates, out var current) || !ReferenceEquals(current.Node, node)) return;
-        RetireWhere(value => value.Cell == node.Source.ActiveCell);
-        _cells.Remove(node.Source.ActiveCoordinates); _dirty = true;
-    }
-
-    public override void _Process(double delta)
-    {
-        using var frameWork = Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.Grass);
-        if (Error is not null || _disposed) return;
+        if (_whole <= 0 || Error is not null) return;
+        using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.Grass);
         try
         {
-            if (!_ini.Boolean("Grass", "bDrawShaderGrass") || _start <= _minimumStart + .5f) return;
-            var camera = GetViewport().GetCamera3D();
-            if (camera is null) return;
-            NativeXrFrustum? stereo = camera is XRCamera3D tracked ? NativeXrFrustum.Read(tracked) : null;
-            if (_ini.Boolean("Grass", "bGrassPointLighting")) throw new NotSupportedException("Grass point-light shader inputs have no shared owner.");
-            var position = camera.GlobalPosition / _units;
-            var direction = -camera.GlobalBasis.Z;
-            var eye = new NumericsVector3(position.X, -position.Z, position.Y);
-            var forward = NumericsVector3.Normalize(new(direction.X, -direction.Z, direction.Y));
-            // The display window has no bearing on the XR projections.
-            var referenceFov = stereo.HasValue ? _defaultFov :
-                new FalloutCameraProjection(camera.Fov, camera.Near / _units).ReferenceHorizontalFovDegrees;
-            var view = new FalloutGrassVisibility.View(eye, forward, referenceFov,
-                stereo.HasValue ? 1 : GetViewport().GetVisibleRect().Size.Aspect(),
-                camera.Near / _units, camera.Far / _units, referenceFov / _defaultFov);
-            if (_dirty || _lastEye is not { } previous ||
-                _lastStereo != stereo || new NumericsVector3(eye.X - previous.X, eye.Y - previous.Y, 0).Length() > 64 ||
-_unfinished)
-            {
-                var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                Update(view, stereo); _lastStereo = stereo; _lastEye = eye; _lastForward = forward; _dirty = false;
-                SetMeta("opennv_grass_population_milliseconds", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-            }
-            var frame = _environment.GrassFrame(camera, _ini, _start, _fade);
-            _lastFrame = frame;
-            _sampled.Clear();
-            foreach (var (key, live) in _live)
-            {
-                if (_sampled.Add(key.Grass)) live.Draw.Sample(frame);
-                else live.Draw.Show();
-                live.Draw.Grow((float)delta);
-            }
+            if (_lookedFrom is not { } before || before.DistanceTo(eye) >= Step) LookAround(eye);
+            Publish(loading);
+            foreach (var square in _squares.Values) Grow(square, delta, loading);
+            Light();
         }
         catch (Exception error)
         {
-            Error = error.Message; SetMeta("opennv_grass_error", Error);
+            Error = error.Message;
             GD.PushError($"OPENNV_GRASS_DIVERGENCE {error}");
         }
     }
 
-    private static readonly (int X, int Y)[] Around = [.. Enumerable.Range(0, 25).Select(index => (X: index / 5, Y: index % 5)).OrderBy(at => (at.X - 2) * (at.X - 2) + (at.Y - 2) * (at.Y - 2))];
-    private bool _unfinished;
-
-    private void Update(FalloutGrassVisibility.View view, NativeXrFrustum? stereo)
+    private void LookAround(Vector3 eye)
     {
-        NumericsVector3 Source(Vector3 point) => new(point.X / _units, -point.Z / _units, point.Y / _units);
-        bool Cell(FalloutLandscapeTransport land) => stereo is { } views ?
-            FalloutGrassVisibility.CellAdmitted(land, Source(views.Left.Position), _start + _fade) ||
-            FalloutGrassVisibility.CellAdmitted(land, Source(views.Right.Position), _start + _fade) :
-            FalloutGrassVisibility.CellAdmitted(land, view.Eye, _start + _fade);
-        // Grass stands all round the eye and not only where it looks: a turned head must not make any. What is past seeing goes a little later than it came.
-        bool Quadrant(FalloutLandscapeTransport land, byte quadrant, float slack)
+        _lookedFrom = eye;
+        foreach (var (at, _) in _squares.Where(pair => Away(pair.Key, eye) > Ends + Lingers).ToArray()) Leave(at);
+        foreach (var at in _lands.Keys) if (Away(at, eye) > Ends + Lingers + Side * _units * 2) _lands.TryRemove(at, out _);
+        var side = Side * _units; int x = (int)MathF.Floor(eye.X / side), y = (int)MathF.Floor(-eye.Z / side), reach = (int)MathF.Ceiling(Ends / side);
+        var missing = from north in Enumerable.Range(y - reach, reach * 2 + 1)
+                      from east in Enumerable.Range(x - reach, reach * 2 + 1)
+                      let away = Away((east, north), eye)
+                      where away <= Ends && !_squares.ContainsKey((east, north))
+                      orderby away
+                      select (east, north);
+        foreach (var at in missing) _squares.Add(at, new(FalloutContentWorkers.Run(() => WhatGrows(at), _cancellation.Token)));
+        foreach (var (at, square) in _squares) Thin(square, Away(at, eye));
+    }
+
+    /// <summary>How far a square is from the eye, seen from above.</summary>
+    private float Away((int X, int Y) square, Vector3 eye)
+    {
+        var side = Side * _units; float west = square.X * side, north = -(square.Y + 1) * side;
+        return new Vector2(eye.X - Math.Clamp(eye.X, west, west + side), eye.Z - Math.Clamp(eye.Z, north, north + side)).Length();
+    }
+
+    private FalloutLandscapeTransport? LandAt((int X, int Y) at) => _lands.GetOrAdd(at, key => new(() =>
+        FalloutExteriorGrid.CellAt(_records, _world, key) is { } cell
+            ? FalloutLandscapeTransportResolver.ResolveCell(_records, FalloutCellSceneReader.ReadDefinition(_records, cell), _persistentCell, _usual) : null)).Value;
+
+    private RuntimeNativeGrassModel ModelOf(string path) => _models.GetOrAdd(path, key => new(() => RuntimeNativeGrassModel.Read(_content, key))).Value;
+
+    private Tufts[] WhatGrows((int X, int Y) at)
+    {
+        if (LandAt(at) is not { } land) return [];
+        var water = FalloutGrassWater.Read(_records, FalloutCellSceneReader.ReadDefinition(_records, land.ActiveCell));
+        // The place alone decides what grows there, so whoever comes back finds it as it was.
+        var seed = unchecked(at.X * 73856093 ^ at.Y * 19349663); var chance = new Random(seed); var draws = new FalloutSharedUnsignedRandom(() => (uint)seed | 1);
+        return [.. from area in _areas.Build(land, _settings)
+                   from slot in area.Slots
+                   group _population.Prepare(land, area, slot, water, draws).Instances by slot.Grass into kind
+                   let all = kind.SelectMany(instances => instances).ToArray()
+                   where all.Length != 0
+                   select Gathered(kind.Key, all)];
+
+        Tufts Gathered(FalloutGrassDefinition grass, System.Numerics.Vector4[] tufts)
         {
-            var (center, half) = FalloutGrassVisibility.QuadrantBounds(land, quadrant); var reach = _start + _fade + slack;
-            bool Near(NumericsVector3 eye) { var (east, north) = (Math.Max(0, MathF.Abs(eye.X - center.X) - half.X), Math.Max(0, MathF.Abs(eye.Y - center.Y) - half.Y)); return east * east + north * north <= reach * reach; }
-            return stereo is { } views ? Near(Source(views.Left.Position)) || Near(Source(views.Right.Position)) : Near(view.Eye);
+            var model = ModelOf(grass.Model);
+            if ((grass.Flags & 1) != 0 && !model.HasNormals) throw new InvalidDataException($"GRAS {grass.Form} requires missing authored model normals.");
+            // Whoever stands farther back in the row goes first. The order must not follow the ground, or grass would thin out in stripes.
+            chance.Shuffle(tufts);
+            var places = new float[tufts.Length * Numbers]; Aabb? bounds = null;
+            for (var tuft = 0; tuft < tufts.Length; tuft++)
+            {
+                var numbers = places.AsSpan(tuft * Numbers, Numbers); var packed = tufts[tuft];
+                numbers[0] = numbers[5] = numbers[10] = 1;
+                (numbers[12], numbers[13], numbers[14], numbers[15]) = (packed.X, packed.Y, packed.Z, packed.W);
+                var stands = new Vector3(packed.X, packed.Z, -packed.Y) * _units;
+                bounds = bounds?.Expand(stands) ?? new(stands, Vector3.Zero);
+            }
+            // Up to twice as high as authored, by its own kind's chance, and half as high again far off.
+            var spare = (model.Radius * RuntimeNativeGrassLook.Highest(Farther) * (1 + MathF.Abs(grass.HeightRange)) * 1.5f + _maximumWind * model.MaximumAlphaSquared) * _units;
+            return new(grass, model, places, bounds!.Value.Grow(spare));
         }
-        // A few patches each frame, the nearest ones first.
-        var began = System.Diagnostics.Stopwatch.GetTimestamp(); _unfinished = false;
-        var centerX = FalloutGrassVisibility.CameraCell(view.Eye.X);
-        var centerY = FalloutGrassVisibility.CameraCell(view.Eye.Y);
-        _deferred = 0;
-        var admitted = new HashSet<FalloutFormKey>();
-        foreach (var (x, y) in Around)
+    }
+
+    // What has grown is put up a few squares at a time, all of a square at once.
+    private void Publish(bool loading)
+    {
+        var started = Stopwatch.GetTimestamp();
+        foreach (var (at, square) in _squares)
         {
-            if (!_cells.TryGetValue((centerX + x - 2, centerY + y - 2), out var cell)) continue;
-            var land = cell.Node.Source;
-            if (x is 0 or 4 || y is 0 or 4 || !Cell(land))
-            { RetireWhere(value => value.Cell == land.ActiveCell); continue; }
-            if (!FalloutGrassVisibility.HasSampleMargin(land.ActiveCoordinates, _center, _radius))
-            {
-                ++_deferred;
-                continue;
-            }
-            admitted.Add(land.ActiveCell);
-            for (byte quadrant = 0; quadrant < 4; quadrant++)
-            {
-                if (!Quadrant(land, quadrant, 128))
-                { if (!Quadrant(land, quadrant, 1024)) RetireWhere(value => value.Cell == land.ActiveCell && value.Quadrant == quadrant); continue; }
-                foreach (var area in cell.Areas.Where(area => area.Quadrant == quadrant))
-                    foreach (var slot in area.Slots)
-                    {
-                        var key = (slot.Grass.Form, area.Key);
-                        if (_live.ContainsKey(key)) continue;
-                        if (System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds > 1.5) { _unfinished = true; continue; }
-                        var batch = _population.Prepare(land, area, slot, cell.Water);
-                        if (batch.Instances.Length == 0) continue;
-                        if (!_models.TryGetValue(slot.Grass.Model, out var model))
-                            _models.Add(slot.Grass.Model, model = RuntimeNativeGrassModel.Read(_content, slot.Grass.Model));
-                        if ((slot.Grass.Flags & 1) != 0 && !model.HasNormals)
-                            throw new InvalidDataException($"GRAS {slot.Grass.Form} requires missing authored model normals.");
-                        if (!_materials.TryGetValue(slot.Grass.Form, out var material))
-                            _materials.Add(slot.Grass.Form, material = new() { Shader = _program });
-                        _live.Add(key, new(land.ActiveCell, quadrant,
-                            new(_root, _program, model, batch, _units, _maximumWind, material), batch.Instances.Length));
-                    }
-            }
+            if (square.Growing is not { IsCompleted: true } grown) continue;
+            square.Growing = null;
+            foreach (var tufts in grown.GetAwaiter().GetResult()) square.Standing.Add(Put(tufts));
+            Thin(square, Away(at, _lookedFrom!.Value));
+            if (!loading && Stopwatch.GetElapsedTime(started).TotalMilliseconds > PublishMilliseconds) return;
         }
-        // A large pan or a grid change can leave old batches entirely
-        // outside the new camera loop, including cached inactive terrain.
-        RetireWhere(value => !admitted.Contains(value.Cell));
     }
 
-    private void RetireWhere(Func<LiveArea, bool> predicate)
+    private Stand Put(Tufts tufts)
     {
-        foreach (var key in _live.Where(row => predicate(row.Value)).Select(row => row.Key).ToArray())
-        { _live[key].Draw.Dispose(); _live.Remove(key); }
+        if (!_looks.TryGetValue(tufts.Grass.Form, out var look)) _looks.Add(tufts.Grass.Form, look = new(tufts.Grass, tufts.Model, _units, _maximumWind, _whole, Farther));
+        var crowd = NativeHold.Keep(new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = tufts.Model.Mesh,
+            InstanceCount = tufts.Count,
+            CustomAabb = tufts.Bounds
+        });
+        RenderingServer.MultimeshSetBuffer(crowd.GetRid(), tufts.Places);
+        var node = new MultiMeshInstance3D { Multimesh = crowd, MaterialOverride = look.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        node.SetInstanceShaderParameter(Count, (float)tufts.Count);
+        AddChild(node);
+        return new(node, crowd, tufts.Count);
     }
 
-    public override void _ExitTree()
+    private void Thin(Square square, float away)
     {
-        if (_disposed) return;
-        _disposed = true;
-        foreach (var live in _live.Values) live.Draw.Dispose();
-        _live.Clear(); _cells.Clear();
-        foreach (var material in _materials.Values) { material.Shader = null; material.Dispose(); }
-        foreach (var model in _models.Values) model.Dispose();
-        _materials.Clear(); _models.Clear(); _program?.Dispose();
+        var share = RuntimeNativeGrassLook.Share(away, _whole, Ends);
+        foreach (var stand in square.Standing) stand.Show(share);
     }
+
+    // Grass that is made within sight comes up out of nothing in a second instead of being there at once.
+    private static void Grow(Square square, float seconds, bool atOnce)
+    {
+        if (square.Grown >= 1 || square.Growing is not null) return;
+        square.Grown = atOnce ? 1 : Math.Min(1, square.Grown + Math.Min(seconds, .05f));
+        foreach (var stand in square.Standing) stand.Node.SetInstanceShaderParameter(Grown, square.Grown);
+    }
+
+    private void Light()
+    {
+        if (Environment is not { } environment || !IsInstanceValid(environment) || GetViewport()?.GetCamera3D() is not { } camera) return;
+        _lastFrame = environment.GrassFrame(camera, _ini);
+        foreach (var look in _looks.Values) look.Sample(_lastFrame);
+    }
+
+    private void Leave((int X, int Y) at)
+    {
+        if (!_squares.Remove(at, out var square)) return;
+        foreach (var stand in square.Standing) stand.Node.QueueFree();
+    }
+
+    public override void _Notification(int what) { if (what == NotificationPredelete) _cancellation.Cancel(); }
 }

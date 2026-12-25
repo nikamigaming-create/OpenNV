@@ -15,7 +15,6 @@ internal sealed partial class NativeCellRoot : Node3D
     internal Presentation.Rendering.RayTracing.NativeRayScene Rays { get; } = new();
     internal RuntimeNativeExteriorEnvironment? Environment { get; set; }
     internal RuntimeNativeExteriorLod? DistantLand { get; set; }
-    internal RuntimeNativeGrassOwner? Grass { get; set; }
     internal RuntimeNativeWater? Water { get; set; }
 
     /// <summary>The pieces of land in this place, resident or kept for a return, without those that were freed.</summary>

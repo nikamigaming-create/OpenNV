@@ -54,8 +54,38 @@ internal partial class RuntimeNativeNpc
         PublishFace();
     }
 
+    /// <summary>Whether this face can take every one of these shapes.</summary>
+    internal bool HasFaceShapes(IEnumerable<string> names) => names.All(_faceTargets.ContainsKey);
+
+    /// <summary>Sets the mouth to exactly these shapes.</summary>
+    internal void ShapeMouth(ReadOnlySpan<(string Shape, float Weight)> shapes)
+    {
+        _speechFaceWeights.Clear();
+        foreach (var (shape, weight) in shapes) _speechFaceWeights[shape] = weight;
+        PublishFace();
+    }
+
+    private const float ExpressionChangePerSecond = 1.6f;
+    private readonly Dictionary<string, (float Shown, float Wanted)> _expression = new(StringComparer.Ordinal);
+
+    /// <summary>What the face shows beside what it says. It changes from one expression to the next over a moment.</summary>
+    internal void Express(IReadOnlyDictionary<string, float> expression)
+    {
+        foreach (var shape in _expression.Keys.ToArray()) _expression[shape] = _expression[shape] with { Wanted = 0 };
+        foreach (var (shape, weight) in expression)
+            if (_faceTargets.ContainsKey(shape)) _expression[shape] = _expression.GetValueOrDefault(shape) with { Wanted = weight };
+    }
+
+    private void AdvanceExpression(double delta)
+    {
+        var step = (float)delta * ExpressionChangePerSecond;
+        foreach (var (shape, (shown, wanted)) in _expression)
+            if (shown != wanted) _expression[shape] = (Mathf.MoveToward(shown, wanted, step), wanted);
+    }
+
     internal void AdvanceFaceAnimation(double delta)
     {
+        AdvanceExpression(delta);
         var lookDown = Skeleton.NamedMorphWeights.Where(value => value.Name == "LookDown")
             .Select(value => value.Weight).DefaultIfEmpty(0).Max();
         _blink?.Advance(delta, lookDown);
@@ -70,6 +100,7 @@ internal partial class RuntimeNativeNpc
         _wantedFace.Clear(); _boneFace.Clear();
         // Whatever was shown before and is not asked for any more goes back.
         foreach (var name in _faceWeights.Keys) _wantedFace[name] = 0;
+        foreach (var (name, (shown, _)) in _expression) _wantedFace[name] = shown;
         foreach (var (name, weight) in _speechFaceWeights) _wantedFace[name] = weight;
         if (_blink is not null) _wantedFace["BlinkLeft"] = _wantedFace["BlinkRight"] = _blink.Weight;
         // Native FaceGen copies the procedural channel group, then applies

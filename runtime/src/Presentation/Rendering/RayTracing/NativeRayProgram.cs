@@ -65,7 +65,8 @@ internal static class NativeRayProgram
         #version 460
         #extension GL_EXT_ray_query : require
         layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-        layout(set = 0, binding = 0) uniform accelerationStructureEXT world;
+        layout(set = 0, binding = 0) uniform accelerationStructureEXT near_world;
+        layout(set = 0, binding = 5) uniform accelerationStructureEXT land;
         layout(set = 0, binding = 1) uniform sampler2D depths;
         layout(set = 0, binding = 2) uniform sampler2D raw;
         layout(rgba16f, set = 0, binding = 3) uniform restrict writeonly image2D result;
@@ -80,8 +81,8 @@ internal static class NativeRayProgram
         } view;
         layout(push_constant, std430) uniform Pass { int pass; int share; int beside; int lamps; } what;
 
-        // Which rays meet what: all that is near, the distant land, what was shipped to stand on it, near things that are not the fitting of a lamp, and walls and houses.
-        const uint NEAR = 0x0D, FAR = 0x02, HORIZON = 0x10, THINGS = 0x01, SHELL = 0x08;
+        // Which rays meet what: all that is near, the distant ground, what was shipped to stand on it, everything else that stands on it, near things that are not the fitting of a lamp, and walls and houses.
+        const uint NEAR = 0x0D, FAR = 0x02, HORIZON = 0x10, STANDING = 0x20, THINGS = 0x01, SHELL = 0x08;
 
         ivec2 size() { return ivec2(view.lens.zw); }
         ivec2 answers() { return (size() + what.share - 1) / what.share; }
@@ -113,12 +114,14 @@ internal static class NativeRayProgram
 
         bool blocked(vec3 from, vec3 toward, uint kinds, float begins, float ends) {
             rayQueryEXT ray;
-            rayQueryInitializeEXT(ray, world, gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT, kinds, from, begins, toward, ends);
+            const uint first = gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT;
+            if ((kinds & NEAR) != 0) rayQueryInitializeEXT(ray, near_world, first, kinds, from, begins, toward, ends);
+            else rayQueryInitializeEXT(ray, land, first, kinds, from, begins, toward, ends);
             while (rayQueryProceedEXT(ray)) { }
             return rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
-        uint far_kinds(vec3 from) { return length(from.xz - view.full.xy) < view.full.z ? FAR : FAR | HORIZON; }
+        uint far_things(vec3 from) { return length(from.xz - view.full.xy) < view.full.z ? STANDING : STANDING | HORIZON; }
 
         // How far a ray goes before it leaves the full world; nothing when it starts outside.
         float leaves_full_world(vec3 from, vec3 toward) {
@@ -149,8 +152,9 @@ internal static class NativeRayProgram
             vec3 toward = normalize(view.sun.xyz + around(view.sun.xyz, float(part) * 2.39996, sqrt((float(part) + 0.5) / 16.0) * view.sun.w));
             float leaves = leaves_full_world(at.place, toward);
             if (leaves > 0.0 && blocked(at.place, toward, NEAR, 0.0, leaves + 60.0)) return 0.0;
-            // The distant land is still there underneath the full world, a little above or below what it stands for.
-            return blocked(at.place, toward, far_kinds(at.place), max(6.0, leaves), 20000.0) ? 0.0 : 1.0;
+            if (blocked(at.place, toward, far_things(at.place), leaves, 20000.0)) return 0.0;
+            // The distant ground is a little coarser for rays than it looks, so it may lie above the very place they begin at.
+            return blocked(at.place, toward, FAR, max(6.0, leaves), 20000.0) ? 0.0 : 1.0;
         }
         float sky_open(Surface at, int part) {
             // Corners darken until, far off, what they darken is only a few dots across.
@@ -158,7 +162,7 @@ internal static class NativeRayProgram
             if (gone >= 1.0) return 1.0;
             float share = (float(part) + 0.5) / 16.0;
             vec3 toward = normalize(at.facing * sqrt(1.0 - share) + around(at.facing, float(part) * 2.39996, sqrt(share)));
-            uint around_it = leaves_full_world(at.place, toward) > 0.0 ? NEAR : far_kinds(at.place);
+            uint around_it = leaves_full_world(at.place, toward) > 0.0 ? NEAR : FAR | far_things(at.place);
             return blocked(at.place, toward, around_it, 0.0, 0.3 + 2.2 * fract(float(part) * 0.618034)) ? gone : 1.0;
         }
         void sun_and_sky(ivec2 at) {

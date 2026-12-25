@@ -54,8 +54,7 @@ internal sealed partial class NativeGround : Node3D
     private FalloutLandscapeTexture _usual = null!;
     private NativeFarPictures _pictures = null!;
     private Task<Read[]>? _reading;
-    private NativeRayScene? _rays;
-    private NativeRayScene.Piece[] _standing = [];
+    private NativeRayWorld _rays = null!;
     private float _spacing, _tiling, _units;
 
     /// <summary>Whether all of it is there.</summary>
@@ -69,8 +68,9 @@ internal sealed partial class NativeGround : Node3D
     internal float Span { get; private set; }
     internal object State => new { whole = Whole, squares = _squares.Count, cells = _known.Count, pictures = _pictures.Count, faults = _faults.Count };
 
-    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutFormKey world, FalloutFormKey beyond, float units)
+    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutFormKey world, FalloutFormKey beyond, float units, NativeRayWorld rays)
     {
+        _rays = rays;
         Name = "OwnedGround";
         var settings = FalloutInstallationSettings.Read(source);
         _usual = FalloutLandscapeTransportResolver.ReadDefaultTexture(settings);
@@ -137,28 +137,11 @@ internal sealed partial class NativeGround : Node3D
             Span = new Vector2(_known.Max(cell => cell.X) - _known.Min(cell => cell.X) + 1, _known.Max(cell => cell.Y) - _known.Min(cell => cell.Y) + 1).Length() *
                 FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units;
         Whole = true;
-        if (IsInsideTree()) MeetRays();
+        if (NativeRayScene.Supported) foreach (var square in _squares) if (square.Solid is { } solid) _rays.Stand(solid, Transform3D.Identity, NativeRayScene.Far);
     }
 
     private Vector3 Corner((int X, int Y) west) =>
         new Vector3(west.X, 0, -west.Y) * (FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units);
-
-    // The land goes from place to place, and each has rays of its own.
-    public override void _EnterTree() => MeetRays();
-
-    public override void _ExitTree()
-    {
-        foreach (var piece in _standing) _rays!.Leave(piece);
-        _standing = []; _rays = null;
-    }
-
-    private void MeetRays()
-    {
-        _rays = NativeRayScene.PlaceOf(this);
-        if (_rays is { } rays)
-            _standing = [.. _squares.Select(square => square.Solid).OfType<NativeRayShape>().Select(solid => rays.Stand(solid, Transform3D.Identity, NativeRayScene.Far))];
-    }
-
     internal Task Stop()
     {
         _cancellation.Cancel();

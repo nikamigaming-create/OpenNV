@@ -15,10 +15,11 @@ internal static class RuntimeNativeSpeedTree
     internal const string ResourceIdentity = "Owned tree";
     /// <summary>Game units to one unit of a tree file.</summary>
     internal const float Scale = 10;
-    private const float ThinnedFrom = 45, ThinnedMargin = 6;
     private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey Tree, int Seed), Grown>> Made = new();
     private static readonly object Gate = new();
-    private sealed record Grown(ArrayMesh Near, ArrayMesh Far, Vector3[] Shade, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
+    // In metres.
+    private const float TallestBush = 3;
+    private sealed record Grown(ArrayMesh Shape, Vector3[] Shade, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
 
     /// <summary>Which of a tree's few shapes stands at a place. Each place always holds the same one.</summary>
     internal static int SeedOf(FalloutPluginStack records, FalloutFormKey tree, FalloutFormKey reference)
@@ -34,18 +35,18 @@ internal static class RuntimeNativeSpeedTree
         lock (Gate)
         {
             var made = Made.GetOrCreateValue(content);
-            if (!made.TryGetValue((tree, seed), out var grown) || !GodotObject.IsInstanceValid(grown.Near)) made[(tree, seed)] = grown = Grow(records.GetEffective(tree), content, model, seed, units);
+            if (!made.TryGetValue((tree, seed), out var grown) || !GodotObject.IsInstanceValid(grown.Shape)) made[(tree, seed)] = grown = Grow(records.GetEffective(tree), content, model, seed, units);
             return grown;
         }
     }
 
-    /// <summary>The thinned shape of the very tree that stands at a place, for seeing it from afar.</summary>
+    /// <summary>The shape of the very tree that stands at a place.</summary>
     /// <returns>Its shape, and the corners of the triangles that keep the sun away in its place.</returns>
     internal static (ArrayMesh Mesh, Vector3[] Shade) FarShape(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference,
         string model, float units)
     {
         var grown = Known(records, content, tree, reference, model, units);
-        return (grown.Far, grown.Shade);
+        return (grown.Shape, grown.Shade);
     }
 
     internal static Node3D Place(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model,
@@ -53,10 +54,8 @@ internal static class RuntimeNativeSpeedTree
     {
         var grown = Known(records, content, tree, reference, model, units);
         var root = new Node3D { Name = $"Reference_{reference}" };
-        var near = new MeshInstance3D { Name = "Tree", Mesh = grown.Near, VisibilityRangeEnd = ThinnedFrom, VisibilityRangeEndMargin = ThinnedMargin };
-        var far = new MeshInstance3D { Name = "ThinnedTree", Mesh = grown.Far, VisibilityRangeBegin = ThinnedFrom, VisibilityRangeBeginMargin = ThinnedMargin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        root.AddChild(near); root.AddChild(far);
-        foreach (var mesh in new[] { near, far }) NativeExteriorDetailBlend.Mark(mesh, NativeExteriorDetailBlend.NearOnly);
+        var standing = new MeshInstance3D { Name = "Tree", Mesh = grown.Shape };
+        root.AddChild(standing); NativeExteriorDetailBlend.Mark(standing, NativeExteriorDetailBlend.NearOnly);
         if (grown.Obstacles.Count != 0)
         {
             var body = new StaticBody3D { Name = "Trunk", CollisionLayer = collisionLayer, CollisionMask = 0 }; var size = Scale * units;
@@ -71,11 +70,9 @@ internal static class RuntimeNativeSpeedTree
         return root;
     }
 
-    /// <summary>A shrub or tree as plain meshes, near and thinned out, for land that has its own sky.</summary>
-    internal static (ArrayMesh Near, ArrayMesh Far) Shape(RuntimeLiveContentSource content, string model, string leaves, int seed, float units)
-    {
-        var grown = Make("shape", content, model, "textures\\trees\\leaves\\" + leaves, .5f, .05f, .07f, .35f, seed, units, true); return (grown.Near, grown.Far);
-    }
+    /// <summary>A shrub or tree as a plain mesh, for land that has its own sky.</summary>
+    internal static ArrayMesh Shape(RuntimeLiveContentSource content, string model, string leaves, int seed, float units) =>
+        Make("shape", content, model, "textures\\trees\\leaves\\" + leaves, .5f, .05f, .07f, .35f, seed, units, true).Shape;
 
     private static Grown Grow(FalloutPluginRecord record, RuntimeLiveContentSource content, string model, int seed, float units)
     {
@@ -119,14 +116,14 @@ internal static class RuntimeNativeSpeedTree
             if (!content.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException($"Tree picture {path} is missing.", path);
             var shader = NativeShaderPrograms.For(plain ? Plain(leaves) : Code(leaves));
             var material = NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity });
-            material.SetShaderParameter("picture", NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path));
+            material.SetShaderParameter("picture", NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path, holes: leaves));
             if (leaves) { material.SetShaderParameter("rock", Math.Clamp(rock, 0, 8)); material.SetShaderParameter("rustle", Math.Clamp(rustle, 0, 8)); }
             return material;
         }
         var bark = Material(false, "textures\\trees\\branches\\" + FileName(file.Bark) + ".dds");
         var leaf = file.Leaves.Count == 0 || picture is null ? null : Material(true, picture);
         var size = Scale * units; var middle = (growth.Low + growth.High) / 2; var half = MathF.Max(.001f, (growth.High - growth.Low).Length() / 2);
-        ArrayMesh Build(int every, float larger)
+        ArrayMesh Build()
         {
             var mesh = NativeHold.Keep(new ArrayMesh());
             if (growth.Points.Count != 0)
@@ -136,15 +133,17 @@ internal static class RuntimeNativeSpeedTree
                 arrays[(int)Mesh.ArrayType.Normal] = growth.Normals.Select(Scene).ToArray();
                 arrays[(int)Mesh.ArrayType.TexUV] = growth.Texture.Select(at => new Vector2(at.X, at.Y)).ToArray();
                 arrays[(int)Mesh.ArrayType.Color] = growth.Points.Select(point => { var lit = 1 - branchDim * (1 - Math.Clamp((point - middle).Length() / half, 0, 1)); return new Color(lit, lit, lit); }).ToArray();
-                arrays[(int)Mesh.ArrayType.Index] = every > 1 ? Boughs(growth.Triangles, 200) : growth.Triangles.ToArray();
-                mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
+                arrays[(int)Mesh.ArrayType.Index] = growth.Triangles.ToArray();
+                // Leaves hide the twigs of a bush. A tree is seen by them.
+                using var coarser = size * (growth.High.Z - growth.Low.Z) < TallestBush && growth.Leaves.Count != 0 ? NativeUnseenDetail.OfTwigs(arrays) : NativeUnseenDetail.Of(arrays);
+                mesh.AddTriangles(arrays, coarser: coarser); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
             }
             if (leaf is not null && growth.Leaves.Count != 0)
             {
-                var places = growth.Leaves.Where((_, index) => index % every == 0).ToArray();
-                var points = new Vector3[places.Length * 4]; var normals = new Vector3[points.Length]; var uv = new Vector2[points.Length]; var corners = new Vector2[points.Length];
-                var colours = new Color[points.Length]; var triangles = new int[places.Length * 6];
-                for (var index = 0; index < places.Length; index++)
+                var places = growth.Leaves;
+                var points = new Vector3[places.Count * 4]; var normals = new Vector3[points.Length]; var uv = new Vector2[points.Length]; var corners = new Vector2[points.Length];
+                var colours = new Color[points.Length]; var triangles = new int[places.Count * 6];
+                for (var index = 0; index < places.Count; index++)
                 {
                     var place = places[index]; var card = file.Leaves[place.Leaf]; var lit = 1 - leafDim * (1 - place.Shade);
                     var tint = new Color(Math.Clamp(card.Tint[0], 0, 1) * lit, Math.Clamp(card.Tint[1], 0, 1) * lit, Math.Clamp(card.Tint[2], 0, 1) * lit, place.Chance);
@@ -152,7 +151,7 @@ internal static class RuntimeNativeSpeedTree
                     {
                         var at = index * 4 + corner; float right = corner is 0 or 3 ? 1 : 0, up = corner is 0 or 1 ? 1 : 0;
                         points[at] = Scene(place.Point) * size; normals[at] = Scene(place.Outward); colours[at] = tint;
-                        corners[at] = new Vector2((right - card.PivotX) * card.Width, (up - card.PivotY) * card.Height) * size * larger;
+                        corners[at] = new Vector2((right - card.PivotX) * card.Width, (up - card.PivotY) * card.Height) * size;
                         uv[at] = new Vector2(card.Corners[corner * 2], 1 - card.Corners[corner * 2 + 1]);
                     }
                     int first = index * 4, t = index * 6; (triangles[t], triangles[t + 1], triangles[t + 2], triangles[t + 3], triangles[t + 4], triangles[t + 5]) = (first, first + 2, first + 1, first, first + 3, first + 2);
@@ -162,18 +161,18 @@ internal static class RuntimeNativeSpeedTree
                 arrays[(int)Mesh.ArrayType.Color] = colours; arrays[(int)Mesh.ArrayType.Index] = triangles;
                 mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, leaf);
                 // The cards stand out beyond the points they hang on.
-                var reach = file.Leaves.Max(card => MathF.Max(card.Width, card.Height)) * size * larger;
+                var reach = file.Leaves.Max(card => MathF.Max(card.Width, card.Height)) * size;
                 mesh.CustomAabb = new Aabb(Scene(growth.Low) * size, Vector3.Zero).Expand(Scene(growth.High) * size).Grow(reach);
             }
             return mesh;
         }
-        const int farLeaves = 4; const float farLeafSize = 1.7f;
-        var near = Build(1, 1); var far = Build(farLeaves, farLeafSize);
+        // A few larger leaves keep the sun away as well as all of them.
+        const int every = 4; const float larger = 1.7f;
         Vector3[] shade = [.. Boughs(growth.Triangles, 60).Select(point => Scene(growth.Points[point]) * size),
-            .. growth.Leaves.Where((_, index) => index % farLeaves == 0).SelectMany((place, number) =>
-                LeafShade(Scene(place.Point) * size, file.Leaves[place.Leaf].Width * size * farLeafSize, file.Leaves[place.Leaf].Height * size * farLeafSize, number))];
+            .. growth.Leaves.Where((_, index) => index % every == 0).SelectMany((place, number) =>
+                LeafShade(Scene(place.Point) * size, file.Leaves[place.Leaf].Width * size * larger, file.Leaves[place.Leaf].Height * size * larger, number))];
         GD.Print($"OPENNV_TREE_GROWN tree={name} model={model} seed={seed} branchTriangles={growth.Triangles.Count / 3} leaves={growth.Leaves.Count} low={growth.Low * Scale} high={growth.High * Scale}");
-        return new(near, far, shade, file.Obstacles, growth.Leaves.Count, growth.Triangles.Count / 3 + growth.Leaves.Count * 2);
+        return new(Build(), shade, file.Obstacles, growth.Leaves.Count, growth.Triangles.Count / 3 + growth.Leaves.Count * 2);
     }
 
     private static Vector3 Scene(System.Numerics.Vector3 value) => new(value.X, value.Z, -value.Y);
@@ -184,9 +183,12 @@ internal static class RuntimeNativeSpeedTree
         render_mode {{(leaves ? "cull_disabled, " : "")}}skip_vertex_transform;
         uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, {{(leaves ? "repeat_disable" : "repeat_enable")}};
         uniform float rock = 1.0; uniform float rustle = 1.0;
+        varying vec3 leaf_spot; // where on the tree it is, whatever the wind does
+        {{NativeLeafGaps.ShaderSource}}
         void vertex() {
             {{(leaves ? """
             float turn = (sin(TIME * rock * 1.3 + COLOR.a * 31.0) * 0.05 + sin(TIME * rustle * 3.1 + COLOR.a * 57.0) * 0.02) + (COLOR.a - 0.5) * 0.5;
+            leaf_spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(UV2, 0.0);
             vec2 corner = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * UV2 * length(MODEL_MATRIX[1].xyz);
             VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(corner, 0.0);
             """ : "VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;")}}
@@ -195,11 +197,11 @@ internal static class RuntimeNativeSpeedTree
         void fragment() {
             vec4 seen = texture(picture, UV);
             {{(leaves ? """
-            vec2 span = UV * vec2(textureSize(picture, 0)); float level = max(0.0, 0.5 * log2(max(dot(dFdx(span), dFdx(span)), dot(dFdy(span), dFdy(span)))));
-            if (seen.a * (1.0 + level * 0.3) < 0.33) discard;
+            if (seen.a < leaf_least(0.33, textureQueryLod(picture, UV).x, textureSize(picture, 0), leaf_spot, false)) discard;
             NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.5)); BACKLIGHT = seen.rgb * 0.35;
             """ : "")}}
-            ALBEDO = seen.rgb * COLOR.rgb * 0.85; SPECULAR = 0.1; ROUGHNESS = 1.0;
+            // These pictures were made for light that is reckoned with their own numbers; in this light the leaves would be nearly black.
+            ALBEDO = seen.rgb * COLOR.rgb * {{(leaves ? "2.3" : "1.3")}}; SPECULAR = 0.1; ROUGHNESS = 1.0;
         }
         """;
 
@@ -208,6 +210,8 @@ internal static class RuntimeNativeSpeedTree
         render_mode {{(leaves ? "cull_disabled, " : "")}}ambient_light_disabled, skip_vertex_transform;
         uniform sampler2D picture : filter_linear_mipmap_anisotropic, {{(leaves ? "repeat_disable" : "repeat_enable")}};
         uniform float rock = 1.0; uniform float rustle = 1.0;
+        varying vec3 leaf_spot; // where on the tree it is, whatever the wind does
+        {{NativeLeafGaps.ShaderSource}}
         {{NativeNifMaterialEnvironment.ShaderSource}}
         {{RetailVertexFog.ShaderSource}}
         {{NativeExteriorDetailBlend.NearDeclarations}}
@@ -216,6 +220,7 @@ internal static class RuntimeNativeSpeedTree
             {{(leaves ? """
             // A leaf card hangs at its point and turns to whoever looks at it.
             float turn = (sin(TIME * rock * 1.3 + COLOR.a * 31.0) * 0.05 + sin(TIME * rustle * 3.1 + COLOR.a * 57.0) * 0.02) + (COLOR.a - 0.5) * 0.5;
+            leaf_spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(UV2, 0.0);
             vec2 corner = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * UV2 * length(MODEL_MATRIX[1].xyz);
             VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(corner, 0.0);
             """ : "VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;")}}
@@ -225,9 +230,7 @@ internal static class RuntimeNativeSpeedTree
             {{NativeExteriorDetailBlend.NearFragment}}
             vec4 seen = texture(picture, UV);
             {{(leaves ? """
-            // Far off the finest twigs would vanish between the smaller pictures; they are kept as dense as near by.
-            vec2 span = UV * vec2(textureSize(picture, 0)); float level = max(0.0, 0.5 * log2(max(dot(dFdx(span), dFdx(span)), dot(dFdy(span), dFdy(span)))));
-            if (seen.a * (1.0 + level * 0.3) < 0.33) discard;
+            if (seen.a < leaf_least(0.33, textureQueryLod(picture, UV).x, textureSize(picture, 0), leaf_spot, false)) discard;
             """ : "")}}
             {{(leaves ? "" : "NORMAL = FRONT_FACING ? NORMAL : -NORMAL;")}}
             ALBEDO = seen.rgb * COLOR.rgb; SPECULAR = 0.0; ROUGHNESS = 1.0;

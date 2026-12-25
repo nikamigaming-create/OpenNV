@@ -185,7 +185,7 @@ public partial class RuntimeCoordinator
             loadingFeedback = _loadingScreen?.State ?? _nativeLoadingProgress?.State,
             cell = _nativeActiveCell?.Cell.FormKey.ToString(),
             exteriorLod = cellNodes.OfType<RuntimeNativeExteriorLod>().SingleOrDefault()?.State,
-            exteriorGrass = !detailed ? null : cellNodes.OfType<RuntimeNativeGrassOwner>().SingleOrDefault()?.State,
+            exteriorGrass = !detailed ? null : cellNodes.OfType<RuntimeNativeExteriorLod>().SingleOrDefault()?.Grass.State,
             imposters = _nativeReferencePresentation?.ImposterState,
             exteriorStreaming = CaptureNativeStreamingState(cellNodes),
             resourceCache = RuntimeLiveContentSource.Current?.CacheState,

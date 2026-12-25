@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -20,6 +21,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private Func<bool> _inRuins = null!;
     private RuntimeNativeExteriorStandIns _standIns = null!;
     private NativeGround _ground = null!;
+    /// <summary>What grows on the land.</summary>
+    internal RuntimeNativeGrassOwner Grass { get; } = new();
     private FalloutFormKey _world;
     private float _units;
     private bool _loading;
@@ -40,9 +43,14 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private ImageTexture? _cells;
     private (int X, int Y)[] _loadedCells = [];
     private Vector4 _loadedBounds;
+    // The land goes along from place to place, and rays meet the same land everywhere.
+    private readonly NativeRayWorld _rays = new();
     private int _cellRadius;
 
     private bool Reading => _read is not null || _arrived is not null;
+    /// <summary>Whether everything stands, out to the horizon.</summary>
+    internal RuntimeNativeExteriorStandIns StandIns => _standIns;
+    internal bool Whole => _ground.Whole && !_standIns.Busy && !Grass.Busy;
     internal object State => new
     {
         sourceTiles = _catalog.Blocks.Count,
@@ -67,14 +75,16 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
         var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
         _ground = new();
-        _ground.Configure(records, source, _world, shown, units);
+        _ground.Configure(records, source, _world, shown, units, _rays);
         _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins;
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
-        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, grid.Radius, stands, emittance);
+        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, stands, emittance, _rays);
+        Grass.Configure(source, records, _world, grid.PersistentCell, units);
         AddChild(_standIns);
         AddChild(_ground);
+        AddChild(Grass);
     }
 
     /// <summary>Tells the distant land where the full world stands, so that it gives way there and nowhere else.</summary>
@@ -128,7 +138,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         try
         {
             Advance(viewPosition, 0);
-            while (!_ground.Whole || Reading && !(_landWhole && _thingsWhole) || _standIns.Busy)
+            while (!_ground.Whole || Reading && !(_landWhole && _thingsWhole) || _standIns.Busy || Grass.Busy)
             {
                 _cancellation.Token.ThrowIfCancellationRequested();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -151,7 +161,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     // The land is kept while the player is indoors, and comes back into another scene.
     public override void _EnterTree()
     {
-        foreach (var tile in _tiles.Values) tile.MeetRays();
+        if (NativeRayScene.PlaceOf(this) is { } place) place.Land = _rays;
     }
 
     public override void _Process(double delta)
@@ -173,12 +183,13 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
             if (read.Exception is { } failure) Report("source-read", failure.GetBaseException());
         }
         var waiting = _arrived is { Count: not 0 };
-        NativePublicationBudget.SetPending(true, waiting || _standIns.Uploading);
+        NativePublicationBudget.SetPending(true, waiting);
         using (Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.FarThings))
         {
-            if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns.Load(eye, _loading);
-            _standIns.Show(eye, _loading ? null : GetViewport().GetCamera3D(), delta);
+            _standIns.Load();
+            _standIns.Follow();
         }
+        Grass.Advance(eye, delta, _loading || FreeFlight.Settling);
         if (_standIns.WholeHorizon) foreach (var tile in _tiles.Values) tile.Things.Want(false, atOnce: true);
         if (_arrived is { } arrived) Publish(arrived);
         if (Reading || !_ground.Whole) return;
@@ -327,7 +338,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         foreach (var block in _tiles.Where(pair => !pair.Value.Shown && !needed.Contains(pair.Key)).Select(pair => pair.Key).ToArray())
         {
             _tiles.Remove(block, out var replaced);
-            replaced!.Root.Free();
+            replaced!.Free();
         }
     }
 
@@ -341,6 +352,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     public override void _Notification(int what)
     {
         if (what != NotificationPredelete) return;
+        foreach (var tile in _tiles.Values) { tile.Land.LeaveRays(); tile.Things.LeaveRays(); }
+        _rays.Retire();
         _ = StopReading();
     }
 

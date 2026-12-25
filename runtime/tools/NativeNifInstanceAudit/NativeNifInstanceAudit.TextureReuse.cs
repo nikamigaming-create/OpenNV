@@ -9,7 +9,7 @@ public partial class NativeNifInstanceAudit
         var cache = new NativeDdsTextureCache(32, 2);
         var payload = new byte[] { 17 };
         var changed = new byte[] { 91 };
-        var key = new NativeDdsTextureCache.Key("owned.dds", false, "textures/owned.dds");
+        var key = new NativeDdsTextureCache.Key("owned.dds", false, false, "textures/owned.dds");
         var created = new List<Texture2D>();
         (Texture2D Texture, long Bytes) Create(byte[] bytes)
         {

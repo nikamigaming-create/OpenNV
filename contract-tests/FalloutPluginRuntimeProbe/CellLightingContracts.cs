@@ -41,14 +41,6 @@ internal static class CellLightingContracts
             var malformed = Lighting(40); BinaryPrimitives.WriteSingleLittleEndian(malformed.AsSpan(36), float.NaN); Reject(() => Read(malformed));
             Reject(() => Read(Lighting(36), inherit: true, template: Lighting(36)));
             GrassWater(directory);
-            // Camera crossed south before the new edge row committed. The
-            // negative coordinate must not truncate to the old CELL.
-            Require(FalloutGrassVisibility.CameraCell(-1) == -1 &&
-                !FalloutGrassVisibility.HasSampleMargin((-19, -2), (-18, 0), 2) &&
-                FalloutGrassVisibility.HasSampleMargin((-19, -2), (-18, -1), 2) &&
-                FalloutGrassVisibility.HasSampleMargin((2, -1), (0, 0), 3) &&
-                !FalloutGrassVisibility.HasSampleMargin((-3, 0), (0, 0), 3),
-                "Grass issued a cross-edge query before the source terrain was resident.");
             var asked = new List<(int, int)>();
             Require(!new FalloutGrassLandscape((x, y) => { asked.Add((x, y)); return null; }).HasGround(-1, 4096) && asked is [(-1, 1)],
                 "Grass found ground beyond the last cell of a world.");

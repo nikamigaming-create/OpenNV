@@ -88,6 +88,7 @@ $probes = @(
     "RuntimeLaunchContractProbe",
     "ClassicFrameContractProbe",
     "ClassicCharacterContractProbe",
+    "ClassicCastProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
     "ClassicMapInitializationProbe",

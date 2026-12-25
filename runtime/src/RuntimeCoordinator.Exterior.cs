@@ -336,7 +336,7 @@ public partial class RuntimeCoordinator
             if (prepared.Landscapes[cell.FormKey] is not { } source) continue;
             var preparation = new RuntimeNativeLandscapeTransportBuilder.Assembly(source,
                 _configuration.World.GameUnitsToMeters);
-            _nativeLandPreparations.Add(preparation); root.Grass?.Prepare(source);
+            _nativeLandPreparations.Add(preparation);
             _nativeGridUploads.Enqueue((cell.FormKey.ToString(), () =>
             {
                 while (!preparation.Advance()) if (!NativePublicationBudget.Room) return false;
@@ -467,8 +467,6 @@ public partial class RuntimeCoordinator
             _nativeLandLastUse.Remove(land.Source.ActiveCell); land.QueueFree();
         }
         Mark("terrain-residency");
-        root.Grass!.Register(root.Landscapes, grid.Scene.Cell.Coordinates!.Value, grid.Radius);
-        Mark("grass");
         _nativeReferenceEvents!.SetResidency(grid.Scene, root);
         _nativeReferencePresentation!.PublishImposterRegions();
         Mark("reference-events");
@@ -576,12 +574,7 @@ public partial class RuntimeCoordinator
         sky.Configure(_nativePluginStack!, _nativeSkyLighting!, () => _nativeGameTime!.ClockHour, _configuration.World.GameUnitsToMeters, this, shadowDistance);
         root.AddChild(sky);
         root.Environment = sky;
-        var grass = new RuntimeNativeGrassOwner { Name = "OwnedTerrainGrass" };
-        grass.Configure(root, RuntimeLiveContentSource.Current!, _nativePluginStack!, sky, _configuration.World.GameUnitsToMeters);
-        grass.Register(root.Landscapes,
-            cell.Coordinates ?? throw new InvalidDataException("Exterior grass has no active CELL coordinates."), diameter / 2);
-        root.AddChild(grass);
-        root.Grass = grass;
+        if (root.DistantLand is { } land) land.Grass.Environment = sky;
         var wind = new RuntimeNativeWind { Name = "ExteriorWindOwner" };
         FalloutFormKey? windWeather = null;
         float windSpeed = 0;

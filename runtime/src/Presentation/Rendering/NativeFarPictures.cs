@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
@@ -11,7 +12,7 @@ internal sealed class NativeFarPictures : IDisposable
 {
     internal const int Side = 256; private const int Most = 2048;
     private readonly object _gate = new();
-    private readonly Dictionary<string, int> _layers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string Path, bool Holes), int> _layers = new();
     private readonly List<Image?> _images = [null];
     private readonly Queue<int> _changed = [];
     private readonly Func<string, byte[]?> _read;
@@ -27,24 +28,27 @@ internal sealed class NativeFarPictures : IDisposable
     internal NativeFarPictures(Func<string, byte[]?> read, int side = Side, int first = 512) => (_read, _side, _first) = (read, side, first);
 
     /// <summary>The place of a picture in the stack, or less than nothing if there is none. Any thread may ask.</summary>
-    internal int Take(string path)
+    /// <param name="holes">Whatever is less solid in it is cut out, as with leaves.</param>
+    internal int Take(string path, bool holes = false)
     {
-        lock (_gate) if (_retired) return -1; else if (_layers.TryGetValue(path, out var known)) return known;
-        var image = Small(path);
+        var key = (path.ToLowerInvariant(), holes);
+        lock (_gate) if (_retired) return -1; else if (_layers.TryGetValue(key, out var known)) return known;
+        var image = Small(path, holes);
         lock (_gate)
         {
-            if (_layers.TryGetValue(path, out var raced)) { image?.Dispose(); return raced; }
+            if (_layers.TryGetValue(key, out var raced)) { image?.Dispose(); return raced; }
             if (image is null) return -1;
             if (_retired || _images.Count >= Most) { image.Dispose(); return -1; }
             var layer = _images.Count;
-            _images.Add(image); _layers.Add(path, layer); _changed.Enqueue(layer);
+            _images.Add(image); _layers.Add(key, layer); _changed.Enqueue(layer);
             return layer;
         }
     }
 
-    private Image? Small(string path)
+    private Image? Small(string path, bool holes)
     {
         if (_read(path) is not { } payload) return null;
+        if (holes) payload = FalloutLeafPicture.Keep(payload);
         if (NativeDdsPart.Take(payload, _side) is { } part) return part;
         var image = NativeHold.Keep(new Image());
         if (image.LoadDdsFromBuffer(payload) != Error.Ok || image.IsEmpty() || image.IsCompressed() && image.Decompress() != Error.Ok) { image.Dispose(); return null; }

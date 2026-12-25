@@ -143,6 +143,7 @@ internal static class NativeNifLightingMaterial
                 {{NativeNifEmittanceMaterial.ShaderSource}}
                 {{NativeExteriorDetailBlend.NearDeclarations}}
                 {{NativeNifBillboard.ShaderSource}}
+                {{NativeLeafGaps.ShaderSource}}
                 void vertex() {
                     if (source_billboard_mode >= 0) {
                         MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
@@ -175,7 +176,7 @@ internal static class NativeNifLightingMaterial
                     }
                     base *= base_factor;
                     if (use_vertex_alpha) base.a *= COLOR.a;
-                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "")}}
+                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold, state.Blend)})) discard;" : "")}}
                     source_specular_mask = 1.0;
                     if (use_normal_map) {
                         vec4 normal_sample = texture(normal_map, material_uv);
@@ -223,10 +224,21 @@ internal static class NativeNifLightingMaterial
         material.SetShaderParameter("use_" + slot + "_map", texture is not null);
     }
 
-    private static string TestExpression(byte function, byte threshold)
+    // What has gaps keeps as much of itself as there is, however far away it is.
+    private static string TestExpression(byte function, byte threshold, FalloutNifBlendMode blend) => function is not (4 or 6)
+        ? TestExpression(function, threshold)
+        : TestExpression(function, threshold).Replace(Number(threshold), $"(use_base_map ? leaf_least({Number(threshold)}, textureQueryLod(base_map, UV).x, textureSize(base_map, 0), " +
+            $"(INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, {(blend == FalloutNifBlendMode.Opaque ? "false" : "true")}) : {Number(threshold)})", StringComparison.Ordinal);
+
+    private static string Number(byte threshold)
     {
         var value = (threshold / 255.0f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        if (!value.Contains('.') && !value.Contains('E')) value += ".0";
+        return value.Contains('.') || value.Contains('E') ? value : value + ".0";
+    }
+
+    private static string TestExpression(byte function, byte threshold)
+    {
+        var value = Number(threshold);
         return function switch
         {
             0 => "true",

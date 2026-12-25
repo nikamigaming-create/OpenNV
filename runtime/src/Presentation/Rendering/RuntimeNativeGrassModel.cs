@@ -43,7 +43,7 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
         var path = tallGrass.FileName.Replace('\\', '/');
         if (!source.TryRead(path, null, out var textureBytes, out var textureSource))
             throw new FileNotFoundException("Source grass diffuse texture is missing.", path);
-        var texture = NativeDdsTexture.LoadCached(source, textureBytes, textureSource, logicalPath: path);
+        var texture = NativeDdsTexture.LoadCached(source, textureBytes, textureSource, logicalPath: path, holes: true);
         var mesh = NativeHold.Keep(new ArrayMesh());
         try
         {

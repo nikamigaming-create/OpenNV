@@ -100,9 +100,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
         }
 
-        private Texture2D? TextureOr(string logicalPath, bool normal, Func<Texture2D?> otherwise)
+        private Texture2D? TextureOr(string logicalPath, bool normal, Func<Texture2D?> otherwise, bool holes = false)
         {
-            try { return LoadTexture(logicalPath, normal); }
+            try { return LoadTexture(logicalPath, normal, holes); }
             catch (Exception error) when (IsPartRefusal(error)) { Refuse("texture", -1, error); return otherwise(); }
         }
 

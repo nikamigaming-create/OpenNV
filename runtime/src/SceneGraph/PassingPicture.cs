@@ -10,5 +10,5 @@ internal sealed class PassingPicture(Image image) : IDisposable
 {
     internal Image Image { get; } = NativeShare.Share(image);
 
-    public void Dispose() => RenderingServer.CallOnRenderThread(Callable.From(() => { Image.Unreference(); Image.Dispose(); }));
+    public void Dispose() => NativeShare.TakeBack(Image, over: true);
 }

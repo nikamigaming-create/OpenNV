@@ -23,6 +23,9 @@ internal readonly record struct FalloutNifFogBlend(bool Additive, bool Destinati
 internal readonly record struct FalloutNifAlphaState(
     FalloutNifBlendMode Blend, bool TestEnabled, byte TestFunction, byte Threshold, bool Sort)
 {
+    /// <summary>How solid the picture is says where there is nothing.</summary>
+    internal bool Gaps => TestEnabled || Blend != FalloutNifBlendMode.Opaque;
+
     internal static FalloutNifAlphaState ForLighting(FalloutNifShaderProperty shader, FalloutNifAlphaProperty? property)
     {
         var state = property is null ? new FalloutNifAlphaState(FalloutNifBlendMode.Opaque, false, 0, 0, true)

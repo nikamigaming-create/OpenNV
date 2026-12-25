@@ -29,6 +29,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
         _envelope = new(RateHz);
         if (mono is not null) _envelope.Append(mono);
     }
+
+    private Action<double?>? _follow;
+    /// <summary>Tells somebody at every frame how far the sound is, and once nothing when it is over. For a mouth whose movements are known.</summary>
+    internal void Follow(Action<double?> follow) => _follow = follow;
+
     internal bool Started => _started;
     internal bool Ended { get; private set; }
     internal string? Failure { get; private set; }
@@ -104,6 +109,7 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
             if (shape.Open > .02f) ArticulatedFrames++;
             Articulate?.Invoke(shape);
         }
+        if (_started) _follow?.Invoke(Seconds);
         if (_line is not { } line) return;
         if (line.Failure is { } error) { Abort(error); return; }
         var input = line.Packets.Reader;
@@ -197,6 +203,8 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
         Completed = null;
         Articulate?.Invoke(default);
         Articulate = null;
+        _follow?.Invoke(null);
+        _follow = null;
         _envelope = null;
         if (_line is not null)
         {

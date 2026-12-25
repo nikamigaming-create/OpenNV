@@ -42,5 +42,13 @@ internal sealed record VoiceCasting(string Id, float Pitch, int Seed)
         return new(pool[hash % pool.Length].Id, pitch, (int)(hash & int.MaxValue));
     }
 
+    /// <summary>A voice and its depth chosen by hand for one speaker.</summary>
+    internal static VoiceCasting Named(string id, string identity, float pitch)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(identity);
+        if (Cast.Value.All(role => role.Id != id)) throw new InvalidDataException($"There is no authored voice named {id}.");
+        return new(id, pitch, (int)(Stable(identity) & int.MaxValue));
+    }
+
     internal int SeedFor(string line) => Seed ^ (int)(Stable(line) & int.MaxValue);
 }

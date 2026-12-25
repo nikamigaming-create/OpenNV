@@ -2082,7 +2082,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     result.EmissionEnergyMultiplier = material.EmissiveMultiple;
                 }
             }
-            result.AlbedoTexture = TextureOr(textures.Textures[DiffuseTextureSlot], normal: false, () => Absent(effect: false));
+            result.AlbedoTexture = TextureOr(textures.Textures[DiffuseTextureSlot], normal: false, () => Absent(effect: false), holes: FalloutNifAlphaState.ForLighting(shader, alpha).Gaps);
             var normal = TextureOr(textures.Textures[NormalTextureSlot], normal: true, () => null);
             if (normal is not null)
             {
@@ -2445,10 +2445,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
             return NativeWaterMaterial.Default(content, _unitsToMetres);
         }
 
-        // Rocks and cliffs are shells without a bottom or a back. Wherever one of them can be seen from behind it is stone and not a hole.
-        private static bool Stone(IReadOnlyList<string> textures) => textures.Count > 0 && System.Text.RegularExpressions.Regex.IsMatch(textures[0], @"rock|cliff|canyon|boulder|stalag",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
         private static void ApplyStencil(
             StandardMaterial3D material,
             FalloutNifStencilProperty? stencil)
@@ -2490,13 +2486,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         }
 
-        private Texture2D? LoadTexture(string logicalPath, bool normal)
+        private Texture2D? LoadTexture(string logicalPath, bool normal, bool holes = false)
         {
             if (string.IsNullOrEmpty(logicalPath))
                 return null;
             var (payload, source) = ReadTexture(logicalPath);
             var owner = _contentSource ?? RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned texture source is absent.");
-            var texture = NativeDdsTexture.LoadCached(owner, payload, source, normal, logicalPath);
+            var texture = NativeDdsTexture.LoadCached(owner, payload, source, normal, logicalPath, holes);
             texture.SetMeta("opennv_source_texture", source);
             texture.SetMeta("opennv_logical_texture", logicalPath);
             return texture;

@@ -6,9 +6,8 @@ namespace OpenNV.Runtime.Formats.Gamebryo;
 // eye. Moving a world node toward a desktop camera would give both eyes one pose.
 internal sealed partial class NativeNifBillboard : Node
 {
-    internal const string ShaderSource = """
-        uniform int source_billboard_mode = -1;
-        uniform mat4 source_billboard_local = mat4(1.0);
+    /// <summary>Turns something to whoever looks at it, in one of the ways that models know.</summary>
+    internal const string FacingSource = """
         vec3 owned_billboard_minimal(vec3 value, vec3 from, vec3 to, vec3 opposite_axis) {
             float cosine = clamp(dot(from, to), -1.0, 1.0);
             if (cosine < -0.999999)
@@ -16,11 +15,9 @@ internal sealed partial class NativeNifBillboard : Node
             vec3 axis = cross(from, to);
             return value + cross(axis, value) + cross(axis, cross(axis, value)) / (1.0 + cosine);
         }
-        mat4 owned_billboard(mat4 model, mat4 camera) {
-            if (source_billboard_mode < 0) return model;
-            mat4 root = model * inverse(source_billboard_local);
-            vec3 normal = (source_billboard_mode == 3 || source_billboard_mode == 4) ? normalize(camera[3].xyz - root[3].xyz) : normalize(camera[2].xyz);
-            if (source_billboard_mode == 0 || source_billboard_mode == 3) {
+        mat4 owned_billboard_facing(mat4 root, mat4 camera, int mode) {
+            vec3 normal = (mode == 3 || mode == 4) ? normalize(camera[3].xyz - root[3].xyz) : normalize(camera[2].xyz);
+            if (mode == 0 || mode == 3) {
                 // The minimized modes use the shortest rotation of the authored
                 // frame, preserving its roll rather than imposing camera up.
                 vec3 from = normalize(root[1].xyz);
@@ -30,20 +27,27 @@ internal sealed partial class NativeNifBillboard : Node
                 mat4 facing = mat4(vec4(right * length(root[0].xyz), 0.0),
                     vec4(normal * length(root[1].xyz), 0.0),
                     vec4(-up * length(root[2].xyz), 0.0), root[3]);
-                return facing * source_billboard_local;
+                return facing;
             }
-            vec3 up = source_billboard_mode == 1 ? normalize(-root[2].xyz) : normalize(camera[1].xyz);
+            vec3 up = mode == 1 ? normalize(-root[2].xyz) : normalize(camera[1].xyz);
             vec3 right = cross(up, normal);
-            if (dot(right, right) < 0.000001) return model;
+            if (dot(right, right) < 0.000001) return root;
             right = normalize(right);
-            if (source_billboard_mode == 1) normal = normalize(cross(right, up));
+            if (mode == 1) normal = normalize(cross(right, up));
             else up = normalize(cross(normal, right));
             // NIF XY faces +Z; the shared (x,z,-y) mapping makes +Y
             // the normal and -Z the source up axis in model space.
             mat4 facing = mat4(vec4(right * length(root[0].xyz), 0.0),
                 vec4(normal * length(root[1].xyz), 0.0),
                 vec4(-up * length(root[2].xyz), 0.0), root[3]);
-            return facing * source_billboard_local;
+            return facing;
+        }
+        """;
+    internal const string ShaderSource = FacingSource + "\n" + """
+        uniform int source_billboard_mode = -1;
+        uniform mat4 source_billboard_local = mat4(1.0);
+        mat4 owned_billboard(mat4 model, mat4 camera) {
+            return source_billboard_mode < 0 ? model : owned_billboard_facing(model * inverse(source_billboard_local), camera, source_billboard_mode) * source_billboard_local;
         }
         """;
     private static readonly StringName LocalParameter = "source_billboard_local";
@@ -52,11 +56,12 @@ internal sealed partial class NativeNifBillboard : Node
     private readonly record struct Surface(Node3D[] Chain, ShaderMaterial Material, Transform3D Told);
     private readonly List<Surface> _surfaces = [];
 
+    // Turning about the up axis is what mode 5 adds to mode 1 by name only.
+    internal static ushort WayOf(ushort mode) => (mode & 7) == 5 ? (ushort)1 : (ushort)(mode & 7);
+
     internal void Configure(Node3D root, ushort mode)
     {
-        mode &= 7;
-        // Turning about the up axis is what mode 5 adds to mode 1 by name only.
-        if (mode == 5) mode = 1;
+        mode = WayOf(mode);
         if (mode is not (0 or 1 or 2 or 3 or 4)) throw new NotSupportedException($"NIF billboard mode {mode} is unbound.");
         Name = "SourceBillboard"; ProcessPriority = 2;
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())

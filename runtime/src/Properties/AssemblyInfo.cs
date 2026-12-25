@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("OpenNV.GamebryoPackagePlacementProbe")]
 [assembly: InternalsVisibleTo("OpenNV.GamebryoPackageTravelProbe")]
 [assembly: InternalsVisibleTo("OpenNV.ClassicMapInitializationProbe")]
+[assembly: InternalsVisibleTo("OpenNV.ClassicCastProbe")]
 [assembly: InternalsVisibleTo("OpenNV.RuntimeSaveSlotContractProbe")]
 [assembly: InternalsVisibleTo("OpenNV.ParityTelemetryContractProbe")]
 [assembly: InternalsVisibleTo("OpenNV.ParityRetailPublisher")]

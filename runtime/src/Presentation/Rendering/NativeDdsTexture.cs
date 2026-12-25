@@ -24,10 +24,11 @@ internal static class NativeDdsTexture
     }
 
     internal static Texture2D Load(byte[] payload, string source, bool normal = false)
-        => LoadCore(payload, source, normal, out _);
+        => LoadCore(payload, source, normal, holes: false, out _);
 
+    /// <param name="holes">Whatever is less solid in it is cut out, as with leaves. In other pictures solidity may stand for something else altogether.</param>
     internal static Texture2D LoadCached(RuntimeLiveContentSource owner, byte[] payload, string source,
-        bool normal = false, string? logicalPath = null)
+        bool normal = false, string? logicalPath = null, bool holes = false)
     {
         var cache = Caches.GetValue(owner, content =>
         {
@@ -35,16 +36,16 @@ internal static class NativeDdsTexture
             content.RegisterRetirement(created.Retire);
             return created;
         });
-        return cache.Get(new(source, normal, logicalPath), payload, () =>
+        return cache.Get(new(source, normal, holes, logicalPath), payload, () =>
         {
-            var texture = LoadCore(payload, source, normal, out var bytes);
+            var texture = LoadCore(payload, source, normal, holes, out var bytes);
             return (texture, bytes);
         });
     }
 
     internal static object? CacheState(RuntimeLiveContentSource owner) => Caches.TryGetValue(owner, out var cache) ? cache.State : null;
 
-    private static Texture2D LoadCore(byte[] payload, string source, bool normal, out long uploadedBytes)
+    private static Texture2D LoadCore(byte[] payload, string source, bool normal, bool holes, out long uploadedBytes)
     {
         var observer = LoadObserver;
         var started = observer is null ? 0 : Stopwatch.GetTimestamp();
@@ -57,7 +58,7 @@ internal static class NativeDdsTexture
             return partialTexture;
         }
         var image = new Image(); using var passing = new PassingPicture(image);
-        var error = image.LoadDdsFromBuffer(payload);
+        var error = image.LoadDdsFromBuffer(holes ? FalloutLeafPicture.Keep(payload) : payload);
         if (error != Error.Ok || image.IsEmpty()) throw new InvalidDataException($"Owned DDS decoding failed: {source}, {error}.");
         if (normal && image.GetFormat() == Image.Format.L8)
             throw new NotSupportedException($"Normal texture has an unsupported single-channel format: {source}");

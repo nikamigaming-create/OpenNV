@@ -38,7 +38,7 @@ has moved.
 | Exterior land and water of both later games | 88,366 cells read; 5,739 of them have no land of their own and borrow or stay bare as recorded. The look of water is not matched to the original |
 | Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. People out of sight now keep their hours too: Megaton has 12 people out at noon where it had 3. They arrive at once instead of walking the way, and those who sat get up and go; anyone last seen talking or fighting stays put. Nights are not checked in a running game yet |
 | Fly over Fallout 3 and New Vegas from the running game | One route each at 1920x1080 on 25 December, and one over the Mojave at night. One ground reaches from the feet to the horizon and the way ends on solid ground. The middle picture took 10 to 12 ms, the slowest hundredth 39 to 50 and the longest 75 to 154. So stutter is not gone. The sky of Fallout 3 burns out to white at street level, and the windows of the Ultra-Luxe blaze at night |
-| Random crashes on long ways | Two causes found, both in how the engine's C# layer counts what native code still uses: resources shared by many threads, and parts left out of a call that the layer fills in itself. A stress run brings the engine down the old way four times out of five and never the new way. Ten night flights in a row then ended well |
+| Random crashes on long ways | Two causes found, both in how the engine's C# layer counts what native code still uses: resources shared by many threads, and parts left out of a call that the layer fills in itself. A stress run brought the engine down or damaged its counts four times out of five the old way, and not once in five the new way. One night flight had crashed before the second cause was closed; how often it still does is not yet known |
 | Things popping in, both later games | Better, not solved. In picture pairs taken on 25 December most ways are clean, walking still changes something in up to 7 of 120 and flying in up to 9 of 81, each a few patches of a picture. Full things hand over to copies made from them at about 90 m without a change that can be seen; what is still seen as a radius is where grass, small things and their shadows end |
 | Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
 | Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
@@ -56,6 +56,9 @@ has moved.
 | The casino tables in the running New Vegas | Roulette, blackjack and slot machines open at The Tops, take a bet, play it out, pay or keep it, and close; seen in pictures. Losing no longer shuts the player out. Caravan has its own table, bids and deck builder, by test only |
 | V.A.T.S. in both running games | Opens, names the target, queues shots, plays them through its own cameras and comes back. The target's friends then fight back. Special unarmed moves, objects and weapon parts as targets are by test only |
 | Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
+| How people of Fallout and Fallout 2 talk, from their files | All 1,601 and 1,029 mouth movement files read. People in Fallout can be asked about what the player has heard of: 497 of 500 recorded answers can be reached, and no name leads to the other three. Moods open and change as the scripts say. Gestures by mood, creatures that turn and open their jaws, and the look of all of it have not been seen in a running game yet |
+| Films of Fallout and Fallout 2, the originals | All 26 decode to their end. Every picture is the same as in a second decoder, and so is the sound of 23 of the 24 that have any; the last starts its sound twice, and we keep it with the pictures. They are hooked up at the start, before a new game, to scripts, to the water running out, to the village's dreams, to death and to the endings; which film comes on which day was counted without the game. **Not yet seen or heard in a running game.** The film for thirteen years gone by cannot come, because the campaign clock is full after 6.8 years. The rolling credits after the last film are missing |
+| The same films as 3D scenes | None yet. The option is there and the original plays in place of each |
 | Hex view panels of both later games | One plain worn bar each, laid out like the panels of Fallout and Fallout 2 and faced with sheet metal read from the installed game. Every key was clicked in both running games and does its work, except Use and V.A.T.S., which were clicked with nobody to use them on |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
 | Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
@@ -128,6 +131,24 @@ lands only. People and creatures still come from records and encounters.
   They are built for the ways out marked on the map and not yet all looked at.
 - Flyovers of all four games from the running game, once they pass that tour.
 
+## The cast and the films of Fallout and Fallout 2
+
+Everybody with recorded lines, every companion and everybody who trades is a
+person of their own: one look and one voice on every map, under their real name.
+Where the later games have nothing that fits, a new model is made. A recording
+of the original always plays where there is one. Other lines get a voice of our
+own that suits the character and imitates no actor.
+
+Every film of both games is to be staged again in 3D, shot for shot, with its
+original voices and sound. The option to watch the original film stays, and the
+original plays wherever no finished 3D one exists. One is finished and judged
+before the others are begun. **Open.**
+
+What is placed by hand in the connected land has to tell a story that can be
+read by looking: who was there and what went wrong. No scene comes twice. Each
+square of both lands is photographed from above and four sides, scanned, and
+judged by somebody who did not build it.
+
 ## Work order
 
 Take the first item that is not checked. Fix the general behavior at its owner,
@@ -196,7 +217,16 @@ add a check that fails without the fix, then update this file.
   cast in `art/voices` for lines that shipped without a recording. Radio
   stations broadcast in both later games, on the Pip-Boy and from sets in the
   room; subtitles for broadcasts are missing, and a station picked up again
-  after loading starts its round over.
+  after loading starts its round over. In Fallout and Fallout 2 the mouths,
+  gestures and moods have to be watched in play. Frank Horrigan, Goris, the Mr.
+  Handy and the brain robot have no jaw and only move the head or eye.
+- **People of Fallout and Fallout 2:** `runtime/config/classic-cast-v1.json` says
+  who each named talker, companion and trader is: face, clothes, build and a
+  voice in words. `ClassicCastProbe` checks it against the owned games. The
+  looks have not been judged in a running game. Still to model: the Lieutenant,
+  Gizmo's body, Harold's head, Hakunin's headdress, tribal dress and the first
+  advanced power armour. Made voices are the 24 of `art/voices` at five depths;
+  a voice of their own for each person can be designed from those words.
 - **Rooms:** a headless tour (`tools/FlightAudit`, `OPENNV_ROOMS`) enters the
   interiors of Fallout 3 and New Vegas and lists what fails in each. It has not
   yet finished for every room, and it judges no picture.
@@ -232,6 +262,10 @@ add a check that fails without the fix, then update this file.
 ```powershell
 .\scripts\Test-GodotRuntime.ps1 -Godot <console executable>
 dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-script-survey <install> fallout-2 runtime/config/classic-retail-random-fo2-1.02-v1.json 60
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-speech <install> fallout-1
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-films <install> fallout-2
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-film-days <install> fallout-2 runtime/config/classic-retail-random-fo2-1.02-v1.json
+<console> --path runtime res://tools/ClassicFilmAudit/ClassicFilmAudit.tscn -- <install> fallout-2 - vsuit elder
 .\scripts\Test-StartMenu.ps1 -Godot <console> -DataRoot <Data> -Campaign fallout-3 -ExpectedAddons 5
 .\scripts\Test-ClassicInteriors.ps1 -Godot <console> -FalloutRoot <dir> -Fallout2Root <dir> -NewVegasRoot <Data> -Fallout3Root <Data>
 .\scripts\Measure-ClassicWorlds.ps1 -Godot <console> -Campaign fallout-1 -Install <dir> -NewVegasRoot <Data> -Fallout3Root <Data>

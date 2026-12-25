@@ -22,6 +22,7 @@ changes the game.
 | Placed objects, actors, movement | `runtime/src/World` |
 | Player state and campaign saves | `runtime/src/Gameplay/State`, `FalloutNativeCampaignSave` |
 | Fallout and Fallout 2 | `runtime/src/Campaigns/Classic`, plus one folder for each game |
+| Films of Fallout and Fallout 2 | `runtime/src/Formats/Interplay` reads them, `runtime/src/Campaigns/Classic/Films` shows them: the original pictures, or a `ClassicStagedFilm` in their place |
 | Menus and Pip-Boy | `runtime/src/Presentation/Ui` |
 | Headset | `NativeXrRig`, `NativeXrCanvas` |
 | Script extender plugins | `runtime/src/Compatibility/NativePlugins`, diagnostics only |

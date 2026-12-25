@@ -55,7 +55,11 @@ internal sealed partial class NativeRayEffect : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        if (_failed || !Enabled || Volatile.Read(ref _frame) is not { } frame || _place.World is not { IsValid: true } world) return;
+        if (_failed || !Enabled || Volatile.Read(ref _frame) is not { } frame) return;
+        // Where there is only one of the two it stands in for the other: nothing in it is of the kind that is looked for there.
+        Rid near = _place.NearWorld.Id, land = _place.Land?.Id ?? default;
+        if (!near.IsValid) near = land; else if (!land.IsValid) land = near;
+        if (!near.IsValid) return;
         try
         {
             var device = RenderingServer.GetRenderingDevice();
@@ -70,9 +74,9 @@ internal sealed partial class NativeRayEffect : CompositorEffect
                 Describe(device, eye, frame, scene, size);
                 var depth = buffers.GetDepthLayer((uint)eye);
                 // The first pass has no picture of its own to read yet; the depth stands in for it.
-                Dispatch(device, SunAndSky, eye, size, frame.Share, 0, world, depth, depth, pictures.Raw);
-                Dispatch(device, Smoothing, eye, size, frame.Share, 0, world, depth, pictures.Raw, pictures.Seen);
-                Dispatch(device, ToLamps, eye, size, frame.LampShare, frame.Lamps.Count, world, depth, depth, pictures.Lamps);
+                Dispatch(device, SunAndSky, eye, size, frame.Share, 0, near, land, depth, depth, pictures.Raw);
+                Dispatch(device, Smoothing, eye, size, frame.Share, 0, near, land, depth, pictures.Raw, pictures.Seen);
+                Dispatch(device, ToLamps, eye, size, frame.LampShare, frame.Lamps.Count, near, land, depth, depth, pictures.Lamps);
             }
         }
         catch (Exception error)
@@ -109,16 +113,17 @@ internal sealed partial class NativeRayEffect : CompositorEffect
         else device.BufferUpdate(_views[eye], 0, (uint)bytes.Length, bytes);
     }
 
-    private void Dispatch(RenderingDevice device, int pass, int eye, Vector2I size, int share, int lamps, Rid world, Rid depth, Rid read, Rid write)
+    private void Dispatch(RenderingDevice device, int pass, int eye, Vector2I size, int share, int lamps, Rid near, Rid land, Rid depth, Rid read, Rid write)
     {
         var answers = NativeRayPictures.Answers(size, share);
         var set = UniformSetCacheRD.GetCache(_shader, 0,
         [
-            Bind(0, RenderingDevice.UniformType.AccelerationStructure, world),
+            Bind(0, RenderingDevice.UniformType.AccelerationStructure, near),
             Bind(1, RenderingDevice.UniformType.SamplerWithTexture, _sampler, depth),
             Bind(2, RenderingDevice.UniformType.SamplerWithTexture, _sampler, read),
             Bind(3, RenderingDevice.UniformType.Image, write),
-            Bind(4, RenderingDevice.UniformType.UniformBuffer, _views[eye])
+            Bind(4, RenderingDevice.UniformType.UniformBuffer, _views[eye]),
+            Bind(5, RenderingDevice.UniformType.AccelerationStructure, land)
         ]);
         var list = device.ComputeListBegin();
         device.ComputeListBindComputePipeline(list, _pipeline);

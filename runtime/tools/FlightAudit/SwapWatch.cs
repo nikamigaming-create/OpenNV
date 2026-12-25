@@ -29,8 +29,8 @@ internal sealed class SwapWatch(Node owner, string folder)
     private async Task<Image> Picture(Action hold, float share)
     {
         NativeExteriorDetailBlend.ThingsShare = share;
-        // The circle is published before a picture is drawn; the second one is sure to have it.
-        for (var frame = 0; frame < 2; frame++) { hold(); await owner.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+        // What stands beyond the circle is chosen anew and put up over a few pictures.
+        for (var frame = 0; frame < 20; frame++) { hold(); await owner.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
         var picture = owner.GetViewport().GetTexture().GetImage(); picture.Convert(Image.Format.Rgb8);
         return picture;
     }

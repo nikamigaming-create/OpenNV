@@ -31,6 +31,11 @@ try
         RuntimeSettingsState.NeutralMouseSensitivityScale)
         throw new InvalidOperationException("Configured sensitivity default did not persist.");
 
+    if (!settings.StagedFilms) throw new InvalidOperationException("Films are not staged unless the player says otherwise.");
+    settings.SetStagedFilms(false);
+    settings.SetMouseSensitivityScale(exercised);
+    if (RuntimeSettingsState.Load(path).StagedFilms) throw new InvalidOperationException("The choice of original films was lost.");
+
     var blocked = RuntimeSettingsState.Load(Path.Combine(path, "cannot-write.json"));
     try
     {

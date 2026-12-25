@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// <summary>Retains immutable image resources, not per-surface material or animation state.</summary>
 internal sealed class NativeDdsTextureCache(long budgetBytes, int maximumEntries = 4096)
 {
-    internal readonly record struct Key(string Source, bool Normal, string? LogicalPath);
+    internal readonly record struct Key(string Source, bool Normal, bool Holes, string? LogicalPath);
     private sealed record Entry(Key Key, WeakReference<byte[]> Payload, Texture2D Texture, long Bytes);
     private readonly object _gate = new();
     private readonly Dictionary<Key, LinkedListNode<Entry>> _entries = [];
