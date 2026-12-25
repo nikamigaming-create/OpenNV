@@ -16,7 +16,30 @@ internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceD
 /// lay the model in the hand, whose X runs to the knuckles, Y to the thumb side and Z out of its back. Curl closes the fingers, 1 being a fist, and Size fits the model to them.
 /// Other is the model on the left hand. Covers is for what is worn over the hand and hides it.</summary>
 internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string? Pose, string Socket, string? Grip = null,
-    float[]? At = null, float[]? Turn = null, float Curl = 1, string? Other = null, float Size = 1, bool Covers = false);
+    float[]? At = null, float[]? Turn = null, float Curl = 1, string? Other = null, float Size = 1, bool Covers = false)
+{
+    /// <summary>
+    /// One of our own weapons, turned the way the later games' weapon models lie in the hand. Launchers point straight out of the
+    /// fist where every other weapon lies along it: "own:name@degrees" tips them so.
+    /// </summary>
+    internal static (string Model, Basis Turn) Lay(string name)
+    {
+        var words = name.Split('@');
+        var tip = words.Length > 1 ? Mathf.DegToRad(float.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture)) : 0;
+        return (words[0], new Basis(Vector3.Right, -Mathf.Pi / 2) * new Basis(Vector3.Back, tip));
+    }
+
+    /// <summary>Where a thing without a Pose lies in the palm.</summary>
+    internal Transform3D InPalm(bool left)
+    {
+        static Vector3 Three(float[]? row) => row is null ? Vector3.Zero : row.Length == 3 ? new(row[0], row[1], row[2]) : throw new InvalidDataException("A place in the hand has three numbers.");
+        var at = Three(At) / 1000;
+        var turn = Three(Turn) * (Mathf.Pi / 180);
+        // Held weapons are turned on their side for the later games' weapon bone. The hand needs them as they were made.
+        var basis = Basis.FromEuler(turn) * new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.FromScale(Vector3.One * Size);
+        return new(basis, left ? new(at.X, -at.Y, at.Z) : at);
+    }
+}
 internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null,
     Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null, Dictionary<string, ClassicOwnOutfit>? OwnOutfits = null)
 {

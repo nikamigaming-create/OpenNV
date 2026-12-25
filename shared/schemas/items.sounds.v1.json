@@ -1,0 +1,87 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/items.sounds/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/items.sounds/v1.0"
+  },
+  "Sounds": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Kind": {
+      "enum": [
+       "ready",
+       "attack",
+       "outOfAmmunition",
+       "flight",
+       "hit"
+      ]
+     },
+     "Attack": {
+      "description": "1 for the first way of attacking, 2 for the second.",
+      "type": "integer"
+     },
+     "Rate": {
+      "type": "integer"
+     },
+     "Channels": {
+      "type": "integer"
+     },
+     "Samples": {
+      "description": "The samples of all channels in turn.",
+      "type": "object",
+      "properties": {
+       "File": {
+        "type": "string"
+       },
+       "Offset": {
+        "type": "integer"
+       },
+       "Count": {
+        "type": "integer"
+       },
+       "Type": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "File",
+       "Offset",
+       "Count",
+       "Type"
+      ],
+      "additionalProperties": false
+     },
+     "Struck": {
+      "description": "What was struck: f flesh, m metal, s stone, w wood.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Kind",
+     "Attack",
+     "Rate",
+     "Channels",
+     "Samples"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Sounds"
+ ],
+ "additionalProperties": false
+}

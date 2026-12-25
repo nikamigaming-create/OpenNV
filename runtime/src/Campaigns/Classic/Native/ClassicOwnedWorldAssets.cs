@@ -19,7 +19,22 @@ internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPat
     string VaultFramePattern = "^vd[0-9]+\\.frm$", ClassicGroundBinding[]? GroundLayers = null, ClassicSurfaceProfile? OutdoorStone = null,
     ClassicSurfaceProfile? IndustrialFinish = null,
     ClassicFloorAssembly[]? FloorAssemblies = null, ClassicSurfaceProfile? RoofLining = null,
-    ClassicSurfaceProfile? Joinery = null, ClassicGorgeBinding? Gorge = null, ClassicFinish[]? WallFinishes = null, ClassicFinish[]? RoofFinishes = null);
+    ClassicSurfaceProfile? Joinery = null, ClassicGorgeBinding? Gorge = null, ClassicFinish[]? WallFinishes = null, ClassicFinish[]? RoofFinishes = null)
+{
+    internal const string Path = "config/classic-world-assets-v1.json";
+
+    internal static ClassicWorldAssetRecipe Read(ReadOnlySpan<byte> bytes)
+    {
+        var recipe = JsonSerializer.Deserialize<ClassicWorldAssetRecipe>(bytes) ?? throw new InvalidDataException("Classic world material recipe is absent.");
+        return recipe.Schema == "opennv-classic-owned-world/v1" ? recipe : throw new InvalidDataException("Classic world material recipe is unsupported.");
+    }
+
+    /// <summary>What stands for a picture. Many weapons lie on the ground as one picture. Those marked as exact are told apart by what they are.</summary>
+    internal ClassicPropBinding? Prop(string picture, int? pid, string? campaign) =>
+        Props?.FirstOrDefault(row => (row.Campaigns is null || campaign is not null && row.Campaigns.Contains(campaign, StringComparer.Ordinal)) &&
+            (row.Pids is null || pid is { } kind && row.Pids.Contains(kind)) &&
+            Regex.IsMatch(picture, row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+}
 
 /// <summary>The older cave's materials and prop donors, decoded directly from owned NIF/DDS resources.</summary>
 internal sealed partial class ClassicOwnedWorldAssets : IDisposable
@@ -71,9 +86,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal ClassicOwnedWorldAssets(string? newVegasRoot, string? fallout3Root = null)
     {
         (_newVegasRoot, _fallout3Root) = (newVegasRoot, fallout3Root);
-        Recipe = JsonSerializer.Deserialize<ClassicWorldAssetRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-world-assets-v1.json"))
-            ?? throw new InvalidDataException("Classic world material recipe is absent.");
-        if (Recipe.Schema != "opennv-classic-owned-world/v1") throw new InvalidDataException("Classic world material recipe is unsupported.");
+        Recipe = ClassicWorldAssetRecipe.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicWorldAssetRecipe.Path));
         try
         {
             if (!string.IsNullOrWhiteSpace(newVegasRoot))
@@ -131,10 +144,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     /// <summary>One of our own weapons, turned the way the later games' weapon models lie in the hand.</summary>
     internal Node3D? OwnWeapon(string name)
     {
-        // Launchers point straight out of the fist where every other weapon lies along it: "own:name@degrees" tips them so.
-        var turned = name.Split('@');
-        if (OwnStation(turned[0]) is not { } model) return null;
-        var held = new Node3D { Name = "OwnWeapon" }; model.Basis = new Basis(Vector3.Right, -Mathf.Pi / 2) * new Basis(Vector3.Back, turned.Length > 1 ? Mathf.DegToRad(float.Parse(turned[1], System.Globalization.CultureInfo.InvariantCulture)) : 0); held.AddChild(model); return held;
+        var (path, turn) = ClassicHeldItem.Lay(name);
+        if (OwnStation(path) is not { } model) return null;
+        var held = new Node3D { Name = "OwnWeapon" }; model.Basis = turn; held.AddChild(model); return held;
     }
     /// <summary>The chair, desk or other seat that belongs to one person's picture.</summary>
     internal Node3D? OwnStation(string name)
@@ -267,10 +279,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal Node3D? Prop(string artPath, Fallout1NativeFrmFrame frame, float pixelsPerMeter, int sourceRotation = 0, int? sourcePid = null, string? campaign = null)
     {
         var name = Filename(artPath);
-        var binding = Recipe.Props?.FirstOrDefault(row => (row.Campaigns is null || campaign is not null && row.Campaigns.Contains(campaign, StringComparer.Ordinal)) &&
-            (row.Pids is null || sourcePid is { } pid && row.Pids.Contains(pid)) &&
-            Regex.IsMatch(name, row.ArtPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
-        // Many weapons lie on the ground as one picture. Those marked so are told apart by what they are.
+        var binding = Recipe.Prop(name, sourcePid, campaign);
         if (binding is not { Exact: true } && Matched(artPath, frame) is { } matched) return matched;
         var model = binding?.Model ?? (Regex.IsMatch(name, Recipe.StalagmitePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.StalagmiteModel :
             Regex.IsMatch(name, Recipe.RockPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.RockModel : null);

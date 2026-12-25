@@ -2,9 +2,10 @@ using System.Diagnostics;
 using System.Text.Json;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.SharedContent;
+using OpenNV.SharedContent.Items;
 using OpenNV.SharedContent.People;
 
-IContentModule[] modules = [new PeopleModule()];
+IContentModule[] modules = [new PeopleModule(), new ItemsModule()];
 
 try
 {

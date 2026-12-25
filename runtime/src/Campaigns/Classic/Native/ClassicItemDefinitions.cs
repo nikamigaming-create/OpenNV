@@ -16,7 +16,22 @@ internal sealed record ClassicMiscDefinition(int PowerPid, int PowerType, int Ch
 internal sealed record ClassicItemDefinition(int Pid, string Name, string Description, string? Icon, int Weight,
     int Size, int Subtype, int Script, uint ContainerFlags, int ContainerSize = 0, uint ExtendedFlags = 0,
     ClassicArmorDefinition? Armor = null, ClassicWeaponDefinition? Weapon = null, ClassicAmmoDefinition? Ammo = null,
-    ClassicDrugDefinition? Drug = null, ClassicMiscDefinition? Misc = null, int? KeyCode = null, int Cost = 0);
+    ClassicDrugDefinition? Drug = null, ClassicMiscDefinition? Misc = null, int? KeyCode = null, int Cost = 0)
+{
+    /// <summary>The first or second way of attacking with it, as one of the numbers in <see cref="ClassicAttackOption"/>, or 0 where there is none.</summary>
+    internal int AttackType(int mode) => (int)(ExtendedFlags >> (mode * 4)) & 0xf;
+
+    internal bool TwoHanded => (ExtendedFlags & 0x200) != 0;
+
+    /// <summary>The skill with which it is used in that way.</summary>
+    internal int AttackSkill(int type) => type switch
+    {
+        <= ClassicAttackOption.Kick => 3,
+        <= ClassicAttackOption.Thrust => 4,
+        ClassicAttackOption.Throw => 5,
+        _ => Weapon!.DamageType is 1 or 3 or 4 ? 2 : (ExtendedFlags & 0x100) != 0 ? 1 : 0,
+    };
+}
 
 /// <summary>Both classic games' original item PRO payloads. The donor library supplies no item rules.</summary>
 internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)

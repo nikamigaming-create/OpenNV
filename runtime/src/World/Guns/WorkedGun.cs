@@ -15,20 +15,26 @@ internal sealed record GunFeed(string Kind, string Piece, float[] Way, float[] G
 /// <c>Springs</c>: goes home by itself. <c>Stays</c>: is caught open over an empty magazine. <c>Chambers</c>: brings up the next round.
 /// </summary>
 internal sealed record GunWork(string Piece, float[] Way, float[] Grab, bool Springs = false, bool Stays = false, bool Chambers = false,
-    float[]? Pivot = null, float[]? Axis = null, float Degrees = 0, string? Name = null, float Lift = 0);
+    float[]? Pivot = null, float[]? Axis = null, float Degrees = 0, string? Name = null, float Lift = 0)
+{
+    /// <summary>The share of the hand's path after which a bolt handle is up and the bolt comes back.</summary>
+    internal const float LiftShare = .2f;
+}
 internal sealed record GunTrigger(float[] Pivot, float Degrees);
 /// <summary>Barrels that turn about the line of the barrel through <c>Pivot</c> while it fires.</summary>
 internal sealed record GunSpin(string Piece, float[] Pivot);
 internal sealed record GunHandling(GunFeed Feed, GunWork? Work = null, GunTrigger? Trigger = null, string? Round = null, float[]? Port = null, float[]? Seat = null, GunSpin? Spin = null)
 {
+    internal const string Path = "config/classic-gun-handling-v1.json";
     private sealed record Recipe(string Schema, Dictionary<string, GunHandling> Guns);
-    private static readonly Lazy<Dictionary<string, GunHandling>> Guns = new(() =>
+    private static readonly Lazy<Dictionary<string, GunHandling>> Guns = new(() => Read(Godot.FileAccess.GetFileAsBytes("res://" + Path)));
+    internal static Dictionary<string, GunHandling> Read(ReadOnlySpan<byte> bytes)
     {
-        var recipe = JsonSerializer.Deserialize<Recipe>(Godot.FileAccess.GetFileAsString("res://config/classic-gun-handling-v1.json")) ?? throw new InvalidDataException("Gun handling is absent.");
+        var recipe = JsonSerializer.Deserialize<Recipe>(bytes) ?? throw new InvalidDataException("Gun handling is absent.");
         if (recipe.Schema != "opennv-classic-gun-handling/v1") throw new InvalidDataException("Unsupported gun handling.");
         foreach (var (name, gun) in recipe.Guns) gun.Validate(name);
         return recipe.Guns;
-    });
+    }
     internal static IReadOnlyDictionary<string, GunHandling> All => Guns.Value;
     /// <summary>How one of our own guns is worked by hand, or nothing for a weapon that is not loaded.</summary>
     internal static GunHandling? For(string model) =>

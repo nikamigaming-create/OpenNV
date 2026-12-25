@@ -19,7 +19,16 @@ internal sealed record ClassicMatchedProp(string Art, string? Model = null, floa
     float[]? Dye = null, float Match = 0, bool Hidden = false, string? With = null, string? InSecond = null, bool Wall = false,
     float[]? Hole = null, float Below = 0, float[]? High = null);
 internal sealed record ClassicMatchedRecipe(string Schema, ClassicMatchedProp[] Props, Dictionary<string, ClassicFinishBinding>? Finishes = null,
-    Dictionary<string, ClassicBodyPose>? Poses = null, Dictionary<string, string>? Portraits = null);
+    Dictionary<string, ClassicBodyPose>? Poses = null, Dictionary<string, string>? Portraits = null)
+{
+    internal const string Path = "config/classic-prop-models-v1.json";
+
+    internal static ClassicMatchedRecipe Read(ReadOnlySpan<byte> bytes)
+    {
+        var recipe = JsonSerializer.Deserialize<ClassicMatchedRecipe>(bytes);
+        return recipe?.Schema == "opennv-classic-prop-models/v1" ? recipe : throw new InvalidDataException("The prop model list is absent.");
+    }
+}
 /// <summary>
 /// What a prop's surface is made of. <c>Part</c> is the clean piece of the texture to use, <c>Colour</c> the true colour of the stuff,
 /// <c>Across</c> the size of the piece across the grain, and <c>Grain</c> says the pattern follows each board.
@@ -29,11 +38,7 @@ internal sealed record ClassicFinishBinding(string Texture, float[] Colour, stri
 
 internal sealed partial class ClassicOwnedWorldAssets
 {
-    private static readonly Lazy<ClassicMatchedRecipe> MatchedRecipe = new(() =>
-    {
-        var recipe = JsonSerializer.Deserialize<ClassicMatchedRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-prop-models-v1.json"));
-        return recipe?.Schema == "opennv-classic-prop-models/v1" ? recipe : throw new InvalidDataException("The prop model list is absent.");
-    });
+    private static readonly Lazy<ClassicMatchedRecipe> MatchedRecipe = new(() => ClassicMatchedRecipe.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicMatchedRecipe.Path)));
     private static readonly Lazy<Dictionary<string, ClassicMatchedProp>> MatchedArts = new(() =>
         MatchedRecipe.Value.Props.ToDictionary(row => row.Art, StringComparer.OrdinalIgnoreCase));
     private readonly Dictionary<string, (Node3D Root, bool Live)> _assemblies = [];
@@ -97,29 +102,17 @@ internal sealed partial class ClassicOwnedWorldAssets
     // The same surface, drawn from behind as well.
     private static readonly Lazy<Shader> TwoSided = new(() => new Shader { Code = PropSurface.Value.Code.Replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;", StringComparison.Ordinal) });
 
-    /// <summary>
-    /// Puts a prop together from its parts. Each part is a model path, optionally followed by "@x,y,z,turn,scale,pitch,roll",
-    /// and parts are joined by "+". The whole stands on the ground around its own middle.
-    /// </summary>
+    /// <summary>Puts a prop together from its pieces. The whole stands on the ground around its own middle.</summary>
     internal (Node3D Root, bool Live) Assembly(string model)
     {
         if (_assemblies.TryGetValue(model, out var known)) return known;
         var whole = new Node3D(); var live = false;
         try
         {
-            // A model that starts with "=" is several things laid out about the picture's own hex, and stays where it was laid.
-            var laid = model.StartsWith('='); var inside = new Node3D(); whole.AddChild(inside);
-            foreach (var part in model.TrimStart('=').Split('+', StringSplitOptions.TrimEntries))
+            var laid = ClassicPropPiece.IsLaidOut(model); var inside = new Node3D(); whole.AddChild(inside);
+            foreach (var (path, position, degrees, scale) in ClassicPropPiece.Parse(model))
             {
-                var at = part.IndexOf('@'); var path = at < 0 ? part : part[..at];
-                var set = at < 0 ? [] : part[(at + 1)..].Split(',').Select(value => float.Parse(value, CultureInfo.InvariantCulture)).ToArray();
-                float Value(int index, float other = 0) => index < set.Length ? set[index] : other;
-                var piece = new Node3D
-                {
-                    Position = new(Value(0), Value(1), Value(2)),
-                    RotationDegrees = new(Value(5), Value(3), Value(6)),
-                    Scale = Vector3.One * Value(4, 1),
-                };
+                var piece = new Node3D { Position = position, RotationDegrees = degrees, Scale = Vector3.One * scale };
                 inside.AddChild(piece);
                 if (path.StartsWith("own:", StringComparison.Ordinal))
                 {

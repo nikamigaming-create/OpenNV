@@ -1,0 +1,359 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/items.weapons/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/items.weapons/v1.0"
+  },
+  "Weapons": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Model": {
+      "type": "string"
+     },
+     "Nodes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "HasMesh": {
+         "type": "boolean"
+        },
+        "Parent": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Name",
+        "HasMesh"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Workings": {
+      "description": "Absent for what is never loaded.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Feed": {
+        "type": "object",
+        "properties": {
+         "Node": {
+          "type": "string"
+         },
+         "Kind": {
+          "description": "magazine: goes in whole. rounds: go in Each at a time.",
+          "type": "string"
+         },
+         "Way": {
+          "description": "How it comes out, from home.",
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Grab": {
+          "description": "Where the hand has it when it is home.",
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Each": {
+          "type": "integer"
+         },
+         "Open": {
+          "description": "The gun has to be opened first.",
+          "type": "boolean"
+         },
+         "Pull": {
+          "description": "The hand can draw it out without pressing a catch.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "Node",
+         "Kind",
+         "Way",
+         "Grab",
+         "Each",
+         "Open",
+         "Pull"
+        ],
+        "additionalProperties": false
+       },
+       "Loading": {
+        "description": "What the hands do one after the other, from an empty gun to one that fires. What goes in singly is taken and put in again until the gun is full.",
+        "type": "array",
+        "items": {
+         "enum": [
+          "ready",
+          "noAmmunition",
+          "eject",
+          "takeSpare",
+          "insert",
+          "open",
+          "close",
+          "work",
+          "letGo"
+         ]
+        }
+       },
+       "Work": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Node": {
+          "type": "string"
+         },
+         "Way": {
+          "description": "The path of the hand. A part that does not turn goes the same way.",
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Grab": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Springs": {
+          "description": "Goes home by itself.",
+          "type": "boolean"
+         },
+         "Stays": {
+          "description": "Is caught open over an empty magazine.",
+          "type": "boolean"
+         },
+         "Chambers": {
+          "description": "Brings up the next round.",
+          "type": "boolean"
+         },
+         "Turns": {
+          "description": "Set for a part that opens on a hinge.",
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "Pivot": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "Axis": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "Angle": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "Pivot",
+           "Axis",
+           "Angle"
+          ],
+          "additionalProperties": false,
+          "default": null
+         },
+         "Lifts": {
+          "description": "Set for a bolt handle: it turns up first, for the share of the hand\u0027s path that LiftShare says, and then the bolt comes back.",
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "Pivot": {
+            "$ref": "#/properties/Weapons/items/properties/Workings/properties/Work/properties/Turns/properties/Pivot"
+           },
+           "Axis": {
+            "$ref": "#/properties/Weapons/items/properties/Workings/properties/Work/properties/Turns/properties/Axis"
+           },
+           "Angle": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "Pivot",
+           "Axis",
+           "Angle"
+          ],
+          "additionalProperties": false,
+          "default": null
+         },
+         "LiftShare": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Name": {
+          "description": "What the guide calls it, where that is not the name of the node.",
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Node",
+         "Way",
+         "Grab",
+         "Springs",
+         "Stays",
+         "Chambers"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Trigger": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Node": {
+          "type": "string"
+         },
+         "Turns": {
+          "type": "object",
+          "properties": {
+           "Pivot": {
+            "$ref": "#/properties/Weapons/items/properties/Workings/properties/Work/properties/Turns/properties/Pivot"
+           },
+           "Axis": {
+            "$ref": "#/properties/Weapons/items/properties/Workings/properties/Work/properties/Turns/properties/Axis"
+           },
+           "Angle": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "Pivot",
+           "Axis",
+           "Angle"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "Node",
+         "Turns"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Spin": {
+        "description": "Barrels that turn while it fires.",
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Node": {
+          "type": "string"
+         },
+         "Pivot": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Axis": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         }
+        },
+        "required": [
+         "Node",
+         "Pivot",
+         "Axis"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Round": {
+        "description": "The node of the round that is seen on top of a magazine while any are left in it.",
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Port": {
+        "description": "Where empty cases are thrown out.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Seat": {
+        "description": "Where the grip lies in the palm.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Feed",
+       "Loading"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Portrait": {
+      "description": "The original\u0027s picture that gives the model its colours.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Model",
+     "Nodes"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Weapons"
+ ],
+ "additionalProperties": false
+}

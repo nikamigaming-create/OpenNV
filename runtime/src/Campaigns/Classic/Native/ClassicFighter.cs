@@ -80,10 +80,10 @@ internal sealed class ClassicFighter
                 yield return new(null, true, ClassicAttackOption.Kick, reach, cost, 0, 1, melee + 2, NaturalDamage, 3);
             yield break;
         }
-        if (arms == 2 || arms == 1 && (item.Definition.ExtendedFlags & 0x200) != 0) yield break;
+        if (arms == 2 || arms == 1 && item.Definition.TwoHanded) yield break;
         for (var mode = 0; mode < 2; mode++)
         {
-            var type = (int)(item.Definition.ExtendedFlags >> (mode * 4)) & 0xf;
+            var type = item.Definition.AttackType(mode);
             if (type is 0 or > ClassicAttackOption.Flame) continue;
             var close = type <= ClassicAttackOption.Thrust;
             var range = mode == 0 ? weapon.PrimaryRange : weapon.SecondaryRange;
@@ -91,9 +91,8 @@ internal sealed class ClassicFighter
             var cost = mode == 0 ? weapon.PrimaryAp : weapon.SecondaryAp;
             if (close ? Perk(1) > 0 : Perk(5) > 0) cost--;
             if (!close && Trait(7)) cost--;
-            var skill = type switch { <= 2 => 3, <= 4 => 4, 5 => 5, _ => weapon.DamageType is 1 or 3 or 4 ? 2 : (item.Definition.ExtendedFlags & 0x100) != 0 ? 1 : 0 };
             yield return new(item, mode == 1, type, Math.Max(1, range), Math.Max(1, cost), type == ClassicAttackOption.BurstFire ? weapon.BurstRounds : 0,
-                weapon.MinimumDamage, weapon.MaximumDamage + (close ? melee : 0), weapon.DamageType, skill);
+                weapon.MinimumDamage, weapon.MaximumDamage + (close ? melee : 0), weapon.DamageType, item.Definition.AttackSkill(type));
         }
     }
 }
