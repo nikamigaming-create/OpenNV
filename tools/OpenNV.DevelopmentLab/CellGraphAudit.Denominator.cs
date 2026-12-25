@@ -99,7 +99,7 @@ internal static partial class CellGraphAudit
                     if (parent is { } owner && (!records.TryGetEffective(owner, out var target) || target.Signature != "WRLD"))
                         throw new InvalidDataException("WRLD parent is absent, deleted, or not WRLD: " + owner);
                     row.SourceSemantics = new { parent = parent?.ToString(), parentFlags = flags.Length == 0 ? (ushort?)null :
-                        BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span), lodWorldName = FalloutExteriorLod.WorldName(records, record.FormKey),
+                        BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span), lodWorldName = FalloutExteriorLod.Shown(records, record.FormKey).Name,
                         environmentWaterWeatherAndLodResidency = "unverified; all field extents remain accounted for" };
                     row.Disposition = "worldspace";
                 }

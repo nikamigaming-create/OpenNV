@@ -550,7 +550,8 @@ internal sealed partial class RuntimeNativeCreature
                 _guardProgress = Combat.AdvanceGuard(_aiPackage!, guard, _guardProgress!, delta);
             else if (_followPackage is { } follow)
             {
-                if (!_aiWorld!.IsEnabled(follow.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
+                if (_aiWorld!.ToldToWait(Appearance.Reference!.Value, follow.Form)) { Combat.StopPackageMotion(); return; }
+                if (!_aiWorld.IsEnabled(follow.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
                 if (follow.Target == _aiRecords.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
                 { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
                 if (AdvanceAccompanyPortal(follow, delta)) { ClearFollowCaptureBlocker(); return; }

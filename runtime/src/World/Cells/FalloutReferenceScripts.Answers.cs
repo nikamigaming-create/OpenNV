@@ -122,8 +122,10 @@ internal sealed partial class FalloutReferenceScripts
     private bool OffersServices(FalloutFormKey who)
     {
         if (records.RuntimeFormId(who) == 0x14 || !IsPlacedActor(who) || world.IsDead(who)) return false;
-        return world.Serves(who, host.CurrentPackage is { } current ? current(who) : world.CurrentPackage(who));
+        return world.Serves(who, CurrentPackageOf(who));
     }
+
+    private FalloutFormKey? CurrentPackageOf(FalloutFormKey who) => host.CurrentPackage is { } current ? current(who) : world.CurrentPackage(who);
 
     // The numbers that scripts know kinds of records by.
     private static readonly Dictionary<string, int> FormTypes = new()

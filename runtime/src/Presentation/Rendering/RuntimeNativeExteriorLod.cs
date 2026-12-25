@@ -16,6 +16,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource _source = null!;
     private FalloutExteriorLod _catalog = null!;
+    private (string World, IReadOnlyList<string> Files) _shipped;
+    private Func<bool> _inRuins = () => false;
     private RuntimeNativeExteriorStandIns? _standIns;
     private NativeFarGround _ground = null!;
     private FalloutFormKey _world;
@@ -57,13 +59,14 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     };
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
-        Func<FalloutPlacedReference, bool>? enabled = null)
+        Func<FalloutPlacedReference, bool>? enabled = null, Func<bool>? inRuins = null)
     {
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
         var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
         _ground = new(records, source, shown, units);
-        _catalog = new(worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}"));
+        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins ?? _inRuins;
+        _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _farObjects = _catalog.Blocks.Any(block => block.Objects is not null);
         if (enabled is null) return;
@@ -138,7 +141,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns?.Advance(eye, delta, _loading);
         if (_arrived is { } arrived) Publish(arrived);
         if (Reading) return;
-        if (_wanted is null) Want(_catalog.FirstView(eye.X / _units, -eye.Z / _units), eye);
+        if (_catalog.InRuins != _inRuins()) { _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins); Want(_catalog.Finest, eye); }
+        else if (_wanted is null) Want(_catalog.FirstView(eye.X / _units, -eye.Z / _units), eye);
         else if (!_loading && !ReferenceEquals(_wanted, _catalog.Finest)) Want(_catalog.Finest, eye);
     }
 
@@ -147,8 +151,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _wanted = wanted;
         FalloutLodBlock[] missing = [.. wanted.Where(block => !_tiles.ContainsKey(block) && !_failed.Contains(block))
             .OrderBy(block => block.Distance(eye.X / _units, -eye.Z / _units))];
-        ShowBest();
-        if (missing.Length != 0) Read(missing);
+        // What stands now stays until something better has come.
+        if (missing.Length == 0) ShowBest(); else Read(missing);
     }
 
     // Tiles are read and built on the workers; the game itself only hangs up what is finished. Only so many wait in line,

@@ -67,7 +67,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
             .Where(node => node is AudioStreamPlayer or AudioStreamPlayer3D or AudioStreamPlayer2D))
         {
             _audioOwners.Add((node, node.ProcessMode, node.Get("stream_paused").AsBool()));
-            var pause = node.IsInGroup("opennv_music") ? _command.PauseMusic : _command.MuteWorldAudio;
+            var pause = node.IsInGroup(NativeSoundHush.Music) ? _command.PauseMusic : _command.MuteWorldAudio;
             if (pause)
                 node.Set("stream_paused", true);
             else
@@ -98,6 +98,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
                         BufferLength = 0.5f
                     },
                 };
+                _audio.AddToGroup(NativeSoundHush.Music);
                 AddChild(_audio);
             }
             _ready = true;
@@ -265,6 +266,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
         if (_worldPause.Release() is not { } pausedBefore)
             return;
         GetTree().Paused = pausedBefore;
+        NativeSoundHush.End();
         if (_disable3DBeforeMovie is { } disabled) GetViewport().Disable3D = disabled;
         foreach (var owner in _audioOwners.Where(owner => IsInstanceValid(owner.Node)))
         {

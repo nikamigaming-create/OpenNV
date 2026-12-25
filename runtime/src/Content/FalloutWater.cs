@@ -12,7 +12,7 @@ internal sealed record FalloutWaterLook(FalloutFormKey Form, string? Noise, floa
 
     internal static FalloutWaterLook Read(FalloutPluginStack records, FalloutFormKey form)
     {
-        var record = records.GetEffective(form);
+        var record = records.GetEffective(records.WaterNow(form));
         if (record.Signature != "WATR") throw new InvalidDataException($"Water {form} is not WATR.");
         var fields = record.ReadSubrecords().ToArray();
         ReadOnlyMemory<byte> Field(string name) => fields.LastOrDefault(field => field.Signature == name).Data;

@@ -31,11 +31,16 @@ internal sealed class FalloutExteriorLod
     /// <summary>From one corner of the land to the opposite one.</summary>
     internal float Span { get; }
 
-    internal FalloutExteriorLod(string worldName, IReadOnlyList<string> resources)
+    /// <summary>Whether this is the land after its bomb went off. A few tiles were shipped twice for that.</summary>
+    internal bool InRuins { get; }
+
+    internal FalloutExteriorLod(string worldName, IReadOnlyList<string> resources, bool inRuins = false)
     {
-        var pattern = new Regex("^" + Regex.Escape(worldName) + @"\.level(\d+)\.x(-?\d+)\.y(-?\d+)\.nif$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var pattern = new Regex("^" + Regex.Escape(worldName) + @"\.level(\d+)\.x(-?\d+)\.y(-?\d+)(\.postapocalypse)?\.nif$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        InRuins = inRuins;
         var terrain = new Dictionary<(int Level, int X, int Y), string>();
         var objects = new Dictionary<(int Level, int X, int Y), string>();
+        var ruins = new Dictionary<(int Level, int X, int Y), string>();
         foreach (var source in resources)
         {
             var path = source.Replace('/', '\\');
@@ -45,9 +50,10 @@ internal sealed class FalloutExteriorLod
             var x = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
             var y = int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
             if (level < 1 || (level & (level - 1)) != 0) throw new InvalidDataException("LOD level must be a power-of-two cell span.");
-            var target = path.Contains("\\blocks\\", StringComparison.OrdinalIgnoreCase) ? objects : terrain;
+            var target = match.Groups[4].Success ? ruins : path.Contains("\\blocks\\", StringComparison.OrdinalIgnoreCase) ? objects : terrain;
             if (!target.TryAdd((level, x, y), source)) throw new InvalidDataException("Duplicate winning LOD block.");
         }
+        if (inRuins) foreach (var (place, ruin) in ruins) objects[place] = ruin;
         Blocks = terrain.Select(pair => new FalloutLodBlock(pair.Key.Level, pair.Key.X, pair.Key.Y, pair.Value,
             objects.GetValueOrDefault(pair.Key))).OrderByDescending(block => block.Level).ThenBy(block => block.X).ThenBy(block => block.Y).ToArray();
         _roots = Blocks.Where(block => !Blocks.Any(parent => parent.Level > block.Level && parent.Contains(block))).ToArray();

@@ -7,12 +7,12 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// <summary>The water of the cells that are loaded: one level sheet for each, where any of it could show above the ground.</summary>
 internal sealed partial class RuntimeNativeWater : Node3D
 {
-    private sealed record Sheet(MeshInstance3D? Mesh, Aabb Reach, FalloutWaterLook? Look, bool WithLand, FalloutFormKey? Kind = null);
+    private sealed record Sheet(MeshInstance3D? Mesh, Aabb Reach, bool WithLand, FalloutFormKey? Kind = null);
     private readonly Dictionary<FalloutFormKey, Sheet> _sheets = [];
     private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource _content = null!;
     private float _units;
-    private FalloutWaterLook? _over;
+    private FalloutFormKey? _over;
     private static readonly List<RuntimeNativeWater> All = [];
     internal IEnumerable<(FalloutFormKey Cell, float Height)> Levels => _sheets.Where(row => row.Value.Mesh is not null).Select(row => (row.Key, row.Value.Reach.End.Y));
 
@@ -36,11 +36,11 @@ internal sealed partial class RuntimeNativeWater : Node3D
     {
         try
         {
-            if (FalloutWaterLook.InCell(_records, cell) is not var (level, kind) || land is { Heights.Length: > 0 } && land.Heights.Min() >= level) return new(null, default, null, land is not null);
+            if (FalloutWaterLook.InCell(_records, cell) is not var (level, kind) || land is { Heights.Length: > 0 } && land.Heights.Min() >= level) return new(null, default, land is not null);
             var height = level * _units; var side = 4096 * _units; Aabb reach;
             if (cell.Coordinates is { } at && cell.Worldspace is not null) reach = new(new(at.X * side, height - 1000, -(at.Y + 1) * side), new(side, 1000, side));
             else if (room is { } inside) reach = new(new(inside.Position.X, height - 1000, inside.Position.Z), new(inside.Size.X, 1000, inside.Size.Z));
-            else return new(null, default, null, land is not null);
+            else return new(null, default, land is not null);
             var mesh = new MeshInstance3D
             {
                 Name = $"Water_{cell.FormKey}".Replace(':', '_').Replace('.', '_'),
@@ -50,11 +50,11 @@ internal sealed partial class RuntimeNativeWater : Node3D
                 MaterialOverride = NativeWaterMaterial.For(_records, _content, kind, _units, false)
             };
             AddChild(mesh); if (cell.Worldspace is not null) NativeExteriorDetailBlend.Mark(mesh, 1);
-            return new(mesh, reach, FalloutWaterLook.Read(_records, kind), land is not null, kind);
+            return new(mesh, reach, land is not null, kind);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
         {
-            GD.PushError($"OPENNV_WATER_DIVERGENCE cell={cell.FormKey}: {error.Message}"); return new(null, default, null, land is not null);
+            GD.PushError($"OPENNV_WATER_DIVERGENCE cell={cell.FormKey}: {error.Message}"); return new(null, default, land is not null);
         }
     }
 
@@ -120,12 +120,12 @@ internal sealed partial class RuntimeNativeWater : Node3D
     /// <summary>Below the surface the water's own fog takes the place of the weather's.</summary>
     public override void _Process(double delta)
     {
-        FalloutWaterLook? over = null;
+        FalloutFormKey? over = null;
         if (IsVisibleInTree() && GetViewport()?.GetCamera3D() is { } camera)
         {
-            var eye = camera.GlobalPosition; foreach (var sheet in _sheets.Values) if (sheet.Mesh is not null && sheet.Reach.HasPoint(eye)) { over = sheet.Look; break; }
+            var eye = camera.GlobalPosition; foreach (var sheet in _sheets.Values) if (sheet.Mesh is not null && sheet.Reach.HasPoint(eye)) { over = _records.WaterNow(sheet.Kind!.Value); break; }
         }
         if (over == _over) return;
-        _over = over; NativeNifMaterialEnvironment.Submerge(over, _units);
+        _over = over; NativeNifMaterialEnvironment.Submerge(over is { } kind ? FalloutWaterLook.Read(_records, kind) : null, _units);
     }
 }

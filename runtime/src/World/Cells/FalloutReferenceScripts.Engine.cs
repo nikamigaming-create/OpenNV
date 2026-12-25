@@ -206,8 +206,21 @@ internal sealed partial class FalloutReferenceScripts
                 if (target == records.RuntimeFormKey(0x14)) throw new InvalidDataException("The player cannot be aimed at.");
                 world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0); return true;
             case "pickidle" when arguments.Count == 0: (world.Get(target).AmbientIdle ??= new()).Hurry(); return true;
-            case "fadesfx" or "remapwatertype" or "triggerlodapocalypse" or "wait" or "stopwaiting":
-                Diverges(call.Source, operation, "is not carried out yet"); return true;
+            case "fadesfx" when arguments.Count == 1: return Do(arguments);
+            case "triggerlodapocalypse" when arguments.Count == 0:
+                world.SetScriptFact(FalloutScriptFactKind.DistantLandInRuins, records.RuntimeFormKey(0x14), 1); return true;
+            case "remapwatertype" when arguments.Count == 2:
+                world.SetScriptFact(FalloutScriptFactKind.WaterChanged, Form(0), 0, Form(1)); _ = host.Engine?.Do(operation, target, [], []);
+                return true;
+            // Only somebody who follows by just this package at this moment can be told to wait.
+            case "wait" when arguments.Count == 1:
+                if (CurrentPackageOf(target) == Form(0) && FalloutPackageData.Read(records.GetEffective(Form(0))).Procedure is
+                    FalloutReferenceWorld.FollowProcedure or FalloutReferenceWorld.AccompanyProcedure)
+                    world.SetScriptFact(FalloutScriptFactKind.ToldToWait, target, 0, Form(0));
+                return true;
+            case "stopwaiting" when arguments.Count == 1:
+                if (world.ToldToWait(target, Form(0))) world.ForgetScriptFact(FalloutScriptFactKind.ToldToWait, target);
+                return true;
             // Advice to the original engine about what to load early or spend less on. Here everything in reach is always loaded and seen.
             case "setsceneiscomplex" or "preloadmagiceffect" or "trapupdate" or "enableloadingmenu" or "setallvisible" or "setallreachable" or
                 "purgecellbuffers" or "reset3dstate" or "setnoavoidance" or "setminimaluse" or "setlastextdooractivated":

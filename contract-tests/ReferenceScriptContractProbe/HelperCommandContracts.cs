@@ -6,13 +6,14 @@ using OpenNV.Runtime.World.Cells;
 /// <summary>The commands that script extensions brought: what records say, counters and switches, carried things, changed records, and functions told of what happens.</summary>
 internal static class HelperCommandContracts
 {
-    private const uint Gun = 0x10, Scope = 0x11, List = 0x12, Flame = 0x13, Trait = 0x16, Blast = 0x17, Name = 0x18, Hat = 0x19, Bang = 0x1a, Marks = 0x1b, One = 0x90, Two = 0x91, Mine = 0x92, Told = 0x60, First = 0x400;
-    private static readonly uint[] Forms = [Gun, Scope, List, Flame, Trait, Blast, Name, Hat, Bang, Marks, One, Two, Mine, Told, 0x14];
+    private const uint Gun = 0x10, Scope = 0x11, List = 0x12, Flame = 0x13, Trait = 0x16, Blast = 0x17, Name = 0x18, Hat = 0x19, Bang = 0x1a, Marks = 0x1b, One = 0x90, Two = 0x91, Mine = 0x92, Told = 0x60, Follow = 0x61, Stroll = 0x62, Dirty = 0x63, Clean = 0x64, First = 0x400;
+    private static readonly uint[] Forms = [Gun, Scope, List, Flame, Trait, Blast, Name, Hat, Bang, Marks, One, Two, Mine, Told, Follow, Stroll, Dirty, Clean, 0x14];
 
     private static FalloutFormKey Key(uint id) => ReferenceHitContracts.Key(id);
     private static byte[] Record(string kind, uint id, params byte[][] fields) => ReferenceHitContracts.Record(kind, id, fields);
     private static byte[] Field(string name, byte[] data) => ReferenceHitContracts.Field(name, data);
     private static byte[] Named(string kind, uint id, string name) => ReferenceHitContracts.Named(kind, id, name);
+    private static byte[] Orders(uint id, string name, byte procedure) => Record("PACK", id, Field("EDID", Text(name)), Field("PKDT", [0, 0, 0, 0, procedure, 0, 0, 0, 0, 0, 0, 0]));
     private static byte[] Script(uint id, string source, params uint[] forms) => Record("SCPT", id, Field("EDID", Text(source[4..source.IndexOf('\n')])), Field("SCHR", new byte[20]), ReferenceHitContracts.Local(1, "trace"),
         ReferenceHitContracts.Local(2, "caller", true), ReferenceHitContracts.Local(3, "action", true), Field("SCTX", Text(source)), Join([.. forms.Select(form => Field("SCRO", U32(form)))]));
     private static byte[] Group(uint cell, params byte[][] references) => ReferenceHitContracts.Group(cell, references);
@@ -33,6 +34,7 @@ internal static class HelperCommandContracts
         ("ModExtraMiscStat \"Heads\" 2\nModExtraMiscStat \"heads\" 3", "GetExtraMiscStat \"Heads\"", 5), ("SetOptionalPatch \"bRepair\" 1", "GetOptionalPatch bRepair", 1), ("", "GetOptionalPatch \"other\"", 0),
         ("ToggleCraftingMessages 1", "ToggleCraftingMessages", 1), ("", "IsPluginInstalled ttw_nvse", 1), ("", "IsDLLLoaded \"client\"", 0), ("", "GetPluginVersion \"JIP NVSE Plugin\" > 57.2", 1),
         ("", "(GetNVSEVersion * 100 + GetNVSERevision * 10 + GetNVSEBeta) >= 635", 1), ("", "\"000010\".GetType", 40), ("", "One.GetCreatureType", 4), ("", "One.ActorHasBaseFlag 5", 1), ("", "One.ActorHasBaseFlag 4", 0),
+        ("One.Wait Follow\nTwo.Wait Stroll\nTriggerLODApocalypse\nRemapWaterType Dirty Clean", "1", 1),
         ("SetObjectEffect Gun Flame", "GetHealth Gun", 200), ("One.SetName \"Rex\"", "1", 1),
         ("SetExplosionTraitForm Blast 1 Bang\nSetExplosionTraitForm Blast 2 Bang\nSetExplosionTraitForm Blast 2\nSetExplosionTraitForm Blast 3 Marks\nSetExplosionTraitForm Blast 3 caller\n" +
             "SetExplosionTraitForm Blast 5 Flame\nSetExplosionTraitForm Blast 5 Bang\nSetExplosionTraitForm Blast 0 Bang", "1", 1),
@@ -61,13 +63,13 @@ internal static class HelperCommandContracts
             File.WriteAllBytes(Path.Combine(directory.FullName, "Hits.esm"), Join([Record("TES4", 0, Field("HEDR", header)), Record("NPC_", 7, Field("ACBS", new byte[24])), Beast(1), Beast(2),
                 Record("WEAP", Gun, Field("EDID", Text("Gun")), Field("ETYP", U32(2)), Field("DATA", worth), Field("DNAM", weapon), Field("WMI1", U32(Scope))), Named("IMOD", Scope, "Scope"),
                 Record("FLST", List, Field("EDID", Text("List")), Field("LNAM", U32(Gun))), Named("ENCH", Flame, "Flame"), Record("PERK", Trait, Field("EDID", Text("Trait")), Field("DATA", [1, 1, 1, 0, 1])),
-                Record("EXPL", Blast, Field("EDID", Text("Blast")), Field("DATA", new byte[52])), Named("SOUN", Bang, "Bang"), Named("IPDS", Marks, "Marks"), Named("MESG", Name, "Name"), Named("MISC", Hat, "Hat"), Script(Told, told, One, Gun), .. asked,
+                Record("EXPL", Blast, Field("EDID", Text("Blast")), Field("DATA", new byte[52])), Named("SOUN", Bang, "Bang"), Named("IPDS", Marks, "Marks"), Named("MESG", Name, "Name"), Named("MISC", Hat, "Hat"), Orders(Follow, "Follow", 1), Orders(Stroll, "Stroll", 5), Named("WATR", Dirty, "Dirty"), Named("WATR", Clean, "Clean"), Script(Told, told, One, Gun), .. asked,
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80, Stands(One, 0, 0), Stands(Two, 4, 3), Record("PGRE", Mine, Field("EDID", Text("Mine")), Field("NAME", U32(Blast)), Field("DATA", new byte[24])))]));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]); using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
             var player = records.RuntimeFormKey(0x14); var things = new FalloutPlayerInventory(7); world.BindPlayerInventory(things); var events = new FalloutScriptEvents(); world.BindHandlers(events.Handlers);
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => throw new InvalidDataException("Unexpected effect."), Events: events, PlayerLevel: () => 1,
-                Inventory: new(records, world, things, () => 1)));
+                CurrentPackage: who => Key(who == Key(One) ? Follow : Stroll), Inventory: new(records, world, things, () => 1)));
             var wrong = new List<string>();
             for (var index = 0; index < Questions.Length; index++)
             {
@@ -91,8 +93,13 @@ internal static class HelperCommandContracts
             // Whoever may not be used or fought with stays so in a saved game.
             Check(!world.CanActivate(Key(One)) && world.CanActivate(Key(Two)), "Somebody can be used against the script's word, or nobody can.");
             world.StartCombat(Key(One), Key(Two)); Check(world.Get(Key(One)).Engagement is null, "Somebody fights who was told never to.");
+            Check(world.ToldToWait(Key(One), Key(Follow)) && !world.ToldToWait(Key(One), Key(Stroll)) && !world.ToldToWait(Key(Two), Key(Stroll)), "A follower does not wait when told to, or somebody else does.");
+            Check(world.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean) && records.WaterNow(Key(Clean)) == Key(Clean), "The bomb left no ruins, or the water is still dirty.");
             var facts = JsonSerializer.Deserialize<FalloutScriptFact[]>(JsonSerializer.Serialize(world.CaptureScriptFacts()))!;
-            using (var cold = new FalloutReferenceWorld(records)) { cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80))); cold.RestoreScriptFacts(facts); Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used."); }
+            using (var cold = new FalloutReferenceWorld(records)) { cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80))); cold.RestoreScriptFacts([]); cold.RestoreScriptFacts(facts); Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used.");
+                Check(cold.ToldToWait(Key(One), Key(Follow)) && cold.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean), "A saved game forgot who waits, the ruins or the clean water.");
+                cold.ForgetScriptFact(FalloutScriptFactKind.WaterChanged, Key(Dirty)); Check(records.WaterNow(Key(Dirty)) == Key(Dirty), "A water does not become itself again.");
+            }
 
             // The function is told of the listed weapon and of no other, once for each blow, at the start of the next frame.
             double Times() => world.Auxiliary.GetFloat(player, "Hits.esm", "_counter:told");

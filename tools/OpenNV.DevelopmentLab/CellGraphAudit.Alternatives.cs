@@ -68,7 +68,7 @@ internal static partial class CellGraphAudit
             string? lodName = null; object? catalog = null; object? map = null;
             try
             {
-                lodName = FalloutExteriorLod.WorldName(records, world);
+                lodName = FalloutExteriorLod.Shown(records, world).Name;
                 var paths = queries.ResourcePathsUnder("meshes/landscape/lod/" + lodName);
                 var lod = new FalloutExteriorLod(lodName, paths);
                 catalog = new { lod.Blocks, lod.Span,

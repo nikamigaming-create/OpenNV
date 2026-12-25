@@ -144,6 +144,7 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
         var again = _now?.Wish.Of == wish.Of;
         if (_now is not null) { _now.Wanted = false; _now.Fade = Math.Min(_now.Fade, wish.FadeSeconds); }
         var player = new AudioStreamPlayer { Name = "WorldMusic", Stream = stream, VolumeDb = SilentDb };
+        player.AddToGroup(NativeSoundHush.Music);
         AddChild(player);
         player.Play(from < stream.GetLength() ? (float)from : 0);
         _voices.Add(_now = new() { Player = player, Wish = wish, Piece = piece, Fade = again ? .1 : wish.FadeSeconds });
@@ -166,6 +167,7 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
         if (pieces.Count == 0) return;
         var player = new AudioStreamPlayer { Name = "WorldStinger", Stream = NativeOwnedMediaLoader.LoadAudio(pieces[_random.Next(pieces.Count)]), VolumeDb = Volume() - source.StaticAttenuationDb };
         player.Finished += player.QueueFree;
+        player.AddToGroup(NativeSoundHush.Music);
         AddChild(player); player.Play();
         GD.Print($"OPENNV_WORLD_MUSIC_STINGER set={set.Form} sound={source.EditorId}");
     }

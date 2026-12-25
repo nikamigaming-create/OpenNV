@@ -146,7 +146,7 @@ internal sealed partial class NativeGamebryoStartMenu : Control
         Input.MouseMode = Input.MouseModeEnum.Visible;
         Layout();
         _music = new AudioStreamPlayer { Name = "OwnedMainTitleMusic", Stream = NativeOwnedMediaLoader.LoadAudio("music\\" + _settings.Require("General", "SMainMenuMusicTrack")) };
-        _music.AddToGroup("opennv_music");
+        _music.AddToGroup(NativeSoundHush.Music);
         _music.ProcessMode = ProcessModeEnum.Always;
         AddChild(_music);
         _music.Finished += () => _music.Play();

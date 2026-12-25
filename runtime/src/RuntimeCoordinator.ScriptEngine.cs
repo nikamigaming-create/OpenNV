@@ -114,6 +114,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
                 if (NativeScriptNode(target) is { } faded)
                     foreach (var part in faded.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) part.Transparency = 1 - (float)Math.Clamp(numbers[0], 0, 1);
                 return true;
+            case "fadesfx": NativeSoundHush.Begin(this, (float)numbers[0]); return true;
+            case "remapwatertype": Presentation.Rendering.NativeWaterMaterial.Refresh(_nativePluginStack!, RuntimeLiveContentSource.Current!); return true;
             case "setglobaltimemultiplier": Engine.TimeScale = Math.Clamp(numbers[0], .05, 10); return true;
             case "exitgame": CallDeferred(Node.MethodName.SetProcess, false); GetTree().CallDeferred(SceneTree.MethodName.Quit); return true;
             case "attachashpile": AttachNativeAshPile(target, numbers.Count == 0 ? 1 : numbers[0]); return true;

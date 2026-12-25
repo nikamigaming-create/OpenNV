@@ -81,7 +81,7 @@ internal sealed partial class NativeOwnedMusicPlayer(FalloutPluginStack records)
                         Stream = stream,
                         VolumeDb = source.GainDb
                     };
-                    voice.AddToGroup("opennv_music");
+                    voice.AddToGroup(NativeSoundHush.Music);
                     voice.SetMeta("opennv_music_form_key", source.Form.ToString());
                     var selectedVoice = voice;
                     voice.Finished += () =>

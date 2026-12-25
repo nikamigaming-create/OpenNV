@@ -63,6 +63,7 @@ internal partial class RuntimeNativeNpc
         {
             var world = _aiWorld ?? throw new NotSupportedException("Follower has no authoritative world owner.");
             var records = _aiStack ?? throw new NotSupportedException("Follower has no winning source owner.");
+            if (world.ToldToWait(_aiReferenceState!.Reference, source.Form)) { Combat.StopPackageMotion(); _followStatus = "told-to-wait"; return; }
             if (!world.IsEnabled(source.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
             if (source.Target == records.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
             { RefuseFollowWait("waiting-for-player-cell-owner"); return; }

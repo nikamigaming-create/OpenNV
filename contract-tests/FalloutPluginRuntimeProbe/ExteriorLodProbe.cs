@@ -43,6 +43,11 @@ internal static class ExteriorLodProbe
             throw new InvalidOperationException("Finer coverage did not take over from its coarse parent.");
         if (lod.Cover(fine, block => block != coarse && block != fine[0]) is not { Tiles.Count: 3, Whole: false })
             throw new InvalidOperationException("A missing tile was not reported as a hole, or took its loaded neighbours with it.");
+        // Where a tile was shipped a second time for after the bomb, that one stands there then, and only then.
+        var ruin = Path(4, -2, -1, true).Replace(".nif", ".PostApocalypse.NIF", StringComparison.Ordinal);
+        if (new FalloutExteriorLod(world, [.. paths, ruin]).Finest.Single(block => block.Objects is not null).Objects != Path(4, -2, -1, true) ||
+            new FalloutExteriorLod(world, [.. paths, ruin], inRuins: true).Finest.Single(block => block.Objects is not null).Objects != ruin)
+            throw new InvalidOperationException("The land after the bomb looks as it did before, or the other way round.");
         var partial = new FalloutExteriorLod(world, paths.Where(path => path != Path(4, 2, 3)).ToArray());
         if (partial.Finest is not [{ Level: 8 }]) throw new InvalidOperationException("Incomplete finer coverage erased the source parent.");
         // A larger world: every place is covered exactly once whatever has been loaded so far.

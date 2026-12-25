@@ -8,6 +8,7 @@ internal sealed record FalloutWaterDrink(FalloutFormKey Water, FalloutFormKey? E
     /// <summary>What a kind of water does. Its one spell says what a mouthful heals and how much radiation is in it.</summary>
     internal static FalloutWaterDrink Of(FalloutPluginStack records, FalloutFormKey water)
     {
+        water = records.WaterNow(water);
         if (records.GetEffective(water).Signature != "WATR") throw new InvalidDataException($"Water {water} is not WATR.");
         if (Link(records, water, "XNAM") is not { } effect || !records.TryGetEffective(effect, out var spell) || spell.Signature != "SPEL") return new(water, null, 0);
         return new(water, effect, FalloutIngestible.ReadAny(records, effect).Effects.Where(part => part.ActorValue == 54 && (part.Flags & 4) != 0).Sum(part => part.Magnitude));

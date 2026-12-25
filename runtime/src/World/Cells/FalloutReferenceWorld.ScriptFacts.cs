@@ -14,6 +14,7 @@ internal enum FalloutScriptFactKind
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
     Murders, MurderGrudge, VatsTarget,
     InteractionDisabled, CombatDisabled, NotEdible, SecuritronFace,
+    ToldToWait, DistantLandInRuins, WaterChanged,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -30,12 +31,20 @@ internal sealed partial class FalloutReferenceWorld
     {
         var fact = new FalloutScriptFact(kind, subject, other, number, form); RequireScriptFact(fact);
         _scriptFacts[(kind, subject, other)] = fact; ++ScriptFactRevision;
-        if (kind == FalloutScriptFactKind.NavMeshClosed) records.CloseNavigation(subject, number != 0);
+        TellRecords(fact, true);
+    }
+
+    // What shuts a piece of ground or changes a water is asked of the records themselves, wherever ground is walked and water is drawn.
+    private void TellRecords(FalloutScriptFact fact, bool holds)
+    {
+        if (fact.Kind == FalloutScriptFactKind.NavMeshClosed) records.CloseNavigation(fact.Subject, holds && fact.Number != 0);
+        else if (fact.Kind == FalloutScriptFactKind.WaterChanged) records.ChangeWater(fact.Subject, holds ? fact.Form : null);
     }
 
     internal void ForgetScriptFact(FalloutScriptFactKind kind, FalloutFormKey subject, FalloutFormKey? other = null)
     {
-        if (_scriptFacts.Remove((kind, subject, other))) ++ScriptFactRevision;
+        if (!_scriptFacts.Remove((kind, subject, other), out var forgotten)) return;
+        TellRecords(forgotten, false); ++ScriptFactRevision;
     }
 
     internal IReadOnlyList<FalloutScriptFact> CaptureScriptFacts() => [.. _scriptFacts.Values.OrderBy(fact => fact.Kind)
@@ -49,9 +58,9 @@ internal sealed partial class FalloutReferenceWorld
             RequireScriptFact(fact ?? throw new InvalidDataException("A saved script fact is absent."));
             if (!admitted.TryAdd((fact.Kind, fact.Subject, fact.Other), fact)) throw new InvalidDataException("A saved script fact repeats.");
         }
-        foreach (var old in _scriptFacts.Values.Where(fact => fact.Kind == FalloutScriptFactKind.NavMeshClosed)) records.CloseNavigation(old.Subject, false);
+        foreach (var old in _scriptFacts.Values) TellRecords(old, false);
         _scriptFacts.Clear(); foreach (var (key, fact) in admitted) _scriptFacts.Add(key, fact);
-        foreach (var shut in admitted.Values.Where(fact => fact.Kind == FalloutScriptFactKind.NavMeshClosed)) records.CloseNavigation(shut.Subject, shut.Number != 0);
+        foreach (var told in admitted.Values) TellRecords(told, true);
         ++ScriptFactRevision;
     }
 
@@ -89,6 +98,9 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.VatsTarget: Is(fact.Subject, "REFR", "ACHR", "ACRE", "PGRE"); break;
             case FalloutScriptFactKind.AshPile: Is(fact.Subject, "REFR"); Is(fact.Form, "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.NavMeshClosed: Is(fact.Subject, "NAVM"); break;
+            case FalloutScriptFactKind.ToldToWait: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "PACK"); break;
+            case FalloutScriptFactKind.DistantLandInRuins: Is(fact.Subject); break;
+            case FalloutScriptFactKind.WaterChanged: Is(fact.Subject, "WATR"); Is(fact.Form, "WATR"); break;
             default: _ = records.GetEffective(fact.Subject); break;
         }
     }
@@ -172,6 +184,13 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Whether a script has switched somebody's own mind off.</summary>
     internal bool Stopped(FalloutFormKey actor) => _scriptFacts.Count != 0 && ScriptFact(FalloutScriptFactKind.ActorStopped, actor) is { Number: not 0 };
     /// <summary>Whether the player has been taught to wear power armour.</summary>
+    /// <summary>Whether somebody who follows by this package was told to stay where they are.</summary>
+    internal bool ToldToWait(FalloutFormKey actor, FalloutFormKey package) =>
+        _scriptFacts.Count != 0 && ScriptFact(FalloutScriptFactKind.ToldToWait, actor)?.Form == package;
+
+    /// <summary>Whether the bomb has gone off that leaves ruins on the horizon.</summary>
+    internal bool DistantLandInRuins => ScriptFact(FalloutScriptFactKind.DistantLandInRuins, records.RuntimeFormKey(0x14)) is not null;
+
     internal bool PowerArmorTrained => ScriptFact(FalloutScriptFactKind.PowerArmorTraining, records.RuntimeFormKey(0x14)) is { Number: not 0 };
     internal bool ForcedSneak(FalloutFormKey actor) => _scriptFacts.Count != 0 && ScriptFact(FalloutScriptFactKind.ForceSneak, actor) is { Number: not 0 };
 

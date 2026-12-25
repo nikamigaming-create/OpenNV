@@ -6,7 +6,8 @@ namespace OpenNV.Runtime.World.Cells;
 // Who comes along with the player.
 internal sealed partial class FalloutReferenceWorld
 {
-    private const byte FollowProcedure = 1, AccompanyProcedure = 7, DialogueProcedure = 15;
+    internal const byte FollowProcedure = 1, AccompanyProcedure = 7;
+    private const byte DialogueProcedure = 15;
 
     /// <summary>Whether somebody is alive, awake and free to go anywhere.</summary>
     internal bool AbleToTravel(FalloutFormKey actor)
@@ -26,7 +27,7 @@ internal sealed partial class FalloutReferenceWorld
         try
         {
             if (packages.Due(actor, package => FalloutPackageData.Read(package).Procedure != DialogueProcedure) is not { } orders ||
-                FalloutPackageData.Read(orders).Procedure is not (FollowProcedure or AccompanyProcedure)) return false;
+                FalloutPackageData.Read(orders).Procedure is not (FollowProcedure or AccompanyProcedure) || ToldToWait(actor, orders.FormKey)) return false;
             return FalloutFollowContinuation.ReadResident(orders).ResolveTarget(() => GetLinkedRef(actor), kind => PackagePlace(actor, 4, kind))?.Target == records.RuntimeFormKey(0x14);
         }
         catch (Exception error) when (RoutineFault(error))

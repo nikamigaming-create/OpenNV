@@ -17,7 +17,8 @@ public partial class RuntimeCoordinator
         else
         {
             land = new RuntimeNativeExteriorLod();
-            land.Configure(_nativePluginStack!, RuntimeLiveContentSource.Current!, grid, _configuration.World.GameUnitsToMeters, StandsOutdoors);
+            land.Configure(_nativePluginStack!, RuntimeLiveContentSource.Current!, grid, _configuration.World.GameUnitsToMeters, StandsOutdoors,
+                () => _nativeReferences?.DistantLandInRuins == true);
             _nativeDistantLands[world] = land;
         }
         root.AddChild(land);

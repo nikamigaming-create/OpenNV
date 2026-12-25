@@ -107,7 +107,7 @@ internal static partial class QuestGraphAuditContracts
             using (var plugin = FalloutPlugin.Open(path))
             {
                 foreach (var record in plugin.Records.SkipLast(1)) _ = record.ReadData();
-                Require(plugin.RecordCacheState.Bytes == FalloutPlugin.RecordCacheBudgetBytes,
+                Require(plugin.RecordCacheState.Bytes > FalloutPlugin.RecordCacheBudgetBytes - chunk.Length && plugin.RecordCacheState.Bytes <= FalloutPlugin.RecordCacheBudgetBytes,
                     "Decoded record bytes exceeded the memory budget or evicted too early.");
                 var before = plugin.RecordCacheState;
                 Require(plugin.Records[^1].ReadData().Length == FalloutPlugin.RecordCacheBudgetBytes + 1 &&

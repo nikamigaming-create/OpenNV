@@ -10,8 +10,19 @@ internal static class NativeWaterMaterial
 {
     internal const string ResourceIdentity = "Owned water";
     private static readonly Dictionary<bool, Shader> Shaders = [];
-    private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey, bool), ShaderMaterial>> Made = new();
+    private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey, bool), Filled>> Made = new();
     private static Texture2D? _still;
+
+    /// <summary>A look, and the water that it shows now.</summary>
+    private sealed class Filled(ShaderMaterial look, float units) { internal readonly ShaderMaterial Look = look; internal readonly float Units = units; internal FalloutFormKey? Of; }
+
+    /// <summary>Gives every water that has become another its new look, wherever it is drawn.</summary>
+    internal static void Refresh(FalloutPluginStack records, RuntimeLiveContentSource content)
+    {
+        lock (Shaders)
+            if (Made.TryGetValue(content, out var made))
+                foreach (var ((water, _), filled) in made) Fill(records, content, water, filled);
+    }
 
     /// <summary>The game's own default water, for water that is part of a model and names none.</summary>
     internal static ShaderMaterial Default(RuntimeLiveContentSource content, float units)
@@ -19,7 +30,7 @@ internal static class NativeWaterMaterial
         lock (Shaders)
         {
             if (Made.TryGetValue(content, out var made) && made.FirstOrDefault(row => row.Key.Item1.ObjectId == FalloutWaterLook.DefaultWater && !row.Key.Item2).Value is { } ready &&
-                GodotObject.IsInstanceValid(ready)) return ready;
+                GodotObject.IsInstanceValid(ready.Look)) return ready.Look;
             using var records = FalloutPluginStack.Load(content.PluginSources);
             return For(records, content, records.RuntimeFormKey(FalloutWaterLook.DefaultWater), units, false);
         }
@@ -33,10 +44,22 @@ internal static class NativeWaterMaterial
 
     private static ShaderMaterial Make(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey water, float units, bool far)
     {
-        var made = Made.GetOrCreateValue(content); if (made.TryGetValue((water, far), out var ready) && GodotObject.IsInstanceValid(ready)) return ready;
-        var look = FalloutWaterLook.Read(records, water);
-        if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = new Shader { Code = Code(far) });
-        var result = new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity }; void Set(string name, Variant value) => result.SetShaderParameter(name, value);
+        var made = Made.GetOrCreateValue(content);
+        if (!made.TryGetValue((water, far), out var filled) || !GodotObject.IsInstanceValid(filled.Look))
+        {
+            if (!Shaders.TryGetValue(far, out var shader)) Shaders.Add(far, shader = new Shader { Code = Code(far) });
+            made[(water, far)] = filled = new(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity }, units);
+        }
+        Fill(records, content, water, filled);
+        return filled.Look;
+    }
+
+    private static void Fill(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey water, Filled filled)
+    {
+        var now = records.WaterNow(water);
+        if (filled.Of == now) return;
+        var (look, units) = (FalloutWaterLook.Read(records, now), filled.Units);
+        void Set(string name, Variant value) => filled.Look.SetShaderParameter(name, value);
         static Vector3 Three(float[] value) => new(value[0], value[1], value[2]);
         Texture2D? noise = null;
         if (look.Noise is { } path)
@@ -49,7 +72,7 @@ internal static class NativeWaterMaterial
         Set("amplitude", Three(look.LayerAmplitude)); Set("shallow", Three(look.Shallow)); Set("deep", Three(look.Deep)); Set("mirror", Three(look.Reflection));
         Set("murk", new Vector3(look.FogNear * units, look.FogFar * units, look.FogAmount)); Set("under", new Vector3(look.UnderNear * units, look.UnderFar * units, look.UnderAmount));
         Set("sun_power", look.SunPower); Set("reflectivity", look.Reflectivity); Set("fresnel", look.Fresnel); Set("distortion", Math.Min(look.Distortion, 1000) * .00004f);
-        made[(water, far)] = result; return result;
+        filled.Of = now;
     }
 
     private static string Code(bool far) => $$"""
