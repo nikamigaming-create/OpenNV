@@ -42,7 +42,7 @@ internal partial class RuntimeNativeNpc
             state.PackageMotion?.Package == source.Form ? state.PackageMotion : null;
         if (retained is not null) FalloutFollowContinuation.ValidateMotion(package, retained);
         _followPackage = source; _packagePortal = null; _followStatus = retained is null ? "pending-native-observation" : "restored";
-        _aiPackage = package; _packageIdles = null; _travelProgress?.Cancel();
+        _aiPackage = package; _packageIdles = null; BreakOffTravel();
         _followOwnedBlocker = retained is null ? FollowCaptureBlocker : null;
         state.ProcedureCaptureBlocker = _followOwnedBlocker;
         if (retained is null) _packageEvents!.Change(_packageIdleSource);

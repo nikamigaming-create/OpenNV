@@ -43,8 +43,13 @@ internal static class FalloutScriptLocals
         FalloutPluginRecord script)
     {
         if (script.Signature != "SCPT") throw new InvalidDataException("Variable declaration owner is not SCPT.");
-        return ReadDeclarations(script.FormKey, [.. script.ReadSubrecords()]);
+        // Carried items ask in every frame, and a loaded script never changes. A changed plugin file must still be noticed.
+        script.Plugin.ValidateReadSource();
+        return ScriptDeclarations.GetValue(script, record => ReadDeclarations(record.FormKey, [.. record.ReadSubrecords()]));
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginRecord,
+        IReadOnlyDictionary<string, FalloutScriptLocalDeclaration>> ScriptDeclarations = new();
 
     /// <summary>The variables a piece of script declares for itself: a whole SCPT, or the result of one line of talk, a stage or a terminal's choice.</summary>
     internal static IReadOnlyDictionary<string, FalloutScriptLocalDeclaration> ReadDeclarations(

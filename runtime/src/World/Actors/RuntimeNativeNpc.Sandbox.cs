@@ -12,8 +12,15 @@ internal partial class RuntimeNativeNpc
 
     internal bool FollowsPackageTarget => _followPackage is not null;
 
+    /// <summary>What this one is about just now.</summary>
+    internal FalloutScriptPackage? Routine => _packageEvents?.Active;
+
+    private bool StaysWhilePlayerIsNear => _aiPackage is not null && Routine?.ContinueIfPlayerNear == true && !_packageEvents!.Done &&
+        _nativeMarkerTravelProgress?.Complete != true && Combat!.PackagePlayerInSameCell();
+
     internal bool PackageAllowsUnprovokedCombat(FalloutFormKey? attackedTarget) =>
-        _sandboxPackage?.DefensiveCombat != true && _followPackage?.AllowsUnprovokedCombat(attackedTarget) != false;
+        _followPackage?.AllowsUnprovokedCombat(attackedTarget) ??
+        (Routine?.DefensiveCombat != true || attackedTarget is not null && attackedTarget == _escortPackage?.Target);
 
     private void BeginSandbox(FalloutPluginRecord package, bool initializing)
     {

@@ -44,7 +44,6 @@ internal sealed record RendererConfiguration(
     float DirectionalEnergyScale,
     float PointLightEnergyScale,
     float MinimumPointLightEnergy,
-    bool AuthoredPointLightShadows,
     float[] NeutralNormalColorRgba,
     int[] NeutralNormalTextureSizePixels,
     float DefaultMetallic,

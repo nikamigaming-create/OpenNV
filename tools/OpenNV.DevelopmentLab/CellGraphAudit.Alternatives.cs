@@ -70,10 +70,8 @@ internal static partial class CellGraphAudit
             {
                 lodName = FalloutExteriorLod.WorldName(records, world);
                 var paths = queries.ResourcePathsUnder("meshes/landscape/lod/" + lodName);
-                var settings = FalloutInstallationSettings.Read(source);
-                var lod = new FalloutExteriorLod(lodName, paths, settings.Number("TerrainManager", "fBlockLoadDistance"),
-                    settings.Number("TerrainManager", "fSplitDistanceMult"), settings.Number("TerrainManager", "fBlockMorphDistanceMult"));
-                catalog = new { lod.Blocks, lod.LoadDistance, lod.SplitMultiplier, lod.MorphMultiplier,
+                var lod = new FalloutExteriorLod(lodName, paths);
+                catalog = new { lod.Blocks, lod.Span,
                     residencyAndAllCameraSelections = "unverified; no chosen position replaces authored coverage" };
                 foreach (var path in paths)
                 {

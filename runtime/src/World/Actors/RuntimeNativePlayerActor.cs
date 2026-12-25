@@ -30,8 +30,6 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
     internal FalloutWeaponPresentation? Weapon { get; }
     internal RuntimeNativeNifSkeleton Skeleton => Actor.Skeleton;
     internal NativeActorWeaponAttachment? AnimationWeapon => _equippedObject;
-    internal FalloutNifSphereBound? CurrentLightingBound(MeshInstance3D mesh)
-        => Actor.CurrentMeshWorldBound(_content, mesh);
     internal string? Error { get; private set; }
     internal NativeToddlerRig? PlaySuit { get; }
     internal bool Toddler { get; private set; }

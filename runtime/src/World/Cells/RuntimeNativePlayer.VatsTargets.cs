@@ -17,13 +17,12 @@ internal partial class RuntimeNativePlayer
     private void DiscoverVatsActors()
     {
         _vatsActors.Clear();
-        var nodes = GetTree().Root.FindChildren("*", "", true, false);
-        foreach (var node in nodes.OfType<Node3D>())
+        foreach (var combat in RuntimeNativeActorCombat.Present)
         {
-            VatsActor? actor = node switch
+            VatsActor? actor = combat.Body switch
             {
-                RuntimeNativeNpc { Combat: { } combat, Appearance.Reference: { } reference } npc => new(npc, reference, npc.Skeleton, combat),
-                RuntimeNativeCreature { Combat: { } combat, Appearance.Reference: { } reference } creature => new(creature, reference, creature.Skeleton, combat),
+                RuntimeNativeNpc { Appearance.Reference: { } reference } npc => new(npc, reference, npc.Skeleton, combat),
+                RuntimeNativeCreature { Appearance.Reference: { } reference } creature => new(creature, reference, creature.Skeleton, combat),
                 _ => null
             };
             if (actor is not null && actor.Node.IsInsideTree() && !actor.Node.IsQueuedForDeletion() && actor.Combat.EffectiveEnabled && !actor.Combat.Dead &&
@@ -35,14 +34,14 @@ internal partial class RuntimeNativePlayer
         _vatsActorChoices = _vatsActors.Values.Where(ActorAvailable)
             .Select(actor => (actor.Reference, Away: GlobalPosition.DistanceTo(actor.Node.GlobalPosition)))
             // Things are offered after people, and only while something of them is in sight.
-            .Concat(NearbyVatsThings(nodes, maximum)).Where(entry => entry.Away / UnitsToMeters <= maximum)
+            .Concat(NearbyVatsThings(maximum)).Where(entry => entry.Away / UnitsToMeters <= maximum)
             .OrderBy(entry => _vatsThings.ContainsKey(entry.Reference)).ThenBy(entry => entry.Away)
             .Select(entry => entry.Reference).ToArray();
     }
 
-    private (FalloutFormKey Reference, float Away)[] NearbyVatsThings(IReadOnlyList<Node> nodes, float maximum)
+    private (FalloutFormKey Reference, float Away)[] NearbyVatsThings(float maximum)
     {
-        DiscoverVatsThings(nodes); var camera = _xr?.Camera ?? _camera;
+        DiscoverVatsThings(); var camera = _xr?.Camera ?? _camera;
         return [.. _vatsThings.Values.Select(thing => (Thing: thing, Away: GlobalPosition.DistanceTo(thing.Node.GlobalPosition)))
             .Where(entry => entry.Away / UnitsToMeters <= maximum && ThingSeen(entry.Thing, camera) > 0).Select(entry => (entry.Thing.Reference, entry.Away))];
     }

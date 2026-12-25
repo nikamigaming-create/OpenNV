@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -62,13 +63,15 @@ internal static class RetailLighting
         if (isolatedInputs) source.AppendLine("    if (!owned_isolated_world) {");
         var indent = isolatedInputs ? "    " : "";
         source.AppendLine(indent + "    float retail_attenuation = ATTENUATION;");
-        source.AppendLine(indent + "    if (!LIGHT_IS_DIRECTIONAL) {");
+        source.AppendLine(indent + "    if (LIGHT_IS_DIRECTIONAL) {");
+        source.AppendLine(indent + "        retail_attenuation = min(retail_attenuation, owned_sun_seen(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz));");
+        source.AppendLine(indent + "    } else {");
         source.AppendLine(
             indent + "        float godot_edge_root = sqrt(clamp(ATTENUATION, 0.0, 1.0));");
         source.AppendLine(
             indent + "        float normalized_distance_squared = sqrt(clamp(1.0 - godot_edge_root, 0.0, 1.0));");
         source.AppendLine(
-            indent + "        retail_attenuation = 1.0 - normalized_distance_squared;");
+            indent + "        retail_attenuation = (1.0 - normalized_distance_squared) * owned_lamp_seen(SPECULAR_AMOUNT, FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz);");
         source.AppendLine(indent + "    }");
         source.AppendLine(
             indent + "    DIFFUSE_LIGHT += LIGHT_COLOR * max(dot(NORMAL, LIGHT), 0.0) * retail_attenuation / PI;");

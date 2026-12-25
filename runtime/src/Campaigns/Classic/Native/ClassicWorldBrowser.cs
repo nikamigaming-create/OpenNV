@@ -36,16 +36,9 @@ internal sealed partial class ClassicWorldBrowser : Node
     private NativeXrRig? _xr;
     private Vector3 _xrEntry;
 
-    private bool _desktopSmoothing;
     internal void Configure(IFalloutClassicOwnedSource source, string savePath, string? appearanceRoot, string campaign = "fallout-1",
         string? fallout3WorldRoot = null, NativeXrRig? xr = null, bool firstPerson = false)
     {
-        if (xr is null && DisplayServer.GetName() != "headless" &&
-            GetViewport().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Disabled)
-        {
-            _desktopSmoothing = true;
-            GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;
-        }
         _firstPerson = firstPerson;
         _xr = xr;
         if (_xr is not null)
@@ -435,8 +428,6 @@ internal sealed partial class ClassicWorldBrowser : Node
             _xr.Modal = null; _xr.MenuRequested = null; _xr.GameplayCanvasVisible = null;
             _xr.GridLocomotionActive = null; _xr.GridPoint = null; _xr.GridCommand = null;
         }
-        if (_desktopSmoothing && GetViewport().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Smaa)
-            GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
         Abandon(); foreach (var work in _left) Await(work);
         _worldAssets?.Dispose(); _authoredScenery?.Dispose(); _source?.Dispose();
     }

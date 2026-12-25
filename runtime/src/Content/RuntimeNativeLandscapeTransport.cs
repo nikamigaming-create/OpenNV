@@ -141,6 +141,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             mesh.SurfaceSetMaterial(quadrant, Material(source, quadrant, textures, quadrantTiling));
             yield return false;
         }
+        Presentation.Rendering.RayTracing.NativeRayShape.Attach(mesh, prepared.Faces, [.. Enumerable.Range(0, prepared.Faces.Length)]);
         using var collisionResource = new ConcavePolygonShape3D { Data = prepared.Faces };
         yield return false;
         var geometry = new MeshInstance3D
@@ -236,7 +237,7 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             else fragment.AppendLine($"normal_sample += vec3(0.0,0.0,1.0) * {Weight(index + 1)};");
         }
         shader.Append(vertex).AppendLine("}").Append(fragment)
-            .AppendLine("ALBEDO = albedo * COLOR.rgb; EMISSION = ALBEDO * owned_environment_ambient(); NORMAL_MAP = normalize(normal_sample) * 0.5 + 0.5; FOG = vec4(owned_environment_fog_color(), source_fog_factor); }");
+            .AppendLine("ALBEDO = albedo * COLOR.rgb; EMISSION = ALBEDO * owned_environment_ambient() * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz); NORMAL_MAP = normalize(normal_sample) * 0.5 + 0.5; FOG = vec4(owned_environment_fog_color(), source_fog_factor); }");
         RetailLighting.AppendDiffuseLightFunction(shader);
         var code = shader.ToString();
         Shader? compiled; lock (Shaders) if (!Shaders.TryGetValue(code, out compiled)) Shaders.Add(code, compiled = new Shader { Code = code });

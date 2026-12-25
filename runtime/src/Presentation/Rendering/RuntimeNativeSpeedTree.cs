@@ -4,6 +4,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Formats.SpeedTree;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -17,7 +18,7 @@ internal static class RuntimeNativeSpeedTree
     private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Dictionary<(FalloutFormKey Tree, int Seed), Grown>> Made = new();
     private static readonly object Gate = new();
     private static Shader? _bark, _leaf;
-    private sealed record Grown(ArrayMesh Near, ArrayMesh Far, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
+    private sealed record Grown(ArrayMesh Near, ArrayMesh Far, Vector3[] Shade, IReadOnlyList<FalloutSpeedTreeObstacle> Obstacles, int Leaves, int Triangles);
 
     /// <summary>Which of a tree's few shapes stands at a place. Each place always holds the same one.</summary>
     internal static int SeedOf(FalloutPluginStack records, FalloutFormKey tree, FalloutFormKey reference)
@@ -39,8 +40,13 @@ internal static class RuntimeNativeSpeedTree
     }
 
     /// <summary>The thinned shape of the very tree that stands at a place, for seeing it from afar.</summary>
-    internal static ArrayMesh FarShape(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model, float units) =>
-        Known(records, content, tree, reference, model, units).Far;
+    /// <returns>Its shape, and the corners of the triangles that keep the sun away in its place.</returns>
+    internal static (ArrayMesh Mesh, Vector3[] Shade) FarShape(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference,
+        string model, float units)
+    {
+        var grown = Known(records, content, tree, reference, model, units);
+        return (grown.Far, grown.Shade);
+    }
 
     internal static Node3D Place(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey tree, FalloutFormKey reference, string model,
         float units, uint collisionLayer)
@@ -50,7 +56,7 @@ internal static class RuntimeNativeSpeedTree
         var near = new MeshInstance3D { Name = "Tree", Mesh = grown.Near, VisibilityRangeEnd = ThinnedFrom, VisibilityRangeEndMargin = ThinnedMargin };
         var far = new MeshInstance3D { Name = "ThinnedTree", Mesh = grown.Far, VisibilityRangeBegin = ThinnedFrom, VisibilityRangeBeginMargin = ThinnedMargin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         root.AddChild(near); root.AddChild(far);
-        foreach (var mesh in new[] { near, far }) mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
+        foreach (var mesh in new[] { near, far }) NativeExteriorDetailBlend.Mark(mesh, NativeExteriorDetailBlend.NearOnly);
         if (grown.Obstacles.Count != 0)
         {
             var body = new StaticBody3D { Name = "Trunk", CollisionLayer = collisionLayer, CollisionMask = 0 }; var size = Scale * units;
@@ -93,6 +99,15 @@ internal static class RuntimeNativeSpeedTree
             if (kept.Count != 0 && kept.Count / 3 + bough.Count() > most) break; foreach (var at in bough) kept.AddRange([triangles[at * 3], triangles[at * 3 + 1], triangles[at * 3 + 2]]);
         }
         return [.. kept];
+    }
+
+    // From afar a leaf is as good as a triangle that covers half its card: about as much as the holes in its picture leave.
+    private static IEnumerable<Vector3> LeafShade(Vector3 middle, float width, float height, int number)
+    {
+        const float goldenTurn = 2.39996f;
+        var side = new Vector3(MathF.Cos(number * goldenTurn), 0, MathF.Sin(number * goldenTurn));
+        var up = (Vector3.Up + side.Cross(Vector3.Up)).Normalized();
+        return [middle - side * width / 2 - up * height / 2, middle + side * width / 2 - up * height / 2, middle + up * height / 2];
     }
 
     private static Grown Make(string name, RuntimeLiveContentSource content, string model, string? picture, float branchDim, float leafDim, float rock, float rustle, int seed, float units, bool plain)
@@ -152,9 +167,13 @@ internal static class RuntimeNativeSpeedTree
             }
             return mesh;
         }
-        var near = Build(1, 1); var far = Build(4, 1.7f);
+        const int farLeaves = 4; const float farLeafSize = 1.7f;
+        var near = Build(1, 1); var far = Build(farLeaves, farLeafSize);
+        Vector3[] shade = [.. Boughs(growth.Triangles, 60).Select(point => Scene(growth.Points[point]) * size),
+            .. growth.Leaves.Where((_, index) => index % farLeaves == 0).SelectMany((place, number) =>
+                LeafShade(Scene(place.Point) * size, file.Leaves[place.Leaf].Width * size * farLeafSize, file.Leaves[place.Leaf].Height * size * farLeafSize, number))];
         GD.Print($"OPENNV_TREE_GROWN tree={name} model={model} seed={seed} branchTriangles={growth.Triangles.Count / 3} leaves={growth.Leaves.Count} low={growth.Low * Scale} high={growth.High * Scale}");
-        return new(near, far, file.Obstacles, growth.Leaves.Count, growth.Triangles.Count / 3 + growth.Leaves.Count * 2);
+        return new(near, far, shade, file.Obstacles, growth.Leaves.Count, growth.Triangles.Count / 3 + growth.Leaves.Count * 2);
     }
 
     private static Vector3 Scene(System.Numerics.Vector3 value) => new(value.X, value.Z, -value.Y);
@@ -212,12 +231,13 @@ internal static class RuntimeNativeSpeedTree
             """ : "")}}
             {{(leaves ? "" : "NORMAL = FRONT_FACING ? NORMAL : -NORMAL;")}}
             ALBEDO = seen.rgb * COLOR.rgb; SPECULAR = 0.0; ROUGHNESS = 1.0;
-            EMISSION = ALBEDO * owned_environment_ambient();
+            EMISSION = ALBEDO * owned_environment_ambient() * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz);
             FOG = vec4(owned_environment_fog_color(), owned_vertex_fog(vec4(VERTEX, 1.0), PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units()));
         }
         void light() {
             float shone = LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION;
-            DIFFUSE_LIGHT += LIGHT_COLOR * {{(leaves ? "clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0)" : "max(dot(NORMAL, LIGHT), 0.0)")}} * shone * {{(leaves ? "mix(0.55, 1.0, ATTENUATION)" : "ATTENUATION")}} / PI;
+            float open = LIGHT_IS_DIRECTIONAL ? min(ATTENUATION, owned_sun_seen(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz)) : ATTENUATION * owned_lamp_seen(SPECULAR_AMOUNT, FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz);
+            DIFFUSE_LIGHT += LIGHT_COLOR * {{(leaves ? "clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0)" : "max(dot(NORMAL, LIGHT), 0.0)")}} * shone * {{(leaves ? "mix(0.55, 1.0, open)" : "open")}} / PI;
         }
         """;
 }

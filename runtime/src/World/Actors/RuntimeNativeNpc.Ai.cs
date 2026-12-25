@@ -562,17 +562,9 @@ internal partial class RuntimeNativeNpc
             if (!forced && _aiError is not null && selected is not null && _failedPackage == selected.FormKey) return;
             // Same-cell continuation holds the actual healthy procedure and
             // consumed lifecycle. Explicit EVP and failed owners may retire it.
-            if (_aiError is null && _sandboxPackage is { ContinueIfPlayerNear: true } sandbox &&
-                selected?.FormKey != sandbox.Form && !forced &&
-                sandbox.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced))
+            if (_aiError is null && !forced && selected?.FormKey != _aiPackage?.FormKey && StaysWhilePlayerIsNear)
             {
-                _selectedSourcePackage = sandbox.Form;
-                return;
-            }
-            if (_aiError is null && _followPackage is { ContinueIfPlayerNear: true } follow && selected?.FormKey != follow.Form &&
-                follow.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced))
-            {
-                _selectedSourcePackage = follow.Form;
+                _selectedSourcePackage = _aiPackage!.FormKey;
                 return;
             }
             if (_aiReferenceState is not null) ClearBindingFailure();
@@ -583,8 +575,7 @@ internal partial class RuntimeNativeNpc
             if (_aiPackage?.FormKey == selected?.FormKey) { if (FollowsNobody) BeginFollow(selected!, false); return; }
             if (BeginSandboxMarkerPackageExit(selection with { Forced = forced })) return;
             if (_nativeMarkerTravel is { } markerTravel && _nativeMarkerTravelProgress is { } markerProgress &&
-                markerTravel.RetainsSelection(markerProgress.Complete,
-                    !forced && !markerProgress.Complete && !markerTravel.MustReach && markerTravel.ContinueIfPlayerNear && Combat!.PackagePlayerInSameCell(), forced) &&
+                markerTravel.RetainsSelection(markerProgress.Complete, near: false, forced) &&
                 selected?.FormKey != markerTravel.Form)
             {
                 _selectedSourcePackage = markerTravel.Form;
@@ -629,7 +620,7 @@ internal partial class RuntimeNativeNpc
                 _aiPackage = null;
                 _packageIdleSource = null;
                 _packageIdles = null;
-                _travelProgress?.Cancel();
+                BreakOffTravel();
                 ClearFurniture();
                 _findFurniture = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker)
@@ -742,7 +733,7 @@ internal partial class RuntimeNativeNpc
         Function.GetCurrentAIPackage => CurrentAiPackage,
         Function.GetCurrentAIProcedure => CurrentAiProcedure,
         Function.GetFurnitureMarkerID => _seat?.MarkerId ?? 0,
-        Function.IsCurrentFurnitureRef => AsksAbout(condition, _furnitureReference) ? 1 : 0,
+        Function.IsCurrentFurnitureRef => AsksAbout(condition, CurrentFurniture) ? 1 : 0,
         Function.IsCurrentFurnitureObj => AsksAbout(condition, _seat?.Furniture) ? 1 : 0,
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("AI equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
         Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("AI equipment has no live owner."))

@@ -56,6 +56,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         Function.GetIsSex or Function.GetPCIsSex when condition.Argument1 <= 1 && condition.Argument2 == 0 => _character.Female == (condition.Argument1 == 1) ? 1 : 0,
         Function.GetLevel => SourcePlayerLevel,
         Function.GetSitting => _player.SittingState,
+        Function.IsCurrentFurnitureRef => _player.CurrentFurniture == condition.FormArgument1 ? 1 : 0,
+        Function.IsCurrentFurnitureObj => _player.CurrentFurniture is { } seat && FalloutFormList.Means(_pluginStack, condition.FormArgument1,
+            _scripts.References!.Get(seat).Base, _scripts.References!.FormLists) ? 1 : 0,
         Function.GetEquipped => InventoryCommands.IsEquipped(_pluginStack.RuntimeFormKey(0x14), condition.FormArgument1) ? 1 : 0,
         Function.IsSneaking => _player.Activity.Sneaking ? 1 : 0,
         Function.IsMoving => new Godot.Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() > .01f ? 1 : 0,
@@ -76,8 +79,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         Function.IsFacingUp or Function.IsLeftUp => 1,
         Function.GetHitLocation => -1,
         Function.GetDetected when !_scripts.References!.IsResident(condition.FormArgument1) => 0,
-        Function.GetCurrentAIPackage or Function.GetCurrentAIProcedure or Function.GetAlerted or Function.GetFurnitureMarkerID or Function.IsCurrentFurnitureRef or
-            Function.IsCurrentFurnitureObj or Function.GetOpenState or Function.GetSandman or Function.GetCannibal or Function.GetUnconscious or
+        Function.GetCurrentAIPackage or Function.GetCurrentAIProcedure or Function.GetAlerted or Function.GetFurnitureMarkerID or
+            Function.GetOpenState or Function.GetSandman or Function.GetCannibal or Function.GetUnconscious or
             Function.GetPlantedExplosive or Function.GetDialogueEmotion or Function.GetForceHitReaction => 0,
         _ => throw new NotSupportedException($"Player condition {condition.Function} has no authoritative native state owner."),
     };

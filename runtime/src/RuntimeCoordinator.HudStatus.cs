@@ -92,7 +92,7 @@ public partial class RuntimeCoordinator
         var near = RuntimeNativeActorCombat.PlayerMeleeTargets(_nativePlayer!).Where(actor => !actor.Dead).ToArray();
         if (near.Any(actor => actor.FightsPlayer && !actor.SearchesPlayer)) return NativeHudStealth.Danger;
         if (near.Any(actor => actor.SearchesPlayer)) return NativeHudStealth.Caution;
-        var onlookers = RuntimeNativeActorCombat.Onlookers(GetTree(), self);
+        var onlookers = RuntimeNativeActorCombat.Onlookers(self);
         return onlookers.Count == 0 ? NativeHudStealth.Hidden : onlookers.Any(actor => actor.WarnsPlayer) ? NativeHudStealth.Caution : NativeHudStealth.Detected;
     }
 

@@ -126,10 +126,8 @@ internal sealed partial class RuntimeNativeActorCombat
                 clip = new(source.AnimationPath, _content, _skeleton, _enemyObject, false);
                 if (clip.Animation.Sequence.CycleType != 2) throw new NotSupportedException("Knockdown recovery must have a finite source KF.");
             }
-            var excluded = new Godot.Collections.Array<Rid>();
-            foreach (var rid in CollisionRids) excluded.Add(rid);
             using var ray = PhysicsRayQueryParameters3D.Create(torso.Origin + Vector3.Up * .05f,
-                torso.Origin + Vector3.Down * (256 * _skeleton.UnitsToMetres), _mask, excluded);
+                torso.Origin + Vector3.Down * (256 * _skeleton.UnitsToMetres), _mask, CollisionRids);
             using var floor = _actor.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (!floor.TryGetValue("position", out var position)) return true;
             _ragdoll.EndLivingSimulation(); _ragdoll.Free(); _ragdoll = null;

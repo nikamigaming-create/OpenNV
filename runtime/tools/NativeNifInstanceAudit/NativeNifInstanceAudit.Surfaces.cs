@@ -101,7 +101,7 @@ public partial class NativeNifInstanceAudit
                 if (scene.Surfaces != 1 || scene.Vertices != 3 || mesh.Mesh.SurfaceGetMaterial(0) is not ShaderMaterial material ||
                     material.GetMeta("opennv_nif_shader_flags").AsUInt32() != flags ||
                     material.GetMeta("opennv_nif_alpha_flags").AsUInt32() != 4845 ||
-                    !material.HasMeta("opennv_decal_owner") || material.NextPass is not null ||
+                    material.GetShaderParameter("decal_nearness").VariantType != Variant.Type.Float || material.NextPass is not null ||
                     !material.Shader.Code.Contains("depth_draw_always", StringComparison.Ordinal) ||
                     material.Shader.Code.Contains("depth_test_disabled", StringComparison.Ordinal))
                     throw new InvalidDataException("Authored decal lost geometry, alpha, depth or single-pass ownership.");

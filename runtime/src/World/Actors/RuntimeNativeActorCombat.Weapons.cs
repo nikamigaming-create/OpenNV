@@ -36,8 +36,6 @@ internal sealed partial class RuntimeNativeActorCombat
         _packageAim = _packageGrip = null;
         _enemyWeapon = null; _enemyDamage = null; _enemySkillValues = null;
         _enemyShot = null;
-        if (_enemyRayExclusions is not null) ((Godot.Collections.Array)_enemyRayExclusions).Dispose();
-        _enemyRayExclusions = null;
         _muzzlePresentationError = _casingPresentationError = _beamPresentationError = null;
         _combatIdle = _combatAim = _combatGrip = null;
         // These controllers bind directly to their weapon's source nodes.

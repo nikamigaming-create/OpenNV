@@ -95,6 +95,7 @@ public partial class RuntimeCoordinator
             if (GetViewport().UseXR)
             {
                 GetViewport().UseXR = false;
+                GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;
                 GetViewport().PhysicsObjectPicking = previousPicking;
                 DisplayServer.WindowSetVsyncMode(previousVsync);
                 _nativeXr?.QueueFree();

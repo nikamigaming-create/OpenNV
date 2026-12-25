@@ -18,7 +18,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _playerAbilities = new(_pluginStack, _playerSkills.SelectedConstantEffects, _playerSkills.AbilityCondition,
             restore?.State.PlayerAbilityScripts, restore?.OriginalAbilityAdmission);
         var executor = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests,
-            new(AbilityCurrentFurniture, ApplyReferenceEffect, _scripts.MessageResults.Take,
+            new(SitsOn, ApplyReferenceEffect, _scripts.MessageResults.Take,
                 actor => (_speech ?? throw new NotSupportedException("Ability speech query requires initialized native speech.")).IsTalking(actor),
                 ActorValue, IsPlayerTagSkill, _globals, ApplyNativeSourceCommand, IsInCombat, IsInSameCell, _scripts.Events,
                 ReferenceDistance, IsInInterior,
@@ -46,12 +46,10 @@ internal partial class RuntimeNativeOpeningStageDriver
         _playerActorValues.BindAbilityLifecycle(_playerAbilities.Synchronize);
     }
 
-    private bool AbilityCurrentFurniture(FalloutFormKey actor, FalloutFormKey furniture)
-    {
-        if (_pluginStack.RuntimeFormId(actor) == 0x14) return _player.CurrentFurniture == furniture;
-        return GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-            .Single(npc => npc.Appearance.Reference == actor).CurrentFurniture == furniture;
-    }
+    // Somebody out of sight sits on nothing, as the conditions about them say too.
+    private bool SitsOn(FalloutFormKey actor, FalloutFormKey furniture) => furniture == (_pluginStack.RuntimeFormId(actor) == 0x14
+        ? _player.CurrentFurniture : (ReferencePresentation().Nodes.GetValueOrDefault(actor) as RuntimeNativeNpc)?.CurrentFurniture);
+
     private void ChangePlayerActorValue(string name, string operation, double value)
     {
         if (name.Equals("health", StringComparison.OrdinalIgnoreCase) || FalloutBodyPartData.LimbActorValue(name) is not null)

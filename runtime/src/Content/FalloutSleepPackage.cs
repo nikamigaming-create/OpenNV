@@ -16,8 +16,7 @@ internal sealed record FalloutSleepPackage(FalloutFormKey Form, uint Flags, Fall
         var data = FalloutPackageData.Read(record);
         if (source.Procedure != 4) throw new InvalidDataException("Package is not Sleep.");
         var location = source.LocationDeclaration ?? new(3, 0, null, 0);
-        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x20000 | FalloutScriptPackage.HeadTrackingOffFlag |
-            FalloutScriptPackage.WeaponsUnequippedFlag | FalloutScriptPackage.DoorStartEndFlags;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000;
         FalloutPackageParts.Manners(record, data, owned, 0, "PLD2", "PTDT", "PTD2");
         if (location.Type == 1 && location.Form is null)
             throw new InvalidDataException("In-cell Sleep has no source CELL.");

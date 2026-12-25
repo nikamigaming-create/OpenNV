@@ -335,7 +335,7 @@ internal sealed partial class RuntimeNativeNifAnimation
             }
             if (sample.Scale is { } scale)
             {
-                if (!float.IsFinite(scale) || scale <= 0.0f)
+                if (!float.IsFinite(scale))
                     throw new InvalidDataException($"Source animation produced an invalid scale for bone {bone}.");
                 _skeleton.Node.SetBonePoseScale(bone, Vector3.One * scale);
             }
@@ -565,8 +565,7 @@ internal sealed partial class RuntimeNativeNifAnimation
         foreach (var (node, current) in nodes)
         {
             if (current.PositionWeight > 0) node.Position = current.Position / current.PositionWeight * skeleton.UnitsToMetres;
-            if (current.Hemisphere is not null)
-                node.Quaternion = new Quaternion(current.Rotation.X, current.Rotation.Y, current.Rotation.Z, current.Rotation.W).Normalized();
+            if (current.MeanRotation is { } rotation) node.Quaternion = rotation;
             if (current.ScaleWeight > 0) node.Scale = Vector3.One * (current.Scale / current.ScaleWeight);
         }
         nodes.Clear();

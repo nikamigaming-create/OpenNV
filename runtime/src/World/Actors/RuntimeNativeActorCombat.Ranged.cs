@@ -13,7 +13,6 @@ internal sealed partial class RuntimeNativeActorCombat
     private RuntimeNativeShotEffects? _enemyShotEffects;
     private NativeOwnedAnimationSoundPlayer? _enemyShotSounds;
     private NativeActorMuzzle? _enemyMuzzle;
-    private Godot.Collections.Array<Rid>? _enemyRayExclusions;
     private string? _muzzlePresentationError;
     private string? _casingPresentationError;
     private string? _beamPresentationError;
@@ -65,13 +64,11 @@ internal sealed partial class RuntimeNativeActorCombat
             _casingPresentationError = error.Message;
             GD.PushError($"OPENNV_CASING_PRESENTATION_UNBOUND reference={_state.Reference} {error.Message}");
         }
-        _enemyRayExclusions ??= new(_actor.FindChildren("*", "", true, false).OfType<CollisionObject3D>()
-            .Select(body => body.GetRid()).Append(_mover!.GetRid()));
         var socketPose = MuzzlePose();
         var from = socketPose.Origin;
         var direction = (TargetPoint(player) - from).Normalized();
         using (var line = RuntimeNativeProjectileCollision.CastThroughSmallTransparent(_actor.GetWorld3D(),
-            _enemyShot.Projectile, from, TargetPoint(player), _mask, _enemyRayExclusions,
+            _enemyShot.Projectile, from, TargetPoint(player), _mask, CollisionRids,
             out _, out _, out _))
         {
             var obstruction = line.Count == 0 ? null : line["collider"].AsGodotObject() as Node;
@@ -121,8 +118,7 @@ internal sealed partial class RuntimeNativeActorCombat
         for (var pellet = 0; pellet < _enemyShot.Projectiles; pellet++)
         {
             var pelletDirection = FalloutWeaponSpread.DeviateLaunch(direction, launchExtentRadians, handling.NextShotRandomUnit);
-            var exclusions = new Godot.Collections.Array<Rid>();
-            foreach (var body in _enemyRayExclusions!) exclusions.Add(body);
+            var exclusions = new Godot.Collections.Array<Rid>(CollisionRids);
             var end = from + pelletDirection * (_enemyShot.Projectile.Range * _skeleton.UnitsToMetres);
             var visualEnd = end;
             var start = from;
@@ -501,7 +497,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 var projectileDirection = FalloutWeaponSpread.DeviateLaunch(
                     direction, launchExtentRadians, handling.NextShotRandomUnit);
                 var flight = effects.PrepareProjectile(shot.Projectile, _context!.Gravity,
-                    origin, projectileDirection, _mask, _enemyRayExclusions!);
+                    origin, projectileDirection, _mask, CollisionRids);
                 flight.OnContact = contact => ApplyProjectileTargetContact(player, shot, damage, contact);
                 if (shot.Projectile.ExplosionSource is not null)
                     flight.OnDetonate = point => ApplyEnemyProjectileDetonation(player, shot, explosionDamage!.Value, point);

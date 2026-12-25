@@ -132,7 +132,7 @@ internal sealed partial class FalloutReferenceWorld
     // Somebody new in the same place. The script goes on from where it was, and the dead are still counted.
     private FalloutReferenceInstance Renew(FalloutReferenceInstance old)
     {
-        var at = _actorInstances.IndexOf(old); _instances.Remove(old.Reference); if (at >= 0) _actorInstances.RemoveAt(at);
+        Strike(old);
         _enableWork.Remove(old.WorldRegistrationOrder); _activationWork.Remove(old.WorldRegistrationOrder);
         var fresh = CreateInstance(old.Reference, old.WorldRegistrationOrder);
         fresh.DeathCount = old.DeathCount; fresh.Enabled = old.Enabled; fresh.ReferenceEssential = old.ReferenceEssential; fresh.NoFade = old.NoFade;

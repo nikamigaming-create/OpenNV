@@ -41,18 +41,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
         }
 
-        internal sealed record ParticleSetup(FalloutNifParticleSystem Source, RuntimeNifParticleSystem Runtime,
-            List<FalloutNifParticleController> DirectEmitters);
-
-        internal ParticleSetup? PrepareSingleParticleSystem()
-        {
-            if (_particles.Count == 0) return null;
-            if (_particles.Count != 1) throw new InvalidOperationException("Deferred attachment requires at most one particle system.");
-            var (source, runtime) = _particles.Values.Single();
-            return PrepareParticleSystem(source, runtime);
-        }
-
-        private ParticleSetup PrepareParticleSystem(FalloutNifParticleSystem source, RuntimeNifParticleSystem runtime)
+        private void ConfigureParticleSystem(FalloutNifParticleSystem source, RuntimeNifParticleSystem runtime)
         {
             var seen = new HashSet<int>();
             var cursor = source.Geometry.Controller;
@@ -84,18 +73,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 cursor = controller.Time.NextController;
             }
             if (!hasUpdate) throw new NotSupportedException($"Particle system {source.Block.Index} has no update controller.");
-            return new(source, runtime, directEmitters);
-        }
-
-        internal Material PrepareParticleMaterial(ParticleSetup setup) => BuildMaterial(setup.Source.Geometry);
-
-        internal void BeginParticleSystem(ParticleSetup setup, Material material) =>
-            setup.Runtime.BeginConfigure(_source, setup.Source, _nodes, material, _unitsToMetres);
-
-        internal void FinishParticleSystem(ParticleSetup setup)
-        {
-            var (source, runtime, directEmitters) = setup;
-            runtime.FinishConfigure();
+            runtime.Configure(_source, source, _nodes, BuildMaterial(source.Geometry), _unitsToMetres);
             foreach (var controller in directEmitters)
             {
                 // Effects can author dormant clocks. They are bound here,
@@ -121,13 +99,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var refused = new List<int>();
             foreach (var (source, runtime) in _particles.Values)
             {
-                if (Part("particles", source.Block.Index, () =>
-                {
-                    var setup = PrepareParticleSystem(source, runtime);
-                    BeginParticleSystem(setup, PrepareParticleMaterial(setup));
-                    FinishParticleSystem(setup);
-                })) continue;
-                refused.Add(source.Block.Index);
+                if (!Part("particles", source.Block.Index, () => ConfigureParticleSystem(source, runtime))) refused.Add(source.Block.Index);
             }
             foreach (var block in refused)
             {

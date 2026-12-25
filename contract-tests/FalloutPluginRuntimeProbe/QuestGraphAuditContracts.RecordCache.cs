@@ -86,14 +86,14 @@ internal static partial class QuestGraphAuditContracts
             using (var plugin = FalloutPlugin.Open(path))
             {
                 var evictedHash = plugin.Records[1].ReadDataHash();
-                foreach (var record in plugin.Records) _ = record.ReadData();
+                foreach (var record in plugin.Records.Where(record => record != plugin.Records[1])) _ = record.ReadData();
                 Require(plugin.RecordCacheState.Entries == FalloutPlugin.RecordCacheCapacity,
                     "Empty decoded records exceeded the entry bound.");
                 var before = plugin.RecordCacheState.Decodes;
                 var reloadedHash = plugin.Records[1].ReadDataHash();
                 Require(reloadedHash == evictedHash && !ReferenceEquals(reloadedHash, evictedHash),
-                    "Source digest survived its decoded-record LRU eviction.");
-                Require(plugin.RecordCacheState.Decodes == before + 1, "The least recently used record was not evicted.");
+                    "Source digest survived its decoded-record eviction.");
+                Require(plugin.RecordCacheState.Decodes == before + 1, "A record nobody asked for again was not evicted.");
             }
 
             var chunk = new byte[1024 * 1024];

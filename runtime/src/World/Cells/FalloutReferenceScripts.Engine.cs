@@ -198,7 +198,10 @@ internal sealed partial class FalloutReferenceScripts
             case "wakeuppc" when arguments.Count == 0: return Do([]);
             case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
             case "resetquest" when arguments.Count == 1: quests.Reset(Form(0)); return true;
-            case "setsecuritronexpression": Diverges(call.Source, operation, "leaves the face on the screen as it is"); return true;
+            case "setsecuritronexpression" when arguments.Count == 3:
+                world.SetScriptFact(FalloutScriptFactKind.SecuritronFace, Form(0),
+                    RuntimeNativeReferencePresentation.SecuritronFace(StringArgument(arguments[1]), StringArgument(arguments[2])));
+                return Do([], [Form(0)]);
             case "setvatstarget" when arguments.Count <= 1:
                 if (target == records.RuntimeFormKey(0x14)) throw new InvalidDataException("The player cannot be aimed at.");
                 world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0); return true;

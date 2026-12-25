@@ -131,8 +131,7 @@ public partial class NativeNifInstanceAudit
                 {
                     var item = cohort.Single(item => item.Reference.FormKey == reference.FormKey);
                     var light = RuntimeNativePlacedLightBuilder.Build(reference, item.Base, Placement(reference), units,
-                        configuration.Renderer.PointLightEnergyScale, configuration.Renderer.MinimumPointLightEnergy,
-                        configuration.Renderer.AuthoredPointLightShadows, records,
+                        configuration.Renderer.PointLightEnergyScale, configuration.Renderer.MinimumPointLightEnergy, records,
                         region => skies[reference.Cell].RegionEmittance(region, hour));
                     light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); nativeRoot.AddChild(light);
                     constructions[reference.FormKey] = constructions.GetValueOrDefault(reference.FormKey) + 1;
@@ -165,7 +164,6 @@ public partial class NativeNifInstanceAudit
                     if (light.Transform != Placement(item.Reference) || light.LightColor != color ||
                         light.LightEnergy != MathF.Max(configuration.Renderer.MinimumPointLightEnergy, source.Intensity * configuration.Renderer.PointLightEnergyScale) ||
                         light.OmniRange != source.RadiusGameUnits * units || light.OmniAttenuation != RetailLighting.GodotOmniDecayForRetailRemap ||
-                        light.ShadowEnabled != configuration.Renderer.AuthoredPointLightShadows ||
                         light.GetMeta("opennv_ligh_reference").AsString() != key.ToString() ||
                         light.GetMeta("opennv_ligh_radius_game_units").AsSingle() != source.RadiusGameUnits)
                         throw new InvalidDataException($"Native source light {key} lost its placement or source parameters.");

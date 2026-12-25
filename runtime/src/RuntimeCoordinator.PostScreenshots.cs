@@ -104,7 +104,7 @@ public partial class RuntimeCoordinator
                     ["performanceEvidence"] = false,
                 };
                 rows.Add(row);
-                Node3D? root = null;
+                SceneGraph.NativeCellRoot? root = null;
                 try
                 {
                     var cellKey = ParseGalleryForm(shot.GetProperty("cell").GetString()!);
@@ -234,7 +234,7 @@ public partial class RuntimeCoordinator
                     GetTree().Paused = true;
                     try
                     {
-                        foreach (var lod in root.GetChildren().OfType<RuntimeNativeExteriorLod>())
+                        if (root.DistantLand is { } lod)
                             await lod.PrepareInitialSelection(camera.GlobalPosition);
                     }
                     finally { GetTree().Paused = previousPause; }
@@ -338,7 +338,7 @@ public partial class RuntimeCoordinator
                     row["nearMeters"] = camera.Near; row["farMeters"] = camera.Far;
                     row["requestedGameHour"] = hour; row["actualGameHour"] = _nativeGameTime.Hour;
                     row["skyState"] = _nativeSkyLighting.Capture(); row["visibleGeometryNodes"] = geometry;
-                    row["exteriorLod"] = root.GetChildren().OfType<RuntimeNativeExteriorLod>().SingleOrDefault()?.State;
+                    row["exteriorLod"] = root.DistantLand?.State;
                     row["actorDivergences"] = _nativeActorDivergences.ToArray(); row["referenceDivergences"] = _nativeReferenceDivergences.ToArray();
                     row["missingRuntimeReferences"] = _parityObservations.Snapshot().Missing.ToArray();
                     GD.Print($"OPENNV_POST_SCREENSHOT_{(assemblyOnly ? "ASSEMBLED" : "CAPTURED")} id={ids[index]} cell={scene.Cell.FormKey} hour={_nativeGameTime.Hour} png={png}");

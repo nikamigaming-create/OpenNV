@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -68,19 +69,12 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         if (_layers is not null) _layers.BindScale(value);
     }
 
-    internal void Register(Node root)
-    {
-        BindAdded(root);
-        foreach (var mesh in root.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) BindAdded(mesh);
-    }
-
     private void BindAdded(Node node)
     {
         if (node is not GeometryInstance3D mesh || !_scene.IsAncestorOf(mesh) || mesh.GetViewport() != _scene.GetViewport() || InAnotherCell(mesh) || !_meshes.Add(mesh)) return;
         NativeNifMaterialEnvironment.BindExterior(mesh);
         // Whatever has no place in the far land still dissolves in at the edge of the full world.
-        if (mesh is MeshInstance3D && mesh.GetInstanceShaderParameter(NativeExteriorDetailBlend.Kind) is { VariantType: Variant.Type.Int } kind && kind.AsInt32() == 0)
-            mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
+        if (mesh is MeshInstance3D && !NativeExteriorDetailBlend.Outdoors(mesh)) NativeExteriorDetailBlend.Mark(mesh, NativeExteriorDetailBlend.NearOnly);
     }
 
     // The room somebody is about to walk into is built while the land outside is still there, and is none of its business.
@@ -96,7 +90,9 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     public override void _Ready()
     {
         _scene = _sceneRoot ?? GetParent(); _tree = GetTree();
-        _tree.NodeAdded += BindAdded; _tree.NodeRemoved += RemoveSurface;
+        SceneGraph.SceneTreeWatch.Observe(_tree);
+        SceneGraph.SceneTreeWatch.Entered += BindAdded;
+        SceneGraph.SceneTreeWatch.Left += RemoveSurface;
         _layers = new RuntimeNativeSkyLayers { Name = "OwnedSkyLayers" };
         _layers.Build(_records, _sky, _units);
         AddChild(_layers);
@@ -110,27 +106,45 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
             FogEnabled = true,
             FogMode = Godot.Environment.FogModeEnum.Depth,
         };
-        AddChild(new WorldEnvironment { Name = "OwnedExteriorEnvironment", Environment = _environment, Compositor = Compositor });
         _sun = new DirectionalLight3D
         {
             Name = "OwnedExteriorSun",
             ShadowEnabled = true,
             // The colours for shade were chosen for the side that faces away from the sun, in games where no house and no rock ever stood in its way.
-            // Whoever stands behind one here keeps part of the sun, or they would be nearly black at noon. How much is our own.
-            ShadowOpacity = .62f,
+            // Whoever stands behind one here keeps a little of the sun, or they would be nearly black at noon. How much is our own.
+            ShadowOpacity = RuntimeNativeRayLighting.Shade,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             DirectionalShadowMaxDistance = _shadowDistance,
             DirectionalShadowBlendSplits = true
         };
         AddChild(_sun);
-        Register(_scene);
+        FollowRays();
+        AddChild(new WorldEnvironment { Name = "OwnedExteriorEnvironment", Environment = _environment, Compositor = Compositor });
+        foreach (var mesh in _scene.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>()) BindAdded(mesh);
         SetMeta("opennv_exterior_presentation_unverified", "clouds,celestial-projection,weather-transition,region-edge-blend,LOD,matched-pixels");
         Sample();
     }
 
+    internal NativeRayScene? Rays { get; init; }
+
+    // Where the graphics card can follow rays, the shadow maps only hold what moves and what has holes.
+    private void FollowRays()
+    {
+        if (Rays is null) return;
+        Compositor ??= new Compositor();
+        if (RuntimeNativeRayLighting.For(Rays, Compositor, () => _sun.GlobalBasis.Z) is not { } rays) return;
+        _sun.ShadowCasterMask &= ~NativeRayScene.Layers;
+        NativeRayScene.GivenUp += TakeAllIntoShadowMaps;
+        AddChild(rays);
+    }
+
+    private void TakeAllIntoShadowMaps() => _sun.ShadowCasterMask |= NativeRayScene.Layers;
+
     public override void _ExitTree()
     {
-        if (_tree is not null) { _tree.NodeAdded -= BindAdded; _tree.NodeRemoved -= RemoveSurface; }
+        NativeRayScene.GivenUp -= TakeAllIntoShadowMaps;
+        SceneGraph.SceneTreeWatch.Entered -= BindAdded;
+        SceneGraph.SceneTreeWatch.Left -= RemoveSurface;
         _tree = null; _meshes.Clear();
     }
 

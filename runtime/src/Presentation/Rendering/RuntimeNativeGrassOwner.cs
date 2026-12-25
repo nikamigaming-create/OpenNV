@@ -32,6 +32,7 @@ internal partial class RuntimeNativeGrassOwner : Node
     private int _radius, _deferred;
     internal string? Error { get; private set; }
     private RuntimeNativeGrassFrame? _lastFrame;
+    private readonly HashSet<FalloutFormKey> _sampled = [];
     internal object State => new
     {
         error = Error,
@@ -135,16 +136,13 @@ _unfinished)
             }
             var frame = _environment.GrassFrame(camera, _ini, _start, _fade);
             _lastFrame = frame;
-            var sampled = new HashSet<FalloutFormKey>();
+            _sampled.Clear();
             foreach (var (key, live) in _live)
             {
-                if (sampled.Add(key.Grass)) live.Draw.Sample(frame);
+                if (_sampled.Add(key.Grass)) live.Draw.Sample(frame);
                 else live.Draw.Show();
                 live.Draw.Grow((float)delta);
             }
-            SetMeta("opennv_grass_source_cells", _cells.Count);
-            SetMeta("opennv_grass_batches", _live.Count);
-            SetMeta("opennv_grass_instances", _live.Values.Sum(value => value.Count));
         }
         catch (Exception error)
         {

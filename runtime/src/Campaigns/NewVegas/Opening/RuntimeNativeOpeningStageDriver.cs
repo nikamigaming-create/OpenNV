@@ -281,7 +281,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _playerActorValues.BindConstantModifiers(_playerSkills.Modifiers);
         _playerAbilities.Synchronize();
         _vitals = FalloutPlayerVitals.FromActorValues(pluginStack, _playerActorValues, restore?.State.Vitals);
-        _playerActorValues.BindFatigueLevel(() => _vitals.State.Level);
+        _playerActorValues.BindFatigueLevel(() => _vitals.Level);
         _player.ConfigureFatigueKnockout(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player),
             // Somebody who cannot move lies there for as long as it lasts, just like somebody worn out.
             () => _playerSkills.Value(47) > 0 ? -1 : _playerActorValues.ReadCurrent(22), () => { }, restore?.State.PlayerFatigueKnockout);
@@ -509,10 +509,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
 
     private void ApplyLookCommand(FalloutBoundLookCommand command)
     {
-        var actor = GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-            .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
-        if (actor is null && GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeCreature>().FirstOrDefault(value =>
-                !value.IsQueuedForDeletion() && value.Appearance.Reference == command.Actor) is { } creature)
+        var body = ReferencePresentation().Nodes.GetValueOrDefault(command.Actor); var actor = body as RuntimeNativeNpc;
+        if (body is RuntimeNativeCreature creature)
         {
             // A creature has no neck that turns by itself: it looks with its whole body or not at all.
             creature.Combat?.LookWithBody(command.Body ? command.Target : null);

@@ -44,7 +44,10 @@ internal sealed partial class RuntimeNativeDestructible : Node
         return null;
     }
 
-    public override void _EnterTree() => _root.SetMeta(OwnerMeta, this);
+    public override void _EnterTree()
+    {
+        _root.SetMeta(OwnerMeta, this); AddToGroup(RuntimeNativePlayer.AimableGroup);
+    }
     public override void _ExitTree() => _root.RemoveMeta(OwnerMeta);
 
     internal static RuntimeNativeDestructible? Attach(Node3D root, FalloutReferenceInstance state,

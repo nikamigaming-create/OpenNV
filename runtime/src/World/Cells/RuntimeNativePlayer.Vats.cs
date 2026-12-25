@@ -235,9 +235,9 @@ internal partial class RuntimeNativePlayer
                     }
                     return;
                 }
-                if (!GetTree().Paused && !VatsMenuActive && _vatsVitals.State.ExactHitPoints > 0)
+                if (!GetTree().Paused && !VatsMenuActive && _vatsVitals.State is { ExactHitPoints: > 0 } vitals)
                 {
-                    if (_vatsVitals.State.ExactActionPoints >= _vatsVitals.State.MaximumActionPoints) return;
+                    if (vitals.ExactActionPoints >= vitals.MaximumActionPoints) return;
                     var records = _presentationRecords ?? throw new InvalidOperationException("AP regeneration has no source records.");
                     var rate = FalloutGameSettingFloats.Read(records, "fActionPointsRestoreRate");
                     var restoredFraction = FalloutPlayerPerkNumericEffects.ApplyContext(39, rate * (float)delta,

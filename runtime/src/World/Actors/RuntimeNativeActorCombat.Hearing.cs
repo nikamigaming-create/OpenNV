@@ -37,7 +37,7 @@ internal sealed partial class RuntimeNativeActorCombat
     // Nothing solid between these ears and a spot; people in between do not count.
     private bool OpenTo(Vector3 spot)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(InteractionOrigin, spot, _mask, new(CollisionRids));
+        using var query = PhysicsRayQueryParameters3D.Create(InteractionOrigin, spot, _mask, CollisionRids);
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider && Find(collider) is not null || hit["position"].AsVector3().DistanceTo(spot) < 1;
     }
@@ -48,7 +48,7 @@ internal sealed partial class RuntimeNativeActorCombat
         // On the way already, one more shot in the same fight does not turn them at once.
         if (_state.Investigation is not null && (_sinceHeard += LookEvery) < 1) return;
         _sinceHeard = 0; var last = _heard; _heard = _world.Noises.Order;
-        if (last == _heard || _staysPut || _state.AggroWarning is not null || _threat is not { Aggression: > 0, Confidence: > 0 } || Harmless || Following || Asleep ||
+        if (last == _heard || _staysPut || Routine?.NoCombatAlert == true || _state.AggroWarning is not null || _threat is not { Aggression: > 0, Confidence: > 0 } || Harmless || Following || Asleep ||
             _context!.DialogueBusy?.Invoke(_state.Reference) == true) return;
         var self = _records.RuntimeFormKey(0x14);
         foreach (var noise in _world.Noises.Since(last))
@@ -56,7 +56,7 @@ internal sealed partial class RuntimeNativeActorCombat
             // A trap has no side.
             if (noise.Maker == _state.Reference || FalloutActorEngagement.IsActorAttacker(_records, noise.Maker) && _world.ActorRelation(_state.Reference, noise.Maker) >= 2 || !Hears(noise)) continue;
             // Whoever is seen to have made it needs no looking for.
-            var maker = noise.Maker == self ? null : CombatActors.FirstOrDefault(actor => actor._state.Reference == noise.Maker);
+            var maker = noise.Maker == self ? null : CombatActor(noise.Maker);
             if (noise.AtMaker && (noise.Maker == self || maker is not null) && Perceives(maker, player)) continue;
             var place = Place(Floor(NoisePlace(noise)) ?? NoisePlace(noise));
             GD.Print($"OPENNV_NOISE_HEARD reference={_state.Reference} maker={noise.Maker} level={noise.Level} metres={_actor.GlobalPosition.DistanceTo(NoisePlace(noise)):0.0}");
@@ -81,7 +81,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private void Investigate(FalloutInvestigation search, RuntimeNativePlayer? player, double delta)
     {
-        var maker = CombatActors.FirstOrDefault(actor => actor._state.Reference == search.Maker);
+        var maker = CombatActor(search.Maker);
         var place = Place(search.Place);
         var offset = place - _actor.GlobalPosition; var stuck = search.OnTheWay > TurnEvery && _routeError is not null && _routeFailures > 1 && _pursuitPath.Length == 0; var there = stuck || offset.Length() <= AtTheSpot;
         var (next, over) = search.Advance(delta, there, FalloutSearchPatience.Read(_records));

@@ -9,16 +9,7 @@ internal sealed partial class RuntimeNifParticleSystem
     private bool _configured;
     private bool _retired;
 
-    private ShaderMaterial? _pendingShader;
-
     internal void Configure(FalloutNifFile file, FalloutNifParticleSystem source,
-        IReadOnlyDictionary<int, Node3D> nodes, Material material, float units)
-    {
-        BeginConfigure(file, source, nodes, material, units);
-        FinishConfigure();
-    }
-
-    internal void BeginConfigure(FalloutNifFile file, FalloutNifParticleSystem source,
         IReadOnlyDictionary<int, Node3D> nodes, Material material, float units)
     {
         if (_configured || _retired || _sourceFile is not null)
@@ -29,25 +20,12 @@ internal sealed partial class RuntimeNifParticleSystem
         try
         {
             _sourceFile = file;
-            _pendingShader = ConfigureSource(file, source, nodes, material, units);
-        }
-        catch { AbortConfiguration(); throw; }
-    }
-
-    internal void FinishConfigure()
-    {
-        var shader = _pendingShader ?? throw new InvalidOperationException("Particle source preparation is incomplete.");
-        try
-        {
-            var observer = ConfigureObserver;
-            var started = observer is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+            var shader = ConfigureSource(file, source, nodes, material, units);
             shader.SetShaderParameter("source_particle_atlas", _data.HasTextureIndices);
             ConfigureParticleDraw(shader);
             SetMeta("opennv_particle_source_capacity", _data.Maximum);
             SetMeta("opennv_particle_owner", "direct-nif-instance-simulation");
-            _pendingShader = null;
             _configured = true;
-            observer?.Invoke("native-draw-allocation", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
         catch { AbortConfiguration(); throw; }
     }
@@ -61,7 +39,7 @@ internal sealed partial class RuntimeNifParticleSystem
         _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _particleIndices.Clear(); _stepTransforms.Clear();
         _particles = []; _drawBuffer = []; _drawOrder = []; _modifiers = []; _drawModifiers = []; _activeDrawModifiers = []; _colliderPoses = [];
         _source = null!; _data = null!; _nodes = null!;
-        _pendingShader = null; _sourceFile = null; _configured = false;
+        _sourceFile = null; _configured = false;
     }
 
     private void RequireConfigured()
@@ -144,7 +122,7 @@ internal sealed partial class RuntimeNifParticleSystem
             _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _stepTransforms.Clear();
             _particles = []; _drawBuffer = []; _drawOrder = []; _modifiers = []; _colliderPoses = [];
             _nodes = null!; LifecycleEvent = null; _configured = false;
-            _sourceFile = null; _pendingShader = null;
+            _sourceFile = null;
         }
         if (callbackFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(callbackFailure).Throw();
     }

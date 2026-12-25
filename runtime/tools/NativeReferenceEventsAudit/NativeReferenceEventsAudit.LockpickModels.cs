@@ -46,11 +46,11 @@ public partial class NativeReferenceEventsAudit
                             material.ResourceName != NativeNifLightingMaterial.ResourceIdentity) continue;
                         checkedMaterials++;
                         var count = material.GetShaderParameter("owned_point_count").AsInt32();
-                        var positions = material.GetShaderParameter("owned_point_position").AsVector3Array();
-                        var radii = material.GetShaderParameter("owned_point_radius").AsFloat32Array();
-                        Require(Enumerable.Range(0, count).Any(light => center.DistanceTo(positions[light]) < radii[light]),
+                        using var bound = ((ImageTexture)material.GetShaderParameter("owned_lights").AsGodotObject()).GetImage();
+                        var lights = Enumerable.Range(0, count).Select(light => bound.GetPixel(0, light)).ToArray();
+                        Require(lights.Any(light => center.DistanceTo(new(light.R, light.G, light.B)) < light.A),
                             $"The translated owned pin geometry lies outside every bound fallback light: center={center}, " +
-                            $"lights={string.Join(';', Enumerable.Range(0, count).Select(light => $"{positions[light]} radius={radii[light]}"))}.");
+                            $"lights={string.Join(';', lights)}.");
                     }
                 }
                 Require(checkedMaterials > 0, "Owned pin light coverage did not examine any lighting material.");

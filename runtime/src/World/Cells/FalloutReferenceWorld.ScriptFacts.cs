@@ -13,7 +13,7 @@ internal enum FalloutScriptFactKind
     FactionReaction, PlayerEnemy, Spell, ActorStopped, ForceSneak, PowerArmorTraining, Eaten, ZoneRespawns, NavMeshClosed, CriticalStage,
     MinorCrimes, MajorCrimes, TrespassWarnings, DeathCause, AshPile, ForceFlee, CellPublic, Scale, CaughtPocket, CaughtStealing,
     Murders, MurderGrudge, VatsTarget,
-    InteractionDisabled, CombatDisabled, NotEdible,
+    InteractionDisabled, CombatDisabled, NotEdible, SecuritronFace,
 }
 
 // Everything scripts can say about the world that is neither in a record nor already kept by an owner of its own. Each kind
@@ -70,6 +70,7 @@ internal sealed partial class FalloutReferenceWorld
             case FalloutScriptFactKind.CellName: Is(fact.Subject, "CELL"); Is(fact.Form, "MESG", "NPC_", "CREA", "MISC", "ACTI", "CELL"); break;
             case FalloutScriptFactKind.CellPublic: Is(fact.Subject, "CELL"); break;
             case FalloutScriptFactKind.InteractionDisabled: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
+            case FalloutScriptFactKind.SecuritronFace: Is(fact.Subject, "ACRE"); break;
             case FalloutScriptFactKind.OwnerCleared: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
             case FalloutScriptFactKind.MerchantContainer: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "REFR"); break;
             case FalloutScriptFactKind.ActorName or FalloutScriptFactKind.ActorStopped or FalloutScriptFactKind.ForceSneak or FalloutScriptFactKind.ForceFlee or

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Presentation.Rendering;
 using Godot;
 using OpenNV.Runtime.Campaigns.NewVegas.Opening;
 using OpenNV.Runtime.Gameplay.State;
@@ -47,6 +48,7 @@ public partial class RuntimeCoordinator
     {
         if (GetTree().Paused) return;
         AdvanceNativePipBoyWorld(delta);
+        LampShadows.Advance(GetViewport(), delta);
         AdvanceNativePlayerMoves(); AdvanceHighlights();
         AdvanceNativeDeath();
         if (_nativeDeathPresented) return;
@@ -159,8 +161,7 @@ public partial class RuntimeCoordinator
         _nativeReferenceEvents = events;
         if (_nativePlayer is { } playerOwner) playerOwner.BindGrabEvents = BindNativePlayerGrab;
         foreach (var reference in events.BoundTriggers)
-            _parityObservations.Observe("world/active-cell", $"{cell.Cell.FormKey}/{reference.FormKey}",
-                NativeReferenceState(reference, cell.BaseObjects[reference.Base], "source-primitive-contact-owner"));
+            ObserveNativeReference(cell, reference, "source-primitive-contact-owner");
         GD.Print($"OPENNV_NATIVE_REFERENCE_EVENTS_READY cell={cell.Cell.FormKey} source=winning-reference-scripts without={events.HostGaps}");
     }
 
@@ -219,22 +220,23 @@ public partial class RuntimeCoordinator
         };
     }
 
-    private void DiscoverNativeCellReferences(FalloutCellScene cell) =>
-        _parityObservations.ReplaceScope("world/active-cell", cell.References.Select(reference =>
+    private void DiscoverNativeCellReferences(FalloutCellScene cell)
+    {
+        if (ParityObserved) _parityObservations.ReplaceScope("world/active-cell", cell.References.Select(reference =>
             ($"{cell.Cell.FormKey}/{reference.FormKey}", ParityCategoryFor(cell.BaseObjects[reference.Base].Signature),
                 NativeReferenceState(reference, cell.BaseObjects[reference.Base], "source"))));
+    }
 
     private void ObserveNativeResidentReferences(FalloutCellScene cell)
     {
+        if (!ParityObserved) return;
         foreach (var reference in cell.References)
         {
             var enabled = _nativeReferences!.IsEnabled(reference.FormKey);
             if (!enabled || _nativeReferencePresentation!.Nodes.ContainsKey(reference.FormKey))
-                _parityObservations.Observe("world/active-cell", $"{cell.Cell.FormKey}/{reference.FormKey}",
-                    NativeReferenceState(reference, cell.BaseObjects[reference.Base], enabled ? "resident-presentation" : "disabled"));
+                ObserveNativeReference(cell, reference, enabled ? "resident-presentation" : "disabled");
         }
         foreach (var reference in _nativeReferenceEvents!.BoundTriggers)
-            _parityObservations.Observe("world/active-cell", $"{cell.Cell.FormKey}/{reference.FormKey}",
-                NativeReferenceState(reference, cell.BaseObjects[reference.Base], "source-primitive-contact-owner"));
+            ObserveNativeReference(cell, reference, "source-primitive-contact-owner");
     }
 }

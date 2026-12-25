@@ -20,7 +20,12 @@ internal sealed partial class FalloutReferenceWorld
         var actor = Get(reference);
         if (on) actor.NpcRadioStation ??= station;
         else actor.NpcRadioStation = null;
+        if (on) _radioCarriers.Add(actor); else _radioCarriers.Remove(actor);
     }
+
+    private readonly HashSet<FalloutReferenceInstance> _radioCarriers = [];
+    /// <summary>Those here who carry a radio that is on.</summary>
+    internal IEnumerable<FalloutReferenceInstance> RadioCarriers => _radioCarriers.Where(actor => IsResident(actor.Reference) && !actor.Deleted && actor.Injury?.Dead != true);
 
     internal void SetBroadcastState(FalloutFormKey reference, double value)
     {

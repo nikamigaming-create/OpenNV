@@ -42,8 +42,7 @@ internal partial class RuntimeNativePlayer
             Name = "SourcePipBoyWorldLight",
             Visible = false,
             TopLevel = true,
-            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
-            ShadowEnabled = _configuration.Renderer.AuthoredPointLightShadows
+            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap
         };
         var rgb = FalloutPlacedLightResolver.NormalizeLightColor(_pipBoyLightSource.Definition.ColorRgb);
         _pipBoyWorldLight.LightColor = RetailLighting.GodotLightColor(new(rgb[0], rgb[1], rgb[2]));

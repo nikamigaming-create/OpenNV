@@ -26,7 +26,7 @@ internal sealed record FalloutFindFoodPackage(FalloutFindPackage Declaration)
     internal static FalloutFindFoodPackage Read(FalloutPluginRecord record)
     {
         var declaration = FalloutFindPackage.Read(record);
-        const uint owned = 0x400 | 0x1000 | 0x2000 | 0x800000 | FalloutScriptPackage.HeadTrackingOffFlag | FalloutScriptPackage.WeaponsUnequippedFlag;
+        const uint owned = 0x400 | 0x1000 | 0x2000 | 0x800000;
         if (!Qualifies(record)) throw new NotSupportedException("Find Food requires its current-location once-per-day quota/empty-search owner.");
         FalloutPackageParts.Manners(record, declaration.Data, owned, 0x200, "PLD2", "PTD2");
         if (declaration.Source.Idles.Count != 0) FalloutPackageParts.Report(record.FormKey, "idles while looking for food");

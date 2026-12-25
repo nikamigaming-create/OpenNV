@@ -63,8 +63,7 @@ internal static class NativeNifLightingMaterial
         result.SetMeta("opennv_nif_vertex_color_owner", "bound-geometry-colour-buffer");
         result.SetMeta("opennv_nif_alpha_flags", alpha?.Flags ?? 0);
         result.SetMeta("opennv_source_lighting_domain", "encoded");
-        if ((source.ShaderFlags & FalloutNifSurfaceInputs.SinglePassDecalFlags) != 0)
-            result.SetMeta("opennv_decal_owner", "authored-geometry-single-pass-source-alpha-depth");
+        NativeNifDecalDepth.Configure(result, source.ShaderFlags);
         if (height is not null) result.SetMeta("opennv_parallax_owner", "source-height-red-vertex-tangent-eye-offset;coverage-glow-original-uv");
         NativeNifEmittanceMaterial.Configure(result, source.ShaderFlags);
         if (hair)
@@ -78,12 +77,6 @@ internal static class NativeNifLightingMaterial
         observer?.Invoke(created, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
-
-    // Must run on the scene thread: Shader owns a Godot rendering resource.
-    // This only populates the same source-keyed cache used by Build.
-    internal static void WarmShader(FalloutNifShaderProperty source, FalloutNifAlphaProperty? alpha,
-        BaseMaterial3D.CullModeEnum cullMode, bool textureRepeat) =>
-        _ = GetShader(source, alpha, cullMode, textureRepeat, out _);
 
     private static Shader GetShader(FalloutNifShaderProperty source, FalloutNifAlphaProperty? alpha,
         BaseMaterial3D.CullModeEnum cullMode, bool textureRepeat, out bool created)
@@ -137,6 +130,7 @@ internal static class NativeNifLightingMaterial
                 uniform bool use_environment_mask;
                 uniform bool environment_light_fade;
                 uniform float environment_scale;
+                {{NativeNifDecalDepth.Declaration}}
                 {{NativeNifMaterialEnvironment.ShaderSource}}
                 varying float source_fog_factor;
                 varying float source_specular_mask;
@@ -153,6 +147,7 @@ internal static class NativeNifLightingMaterial
                         MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
                         MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
                     }
+                    {{NativeNifDecalDepth.Vertex}}
                     {{NativeExteriorDetailBlend.NearVertex}}
                     if (use_parallax) {
                         vec3 local_eye = normalize(inverse(MODELVIEW_MATRIX)[3].xyz - VERTEX);
@@ -199,7 +194,7 @@ internal static class NativeNifLightingMaterial
                     vec3 lit = base.rgb + (environment_light_fade ? reflection : vec3(0.0));
                     ALBEDO = lit;
                     vec3 glow = use_emissive_map ? texture(emissive_map, UV).rgb : vec3(1.0);
-                    EMISSION = lit * (owned_environment_ambient() + owned_point_irradiance(VERTEX, NORMAL, VIEW, false));
+                    EMISSION = lit * (owned_environment_ambient() * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz) + owned_point_irradiance(VERTEX, NORMAL, VIEW, false));
                     // Source SLS applies diffuse/vertex colour to the complete
                     // ambient + emittance + lighting sum, including glow.
                     if (!use_hair) EMISSION += base.rgb * glow * owned_emissive_color(emissive_color * emissive_multiple, emissive_multiple);

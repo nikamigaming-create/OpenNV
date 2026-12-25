@@ -366,8 +366,10 @@ internal sealed partial class RuntimeNativeActorCombat
         return state.Transition("pursue");
     }
 
+    private ulong _lastPosed;
     private void PublishCombatPose(NativeActorCombatAnimation clip, float seconds, double elapsed)
     {
+        if (!NativeActorPace.PoseDue(_actor, ref _lastPosed)) return;
         _skeleton.ResetSourceBonePoses();
         _skeleton.Node.SetBonePose(_skeleton.BoneIndex(clip.Animation.Sequence.TargetName), Transform3D.Identity);
         var count = 0;

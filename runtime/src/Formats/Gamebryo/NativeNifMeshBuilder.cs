@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Godot;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.Content;
 
@@ -158,7 +159,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         RuntimeLiveContentSource? contentSource = null,
         Action<FalloutNifGeometry>? unboundPropertyFreeLod = null,
         IReadOnlySet<string>? externalTransformTargets = null, HashSet<uint>? addonAncestors = null, bool autoStartManagedLoops = true,
-        bool shareImmutableGeometry = false, bool visualDonor = false)
+        bool shareImmutableGeometry = false, bool visualDonor = false, Func<Action<ShaderMaterial>, ShaderMaterial?>? farGround = null)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0.0f)
             throw new ArgumentOutOfRangeException(
@@ -171,7 +172,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             root.Name = "NativeNif";
             root.SetMeta("opennv_nif_fixed_strings", source.Strings.ToArray());
             var state = new BuildState(source, unitsToMetres, preferredTextureArchive, externalSkeleton: externalTransformTargets is not null, contentSource: contentSource)
-            { VisualDonor = visualDonor, AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
+            { VisualDonor = visualDonor, AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, FarGround = farGround, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
             foreach (var rootIndex in source.Roots)
                 if (unboundPropertyFreeLod is not null && source.Blocks[rootIndex].TypeName is ("NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") &&
                     source.ReadGeometry(rootIndex) is { } unbound && unbound.Properties.All(index => index == -1))
@@ -339,7 +340,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             state.BuildControllerPlayers(result);
             state.PublishRefusedParts(result);
             state.RegisterActorMaterialChannels(materialChannels ?? skeleton.MaterialChannels, result);
-            if (state.SurfaceCount == 0)
+            // A part hung on a bone may hold nothing but sockets, like the hand a robot fires its laser from.
+            if (state.SurfaceCount == 0 && !result.GetChildren().OfType<BoneAttachment3D>().Any())
                 throw new InvalidDataException("Actor part contains no presented source surfaces.");
             skeleton.Node.AddChild(result);
             return new RuntimeNativeNifScene(result, state.NodeCount, state.SurfaceCount,
@@ -357,11 +359,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
     {
         internal IReadOnlySet<string>? ExternalTransformTargets { get; init; }
         internal IReadOnlySet<int>? ExternalControllerBlocks { get; init; }
-        internal IReadOnlyDictionary<int, IReadOnlyList<FalloutNifHardwareSkinPartition>>? PreparedHardwarePartitions { get; init; }
         internal Transform3D? RigidFaceBind { get; set; }
         internal string? SelectedGeometryName { get; init; }
         internal Action<FalloutNifGeometry>? UnboundPropertyFreeLod { get; init; }
-        internal Action<Node3D, int, bool>? DeferStaticChild { get; init; }
+        internal Func<Action<ShaderMaterial>, ShaderMaterial?>? FarGround { get; init; }
         private bool _animationReported;
         // A colour that cannot be shown changing stays as it is. The rest of the
         // model, and whatever it belongs to, is not lost over it.
@@ -439,31 +440,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
         internal int CollisionShapeCount { get; private set; }
         internal int CollisionTriangleCount { get; private set; }
 
-        private sealed class DeferredSkinPartition : IDisposable
-        {
-            internal Skin? Skin;
-            internal ArrayMesh? Mesh;
-            internal Godot.Collections.Array? Arrays;
-            internal int TriangleCount;
-
-            public void Dispose()
-            {
-                Arrays?.Dispose(); Arrays = null;
-                Mesh?.Dispose(); Mesh = null;
-                Skin?.Dispose(); Skin = null;
-            }
-        }
-
         internal void BuildHardwareSkinTree(
             int blockIndex,
             Transform3D parent,
             bool visible,
             Node3D output,
             RuntimeNativeNifSkeleton skeleton,
-            HashSet<int> visited,
-            Action<int, Transform3D, bool>? deferChild = null,
-            Action<string, Action>? deferPartition = null,
-            Action<IDisposable>? retainPartition = null)
+            HashSet<int> visited)
         {
             if (!visited.Add(blockIndex))
                 throw new InvalidDataException("Actor part has a cycle or multiply owned source node.");
@@ -475,12 +458,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 _ = ValidateExtraData(node.Block, node.ExtraData, collisionContract: false);
                 var transform = parent * ConvertTransform(node.Transform);
                 var childVisible = visible && (node.Flags & HiddenFlag) == 0;
-                var children = node.Children.Where(child => child >= 0);
-                if (deferChild is null)
-                    foreach (var child in children)
-                        BuildHardwareSkinTree(child, transform, childVisible, output, skeleton, visited);
-                else
-                    foreach (var child in children.Reverse()) deferChild(child, transform, childVisible);
+                foreach (var child in node.Children.Where(child => child >= 0))
+                    BuildHardwareSkinTree(child, transform, childVisible, output, skeleton, visited);
                 return;
             }
             if (_source.ReadObject(blockIndex) is not FalloutNifGeometry geometry || geometry.SkinInstance < 0)
@@ -504,205 +483,65 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (skeleton.Node.GetBoneParent(rootBone) != -1)
                     throw new NotSupportedException("Actor skin root is not a root of the external source skeleton.");
             }
-            var partitions = PreparedHardwarePartitions is not null && PreparedHardwarePartitions.TryGetValue(blockIndex, out var prepared)
-                ? prepared : FalloutNifHardwareSkin.Read(instance, skinData, partitionData, data.Vertices.Length, data.Triangles);
-            void PrepareMaterialAndPartitions()
+            var material = BuildMaterial(geometry);
+            foreach (var partition in FalloutNifHardwareSkin.Read(instance, skinData, partitionData, data.Vertices.Length, data.Triangles))
             {
-                var material = BuildMaterial(geometry);
-                void PublishPartition(FalloutNifHardwareSkinPartition partition)
+                var skin = new Skin();
+                skin.SetBindCount(partition.BonePalette.Length);
+                for (var bind = 0; bind < partition.BonePalette.Length; bind++)
                 {
-                    var skin = new Skin();
-                    skin.SetBindCount(partition.BonePalette.Length);
-                    for (var bind = 0; bind < partition.BonePalette.Length; bind++)
-                    {
-                        var sourceBone = partition.BonePalette[bind];
-                        var boneName = _source.ReadNode(instance.Bones[sourceBone]).Name;
-                        skin.SetBindBone(bind, skeleton.BoneIndex(boneName));
-                        skin.SetBindName(bind, boneName);
-                        skin.SetBindPose(bind, ConvertTransform(skinData.Bones[sourceBone].SkinTransform));
-                    }
-                    var mesh = new ArrayMesh();
-                    var arrays = BuildHardwareSkinArrays(geometry, data, partition);
-                    var morphs = BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray());
-                    var format = partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
-                    mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, morphs, flags: format);
-                    mesh.SurfaceSetMaterial(0, material);
-                    var rendered = new MeshInstance3D
-                    {
-                        Name = $"{SourceName(geometry.Name, blockIndex)}_Partition{partition.PartitionIndex}",
-                        // Bones alone place a skinned vertex. The placement stored on the geometry itself
-                        // is a leftover of its export and is not consulted.
-                        Transform = Transform3D.Identity,
-                        Visible = visible && (geometry.Flags & HiddenFlag) == 0 &&
-                            FalloutNifHardwareSkin.VisibleOnIntactBody(partition.BodyPart),
-                        Mesh = mesh,
-                        Skin = skin,
-                        Skeleton = new NodePath("../.."),
-                    };
-                    rendered.SetMeta("opennv_nif_geometry_block", blockIndex);
-                    rendered.SetMeta("opennv_nif_source_name", geometry.Name);
-                    PreserveExtraDataMetadata(rendered, geometry.ExtraData);
-                    rendered.SetMeta("opennv_nif_skin_instance", instance.Block.Index);
-                    rendered.SetMeta("opennv_nif_skin_partition", partition.PartitionIndex);
-                    rendered.SetMeta("opennv_nif_skin_vertex_map", partition.VertexMap.Select(value => (int)value).ToArray());
-                    rendered.SetMeta("opennv_nif_authored_visible", visible && (geometry.Flags & HiddenFlag) == 0);
-                    if (partition.BodyPart is { } bodyPart)
-                    {
-                        rendered.SetMeta("opennv_nif_body_part", bodyPart.BodyPart);
-                        rendered.SetMeta("opennv_nif_body_part_flags", bodyPart.Flags);
-                    }
-                    output.AddChild(rendered);
-                    NodeCount++;
-                    SurfaceCount++;
-                    VertexCount += partition.VertexMap.Length;
-                    TriangleCount += arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
+                    var sourceBone = partition.BonePalette[bind];
+                    var boneName = _source.ReadNode(instance.Bones[sourceBone]).Name;
+                    skin.SetBindBone(bind, skeleton.BoneIndex(boneName));
+                    skin.SetBindName(bind, boneName);
+                    skin.SetBindPose(bind, ConvertTransform(skinData.Bones[sourceBone].SkinTransform));
                 }
-
-                void SchedulePartition(FalloutNifHardwareSkinPartition partition)
+                var mesh = new ArrayMesh();
+                var arrays = BuildHardwareSkinArrays(geometry, data, partition);
+                var morphs = BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray());
+                var format = partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, morphs, flags: format);
+                mesh.SurfaceSetMaterial(0, material);
+                var rendered = new MeshInstance3D
                 {
-                    var resources = new DeferredSkinPartition();
-                    retainPartition!(resources);
-                    void Prepare()
-                    {
-                        resources.Skin = new Skin();
-                        var skin = resources.Skin;
-                        skin.SetBindCount(partition.BonePalette.Length);
-                        for (var bind = 0; bind < partition.BonePalette.Length; bind++)
-                        {
-                            var sourceBone = partition.BonePalette[bind];
-                            var boneName = _source.ReadNode(instance.Bones[sourceBone]).Name;
-                            skin.SetBindBone(bind, skeleton.BoneIndex(boneName));
-                            skin.SetBindName(bind, boneName);
-                            skin.SetBindPose(bind, ConvertTransform(skinData.Bones[sourceBone].SkinTransform));
-                        }
-                        resources.Arrays = BuildHardwareSkinArrays(geometry, data, partition);
-                        resources.TriangleCount = resources.Arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
-                    }
-                    void Upload()
-                    {
-                        resources.Mesh = new ArrayMesh();
-                        var mesh = resources.Mesh;
-                        var arrays = resources.Arrays ?? throw new InvalidOperationException("Partition arrays were not prepared.");
-                        var morphs = BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray());
-                        var format = partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
-                        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, morphs, flags: format);
-                        mesh.SurfaceSetMaterial(0, material);
-                        resources.Arrays.Dispose();
-                        resources.Arrays = null;
-                    }
-                    void Publish()
-                    {
-                        var skin = resources.Skin ?? throw new InvalidOperationException("Partition skin was not prepared.");
-                        var mesh = resources.Mesh ?? throw new InvalidOperationException("Partition mesh was not uploaded.");
-                        var rendered = new MeshInstance3D
-                        {
-                            Name = $"{SourceName(geometry.Name, blockIndex)}_Partition{partition.PartitionIndex}",
-                            // Bones alone place a skinned vertex. The placement stored on the geometry itself
-                            // is a leftover of its export and is not consulted.
-                            Transform = Transform3D.Identity,
-                            Visible = visible && (geometry.Flags & HiddenFlag) == 0 &&
-                                FalloutNifHardwareSkin.VisibleOnIntactBody(partition.BodyPart),
-                            Mesh = mesh,
-                            Skin = skin,
-                            Skeleton = new NodePath("../.."),
-                        };
-                        rendered.SetMeta("opennv_nif_geometry_block", blockIndex);
-                        rendered.SetMeta("opennv_nif_source_name", geometry.Name);
-                        PreserveExtraDataMetadata(rendered, geometry.ExtraData);
-                        rendered.SetMeta("opennv_nif_skin_instance", instance.Block.Index);
-                        rendered.SetMeta("opennv_nif_skin_partition", partition.PartitionIndex);
-                        rendered.SetMeta("opennv_nif_skin_vertex_map", partition.VertexMap.Select(value => (int)value).ToArray());
-                        rendered.SetMeta("opennv_nif_authored_visible", visible && (geometry.Flags & HiddenFlag) == 0);
-                        if (partition.BodyPart is { } bodyPart)
-                        {
-                            rendered.SetMeta("opennv_nif_body_part", bodyPart.BodyPart);
-                            rendered.SetMeta("opennv_nif_body_part_flags", bodyPart.Flags);
-                        }
-                        try { output.AddChild(rendered); }
-                        catch { if (GodotObject.IsInstanceValid(rendered) && rendered.GetParent() is null) rendered.Free(); throw; }
-                        resources.Skin = null; resources.Mesh = null;
-                        NodeCount++;
-                        SurfaceCount++;
-                        VertexCount += partition.VertexMap.Length;
-                        TriangleCount += resources.TriangleCount;
-                    }
-                    // The queue is LIFO; retain source partition order.
-                    deferPartition!("partition-publish", Publish);
-                    deferPartition("partition-upload", Upload);
-                    deferPartition("partition-prepare", Prepare);
-                }
-                if (deferPartition is null)
-                    foreach (var partition in partitions) PublishPartition(partition);
-                else if (PreparedHardwarePartitions is not null && retainPartition is not null)
-                    foreach (var partition in partitions.Reverse()) SchedulePartition(partition);
-                else
-                    foreach (var partition in partitions.Reverse())
-                        deferPartition("partition", () => PublishPartition(partition));
-            }
-            if (deferPartition is null) PrepareMaterialAndPartitions();
-            else
-            {
-                deferPartition("material", PrepareMaterialAndPartitions);
-                // A creature's source texture payloads have already been read
-                // by its worker. Publish each ordinary 2D texture in its own
-                // scene-thread slice; the real material still validates and
-                // resolves every source input, including any failed warm-up.
-                if (PreparedHardwarePartitions is not null && _materialOverride is null)
+                    Name = $"{SourceName(geometry.Name, blockIndex)}_Partition{partition.PartitionIndex}",
+                    // Bones alone place a skinned vertex. The placement stored on the geometry itself
+                    // is a leftover of its export and is not consulted.
+                    Transform = Transform3D.Identity,
+                    Visible = visible && (geometry.Flags & HiddenFlag) == 0 &&
+                        FalloutNifHardwareSkin.VisibleOnIntactBody(partition.BodyPart),
+                    Mesh = mesh,
+                    Skin = skin,
+                    Skeleton = new NodePath("../.."),
+                };
+                rendered.SetMeta("opennv_nif_geometry_block", blockIndex);
+                rendered.SetMeta("opennv_nif_source_name", geometry.Name);
+                PreserveExtraDataMetadata(rendered, geometry.ExtraData);
+                rendered.SetMeta("opennv_nif_skin_instance", instance.Block.Index);
+                rendered.SetMeta("opennv_nif_skin_partition", partition.PartitionIndex);
+                rendered.SetMeta("opennv_nif_skin_vertex_map", partition.VertexMap.Select(value => (int)value).ToArray());
+                rendered.SetMeta("opennv_nif_authored_visible", visible && (geometry.Flags & HiddenFlag) == 0);
+                if (partition.BodyPart is { } bodyPart)
                 {
-                    var warm = new List<(string Path, bool Normal, int Slot)>();
-                    try
-                    {
-                        var shaders = geometry.Properties.Where(index => index >= 0).Select(_source.ReadObject)
-                            .OfType<FalloutNifShaderProperty>().ToArray();
-                        if (shaders.Length == 1 && shaders[0].TextureSet >= 0 &&
-                            _source.ReadObject(shaders[0].TextureSet) is FalloutNifShaderTextureSet textures &&
-                            textures.Textures.Length == FalloutTextureSlots)
-                            for (var slot = DiffuseTextureSlot; slot <= EmissiveTextureSlot; slot++)
-                                if (!string.IsNullOrEmpty(textures.Textures[slot]))
-                                    warm.Add((textures.Textures[slot], slot == NormalTextureSlot, slot));
-                    }
-                    catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
-                    {
-                        // Preserve the real material owner's source-specific refusal.
-                    }
-                    // Shader code/resource creation is a separate scene-thread slice.
-                    // The material owner still validates all properties and inputs.
-                    deferPartition("lighting-shader", () =>
-                    {
-                        try
-                        {
-                            var properties = geometry.Properties.Where(index => index >= 0).Select(_source.ReadObject).ToArray();
-                            var shaders = properties.OfType<FalloutNifShaderProperty>().ToArray();
-                            var alphas = properties.OfType<FalloutNifAlphaProperty>().ToArray();
-                            var stencils = properties.OfType<FalloutNifStencilProperty>().ToArray();
-                            if (shaders.Length != 1 || alphas.Length > 1 || stencils.Length > 1 ||
-                                (shaders[0].ShaderFlags & NativeNifRefractionMaterial.Flags) != 0) return;
-                            using var material = new StandardMaterial3D
-                            {
-                                TextureRepeat = FalloutNifTextureAddressing.RepeatForGodot(shaders[0].TextureClampMode),
-                            };
-                            ApplyStencil(material, stencils.SingleOrDefault());
-                            if (alphas.Length == 0 && shaders[0].TextureSet >= 0 && _source.ReadObject(shaders[0].TextureSet) is FalloutNifShaderTextureSet stone && Stone(stone.Textures)) material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-                            NativeNifLightingMaterial.WarmShader(shaders[0], alphas.SingleOrDefault(),
-                                material.CullMode, material.TextureRepeat);
-                        }
-                        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
-                        {
-                            // The normal material build retries and reports its own source error.
-                        }
-                    });
-                    foreach (var texture in warm.AsEnumerable().Reverse())
-                        deferPartition($"texture:{texture.Slot}", () =>
-                        {
-                            try { _ = LoadTexture(texture.Path, texture.Normal); }
-                            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
-                            {
-                                // Failed speculative warming is retried by BuildMaterial.
-                            }
-                        });
+                    rendered.SetMeta("opennv_nif_body_part", bodyPart.BodyPart);
+                    rendered.SetMeta("opennv_nif_body_part_flags", bodyPart.Flags);
                 }
+                output.AddChild(rendered);
+                NodeCount++;
+                SurfaceCount++;
+                VertexCount += partition.VertexMap.Length;
+                TriangleCount += arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
             }
         }
+
+        // Whether a surface is solid throughout. What has holes in its picture, or only tints what is behind it, cannot be told from its shape.
+        private static bool StopsLight(Material material) => material is ShaderMaterial { Shader: { } shader } surface && surface.ResourceName switch
+        {
+            NativeNifLodMaterial.ResourceIdentity => true,
+            NativeNifLightingMaterial.ResourceIdentity => !NativeNifDecalDepth.Marks(surface.GetMeta("opennv_nif_shader_flags").AsUInt32()) &&
+                NativeSurfacePass.For(shader) is { Blend: FalloutNifBlendMode.Opaque, AlphaTest.Length: 0 },
+            _ => false
+        };
 
         private Godot.Collections.Array BuildHardwareSkinArrays(
             FalloutNifGeometry geometry, FalloutNifMeshData data, FalloutNifHardwareSkinPartition partition)
@@ -771,17 +610,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 _active.Remove(blockIndex);
             }
-        }
-
-        internal Node3D BuildStaticChild(int blockIndex, bool omitEditorMarkers)
-        {
-            var inherited = _omitInheritedEditorMarkers;
-            try
-            {
-                _omitInheritedEditorMarkers = omitEditorMarkers;
-                return BuildBranch(blockIndex) ?? new Node3D { Name = $"NifBlock{blockIndex}Refused" };
-            }
-            finally { _omitInheritedEditorMarkers = inherited; }
         }
 
         // A camera block is a place to look from. Whoever films with it reads its transform and lens; it draws nothing itself.
@@ -866,8 +694,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
                             omitted.SetMeta("opennv_nif_geometry_disposition", "not-selected-by-equipment");
                             children.AddChild(omitted);
                         }
-                        else if (DeferStaticChild is { } defer)
-                            defer(children, child, omitEditorMarkers);
                         else if (BuildBranch(child) is { } branch)
                             children.AddChild(branch);
                     }
@@ -1253,9 +1079,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 CollectNodeDescendants(child, descendants);
         }
 
-        internal void BuildControllerPlayers(Node3D root, bool particlesAlreadyConfigured = false)
+        internal void BuildControllerPlayers(Node3D root)
         {
-            if (!particlesAlreadyConfigured) ConfigureParticleSystems();
+            ConfigureParticleSystems();
             foreach (var manager in _controllerManagers)
             {
                 var palette = (FalloutNifDefaultAvObjectPalette)_source.ReadObject(manager.ObjectPalette);
@@ -1640,13 +1466,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             var data = ReadOwnedMeshData(source);
             if (geometryMorph is not null) data = geometryMorph.BaseGeometry(data);
-            FalloutNifLandscapeMorphData? morph = null;
-            if (data.AdditionalData != -1)
-            {
-                morph = _source.ReadObject(data.AdditionalData) as FalloutNifLandscapeMorphData ??
-                    throw new NotSupportedException($"NIF geometry data {data.Block.Index} has unbound additional vertex data.");
-                RequireAttributeCount(morph.Heights.Length, data.Vertices.Length, "LOD morph heights", data.Block.Index);
-            }
+            // Distant land also says how high the next coarser tile lies there. The finest tile is always the one shown, so nothing bends towards it.
+            if (data.AdditionalData != -1 && _source.ReadObject(data.AdditionalData) is not FalloutNifLandscapeMorphData)
+                throw new NotSupportedException($"NIF geometry data {data.Block.Index} has unbound additional vertex data.");
             if (data.Vertices.Length == 0 || data.Triangles.Length == 0)
                 throw new InvalidDataException($"NIF geometry data {data.Block.Index} is empty.");
             RequireAttributeCount(data.Normals.Length, data.Vertices.Length, "normals", data.Block.Index);
@@ -1696,13 +1518,14 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
 
             var immutable = source.SkinInstance == -1 && geometryMorph is null && _geometryOwner is null && MorphOwner is null;
-            var shareMesh = ShareImmutableGeometry && immutable && morph is null && collision is null;
-            var prepared = PreparedArrays(source, data, morph, cache: immutable && (source.Controller == -1 || shareMesh));
+            var shareMesh = ShareImmutableGeometry && immutable && data.AdditionalData == -1 && collision is null;
+            var prepared = PreparedArrays(source, data, cache: immutable && (source.Controller == -1 || shareMesh));
             var vertices = prepared.Vertices;
             var indices = prepared.Indices;
             if (indices.Length == 0)
                 throw new InvalidDataException($"NIF geometry data {data.Block.Index} contains no non-degenerate triangles.");
 
+            var material = BuildMaterial(source);
             ArrayMesh CreateMesh()
             {
                 using var arrays = new Godot.Collections.Array();
@@ -1712,7 +1535,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (prepared.Tangents.Length != 0) arrays[(int)Mesh.ArrayType.Tangent] = prepared.Tangents;
                 if (prepared.Colors.Length != 0) arrays[(int)Mesh.ArrayType.Color] = prepared.Colors;
                 if (prepared.Uv.Length != 0) arrays[(int)Mesh.ArrayType.TexUV] = prepared.Uv;
-                if (morph is not null) arrays[(int)Mesh.ArrayType.TexUV2] = prepared.MorphHeights;
                 if (skinBinding is not null)
                 {
                     arrays[(int)Mesh.ArrayType.Bones] = skinBinding.BoneIndices;
@@ -1723,10 +1545,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 if (shareMesh) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
                 else mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
                     BuildMorphArrays(mesh, source, data, arrays, Enumerable.Range(0, data.Vertices.Length).ToArray()));
+                if (immutable && StopsLight(material)) NativeRayShape.Attach(mesh, vertices, indices);
                 return mesh;
             }
 
-            var material = BuildMaterial(source);
             var mesh = shareMesh ? ImmutableMesh(source.Block.Index, CreateMesh) : CreateMesh();
             if (!shareMesh) mesh.SurfaceSetMaterial(0, material);
             var result = new MeshInstance3D();
@@ -1745,7 +1567,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 result.SetMeta("opennv_nif_nonfinite_uv_components", prepared.Uv.Sum(uv =>
                     (float.IsFinite(uv.X) ? 0 : 1) + (float.IsFinite(uv.Y) ? 0 : 1)));
                 if (geometryMorph is not null) RegisterManagedMorph(source, geometryMorph, result);
-                if (morph is not null) result.SetMeta("opennv_landscape_morph_targets", morph.Heights.Length);
                 result.SetMeta("opennv_nif_source_name", source.Name);
                 if (RigidFaceBind is { } faceBind)
                 {
@@ -2086,7 +1907,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         private Material BuildMaterialCore(FalloutNifGeometry geometry, Color? hairColor, IReadOnlyList<string>? texturePaths)
         {
             if (Part<Material>("sky", geometry.Block.Index, () => NativeNifSkyMaterial.TryBuild(_source, geometry)) is { } sky) return sky;
-            if (Part<Material>("far-land", geometry.Block.Index, () => NativeNifLodMaterial.TryBuild(_source, geometry)) is { } lod) return lod;
+            if (Part<Material>("far-land", geometry.Block.Index, () => NativeNifLodMaterial.TryBuild(_source, geometry, FarGround)) is { } lod) return lod;
             FalloutNifShaderProperty? shader = null;
             FalloutNifNoLightingProperty? noLighting = null;
             FalloutNifMaterialProperty? material = null;
@@ -2707,10 +2528,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         {
             var result = new ShaderMaterial
             {
-                Shader = new Shader
-                {
-                    Code = lightFade ? EnvironmentLightFadeShader : EnvironmentShader,
-                },
+                Shader = NativeShaderPrograms.For(lightFade ? EnvironmentLightFadeShader : EnvironmentShader),
             };
             result.SetShaderParameter("normal_map", normal);
             result.SetShaderParameter(environment is Texture2D ? "environment_2d" : "environment_cube", environment);

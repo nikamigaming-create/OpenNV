@@ -12,7 +12,7 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
 {
     private const string MarkerIdleOwner = "sandbox-marker";
     private readonly FalloutSandboxIdleSelection _markerSelection = new();
-    private FalloutIdleConditions? _markerConditions;
+    private FalloutIdleConditions? _idleConditions;
     private FalloutFormKey? _markerTarget;
     private FalloutIdleCollection? _markerSource;
     private FalloutSandboxMarkerPhase _markerPhase;
@@ -98,10 +98,7 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
         }
         var sourceIdles = _markerSource!;
         var replay = (state.AmbientIdle ??= new()).Replay;
-        var conditions = _markerConditions ??= new(records);
-        var eligible = sourceIdles.Idles.Where(idle => replay.CanSelect(idle) &&
-            conditions.AllPass(idle, condition => condition.Kind == Content.Definitions.FalloutConditionFunction.GetRandomPercent
-                ? FalloutSharedUnsignedRandom.Process.NextBounded(100) : PackageCondition(condition))).ToArray();
+        var eligible = sourceIdles.Idles.Where(idle => replay.CanSelect(idle) && CreatureIdleEligible(idle)).ToArray();
         _markerSelection.TrySelect(sourceIdles.IdleFlags, eligible, state.SoundRandom.NextUInt32, idle =>
         {
             state.SandboxIdleSelection = _markerSelection.Capture();
@@ -110,6 +107,10 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
             GD.Print($"OPENNV_CREATURE_MARKER_START reference={state.Reference} marker={target} idle={idle}");
         });
     }
+
+    private bool CreatureIdleEligible(FalloutFormKey idle) => (_idleConditions ??= new(_aiRecords!)).AllPass(idle,
+        condition => condition.Kind == Content.Definitions.FalloutConditionFunction.GetRandomPercent
+            ? FalloutSharedUnsignedRandom.Process.NextBounded(100) : PackageCondition(condition));
 
     private void ReleaseCreatureMarker()
     {

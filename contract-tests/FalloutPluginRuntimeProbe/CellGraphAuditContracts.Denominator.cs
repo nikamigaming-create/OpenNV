@@ -16,7 +16,7 @@ internal static partial class CellGraphAuditContracts
             File.WriteAllBytes(Path.Combine(data, "Overrides.esp"), DenominatorOverrides());
             ModContentContracts.WriteArchive(Path.Combine(data, "FalloutNV.bsa"), "unused fixture member");
             var archives = Path.Combine(directory, "archives.ini"); File.WriteAllText(archives, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
-            File.WriteAllText(Path.Combine(game, "Fallout_default.ini"), "[TerrainManager]\nfBlockLoadDistance=8192\nfSplitDistanceMult=2\nfBlockMorphDistanceMult=0.5\n[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
+            File.WriteAllText(Path.Combine(game, "Fallout_default.ini"), "[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
             foreach (var path in new[] { "box.nif", "creatures/own.nif", "creatures/a/skeleton.nif", "creatures/b/skeleton.nif", "creatures/a/body.nif" })
             {
                 var target = Path.Combine(data, "meshes", path.Replace('/', Path.DirectorySeparatorChar));
@@ -120,9 +120,7 @@ internal static partial class CellGraphAuditContracts
             string Audit(string name, bool includeOverrides = true, bool compress = false)
             {
                 using var source = RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
-                    activePlugins: includeOverrides ? [Plugin, "Overrides.esp"] : [Plugin], archiveIniPath: archives,
-                    settings: [new("TerrainManager", "fBlockLoadDistance", "8192"), new("TerrainManager", "fSplitDistanceMult", "2"),
-                        new("TerrainManager", "fBlockMorphDistanceMult", "0.5")]);
+                    activePlugins: includeOverrides ? [Plugin, "Overrides.esp"] : [Plugin], archiveIniPath: archives);
                 using var records = FalloutPluginStack.Load(source.PluginSources);
                 if (includeOverrides)
                 {

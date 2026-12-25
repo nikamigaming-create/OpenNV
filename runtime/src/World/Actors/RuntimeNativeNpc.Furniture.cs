@@ -253,6 +253,7 @@ internal partial class RuntimeNativeNpc
         _baseAnimationSeconds = animation.Sequence.StartTime;
         _baseElapsedSeconds = 0;
         BindBaseClock(clip.Nif, clip.Path, ambient: _sitting == 1);
+        _baseLocomotionMoving = false;
         SetMeta("opennv_base_animation_source", clip.Identity);
     }
 

@@ -34,7 +34,6 @@
     "directionalEnergyScale": 1.0,
     "pointLightEnergyScale": 1.0,
     "minimumPointLightEnergy": 0.0,
-    "authoredPointLightShadows": false,
     "neutralNormalColorRgba": [0.5, 0.5, 1.0, 1.0],
     "neutralNormalTextureSizePixels": [1, 1],
     "defaultMetallic": 0.0,

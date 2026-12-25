@@ -31,7 +31,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             source.StatsOwner != actor.StatsOwner || source.StatsSha256 != actor.StatsSha256)
             throw new InvalidDataException("Player advancement differs from the active player source.");
         var rules = FalloutLevelUpRules.Read(_pluginStack, source.SkillRate);
-        _advancement = new(source, new(() => _vitals.State.Level, () => _vitals.State.ExperiencePoints,
+        _advancement = new(source, new(() => _vitals.Level, () => _vitals.State.ExperiencePoints,
             _vitals.ExperienceThreshold, level => _vitals.AdvanceLevel(level, applyLevelEffects),
             PermanentLevelUpIntelligence,
             () => FalloutLevelUpRules.Read(_pluginStack, source.SkillRate), ReadLevelUpAdmission,

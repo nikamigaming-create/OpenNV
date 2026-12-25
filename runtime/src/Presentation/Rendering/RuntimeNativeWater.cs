@@ -17,11 +17,11 @@ internal sealed partial class RuntimeNativeWater : Node3D
     internal IEnumerable<(FalloutFormKey Cell, float Height)> Levels => _sheets.Where(row => row.Value.Mesh is not null).Select(row => (row.Key, row.Value.Reach.End.Y));
 
     /// <summary>Lays the water of these cells and takes away what belongs to others.</summary>
-    internal static RuntimeNativeWater Lay(Node3D root, FalloutPluginStack records, RuntimeLiveContentSource content, IReadOnlyList<FalloutCellDefinition> cells, float units, Aabb? room = null)
+    internal static RuntimeNativeWater Lay(SceneGraph.NativeCellRoot root, FalloutPluginStack records, RuntimeLiveContentSource content, IReadOnlyList<FalloutCellDefinition> cells, float units, Aabb? room = null)
     {
-        var water = root.GetChildren().OfType<RuntimeNativeWater>().FirstOrDefault(row => !row.IsQueuedForDeletion());
-        if (water is null) root.AddChild(water = new RuntimeNativeWater { Name = "Water", _records = records, _content = content, _units = units });
-        var wanted = cells.Select(cell => cell.FormKey).ToHashSet(); var lands = root.GetChildren().OfType<RuntimeNativeLandscapeTransport>().Where(land => !land.IsQueuedForDeletion()).GroupBy(land => land.Source.ActiveCell).ToDictionary(row => row.Key, row => row.First().Source);
+        if (root.Water is not { } water) root.AddChild(root.Water = water = new RuntimeNativeWater { Name = "Water", _records = records, _content = content, _units = units });
+        var wanted = cells.Select(cell => cell.FormKey).ToHashSet();
+        var lands = root.Landscapes.ToDictionary(land => land.Source.ActiveCell, land => land.Source);
         foreach (var gone in water._sheets.Keys.Where(key => !wanted.Contains(key)).ToArray()) { water._sheets[gone].Mesh?.QueueFree(); water._sheets.Remove(gone); }
         foreach (var cell in cells)
         {
@@ -49,7 +49,7 @@ internal sealed partial class RuntimeNativeWater : Node3D
                 Position = new(reach.GetCenter().X, height, reach.GetCenter().Z),
                 MaterialOverride = NativeWaterMaterial.For(_records, _content, kind, _units, false)
             };
-            AddChild(mesh); if (cell.Worldspace is not null) mesh.SetInstanceShaderParameter("opennv_detail_kind", 1);
+            AddChild(mesh); if (cell.Worldspace is not null) NativeExteriorDetailBlend.Mark(mesh, 1);
             return new(mesh, reach, FalloutWaterLook.Read(_records, kind), land is not null, kind);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)

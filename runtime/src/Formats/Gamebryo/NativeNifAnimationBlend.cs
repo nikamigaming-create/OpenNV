@@ -20,8 +20,25 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
         internal Vector3 Position;
         internal Vector4 Rotation;
         internal Quaternion? Hemisphere;
-        internal float PositionWeight, Scale, ScaleWeight;
+        internal float PositionWeight, RotationWeight, Scale, ScaleWeight;
         internal FalloutNifBlendWeights Weights;
+
+        // Below this a float loses its digits one by one.
+        private const float LeastWeight = 1.18e-38f;
+
+        /// <summary>
+        /// The mean turn. The weight is divided out before the length is taken: at the last moment of an ease the weights are so small that
+        /// their squares are nothing, and a turn divided by nothing is none.
+        /// </summary>
+        internal readonly Quaternion? MeanRotation
+        {
+            get
+            {
+                if (RotationWeight < LeastWeight) return null;
+                var mean = Rotation / RotationWeight;
+                return new Quaternion(mean.X, mean.Y, mean.Z, mean.W).Normalized();
+            }
+        }
 
         internal void Add(FalloutNifAnimationSample sample, float weight)
         {
@@ -36,6 +53,7 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
                 Hemisphere ??= quaternion;
                 if (Hemisphere.Value.Dot(quaternion) < 0) quaternion = -quaternion;
                 Rotation += new Vector4(quaternion.X, quaternion.Y, quaternion.Z, quaternion.W) * weight;
+                RotationWeight += weight;
             }
             if (sample.Scale is { } scale) { Scale += scale * weight; ScaleWeight += weight; }
         }
@@ -58,8 +76,7 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
             if (!bone.Active) continue;
             if (bone.PositionWeight > 0)
                 skeleton.Node.SetBonePosePosition(index, bone.Position / bone.PositionWeight * skeleton.UnitsToMetres);
-            if (bone.Hemisphere is not null)
-                skeleton.Node.SetBonePoseRotation(index, new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W).Normalized());
+            if (bone.MeanRotation is { } rotation) skeleton.Node.SetBonePoseRotation(index, rotation);
             if (bone.ScaleWeight > 0) skeleton.Node.SetBonePoseScale(index, Vector3.One * (bone.Scale / bone.ScaleWeight));
         }
     }

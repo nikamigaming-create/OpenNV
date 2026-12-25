@@ -80,20 +80,17 @@ internal partial class RuntimeNativeImageSpace : Node
         }
     }
 
+    private static readonly StringName OperationalMeta = "opennv_image_space_operational";
+
     private void Publish(double delta)
     {
         var gameplay = _state.Compose(_source, _gameTime?.ClockHour, _effect.DoubleVisionPhase, weather: _weather?.Invoke(),
             sunlightOwned: _publishSunlight is not null, skyOwned: _publishSky is not null);
         _publishSunlight?.Invoke(gameplay.SunlightDimmer);
         _publishSky?.Invoke(gameplay.SkyScale);
-        SetMeta("opennv_image_space_sky_scale", gameplay.SkyScale);
-        SetMeta("opennv_image_space_sunlight_dimmer", gameplay.SunlightDimmer);
         Frame = _menuBackground ?? gameplay;
         _effect.SetSourceFrame(gameplay, (float)delta);
-        SetMeta("opennv_image_space_operational", _effect.Operational);
-        SetMeta("opennv_image_space_blur_radius", Frame.BlurRadius);
-        SetMeta("opennv_image_space_double_vision_offset", new Vector2(Frame.DoubleVisionOffset.X, Frame.DoubleVisionOffset.Y));
-        if (_gameTime is not null) SetMeta("opennv_image_space_game_hour", _gameTime.Hour);
+        SetMeta(OperationalMeta, _effect.Operational);
         var unbound = string.Join(',', Frame.UnboundChannels);
         if (unbound == _unbound) return;
         _unbound = unbound;

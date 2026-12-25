@@ -9,9 +9,6 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
     internal bool AllowFalls => (Flags & FalloutScriptPackage.AllowFallsFlag) != 0;
     internal bool NoWarnAttack => (Flags & 0x10000000) != 0;
     internal bool DefensiveCombat => (Flags & 0x400000) != 0;
-    internal bool ContinueIfPlayerNear => (Flags & 0x200) != 0;
-    internal bool RetainsSelection(bool playerInSameCell, bool forced) =>
-        !forced && ContinueIfPlayerNear && playerInSameCell;
     /// <summary>Finds the one to follow where the routine does not name them. Nothing when there is nobody: whoever has it stays where they are.</summary>
     internal FalloutFollowPackage? ResolveTarget(Func<FalloutFormKey?> linked, Func<FalloutFormKey, FalloutFormKey?>? nearest = null)
     {
@@ -49,14 +46,10 @@ internal sealed record FalloutFollowPackage(FalloutFormKey Form, FalloutFormKey 
         }
         var data = FalloutPackageData.Read(record);
         if (data.Procedure != (accompany ? 7 : 1)) throw new InvalidDataException("Package has another companion procedure.");
-        if (accompany)
-        {
-            // Continue During Combat is retained but has no effect for
-            // Accompany. Defensive combat is handled by the engagement owner.
-            const uint owned = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag |
-                0x400000 | 0x04000000;
-            FalloutPackageParts.Manners(record, data, owned, 0, "PTD2", "PKFD");
-        }
+        // Continue During Combat has no effect for Accompany. Follow has no bits of its own; its word can hold those of another procedure.
+        const uint owned = 0x1000 | 0x2000 | 0x04000000;
+        if (accompany) FalloutPackageParts.Manners(record, data, owned, 0, "PTD2", "PKFD");
+        else FalloutPackageParts.Manners(record, data, owned, ushort.MaxValue, "PTD2");
         if (fields.Any(field => field.Signature is "PLDT" or "PLD2"))
             FalloutPackageParts.Report(record.FormKey, "where following begins or ends");
         // PKFD is the optional trigger radius for a start location. A

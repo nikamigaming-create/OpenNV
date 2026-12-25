@@ -37,6 +37,8 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     private bool _active;
     private string _status = "prepared";
 
+    public override void _EnterTree() => AddToGroup(RuntimeNativePlayer.AimableGroup);
+
     internal Action<RuntimeNativeProjectileContact>? OnContact { get; set; }
     internal Action<RuntimeNativeProjectileFlight>? OnFinished { get; set; }
     internal string? Error { get; private set; }

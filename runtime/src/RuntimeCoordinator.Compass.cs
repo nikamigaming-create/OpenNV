@@ -18,7 +18,7 @@ public partial class RuntimeCoordinator
         var player = _nativePlayer!;
         var position = NativePipBoyMapPosition(player);
         var rotation = GamebryoCoordinate.ReferenceEuler(player.GlobalBasis);
-        Dictionary<FalloutFormKey, RuntimeNativeActorCombat>? actors = null;
+        // Only for this one look: people walk, and doors open.
         var sight = new Dictionary<FalloutFormKey, bool>();
         return _nativeReferences!.Compass(new(_nativeActiveCell!.Cell.FormKey,
             [position.X, position.Y, position.Z], [rotation.X, rotation.Y, rotation.Z]),
@@ -27,26 +27,7 @@ public partial class RuntimeCoordinator
         bool? Sight(FalloutFormKey reference)
         {
             if (sight.TryGetValue(reference, out var cached)) return cached;
-            // The cache belongs only to this compass publication. Never retain
-            // a collision result across moving actors or a physics update.
-            if (actors is null)
-            {
-                actors = [];
-                var group = GetTree().GetNodesInGroup("OpenNVNativeCombatActors");
-                foreach (var combat in group.OfType<RuntimeNativeActorCombat>())
-                {
-                    if (!combat.IsInsideTree() || combat.IsQueuedForDeletion() || combat.Dead || !combat.EffectiveEnabled) continue;
-                    var key = combat.GetParent() switch
-                    {
-                        RuntimeNativeNpc npc => npc.Appearance.Reference,
-                        RuntimeNativeCreature creature => creature.Appearance.Reference,
-                        _ => null,
-                    };
-                    if (key is { } identity && !actors.TryAdd(identity, combat))
-                        throw new InvalidOperationException($"Detection target {identity} has multiple live process owners.");
-                }
-            }
-            if (!actors.TryGetValue(reference, out var target)) return null;
+            if (RuntimeNativeActorCombat.PresentAs(reference) is not { Dead: false, EffectiveEnabled: true } target) return null;
             // Player LOS admits any clear candidate. Its third candidate is
             // always the source bounds quarter-height, even when cached bone
             // nodes replace the first two. One clear exact candidate suffices.

@@ -14,7 +14,7 @@ internal sealed record FalloutEatPackage(FalloutFormKey Form, uint Flags, Fallou
     {
         var declaration = FalloutScriptPackage.Read(record);
         var data = FalloutPackageData.Read(record);
-        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | FalloutScriptPackage.HeadTrackingOffFlag | FalloutScriptPackage.WeaponsUnequippedFlag;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000;
         FalloutPackageParts.Manners(record, data, owned, 0x200, "PTD2");
         if (declaration.Procedure != 3) throw new InvalidDataException("Package is not Eat.");
         var location = declaration.LocationDeclaration ?? new(3, 0, null, 0);

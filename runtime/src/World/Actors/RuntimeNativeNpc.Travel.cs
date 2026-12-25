@@ -167,7 +167,7 @@ internal partial class RuntimeNativeNpc
         _markerPortalRetirementWait = null;
         MarkerPortalTransferred = false;
         _aiPackage = package;
-        _travelProgress?.Cancel();
+        BreakOffTravel();
         if (_packageEvents!.Active is null)
         {
             if ((retainedAssignment is not null && retainedMotion is not null) || restored is not null)
@@ -438,6 +438,13 @@ internal partial class RuntimeNativeNpc
             }
         }
         if (!_travelActive) Transform = _travelDestination;
+    }
+
+    // Whoever is told something else in mid-stride comes to a stand first: the next walk grows out of standing, never out of a walk.
+    private void BreakOffTravel()
+    {
+        _travelProgress?.Cancel();
+        if (_baseLocomotionMoving) PlayLocomotion(moving: false, publishPose: false);
     }
 
     private void CompletePendingTravel()

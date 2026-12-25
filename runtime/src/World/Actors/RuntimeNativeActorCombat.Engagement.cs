@@ -40,7 +40,6 @@ internal sealed record NativeActorCombatContext(Func<RuntimeNativePlayer?> Playe
 
 internal sealed partial class RuntimeNativeActorCombat
 {
-    private static readonly StringName CombatActorsGroup = "OpenNVNativeCombatActors";
     private NativeActorCombatContext? _context;
     private FalloutActorThreat? _threat;
     private FalloutActorThreat? _sourceThreat;
@@ -67,6 +66,7 @@ internal sealed partial class RuntimeNativeActorCombat
     internal bool Restrained => _state.Restrained;
     internal int? ScriptCombatProcedure => _state.Engagement is null ? null : _state.Engagement.Action == "flee" ? 16 : 13;
     internal int? ScriptCombatPackage => _state.Engagement is null ? null : _state.Engagement.Action == "flee" ? 10 : 5;
+    private FalloutScriptPackage? Routine => _actor is RuntimeNativeNpc npc ? npc.Routine : ((RuntimeNativeCreature)_actor).Routine;
     private bool PackageAllowsUnprovokedCombat(FalloutFormKey? attackedTarget = null)
     {
         return _actor switch
@@ -169,15 +169,12 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_context is null) return;
         var player = _context.Player();
         var opponent = attacker == _records.RuntimeFormKey(0x14) ? null :
-            CombatActors.SingleOrDefault(actor => actor._state.Reference == attacker);
+            CombatActor(attacker);
         if (opponent is null && (attacker != _records.RuntimeFormKey(0x14) || player is not { CollisionResident: true })) return;
         var threat = CurrentThreat();
-        var candidates = _actor.GetTree().GetNodesInGroup(CombatActorsGroup);
-        using var candidatesLifetime = (Godot.Collections.Array)candidates;
-        foreach (var candidate in candidates.OfType<RuntimeNativeActorCombat>())
+        foreach (var candidate in CombatActors)
         {
-            if (candidate == this || !ReferenceEquals(candidate._world, _world) ||
-                !ReferenceEquals(candidate._context, _context)) continue;
+            if (candidate == this) continue;
             try
             {
                 candidate.TryAssist(_state, _actor.GlobalPosition, attacker, player, opponent,
@@ -255,7 +252,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (!_context.Resident(_actor.GlobalPosition)) return;
         if (AdvanceFatigueKnockout()) return;
         AdvanceShouts(player, delta);
-        if (!GetTree().Paused && _enemyWeapon is { AmmoRegenerationSeconds: > 0 } recharging)
+        if (_enemyWeapon is { AmmoRegenerationSeconds: > 0 } recharging && !GetTree().Paused)
         {
             try { _enemyWeaponHandling!.AdvanceRecharge(recharging, delta); }
             catch (Exception error)
@@ -422,7 +419,6 @@ internal sealed partial class RuntimeNativeActorCombat
     }
 
     private bool _sourceBindingsRetired;
-    public override void _ExitTree() => RetireSourceBindings(leaving: true);
 
     internal void RetireSourceBindings(bool leaving = false)
     {

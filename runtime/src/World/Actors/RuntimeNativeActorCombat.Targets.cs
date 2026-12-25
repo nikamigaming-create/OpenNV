@@ -7,17 +7,6 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     private RuntimeNativeActorCombat? _opponent;
-    private IEnumerable<RuntimeNativeActorCombat> CombatActors
-    {
-        get
-        {
-            var nodes = _actor.GetTree().GetNodesInGroup(CombatActorsGroup);
-            using var lifetime = (Godot.Collections.Array)nodes;
-            foreach (var node in nodes)
-                if (node is RuntimeNativeActorCombat actor && ReferenceEquals(actor._world, _world) &&
-                    ReferenceEquals(actor._context, _context) && !actor.IsQueuedForDeletion()) yield return actor;
-        }
-    }
 
     /// <summary>Where the foe is, as far as this one knows.</summary>
     private Vector3 TargetPosition(RuntimeNativePlayer? player) => Astray && _spotSource is not null ? _spot : ActualTargetPosition(player);
@@ -81,7 +70,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var target = _state.Engagement!.Target;
         _opponent = target == _records.RuntimeFormKey(0x14) ? null :
-            CombatActors.SingleOrDefault(actor => actor._state.Reference == target);
+            CombatActor(target);
         if (_opponent is null && target != _records.RuntimeFormKey(0x14)) return false;
         if (_opponent is null && player is not { CollisionResident: true }) return false;
         if (_opponent is { } resident && !_context!.Resident(resident._actor.GlobalPosition)) return false;
@@ -181,7 +170,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var head = SightBone();
         var eye = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
-        using var query = PhysicsRayQueryParameters3D.Create(eye, target, _mask, new(CollisionRids));
+        using var query = PhysicsRayQueryParameters3D.Create(eye, target, _mask, CollisionRids);
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0) return true;
         if (hit["collider"].AsGodotObject() is not Node collider) return false;
@@ -206,7 +195,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private Node? TargetContact(Vector3 origin)
     {
         if (_opponent is null) return null;
-        using var query = PhysicsRayQueryParameters3D.Create(origin, _opponent.BodyTargetPoint(), _mask | _layer, new(CollisionRids));
+        using var query = PhysicsRayQueryParameters3D.Create(origin, _opponent.BodyTargetPoint(), _mask | _layer, CollisionRids);
         query.CollideWithAreas = true;
         query.HitFromInside = true;
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
@@ -245,7 +234,7 @@ internal sealed partial class RuntimeNativeActorCombat
             // and incorrectly hold all shots in a densely built cell.
             CollisionMask = _layer | (player?.CollisionLayer ?? 0),
             CollideWithAreas = true,
-            Exclude = new(CollisionRids)
+            Exclude = CollisionRids
         };
         var contacts = _actor.GetWorld3D().DirectSpaceState.IntersectShape(query, 128);
         if (contacts.Count == 128) { _friendlySpreadBlocker = "contact-query-saturated"; return true; }

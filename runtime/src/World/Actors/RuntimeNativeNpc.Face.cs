@@ -62,23 +62,29 @@ internal partial class RuntimeNativeNpc
         PublishFace();
     }
 
+    // What the face is to look like, and which of its shapes the bones ask for. Both are kept only to be filled again for every frame.
+    private readonly Dictionary<string, float> _wantedFace = new(StringComparer.Ordinal), _boneFace = new(StringComparer.Ordinal);
+
     private void PublishFace()
     {
-        var values = new Dictionary<string, float>(_speechFaceWeights, StringComparer.Ordinal);
-        if (_blink is not null) { values["BlinkLeft"] = _blink.Weight; values["BlinkRight"] = _blink.Weight; }
+        _wantedFace.Clear(); _boneFace.Clear();
+        // Whatever was shown before and is not asked for any more goes back.
+        foreach (var name in _faceWeights.Keys) _wantedFace[name] = 0;
+        foreach (var (name, weight) in _speechFaceWeights) _wantedFace[name] = weight;
+        if (_blink is not null) _wantedFace["BlinkLeft"] = _wantedFace["BlinkRight"] = _blink.Weight;
         // Native FaceGen copies the procedural channel group, then applies
         // nonzero authored animation channels at their full selected weight.
-        foreach (var group in Skeleton.NamedMorphWeights.Where(value => value.Weight != 0 && _faceTargets.ContainsKey(value.Name))
-            .GroupBy(value => value.Name, StringComparer.Ordinal))
+        foreach (var (_, name, weight) in Skeleton.NamedMorphWeights)
         {
-            var weights = group.Select(value => value.Weight).Distinct().ToArray();
-            if (weights.Length != 1) throw new NotSupportedException($"Face target {group.Key} has competing source morph owners.");
-            values[group.Key] = weights[0];
+            if (weight == 0 || !_faceTargets.ContainsKey(name)) continue;
+            if (!_boneFace.TryAdd(name, weight) && _boneFace[name] != weight)
+                throw new NotSupportedException($"Face target {name} has competing source morph owners.");
+            _wantedFace[name] = weight;
         }
-        foreach (var name in _faceWeights.Keys.Concat(values.Keys).Distinct(StringComparer.Ordinal).ToArray())
+        foreach (var (name, weight) in _wantedFace)
         {
-            var weight = values.GetValueOrDefault(name);
             if (!float.IsFinite(weight)) throw new InvalidDataException("Face publication contains a non-finite weight.");
+            if (_faceWeights.TryGetValue(name, out var shown) && shown == weight) continue;
             foreach (var (mesh, target) in _faceTargets.GetValueOrDefault(name) ?? []) mesh.SetBlendShapeValue(target, weight);
             _faceWeights[name] = weight;
         }

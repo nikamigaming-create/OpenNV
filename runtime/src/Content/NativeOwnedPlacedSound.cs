@@ -170,15 +170,4 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
             throw;
         }
     }
-
-    internal static void RetireSubtree(Node root)
-    {
-        Exception? failure = null;
-        foreach (var sound in OpenNV.Runtime.SceneGraph.NodeTraversal.SelfAndDescendants<NativeOwnedPlacedSound>(root))
-        {
-            try { sound.RetireSourceBindings(); }
-            catch (Exception error) { failure ??= error; }
-        }
-        if (failure is not null) throw new InvalidOperationException("Placed SOUN retirement lost a source continuation.", failure);
-    }
 }

@@ -38,8 +38,7 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         if (!Carries(source.Procedure, creature: true))
             throw new NotSupportedException("Travel owns only routines that begin by going somewhere.");
         var data = FalloutPackageData.Read(record);
-        const uint owned = 2 | 4 | 0x200 | 0x400 | 0x1000 | 0x2000 | 0x20000 | 0x800000 | 0x0c000000 | FalloutScriptPackage.HeadTrackingOffFlag |
-            FalloutScriptPackage.WeaponsUnequippedFlag;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x04000000;
         var flags = data.Flags;
         // Skip Fallout Behavior disables the optional behavior lane. Retained
         // declarations in that lane do not add a second travel procedure.

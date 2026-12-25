@@ -70,7 +70,7 @@ public partial class RuntimeCoordinator
         var scene = FalloutCellSceneReader.Read(_nativePluginStack!, placement.Cell);
         var grid = scene.Cell.Worldspace is { } world ? ResolveExterior(world, placement.Position) : null;
         var followers = BeginFollowerTransfer(current, placement);
-        Node3D? root = null;
+        SceneGraph.NativeCellRoot? root = null;
         var previousPresentation = _nativeReferencePresentation!;
         FalloutReferenceWorld.RegionCellEntry? regionEntry = null;
         IReadOnlyList<(FalloutFormKey Reference, Transform3D Pose, Vector3 Velocity)> retiredActors = [];
@@ -99,7 +99,7 @@ public partial class RuntimeCoordinator
             if (grid is not null)
             {
                 SetLoadingStatus("Preparing the distant world");
-                await root.GetChildren().OfType<Presentation.Rendering.RuntimeNativeExteriorLod>().Single().PrepareInitialSelection(transform.Origin);
+                await root.DistantLand!.PrepareInitialSelection(transform.Origin);
             }
             CommitNativeWorldTransfer(current, active, root, scene, transform);
             regionEntry.Commit();
@@ -117,12 +117,13 @@ public partial class RuntimeCoordinator
         catch (Exception error)
         {
             regionEntry?.Dispose();
-            var retirementError = DiscardNativeStagedSubtree(root);
+            if (root is not null) DetachDistantLand(root);
+            var retirementError = DiscardNativeStagedSubtree(root); ReturnDistantLand(current, active);
             sky.Restore(previousSky);
             // Staged environment construction also changes shared material
             // uniforms. Republish their surviving source owner on rollback.
             current.GetChildren().OfType<RuntimeNativeCellLighting>().SingleOrDefault()?.Publish();
-            current.GetChildren().OfType<RuntimeNativeExteriorEnvironment>().SingleOrDefault()?.Republish();
+            current.Environment?.Republish();
             RollbackFollowerTransfer(followers);
             previousPresentation.RestoreRetiredActors(retiredActors);
             current.GetChildren().OfType<RuntimeNativeReferenceEvents>().Single().SetResidency(active, current);
@@ -137,8 +138,8 @@ public partial class RuntimeCoordinator
         foreach (var (body, mode) in arrivalCollision) body.DisableMode = mode;
     }
 
-    private void CommitNativeWorldTransfer(Node3D current, FalloutCellScene active,
-        Node3D root, FalloutCellScene scene, Transform3D transform)
+    private void CommitNativeWorldTransfer(SceneGraph.NativeCellRoot current, FalloutCellScene active,
+        SceneGraph.NativeCellRoot root, FalloutCellScene scene, Transform3D transform)
     {
         var player = _nativePlayer!;
         player.LeaveFurnitureAtOnce(standBeside: false);
@@ -181,7 +182,7 @@ public partial class RuntimeCoordinator
         finally
         {
             current.ProcessMode = ProcessModeEnum.Disabled;
-            current.QueueFree();
+            DetachDistantLand(current); current.QueueFree();
         }
         if (retirementFailure is not null)
             throw new InvalidOperationException("Committed world transfer could not retire its outgoing owners.", retirementFailure);

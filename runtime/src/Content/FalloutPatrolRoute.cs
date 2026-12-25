@@ -29,8 +29,7 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
         var data = FalloutPackageData.Read(package);
         if (data.Procedure != 13) throw new InvalidDataException("Package procedure is not Patrol.");
         var flags = data.Flags;
-        const uint owned = 2 | 4 | 0x400 | 0x00800000 | 0x00001000 | 0x00002000 | 0x01000000 |
-            FalloutScriptPackage.WeaponsUnequippedFlag;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x01000000;
         FalloutPackageParts.Manners(package, data, owned, 0, "PLD2", "PTDT", "PTD2");
         var location = FalloutPackageLocation.Read(package);
         var repeat = fields.FirstOrDefault(field => field.Signature == "PKPT" && field.Data.Length is 1 or 2) is { Signature: not null } shown ? shown.Data.Span[0] : (byte)0;

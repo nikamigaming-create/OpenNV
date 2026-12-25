@@ -132,7 +132,7 @@ internal sealed record FalloutActorIdleSnapshotTarget(string Name, byte Priority
     {
         if (string.IsNullOrWhiteSpace(Name) || Position is null || Position.Count != 3 || Position.Any(value => !float.IsFinite(value)) ||
             Rotation is null || Rotation.Count != 4 || Rotation.Any(value => !float.IsFinite(value)) ||
-            Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f || !float.IsFinite(Scale) || Scale <= 0)
+            Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f || !float.IsFinite(Scale))
             throw new InvalidDataException("Idle snapshot external transform is invalid.");
     }
     internal FalloutActorIdleSnapshotTarget Copy() => this with { Position = Position.ToArray(), Rotation = Rotation.ToArray() };

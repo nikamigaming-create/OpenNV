@@ -20,7 +20,7 @@ internal static partial class CellGraphAuditContracts
             var archiveIni = Path.Combine(directory, "archives.ini");
             File.WriteAllText(archiveIni, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
             var defaultsPath = Path.Combine(game, "Fallout_default.ini");
-            File.WriteAllText(defaultsPath, "[TerrainManager]\nfBlockLoadDistance=8192\nfSplitDistanceMult=2\nfBlockMorphDistanceMult=0.5\n[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
+            File.WriteAllText(defaultsPath, "[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
             var inputFiles = new List<string> { pluginPath, archivePath, archiveIni, defaultsPath };
             foreach (var world in new[] { "Shared", "Other" })
             {
@@ -46,9 +46,9 @@ internal static partial class CellGraphAuditContracts
                     queries.PersistentCell(Key(0x100)) == Key(0x800) && queries.Reuse.PersistentCellQueries == 4 &&
                     queries.Reuse.PersistentCellEntries == 4,
                     "A valid unrelated persistent owner was lost, inherited from a parent or rescanned after caching.");
-                Require(FalloutExteriorLod.WorldName(records, Key(0x100)) == "Shared" &&
-                    FalloutExteriorLod.WorldName(records, Key(0x101)) == "Shared" &&
-                    FalloutExteriorLod.WorldName(records, Key(0x102)) == "Shared",
+                Require(FalloutExteriorLod.Shown(records, Key(0x100)).Name == "Shared" &&
+                    FalloutExteriorLod.Shown(records, Key(0x101)).Name == "Shared" &&
+                    FalloutExteriorLod.Shown(records, Key(0x102)).Name == "Shared",
                     "The fixture's actual WRLD flags did not author the shared inherited LOD prefix.");
                 var shared = queries.ResourcePathsUnder("meshes/landscape/lod/Shared");
                 var repeated = queries.ResourcePathsUnder("MESHES\\LANDSCAPE\\LOD\\SHARED\\");
@@ -168,8 +168,7 @@ internal static partial class CellGraphAuditContracts
 
             RuntimeLiveContentSource Open() => RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
                 activePlugins: [Plugin], archiveIniPath: archiveIni,
-                settings: [new("TerrainManager", "fBlockLoadDistance", "8192"), new("TerrainManager", "fSplitDistanceMult", "2"),
-                    new("TerrainManager", "fBlockMorphDistanceMult", "0.5"), new("Landscape", "SDefaultLandDiffuseTexture", "fixture.dds"),
+                settings: [new("Landscape", "SDefaultLandDiffuseTexture", "fixture.dds"),
                     new("Landscape", "SDefaultLandNormalTexture", "fixture.dds")]);
         }
         finally { Directory.Delete(directory, recursive: true); }

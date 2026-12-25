@@ -47,7 +47,7 @@ internal partial class RuntimeNativeNpc
         }
         _editorTravel = source; _editorTravelProgress = progress; _editorTravelDestination = null;
         _editorTravelStatus = restored is null ? "pending-native-observation" : "restored";
-        _aiPackage = package; _travelProgress?.Cancel();
+        _aiPackage = package; BreakOffTravel();
         world.Get(actor).ProcedureCaptureBlocker = restored is null
             ? "Editor travel has started but its native motion snapshot is not initialized." : null;
         if (restored is null) _packageEvents!.Change(_packageIdleSource);

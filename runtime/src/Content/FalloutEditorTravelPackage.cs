@@ -20,7 +20,7 @@ internal sealed record FalloutEditorTravelPackage(FalloutFormKey Form, uint Flag
         // No Combat Alert suppresses the search on marginal detection.
         // The shared detection path only admits direct sight or an actual
         // attack. This flag does not grant Travel During Combat.
-        const uint owned = 2 | 4 | 0x1000 | 0x2000 | 0x800000 | 0x08000000 | FalloutScriptPackage.HeadTrackingOffFlag;
+        const uint owned = 2 | 4 | 0x1000 | 0x2000 | 0x800000;
         FalloutPackageParts.Manners(record, data, owned, 0, "PLD2", "PTDT", "PTD2");
         return new(record.FormKey, flags, declaration.LocationRadius);
     }

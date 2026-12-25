@@ -62,15 +62,9 @@ internal static class NativeWaterMaterial
         uniform vec3 shallow; uniform vec3 deep; uniform vec3 mirror; uniform vec3 murk; uniform vec3 under;
         uniform float sun_power = 200.0; uniform float reflectivity = 0.6; uniform float fresnel = 0.5; uniform float distortion = 0.02;
         global uniform vec3 opennv_sky_above;
-        {{(far ? """
-        uniform bool detail_mask_enabled = false;
-        uniform sampler2D detail_mask : filter_nearest, repeat_disable;
-        uniform vec4 detail_bounds;
-        uniform vec2 shown = vec2(0.0, 1.0);
-        """ : "")}}
         {{NativeNifMaterialEnvironment.ShaderSource}}
         {{RetailVertexFog.ShaderSource}}
-        {{(far ? NativeExteriorDetailBlend.ShaderSource : NativeExteriorDetailBlend.NearDeclarations)}}
+        {{(far ? NativeExteriorDetailBlend.FarDeclarations : NativeExteriorDetailBlend.NearDeclarations)}}
         varying vec3 place;
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -100,10 +94,7 @@ internal static class NativeWaterMaterial
         }
         void fragment() {
             {{(far ? """
-            float grain = opennv_detail_threshold(FRAGCOORD.xy); if (grain < shown.x || grain >= shown.y) discard;
-            vec2 detail_uv = (place.xz - detail_bounds.xy) / max(detail_bounds.zw - detail_bounds.xy, vec2(0.001));
-            if (detail_mask_enabled && all(greaterThanEqual(detail_uv, vec2(0.0))) && all(lessThan(detail_uv, vec2(1.0))) &&
-                texture(detail_mask, detail_uv).r > 0.5 && opennv_detail_coverage(place.xz, true) > grain) discard;
+            if (opennv_detail_stands(place.xz) && opennv_detail_coverage(place.xz, true) > opennv_detail_threshold(FRAGCOORD.xy)) discard;
             """ : NativeExteriorDetailBlend.NearFragment)}}
             float away = length(VERTEX); bool above = FRONT_FACING;
             float step_size = tile / 256.0 + away * 0.0016; vec2 at = place.xz;

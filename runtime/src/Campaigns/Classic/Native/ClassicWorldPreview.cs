@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Presentation.Rendering;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic;
@@ -1273,7 +1274,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         if (_grid is not null) _grid.Visible = !_quietGrid && board && limit >= 0 && _playerPosition.HasValue;
         var focus = _playerPosition ?? Camera.Focus;
         // Only over somebody who is watched from above; a town looked at from outside keeps all its roofs.
-        _roofs?.Reveal(board && _playerPosition is { } under && !Presentation.FreeFlight.Active ? under : null); ClassicLampShadows.Near(this);
+        _roofs?.Reveal(board && _playerPosition is { } under && !Presentation.FreeFlight.Active ? under : null); LampShadows.Advance(GetViewport(), delta);
         // In the street the shadows of the next houses are what is seen; from high up it is those of the whole country.
         if (_sun is { DirectionalShadowMaxDistance: > 100 } sun && GetViewport().GetCamera3D() is { } looks) { var reach = Mathf.Remap(Math.Clamp(looks.GlobalPosition.Y - GlobalPosition.Y, 6, 40), 6, 40, 130, 340); if (Math.Abs(reach - sun.DirectionalShadowMaxDistance) > 6) sun.DirectionalShadowMaxDistance = reach; }
         _roomLighting?.Update(focus);

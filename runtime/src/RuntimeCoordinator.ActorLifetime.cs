@@ -27,13 +27,12 @@ public partial class RuntimeCoordinator
         }
         // Model-less placed SOUNs also own real native descendants. Their
         // source-unload receipt must precede tree teardown at this same boundary.
-        Retire(() => NativeOwnedPlacedSound.RetireSubtree(root));
-        foreach (var combat in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeActorCombat>(root))
-            Retire(() => combat.RetireSourceBindings());
-        foreach (var npc in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeNpc>(root))
-            Retire(npc.RetireSourceBindings);
-        foreach (var creature in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeCreature>(root))
-            Retire(creature.RetireSourceBindings);
+        var owners = SceneGraph.NodeTraversal.SelfAndDescendants<Node>(root)
+            .Where(node => node is NativeOwnedPlacedSound or RuntimeNativeActorCombat or RuntimeNativeNpc or RuntimeNativeCreature).ToArray();
+        foreach (var sound in owners.OfType<NativeOwnedPlacedSound>()) Retire(sound.RetireSourceBindings);
+        foreach (var combat in owners.OfType<RuntimeNativeActorCombat>()) Retire(() => combat.RetireSourceBindings());
+        foreach (var npc in owners.OfType<RuntimeNativeNpc>()) Retire(npc.RetireSourceBindings);
+        foreach (var creature in owners.OfType<RuntimeNativeCreature>()) Retire(creature.RetireSourceBindings);
         if (failure is not null)
             throw new InvalidOperationException("Actor retirement could not retain every outgoing continuation: " + failure.Message, failure);
     }

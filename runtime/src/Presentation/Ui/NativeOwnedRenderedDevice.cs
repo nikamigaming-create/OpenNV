@@ -84,7 +84,7 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
         {
             _worldLighting = new();
             _worldLighting.Configure(worldCamera, Camera, () => _model, worldUnits, player.Skeleton.UnitsToMetres,
-                () => [PipBoyScreenLight()]);
+                PipBoyScreenLight);
             View.AddChild(_worldLighting);
         }
         _image = new TextureRect
@@ -220,7 +220,7 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
         BindMenuMaterials(model, lights, 1);
     }
 
-    internal static void BindMenuMaterials(Node3D model, IReadOnlyList<NativeNifPointLight> lights, float units)
+    internal static void BindMenuMaterials(Node3D model, NativeNifPointLight[] lights, float units)
     {
         // These freshly built menu materials compose display-encoded source
         // pixels through a linear Godot target. Both NIF shader owners must

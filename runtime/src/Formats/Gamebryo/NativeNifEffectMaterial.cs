@@ -45,9 +45,11 @@ internal static class NativeNifEffectMaterial
         {{NativeNifTextureTransform.ShaderSource}}
         {{NativeNifBillboard.ShaderSource}}
         __ADDRESSING__
+        {{NativeNifDecalDepth.Declaration}}
         void vertex() {
             if (source_billboard_mode >= 0)
                 MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
+            {{NativeNifDecalDepth.Vertex}}
             if (source_particle_atlas) UV = INSTANCE_CUSTOM.xz + UV * INSTANCE_CUSTOM.yw;
             UV = owned_texture_transform(UV);
             vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -109,9 +111,7 @@ internal static class NativeNifEffectMaterial
         var result = new ShaderMaterial
         {
             ResourceName = ResourceIdentity,
-            Shader = new Shader
-            {
-                Code = Fragment
+            Shader = NativeShaderPrograms.For(Fragment
                 .Replace("__BLEND__", blend)
                 .Replace("__DEPTH__", (source.ShaderFlags2 & 1) != 0 ? "depth_draw_always" : "depth_draw_never")
                 .Replace("__CULL__", doubleSided ? "cull_disabled" : "cull_back")
@@ -120,8 +120,7 @@ internal static class NativeNifEffectMaterial
                 .Replace("__REPEAT__", axes.U || axes.V ? "repeat_enable" : "repeat_disable")
                 .Replace("__ADDRESSING__", mixedAddressing ? FalloutNifTextureAddressing.MixedTrilinearShaderSource : "")
                 .Replace("__SAMPLE__", mixedAddressing ?
-                    $"owned_mixed_trilinear(source_texture, UV, {source.TextureClampMode})" : "texture(source_texture, UV)")
-            },
+                    $"owned_mixed_trilinear(source_texture, UV, {source.TextureClampMode})" : "texture(source_texture, UV)")),
         };
         if (texture is not null) result.SetShaderParameter("source_texture", texture);
         result.SetShaderParameter("source_has_texture", texture is not null);
@@ -129,6 +128,7 @@ internal static class NativeNifEffectMaterial
         result.SetMeta(EmissiveColorMetadata, material is null ? Vector3.One :
             new Vector3(material.Emissive.R, material.Emissive.G, material.Emissive.B));
         NativeNifEmittanceMaterial.Configure(result, source.ShaderFlags);
+        NativeNifDecalDepth.Configure(result, source.ShaderFlags);
         result.SetShaderParameter(ColorMultiplierParameter, material is null ? Vector4.One :
             new Vector4(material.Emissive.R * material.EmissiveMultiple, material.Emissive.G * material.EmissiveMultiple,
                 material.Emissive.B * material.EmissiveMultiple, material.Alpha));

@@ -232,7 +232,6 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
             selected.Source.AttenuationDbAtDistanceGameUnits(position.DistanceTo(listener.GlobalPosition) / _unitsToMetres);
         if (voice is AudioStreamPlayer3D spatial) spatial.VolumeDb = gain;
         else ((AudioStreamPlayer)voice).VolumeDb = gain;
-        voice.SetMeta("opennv_sound_listener", listener?.GetPath().ToString() ?? "unbound");
     }
 
     private Node CreateOutput(AudioStream stream, FalloutAnimationSoundSelection selected)

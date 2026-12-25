@@ -32,13 +32,7 @@ internal static class FalloutFollowContinuation
 
     internal static FalloutFollowPackage ReadResident(FalloutPluginRecord package)
     {
-        var declaration = FalloutPackageData.Read(package);
-        var source = declaration.Procedure == 7 ? FalloutFollowPackage.ReadAccompany(package) : FalloutFollowPackage.Read(package);
-        const uint common = 0x200 | 0x1000 | 0x2000 | FalloutScriptPackage.HeadTrackingOffFlag | 0x400000 | 0x04000000;
-        // Follow has no type-specific bits. The word can retain flags from
-        // another procedure. Movement permissions do not require their use on
-        // dry ground. Never admit a water or fall edge without its own proof.
-        FalloutPackageParts.Manners(package, declaration, source.Accompany ? common : common | 0x10000000, source.Accompany ? (ushort)0 : ushort.MaxValue, "PTD2");
+        var source = FalloutPackageData.Read(package).Procedure == 7 ? FalloutFollowPackage.ReadAccompany(package) : FalloutFollowPackage.Read(package);
         if (FalloutScriptPackage.Read(package).Idles.Count != 0) FalloutPackageParts.Report(package.FormKey, "idles while following waits");
         return source;
     }

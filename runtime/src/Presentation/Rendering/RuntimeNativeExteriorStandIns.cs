@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -17,12 +18,12 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     private sealed record Thing(FalloutPlacedReference Reference, string Key, string Model, bool Tree, Transform3D Place, float Reach);
     // What was read of a block, then which of it stands, then the finished shape.
     private sealed record Listed(Block Block, Thing[] Things);
-    private sealed record Baked(Block Block, Thing[] Things, bool[] Shown, ArrayMesh[] Solid, int[] Layers, (ArrayMesh Mesh, int[] Things)[] Trees);
+    private sealed record Baked(Block Block, Thing[] Things, bool[] Shown, ArrayMesh[] Solid, int[] Layers, (ArrayMesh Mesh, int[] Things)[] Trees, ArrayMesh Shade);
     private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, Color[]? Colors, int[] Indices, string Picture, float Cut, bool BothSides);
     private sealed class Resident(Node3D root, GeometryInstance3D[] meshes, Thing[] things, bool[] shown, int[] layers)
     {
         internal readonly Node3D Root = root; internal readonly GeometryInstance3D[] Meshes = meshes; internal readonly Thing[] Things = things;
-        internal readonly bool[] Shown = shown; internal readonly int[] Layers = layers; internal float Arrived; internal bool Changing;
+        internal readonly bool[] Shown = shown; internal readonly int[] Layers = layers; internal float Arrived; internal bool Changing; internal Node3D? Shade;
     }
 
     // A thing is worth drawing until it is about a dot and a half per hundred of the picture's height.
@@ -78,6 +79,12 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             return scene.References.ToLookup(reference => ((int)MathF.Floor(reference.Position[0] / 4096), (int)MathF.Floor(reference.Position[1] / 4096)),
                 reference => (reference, scene.BaseObjects[reference.Base]));
         });
+    }
+
+    // The land goes along from place to place, and each has rays of its own.
+    public override void _EnterTree()
+    {
+        foreach (var block in _blocks.Values) if (block.Shade is { } shade) NativeRayScene.Admit(shade, NativeRayScene.Far, shown: true);
     }
 
     internal void Advance(Vector3 eye, float delta, bool loading)
@@ -274,8 +281,10 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 
     private Baked Bake(Block block, Thing[] things, bool[] shown, CancellationToken cancellation)
     {
-        var origin = Origin(block); var layers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); var solid = new List<ArrayMesh>(); var trees = new Dictionary<string, (ArrayMesh, List<int>)>();
+        var origin = Origin(block); var layers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); var solid = new List<ArrayMesh>(); var trees = new Dictionary<string, (ArrayMesh Mesh, Vector3[] Shade, List<int> Things)>();
         var points = new List<Vector3>(); var normals = new List<Vector3>(); var uv = new List<Vector2>(); var colours = new List<Color>(); var indices = new List<int>(); var looks = new List<byte>(); var stands = new List<byte>();
+        // What keeps the sun away. Only the corners' places count for that, so the whole block is one shape.
+        var shade = new List<Vector3>();
         void Half4(float a, float b, float c, float d) { foreach (var value in (ReadOnlySpan<float>)[a, b, c, d]) { var bits = BitConverter.HalfToUInt16Bits((Half)value); stands.Add((byte)bits); stands.Add((byte)(bits >> 8)); } }
         void Finish()
         {
@@ -297,8 +306,13 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 {
                     try
                     {
-                        if (!trees.TryGetValue(thing.Key, out var stand)) trees.Add(thing.Key, stand = (RuntimeNativeSpeedTree.FarShape(_records, _source, thing.Reference.Base, thing.Reference.FormKey, thing.Model, _units), []));
-                        stand.Item2.Add(index);
+                        if (!trees.TryGetValue(thing.Key, out var stand))
+                        {
+                            var (mesh, kept) = RuntimeNativeSpeedTree.FarShape(_records, _source, thing.Reference.Base, thing.Reference.FormKey, thing.Model, _units);
+                            trees.Add(thing.Key, stand = (mesh, kept, []));
+                        }
+                        stand.Things.Add(index);
+                        foreach (var corner in stand.Shade) shade.Add(thing.Place * corner - origin);
                     }
                     catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException) { Fault(thing.Model, error); }
                     continue;
@@ -316,12 +330,18 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                         looks.Add((byte)layer); looks.Add((byte)(layer >> 8)); looks.Add((byte)Math.Round(shape.Cut * 255)); looks.Add(shape.BothSides ? (byte)255 : (byte)0); Half4(at.X, at.Z, thing.Reach, 0);
                     }
                     foreach (var corner in shape.Indices) indices.Add(first + corner);
+                    // Wire and leaves let about half of the sun through: every other triangle of them stands in its way.
+                    var stride = shape.Cut > 0 ? 6 : 3;
+                    for (var face = 0; face < shape.Indices.Length; face += stride)
+                        for (var corner = face; corner < face + 3; corner++) shade.Add(points[first + shape.Indices[corner]]);
                 }
             }
             Finish();
         }
         catch { _pictures.Release(layers.Values.Where(layer => layer >= 0)); throw; }
-        return new(block, things, shown, [.. solid], [.. layers.Values.Where(layer => layer >= 0)], [.. trees.Values.Select(stand => (stand.Item1, stand.Item2.ToArray()))]);
+        var shades = new ArrayMesh();
+        NativeRayShape.Attach(shades, [.. shade], [.. Enumerable.Range(0, shade.Count)]);
+        return new(block, things, shown, [.. solid], [.. layers.Values.Where(layer => layer >= 0)], [.. trees.Values.Select(stand => (stand.Mesh, stand.Things.ToArray()))], shades);
     }
 
     private Vector3 Origin(Block block) => new((block.X + Span(block) / 2) * 4096 * _units, 0, -(block.Y + Span(block) / 2) * 4096 * _units);
@@ -332,7 +352,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         var root = new Node3D { Name = $"StandIns_{(baked.Block.Big ? "far" : "mid")}_{baked.Block.X}_{baked.Block.Y}" }; var origin = Origin(baked.Block); var meshes = new List<GeometryInstance3D>();
         void Add(GeometryInstance3D visual)
         {
-            visual.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; visual.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.StandIn);
+            visual.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; NativeExteriorDetailBlend.Mark(visual, NativeExteriorDetailBlend.StandIn);
             visual.SetInstanceShaderParameter("source_exterior_environment", true); root.AddChild(visual); meshes.Add(visual);
         }
         foreach (var solid in baked.Solid) { Add(new MeshInstance3D { Mesh = solid, MaterialOverride = _look, Position = origin }); _corners += solid.SurfaceGetArrayLen(0); }
@@ -346,7 +366,11 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         // What a quest changed takes the old block's place at once; a new block dissolves in.
         if (_blocks.Remove(baked.Block, out var old)) { resident.Arrived = old.Arrived; Drop(old); }
         foreach (var mesh in meshes) mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Arrive, resident.Arrived);
-        AddChild(root); _blocks.Add(baked.Block, resident);
+        var shade = new Node3D { Name = "Shade" };
+        shade.AddChild(new MeshInstance3D { Mesh = baked.Shade, Position = origin });
+        root.AddChild(shade); AddChild(root);
+        NativeRayScene.Admit(shade, NativeRayScene.Far, shown: true);
+        resident.Shade = shade; _blocks.Add(baked.Block, resident);
     }
 
     // A quest may raise or clear a thing while nobody is near it.
@@ -402,5 +426,5 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     }
 
     internal void Stop() => _cancellation.Cancel();
-    public override void _ExitTree() { Stop(); _pictures?.Dispose(); }
+    public override void _Notification(int what) { if (what == NotificationPredelete) { Stop(); _pictures?.Dispose(); } }
 }

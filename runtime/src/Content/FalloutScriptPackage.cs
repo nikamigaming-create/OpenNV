@@ -12,9 +12,22 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
     internal const uint HeadTrackingOffFlag = 0x100000;
     internal const uint AllowFallsFlag = 0x00080000;
     internal const uint WeaponsUnequippedFlag = 0x200000;
+    private const uint ContinueIfPlayerNearFlag = 0x200, SneakFlag = 0x20000, DefensiveCombatFlag = 0x400000,
+        NoCombatAlertFlag = 0x08000000, NoWarningFlag = 0x10000000;
+    /// <summary>What whoever carries out a routine keeps to, whatever the routine is.</summary>
+    internal const uint CommonMannerFlags = ContinueIfPlayerNearFlag | SneakFlag | HeadTrackingOffFlag | WeaponsUnequippedFlag |
+        DefensiveCombatFlag | NoCombatAlertFlag | NoWarningFlag;
     internal uint Flags { get; init; }
     internal bool HeadTrackingEnabled => (Flags & HeadTrackingOffFlag) == 0;
     internal bool WeaponsVisible => (Flags & WeaponsUnequippedFlag) == 0;
+    internal bool ContinueIfPlayerNear => (Flags & ContinueIfPlayerNearFlag) != 0;
+    internal bool Sneaking => (Flags & SneakFlag) != 0;
+    /// <summary>Starts no fight, and joins one only for whoever the routine is about.</summary>
+    internal bool DefensiveCombat => (Flags & DefensiveCombatFlag) != 0;
+    /// <summary>Does not go looking for what was heard or half seen.</summary>
+    internal bool NoCombatAlert => (Flags & NoCombatAlertFlag) != 0;
+    /// <summary>Lets those come close who are no enemies.</summary>
+    internal bool NoWarning => (Flags & NoWarningFlag) != 0;
     internal bool RunInSequence => (IdleFlags & 1) != 0;
     internal bool DoOnce => (IdleFlags & 4) != 0;
     internal byte Procedure { get; init; }

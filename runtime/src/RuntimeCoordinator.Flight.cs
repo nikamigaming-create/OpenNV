@@ -15,8 +15,11 @@ public partial class RuntimeCoordinator
     internal bool FlightReady => _nativePlayer is { } player && player.IsInsideTree() && _nativeActiveCell is not null && !_nativeDoorLoading && !_nativeSessionTransitioning && _nativeReferences?.PlayerMoves.Pending == false;
     internal bool UnderOpenSky => FlightReady && _nativeActiveCell!.Cell.Worldspace is not null;
     /// <summary>How the land beyond the full world stands, for tools.</summary>
-    internal string FarLand => _nativeCurrentCellRoot?.GetChildren().OfType<Presentation.Rendering.RuntimeNativeExteriorLod>().FirstOrDefault() is { } far ? System.Text.Json.JsonSerializer.Serialize(far.State) : "none";
+    internal string FarLand => _nativeCurrentCellRoot?.DistantLand is { } far ? System.Text.Json.JsonSerializer.Serialize(far.State) : "none";
     internal bool GroundSettled => _nativeGridRead is null && _nativeGridUploads is null or { Count: 0 };
+    /// <summary>Everything around the player stands: the land they are in is the one that is loaded, and nothing of it is still arriving.</summary>
+    private bool GroundWholeAroundPlayer => _nativePlayer is not { } player || _nativeActiveCell?.Cell is not { Worldspace: not null } cell ||
+        GroundSettled && _nativeArrivalOrder.Count == 0 && cell.Coordinates == NativeCellAt(player.GlobalPosition);
     internal string FlightState => $"cell={_nativeActiveCell?.Cell.FormKey} at={_nativeActiveCell?.Cell.Coordinates} resident={_nativeWalkableGrid.Count} reading={_nativeGridRead is not null} uploads={_nativeGridUploads?.Count ?? 0} player={_nativePlayer?.GlobalPosition} paused={GetTree().Paused} modal={_nativePlayer?.ModalInput} error={_nativeGridError}";
 
     /// <summary>Every place the owned world map names, in metres.</summary>

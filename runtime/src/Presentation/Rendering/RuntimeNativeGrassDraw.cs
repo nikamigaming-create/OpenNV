@@ -71,23 +71,41 @@ internal sealed class RuntimeNativeGrassDraw : IDisposable
         catch { Dispose(); throw; }
     }
 
+    private static readonly StringName
+        Grown = "opennv_grass_grown",
+        SourceWind = "source_wind",
+        SourceAmbient = "source_ambient",
+        SourceDiffuseDirection = "source_diffuse_direction",
+        SourceDiffuseColor = "source_diffuse_color",
+        SourceDirectionalScale = "source_directional_scale",
+        SourceFogColor = "source_fog_color",
+        SourceFog = "source_fog",
+        SourceFade = "source_fade",
+        SourceClip = "source_clip";
+
+    private RuntimeNativeGrassFrame? _light;
+
     internal void Sample(RuntimeNativeGrassFrame frame)
     {
         if (frame.Fade.Y <= 0 || frame.Fog.Y <= 0 || frame.Fog.Z <= 0 ||
             frame.Clip.X <= 0 || frame.Clip.Y <= frame.Clip.X ||
             MathF.Abs(frame.WindMagnitude) * frame.WindDirection.Length() > _maximumWindDisplacement)
             throw new InvalidDataException("Grass dynamic source input exceeds its qualified projection/environment bounds.");
-        _material.SetShaderParameter("source_wind", new Vector4(frame.WindDirection.X, frame.WindDirection.Y,
+        _material.SetShaderParameter(SourceWind, new Vector4(frame.WindDirection.X, frame.WindDirection.Y,
             frame.WindMagnitude, FalloutGrassInstanceMath.GameHourPhase(frame.GameHour, _grass.WavePeriod)));
-        _material.SetShaderParameter("source_ambient", frame.Ambient);
-        _material.SetShaderParameter("source_diffuse_direction", frame.DiffuseDirection);
-        _material.SetShaderParameter("source_diffuse_color", frame.DiffuseColor);
-        _material.SetShaderParameter("source_directional_scale", frame.DirectionalScale);
-        _material.SetShaderParameter("source_fog_color", frame.FogColor);
-        _material.SetShaderParameter("source_fog", frame.Fog);
-        _material.SetShaderParameter("source_fade", frame.Fade);
-        _material.SetShaderParameter("source_clip", frame.Clip);
-        _visual.Visible = true;
+        Show();
+        // The wind blows on in every frame. Light and haze stay as they are for many.
+        var light = frame with { GameHour = 0, WindDirection = default, WindMagnitude = 0 };
+        if (light == _light) return;
+        _light = light;
+        _material.SetShaderParameter(SourceAmbient, frame.Ambient);
+        _material.SetShaderParameter(SourceDiffuseDirection, frame.DiffuseDirection);
+        _material.SetShaderParameter(SourceDiffuseColor, frame.DiffuseColor);
+        _material.SetShaderParameter(SourceDirectionalScale, frame.DirectionalScale);
+        _material.SetShaderParameter(SourceFogColor, frame.FogColor);
+        _material.SetShaderParameter(SourceFog, frame.Fog);
+        _material.SetShaderParameter(SourceFade, frame.Fade);
+        _material.SetShaderParameter(SourceClip, frame.Clip);
     }
 
     public void Dispose()
@@ -108,13 +126,18 @@ internal sealed class RuntimeNativeGrassDraw : IDisposable
         if (_ownsMaterial) { _material.Shader = null; _material.Dispose(); }
     }
 
-    internal void Show() => _visual.Visible = true;
+    private bool _shown;
+    internal void Show()
+    {
+        if (_shown) return;
+        _shown = true; _visual.Visible = true;
+    }
 
     // Grass that is made within sight comes up out of nothing in a second instead of being there at once.
     private float _grown;
     internal void Grow(float seconds)
     {
         if (_grown >= 1) return;
-        _grown = Math.Min(1, _grown + Math.Min(seconds, .05f)); _visual.SetInstanceShaderParameter("opennv_grass_grown", _grown);
+        _grown = Math.Min(1, _grown + Math.Min(seconds, .05f)); _visual.SetInstanceShaderParameter(Grown, _grown);
     }
 }

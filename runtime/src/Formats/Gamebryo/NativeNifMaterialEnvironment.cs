@@ -1,11 +1,12 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
 internal static class NativeNifMaterialEnvironment
 {
-    internal const string ShaderSource = """
+    internal const string ShaderSource = NativeRayProgram.Reading + "\n" + """
         instance uniform vec3 source_ambient : instance_index(0);
         instance uniform vec3 source_fog_color : instance_index(1);
         instance uniform vec3 source_fog_range : instance_index(2);
@@ -19,7 +20,7 @@ internal static class NativeNifMaterialEnvironment
         vec3 owned_environment_ambient() { return source_exterior_environment ? opennv_exterior_ambient : source_ambient; }
         vec3 owned_environment_fog_color() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_color.rgb : source_exterior_environment ? opennv_exterior_fog_color : source_fog_color; }
         vec3 owned_environment_fog_range() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_range.xyz : source_exterior_environment ? opennv_exterior_fog_range.xyz : source_fog_range; }
-        float owned_environment_fog_units() { return opennv_submerged_color.w > 0.0 ? opennv_submerged_range.w : source_exterior_environment ? opennv_exterior_fog_range.w : source_fog_game_units_per_meter; }
+        float owned_environment_fog_units() { return !source_exterior_environment ? source_fog_game_units_per_meter : opennv_submerged_color.w > 0.0 ? opennv_submerged_range.w : opennv_exterior_fog_range.w; }
         """;
     // Keep the ordinary camera, shadow maps and actors intact. At the height of
     // this fragment, project the subject's feet and head toward the tactical eye.
@@ -89,8 +90,7 @@ internal static class NativeNifMaterialEnvironment
     internal static void BindExterior(GeometryInstance3D mesh)
     {
         var (lit, effect) = Roles(mesh);
-        if ((lit || effect) && mesh.GetInstanceShaderParameter(ExteriorParameter).VariantType != Variant.Type.Nil)
-            mesh.SetInstanceShaderParameter(ExteriorParameter, true);
+        if (lit || effect) mesh.SetInstanceShaderParameter(ExteriorParameter, true);
     }
 
     private static Vector3 _ambient = Vector3.One * .5f;

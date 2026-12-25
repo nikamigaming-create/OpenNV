@@ -6,14 +6,8 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal sealed partial class RuntimeNativeActorCombat
 {
-    internal static IEnumerable<RuntimeNativeActorCombat> PlayerMeleeTargets(RuntimeNativePlayer player)
-    {
-        var nodes = player.GetTree().GetNodesInGroup(CombatActorsGroup);
-        using var lifetime = (Godot.Collections.Array)nodes;
-        foreach (var node in nodes)
-            if (node is RuntimeNativeActorCombat actor && !actor.IsQueuedForDeletion() && actor.EffectiveEnabled &&
-                actor._context is { } context && context.Player() == player && context.Resident(actor._actor.GlobalPosition)) yield return actor;
-    }
+    internal static IEnumerable<RuntimeNativeActorCombat> PlayerMeleeTargets(RuntimeNativePlayer player) => Present.Where(actor =>
+        actor._context is { } context && context.Player() == player && actor.EffectiveEnabled && context.Resident(actor._actor.GlobalPosition));
 
     internal FalloutMeleeActorGeometry PlayerMeleeGeometry
     {

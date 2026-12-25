@@ -17,7 +17,9 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
     private readonly Node3D _owner;
     private readonly SubViewport _view;
     private readonly Camera3D _camera;
-    private readonly uint _queryLayer, _hiddenLayer, _worldMask;
+    // Nothing else draws on these two: the world is on the first layer, the player's own head on the last.
+    private const uint QueryLayer = 1u << 17, HiddenLayer = 1u << 18;
+    private readonly uint _worldMask;
     private readonly List<(Camera3D Camera, uint Mask)> _cameraMasks = [];
     private readonly List<(ReflectionProbe Probe, uint Mask)> _probeMasks = [];
     private readonly CancellationTokenSource _cancel = new();
@@ -55,12 +57,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         _owner = owner;
         if (RenderingServer.GetRenderingDevice() is null)
             throw new NotSupportedException("VATS visibility requires asynchronous rendering-device samples.");
-        uint used = 0;
-        var nodes = owner.GetTree().Root.FindChildren("*", "", true, false);
-        foreach (var visual in nodes.OfType<VisualInstance3D>()) used |= visual.Layers;
-        var free = Enumerable.Range(0, 20).Select(bit => 1u << bit).Where(bit => (used & bit) == 0).Take(2).ToArray();
-        if (free.Length != 2) throw new NotSupportedException("VATS visibility has no free temporary rendering layers.");
-        _queryLayer = free[0]; _hiddenLayer = free[1]; _worldMask = camera.CullMask & ~_queryLayer & ~_hiddenLayer;
+        _worldMask = camera.CullMask & ~QueryLayer & ~HiddenLayer;
         _view = new SubViewport
         {
             Name = "VatsBodyPartSamples",
@@ -79,7 +76,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             Far = camera.Far,
             KeepAspect = camera.KeepAspect,
             FrustumOffset = camera.FrustumOffset,
-            CullMask = _queryLayer,
+            CullMask = QueryLayer,
             Current = true,
             // Functional fragment masks must not inherit the world image-space
             // compositor or advance its shared HDR adaptation history.
@@ -95,13 +92,13 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         try
         {
             owner.AddChild(_view); _view.AddChild(_camera); _camera.GlobalTransform = camera.GlobalTransform;
-            foreach (var active in nodes.OfType<Camera3D>().Where(value => value.GetWorld3D() == owner.GetWorld3D()))
+            foreach (var active in owner.GetTree().Root.FindChildren("*", nameof(Camera3D), true, false).OfType<Camera3D>().Where(value => value.GetWorld3D() == owner.GetWorld3D()))
             {
                 _cameraMasks.Add((active, active.CullMask));
-                active.CullMask = active.CullMask & ~_queryLayer;
+                active.CullMask = active.CullMask & ~QueryLayer;
             }
-            foreach (var probe in nodes.OfType<ReflectionProbe>())
-            { _probeMasks.Add((probe, probe.CullMask)); probe.CullMask &= ~_queryLayer; }
+            foreach (var probe in owner.GetTree().Root.FindChildren("*", nameof(ReflectionProbe), true, false).OfType<ReflectionProbe>())
+            { _probeMasks.Add((probe, probe.CullMask)); probe.CullMask &= ~QueryLayer; }
         }
         catch { Dispose(); throw; }
     }
@@ -122,16 +119,16 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             {
                 _hidden.Add((mesh, mesh.Layers));
                 foreach (var (active, mask) in _cameraMasks)
-                    if (GodotObject.IsInstanceValid(active) && (mask & mesh.Layers) != 0) active.CullMask |= _hiddenLayer;
+                    if (GodotObject.IsInstanceValid(active) && (mask & mesh.Layers) != 0) active.CullMask |= HiddenLayer;
                 foreach (var (probe, mask) in _probeMasks)
-                    if (GodotObject.IsInstanceValid(probe) && (mask & mesh.Layers) != 0) probe.CullMask |= _hiddenLayer;
-                mesh.Layers = _hiddenLayer;
+                    if (GodotObject.IsInstanceValid(probe) && (mask & mesh.Layers) != 0) probe.CullMask |= HiddenLayer;
+                mesh.Layers = HiddenLayer;
                 var copy = new MeshInstance3D
                 {
                     Name = "SourcePartQuery",
                     Mesh = mesh.Mesh,
                     Skin = mesh.Skin,
-                    Layers = _queryLayer,
+                    Layers = QueryLayer,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     ExtraCullMargin = mesh.ExtraCullMargin,
                     LodBias = mesh.LodBias
@@ -163,14 +160,14 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
                     _materials.Add(material); copy.SetSurfaceOverrideMaterial(surface, material);
                 }
             }
-            _camera.CullMask = _queryLayer;
+            _camera.CullMask = QueryLayer;
             _phase = "isolated-red-gpu-copy"; SetMaskColor(new(1, 0, 0, 1));
             if (await CaptureGpuAsync(0))
             {
                 _method = "gpu-full-resolution-paired-mask-reduction";
                 _phase = "isolated-blue-gpu-copy"; SetMaskColor(new(0, 0, 1, 1));
                 if (!await CaptureGpuAsync(1)) throw new InvalidDataException("VATS GPU format changed between paired masks.");
-                _camera.CullMask = _worldMask | _queryLayer;
+                _camera.CullMask = _worldMask | QueryLayer;
                 _phase = "world-red-gpu-copy"; SetMaskColor(new(1, 0, 0, 1));
                 if (!await CaptureGpuAsync(2)) throw new InvalidDataException("VATS GPU format changed between paired masks.");
                 _phase = "world-blue-gpu-copy"; SetMaskColor(new(0, 0, 1, 1));
@@ -189,7 +186,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             var total = Count(totalPair, totalPair);
             _totalPixels = (uint)total; _visiblePixels = 0;
             if (total == 0) { _phase = "complete"; return 0; }
-            _camera.CullMask = _worldMask | _queryLayer;
+            _camera.CullMask = _worldMask | QueryLayer;
             _phase = "world-cpu-readbacks";
             var measured = await ColorsAsync();
             _phase = "world-cpu-count";

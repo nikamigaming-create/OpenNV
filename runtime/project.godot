@@ -32,6 +32,7 @@ jolt_physics_3d/queries/enable_ray_cast_face_index=true
 
 driver/threads/thread_model=1
 textures/streaming/enabled=true
+anti_aliasing/quality/screen_space_aa=2
 limits/global_shader_variables/buffer_size=1048576
 
 [shader_globals]
@@ -85,9 +86,29 @@ opennv_stand_region={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-opennv_lod_camera_xz={
-"type": "vec2",
-"value": Vector2(0, 0)
+opennv_detail_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_detail_cells={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_seen={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_lamps={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_ray_steps={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
 }
 
 [xr]

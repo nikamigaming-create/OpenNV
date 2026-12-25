@@ -21,57 +21,45 @@ internal static class ExteriorLodProbe
         static string Path(int level, int x, int y, bool objects = false) =>
             $"meshes/landscape/lod/{world}/{(objects ? "blocks/" : "")}{world}.level{level}.x{x}.y{y}.nif";
         string[] paths = [Path(8, -2, -1), Path(4, -2, -1), Path(4, 2, -1), Path(4, -2, 3), Path(4, 2, 3), Path(4, -2, -1, true)];
-        var empty = new FalloutExteriorLod(world, [], 125000, .75f, .7f);
-        if (empty.Blocks.Count != 0 || empty.Select(0, 0).Count != 0 ||
-            empty.PreparationOrder([], new HashSet<FalloutLodBlock>(), 0, 0).Count != 0 ||
-            empty.ResidentCover([], new HashSet<FalloutLodBlock>()).Count != 0)
+        var empty = new FalloutExteriorLod(world, []);
+        if (empty.Blocks.Count != 0 || empty.FirstView(0, 0).Count != 0 || empty.Finest.Count != 0 || empty.Cover([], _ => true) is not { Tiles.Count: 0, Whole: false })
             throw new InvalidOperationException("A source world without distant terrain created substitute LOD coverage.");
-        var lod = new FalloutExteriorLod(world, paths, 125000, .75f, .7f);
-        var near = lod.Select(0, 0);
-        if (near.Count != 4 || near.Any(block => block.Level != 4) || near.Single(block => block.Objects is not null).X != -2)
+        var lod = new FalloutExteriorLod(world, paths);
+        var fine = lod.Finest; var coarse = lod.Blocks.Single(block => block.Level == 8);
+        if (fine.Count != 4 || fine.Any(block => block.Level != 4) || fine.Single(block => block.Objects is not null).X != -2)
             throw new InvalidOperationException("LOD lost a nonzero origin or its object companion.");
-        var coarse = lod.Blocks.Single(block => block.Level == 8);
-        var preparation = lod.PreparationOrder(near, new HashSet<FalloutLodBlock>(), 0, 0);
-        if (preparation[0] != coarse || preparation.Count != 5)
-            throw new InvalidOperationException("Cold LOD did not prepare complete coarse coverage before its finer demand.");
-        if (lod.PreparationOrder(near, new HashSet<FalloutLodBlock> { coarse }, 0, 0).Any(block => block == coarse))
-            throw new InvalidOperationException("Resident coarse coverage was read again during refinement.");
-        var directional = new FalloutExteriorLod(world, [Path(4, -12, -2), Path(4, 8, -2)], 125000, .75f, .7f);
-        var surrounding = directional.Select(0, 0);
-        var east = directional.PreparationOrder(surrounding, new HashSet<FalloutLodBlock>(), 0, 0, 1, 0);
-        var west = directional.PreparationOrder(surrounding, new HashSet<FalloutLodBlock>(), 0, 0, -1, 0);
-        if (east.Count != 2 || west.Count != 2 || east[0].X != 8 || west[0].X != -12 || !east.ToHashSet().SetEquals(west))
-            throw new InvalidOperationException("View priority lost surrounding coverage or failed to prioritize forward detail.");
-        var available = new HashSet<FalloutLodBlock>();
-        foreach (var block in preparation)
+        if (!lod.FirstView(0, 0).ToHashSet().SetEquals(fine) || lod.FirstView(1000000, 0) is not [{ Level: 8 }])
+            throw new InvalidOperationException("The first view of a world is not fine nearby and whole far away.");
+        if (MathF.Abs(lod.Span - MathF.Sqrt(2) * 8 * 4096) > 1) throw new InvalidOperationException("The land's extent does not follow its tiles.");
+        // The coarse tile stands until the last of the finer ones is there, and nothing ever lies twice.
+        var loaded = new HashSet<FalloutLodBlock> { coarse };
+        foreach (var block in fine)
         {
-            available.Add(block);
-            var cover = lod.ResidentCover(near, available);
-            if (cover.Count == 0 || near.Any(child => !cover.Any(parent => parent.Contains(child))))
+            if (lod.Cover(fine, loaded.Contains) is not { Tiles: [{ Level: 8 }], Whole: true })
                 throw new InvalidOperationException("An incremental LOD upload removed a still-needed quadrant.");
+            loaded.Add(block);
         }
-        var failedChild = near[0];
-        if (lod.ResidentCover(near, lod.Blocks.Where(block => block != failedChild).ToHashSet()) is not [{ Level: 8 }] ||
-            lod.ResidentCover([coarse], near.ToHashSet()).Count != 4)
-            throw new InvalidOperationException("LOD discarded resident coverage during a failed split or pending coarsening.");
-        var terrainReady = lod.Blocks.ToHashSet();
-        var objectReady = near.Where(block => block.Objects is not null).ToHashSet();
-        if (!lod.HasCompleteCover(near, terrainReady) || lod.HasCompleteCover(near, objectReady) ||
-            lod.HasCompleteCover(near, near.Where(block => block != failedChild).ToHashSet()) ||
-            !lod.HasCompleteCover([coarse], near.ToHashSet()) || lod.HasCompleteCover([], terrainReady))
-            throw new InvalidOperationException("A missing or empty LOD lane borrowed another lane's complete coverage.");
-        if (!lod.HasCompleteCover(near.Where(block => block.Objects is not null).ToArray(), objectReady))
-            throw new InvalidOperationException("An admitted object companion lost its independent source coverage.");
-        if (lod.Select(60000, 0) is not [{ Level: 8 }] || lod.Select(1000000, 0).Count != 0)
-            throw new InvalidOperationException("LOD coarsening or source load distance is invalid.");
-        var partial = new FalloutExteriorLod(world, paths.Where(path => path != Path(4, 2, 3)).ToArray(), 125000, .75f, .7f);
-        if (partial.Select(0, 0) is not [{ Level: 8 }]) throw new InvalidOperationException("Incomplete finer coverage erased the source parent.");
-        for (var x = -100000; x <= 100000; x += 1000)
+        if (lod.Cover(fine, loaded.Contains) is not { Tiles.Count: 4, Whole: true } || lod.Cover([coarse], fine.Contains) is not { Tiles.Count: 4, Whole: true })
+            throw new InvalidOperationException("Finer coverage did not take over from its coarse parent.");
+        if (lod.Cover(fine, block => block != coarse && block != fine[0]) is not { Tiles.Count: 3, Whole: false })
+            throw new InvalidOperationException("A missing tile was not reported as a hole, or took its loaded neighbours with it.");
+        var partial = new FalloutExteriorLod(world, paths.Where(path => path != Path(4, 2, 3)).ToArray());
+        if (partial.Finest is not [{ Level: 8 }]) throw new InvalidOperationException("Incomplete finer coverage erased the source parent.");
+        // A larger world: every place is covered exactly once whatever has been loaded so far.
+        var wide = new FalloutExteriorLod(world, [.. from level in new[] { 16, 8, 4 } from x in Enumerable.Range(0, 32 / level) from y in Enumerable.Range(0, 32 / level) select Path(level, x * level, y * level)]);
+        var random = new Random(7);
+        for (var round = 0; round < 200; round++)
         {
-            var selected = lod.Select(x, 0);
-            if (selected.Any(block => selected.Any(other => !ReferenceEquals(block, other) && block.Contains(other))))
-                throw new InvalidOperationException("LOD selection overlaps its ancestor.");
+            var there = wide.Blocks.Where(block => block.Level == 16 || random.Next(3) != 0).ToHashSet();
+            var view = wide.FirstView(random.Next(-50000, 180000), random.Next(-50000, 180000));
+            foreach (var wanted in new[] { view, wide.Finest })
+            {
+                var (tiles, whole) = wide.Cover(wanted, there.Contains);
+                if (!whole || tiles.Sum(tile => tile.Level * tile.Level) != 32 * 32 || tiles.Any(tile => !there.Contains(tile)) ||
+                    tiles.Any(tile => tiles.Any(other => other.Level > tile.Level && other.Contains(tile))))
+                    throw new InvalidOperationException("Distant tiles overlap or leave a hole.");
+            }
         }
-        Console.WriteLine("OPENNV_EXTERIOR_LOD_CONTRACT_PASS offsetOrigin=true completeCover=true distance=true noAncestorOverlap=true pixels=unverified");
+        Console.WriteLine("OPENNV_EXTERIOR_LOD_CONTRACT_PASS offsetOrigin=true completeCover=true finestStays=true noAncestorOverlap=true pixels=unverified");
     }
 }

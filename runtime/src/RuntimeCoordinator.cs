@@ -60,7 +60,7 @@ public partial class RuntimeCoordinator : Node3D
     {
         Content.FalloutPackageParts.Observer ??= (package, part) => GD.Print($"OPENNV_PACKAGE_PART_DIVERGENCE package={package} {part}");
         AddChild(new Formats.Gamebryo.RuntimeNifApplicationClock());
-        _flight = Presentation.FreeFlight.Attach(this, () => _nativePlayer is not null && !GetTree().Paused);
+        _flight = Presentation.FreeFlight.Attach(this, () => _nativePlayer is not null && !GetTree().Paused, () => GroundWholeAroundPlayer);
         BeginLoadingScreen("Starting OpenNV");
         Callable.From(StartRuntimeAfterLoadingFrame).CallDeferred();
     }
@@ -140,6 +140,8 @@ public partial class RuntimeCoordinator : Node3D
             }
             RenderingServer.SetDefaultClearColor(_configuration.Renderer.BackgroundColorRgba.Color());
             Engine.PhysicsTicksPerSecond = _configuration.Simulation.PhysicsTicksPerSecond;
+            // After one slow picture the clock may catch up by a few steps, not by so many that the next one is slow as well.
+            Engine.MaxPhysicsStepsPerFrame = 5;
             var performanceReportPath = _options.TryGetValue(
                 "perf-report",
                 out var configuredPerformanceReportPath)

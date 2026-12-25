@@ -37,7 +37,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault(); var cut = 0f;
             if (alpha is not null && (alpha.Flags & 0x200) != 0) cut = Math.Max(1, (int)alpha.Threshold) / 255f; else if (alpha is not null && (alpha.Flags & 1) != 0) cut = .5f;
             var data = source.ReadMeshData(geometry.Data); if (data.Vertices.Length == 0 || data.Triangles.Length == 0 || data.Normals.Length == 0) return;
-            var arrays = state.PreparedArrays(geometry, data, null, cache: false); if (arrays.Uv.Length != arrays.Vertices.Length) return;
+            var arrays = state.PreparedArrays(geometry, data, cache: false); if (arrays.Uv.Length != arrays.Vertices.Length) return;
             var painted = FalloutNifVertexColorState.Resolve(shader.ShaderFlags2, data.Vertices.Length, data.Colors.Length).Enabled && arrays.Colors.Length == arrays.Vertices.Length;
             var both = properties.OfType<FalloutNifStencilProperty>().FirstOrDefault() is { } stencil && (stencil.Flags >> 10 & 3) == 3;
             found.Add(new(place * Place(geometry.Transform), arrays.Vertices, arrays.Normals, arrays.Uv, painted ? arrays.Colors : null, arrays.Indices,

@@ -10,7 +10,12 @@ internal sealed partial class FreeFlight : Node
 {
     private const float Pace = 14;
     private static FreeFlight? _flying;
+    // A landing shows nothing until the ground is whole again, so nobody sees the distant view of it from close up.
+    private const float CurtainLiftSeconds = .35f, LongestSettling = 8;
     private Func<bool> _ready = () => false;
+    private Func<bool>? _whole;
+    private ColorRect? _curtain;
+    private float _settled;
     private Camera3D? _camera, _left;
     private readonly List<CanvasLayer> _hidden = [];
     private CanvasLayer? _notes;
@@ -25,12 +30,14 @@ internal sealed partial class FreeFlight : Node
     internal static Transform3D? Eye => _flying?._camera is { } camera ? camera.GlobalTransform : null;
     /// <summary>How fast the eye is really moving, however it is being moved.</summary>
     internal static Vector3 Speed => _flying?._speed ?? Vector3.Zero;
-    /// <summary>The player's own ground may still have to be loaded again after a landing.</summary>
-    internal static bool Settling { get; set; }
+    /// <summary>The eye is back with the player, and the ground there is still being loaded again.</summary>
+    internal static bool Settling { get; private set; }
 
-    internal static FreeFlight Attach(Node host, Func<bool> ready)
+    /// <param name="ready">Whether the camera may take off.</param>
+    /// <param name="whole">Whether everything around the player stands, where the land is loaded around the eye.</param>
+    internal static FreeFlight Attach(Node host, Func<bool> ready, Func<bool>? whole = null)
     {
-        var flight = new FreeFlight { Name = "FreeFlight", ProcessMode = ProcessModeEnum.Always, ProcessPriority = 100, _ready = ready }; host.AddChild(flight); return flight;
+        var flight = new FreeFlight { Name = "FreeFlight", ProcessMode = ProcessModeEnum.Always, ProcessPriority = 100, _ready = ready, _whole = whole }; host.AddChild(flight); return flight;
     }
 
     internal bool TakeOff()
@@ -46,10 +53,35 @@ internal sealed partial class FreeFlight : Node
 
     internal void Land()
     {
-        if (_flying != this) return; _flying = null; Settling = true;
+        if (_flying != this) return; _flying = null;
+        if (_whole is { } whole && !whole()) DrawCurtain();
         foreach (var layer in _hidden) if (IsInstanceValid(layer)) layer.Visible = true; _hidden.Clear();
         _notes?.QueueFree(); _notes = null; if (_left is not null && IsInstanceValid(_left)) _left.MakeCurrent(); _left = null;
         _camera?.QueueFree(); _camera = null; Input.MouseMode = _mouse;
+    }
+
+    private void DrawCurtain()
+    {
+        Settling = true; _settled = 0;
+        if (_curtain is not null) { _curtain.Modulate = Colors.White; return; }
+        var front = new CanvasLayer { Name = "LandingCurtain", Layer = 80 };
+        _curtain = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _curtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        front.AddChild(_curtain); AddChild(front);
+    }
+
+    private void LiftCurtain(float seconds)
+    {
+        if (Settling)
+        {
+            _settled += seconds;
+            if (_whole!() || _settled >= LongestSettling) Settling = false;
+            return;
+        }
+        if (_curtain is null) return;
+        _curtain.Modulate = new(1, 1, 1, Mathf.MoveToward(_curtain.Modulate.A, 0, seconds / CurtainLiftSeconds));
+        if (_curtain.Modulate.A > 0) return;
+        _curtain.GetParent().QueueFree(); _curtain = null;
     }
 
     /// <summary>Puts the eye somewhere exactly, for a flight along a set path.</summary>
@@ -72,6 +104,7 @@ internal sealed partial class FreeFlight : Node
 
     public override void _Process(double delta)
     {
+        LiftCurtain((float)delta);
         if (_flying != this || _camera is null) return;
         if (_left is null || !IsInstanceValid(_left)) { Land(); return; }
         if (!_camera.Current) _camera.MakeCurrent();
@@ -85,5 +118,5 @@ internal sealed partial class FreeFlight : Node
         if (delta > 0) _speed = _speed.Lerp((_camera.GlobalPosition - _was) / (float)delta, 1 - MathF.Exp(-(float)delta * 3)); _was = _camera.GlobalPosition;
     }
 
-    public override void _ExitTree() { if (_flying == this) _flying = null; }
+    public override void _ExitTree() { if (_flying == this) _flying = null; Settling = false; }
 }

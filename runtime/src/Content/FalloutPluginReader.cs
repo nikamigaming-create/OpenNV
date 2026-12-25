@@ -27,6 +27,9 @@ internal readonly record struct FalloutFormKey(string OwnerPlugin, uint ObjectId
     internal const uint ObjectIdMask = (1u << ObjectIdBits) - 1u;
 
     public override string ToString() => $"{OwnerPlugin}:{ObjectId:x6}";
+
+    // Two plugins seldom use the same object number, so hashing the whole plugin name on every lookup gains nothing; equality still compares it.
+    public override int GetHashCode() => HashCode.Combine(ObjectId, OwnerPlugin?.Length);
 }
 
 internal readonly record struct FalloutPluginGroup(byte[] Label, int Type)
@@ -35,6 +38,88 @@ internal readonly record struct FalloutPluginGroup(byte[] Label, int Type)
 }
 
 internal readonly record struct FalloutPluginSubrecord(string Signature, ReadOnlyMemory<byte> Data);
+
+/// <summary>
+/// What records hold, unpacked, while there is room for it. Everything the game does reads records, on many threads at once, so what is
+/// here is found without waiting for anybody. When room is needed, whatever was not asked for since it was last looked at makes way.
+/// </summary>
+internal sealed class FalloutRecordCache(long budget, int capacity)
+{
+    internal sealed class Kept(FalloutPluginRecord record, byte[] data)
+    {
+        internal FalloutPluginRecord Record { get; } = record;
+        internal byte[] Data { get; } = data;
+        internal FalloutPluginSubrecord[]? Fields { get; set; }
+        internal string? Hash { get; set; }
+        internal bool Asked { get; set; }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<FalloutPluginRecord, Kept> _kept = [];
+    private readonly object _gate = new();
+    private readonly Queue<Kept> _line = [];
+    private readonly Dictionary<FalloutPluginRecord, Lazy<byte[]>> _reads = [];
+    private long _bytes, _decodes;
+    private bool _closed;
+
+    internal (int Entries, long Bytes, long Decodes) State
+    {
+        get { lock (_gate) return (_line.Count, _bytes, _decodes); }
+    }
+
+    internal Kept? Known(FalloutPluginRecord record) => _kept.GetValueOrDefault(record);
+
+    internal Kept? Find(FalloutPluginRecord record)
+    {
+        var kept = Known(record);
+        // Written once and not at every look, so that processors do not take the line from each other.
+        if (kept is { Asked: false }) kept.Asked = true;
+        return kept;
+    }
+
+    /// <summary>
+    /// The file is read and unpacked outside the lock, so that one thread reading through a whole world never makes the others wait; two who
+    /// want the same record share one read.
+    /// </summary>
+    internal byte[] Read(FalloutPluginRecord record)
+    {
+        if (Find(record) is { } found) return found.Data;
+        Lazy<byte[]> read;
+        lock (_gate)
+        {
+            if (Find(record) is { } made) return made.Data;
+            if (!_reads.TryGetValue(record, out read!)) _reads.Add(record, read = new(record.ReadUncachedData));
+        }
+        byte[] data;
+        try { data = read.Value; }
+        catch { lock (_gate) _ = Finished(record, read); throw; }
+        lock (_gate) if (Finished(record, read) && !_closed && data.Length <= budget) Keep(new(record, data));
+        return data;
+    }
+
+    // The first of those who shared a read puts it away.
+    private bool Finished(FalloutPluginRecord record, Lazy<byte[]> read)
+    {
+        if (_reads.GetValueOrDefault(record) != read) return false;
+        _reads.Remove(record); _decodes++;
+        return true;
+    }
+
+    private void Keep(Kept kept)
+    {
+        while (_line.Count != 0 && (_bytes + kept.Data.Length > budget || _line.Count >= capacity))
+        {
+            var oldest = _line.Dequeue();
+            if (oldest.Asked) { oldest.Asked = false; _line.Enqueue(oldest); continue; }
+            _ = _kept.TryRemove(oldest.Record, out _); _bytes -= oldest.Data.Length;
+        }
+        _kept[kept.Record] = kept; _line.Enqueue(kept); _bytes += kept.Data.Length;
+    }
+
+    internal void Close()
+    {
+        lock (_gate) { _closed = true; _kept.Clear(); _line.Clear(); _reads.Clear(); _bytes = 0; }
+    }
+}
 
 internal sealed class FalloutPluginRecord
 {
@@ -332,13 +417,8 @@ internal sealed class FalloutPlugin : IDisposable
     private readonly SafeFileHandle? _handle;
     internal const int RecordCacheBudgetBytes = 64 * 1024 * 1024;
     internal const int RecordCacheCapacity = 32768;
-    private readonly object _recordDataGate = new();
-    private readonly Dictionary<FalloutPluginRecord, LinkedListNode<(FalloutPluginRecord Record, byte[] Data)>> _recordData = [];
-    private readonly Dictionary<FalloutPluginRecord, Lazy<byte[]>> _recordReads = [];
-    private readonly Dictionary<FalloutPluginRecord, FalloutPluginSubrecord[]> _recordFields = [];
-    private readonly LinkedList<(FalloutPluginRecord Record, byte[] Data)> _recordDataLru = [];
-    private readonly Dictionary<FalloutPluginRecord, string> _recordDataHashes = [];
-    private long _recordDataBytes, _recordDataDecodes;
+    private readonly object _viewGate = new();
+    private readonly FalloutRecordCache _kept = new(RecordCacheBudgetBytes, RecordCacheCapacity);
     private ReadOnlyCollection<string> _masters;
     private ReadOnlyCollection<string> _namespaces;
     private ReadOnlyCollection<FalloutPluginRecord> _records;
@@ -546,7 +626,7 @@ internal sealed class FalloutPlugin : IDisposable
     {
         found = null; if (_handle is null || at < 0 || size < 0 || at > _length - size || signature.Length != SignatureSize) return false;
         if (Volatile.Read(ref _view) is not { } view)
-            lock (_recordDataGate)
+            lock (_viewGate)
             {
                 ObjectDisposedException.ThrowIf(_handle.IsClosed, this); EnsureUnchanged();
                 if (_view is null)
@@ -580,10 +660,7 @@ internal sealed class FalloutPlugin : IDisposable
         finally { System.Buffers.ArrayPool<byte>.Shared.Return(lent); }
     }
 
-    internal (int Entries, long Bytes, long Decodes) RecordCacheState
-    {
-        get { lock (_recordDataGate) return (_recordData.Count, _recordDataBytes, _recordDataDecodes); }
-    }
+    internal (int Entries, long Bytes, long Decodes) RecordCacheState => _kept.State;
 
     internal byte[] ReadRecordData(FalloutPluginRecord record)
     {
@@ -593,24 +670,12 @@ internal sealed class FalloutPlugin : IDisposable
 
     internal string ReadRecordDataHash(FalloutPluginRecord record)
     {
-        byte[] observed;
-        Action<FalloutPluginRecord, ReadOnlyMemory<byte>>? observer;
         var data = ReadShared(record);
-        observer = FalloutPluginRecord.ReadObserver;
-        if (observer is null)
-        {
-            lock (_recordDataGate) if (_recordDataHashes.TryGetValue(record, out var known)) return known;
-            var hash = Convert.ToHexString(SHA256.HashData(data));
-            lock (_recordDataGate)
-            {
-                if (_recordDataHashes.TryGetValue(record, out var known)) return known;
-                if (_recordData.ContainsKey(record)) _recordDataHashes.Add(record, hash);
-            }
-            return hash;
-        }
+        if (FalloutPluginRecord.ReadObserver is not { } observer)
+            return _kept.Known(record) is { } kept ? kept.Hash ??= Convert.ToHexString(SHA256.HashData(data)) : Convert.ToHexString(SHA256.HashData(data));
         // Observers can intentionally mutate their private input or throw.
         // Preserve both effects without contaminating the canonical digest.
-        observed = data.ToArray();
+        var observed = data.ToArray();
         observer(record, observed);
         return Convert.ToHexString(SHA256.HashData(observed));
     }
@@ -619,71 +684,21 @@ internal sealed class FalloutPlugin : IDisposable
     /// The fields of a record, read apart once for as long as the record is kept. Null when it has to be read apart in the open: it is
     /// watched, or something in it is wrong.
     /// </summary>
-    internal FalloutPluginSubrecord[]? KeptFields(FalloutPluginRecord record)
-    {
-        if (FalloutPluginRecord.ReadObserver is not null) return null;
-        lock (_recordDataGate)
-            if (_recordFields.TryGetValue(record, out var known) && _recordData.TryGetValue(record, out var kept)) { Touch(kept); return known; }
-        return null;
-    }
+    internal FalloutPluginSubrecord[]? KeptFields(FalloutPluginRecord record) =>
+        FalloutPluginRecord.ReadObserver is null ? _kept.Find(record)?.Fields : null;
 
     internal void KeepFields(FalloutPluginRecord record, FalloutPluginSubrecord[] fields)
     {
-        lock (_recordDataGate) if (_recordData.ContainsKey(record)) _recordFields[record] = fields;
+        if (_kept.Known(record) is { } kept) kept.Fields = fields;
     }
 
-    private void Touch(LinkedListNode<(FalloutPluginRecord Record, byte[] Data)> kept)
-    {
-        if (kept.Next is null) return;
-        _recordDataLru.Remove(kept); _recordDataLru.AddLast(kept);
-    }
-
-    /// <summary>
-    /// What a record holds, shared by everyone who reads it: never change it. The file is read and unpacked outside the lock, so that one
-    /// thread reading through a whole world never makes the others wait; two who want the same record share one read.
-    /// </summary>
-    internal byte[] ReadShared(FalloutPluginRecord record)
-    {
-        Lazy<byte[]> read;
-        lock (_recordDataGate)
-        {
-            if (_recordData.TryGetValue(record, out var cached)) { Touch(cached); return cached.Value.Data; }
-            if (!_recordReads.TryGetValue(record, out read!)) _recordReads.Add(record, read = new(record.ReadUncachedData));
-        }
-        byte[] data;
-        try { data = read.Value; }
-        catch
-        {
-            lock (_recordDataGate) if (_recordReads.GetValueOrDefault(record) == read) { _recordReads.Remove(record); _recordDataDecodes++; }
-            throw;
-        }
-        lock (_recordDataGate)
-        {
-            if (_recordReads.GetValueOrDefault(record) != read) return data;
-            _recordReads.Remove(record); _recordDataDecodes++;
-            if (data.Length > RecordCacheBudgetBytes || _handle?.IsClosed == true) return data;
-            while ((_recordDataBytes + data.Length > RecordCacheBudgetBytes || _recordData.Count >= RecordCacheCapacity) && _recordDataLru.First is { } oldest)
-            {
-                _recordData.Remove(oldest.Value.Record); _recordDataHashes.Remove(oldest.Value.Record); _recordFields.Remove(oldest.Value.Record);
-                _recordDataBytes -= oldest.Value.Data.Length;
-                _recordDataLru.RemoveFirst();
-            }
-            _recordData.Add(record, _recordDataLru.AddLast((record, data)));
-            _recordDataBytes += data.Length;
-        }
-        return data;
-    }
+    /// <summary>What a record holds, shared by everyone who reads it: never change it.</summary>
+    internal byte[] ReadShared(FalloutPluginRecord record) => _kept.Read(record);
 
     public void Dispose()
     {
-        lock (_recordDataGate)
-        {
-            _recordData.Clear();
-            _recordDataHashes.Clear(); _recordFields.Clear(); _recordReads.Clear();
-            _recordDataLru.Clear();
-            _recordDataBytes = 0;
-            _view?.Dispose(); _map?.Dispose(); _handle?.Dispose();
-        }
+        _kept.Close();
+        lock (_viewGate) { _view?.Dispose(); _map?.Dispose(); _handle?.Dispose(); }
     }
 
     internal void ValidateReadSource()

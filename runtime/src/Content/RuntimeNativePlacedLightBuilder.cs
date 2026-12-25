@@ -13,7 +13,6 @@ internal static class RuntimeNativePlacedLightBuilder
         float gameUnitsToMeters,
         float energyScale,
         float minimumEnergy,
-        bool shadows,
         FalloutPluginStack? records = null,
         Func<FalloutFormKey, float[]>? regionEmittance = null,
         Node3D? sourceModel = null)
@@ -58,7 +57,6 @@ internal static class RuntimeNativePlacedLightBuilder
             // scale changes its local coordinates, not its world-space reach.
             OmniRange = source.RadiusGameUnits * gameUnitsToMeters,
             OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
-            ShadowEnabled = shadows,
         };
         // The parent transform places the lamp socket. Strip scale from
         // the emitter's global basis only, preserving that world position.

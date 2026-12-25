@@ -346,7 +346,7 @@ internal partial class RuntimeNativePlayer
                 _firstPersonView.AddChild(_firstPersonCamera);
                 _firstPersonLighting = new();
                 _firstPersonLighting.Configure(_camera, _firstPersonCamera,
-                    () => _firstPersonPixels?.Visible == true ? _firstPerson : null, UnitsToMeters, UnitsToMeters);
+                    () => _firstPersonPixels?.Visible == true ? _firstPerson : null, UnitsToMeters, UnitsToMeters, solid: CollisionMask);
                 _firstPersonView.AddChild(_firstPersonLighting);
                 var layer = new CanvasLayer { Name = "FirstPersonLayer", Layer = 1 }; AddChild(layer);
                 _firstPersonPixels = new TextureRect

@@ -15,7 +15,13 @@ internal partial class RuntimeNativePlayer
     // What a script opened to aiming, or closed. This goes for people as well as for things.
     private IReadOnlyDictionary<FalloutFormKey, bool> _vatsAllowed => _hitReferences?.VatsTargets ?? NoVatsTargets;
 
-    private void DiscoverVatsThings(IReadOnlyList<Node> nodes)
+    /// <summary>Everything besides people that V.A.T.S. may offer.</summary>
+    internal static readonly StringName AimableGroup = "opennv_vats_things";
+
+    /// <summary>The body in the scene of something that is placed in this place.</summary>
+    internal Func<FalloutFormKey, Node3D?>? PlacedBody { get; set; }
+
+    private void DiscoverVatsThings()
     {
         _vatsThings.Clear(); if (_firstPerson?.Weapon is not { } weapon || IsMeleeWeapon(weapon) || weapon.IsThrownWeapon) return;
         var records = _presentationRecords!; var loose = 0u;
@@ -27,7 +33,7 @@ internal partial class RuntimeNativePlayer
             if (name.Length == 0) name = setOff is null ? "Target" : "Explosive";
             _vatsThings.TryAdd(reference, new(node, reference, source, name, whole, setOff));
         }
-        foreach (var node in nodes)
+        foreach (var node in GetTree().GetNodesInGroup(AimableGroup))
             switch (node)
             {
                 case RuntimeNativePlacedMine mine:
@@ -36,10 +42,10 @@ internal partial class RuntimeNativePlayer
                     Add(flight, Loose(), flight.Source, () => flight.CanBeSetOff, flight.SetOff); break;
                 case RuntimeNativeDestructible thing when RuntimeNativePlacedMine.Find(thing) is null && (thing.Aimable || _vatsAllowed.GetValueOrDefault(thing.Reference)):
                     Add(thing.Body, thing.Reference, thing.Source, () => !thing.State.Destroyed, null); break;
-                case Node3D body when _vatsAllowed.Count > 0 && body.HasMeta("opennv_reference_form_key") && body.GetMeta("opennv_reference_form_key").AsString() is { Length: > 0 } key &&
-                    _vatsAllowed.FirstOrDefault(entry => entry.Value && entry.Key.ToString() == key) is { Value: true, Key: var reference } && !_vatsActors.ContainsKey(reference) && _hitReferences!.IsResident(reference):
-                    Add(body, reference, _hitReferences.Get(reference).Base, () => _hitReferences.IsEnabled(reference), null); break;
             }
+        foreach (var reference in _vatsAllowed.Where(entry => entry.Value).Select(entry => entry.Key))
+            if (!_vatsActors.ContainsKey(reference) && _hitReferences!.IsResident(reference) && PlacedBody?.Invoke(reference) is { } body)
+                Add(body, reference, _hitReferences.Get(reference).Base, () => _hitReferences.IsEnabled(reference), null);
     }
 
     private bool ThingAvailable(VatsThing thing) => IsInstanceValid(thing.Node) && thing.Node.IsInsideTree() && !thing.Node.IsQueuedForDeletion() && thing.Whole();

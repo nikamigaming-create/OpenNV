@@ -97,6 +97,9 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
                 NativeScriptActor(target)?.ShowCriticalStage(); return true;
             // Between frames, when no script of theirs is still running on the body that goes.
             case "resurrectactor" or "redraw": Callable.From(() => _nativeReferencePresentation?.Redraw(target)).CallDeferred(); return true;
+            case "setsecuritronexpression":
+                if (NativeScriptNode(forms[0]) is { } securitron) _nativeReferencePresentation!.ShowSecuritronFace(forms[0], securitron);
+                return true;
             case "setscale": if (NativeScriptNode(target) is { } sized) RuntimeNativeReferencePresentation.Resize(sized, numbers[0]); return true;
             case "damageobject":
                 if (NativeScriptNode(target)?.GetChildren().OfType<RuntimeNativeDestructible>().FirstOrDefault() is not { } broken) return false;

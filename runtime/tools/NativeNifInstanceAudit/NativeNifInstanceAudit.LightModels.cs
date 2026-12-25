@@ -41,7 +41,7 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidOperationException("Named geometry incorrectly satisfied native GetAsNiNode.");
             namedGeometry.Free();
             var light = RuntimeNativePlacedLightBuilder.Build(reference, source, Transform3D.Identity,
-                1f / 64, 1, 0, false, sourceModel: model);
+                1f / 64, 1, 0, sourceModel: model);
             try
             {
                 attach.AddChild(light);
@@ -69,7 +69,7 @@ public partial class NativeNifInstanceAudit
             if (anchor != embedded)
                 throw new InvalidOperationException("Embedded point light lost its source transform.");
             var lamp = RuntimeNativePlacedLightBuilder.Build(reference, source, Transform3D.Identity,
-                1f / 64, 1, 0, false, sourceModel: model);
+                1f / 64, 1, 0, sourceModel: model);
             anchor.AddChild(lamp);
             if (lamp.Transform != Transform3D.Identity || lamp.GetParent() != embedded ||
                 lamp.OmniRange != 3.125f || lamp.LightEnergy != 1.5f)
@@ -84,7 +84,7 @@ public partial class NativeNifInstanceAudit
         try
         {
             var rejected = RuntimeNativePlacedLightBuilder.Build(reference, source, Transform3D.Identity,
-                1f / 64, 1, 0, false);
+                1f / 64, 1, 0);
             rejected.Free();
             throw new InvalidOperationException("A modeled LIGH was accepted without its source model owner.");
         }

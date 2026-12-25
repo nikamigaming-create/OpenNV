@@ -30,7 +30,7 @@ public partial class NativeNifInstanceAudit
                 Require(Visible(ordinary), "An ordinary unbound-to-LOD object disappeared at the detail boundary.");
             }
             // What comes along from outdoors is gone while it is far from where the land is drawn, and back once there is no land.
-            var carried = (MeshInstance3D)ordinary.GetChild(2); carried.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, NativeExteriorDetailBlend.NearOnly);
+            var carried = (MeshInstance3D)ordinary.GetChild(2); NativeExteriorDetailBlend.Mark(carried, NativeExteriorDetailBlend.NearOnly);
             var reach = new NativeExteriorDetailBlend.Reach(); reach.Publish(new(1000, 0, 1000), 10, 2, 20, true, true, true, .1f, true); await Drawn();
             Require(!Visible(ordinary), "Something far beyond the full world was drawn.");
             reach.Leave(); await Drawn();

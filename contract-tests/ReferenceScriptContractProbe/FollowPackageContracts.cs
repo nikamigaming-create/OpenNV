@@ -34,9 +34,8 @@ internal static class FollowPackageContracts
             Reject(() => FalloutFollowContinuation.ReadResident(Source(17)));
             Reject(() => FalloutFollowContinuation.ReadResident(Source(18)));
             var linkedFollow = FalloutFollowContinuation.ReadResident(Source(15));
-            if (linkedFollow.TargetKind != 3 || linkedFollow.Distance != 128 || !linkedFollow.ContinueIfPlayerNear ||
-                linkedFollow.ResolveTarget(() => new FalloutFormKey("Follow.esm", 0x14))?.Target != new FalloutFormKey("Follow.esm", 0x14) ||
-                !linkedFollow.RetainsSelection(true, false) || linkedFollow.RetainsSelection(false, false) || linkedFollow.RetainsSelection(true, true))
+            if (linkedFollow.TargetKind != 3 || linkedFollow.Distance != 128 || !FalloutScriptPackage.Read(Source(15)).ContinueIfPlayerNear ||
+                linkedFollow.ResolveTarget(() => new FalloutFormKey("Follow.esm", 0x14))?.Target != new FalloutFormKey("Follow.esm", 0x14))
                 throw new InvalidOperationException("Linked Follow lost its source target or qualified retention flag.");
             if (linkedFollow.ResolveTarget(() => null) is not null || FalloutFollowPackage.Read(Source(5)).ResolveTarget(() => null, _ => throw new NotSupportedException()) is not null)
                 throw new InvalidOperationException("Somebody with nobody to follow does not stay where they are.");

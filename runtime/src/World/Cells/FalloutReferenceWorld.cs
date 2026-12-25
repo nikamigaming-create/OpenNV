@@ -718,6 +718,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private readonly Dictionary<FalloutFormKey, FalloutReferenceInstance> _instances = [];
     // People and creatures among them: what advances every frame asks these and not every rock in the land.
     private readonly List<FalloutReferenceInstance> _actorInstances = [];
+    private readonly Dictionary<FalloutFormKey, List<FalloutReferenceInstance>> _actorsByBase = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition> _definitions = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition?> _baseScriptDefinitions = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutReferenceInstance>> _residentCells = [];
@@ -813,6 +814,22 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     }
 
     /// <summary>Whether play has already touched this reference; asking does not bring it to life.</summary>
+    private void Enlist(FalloutReferenceInstance instance)
+    {
+        _instances.Add(instance.Reference, instance);
+        if (instance.NpcRadioStation is not null) _radioCarriers.Add(instance);
+        if (records.GetEffective(instance.Reference).Signature is not ("ACHR" or "ACRE")) return;
+        _actorInstances.Add(instance);
+        if (!_actorsByBase.TryGetValue(instance.Base, out var alike)) _actorsByBase.Add(instance.Base, alike = []);
+        alike.Add(instance);
+    }
+
+    private void Strike(FalloutReferenceInstance instance)
+    {
+        _instances.Remove(instance.Reference); _radioCarriers.Remove(instance);
+        if (_actorInstances.Remove(instance)) _actorsByBase[instance.Base].Remove(instance);
+    }
+
     internal bool Holds(FalloutFormKey key) => _instances.ContainsKey(key);
 
     internal FalloutReferenceInstance Get(FalloutFormKey key)
@@ -847,8 +864,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         if (record.Signature is "ACHR" or "ACRE" && records.GetEffective(baseKey).Signature is "NPC_" or "CREA")
             instance.LastIdleRequest = FalloutActorLastIdleRequest.NeverCreated;
         instance.TerminalHackState = InitialTerminalHackState(instance);
-        _instances.Add(key, instance);
-        if (record.Signature is "ACHR" or "ACRE") _actorInstances.Add(instance);
+        Enlist(instance);
         instance.BindStateChanges(order ?? _instances.Count, TrackReferenceWork);
         return instance;
     }
@@ -1344,6 +1360,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             instance.HitKnockback = snapshot.HitKnockback;
             instance.RestoreEngagement(snapshot.Engagement);
             instance.GrabEvents = snapshot.GrabEvents;
+            if (snapshot.GrabEvents is { HasPending: true }) validated._pendingGrabs.Add(snapshot.Reference);
             if (snapshot.AggroWarning is { } warning)
             {
                 _ = validated.Actor(snapshot.Reference);
@@ -1539,12 +1556,12 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             instance.BindReferenceEnableQuery(() => IsEnabled(key));
             if (instance.SandboxRescan is { } rescan)
                 instance.SandboxRescan = new(rescan.Capture(), _sandboxProcessClock);
-            _instances.Add(key, instance);
-            if (records.GetEffective(key).Signature is "ACHR" or "ACRE") _actorInstances.Add(instance);
+            Enlist(instance);
             instance.BindStateChanges(_instances.Count, TrackReferenceWork);
             BindInventoryRemoval(instance);
         }
         foreach (var (key, definition) in validated._definitions) _definitions.Add(key, definition);
+        _pendingGrabs.UnionWith(validated._pendingGrabs);
         foreach (var (seat, actor) in validated._furnitureSeats) _furnitureSeats.Add(seat, actor);
         foreach (var (marker, actor) in validated._idleMarkerReservations) _idleMarkerReservations.Add(marker, actor);
     }
@@ -1573,7 +1590,9 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         _droppedCaptures.Clear();
         _droppedItems.Clear();
         _instances.Clear();
+        _radioCarriers.Clear();
         _actorInstances.Clear();
+        _actorsByBase.Clear();
         _enableWork.Clear();
         _activationWork.Clear();
         _definitions.Clear();

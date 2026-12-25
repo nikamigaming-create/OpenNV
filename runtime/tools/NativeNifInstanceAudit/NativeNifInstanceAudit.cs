@@ -26,9 +26,9 @@ public partial class NativeNifInstanceAudit : Node
             {
                 ExerciseOwnedArchiveIndex(archiveGame, archivePaths); GetTree().Quit(); return;
             }
-            if (OS.GetCmdlineUserArgs() is ["--owned-static-assembly", var staticGame, var staticModel])
+            if (OS.GetCmdlineUserArgs() is ["--owned-worker-build", var staticGame, var staticModel])
             {
-                ExerciseOwnedStaticAssembly(staticGame, staticModel); GetTree().Quit(); return;
+                ExerciseOwnedWorkerBuild(staticGame, staticModel); GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reference-disable-lifecycle"])
             {
@@ -49,7 +49,7 @@ public partial class NativeNifInstanceAudit : Node
             if (OS.GetCmdlineUserArgs() is ["--lighting-cache"])
             {
                 ExerciseRenderedMenuMaterialOutput();
-                ExercisePointLightOverflow();
+                ExercisePointLightList();
                 ExerciseIsolatedModelLifetime();
                 ExerciseAuthoredDecalSurfaces(); ExerciseDormantEnvironmentMask();
                 ExerciseDormantBillboardEnvironmentFlag(); ExerciseLocalMapHideSecret();
@@ -114,10 +114,6 @@ public partial class NativeNifInstanceAudit : Node
             if (OS.GetCmdlineUserArgs() is ["--lod-alpha-gpu"])
             {
                 await ExerciseLodAlphaPixels(); GetTree().Quit(); return;
-            }
-            if (OS.GetCmdlineUserArgs() is ["--detail-grid-binding"])
-            {
-                ExerciseDetailGridBinding(); GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs() is ["--exterior-detail-gpu"])
             {
@@ -359,73 +355,11 @@ public partial class NativeNifInstanceAudit : Node
                         GD.Print($"OPENNV_NIF_SOURCE_TEXTURES {string.Join('|', textures.Textures)}");
                 }
                 var terrainRoles = RuntimeNativeNifMeshBuilder.TerrainStreamRoles(nif);
-                var coverage = new RuntimeNativeNifMeshBuilder.TerrainStreamCoverage(nif);
-                var omittedGeometry = new HashSet<int>();
                 Action<FalloutNifGeometry>? unbound = OS.GetCmdlineUserArgs()[0] == "--build-lod"
-                    ? geometry =>
-                    {
-                        omittedGeometry.Add(geometry.Block.Index);
-                        var role = coverage.Omit(geometry.Block.Index);
-                        GD.Print($"OPENNV_NIF_LOD_UNBOUND_DRAW geometry={geometry.Block.Index} role={role} material=world-owner-required");
-                    }
-                : null;
+                    ? geometry => GD.Print($"OPENNV_NIF_LOD_UNBOUND_DRAW geometry={geometry.Block.Index} role={terrainRoles.GetValueOrDefault(geometry.Block.Index)} material=world-owner-required")
+                    : null;
                 var scene = RuntimeNativeNifMeshBuilder.Build(nif, 0.0142875f, unboundPropertyFreeLod: unbound);
                 AddChild(scene.Root);
-                if (unbound is not null)
-                {
-                    var preparedSource = FalloutNifFile.Read(bytes);
-                    await Task.Run(() => RuntimeNativeNifMeshBuilder.PrepareStaticGeometry(preparedSource, 0.0142875f, CancellationToken.None));
-                    using var assembly = new RuntimeNativeNifMeshBuilder.LodAssembly(preparedSource, 0.0142875f, content, unbound);
-                    var steps = 1;
-                    while (!assembly.Advance()) steps++;
-                    var staged = assembly.Take(); AddChild(staged.Root);
-                    try
-                    {
-                        if (scene.Nodes != staged.Nodes || scene.Surfaces != staged.Surfaces || scene.Vertices != staged.Vertices || scene.Triangles != staged.Triangles)
-                            throw new InvalidOperationException("Incremental distant assembly changed source counts.");
-                        var original = scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-                        var candidate = staged.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-                        if (original.Length != candidate.Length) throw new InvalidOperationException("Incremental distant assembly changed mesh count.");
-                        for (var index = 0; index < original.Length; index++)
-                        {
-                            if (original[index].GlobalTransform != candidate[index].GlobalTransform ||
-                                original[index].Mesh.GetSurfaceCount() != candidate[index].Mesh.GetSurfaceCount())
-                                throw new InvalidOperationException("Incremental distant assembly changed source transforms/surfaces.");
-                            for (var surface = 0; surface < original[index].Mesh.GetSurfaceCount(); surface++)
-                                if (!GD.VarToBytes(original[index].Mesh.SurfaceGetArrays(surface))
-                                    .SequenceEqual(GD.VarToBytes(candidate[index].Mesh.SurfaceGetArrays(surface))))
-                                    throw new InvalidOperationException("Incremental distant assembly changed source mesh arrays.");
-                        }
-                        GD.Print($"OPENNV_LOD_INCREMENTAL_PASS steps={steps} meshes={original.Length} arrays=exact transforms=exact");
-                        if (terrainRoles.Count != 0)
-                        {
-                            var children = nif.ReadNode(nif.Roots.Single()).Children;
-                            var expected = new[] { RuntimeNativeNifMeshBuilder.TerrainStreamRole.Terrain,
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater,
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater };
-                            for (var slot = 0; slot < children.Length; ++slot)
-                                if (children[slot] >= 0 && terrainRoles[children[slot]] != expected[slot])
-                                    throw new InvalidOperationException("Terrain stream role differs from its source container slot.");
-                        }
-                        var missingOrdinary = omittedGeometry.Count(block => terrainRoles.GetValueOrDefault(block) ==
-                            RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater);
-                        var missingReflective = omittedGeometry.Count(block => terrainRoles.GetValueOrDefault(block) ==
-                            RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater);
-                        if (coverage.MissingOrdinaryWaterGeometries != missingOrdinary ||
-                            coverage.MissingReflectiveWaterGeometries != missingReflective ||
-                            coverage.OrdinaryWaterComplete && missingOrdinary != 0 ||
-                            coverage.ReflectiveWaterComplete && missingReflective != 0 ||
-                            omittedGeometry.Any(block => terrainRoles.GetValueOrDefault(block) ==
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.Unknown) &&
-                                (coverage.OrdinaryWaterComplete || coverage.ReflectiveWaterComplete) ||
-                            coverage.TerrainComplete != !omittedGeometry.Any(block => terrainRoles.GetValueOrDefault(block) is
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.Unknown or RuntimeNativeNifMeshBuilder.TerrainStreamRole.Terrain))
-                            throw new InvalidOperationException("Missing water and unknown source draws were conflated with terrain coverage.");
-                        GD.Print($"OPENNV_LOD_SOURCE_COVERAGE_PASS terrain={coverage.TerrainComplete} " +
-                            $"missingOrdinaryWater={missingOrdinary} missingReflectiveWater={missingReflective} waterPixels=unbound");
-                    }
-                    finally { staged.Root.Free(); }
-                }
                 Aabb? bounds = null;
                 foreach (var mesh in scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null))
                 {

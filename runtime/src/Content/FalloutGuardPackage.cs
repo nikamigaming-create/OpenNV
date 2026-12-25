@@ -21,7 +21,7 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
         var fields = record.ReadSubrecords().ToArray();
         var data = FalloutPackageData.Read(record);
         var flags = data.Flags;
-        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x04000000 | 0x08000000 | 0x10000000 | FalloutScriptPackage.HeadTrackingOffFlag;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x04000000;
         FalloutPackageParts.Manners(record, data, owned, 4, "PLD2", "PTD2");
         if (source.Idles.Count != 0) FalloutPackageParts.Report(record.FormKey, "idles while guarding");
         if ((flags & 0x10000000) == 0) FalloutPackageParts.Report(record.FormKey, "warning and attacking intruders");

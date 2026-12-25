@@ -54,7 +54,7 @@ public partial class RuntimeCoordinator
                     ["equippedWeaponPresentation"] = "unbound",
                 };
                 rows.Add(row);
-                Node3D? root = null;
+                SceneGraph.NativeCellRoot? root = null;
                 try
                 {
                     var record = _nativePluginStack!.GetEffective(requested[index]);

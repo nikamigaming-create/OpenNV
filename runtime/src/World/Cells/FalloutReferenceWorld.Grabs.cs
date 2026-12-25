@@ -16,6 +16,10 @@ internal sealed record FalloutReferenceGrabEvents(FalloutFormKey Reference, long
 
 internal sealed partial class FalloutReferenceWorld
 {
+    private readonly HashSet<FalloutFormKey> _pendingGrabs = [];
+    /// <summary>What was grabbed or let go since its scripts last heard of it.</summary>
+    internal IReadOnlyCollection<FalloutFormKey> PendingGrabs => _pendingGrabs;
+
     internal void MarkPlayerGrab(FalloutFormKey reference, bool grabbed)
     {
         var instance = Get(reference);
@@ -25,6 +29,7 @@ internal sealed partial class FalloutReferenceWorld
         var revision = checked(previous.Revision + 1);
         instance.GrabEvents = grabbed ? previous with { Revision = revision, Grab = revision }
             : previous with { Revision = revision, Release = revision };
+        _pendingGrabs.Add(reference);
     }
 
     internal void ConsumeGrabEvents(FalloutFormKey reference, FalloutReferenceGrabEvents batch)
@@ -37,5 +42,6 @@ internal sealed partial class FalloutReferenceWorld
             Grab = current.Grab == batch.Grab ? 0 : current.Grab,
             Release = current.Release == batch.Release ? 0 : current.Release,
         };
+        if (!instance.GrabEvents.HasPending) _pendingGrabs.Remove(reference);
     }
 }

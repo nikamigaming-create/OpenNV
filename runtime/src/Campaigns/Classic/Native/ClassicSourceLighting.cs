@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Presentation.Rendering;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Campaigns.Fallout1;
@@ -58,7 +59,7 @@ internal static class ClassicSourceLighting
                             ShadowNormalBias = .23f,
                             Position = root.Transform.AffineInverse() * (origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
                         };
-                        root.AddChild(light); if (lamp) ClassicLampShadows.Join(light);
+                        root.AddChild(light); if (lamp) LampShadows.Join(light);
                     }
                 }
             }
@@ -124,7 +125,7 @@ internal static class ClassicSourceLighting
             DistanceFadeShadow = 13,
             ShadowCasterMask = ShadowCasters,
         };
-        ClassicLampShadows.Join(light); light.SetMeta("source_serial", placed.Serial); light.SetMeta("source_tile", placed.Tile);
+        LampShadows.Join(light); light.SetMeta("source_serial", placed.Serial); light.SetMeta("source_tile", placed.Tile);
         light.SetMeta("source_light_radius", placed.LightRadius); light.SetMeta("source_light_intensity", placed.LightIntensity);
         if (name.Equals("block.frm", StringComparison.OrdinalIgnoreCase)) light.SetMeta("light_marker", true);
         light.SetMeta("presentation", "classic-source-light-3d-adaptation");

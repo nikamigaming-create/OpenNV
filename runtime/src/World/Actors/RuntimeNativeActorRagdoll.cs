@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.World.Actors;
 // attachment frames; physics publication replaces the living animation owner.
 internal sealed partial class RuntimeNativeActorRagdoll : Node3D
 {
-    private sealed record Body(int Source, int Bone, Transform3D Attachment, Vector3 Center, RigidBody3D Node);
+    private sealed record Body(int Source, int Bone, int Parent, Transform3D Attachment, Vector3 Center, RigidBody3D Node);
     private readonly List<Body> _bodies = [];
     private sealed record Joint(int Source, Body First, Body Second, Rid Handle);
     private readonly List<Joint> _joints = [];
@@ -154,7 +154,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
                     rigid.SetMeta("opennv_collision_havok_layer", built.Body.GetMeta("opennv_collision_havok_layer"));
                     rigid.SetMeta("opennv_reference_form_key", state.Reference.ToString());
                     var center = GamebryoCoordinate.ConvertVector(new(body.Center.X, body.Center.Y, body.Center.Z)) * (7 * skeleton.UnitsToMetres);
-                    var entry = new Body(body.Block.Index, skeleton.BoneIndex(node.Name), built.Body.Transform, center, rigid);
+                    var bone = skeleton.BoneIndex(node.Name);
+                    var entry = new Body(body.Block.Index, bone, skeleton.Node.GetBoneParent(bone), built.Body.Transform, center, rigid);
                     result._bodies.Add(entry); result._bySource.Add(entry.Source, entry);
                 }
                 finally { built.Body.Free(); }
@@ -354,6 +355,7 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
     /// <summary>What has burst is no longer there: neither to be seen nor to be bumped into.</summary>
     internal void Burst(byte type)
     {
+        _shownAtRest = false;
         var root = _skeleton.BoneIndex(_parts.Single(part => part.Type == type).Node);
         // Of a burst trunk the severed limbs remain. A body without separate parts goes altogether.
         var trunk = type == 0 && _severed.Count != 0; var kept = trunk ? _severed.Select(limb => _skeleton.BoneIndex(_parts.Single(part => part.Type == limb).Node)).ToArray() : [];
@@ -412,7 +414,17 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         if (_nailed.Count == 0) SetPhysicsProcess(false);
     }
 
-    public override void _Process(double delta) { if (_active) Publish(); }
+    // A body that has come to rest and has been shown so needs no more looking after until something stirs it.
+    private bool _shownAtRest;
+
+    public override void _Process(double delta)
+    {
+        if (!_active) return;
+        var atRest = _bodies.All(body => body.Node.Sleeping || body.Node.Freeze);
+        if (!atRest || !_shownAtRest) Publish();
+        _shownAtRest = atRest;
+    }
+
     internal void PublishCurrentPose() { if (_active) Publish(); }
 
     private void Publish()
@@ -422,8 +434,7 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         foreach (var body in _bodies)
         {
             var target = inverse * body.Node.GlobalTransform * body.Attachment.AffineInverse();
-            var parent = _skeleton.Node.GetBoneParent(body.Bone);
-            _skeleton.Node.SetBonePose(body.Bone, parent < 0 ? target : _skeleton.Node.GetBoneGlobalPose(parent).AffineInverse() * target);
+            _skeleton.Node.SetBonePose(body.Bone, body.Parent < 0 ? target : _skeleton.Node.GetBoneGlobalPose(body.Parent).AffineInverse() * target);
         }
         // Everything that hangs on the bone goes with it, faces and hats included.
         foreach (var bone in _burst) _skeleton.Node.SetBonePoseScale(bone, Vector3.One * .0001f);

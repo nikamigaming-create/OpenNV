@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     internal FalloutFormKey TouchEffectTarget => _state.Reference;
-    internal Godot.Node3D TouchEffectBody => _actor;
+    internal Godot.Node3D Body => _actor;
     internal void ReceiveHostileTouch(FalloutFormKey attacker) => Provoke(attacker);
 
     private string? _weaponTouchError;

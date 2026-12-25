@@ -1,11 +1,13 @@
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
+
 namespace OpenNV.Runtime.Presentation.Rendering;
 
 // Four source shader variants share this dynamic implementation.
 internal static class RuntimeNativeGrassShader
 {
-    internal const string Code = """
+    internal const string Code = $$"""
         shader_type spatial;
-        render_mode unshaded, blend_mix, depth_draw_always, cull_disabled, fog_disabled, skip_vertex_transform;
+        render_mode blend_mix, depth_draw_always, cull_disabled, ambient_light_disabled, specular_disabled, skip_vertex_transform;
         // Native grass diffuse stage clamps both axes. Authored cards extend
         // outside the atlas; wrapping samples unrelated opaque atlas fragments.
         uniform sampler2D source_diffuse : filter_linear_mipmap, repeat_disable;
@@ -24,7 +26,9 @@ internal static class RuntimeNativeGrassShader
         uniform vec2 source_fade; // start, range
         uniform vec2 source_clip; // native near/far, source game units
         instance uniform float opennv_grass_grown = 0.0;
-        varying vec3 grass_light;
+        varying vec3 grass_sky;
+        varying vec3 grass_sun;
+        {{NativeRayProgram.Reading}}
         varying float grass_fog;
         varying float grass_alpha;
 
@@ -58,22 +62,32 @@ internal static class RuntimeNativeGrassShader
             point.xy += sin(angle) * source_wind.z * COLOR.a * COLOR.a * source_wind.xy;
             point += packed.xyz;
             float shade = fract(packed.w) * 0.75 + 0.25;
-            grass_light = shade * source_ambient + shade * COLOR.rgb * source_diffuse_color
-                * clamp(dot(source_diffuse_direction, lighting_normal), 0.0, 1.0) * source_directional_scale;
+            // The foot of a tuft stands on the ground, and the ground knows whether the sun is seen from there.
+            vec4 foot = VIEW_MATRIX * vec4(to_scene(packed.xyz), 1.0); vec4 foot_clip = PROJECTION_MATRIX * foot;
+            float sun = foot_clip.w <= 0.0 || !owned_ray_known(INV_VIEW_MATRIX[3].xyz) ? 1.0 : mix(1.0 - opennv_ray_steps.z, 1.0, owned_sun_and_sky(
+                (foot_clip.xy / foot_clip.w * 0.5 + 0.5) * VIEWPORT_SIZE, -foot.z, 0.3 - foot.z * 0.02, vec2(0.6), PROJECTION_MATRIX).x);
+            grass_sky = shade * source_ambient;
+            grass_sun = shade * COLOR.rgb * source_diffuse_color
+                * clamp(dot(source_diffuse_direction, lighting_normal), 0.0, 1.0) * source_directional_scale * sun;
             grass_alpha = 1.0 - clamp((length(source_clip_position(packed.xyz, VIEW_MATRIX, PROJECTION_MATRIX)) - source_fade.x) / source_fade.y, 0.0, 1.0);
             grass_alpha *= opennv_grass_grown;
             grass_fog = pow(1.0 - clamp((source_fog.x - length(source_clip_position(point, VIEW_MATRIX, PROJECTION_MATRIX).xyz))
                 / source_fog.y, 0.0, 1.0), source_fog.z);
             VERTEX = (VIEW_MATRIX * vec4(to_scene(point), 1.0)).xyz;
+            NORMAL = normalize(mat3(VIEW_MATRIX) * to_scene(normal));
         }
         void fragment() {
             vec4 texel = texture(source_diffuse, UV);
             float alpha = texel.a <= source_alpha_cutoff ? 0.0 : grass_alpha;
             if (alpha <= 10.0 / 255.0) discard;
-            // Godot's unshaded pass writes ALBEDO directly; its EMISSION input
-            // belongs to the lit pass and is not added to unshaded output.
-            ALBEDO = mix(texel.rgb * grass_light, source_fog_color, grass_fog);
+            ALBEDO = texel.rgb;
+            EMISSION = texel.rgb * grass_sky;
+            FOG = vec4(source_fog_color, grass_fog);
             ALPHA = alpha;
+        }
+        void light() {
+            // How much sun a tuft gets was worked out for all of it. Only what moves, or a card without rays, asks the shadow maps as well.
+            if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += grass_sun * ATTENUATION;
         }
         """;
 }

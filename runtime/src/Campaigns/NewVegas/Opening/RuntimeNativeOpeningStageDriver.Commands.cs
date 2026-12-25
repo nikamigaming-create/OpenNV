@@ -28,7 +28,6 @@ internal partial class RuntimeNativeOpeningStageDriver
     private NativeOwnedBarterMenu? _barterMenu;
     private Action? _releaseRecipeInput;
     private Action? _releaseBarterInput;
-    private readonly HashSet<CanvasItem> _screenSplatters = [];
     private string? SaveInteractionBlocker =>
         _inventoryAcquisition?.Failure is not null ? "inventory-event-failure" :
         _player.VatsSaveBlocker is { } vats ? vats :
@@ -120,9 +119,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _characterRevision++;
                 break;
             case "clearscreensplatter" when parts.Length == 1 && arguments.Count == 0:
-                foreach (var splatter in _screenSplatters)
-                    if (GodotObject.IsInstanceValid(splatter)) splatter.QueueFree();
-                _screenSplatters.Clear();
+                // Nothing is ever splattered yet, so there is nothing to clear.
                 break;
             case "removescriptpackage" when arguments.Count == 0 && _pluginStack.RuntimeFormId(target) == 0x14:
                 _playerPackage!.Apply(null);
@@ -448,7 +445,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             {
                 // What is sold hears of it while it is still the player's: some things take back what they gave.
                 if (_inventory.AdmitInventorySale(_pluginStack, transfers.Where(row => row.FromThisInventory).Select(row => row.Form), PlayerKey))
-                    GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>().Single(owner => owner.IsProcessing()).AdvancePlayerInventoryScripts(0, false);
+                    PlaceEvents().AdvancePlayerInventoryScripts(0, false);
                 shop.Fetch(transfers.Where(row => !row.FromThisInventory && row.Form != caps)); _inventory.Exchange(shop.Counter, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
             }, CloseBarterMenu);
         _barterLayer = layer; _barterMenu = menu;

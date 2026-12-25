@@ -28,7 +28,7 @@ internal static class FalloutPackageParts
     internal static void Manners(FalloutPluginRecord package, FalloutPackageData data, uint owned, ushort ownedSpecific, params string[] spare)
     {
         for (var bit = 1u; bit != 0; bit <<= 1)
-            if ((data.Flags & ~owned & ~Permissions & bit) != 0) Report(package.FormKey, "flag " + Flag(bit));
+            if ((data.Flags & ~owned & ~Permissions & ~FalloutScriptPackage.CommonMannerFlags & bit) != 0) Report(package.FormKey, "flag " + Flag(bit));
         if ((data.Flags & 0x1000) == 0)
             for (var bit = 1; bit < 0x10000; bit <<= 1) if ((data.BehaviorFlags & bit) != 0) Report(package.FormKey, "behaviour " + Behaviour(bit));
         // Only these kinds have flags of their own; in the rest the word is left over from another kind.

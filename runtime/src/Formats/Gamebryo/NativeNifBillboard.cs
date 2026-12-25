@@ -48,8 +48,9 @@ internal sealed partial class NativeNifBillboard : Node
         """;
     private static readonly StringName LocalParameter = "source_billboard_local";
     private static readonly StringName ModeParameter = "source_billboard_mode";
-    private Node3D _root = null!;
-    private readonly List<(MeshInstance3D Mesh, ShaderMaterial Material, Transform3D Last)> _meshes = [];
+    /// <summary>One drawn surface, the nodes from it up to the billboard, and the pose its shader was last told.</summary>
+    private readonly record struct Surface(Node3D[] Chain, ShaderMaterial Material, Transform3D Told);
+    private readonly List<Surface> _surfaces = [];
 
     internal void Configure(Node3D root, ushort mode)
     {
@@ -57,8 +58,10 @@ internal sealed partial class NativeNifBillboard : Node
         // Turning about the up axis is what mode 5 adds to mode 1 by name only.
         if (mode == 5) mode = 1;
         if (mode is not (0 or 1 or 2 or 3 or 4)) throw new NotSupportedException($"NIF billboard mode {mode} is unbound.");
-        _root = root; Name = "SourceBillboard"; ProcessPriority = 2;
+        Name = "SourceBillboard"; ProcessPriority = 2;
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            var chain = Chain(mesh, root); var local = Local(chain);
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not ShaderMaterial
@@ -67,13 +70,13 @@ internal sealed partial class NativeNifBillboard : Node
                         NativeNifEffectMaterial.ResourceIdentity or NativeNifRefractionMaterial.ResourceIdentity or NativeNifLightingMaterial.ResourceIdentity
                     } material)
                     throw new NotSupportedException("Billboard surface has no source shader owner.");
-                var local = Local(mesh);
                 material.SetShaderParameter(ModeParameter, (int)mode); material.SetShaderParameter(LocalParameter, local);
                 mesh.ExtraCullMargin = Math.Max(mesh.ExtraCullMargin, mesh.GetAabb().Size.Length() * 2);
-                _meshes.Add((mesh, material, local));
+                _surfaces.Add(new(chain, material, local));
             }
+        }
         root.SetMeta("opennv_nif_billboard_mode", (int)mode);
-        if (_meshes.Count == 0)
+        if (_surfaces.Count == 0)
         {
             // The source has a real transform node with no drawable children.
             // Preserve its identity and authored pose for external animation.
@@ -82,24 +85,30 @@ internal sealed partial class NativeNifBillboard : Node
         }
         else root.SetMeta("opennv_nif_billboard_disposition", "source-shader-surfaces");
     }
-    private Transform3D Local(Node3D node)
+
+    private static Node3D[] Chain(Node3D node, Node3D root)
+    {
+        var chain = new List<Node3D>();
+        for (; node != root; node = node.GetParent() as Node3D ?? throw new InvalidOperationException("Billboard surface has no such owner."))
+            chain.Add(node);
+        return [.. chain];
+    }
+
+    private static Transform3D Local(Node3D[] chain)
     {
         var value = Transform3D.Identity;
-        while (node != _root)
-        {
-            value = node.Transform * value;
-            node = node.GetParent() as Node3D ?? throw new InvalidOperationException("Billboard surface left its owner.");
-        }
+        foreach (var node in chain) value = node.Transform * value;
         return value;
     }
+
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.Billboard);
-        for (var i = 0; i < _meshes.Count; i++)
+        for (var i = 0; i < _surfaces.Count; i++)
         {
-            var (mesh, material, last) = _meshes[i]; var local = Local(mesh);
-            if (local == last) continue;
-            material.SetShaderParameter(LocalParameter, local); _meshes[i] = (mesh, material, local);
+            var surface = _surfaces[i]; var local = Local(surface.Chain);
+            if (local == surface.Told) continue;
+            surface.Material.SetShaderParameter(LocalParameter, local); _surfaces[i] = surface with { Told = local };
         }
     }
 }

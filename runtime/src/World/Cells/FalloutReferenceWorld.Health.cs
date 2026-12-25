@@ -67,8 +67,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (records.GetEffective(actorBase).Signature is not ("NPC_" or "CREA"))
             throw new InvalidDataException("GetDeadCount requires an actor base, not a placed reference.");
-        return _instances.Values.Where(actor => actor.Base == actorBase).Aggregate(0,
-            (count, actor) => checked(count + actor.DeathCount));
+        return _actorsByBase.TryGetValue(actorBase, out var alike) ? alike.Sum(actor => actor.DeathCount) : 0;
     }
 
     internal bool PlayerInCombat() => ResidentInstances.Any(actor =>

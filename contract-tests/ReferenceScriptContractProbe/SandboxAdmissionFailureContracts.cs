@@ -61,14 +61,10 @@ internal static class SandboxAdmissionFailureContracts
             using var records = FalloutPluginStack.Load(directory, ["Admission.esm"]);
             FalloutFormKey Key(uint id) => new("Admission.esm", id);
             string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
-            var continuingSandbox = FalloutSandboxPackage.Read(records.GetEffective(Key(0x22)));
-            Require(FalloutSandboxPackage.Read(records.GetEffective(Key(0x23))).DefensiveCombat &&
-                !FalloutSandboxPackage.Read(records.GetEffective(Key(0x20))).DefensiveCombat,
-                "Sandbox defensive combat flag was not retained from the source package.");
-            Require(continuingSandbox.ContinueIfPlayerNear && continuingSandbox.RetainsSelection(true, false) &&
-                !continuingSandbox.RetainsSelection(false, false) && !continuingSandbox.RetainsSelection(true, true) &&
-                !FalloutSandboxPackage.Read(records.GetEffective(Key(0x20))).RetainsSelection(true, false),
-                "Sandbox continuation ignored its source flag, cell boundary or explicit evaluation override.");
+            FalloutScriptPackage Routine(uint id) => FalloutScriptPackage.Read(records.GetEffective(Key(id)));
+            Require(Routine(0x23).DefensiveCombat && !Routine(0x20).DefensiveCombat &&
+                Routine(0x22).ContinueIfPlayerNear && !Routine(0x20).ContinueIfPlayerNear,
+                "A routine lost the manners its source package asks for.");
             var actor = new FalloutReferenceInstance(records.GetEffective(Key(0x900)), null);
             var effects = 0;
             void Dispatch(FalloutScriptPackage package, string kind)

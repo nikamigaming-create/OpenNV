@@ -283,6 +283,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var deferred = _state.DeferredPackageContinuation?.RetainedAssignment is not null
             ? _state.DeferredPackageContinuation : null;
+        sneaking |= Routine?.Sneaking == true;
         try
         {
             return AdvancePackageMotionCore(package, target, distance, running, delta, weaponDrawn, requireArrivalHeight,

@@ -221,16 +221,25 @@ internal sealed partial class FalloutDialogueTopic
         .Select(line => line.Split(';')[0].Trim()).Where(line => line.Length != 0);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack, System.Collections.Concurrent.ConcurrentDictionary<string, ILookup<string, FalloutPluginRecord>>> Names = [];
+    /// <summary>Reads the names and headers of all topics ahead of the first conversation, which would stop the game for it.</summary>
+    internal static void IndexTopics(FalloutPluginStack stack)
+    {
+        _ = RecordsByName(stack, "DIAL");
+        _ = Headers(stack);
+    }
+
     internal static FalloutPluginRecord Find(FalloutPluginStack stack, string signature, string editorId)
     {
-        // Named things are asked for by name all the time: all names of a kind are read once.
-        var named = Names.GetOrCreateValue(stack).GetOrAdd(signature, kind => stack.EffectiveRecords(kind)
-            .SelectMany(record => record.ReadSubrecords().Where(field => field.Signature == "EDID").Select(field => Text(field.Data.Span)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => (name, record)))
-            .ToLookup(row => row.name, row => row.record, StringComparer.OrdinalIgnoreCase));
-        var matches = named[editorId].ToArray();
+        var matches = RecordsByName(stack, signature)[editorId].ToArray();
         return matches.Length == 1 ? matches[0] :
             throw new InvalidDataException($"Expected one winning {signature} with EDID {editorId}, found {matches.Length}.");
     }
+
+    // Named things are asked for by name all the time: all names of a kind are read once.
+    private static ILookup<string, FalloutPluginRecord> RecordsByName(FalloutPluginStack stack, string signature) =>
+        Names.GetOrCreateValue(stack).GetOrAdd(signature, kind => stack.EffectiveRecords(kind)
+            .SelectMany(record => record.ReadSubrecords().Where(field => field.Signature == "EDID").Select(field => Text(field.Data.Span)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => (name, record)))
+            .ToLookup(row => row.name, row => row.record, StringComparer.OrdinalIgnoreCase));
 
     internal static FalloutFormKey RequiredForm(FalloutPluginRecord record, string signature)
     {

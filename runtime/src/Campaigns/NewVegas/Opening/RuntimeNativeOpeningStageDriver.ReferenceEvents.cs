@@ -18,6 +18,9 @@ internal partial class RuntimeNativeOpeningStageDriver
     private OpenNV.Runtime.Gameplay.State.FalloutPipBoyState? _pipBoy;
     internal Func<RuntimeNativeReferencePresentation> ReferencePresentation { get; set; } =
         () => throw new InvalidOperationException("Reference presentation has no current cell owner.");
+    /// <summary>What happens to the things of the place the player is in.</summary>
+    internal Func<RuntimeNativeReferenceEvents> PlaceEvents { get; set; } =
+        () => throw new NotSupportedException("There is no place here whose things could do anything.");
     internal object? ConversationState => _conversation?.State;
     internal object? StageResultState => _stageResults?.State;
     internal FalloutFormKey? PresentedConversationSpeaker => _conversation?.PresentedSpeaker;
@@ -116,9 +119,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             _scripts.Sounds.Play(_pluginStack.RuntimeFormKey(0x14),
                 FalloutDialogueTopic.Find(_pluginStack, "SOUN", _radioHudDeclaration.SoundEditorId).FormKey);
         };
-        var host = new FalloutReferenceScriptHost((actor, furniture) => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.CurrentFurniture == furniture :
-                GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-                    .Single(npc => npc.Appearance.Reference == actor).CurrentFurniture == furniture, ApplyReferenceEffect,
+        var host = new FalloutReferenceScriptHost(SitsOn, ApplyReferenceEffect,
                 _scripts.MessageResults.Take, actor => _speech!.IsTalking(actor), ActorValue, IsPlayerTagSkill, _globals,
                 ApplyNativeSourceCommand, IsInCombat, IsInSameCell, _scripts.Events, ReferenceDistance, IsInInterior,
                 (reference, group, initialization) => ReferencePresentation().PlayGroup(reference, group, initialization),
@@ -216,8 +217,19 @@ internal partial class RuntimeNativeOpeningStageDriver
             return world.LimbCondition(actor, value);
         return world.ActorValue(actor, FalloutActorValueNames.Name(id));
     }
-    private FalloutActorAppearanceState PlayerCreationState =>
-        FalloutNativeCharacterCreation.ActorState(_pluginStack, _raceSexContract.Player, _character) with { PlayerYoung = _scripts.Session.PlayerYoung };
+    private (FalloutNativeRaceSexSelection Of, bool Young, FalloutActorAppearanceState State)? _playerCreation;
+    /// <summary>The player as they were made. Every ability asks for their race, so it is only put together again once they are made anew.</summary>
+    private FalloutActorAppearanceState PlayerCreationState
+    {
+        get
+        {
+            var young = _scripts.Session.PlayerYoung;
+            if (_playerCreation is { } known && ReferenceEquals(known.Of, _character) && known.Young == young) return known.State;
+            var state = FalloutNativeCharacterCreation.ActorState(_pluginStack, _raceSexContract.Player, _character) with { PlayerYoung = young };
+            _playerCreation = (_character, young, state);
+            return state;
+        }
+    }
 
     private FalloutActorAppearanceState PlayerActorState
     {
@@ -291,7 +303,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         {
             // ACBS is only the bootstrap level. Progression and restored vitals
             // own the current value used by scripts, recipes and leveled lists.
-            if (_vitals is not null) return _vitals.State.Level;
+            if (_vitals is not null) return _vitals.Level;
             var data = _pluginStack.GetEffective(_raceSexContract.Player).ReadSubrecords().Single(subrecord => subrecord.Signature == "ACBS").Data;
             if (data.Length != 24) throw new InvalidDataException("Player ACBS extent is invalid.");
             var level = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(data.Span[8..]);
@@ -307,8 +319,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 (_pipBoy ?? throw new InvalidOperationException("Pip-Boy state owner is absent.")).Reset();
                 break;
             case FalloutReferenceEffectKind.ScriptActivate:
-                GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>()
-                    .Single(owner => owner.IsProcessing()).ScriptActivate(effect.Target!.Value, effect.Argument!.Value, effect.Enable);
+                PlaceEvents().ScriptActivate(effect.Target!.Value, effect.Argument!.Value, effect.Enable);
                 break;
             case FalloutReferenceEffectKind.Hardcore:
                 _scripts.Session.Hardcore = effect.Enable;
@@ -424,9 +435,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 break;
             case FalloutReferenceEffectKind.DefaultActivate:
                 // Somebody out of sight, a quest or a conversation switches something: it does what it does when it is switched.
-                (GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>().FirstOrDefault(events => events.IsProcessing()) ??
-                    throw new NotSupportedException($"Nothing in this place can switch {effect.Target ?? effect.Source}."))
-                    .DefaultActivate(effect.Target ?? effect.Source, effect.Argument);
+                PlaceEvents().DefaultActivate(effect.Target ?? effect.Source, effect.Argument);
                 break;
             case FalloutReferenceEffectKind.SpecialMenu:
                 OpenVigorMenu(effect.Value);

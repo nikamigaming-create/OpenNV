@@ -191,7 +191,7 @@ internal sealed partial class RuntimeNativeActorCombat
             }
         }
         if (!PackageIsIdle(_packageIdleLayer.Clip) || _packageIdleLayer.Clip.Animation.Sequence.CycleType != 0)
-            throw new NotSupportedException("Ordinary package locomotion requires its actual looping Idle0 source owner; furniture/stance handoff is unbound.");
+            throw new NotSupportedException($"Ordinary package locomotion starts from standing, not from {_packageIdleLayer.Clip.Path}.");
         if (_packageMovementLayer is { } movement && PackageIsIdle(movement.Clip) ||
             _packageOutgoingLayers.Any(fade => PackageIsIdle(fade.Layer.Clip) != (fade.Slot == 0)))
             throw new InvalidDataException("Retained package movement slot contains a base-idle group.");
@@ -441,7 +441,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private void PublishPackageAnimationLayers()
     {
         _packageLayerPosePublished = true;
-        if (_headless) return;
+        if (_headless || !NativeActorPace.PoseDue(_actor, ref _lastPosed)) return;
         _packageBlendLayers.Clear();
         var idle = _packageIdleLayer!;
         // Accumulation is extracted into the real actor body. Preserve the

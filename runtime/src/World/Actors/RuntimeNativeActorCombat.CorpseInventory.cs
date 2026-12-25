@@ -51,7 +51,7 @@ internal sealed partial class RuntimeNativeActorCombat
             var muzzle = _embeddedMuzzle;
             _enemyWeapon = null; _enemyWeaponHandling = null; _enemyMuzzle = null; _embeddedMuzzle = null;
             _combatClips.Clear(); _combatAim = null; _combatGrip = null; _combatIdle = null;
-            _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null; _enemyRayExclusions = null;
+            _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null;
             if (muzzle is not null && GodotObject.IsInstanceValid(muzzle)) { muzzle.GetParent()?.RemoveChild(muzzle); muzzle.Free(); }
         }
         else if (_enemyWeaponHandling is { } handling)
@@ -157,7 +157,7 @@ internal sealed partial class RuntimeNativeActorCombat
             {
                 if (muzzle is not null && GodotObject.IsInstanceValid(muzzle)) muzzle.Free();
                 _combatClips.Clear(); _combatAim = null; _combatGrip = null; _combatIdle = null;
-                _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null; _enemyRayExclusions = null;
+                _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null;
             }
             if (_packageWeapon is null) { _packageAim = null; _packageGrip = null; }
         });

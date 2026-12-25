@@ -24,6 +24,7 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     private string? _emissionError;
     private IReadOnlyDictionary<int, Node3D> _nodes = null!;
     private readonly Dictionary<int, Transform3D> _stepTransforms = [];
+    private readonly Dictionary<int, NativeNifWorldAxes.Binding> _sources = [];
     private readonly Random _random = new();
     private ParticleTurbulence? _turbulence;
     private Particle[] _particles = [];
@@ -164,20 +165,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         internal NativeParticleAngleCache DrawAngle;
     }
 
-    internal static Action<string, double>? ConfigureObserver { get; set; }
-
     private ShaderMaterial ConfigureSource(FalloutNifFile file, FalloutNifParticleSystem source,
         IReadOnlyDictionary<int, Node3D> nodes, Material material, float units)
     {
-        var observer = ConfigureObserver;
-        var started = observer is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
-        void Mark(string stage)
-        {
-            if (observer is null) return;
-            var now = System.Diagnostics.Stopwatch.GetTimestamp();
-            observer(stage, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
-            started = now;
-        }
         _source = source; _nodes = nodes; _units = units;
         _data = file.ReadObject(source.Geometry.Data) as FalloutNifParticleData ??
             throw new InvalidDataException("Particle system has no particle data.");
@@ -190,7 +180,6 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             throw new NotSupportedException($"Particle data {_data.Block.Index} has unsupported runtime fields.");
         _modifiers = source.Modifiers.Select(index => file.ReadObject(index) as FalloutNifParticleModifier ??
             throw new InvalidDataException("Particle modifier reference is not a modifier.")).OrderBy(value => value.Order).ToArray();
-        Mark("source-and-modifier-read");
         _parentVelocity = _modifiers.OfType<FalloutNifParticleParentVelocity>().SingleOrDefault();
         if (_parentVelocity?.Damping < 0) throw new InvalidDataException("Parent velocity damping is negative.");
         foreach (var modifier in _modifiers)
@@ -263,7 +252,6 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             }
         }
         ConfigureSpawning(file);
-        Mark("modifier-and-spawn-binding");
         if (!_modifiers.OfType<FalloutNifParticleAgeDeath>().Any() ||
             !_modifiers.Any(value => value.Block.TypeName == "NiPSysPositionModifier") ||
             !_modifiers.OfType<FalloutNifParticleBounds>().Any())
@@ -276,7 +264,6 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         _drawBuffer = new float[checked(_data.Maximum * NativeParticleDrawBuffer.Stride)];
         if (material is not ShaderMaterial shader || shader.ResourceName != NativeNifEffectMaterial.ResourceIdentity)
             throw new NotSupportedException("Particle material has no admitted source shader.");
-        Mark("simulation-buffer-allocation");
         return shader;
     }
 
@@ -377,6 +364,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         throw new NotSupportedException($"Particle channel {link.Variable1}/{link.Variable2} is unsupported.");
     }
 
+    public override void _EnterTree() => _sources.Clear();
+
     public override void _Ready()
     {
         RequireConfigured();
@@ -390,7 +379,7 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         _owed += delta; var (seen, pace) = Attention();
         if (_owed < pace) return;
         var span = _owed; _owed = 0;
-        BeginParentMotion(span); Advance((float)span, pace > 0 ? 1f / 15f : 1f / 60f); EndParentMotion();
+        BeginParentMotion(span); Advance((float)span, pace >= .05 ? 1f / 15f : pace > .02 ? 1f / 30f : 1f / 60f); EndParentMotion();
         if (seen) Publish();
     }
 
@@ -406,7 +395,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         var eyes = camera.GlobalTransform; var away = middle - eyes.Origin;
         // Both eyes of a headset look well within the half of the world before the face.
         if (away.Dot(-eyes.Basis.Z.Normalized()) < -(reach + 4)) return (false, .1);
-        return (true, away.Length() - reach > 110 ? .05 : 0);
+        // Up close it moves with every picture, further off sixty, thirty and twenty times a second.
+        var far = away.Length() - reach;
+        return (true, far > 110 ? .05 : far > 50 ? 1 / 30.0 : far > 15 ? 1 / 60.0 : 0);
     }
 
     internal void Advance(float delta, float longest = 1f / 60f)
@@ -647,7 +638,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     {
         var cacheable = _advancing && LifecycleEvent is null;
         if (cacheable && _stepTransforms.TryGetValue(index, out var retained)) return retained;
-        var source = NativeNifWorldAxes.Effective(_nodes[index]);
+        if (!_sources.TryGetValue(index, out var binding)) _sources.Add(index, binding = new(_nodes[index]));
+        var source = binding.Refresh();
         var transform = _source.WorldSpace ? source.GlobalTransform :
             GlobalTransform.AffineInverse() * source.GlobalTransform;
         if (cacheable) _stepTransforms.Add(index, transform);

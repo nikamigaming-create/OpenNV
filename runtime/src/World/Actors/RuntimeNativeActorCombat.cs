@@ -30,9 +30,6 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         _world.PlayerInCombat);
     internal bool CanReceiveExplosionDamage => EffectiveEnabled && !Dead;
     internal IEnumerable<Vector3> CorpseAimPoints => _ragdoll?.Active == true ? _ragdoll.AimPoints : [];
-    internal IEnumerable<Rid> CollisionRids => _actor.FindChildren("*", "", true, false)
-        .OfType<CollisionObject3D>().Prepend(_actor as CollisionObject3D).Where(value => value is not null)
-        .Select(value => value!.GetRid());
     internal string? Error { get; private set; }
     internal object Observation => new
     {
@@ -109,7 +106,6 @@ internal sealed partial class RuntimeNativeActorCombat : Node
 
     public override void _Ready()
     {
-        AddToGroup(CombatActorsGroup);
         _state.QuerySpatialPlacement = CaptureSpatialPlacement;
         // Publish only after this actual process entered the live scene. A cold
         // or previously materialized actor without the field stays unknown.

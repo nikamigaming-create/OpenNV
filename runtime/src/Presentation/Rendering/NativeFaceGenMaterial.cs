@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -172,6 +173,7 @@ internal static class NativeFaceGenMaterial
         uniform float source_glossiness;
         varying float source_specular_mask;
         {{NativeNifPointLighting.ShaderSource}}
+        {{NativeRayProgram.Reading}}
 
         void fragment() {
             {{alphaTest}}
@@ -187,7 +189,7 @@ internal static class NativeFaceGenMaterial
             vec3 tangent_normal = normalize(normal_sample.rgb * 2.0 - vec3(1.0));
             NORMAL = normalize(TANGENT * tangent_normal.x + BINORMAL * tangent_normal.y + NORMAL * tangent_normal.z);
             ALBEDO = face_color;
-            EMISSION = face_color * (source_ambient_rgb + owned_point_irradiance(VERTEX, NORMAL, VIEW, true));
+            EMISSION = face_color * (source_ambient_rgb * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz) + owned_point_irradiance(VERTEX, NORMAL, VIEW, true));
             EMISSION = owned_output_color(EMISSION);
             SPECULAR = 0.0;
         }
@@ -195,12 +197,13 @@ internal static class NativeFaceGenMaterial
         void light() {
             if (!owned_isolated_world) {
                 float diffuse = max(dot(NORMAL, LIGHT), 0.0);
+                float open = LIGHT_IS_DIRECTIONAL ? min(ATTENUATION, owned_sun_seen(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz)) : ATTENUATION * owned_lamp_seen(SPECULAR_AMOUNT, FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz);
                 float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
                 float backscatter = 0.5 * max(dot(VIEW, -LIGHT), 0.0) * grazing * grazing;
                 // Godot supplies LIGHT_COLOR multiplied by PI; the source light RGB
                 // has no Lambertian 1/PI normalization.
-                DIFFUSE_LIGHT += (diffuse + backscatter) * (LIGHT_COLOR / PI) * ATTENUATION;
-                SPECULAR_LIGHT += source_specular * source_specular_mask * (LIGHT_COLOR / PI) * ATTENUATION *
+                DIFFUSE_LIGHT += (diffuse + backscatter) * (LIGHT_COLOR / PI) * open;
+                SPECULAR_LIGHT += source_specular * source_specular_mask * (LIGHT_COLOR / PI) * open *
                     pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), source_glossiness);
             }
         }
@@ -209,14 +212,12 @@ internal static class NativeFaceGenMaterial
     private static Texture2D Load(RuntimeLiveContentSource content, string path)
     {
         var cache = Textures.GetValue(content, _ => new(StringComparer.OrdinalIgnoreCase));
-        if (cache.TryGetValue(path, out var texture))
-            return texture;
+        lock (cache) if (cache.TryGetValue(path, out var ready)) return ready;
         if (!content.TryRead(path, null, out var bytes, out var identity))
             throw new FileNotFoundException($"Source FaceGen texture is missing: {path}");
-        texture = NativeDdsTexture.Load(bytes, identity);
+        var texture = NativeDdsTexture.Load(bytes, identity);
         texture.SetMeta("opennv_source_texture", identity);
-        cache.Add(path, texture);
-        return texture;
+        lock (cache) return cache.TryAdd(path, texture) ? texture : cache[path];
     }
 
     private static Texture2D Load(RuntimeLiveContentSource content, FalloutFaceGenTextureInput input)

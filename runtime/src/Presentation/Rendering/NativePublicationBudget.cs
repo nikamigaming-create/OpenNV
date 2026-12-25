@@ -18,7 +18,7 @@ internal static class NativePublicationBudget
         if (distant) _distantPending = pending; else _nearPending = pending;
     }
     // A flying eye crosses land much faster than a player walks, and nothing it does waits on input.
-    internal static double Milliseconds => Loading ? 40 : FreeFlight.Active ? Filming ? 80 : 9 : 2;
+    internal static double Milliseconds => Loading || FreeFlight.Settling ? 40 : FreeFlight.Active ? Filming ? 80 : 9 : 2;
     /// <summary>The loading screen is up: nothing on it waits for a frame.</summary>
     internal static bool Loading { get; set; }
     // A film written frame by frame has no clock to keep up with.

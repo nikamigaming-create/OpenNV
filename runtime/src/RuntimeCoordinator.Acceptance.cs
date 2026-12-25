@@ -27,6 +27,8 @@ public partial class RuntimeCoordinator
         // XR controls use their explicit ray/input adapter and GUI projection.
         GetViewport().PhysicsObjectPicking = false;
         GetViewport().UseXR = true;
+        // The edges of the desktop picture are smoothed after it is drawn, which smears what a headset shows close to the eye.
+        GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
         _nativeXr = new(_configuration)
         {
             BoardRequested = _options.GetValueOrDefault("presentation") == "openxr-hex"

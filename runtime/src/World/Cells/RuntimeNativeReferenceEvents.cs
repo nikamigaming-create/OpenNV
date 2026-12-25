@@ -20,6 +20,28 @@ internal partial class RuntimeNativeReferenceEvents : Node
         internal FalloutActivationRelayDelivery? PendingRelay;
         internal Node3D? Node = Presentation;
         internal bool ActorScriptStarted;
+
+        private bool _crossed = true;
+        private FalloutFormKey[] _inside = [];
+
+        /// <summary>Who is in the trigger. The engine says when somebody goes in or out, and only then is it asked who is left.</summary>
+        internal FalloutFormKey[] Inside(Func<Node, FalloutFormKey?> who)
+        {
+            if (!_crossed || Trigger is null) return _inside;
+            _crossed = false;
+            using var bodies = (Godot.Collections.Array)Trigger.GetOverlappingBodies();
+            using var areas = (Godot.Collections.Array)Trigger.GetOverlappingAreas();
+            return _inside = [.. bodies.Concat(areas).Select(node => who(node.As<Node>())).OfType<FalloutFormKey>().Distinct()];
+        }
+
+        internal void WatchTrigger()
+        {
+            if (Trigger is null) return;
+            Trigger.BodyEntered += _ => _crossed = true;
+            Trigger.BodyExited += _ => _crossed = true;
+            Trigger.AreaEntered += _ => _crossed = true;
+            Trigger.AreaExited += _ => _crossed = true;
+        }
     }
 
     private FalloutPluginStack _records = null!;
@@ -130,7 +152,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
             if (old.Trigger is { } trigger) { GamebryoReferenceEnableRuntime.Apply(trigger, false); trigger.QueueFree(); }
             _bindings.Remove(key);
         }
-        var presentation = root.GetChildren().OfType<RuntimeNativeReferencePresentation>().SingleOrDefault();
+        // A place has thousands of children, so its presentation is looked for among them only once.
+        var presentation = _presentation?.GetParent() == root ? _presentation : root.GetChildren().OfType<RuntimeNativeReferencePresentation>().SingleOrDefault();
         // The presentation owner already indexes complete resident models and
         // excludes its inactive warm cache. Do not rediscover that same graph
         // through thousands of native metadata calls at every grid boundary.
@@ -163,9 +186,12 @@ internal partial class RuntimeNativeReferenceEvents : Node
             {
                 instance.ScriptError ??= "Contact binding: " + error.Message;
             }
-            _bindings.Add(reference.FormKey, new(reference, instance, cell.BaseObjects[reference.Base].Signature,
-                node, trigger, new()));
+            var binding = new Binding(reference, instance, cell.BaseObjects[reference.Base].Signature, node, trigger, new());
+            binding.WatchTrigger();
+            _bindings.Add(reference.FormKey, binding);
         }
+        // Volumes that wait to be entered come first.
+        _attended = [.. _bindings.Values.Where(NeedsAttention).OrderByDescending(binding => binding.Trigger is not null)];
         if (_presentation != presentation)
         {
             if (_presentation is not null) _presentation.Materialized -= BindMaterialized;
@@ -194,6 +220,9 @@ internal partial class RuntimeNativeReferenceEvents : Node
         }
         return nodes;
     }
+
+    /// <summary>Gives a resident reference the body that was put up for it after its place became resident.</summary>
+    internal void BindArrival(FalloutFormKey reference, Node3D node) => BindMaterialized(reference, node);
 
     private void BindMaterialized(FalloutFormKey reference, Node3D node)
     {
@@ -247,7 +276,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
                 return true;
             }
             if (binding.Signature == "NPC_" && !binding.Instance.PlayerTeammate && PickPocket?.Invoke(reference) == true) return true;
-            binding.PendingActivation = _records.RuntimeFormKey(0x14);
+            Activate(binding, _records.RuntimeFormKey(0x14));
             binding.PendingPlayerInput = true;
             GD.Print($"OPENNV_NATIVE_REFERENCE_ACTIVATE reference={reference} queued=true");
             return true;
@@ -347,15 +376,13 @@ internal partial class RuntimeNativeReferenceEvents : Node
         if (binding.Instance.DeletePending || !_world.AllowsActivation(reference, actor)) return;
         if (!runOnActivate) { DefaultActivate(reference, actor); return; }
         if (binding.PendingActivation is not null) return; // told twice before it could answer once
-        binding.PendingActivation = actor;
+        Activate(binding, actor);
     }
 
     internal bool IsCurrentFurniture(FalloutFormKey actor, FalloutFormKey furniture)
     {
         if (_records.RuntimeFormId(actor) == 0x14) return Player?.CurrentFurniture == furniture;
-        if (_bindings.GetValueOrDefault(actor)?.Node is RuntimeNativeNpc npc)
-            return npc.CurrentFurniture == furniture;
-        throw new NotSupportedException($"Furniture query actor {actor} has no resident runtime owner.");
+        return _bindings.GetValueOrDefault(actor)?.Node is RuntimeNativeNpc npc && npc.CurrentFurniture == furniture;
     }
 
     private int GetSitting(FalloutFormKey actor) => _records.RuntimeFormId(actor) == 0x14
@@ -403,18 +430,34 @@ internal partial class RuntimeNativeReferenceEvents : Node
         QueueActivationRelays((float)delta);
         // Only a script can unload this cell or open a menu, so the engine is asked again after one ran and not once for every object.
         _scriptRan = true;
-        foreach (var binding in _bindings.Values)
+        foreach (var binding in _attended.Concat(TakeEventful()))
         {
-            if (binding.Trigger is null) continue;
             if (!StillAdmitted(tree)) return;
             ProcessBinding(binding, tree, delta);
         }
-        foreach (var binding in _bindings.Values)
-        {
-            if (binding.Trigger is not null) continue;
-            if (!StillAdmitted(tree)) return;
-            ProcessBinding(binding, tree, delta);
-        }
+    }
+
+    // Nearly everything placed is a wall, a plant or a stone. Only these few need a look in every frame; the rest is looked at when something happens to it.
+    private Binding[] _attended = [];
+    private readonly HashSet<FalloutFormKey> _activated = [];
+
+    private static bool NeedsAttention(Binding binding) =>
+        binding.Trigger is not null || binding.Instance.Script is not null || binding.Signature is "NPC_" or "CREA" or "CONT";
+
+    private Binding[] TakeEventful()
+    {
+        if (_activated.Count == 0 && _world.PendingHitEventCount == 0 && _world.PendingGrabs.Count == 0) return [];
+        var eventful = _activated.Concat(_world.HitEvents.PendingReferences).Concat(_world.PendingGrabs).Distinct()
+            .Select(reference => _bindings.GetValueOrDefault(reference)).OfType<Binding>()
+            .Where(binding => !NeedsAttention(binding)).ToArray();
+        _activated.Clear();
+        return eventful;
+    }
+
+    private void Activate(Binding binding, FalloutFormKey actor)
+    {
+        binding.PendingActivation = actor;
+        _activated.Add(binding.Reference.FormKey);
     }
 
     private bool _scriptRan;
@@ -502,16 +545,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
                 FalloutGameSettingFloats.Read(_records, "fDyingTimer"),
                 _host.IsTalking?.Invoke(binding.Reference.FormKey) == true))
             events.Add(new("OnDeath", injury.Killer));
-        if (enabled && binding.Trigger is { } trigger)
-        {
-            var bodies = trigger.GetOverlappingBodies();
-            var areas = trigger.GetOverlappingAreas();
-            using var bodiesOwner = (Godot.Collections.Array)bodies;
-            using var areasOwner = (Godot.Collections.Array)areas;
-            var contacts = bodies.Cast<Node>().Concat(areas).Select(Contact).Where(key => key is not null)
-                .Select(key => key!.Value).Distinct().ToArray();
-            events.AddRange(binding.Contacts.Advance(contacts));
-        }
+        if (enabled && binding.Trigger is not null && binding.Inside(Contact) is var inside && (inside.Length != 0 || !binding.Contacts.Empty))
+            events.AddRange(binding.Contacts.Advance(inside));
         if (hasPackageEvents) events.AddRange(packageBatch!.Events);
         if (hasHitEvents) events.AddRange(hitBatch!.Events);
         if (grabBatch?.Grab > 0) events.Add(new("OnGrab", _records.RuntimeFormKey(0x14)));

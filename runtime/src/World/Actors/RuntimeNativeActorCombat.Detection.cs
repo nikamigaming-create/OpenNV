@@ -70,7 +70,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_context is null || !_actor.IsInsideTree() || !_context.Resident(_actor.GlobalPosition)) return null;
         if (target == _records.RuntimeFormKey(0x14))
             return _context.Player() is not { CollisionResident: true } player ? null : _context.Vitals().HitPoints > 0 && Perceives(null, player);
-        if (CombatActors.SingleOrDefault(actor => actor._state.Reference == target) is not { } seen) return null;
+        if (CombatActor(target) is not { } seen) return null;
         if (seen == this || seen.Dead || !seen.EffectiveEnabled) return false;
         return _context.Resident(seen._actor.GlobalPosition) ? Perceives(seen, _context.Player()) : null;
     }
@@ -83,11 +83,7 @@ internal sealed partial class RuntimeNativeActorCombat
     internal bool SearchesPlayer => FightsPlayer && Astray || _state.Investigation?.Maker == _records.RuntimeFormKey(0x14);
 
     /// <summary>Everybody near who notices the player at this moment.</summary>
-    internal static IReadOnlyList<RuntimeNativeActorCombat> Onlookers(SceneTree tree, FalloutFormKey player)
-    {
-        var nodes = tree.GetNodesInGroup(CombatActorsGroup); using var lifetime = (Godot.Collections.Array)nodes;
-        return [.. nodes.OfType<RuntimeNativeActorCombat>().Where(actor => !actor.IsQueuedForDeletion() && actor.Notices(player))];
-    }
+    internal static IReadOnlyList<RuntimeNativeActorCombat> Onlookers(FalloutFormKey player) => [.. Present.Where(actor => actor.Notices(player))];
 
     private bool Notices(FalloutFormKey target)
     {

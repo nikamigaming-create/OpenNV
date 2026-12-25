@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 using OpenNV.Runtime.SceneGraph;
 using OpenNV.Runtime.World.Actors;
 
@@ -41,6 +42,9 @@ internal partial class RuntimeNativeReferencePresentation
         }).ToArray();
         foreach (var (controller, state) in restored) controller.RestoreObjectState(state);
         _objectControllers[key] = controllers;
+        // Scenery that nothing moves is there for the rays; the rest casts into the shadow maps.
+        if (controllers.Length == 0 && !sourceNodes.OfType<RuntimeNifRigidBody>().Any(body => !body.Freeze))
+            NativeRayScene.Admit(node, NativeRayScene.Near, node.Visible);
         if (RuntimeNativeDoorMotion.HasOpenClose(controllers)) _doorNodes.Add(key, node);
         _animationInstances[key] = instance;
         if (managed.Length != 0)

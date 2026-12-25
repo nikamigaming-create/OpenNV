@@ -203,7 +203,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private IEnumerable<FalloutFormKey> Onlookers(FalloutFormKey? except)
     {
         var world = _scripts.References!;
-        return RuntimeNativeActorCombat.Onlookers(GetTree(), PlayerKey).Select(actor => actor.Who).Where(actor => actor != except && !world.Get(actor).PlayerTeammate);
+        return RuntimeNativeActorCombat.Onlookers(PlayerKey).Select(actor => actor.Who).Where(actor => actor != except && !world.Get(actor).PlayerTeammate);
     }
 
     // ---- other people's things
@@ -233,7 +233,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (!_stolen.TryGetValue(owner, out var goods)) _stolen.Add(owner, goods = []);
         goods.AddRange(things);
         // At first they only want it back. Who has had to ask too often does not ask any more.
-        if (before < FalloutGameSettingIntegers.Read(_pluginStack, "iStealWarnings") && witnesses.Any(who => RuntimeNativeActorCombat.SendAfterThief(GetTree(), who, owner))) return;
+        if (before < FalloutGameSettingIntegers.Read(_pluginStack, "iStealWarnings") && witnesses.Any(who => RuntimeNativeActorCombat.SendAfterThief(who, owner))) return;
         TurnAgainst(owner, witnesses, "Steal");
     }
 

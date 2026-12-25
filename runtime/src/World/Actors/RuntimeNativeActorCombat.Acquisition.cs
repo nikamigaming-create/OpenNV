@@ -29,6 +29,7 @@ internal sealed partial class RuntimeNativeActorCombat
             var seen = player.Visibility?.Invoke() ?? 1;
             if (seen > 0 && distance <= maximumDistanceSquared * seen * seen) candidates.Add((_records.RuntimeFormKey(0x14), null, distance));
         }
+        var letsPass = Routine?.NoWarning == true;
         // Eligibility comes from the winning actor and faction state, including
         // script changes. Nearest noticed eligibility is a deterministic initial
         // selection policy; retail threat weighting remains a separate owner.
@@ -40,6 +41,7 @@ internal sealed partial class RuntimeNativeActorCombat
             var relation = _world.ActorRelation(_state.Reference, candidate.Reference);
             var (initiates, warns) = _threat!.AcquisitionAt(relation, candidate.DistanceSquared,
                 _detectRange, _skeleton.UnitsToMetres);
+            warns &= !letsPass;
             var eligible = initiates || warns;
             bool? noticed = eligible ? Perceives(candidate.Actor, player) : null;
             decisions.Add(new { reference = candidate.Reference, candidate.DistanceSquared, relation, eligible, noticed, warns });

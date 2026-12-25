@@ -18,10 +18,9 @@ internal sealed partial class RuntimeNativeActorCombat
     internal bool MindsProperty => _claim is not null || _trespass is not null;
 
     /// <summary>Sends somebody after the player to get their things back. False when they are in no state to go.</summary>
-    internal static bool SendAfterThief(SceneTree tree, FalloutFormKey who, FalloutFormKey owner)
+    internal static bool SendAfterThief(FalloutFormKey who, FalloutFormKey owner)
     {
-        var nodes = tree.GetNodesInGroup(CombatActorsGroup); using var lifetime = (Godot.Collections.Array)nodes;
-        if (nodes.OfType<RuntimeNativeActorCombat>().FirstOrDefault(actor => !actor.IsQueuedForDeletion() && actor._state.Reference == who) is not { } sent ||
+        if (PresentAs(who) is not { } sent ||
             sent.Dead || sent.HeldStill || sent.Lifeless || sent._context is null || sent._propertyRest > 0 || sent._state.Engagement is not null) return false;
         sent._claim ??= new(owner); return true;
     }

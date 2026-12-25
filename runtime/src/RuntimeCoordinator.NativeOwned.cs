@@ -6,6 +6,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 using OpenNV.Runtime.World.Cells;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.Diagnostics.Parity;
@@ -36,10 +37,10 @@ public partial class RuntimeCoordinator
     private readonly FalloutPlayerInventory _nativeInventory = new();
     private FalloutCellScene? _nativeInitialCell;
     private FalloutCellScene? _nativeActiveCell;
-    private Node3D? _nativeCurrentCellRoot;
+    private SceneGraph.NativeCellRoot? _nativeCurrentCellRoot;
     private readonly Dictionary<string, RuntimeNativeNifPrototype> _nativeNifPrototypes =
         new(StringComparer.OrdinalIgnoreCase);
-    private Node3D? _nativePrewarmedInitialCellRoot;
+    private SceneGraph.NativeCellRoot? _nativePrewarmedInitialCellRoot;
     private RuntimeNativePlayer? _nativePlayer;
     private FalloutOpeningControlGraph? _nativeOpeningControls;
     private FalloutOpeningStageTransitionGraph? _nativeOpeningTransitions;
@@ -418,6 +419,7 @@ public partial class RuntimeCoordinator
         _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics); _nativePluginStack.Difficulty.Level = _settings.Difficulty;
         // The whole of the source is looked through for scripts while the rest is read.
         var records = _nativePluginStack; var embedded = Task.Run(() => records.CountEmbeddedQuestScripts(_nativeIndexCancellation.Token));
+        _ = Task.Run(() => FalloutDialogueTopic.IndexTopics(records));
         var startup = FalloutStartupScripts.Start(_nativePluginStack);
         GD.Print($"OPENNV_SCRIPT_STARTUP files={startup.Files} settings={startup.Writes} " +
             $"missingSettings={startup.MissingSettings} stats={startup.ExtraMiscStats.Count}");
@@ -891,7 +893,7 @@ public partial class RuntimeCoordinator
             if (grid is not null)
             {
                 SetLoadingStatus("Preparing the distant world");
-                await root.GetChildren().OfType<RuntimeNativeExteriorLod>().Single()
+                await root.DistantLand!
                     .PrepareInitialSelection(GetViewport().GetCamera3D().GlobalPosition);
             }
             GD.Print(
@@ -944,12 +946,12 @@ public partial class RuntimeCoordinator
         MeasureNativeLoadStep("script-presentation-publication", () => AddChild(scripts));
     }
 
-    private Node3D BuildNativeCellRoot(
+    private SceneGraph.NativeCellRoot BuildNativeCellRoot(
         FalloutCellScene cell,
         FalloutDoorTransition? transition,
         bool sourceSide, float[]? playerSourcePosition = null)
     {
-        var root = new Node3D { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
+        var root = new SceneGraph.NativeCellRoot { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
         try
         {
             PopulateNativeCellRoot(root, cell, transition, sourceSide, playerSourcePosition);
@@ -963,7 +965,7 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private void PopulateNativeCellRoot(Node3D root, FalloutCellScene cell,
+    private void PopulateNativeCellRoot(SceneGraph.NativeCellRoot root, FalloutCellScene cell,
         FalloutDoorTransition? transition, bool sourceSide, float[]? playerSourcePosition)
     {
         BeginNativeCellRoot(cell);
@@ -972,12 +974,12 @@ public partial class RuntimeCoordinator
         CompleteNativeCellRoot(root, cell, playerSourcePosition);
     }
 
-    private async Task<Node3D> BuildNativeCellRootResponsive(FalloutCellScene cell,
+    private async Task<SceneGraph.NativeCellRoot> BuildNativeCellRootResponsive(FalloutCellScene cell,
         FalloutDoorTransition? transition, bool sourceSide, float[]? playerSourcePosition = null)
     {
         _ = transition;
         _ = sourceSide;
-        var root = new Node3D { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
+        var root = new SceneGraph.NativeCellRoot { Name = RuntimeNativeExteriorEnvironment.CellRoot + cell.Cell.FormKey };
         var total = Stopwatch.StartNew();
         var budget = new NativeCellConstructionBudget();
         var referenceWatch = new Stopwatch();
@@ -986,20 +988,26 @@ public partial class RuntimeCoordinator
         double maximumStepMilliseconds = 0;
         FalloutFormKey? maximumReference = null;
         FalloutFormKey? maximumStepReference = null;
+        var builds = new NativePlaceBuilds();
         try
         {
-            var preparedModels = await PrepareStaticModels(cell, RuntimeLiveContentSource.Current!,
+            var preparedModels = await PrepareModels(cell, RuntimeLiveContentSource.Current!,
                 _nativeNifPrototypes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
                 _configuration.World.GameUnitsToMeters, _nativeIndexCancellation.Token);
+            AdoptPrototypes(preparedModels);
             BeginNativeCellRoot(cell);
+            foreach (var reference in cell.References) BeginBuild(builds, cell, reference);
             var arrival = ActorSelectionArrival(cell, playerSourcePosition);
             foreach (var reference in cell.References)
             {
                 if (_nativeSessionTransitioning || _retiringNativeSession)
                     throw new OperationCanceledException("CELL construction session retired.");
                 referenceWatch.Restart();
-                var stepMilliseconds = await PlaceNativeCellReferenceResponsive(root, cell, reference, budget,
-                    cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path) : null, arrival);
+                await builds.Made(reference.FormKey).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+                var step = budget.BeginStep();
+                PlaceNativeCellReference(root, cell, reference, builds, arrival,
+                    cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path)?.Source : null);
+                var stepMilliseconds = budget.CompleteStep(step);
                 if (stepMilliseconds > maximumStepMilliseconds)
                 { maximumStepMilliseconds = stepMilliseconds; maximumStepReference = reference.FormKey; }
                 referenceWatch.Stop();
@@ -1033,6 +1041,7 @@ public partial class RuntimeCoordinator
                 throw new AggregateException("CELL construction and staged actor retirement failed.", error, retirementError);
             throw;
         }
+        finally { await builds.Discard(); }
     }
 
     private void BeginNativeCellRoot(FalloutCellScene cell)
@@ -1050,10 +1059,16 @@ public partial class RuntimeCoordinator
         sourcePosition is null ? null : new(cell.Cell.FormKey, [.. sourcePosition], [0, 0, 0]);
 
     private void PlaceNativeCellReference(Node3D root, FalloutCellScene cell, FalloutPlacedReference reference,
-        FalloutNifFile? preparedModel = null, Node3D? preparedStaticRoot = null, FalloutReferencePlacement? playerArrival = null)
+        NativePlaceBuilds? builds = null, FalloutReferencePlacement? playerArrival = null, FalloutNifFile? preparedModel = null)
     {
         var previousChildren = root.GetChildCount();
-        try { PlaceNativeReference(root, cell, reference, preparedModel: preparedModel, preparedStaticRoot: preparedStaticRoot, playerArrival: playerArrival); }
+        Node3D? copy = null; RuntimeNativeNpc? person = null; RuntimeNativeCreature.Body? creature = null;
+        try
+        {
+            copy = builds?.Scenery.Take(reference.FormKey); person = builds?.People.Take(reference.FormKey); creature = builds?.Creatures.Take(reference.FormKey);
+            PlaceNativeReference(root, cell, reference, preparedModel: preparedModel, preparedNpc: person, preparedStaticRoot: copy, preparedCreature: creature,
+                playerArrival: playerArrival);
+        }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             // Reject the whole failed reference. Other source references
@@ -1061,9 +1076,10 @@ public partial class RuntimeCoordinator
             // missing in the parity denominator, never a substitute draw.
             RejectNativeCellReference(root, reference, previousChildren, error);
         }
+        finally { FreeUnplaced(copy); FreeUnplaced(person); creature?.Dispose(); }
     }
 
-    private void CompleteNativeCellRoot(Node3D root, FalloutCellScene cell, float[]? playerSourcePosition)
+    private void CompleteNativeCellRoot(SceneGraph.NativeCellRoot root, FalloutCellScene cell, float[]? playerSourcePosition)
     {
         const string parityScope = "world/active-cell";
         var presentation = new RuntimeNativeReferencePresentation(_nativeReferences!, cell.References,
@@ -1081,7 +1097,7 @@ public partial class RuntimeCoordinator
         // Trees and shrubs indoors stand there for good; only the open land hands its pieces over with the distance.
         if (cell.Cell.Worldspace is null)
             foreach (var piece in root.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().Where(NativeExteriorDetailBlend.Outdoors))
-                piece.SetInstanceShaderParameter(NativeExteriorDetailBlend.Kind, 0);
+                NativeExteriorDetailBlend.Mark(piece, 0);
         var coverage = _parityObservations.Snapshot();
         var missing = coverage.Missing.Count(identity =>
             identity.StartsWith(parityScope + "/", StringComparison.Ordinal));
@@ -1089,25 +1105,23 @@ public partial class RuntimeCoordinator
             $"OPENNV_NATIVE_CELL_READY cell={cell.Cell.FormKey} " +
             $"residentPrototypes={_nativeNifPrototypes.Count} discovered={cell.References.Count} " +
             $"observed={cell.References.Count - missing} missing={missing} " +
-            $"runtimePresence={(missing == 0 ? "complete" : "incomplete")} parity=unmeasured " +
+            $"runtimePresence={(!ParityObserved ? "unobserved" : missing == 0 ? "complete" : "incomplete")} parity=unmeasured " +
             "source=live-retail-files");
 
     }
 
     private void PlaceNativeReference(Node3D root, FalloutCellScene cell, FalloutPlacedReference reference,
         bool materializeDisabled = false, bool observe = true, FalloutNifFile? preparedModel = null, RuntimeNativeNpc? preparedNpc = null,
-        Node3D? preparedStaticRoot = null, RuntimeNativeCreature.PreparedGeometry? preparedCreature = null,
+        Node3D? preparedStaticRoot = null, RuntimeNativeCreature.Body? preparedCreature = null,
         FalloutReferencePlacement? playerArrival = null)
     {
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned source is absent.");
-        const string parityScope = "world/active-cell";
         if (!cell.BaseObjects.TryGetValue(reference.Base, out var baseObject))
             throw new InvalidDataException(
                 $"Live CELL reference {reference.FormKey} has no decoded base object.");
         void Observe(string disposition)
         {
-            if (observe) _parityObservations.Observe(parityScope, $"{cell.Cell.FormKey}/{reference.FormKey}",
-                NativeReferenceState(reference, baseObject, disposition));
+            if (observe) ObserveNativeReference(cell, reference, disposition);
         }
         if (!materializeDisabled && !_nativeReferences!.IsEnabled(reference.FormKey))
         {
@@ -1268,7 +1282,7 @@ public partial class RuntimeCoordinator
                 MarkPublication("template");
                 actor = RuntimeNativeCreature.Create(_nativePluginStack!, source, reference,
                     _nativeReferences!.Get(reference.FormKey), _configuration.World.GameUnitsToMeters,
-                    tracePreparation: _options.ContainsKey("live-harness"), preparedGeometry: preparedCreature);
+                    body: preparedCreature);
                 MarkPublication("create");
                 actor.Transform = ReferenceTransform(reference);
                 try { RuntimeNativeActorContacts.Configure(actor, actor.Skeleton, _configuration.Player.CollisionLayer); }
@@ -1394,8 +1408,7 @@ public partial class RuntimeCoordinator
         // explicit source playback retain their independent ownership.
         // The same startup selector applies to every placed record class.
         var instance = preparedStaticRoot is not null
-            ? RuntimeNativeNifPrototype.PlaceOwnedRoot(preparedStaticRoot, preparedModel ??
-                throw new InvalidDataException("Prepared static root has no source model."), ReferenceTransform(reference))
+            ? RuntimeNativeNifPrototype.PlaceOwnedRoot(preparedStaticRoot, _nativeNifPrototypes[baseObject.ModelPath].Source, ReferenceTransform(reference))
             : _nativeNifPrototypes[baseObject.ModelPath].InstantiatePlaced(ReferenceTransform(reference),
                 autoStartManagedLoops: false);
         instance.Name = $"Reference_{reference.FormKey}";
@@ -1526,7 +1539,7 @@ public partial class RuntimeCoordinator
         var targetScene = grid?.Scene ?? transition.DestinationScene;
         var followerEntry = new FalloutReferencePlacement(targetScene.Cell.FormKey, entry.Position, entry.RotationRadians);
         var followers = BeginFollowerTransfer(current, followerEntry);
-        Node3D? targetRoot = null;
+        SceneGraph.NativeCellRoot? targetRoot = null;
         var previousPresentation = _nativeReferencePresentation!;
         IReadOnlyList<(FalloutFormKey Reference, Transform3D Pose, Vector3 Velocity)> retiredActors = [];
         FalloutReferenceWorld.RegionCellEntry? regionEntry = null;
@@ -1558,7 +1571,7 @@ public partial class RuntimeCoordinator
             if (grid is not null)
             {
                 SetLoadingStatus("Preparing the distant world");
-                await targetRoot.GetChildren().OfType<RuntimeNativeExteriorLod>().Single().PrepareInitialSelection(arrival.Origin);
+                await targetRoot.DistantLand!.PrepareInitialSelection(arrival.Origin);
             }
             CommitNativeWorldTransfer(current, active, targetRoot, targetScene, arrival);
             regionEntry.Commit();
@@ -1577,12 +1590,13 @@ public partial class RuntimeCoordinator
         catch (Exception error)
         {
             regionEntry?.Dispose();
-            var retirementError = DiscardNativeStagedSubtree(targetRoot);
+            if (targetRoot is not null) DetachDistantLand(targetRoot);
+            var retirementError = DiscardNativeStagedSubtree(targetRoot); ReturnDistantLand(current, active);
             sky.Restore(previousSky);
             // The staged destination changed shared material uniforms. Restore
             // their surviving owner even when source values have not changed.
             current.GetChildren().OfType<RuntimeNativeCellLighting>().SingleOrDefault()?.Publish();
-            current.GetChildren().OfType<RuntimeNativeExteriorEnvironment>().SingleOrDefault()?.Republish();
+            current.Environment?.Republish();
             RollbackFollowerTransfer(followers);
             previousPresentation.RestoreRetiredActors(retiredActors);
             current.GetChildren().OfType<RuntimeNativeReferenceEvents>().Single().SetResidency(active, current);
@@ -1606,7 +1620,7 @@ public partial class RuntimeCoordinator
             "source=live-retail-files");
     }
 
-    private void SetNativeActiveCell(Node3D root, FalloutCellScene cell)
+    private void SetNativeActiveCell(SceneGraph.NativeCellRoot root, FalloutCellScene cell)
     {
         RequireNativeActorPublication(root);
         ArgumentNullException.ThrowIfNull(root);
@@ -1661,13 +1675,13 @@ public partial class RuntimeCoordinator
             _configuration.World.GameUnitsToMeters,
             _configuration.Renderer.PointLightEnergyScale,
             _configuration.Renderer.MinimumPointLightEnergy,
-            _configuration.Renderer.AuthoredPointLightShadows,
             _nativePluginStack,
             region => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
                 .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour), sourceModel);
         if (sourceModel is null) light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
         try { attachment.AddChild(light); }
         catch { light.Free(); throw; }
+        LampShadows.Join(light);
     }
 
     private void AddNativePlayer(FalloutCellScene initialCell, FalloutReferencePlacement? startupPlacement = null)
@@ -1740,6 +1754,7 @@ public partial class RuntimeCoordinator
             ScriptEngine = this,
             SourceManualSaveWriter = CreateNativeCheckpoint,
             SourceManualSaveBlocker = NativeSourceManualSaveBlocker,
+            PlaceEvents = () => _nativeReferenceEvents ?? throw new NotSupportedException("There is no place yet whose things could do anything."),
             ReferencePresentation = () => _nativeReferencePresentation ??
                 throw new InvalidOperationException("Native reference presentation is absent."),
             SayToCompleted = receipt => _nativeOpeningStageDriver!.DispatchSpeechCompletion(receipt),
@@ -1790,7 +1805,7 @@ public partial class RuntimeCoordinator
             "owner=character-body controls=live-qust-sctx source=live-retail-files");
     }
 
-    private void AddNativeCellEnvironment(Node3D root, FalloutCellScene cell)
+    private void AddNativeCellEnvironment(SceneGraph.NativeCellRoot root, FalloutCellScene cell)
     {
         var lighting = cell.Cell.Lighting ??
             throw new InvalidDataException(
@@ -1821,7 +1836,8 @@ public partial class RuntimeCoordinator
             Name = $"NativeEnvironment_{cell.Cell.FormKey}",
             Environment = environment,
         };
-        world.Compositor = AddNativeImageSpace(root, NativeScriptedImageSpace(cell.Cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey));
+        world.Compositor = AddNativeImageSpace(root, NativeScriptedImageSpace(cell.Cell.FormKey) ?? FalloutImageSpaceReader.ForCell(_nativePluginStack!, cell.Cell.FormKey)) ?? new Compositor();
+        if (RuntimeNativeRayLighting.For(root.Rays, world.Compositor, towardSun: null) is { } rays) root.AddChild(rays);
         root.AddChild(world);
         var surfaceToLight = RetailLighting.SurfaceToLightFromXcllDegrees(
             lighting.DirectionalXDegrees,

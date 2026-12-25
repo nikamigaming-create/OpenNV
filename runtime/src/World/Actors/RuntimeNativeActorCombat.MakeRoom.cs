@@ -20,7 +20,7 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var way = away.Rotated(Vector3.Up, turn);
             using var query = PhysicsRayQueryParameters3D.Create(eye, eye + way * (RoomMetres + WallMetres), (_actor as CollisionObject3D)?.CollisionMask ?? uint.MaxValue);
-            query.Exclude = [.. _actor.FindChildren("*", "", true, false).Prepend(_actor).OfType<CollisionObject3D>().Select(body => body.GetRid())];
+            query.Exclude = CollisionRids;
             using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
             var room = (hit.Count == 0 ? RoomMetres + WallMetres : eye.DistanceTo((Vector3)hit["position"])) - WallMetres;
             // To the side only where that gives clearly more room.

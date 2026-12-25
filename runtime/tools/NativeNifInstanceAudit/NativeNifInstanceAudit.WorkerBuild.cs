@@ -5,7 +5,7 @@ using OpenNV.Runtime.Formats.Gamebryo;
 
 public partial class NativeNifInstanceAudit
 {
-    private static void ExerciseOwnedStaticAssembly(string game, string model)
+    private static void ExerciseOwnedWorkerBuild(string game, string model)
     {
         ExerciseWorldAxesContracts();
         RuntimeLiveContentSource.Configure(game, RuntimeLiveContentSource.FalloutNewVegasGame,
@@ -22,7 +22,6 @@ public partial class NativeNifInstanceAudit
             var second = NativeOwnedNifCache.Read(content, addon.Model, out var secondSource);
             if (!ReferenceEquals(first, second) || firstSource != secondSource)
                 throw new InvalidDataException("Unchanged addon source did not reuse its decoded owner.");
-            RuntimeNativeNifMeshBuilder.PrepareStaticGeometry(first, .0142875f, CancellationToken.None);
         }
         var directStarted = Stopwatch.GetTimestamp();
         var direct = RuntimeNativeNifMeshBuilder.Build(source, .0142875f, contentSource: content);
@@ -30,28 +29,13 @@ public partial class NativeNifInstanceAudit
         RuntimeNativeNifScene? staged = null;
         try
         {
-            var orphanBaseline = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-            using (var cancelled = RuntimeNativeNifMeshBuilder.StaticAssembly.TryCreate(source, .0142875f, content)
-                ?? throw new NotSupportedException("Selected model is not eligible for static incremental assembly."))
-                _ = cancelled.Advance();
-            if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != orphanBaseline)
-                throw new InvalidDataException("Cancelled static NIF assembly left detached native nodes.");
-            using var assembly = RuntimeNativeNifMeshBuilder.StaticAssembly.TryCreate(source, .0142875f, content, out var refusal)
-                ?? throw new NotSupportedException($"Selected model is not eligible for static incremental assembly: {refusal}");
-            var steps = 0; double maximumStep = 0;
-            while (true)
-            {
-                var started = Stopwatch.GetTimestamp();
-                var complete = assembly.Advance();
-                maximumStep = Math.Max(maximumStep, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-                if (complete) break;
-                ++steps;
-            }
-            staged = assembly.Take();
+            var started = Stopwatch.GetTimestamp();
+            staged = Task.Run(() => RuntimeNativeNifMeshBuilder.Build(source, .0142875f, contentSource: content)).GetAwaiter().GetResult();
+            var workerMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (direct.Nodes != staged.Nodes || direct.Surfaces != staged.Surfaces || direct.Vertices != staged.Vertices ||
                 direct.Triangles != staged.Triangles || direct.CollisionBodies != staged.CollisionBodies ||
                 direct.CollisionShapes != staged.CollisionShapes || direct.CollisionTriangles != staged.CollisionTriangles)
-                throw new InvalidDataException("Incremental NIF assembly changed source geometry or collision counts.");
+                throw new InvalidDataException("A model built on a worker has other source geometry or collision counts.");
             void Compare(Node first, Node second)
             {
                 var generatedNames = first.Name.ToString().StartsWith('@') && second.Name.ToString().StartsWith('@');
@@ -63,21 +47,21 @@ public partial class NativeNifInstanceAudit
                     first is CollisionObject3D ca && second is CollisionObject3D cb &&
                         (ca.CollisionLayer != cb.CollisionLayer || ca.CollisionMask != cb.CollisionMask) ||
                     first is CollisionShape3D c && second is CollisionShape3D d && c.Shape?.GetClass() != d.Shape?.GetClass())
-                    throw new InvalidDataException($"Incremental NIF hierarchy differs at {first.Name}.");
+                    throw new InvalidDataException($"Worker-built NIF hierarchy differs at {first.Name}.");
                 if (first is MeshInstance3D left && second is MeshInstance3D right && left.Mesh is { } leftMesh && right.Mesh is { } rightMesh)
                     for (var surface = 0; surface < leftMesh.GetSurfaceCount(); ++surface)
                     {
                         var la = leftMesh.SurfaceGetArrays(surface); var ra = rightMesh.SurfaceGetArrays(surface);
                         if (!la[(int)Mesh.ArrayType.Vertex].AsVector3Array().SequenceEqual(ra[(int)Mesh.ArrayType.Vertex].AsVector3Array()) ||
                             !la[(int)Mesh.ArrayType.Index].AsInt32Array().SequenceEqual(ra[(int)Mesh.ArrayType.Index].AsInt32Array()))
-                            throw new InvalidDataException($"Incremental NIF mesh differs at {first.Name} surface {surface}.");
+                            throw new InvalidDataException($"Worker-built NIF mesh differs at {first.Name} surface {surface}.");
                     }
                 if (first is CollisionShape3D leftShape && second is CollisionShape3D rightShape)
                 {
                     if (leftShape.Shape is ConcavePolygonShape3D lc && rightShape.Shape is ConcavePolygonShape3D rc &&
                         !lc.Data.SequenceEqual(rc.Data) || leftShape.Shape is ConvexPolygonShape3D lv && rightShape.Shape is ConvexPolygonShape3D rv &&
                         !lv.Points.SequenceEqual(rv.Points))
-                        throw new InvalidDataException($"Incremental NIF collision data differs at {first.Name}.");
+                        throw new InvalidDataException($"Worker-built NIF collision data differs at {first.Name}.");
                 }
                 for (var index = 0; index < first.GetChildCount(); ++index) Compare(first.GetChild(index), second.GetChild(index));
             }
@@ -93,15 +77,14 @@ public partial class NativeNifInstanceAudit
                 directControllers.Zip(stagedControllers).Any(pair => ReferenceEquals(pair.First, pair.Second) ||
                     pair.First.SourceController != pair.Second.SourceController || pair.First.ActiveSequence != pair.Second.ActiveSequence ||
                     !pair.First.SequenceNames.Order(StringComparer.Ordinal).SequenceEqual(pair.Second.SequenceNames.Order(StringComparer.Ordinal))))
-                throw new InvalidDataException("Incremental NIF changed or shared its particle/controller owners.");
+                throw new InvalidDataException("Worker-built NIF changed or shared its particle/controller owners.");
             var placement = new Transform3D(Basis.Identity, new Vector3(7, 3, -2));
             _ = RuntimeNativeNifPrototype.PlaceOwnedRoot(direct.Root, source, placement);
             _ = RuntimeNativeNifPrototype.PlaceOwnedRoot(staged.Root, source, placement);
             Compare(direct.Root, staged.Root);
-            if (steps == 0) throw new InvalidDataException("Selected NIF did not yield between source nodes.");
             var freshOwners = direct.Root.FindChildren("*", "", true, false)
                 .Any(node => node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or NativeNifBillboard or RuntimeNifHingeJoint or NativeNifWorldAxes);
-            GD.Print($"OPENNV_OWNED_STATIC_ASSEMBLY_PASS steps={steps} nodes={direct.Nodes} surfaces={direct.Surfaces} collisionShapes={direct.CollisionShapes} particles={directParticles.Length} controllers={directControllers.Length} freshOwners={freshOwners} directMs={directMilliseconds:F3} maxStepMs={maximumStep:F3} stagedCacheWarm=true gpuAndGameplayTiming=unverified");
+            GD.Print($"OPENNV_OWNED_WORKER_BUILD_PASS nodes={direct.Nodes} surfaces={direct.Surfaces} collisionShapes={direct.CollisionShapes} particles={directParticles.Length} controllers={directControllers.Length} freshOwners={freshOwners} directMs={directMilliseconds:F3} workerMs={workerMilliseconds:F3} workerCacheWarm=true gpuAndGameplayTiming=unverified");
         }
         finally { direct.Root.Free(); staged?.Root.Free(); }
     }

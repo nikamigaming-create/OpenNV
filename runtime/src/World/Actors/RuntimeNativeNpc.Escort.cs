@@ -46,7 +46,7 @@ internal partial class RuntimeNativeNpc
         _escortStatus = restored is null ? "pending-target-observation" : "restored";
         _escortTargetDistance = _escortRemainingDistance = null;
         _aiPackage = package;
-        _travelProgress?.Cancel();
+        BreakOffTravel();
         if (_aiWorld is { } world)
             world.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = restored is null
                 ? "Escort lifecycle has started but its native motion snapshot is not initialized." : null;

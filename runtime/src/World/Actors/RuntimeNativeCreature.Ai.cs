@@ -325,14 +325,8 @@ internal sealed partial class RuntimeNativeCreature
         }
         if (_aiError is not null && selected is not null && previousFailure == selected.FormKey)
         { _failedPackage = previousFailure; return; }
-        // A healthy active Sandbox retains its already-consumed package
-        // lifecycle while the player remains in the same cell. Explicit EVP
-        // still forces a fresh source selection, as it does for NPCs.
-        if (_aiError is null && _sandboxPackage is { ContinueIfPlayerNear: true } current &&
-            selected?.FormKey != current.Form && !forced &&
-            current.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced)) return;
-        if (_aiError is null && _followPackage is { ContinueIfPlayerNear: true } currentFollow && selected?.FormKey != currentFollow.Form &&
-            currentFollow.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced)) return;
+        // Explicit EVP still forces a fresh source selection, as it does for NPCs.
+        if (_aiError is null && !forced && selected?.FormKey != _aiPackage?.FormKey && StaysWhilePlayerIsNear) return;
         _aiError = null;
         if (_aiPackage?.FormKey == selected?.FormKey && !(selected is not null && _followPackage is null && FalloutPackageData.Read(selected).Procedure is 1 or 7))
         {
@@ -493,7 +487,11 @@ internal sealed partial class RuntimeNativeCreature
         Combat?.StopPackageMotion();
         _waitingForTarget = null;
         if (_markerTarget is not null && Combat?.Dead == true) ReleaseCreatureMarker();
-        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive) { ObserveScriptIdleInterruption(); return; }
+        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive)
+        {
+            if (_patrolProgress is { Arrived: true }) _patrolIdleSeconds += delta;
+            ObserveScriptIdleInterruption(); return;
+        }
         if (SandboxMotionError is not null) return;
         if (SandboxAdmissionError is not null || HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart) return;
         if (_aiRecords is null || Combat is null || Combat.OwnsPose ||

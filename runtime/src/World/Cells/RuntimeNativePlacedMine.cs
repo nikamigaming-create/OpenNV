@@ -101,7 +101,10 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
             .SingleOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString() == name);
     }
 
-    public override void _EnterTree() => _root.SetMeta(OwnerMeta, this);
+    public override void _EnterTree()
+    {
+        _root.SetMeta(OwnerMeta, this); AddToGroup(RuntimeNativePlayer.AimableGroup);
+    }
     public override void _ExitTree() => _root.RemoveMeta(OwnerMeta);
     public override void _Ready() => PublishLight(State.LightOn);
 
@@ -145,10 +148,9 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
     private void DetectActor()
     {
         var radius = _source.Radius(_records, _exterior) * _units;
-        foreach (var node in GetTree().GetNodesInGroup("OpenNVNativeCombatActors"))
+        foreach (var actor in RuntimeNativeActorCombat.Present)
         {
-            if (node is not RuntimeNativeActorCombat { CanReceiveExplosionDamage: true } actor ||
-                actor.GetParent() is not Node3D body || body.GlobalPosition.DistanceSquaredTo(_anchor.GlobalPosition) > radius * radius ||
+            if (!actor.CanReceiveExplosionDamage || actor.GetParent() is not Node3D body || body.GlobalPosition.DistanceSquaredTo(_anchor.GlobalPosition) > radius * radius ||
                 !_state.ActorEligible(actor.TouchEffectTarget)) continue;
             var target = _world.Get(actor.TouchEffectTarget);
             var creature = _records.GetEffective(target.Base).Signature == "CREA";

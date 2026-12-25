@@ -15,7 +15,7 @@ internal static partial class RuntimeNativeExplosionCombat
     {
         if (player is null) { GD.Print($"OPENNV_EXPLOSION_TOUCH_SKIPPED attacker={attacker} effect={source.Form} reason=player-between-places"); return []; }
         var bodies = new Dictionary<FalloutFormKey, TouchBody>();
-        foreach (var actor in actors) bodies.Add(actor.TouchEffectTarget, new(actor.TouchEffectBody, actor));
+        foreach (var actor in actors) bodies.Add(actor.TouchEffectTarget, new(actor.Body, actor));
         var playerReference = records.RuntimeFormKey(0x14);
         if (playerContact) bodies.Add(playerReference, new(player, null));
         var direct = bodies.Keys.ToHashSet();
@@ -45,7 +45,7 @@ internal static partial class RuntimeNativeExplosionCombat
             {
                 if (!collision.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node collider) continue;
                 if (RuntimeNativeActorCombat.Find(collider) is { CanReceiveExplosionDamage: true } combat)
-                    bodies.TryAdd(combat.TouchEffectTarget, new(combat.TouchEffectBody, combat));
+                    bodies.TryAdd(combat.TouchEffectTarget, new(combat.Body, combat));
                 else if ((collider == player || player.IsAncestorOf(collider)) && player.IsDefeated?.Invoke() != true)
                     bodies.TryAdd(playerReference, new(player, null));
             }

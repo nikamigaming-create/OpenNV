@@ -89,8 +89,9 @@ internal sealed partial class RuntimeLiveHarness : Node
         foreach (var button in GetTree().Root.FindChildren("*", nameof(BaseButton), true, false).OfType<BaseButton>()) _controls.Add(button);
         TrackNode(GetTree().Root);
         foreach (var viewport in GetTree().Root.FindChildren("*", nameof(Viewport), true, false)) TrackNode(viewport);
-        GetTree().NodeAdded += TrackNode;
-        GetTree().NodeRemoved += UntrackNode;
+        SceneGraph.SceneTreeWatch.Observe(GetTree());
+        SceneGraph.SceneTreeWatch.Entered += TrackNode;
+        SceneGraph.SceneTreeWatch.Left += UntrackNode;
         Callable.From(SetupPipelinePhases).CallDeferred();
     }
     private void TrackNode(Node node)
@@ -722,8 +723,8 @@ internal sealed partial class RuntimeLiveHarness : Node
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { ReportPublicationFailure(error); PublishFailureMarker(error); }
         GD.Print("OPENNV_LIVE_HARNESS_RETIRE phase=state-write-settled");
-        GetTree().NodeAdded -= TrackNode;
-        GetTree().NodeRemoved -= UntrackNode;
+        SceneGraph.SceneTreeWatch.Entered -= TrackNode;
+        SceneGraph.SceneTreeWatch.Left -= UntrackNode;
         _controls.Clear();
         foreach (var viewport in _viewports.Where(IsInstanceValid))
             RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), false);

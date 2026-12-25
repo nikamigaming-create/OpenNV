@@ -442,8 +442,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     {
         var prepared = FalloutNpcPreparedGeometry.Read(appearance, source);
         if (toddler) prepared = FalloutToddlerFace.Fit(prepared);
-        using var assembly = new Assembly(prepared, source, unitsToMetres, materialOwner);
-        while (!assembly.Advance()) { }
-        return assembly.Take();
+        return Build(prepared, source, unitsToMetres, materialOwner);
     }
 }

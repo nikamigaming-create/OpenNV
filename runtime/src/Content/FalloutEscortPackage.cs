@@ -33,7 +33,7 @@ internal sealed record FalloutEscortPackage(FalloutFormKey Form, FalloutFormKey 
         var data = FalloutPackageData.Read(record);
         if (data.Procedure != 2) throw new InvalidDataException("Package procedure is not Escort.");
         var flags = data.Flags;
-        const uint owned = 0x2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x400000 | 0x800000 | 0x1000000;
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x01000000;
         FalloutPackageParts.Manners(record, data, owned, 0, "PLD2", "PTD2");
         var location = Required("PLDT", 12).Span;
         var target = FalloutPackageTarget.Read(record);

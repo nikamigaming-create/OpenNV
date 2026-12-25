@@ -59,7 +59,7 @@ internal partial class RuntimeNativeReferenceEvents
         if (origin.DistanceTo(surface.Aim) > combat.PackageActivationRange) return false;
         using var query = PhysicsRayQueryParameters3D.Create(origin,
             surface.Aim + (surface.Aim - origin).Normalized() * .01f, npc.CollisionMask | npc.CollisionLayer);
-        query.Exclude = new Godot.Collections.Array<Rid>(combat.CollisionRids);
+        query.Exclude = combat.CollisionRids;
         query.CollideWithAreas = true;
         query.HitBackFaces = false;
         using var hit = npc.GetWorld3D().DirectSpaceState.IntersectRay(query);

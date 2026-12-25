@@ -85,7 +85,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private Node? FirstInReach(Vector3 to)
     {
         using var query = PhysicsRayQueryParameters3D.Create(BodyPoint, to, _mask);
-        query.Exclude = [.. _actor.FindChildren("*", "", true, false).Prepend(_actor).OfType<CollisionObject3D>().Select(body => body.GetRid())];
+        query.Exclude = CollisionRids;
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 ? null : hit["collider"].AsGodotObject() as Node;
     }

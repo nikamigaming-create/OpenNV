@@ -292,7 +292,7 @@ internal static class StoppedPoseContracts
             saved with { Bones = [saved.Bones[0] with { Index = 3 }, saved.Bones[1]] },
             saved with { Bones = [saved.Bones[0] with { Position = [1, 2] }, saved.Bones[1]] },
             saved with { Bones = [saved.Bones[0] with { Rotation = [0, 0, 0, 0] }, saved.Bones[1]] },
-            saved with { Bones = [saved.Bones[0] with { Scale = [1, 0, 1] }, saved.Bones[1]] },
+            saved with { Bones = [saved.Bones[0] with { Scale = [1, float.NaN, 1] }, saved.Bones[1]] },
             saved with { Bones = [saved.Bones[0] with { Position = [float.NaN, 0, 0] }, saved.Bones[1]] },
             saved with { Bones = [saved.Bones[0], saved.Bones[1] with { Rotation = [0, 0, 0, 1] }] },
         }) Reject(() => invalid.ValidateBinding(saved.SkeletonResource, saved.SkeletonSha256, source));

@@ -21,6 +21,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
     private readonly HashSet<FalloutFormKey> _unresolvable = [];
     private readonly Dictionary<FalloutFormKey, bool> _enabled;
     private long _publishedStateRevision = -1, _publishedAppearanceRevision = -1;
+    private readonly List<OpenNV.Runtime.World.Actors.RuntimeNativeNpc> _awaitingAppearance = [];
     private readonly Dictionary<FalloutFormKey, GeometryInstance3D[]> _fadeGeometry = [];
     private readonly Dictionary<FalloutFormKey, float> _publishedOpacity = [];
     private readonly FalloutReferenceFadeSettings _fadeSettings;
@@ -237,7 +238,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         _referencesByKey.Clear();
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _unresolvable.Clear();
-        _publishedStateRevision = -1; _publishedAppearanceRevision = -1;
+        _publishedStateRevision = -1;
         Mark("publish-index");
     }
 
@@ -255,7 +256,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
     internal void Register(FalloutFormKey key, Node3D node)
     {
         _unresolvable.Remove(key);
-        _publishedAppearanceRevision = -1;
+        if (node is OpenNV.Runtime.World.Actors.RuntimeNativeNpc arrived) _awaitingAppearance.Add(arrived);
         if (_nodes.ContainsKey(key)) throw new InvalidOperationException($"Reference {key} is already registered.");
         RefreshGeometry(key, node);
         if (_world.ScriptFact(FalloutScriptFactKind.Scale, key) is { } sized) Resize(node, sized.Number);
@@ -267,6 +268,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         GamebryoReferenceEnableRuntime.Apply(node, _world.IsEnabled(key));
         ApplyImposterVisibility(key, node);
         PublishOpacity(key);
+        ShowSecuritronFace(key, node);
     }
 
     private void RefreshGeometry(FalloutFormKey key, Node3D node)
@@ -346,6 +348,15 @@ internal partial class RuntimeNativeReferencePresentation : Node
         {
             foreach (var actor in Actors) SynchronizeActorAppearance?.Invoke(actor);
             _publishedAppearanceRevision = appearanceRevision;
+            _awaitingAppearance.Clear();
+        }
+        else if (_awaitingAppearance.Count != 0)
+        {
+            // Only the arrivals need it: nobody else's clothes have changed.
+            var arrivals = _awaitingAppearance.ToArray();
+            _awaitingAppearance.Clear();
+            foreach (var arrival in arrivals)
+                if (IsInstanceValid(arrival) && !arrival.IsQueuedForDeletion()) SynchronizeActorAppearance?.Invoke(arrival);
         }
         var stateRevision = _world.PresentationRevision;
         if (_publishedStateRevision == stateRevision) return;
@@ -378,6 +389,29 @@ internal partial class RuntimeNativeReferencePresentation : Node
         _publishedOpacity[key] = opacity;
     }
 
+    private Texture2D ReplacementTexture(string path)
+    {
+        var logical = "textures/" + path.Replace('\\', '/') + ".dds";
+        if (_textures.TryGetValue(logical, out var ready)) return ready;
+        var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned resources are absent.");
+        if (!content.TryRead(logical, null, out var payload, out var source)) throw new FileNotFoundException($"Texture replacement {logical} is absent.");
+        var texture = NativeDdsTexture.Load(payload, source);
+        texture.SetMeta("opennv_source_texture", source); texture.SetMeta("opennv_logical_texture", logical);
+        _textures.Add(logical, texture);
+        return texture;
+    }
+
+    private static void ShowPicture(ShaderMaterial material, Texture2D picture)
+    {
+        var (name, used) = material.ResourceName switch
+        {
+            NativeNifLightingMaterial.ResourceIdentity => ("base_map", "use_base_map"),
+            NativeNifEffectMaterial.ResourceIdentity => ("source_texture", "source_has_texture"),
+            _ => throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner.")
+        };
+        material.SetShaderParameter(name, picture); material.SetShaderParameter(used, true);
+    }
+
     private void SwapTexture(Node3D reference, string name, string path)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path))
@@ -387,15 +421,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         if (meshes.Length == 0) throw new NotSupportedException($"Texture node {name} has no native geometry binding.");
         if (reference.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Any())
             throw new NotSupportedException("Texture replacement on controller-owned materials requires shared mutation binding.");
-        var logical = "textures/" + path.Replace('\\', '/') + ".dds";
-        if (!_textures.TryGetValue(logical, out var texture))
-        {
-            var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned resources are absent.");
-            if (!content.TryRead(logical, null, out var payload, out var source)) throw new FileNotFoundException($"Texture replacement {logical} is absent.");
-            texture = NativeDdsTexture.Load(payload, source);
-            texture.SetMeta("opennv_source_texture", source); texture.SetMeta("opennv_logical_texture", logical);
-            _textures.Add(logical, texture);
-        }
+        var texture = ReplacementTexture(path);
         var changes = new List<(MeshInstance3D Mesh, int Surface, Material Material)>();
         foreach (var mesh in meshes)
         {
@@ -403,15 +429,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
             {
                 var original = mesh.GetActiveMaterial(surface) ?? throw new InvalidDataException("Texture node has no source material.");
                 var material = (Material)original.Duplicate();
-                switch (material)
-                {
-                    case StandardMaterial3D standard: standard.AlbedoTexture = texture; break;
-                    case ShaderMaterial shader when shader.ResourceName == NativeNifLightingMaterial.ResourceIdentity:
-                        shader.SetShaderParameter("base_map", texture); shader.SetShaderParameter("use_base_map", true); break;
-                    case ShaderMaterial shader when shader.ResourceName == NativeNifEffectMaterial.ResourceIdentity:
-                        shader.SetShaderParameter("source_texture", texture); shader.SetShaderParameter("source_has_texture", true); break;
-                    default: throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner.");
-                }
+                if (material is StandardMaterial3D standard) standard.AlbedoTexture = texture;
+                else ShowPicture(material as ShaderMaterial ?? throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner."), texture);
                 changes.Add((mesh, surface, material));
             }
         }

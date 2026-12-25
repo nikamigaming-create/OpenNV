@@ -34,8 +34,8 @@ public partial class RuntimeCoordinator
             {
                 // Snapshot only managed inputs. The worker must never touch
                 // the scene tree when the next streamed cell retires these.
-                Land = exterior ? root.GetChildren().OfType<RuntimeNativeLandscapeTransport>()
-                    .Where(land => !land.IsQueuedForDeletion() && cells.Contains(land.Source.ActiveCell))
+                Land = exterior ? root.Landscapes
+                    .Where(land => cells.Contains(land.Source.ActiveCell))
                     .Select(land => land.Source).ToArray() : []
             };
         }

@@ -67,9 +67,7 @@ internal partial class RuntimeNativeSpeech
 
     private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutRadioStation station)
     {
-        var carriers = _references!.ResidentInstances
-            .Where(actor => actor.NpcRadioStation == station.Reference && !actor.Deleted && actor.Injury?.Dead != true)
-            .Select(actor => actor.Reference);
+        var carriers = _references!.RadioCarriers.Where(actor => actor.NpcRadioStation == station.Reference).Select(actor => actor.Reference);
         var switchedOn = (FalloutRadioReceivers.TryRead(_stack)?.GetValueOrDefault(station.Base) ?? []).Where(reference => _references!.Get(reference).DoorOpen);
         return switchedOn.Concat(carriers).Where(reference =>
             _presentation?.Invoke(reference) is { } node && node.IsInsideTree() && _references!.IsEnabled(reference)).ToArray();

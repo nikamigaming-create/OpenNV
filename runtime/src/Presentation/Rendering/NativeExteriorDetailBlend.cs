@@ -23,9 +23,21 @@ internal static class NativeExteriorDetailBlend
             return clamp(fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))), 0.002, 0.998);
         }
         """;
+    internal const string FarDeclarations = ShaderSource + """
+
+        global uniform sampler2D opennv_detail_cells;
+        global uniform vec4 opennv_detail_bounds;
+        // Whether the full world has a cell here. Where it has none, the distant land is all there is.
+        bool opennv_detail_stands(vec2 world_xz) {
+            vec2 share = (world_xz - opennv_detail_bounds.xy) / max(opennv_detail_bounds.zw - opennv_detail_bounds.xy, vec2(0.001));
+            if (any(lessThan(share, vec2(0.0))) || any(greaterThanEqual(share, vec2(1.0)))) return false;
+            return texelFetch(opennv_detail_cells, ivec2(share * vec2(textureSize(opennv_detail_cells, 0))), 0).r > 0.5;
+        }
+        """;
     // 1 land, 2 what the shipped far land also holds, 3 a stand-in seen from afar, 4 everything else near by.
     internal const int StandIn = 3, NearOnly = 4;
-    internal const string Kind = "opennv_detail_kind", Arrive = "opennv_detail_arrive";
+    internal const string Arrive = "opennv_detail_arrive";
+    private static readonly StringName Kind = "opennv_detail_kind";
     internal const string NearDeclarations = ShaderSource + """
 
         global uniform vec4 opennv_stand_region;
@@ -55,9 +67,24 @@ internal static class NativeExteriorDetailBlend
         {
             if (Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).All(index => mesh.GetActiveMaterial(index)?.ResourceName is
                 NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity))
-                mesh.SetInstanceShaderParameter("opennv_detail_kind", terrain ? 1 : 2);
+                Mark(mesh, terrain ? 1 : 2);
         }
     }
+
+    /// <summary>
+    /// Says how something gives way in the distance; nothing (0) for what does not. The mark is kept on the node as well, because asking the
+    /// renderer for it makes the whole game wait for the picture that is being drawn.
+    /// </summary>
+    internal static void Mark(GeometryInstance3D mesh, int kind)
+    {
+        mesh.SetMeta(Kind, kind);
+        mesh.SetInstanceShaderParameter(Kind, kind);
+    }
+
+    /// <summary>Where the full world is drawn now: its middle, where it begins to give way, and where it ends. Nothing while no land gives way.</summary>
+    internal static Vector4 FullWorld { get; private set; }
+    /// <summary>The land that is loaded: its western, northern, eastern and southern edge.</summary>
+    internal static Vector4 LoadedLand { get; set; }
 
     /// <summary>
     /// How far out the full world is drawn. It never reaches past the edge of what has loaded, and when more loads it grows
@@ -78,7 +105,8 @@ internal static class NativeExteriorDetailBlend
             void Ease(ref float now, float goal) => now = atOnce || now < 0 ? goal : Math.Clamp(goal, now - back, now + step);
             Ease(ref _land, landCovered ? outer : all); Ease(ref _things, outer); Ease(ref _objects, objectsCovered ? outer : all);
             Vector4 Region(float reach) => new(eye.X, eye.Z, Math.Max(0, reach - cell * .3f), reach);
-            RenderingServer.GlobalShaderParameterSet("opennv_detail_region", Region(_land));
+            FullWorld = Region(_land);
+            RenderingServer.GlobalShaderParameterSet("opennv_detail_region", FullWorld);
             RenderingServer.GlobalShaderParameterSet("opennv_object_detail_region", Region(farObjects ? _objects : _things));
             RenderingServer.GlobalShaderParameterSet("opennv_stand_region", Region(_things));
         }
@@ -88,13 +116,14 @@ internal static class NativeExteriorDetailBlend
         {
             if (_last != this) return;
             _last = null;
-            foreach (var region in new[] { "opennv_detail_region", "opennv_object_detail_region", "opennv_stand_region" })
+            FullWorld = LoadedLand = Vector4.Zero;
+            foreach (var region in new[] { "opennv_detail_region", "opennv_object_detail_region", "opennv_stand_region", "opennv_detail_bounds" })
                 RenderingServer.GlobalShaderParameterSet(region, Vector4.Zero);
         }
     }
 
     /// <summary>Whether something is marked as belonging to the land outdoors, where it dissolves in the distance.</summary>
-    internal static bool Outdoors(GeometryInstance3D mesh) => mesh.GetInstanceShaderParameter(Kind) is { VariantType: Variant.Type.Int } kind && kind.AsInt32() != 0;
+    internal static bool Outdoors(GeometryInstance3D mesh) => mesh.HasMeta(Kind) && mesh.GetMeta(Kind).AsInt32() != 0;
 
     internal static void SetRegion(Vector3 camera, float cellWidth, int radius, bool terrainCovered, bool objectsCovered)
     {

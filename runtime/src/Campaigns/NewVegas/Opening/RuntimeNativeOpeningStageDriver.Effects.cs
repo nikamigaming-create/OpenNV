@@ -38,6 +38,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _vitals.Extra = _playerSkills.Extra;
         _player.TakeWeaponPoison = _ingestibles.TakePoison;
         // Hidden by a field or by a chem, one is seen from less far away.
+        _player.PlacedBody = reference => ReferencePresentation().Nodes.GetValueOrDefault(reference);
         _player.Visibility = () => _playerSkills.Value(48) > 0 ? 0 : 1 - Math.Clamp(_playerSkills.Value(49), 0, 100) / 100;
         var world = _scripts.References!;
         world.ActorEffectCondition = (actor, condition) => EffectCondition(actor, actor, condition);

@@ -124,7 +124,7 @@ internal sealed partial class FalloutNifFile
         { VectorPadding = padding };
     }
 
-    private static FalloutNifVector3 ReadJointVector(ref NifCursor cursor, string name, uint[] padding, int ordinal)
+    private static FalloutNifVector3 ReadJointVector(ref NifCursor cursor, in NifLabel name, uint[] padding, int ordinal)
     {
         var result = new FalloutNifVector3(cursor.ReadFiniteSingle(name + " X"),
             cursor.ReadFiniteSingle(name + " Y"), cursor.ReadFiniteSingle(name + " Z"));

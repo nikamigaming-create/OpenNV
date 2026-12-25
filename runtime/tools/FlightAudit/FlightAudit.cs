@@ -139,15 +139,15 @@ public sealed partial class FlightAudit : Node
             Vector2 On(float along) { for (var leg = 0; leg + 1 < line.Count; leg++) { var span = line[leg].DistanceTo(line[leg + 1]); if (along <= span) return line[leg].Lerp(line[leg + 1], along / span); along -= span; } return line[^1]; }
             Vector2 Smooth(float along) => Enumerable.Range(-6, 13).Select(step => On(Math.Clamp(along + step * 8, 0, total))).Aggregate(Vector2.Zero, (sum, at) => sum + at) / 13;
             var ground = stood.Y; float Ground(Vector2 at) { using var ray = PhysicsRayQueryParameters3D.Create(new(at.X, 900, at.Y), new(at.X, -400, at.Y)); var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(ray); return hit.TryGetValue("position", out var spot) ? spot.AsVector3().Y : float.NaN; }
-            float along = 0, high = stood.Y, round = 0; double seconds = 0, shot = 0; Vector3? toward = null; long frames = 0, slow = 0;
+            float along = 0, high = stood.Y, round = 0; double seconds = 0, shot = 0; Vector3? toward = null; long frames = 0, slow = 0; var work = new ThreadWork();
             while (round < (OS.HasEnvironment("OPENNV_STREET") ? .55f : 1) * Mathf.Tau)
             {
-                await Frames(1);
+                await Frames(1); work.EndPicture();
                 // The game stopped for a message: the flight means nothing until it goes on, so it begins again from where the player stands.
                 if (GetTree().Paused)
                 {
                     while (GetTree().Paused) { Answer(); await Frames(1); }
-                    along = round = 0; seconds = shot = 0; frames = slow = 0; toward = null; high = ground = stood.Y; GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}"); continue;
+                    along = round = 0; seconds = shot = 0; frames = slow = 0; work.Restart(); toward = null; high = ground = stood.Y; GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}"); continue;
                 }
                 var step = GetProcessDeltaTime(); var delta = (float)Math.Min(.1, step); seconds += delta; frames++; if (step > .05) slow++; Vector2 at; Vector3 look;
                 if (along < near) { along += delta * pace * Mathf.SmoothStep(0, 3, (float)seconds + .3f); at = Smooth(along); }
@@ -175,9 +175,9 @@ public sealed partial class FlightAudit : Node
                     GD.Print("OPENNV_FLIGHT_FAR " + _game.FarLand);
                 }
             GD.Print($"OPENNV_FILM_TO {Engine.GetProcessFrames()}");
-            _game.Flight.Land(); await Until(() => !FreeFlight.Settling || _game.GroundSettled, 60, "The ground was not loaded again"); await Frames(60); await Shot(plan[0], "landed");
+            var landing = Time.GetTicksMsec(); _game.Flight.Land(); await Until(() => !FreeFlight.Settling, 60, "The ground was not loaded again"); GD.Print($"OPENNV_FLIGHT_SETTLED seconds={(Time.GetTicksMsec() - landing) / 1000f:f2}"); await Frames(60); await Shot(plan[0], "landed");
             var off = GetViewport().GetCamera3D().GlobalPosition.DistanceTo(stood); GD.Print($"OPENNV_FLIGHT_LANDED off={off:f2} {_game.FlightState}"); if (off > 2) throw new InvalidOperationException($"The player is {off:f1} m from where the camera left them.");
-            GD.Print($"OPENNV_FLIGHT_PASS metres={total:f0} frames={frames} slow={slow}"); GetTree().Quit();
+            GD.Print($"OPENNV_FLIGHT_PASS metres={total:f0} frames={frames} slow={slow} {work}"); GetTree().Quit();
         }
         catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
     }

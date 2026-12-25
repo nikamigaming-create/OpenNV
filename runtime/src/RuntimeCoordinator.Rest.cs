@@ -92,7 +92,7 @@ public partial class RuntimeCoordinator
         var reach = _nativePluginStack!.NumericSettings.Float(_nativeActiveCell!.Cell.Worldspace is null ? "fHostileActorInteriorDistance" : "fHostileActorExteriorDistance") * player.UnitsToMeters;
         bool Near(FalloutFormKey who) => _nativeReferencePresentation?.Nodes.GetValueOrDefault(who) is { } body && IsInstanceValid(body) && body.GlobalPosition.DistanceTo(player.GlobalPosition) <= reach;
         return RuntimeNativeActorCombat.PlayerMeleeTargets(player).Any(foe => !foe.Dead && foe.FightsPlayer && Near(foe.Who)) ||
-            RuntimeNativeActorCombat.Onlookers(GetTree(), self).Any(foe => !world.Get(foe.Who).PlayerTeammate && Near(foe.Who) && world.WouldAttack(foe.Who, self));
+            RuntimeNativeActorCombat.Onlookers(self).Any(foe => !world.Get(foe.Who).PlayerTeammate && Near(foe.Who) && world.WouldAttack(foe.Who, self));
     }
 
     private string NativeRestTime()

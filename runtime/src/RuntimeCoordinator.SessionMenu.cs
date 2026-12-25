@@ -327,13 +327,12 @@ public partial class RuntimeCoordinator
     {
         GetTree().Paused = true;
         _nativeIndexCancellation.Cancel();
-        var pending = _nativeGridNpcPreparations.Select(item => item.ReadTask).ToList();
+        var pending = new List<Task>();
         if (_nativeMenuRead is { } menuRead) pending.Add(menuRead);
         if (_nativePlayerMoveRead is { } moveRead) pending.Add(moveRead);
         if (_nativeDoorRead is { } doorRead) pending.Add(doorRead);
         if (_nativeGridRead is { } gridRead) pending.Add(gridRead);
-        foreach (var lod in FindChildren("*", "", true, false).OfType<RuntimeNativeExteriorLod>())
-            pending.Add(lod.StopSourceReads());
+        pending.AddRange(StopDistantLands());
         CancelNativeGridRead();
         pending.AddRange(_retiredGridReads);
         try { await Task.WhenAll(pending); }
@@ -342,6 +341,7 @@ public partial class RuntimeCoordinator
         // callbacks and native resources. Scene teardown cannot retire them.
         // Release them while the world and engine still exist, after readers
         // stop, rather than leaving finalizers to run during engine shutdown.
+        DiscardNativeArrivals(); FreeWaitingDistantLands();
         RetireNativeGridPreparation();
         _retiredGridReads.Clear();
     }
