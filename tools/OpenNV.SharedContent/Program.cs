@@ -1,0 +1,96 @@
+using System.Diagnostics;
+using OpenNV.SharedContent;
+
+IContentModule[] modules = [];
+
+try
+{
+    switch (args)
+    {
+        case ["export", var game, .. var options]:
+            Export(game, new Options(options));
+            return 0;
+        case ["check", var folder, .. var options]:
+            return Check(folder, new Options(options));
+        case ["compare", var older, var newer]:
+            new ExportComparison(older, newer).Print(Console.Out);
+            return 0;
+        case ["schemas"]:
+            SchemaFiles.Write(Path.Combine(Repository(), "shared", "schemas"));
+            return 0;
+        default:
+            Console.Error.WriteLine("""
+                Shares OpenNV's content with other engines; docs/shared-content.md is the contract. Owned games are only read.
+                export <fallout-1|fallout-2> --install <folder> --stage <New Vegas data> --to <folder>
+                       [--only <module>[/<part>],...] [--godot <program>] [--local-faces <file>]
+                check <folder> [--partial] [--package]
+                compare <older folder> <newer folder>
+                schemas
+                """);
+            return 2;
+    }
+}
+catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or InvalidOperationException or NotSupportedException)
+{
+    Console.Error.WriteLine($"OPENNV_SHARED_FAIL {error}");
+    return 1;
+}
+
+void Export(string game, Options options)
+{
+    var request = new ExportRequest(game, options.Required("--install"), options.Required("--stage"), options.Required("--to"),
+        options.Value("--godot"), options.Value("--local-faces"));
+    var choices = options.Value("--only") is { } only
+        ? only.Split(',').Select(ExportChoice.Parse).ToArray() : [.. modules.Select(module => new ExportChoice(module.Name))];
+    var unknown = choices.Select(choice => choice.Module).Except(modules.Select(module => module.Name)).ToArray();
+    if (unknown.Length > 0) throw new ArgumentException($"There is no module {string.Join(", ", unknown)}.");
+    using var job = new ExportJob(request, Repository());
+    new Exporter(job, modules).Run(choices, SourceRevision());
+}
+
+// The folder may be one game's export or hold one for each game.
+int Check(string folder, Options options)
+{
+    var games = File.Exists(Path.Combine(folder, ExportManifest.FileName)) ? [folder]
+        : Directory.GetDirectories(folder).Where(game => File.Exists(Path.Combine(game, ExportManifest.FileName))).ToArray();
+    if (games.Length == 0) throw new ArgumentException($"{folder} holds no export.");
+    var complaints = games.SelectMany(game => new ExportCheck(game, Path.Combine(Repository(), "shared"))
+        .Run(options.Has("--partial"), options.Has("--package")).Select(complaint => $"{Path.GetFileName(game)}: {complaint}")).ToArray();
+    foreach (var complaint in complaints) Console.WriteLine(complaint);
+    Console.WriteLine($"OPENNV_SHARED_CHECK exports={games.Length} complaints={complaints.Length}");
+    return complaints.Length == 0 ? 0 : 1;
+}
+
+static string Repository()
+{
+    for (var folder = new DirectoryInfo(Environment.CurrentDirectory); folder is not null; folder = folder.Parent)
+        if (File.Exists(Path.Combine(folder.FullName, "runtime", "project.godot"))) return folder.FullName;
+    throw new InvalidOperationException("Run this inside the OpenNV repository.");
+}
+
+// Uncommitted work has no revision that anybody else could look up.
+static string SourceRevision() => Git("rev-parse", "HEAD") + (Git("status", "--porcelain", "--untracked-files=no").Length > 0 ? "-changed" : "");
+
+static string Git(params string[] arguments)
+{
+    using var git = Process.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = Repository(), RedirectStandardOutput = true })
+        ?? throw new InvalidOperationException("Git did not start.");
+    var said = git.StandardOutput.ReadToEnd();
+    git.WaitForExit();
+    return git.ExitCode == 0 ? said.Trim() : throw new InvalidOperationException("The repository's revision is unknown.");
+}
+
+/// <summary>Named values and switches behind a command.</summary>
+internal sealed class Options(string[] words)
+{
+    internal bool Has(string name) => words.Contains(name);
+
+    internal string? Value(string name)
+    {
+        var at = Array.IndexOf(words, name);
+        if (at < 0) return null;
+        return at + 1 < words.Length ? words[at + 1] : throw new ArgumentException($"{name} needs a value.");
+    }
+
+    internal string Required(string name) => Value(name) ?? throw new ArgumentException($"{name} is missing.");
+}
