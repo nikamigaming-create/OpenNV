@@ -19,7 +19,8 @@ internal sealed class NativeRayScene
     /// <summary>What the rays meet is drawn on layers of its own, so that the shadow maps can leave it out: things, and the walls and houses around them.</summary>
     internal const uint ThingLayer = 1u << 10, ShellLayer = 1u << 11, Layers = ThingLayer | ShellLayer;
 
-    private sealed class Piece(NativeRayShape shape, RDAccelerationStructureInstance instance)
+    /// <summary>One solid shape standing somewhere.</summary>
+    internal sealed class Piece(NativeRayShape shape, RDAccelerationStructureInstance instance)
     {
         internal NativeRayShape Shape { get; } = shape;
         internal RDAccelerationStructureInstance Instance { get; } = instance;
@@ -69,13 +70,16 @@ internal sealed class NativeRayScene
             return true;
         }
 
-        private Piece Stand(MeshInstance3D mesh) => new(NativeRayShape.Of(mesh.Mesh)!, new RDAccelerationStructureInstance
-        {
-            Transform = mesh.GlobalTransform,
-            Mask = kind != Near ? kind : mesh.HasMeta(FittingMark) ? Fitting : shell ? Shell : Near,
-            Flags = RenderingDevice.AccelerationStructureInstanceFlagBits.TriangleFacingCullDisableBit
-        });
+        private Piece Stand(MeshInstance3D mesh) => PieceOf(NativeRayShape.Of(mesh.Mesh)!, mesh.GlobalTransform,
+            kind != Near ? kind : mesh.HasMeta(FittingMark) ? Fitting : shell ? Shell : Near);
     }
+
+    private static Piece PieceOf(NativeRayShape shape, Transform3D place, byte kind) => new(shape, new RDAccelerationStructureInstance
+    {
+        Transform = place,
+        Mask = kind,
+        Flags = RenderingDevice.AccelerationStructureInstanceFlagBits.TriangleFacingCullDisableBit
+    });
 
     private static readonly Dictionary<Node, Owner> Owners = new(ReferenceEqualityComparer.Instance);
     private static bool _givenUp;
@@ -124,6 +128,16 @@ internal sealed class NativeRayScene
         owner.Show(shown);
     }
 
+    /// <summary>Puts up a shape that has no node of its own. Whoever does so takes it away again with <see cref="Leave"/>.</summary>
+    internal Piece Stand(NativeRayShape shape, Transform3D place, byte kind)
+    {
+        var piece = PieceOf(shape, place, kind);
+        _arriving.Add(piece);
+        return piece;
+    }
+
+    internal void Leave(Piece piece) => _leaving.Add(piece);
+
     /// <summary>The longest side of everything together.</summary>
     private static float SizeOf(Node3D root, MeshInstance3D[] meshes)
     {
@@ -158,7 +172,8 @@ internal sealed class NativeRayScene
             if (Owners.TryGetValue(above, out var owner)) { owner.StandAnew(); return; }
     }
 
-    private static NativeRayScene? PlaceOf(Node node)
+    /// <summary>The rays of the loaded place something belongs to.</summary>
+    internal static NativeRayScene? PlaceOf(Node node)
     {
         for (var above = node.GetParent(); above is not null; above = above.GetParent()) if (above is NativeCellRoot place) return place.Rays;
         return null;

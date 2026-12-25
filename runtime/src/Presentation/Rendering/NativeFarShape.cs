@@ -10,15 +10,14 @@ internal readonly record struct NativeFarCorner(Vector3 Point, Vector3 Normal, V
 /// One surface of a thing as it looks from far off: at rest, lit by the same pictures as the thing itself, and with no more corners than can be
 /// told apart from there.
 /// </summary>
-/// <param name="Faces">Three corners for each triangle.</param>
-/// <param name="FewerFaces">The same surface for twice as far away and beyond, on the same corners.</param>
-internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[] Faces, int[] FewerFaces, string Picture, string? Relief, Color Shine, float Cut, bool BothSides)
+/// <param name="Faces">Three corners for each triangle, and again with ever fewer triangles for each step farther away.</param>
+internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[][] Faces, string Picture, string? Relief, Color Shine, float Cut, bool BothSides)
 {
-    // How far, in metres, a shape may stray from the thing itself: about a dot of the picture where it takes over from it, and once more
-    // for the card to choose as soon as that, too, is less than a dot.
-    private const float Fine = .13f;
-    internal const float Coarse = .4f;
-    private const float DotsPerRadian = 935;
+    /// <summary>How far, in metres, a shape may stray from the thing itself: about a dot of the picture where it takes over from it, and then
+    /// more each time that, too, has become less than a dot.</summary>
+    internal static readonly float[] Strays = [.13f, .4f, 1.3f];
+    private static float Fine => Strays[0];
+    internal const float DotsPerRadian = 935;
 
     /// <param name="nearest">How far away the shape is at the least when it is seen.</param>
     internal static NativeFarShape[] Of(FalloutNifFile model, float units, float nearest, CancellationToken cancellation)
@@ -47,10 +46,8 @@ internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[] Faces, in
         if (Size(surface.Vertices.Select(point => surface.Place * point)) < Fine * 3) return null;
         var (corners, faces) = Welded(surface);
         if (faces.Length == 0) return null;
-        var (fine, coarse) = (faces, faces);
         // The simplest shapes have nothing to spare.
-        if (faces.Length > 36) (fine, coarse) = Thinned(corners, faces);
-        return new NativeFarShape(corners, fine, coarse, surface.Picture, surface.Relief, surface.Shine, surface.Cut, surface.BothSides).WithoutSpares();
+        return new NativeFarShape(corners, faces.Length > 36 ? Thinned(corners, faces) : Array.ConvertAll(Strays, _ => faces), surface.Picture, surface.Relief, surface.Shine, surface.Cut, surface.BothSides).WithoutSpares();
     }
 
     // Corners that only differ in how they catch the light are one corner from here.
@@ -81,7 +78,7 @@ internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[] Faces, in
         }
     }
 
-    private static (int[] Fine, int[] Coarse) Thinned(NativeFarCorner[] corners, int[] faces)
+    private static int[][] Thinned(NativeFarCorner[] corners, int[] faces)
     {
         using var whole = new ImporterMesh(); using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(corners, corner => corner.Point);
@@ -90,33 +87,40 @@ internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[] Faces, in
         arrays[(int)Mesh.ArrayType.Index] = faces;
         whole.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
         whole.GenerateLods(180, 180, []);
-        var (fine, coarse) = (faces, faces);
-        for (var level = 0; level < whole.GetSurfaceLodCount(0); level++)
+        return Array.ConvertAll(Strays, most =>
         {
-            var strays = whole.GetSurfaceLodSize(0, level);
-            if (strays <= Fine) fine = whole.GetSurfaceLodIndices(0, level);
-            if (strays <= Coarse) coarse = whole.GetSurfaceLodIndices(0, level);
-        }
-        return (fine, coarse);
+            var fewest = Enumerable.Range(0, whole.GetSurfaceLodCount(0)).LastOrDefault(level => whole.GetSurfaceLodSize(0, level) <= most, -1);
+            return fewest < 0 ? faces : whole.GetSurfaceLodIndices(0, fewest);
+        });
     }
 
     /// <summary>Joins corners that lie close together, in ever larger cells, until few enough are left or the thing would start to thin out.</summary>
     private NativeFarShape Clustered(float most)
     {
-        var covered = Area(Corners, Faces); var best = this;
-        for (var cell = Fine; cell < Fine * 12 && best.Corners.Length > most; cell *= 1.4f)
-        {
-            var cells = new Dictionary<(Vector3I, int), int>(); var names = new int[Corners.Length]; var kept = new List<NativeFarCorner>();
-            for (var at = 0; at < names.Length; at++)
-            {
-                var key = ((Vector3I)(Corners[at].Point / cell).Floor(), Side(Corners[at].Normal));
-                if (!cells.TryGetValue(key, out names[at])) { cells.Add(key, names[at] = kept.Count); kept.Add(Corners[at]); }
-            }
-            var joined = this with { Corners = [.. kept], Faces = Joined(Faces, names), FewerFaces = Joined(FewerFaces, names) };
-            if (joined.Faces.Length == 0 || Area(joined.Corners, joined.Faces) < covered * .72f) break;
-            best = joined.WithoutSpares();
-        }
+        var best = this;
+        for (var cell = Fine; cell < Fine * 12 && best.Corners.Length > most && Merged(cell) is { } merged; cell *= 1.4f) best = merged;
         return best;
+    }
+
+    /// <summary>One corner for all that lie in the same cell and face the same way, or nothing if too little of the thing would be left.</summary>
+    private NativeFarShape? Merged(float cell)
+    {
+        var cells = new Dictionary<(Vector3I, int), int>(); var names = new int[Corners.Length]; var kept = new List<NativeFarCorner>();
+        for (var at = 0; at < names.Length; at++)
+        {
+            var key = ((Vector3I)(Corners[at].Point / cell).Floor(), Side(Corners[at].Normal));
+            if (!cells.TryGetValue(key, out names[at])) { cells.Add(key, names[at] = kept.Count); kept.Add(Corners[at]); }
+        }
+        var merged = this with { Corners = [.. kept], Faces = Array.ConvertAll(Faces, faces => Joined(faces, names)) };
+        return Area(merged.Corners, merged.Faces[0]) < Area(Corners, Faces[0]) * .72f ? null : merged.WithoutSpares();
+    }
+
+    /// <summary>The shape for one step farther away, and only for that.</summary>
+    internal NativeFarShape At(int step)
+    {
+        var thinned = (this with { Faces = [Faces[step]] }).WithoutSpares();
+        // What cannot be thinned out, such as rubble in many pieces, may still have corners that nobody can tell apart from there.
+        return step != 0 && thinned.Merged(Strays[step] * .6f) is { } merged && merged.Corners.Length < thinned.Corners.Length ? merged : thinned;
     }
 
     // Which of the six sides of a box something faces most.
@@ -160,7 +164,7 @@ internal sealed record NativeFarShape(NativeFarCorner[] Corners, int[] Faces, in
             names.Add(corner, name = kept.Count); kept.Add(Corners[corner]);
             return name;
         }
-        var faces = Array.ConvertAll(Faces, Name); var fewer = Array.ConvertAll(FewerFaces, Name);
-        return this with { Corners = [.. kept], Faces = faces, FewerFaces = fewer };
+        var faces = Array.ConvertAll(Faces, step => Array.ConvertAll(step, Name));
+        return this with { Corners = [.. kept], Faces = faces };
     }
 }

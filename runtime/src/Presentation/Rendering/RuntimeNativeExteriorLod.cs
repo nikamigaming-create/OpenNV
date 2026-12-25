@@ -59,7 +59,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     };
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
-        Func<FalloutPlacedReference, bool> enabled, Func<bool> inRuins)
+        Func<FalloutFormKey, bool, bool> stands, Func<bool> inRuins)
     {
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
@@ -69,7 +69,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
-        _standIns.Configure(records, source, _world, grid.PersistentCell, units, grid.Radius, enabled);
+        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, grid.Radius, stands);
         AddChild(_standIns);
     }
 
@@ -126,7 +126,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
 
     private void Advance(Vector3 eye, float delta)
     {
-        _reach.Publish(eye, 4096 * _units, _cellRadius, _cellBounds, _landWhole, RuntimeNativeExteriorStandIns.MostReach, delta, _loading || FreeFlight.Settling);
+        _reach.Publish(eye, 4096 * _units, _cellRadius, _cellBounds, _landWhole, _standIns.Reach, delta, _loading || FreeFlight.Settling);
         // One change of tiles comes to its end before the next begins. What is shown stays whole all the while.
         if (_fading.Count != 0 && _fading.RemoveAll(part => part.Advance(delta)) != 0 && _fading.Count == 0) ShowBest();
         if (_read is { IsCompleted: true } read)
@@ -136,7 +136,12 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         }
         var waiting = _arrived is { Count: not 0 };
         NativePublicationBudget.SetPending(true, waiting || _standIns.Uploading);
-        if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns.Advance(eye, delta, _loading);
+        using (Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.FarThings))
+        {
+            if (!waiting || (Engine.GetProcessFrames() & 2) != 0) _standIns.Load(eye, _loading);
+            _standIns.Show(eye, _loading ? null : GetViewport().GetCamera3D(), delta);
+        }
+        if (_standIns.WholeHorizon) foreach (var tile in _tiles.Values) tile.Things.Want(false, atOnce: true);
         if (_arrived is { } arrived) Publish(arrived);
         if (Reading) return;
         if (_catalog.InRuins != _inRuins()) { _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins); Want(_catalog.Finest, eye); }
@@ -267,7 +272,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         foreach (var (block, tile) in _tiles)
         {
             if (tile.Land.Want(shownLand.Contains(block), _loading)) _fading.Add(tile.Land);
-            if (tile.Things.Want(shownThings.Contains(block), _loading)) _fading.Add(tile.Things);
+            if (tile.Things.Want(!_standIns.WholeHorizon && shownThings.Contains(block), _loading)) _fading.Add(tile.Things);
         }
         var needed = wanted.ToHashSet();
         foreach (var block in _tiles.Where(pair => !pair.Value.Shown && !needed.Contains(pair.Key)).Select(pair => pair.Key).ToArray())

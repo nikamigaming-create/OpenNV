@@ -13,6 +13,7 @@ internal static class NativeExteriorDetailBlend
     internal const string ShaderSource = """
         global uniform vec4 opennv_detail_region; // where the full land is drawn: its middle, where it begins to give way, and where it ends
         global uniform vec4 opennv_stand_region;  // the same for everything that stands on it
+        global uniform vec4 opennv_shipped_region; // within it stand-ins of our own take the place of the shipped far things
         global uniform vec4 opennv_near_edges;    // how far the loaded land counts: west, north, east, south
         // How much of the full world shows at a place. It gives way in a circle around the eye, and earlier only where less has loaded.
         float opennv_detail_near(vec2 world_xz, vec4 region) {
@@ -20,6 +21,9 @@ internal static class NativeExteriorDetailBlend
             vec2 inside = min(world_xz - opennv_near_edges.xy, opennv_near_edges.zw - world_xz);
             float loaded = smoothstep(0.0, (region.w - region.z) * 0.3, min(inside.x, inside.y));
             return min(loaded, 1.0 - smoothstep(region.z, region.w, length(world_xz - region.xy)));
+        }
+        float opennv_shipped_shown(vec2 world_xz) {
+            return smoothstep(opennv_shipped_region.z, opennv_shipped_region.w, length(world_xz - opennv_shipped_region.xy));
         }
         // Fine uneven grain: a regular grid of dots shows, this does not.
         float opennv_detail_threshold(vec2 pixel) {
@@ -30,7 +34,6 @@ internal static class NativeExteriorDetailBlend
 
         global uniform sampler2D opennv_detail_cells;
         global uniform vec4 opennv_detail_bounds;
-        global uniform vec4 opennv_shipped_region; // within it stand-ins of our own take the place of the shipped far things
         // Whether the full world has a cell here. Where it has none, the distant land is all there is.
         bool opennv_detail_stands(vec2 world_xz) {
             vec2 share = (world_xz - opennv_detail_bounds.xy) / max(opennv_detail_bounds.zw - opennv_detail_bounds.xy, vec2(0.001));
@@ -41,7 +44,7 @@ internal static class NativeExteriorDetailBlend
             return opennv_detail_stands(world_xz) && opennv_detail_near(world_xz, opennv_detail_region) > grain;
         }
         bool opennv_far_things_hidden(vec2 world_xz, float grain) {
-            return opennv_shipped_region.w > 0.0 && grain >= smoothstep(opennv_shipped_region.z, opennv_shipped_region.w, length(world_xz - opennv_shipped_region.xy));
+            return opennv_shipped_region.w > 0.0 && grain >= opennv_shipped_shown(world_xz);
         }
         """;
     // 1 the land and its water, 3 a stand-in seen from afar, 4 everything that stands near by.
@@ -62,10 +65,11 @@ internal static class NativeExteriorDetailBlend
             return opennv_detail_kind == 3 ? near > grain || 1.0 - opennv_detail_far * opennv_detail_arrive > grain : near <= grain;
         }
         """;
-    // A stand-in dissolves as one piece, at the distance its own size asks for.
+    // A stand-in dissolves as one piece, at the distance its own size asks for, or where the shipped far things still stand.
     internal const string NearVertex = """
         opennv_detail_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-        opennv_detail_far = opennv_detail_kind != 3 ? 1.0 : 1.0 - smoothstep(INSTANCE_CUSTOM.x * 0.82, INSTANCE_CUSTOM.x, length(MODEL_MATRIX[3].xz - opennv_stand_region.xy));
+        opennv_detail_far = opennv_detail_kind != 3 ? 1.0 : (1.0 - opennv_shipped_shown(MODEL_MATRIX[3].xz)) *
+            (1.0 - smoothstep(INSTANCE_CUSTOM.x * 0.82, INSTANCE_CUSTOM.x, length(MODEL_MATRIX[3].xz - opennv_stand_region.xy)));
         """;
     internal const string NearFragment = "if (opennv_detail_hidden(FRAGCOORD.xy)) discard;";
 
@@ -94,10 +98,22 @@ internal static class NativeExteriorDetailBlend
 
     /// <summary>Where the full land is drawn now: its middle, where it begins to give way, and where it ends. Nothing while it gives way nowhere.</summary>
     internal static Vector4 FullWorld { get; private set; }
+    /// <summary>The same for everything that stands on the land.</summary>
+    private static Vector4 FullThings { get; set; }
+    /// <summary>How far from the eye our own stand-ins take the place of the shipped far things.</summary>
+    internal static float OwnThings { get; private set; }
     /// <summary>How far the loaded land counts: its western, northern, eastern and southern edge.</summary>
     internal static Vector4 LoadedLand { get; private set; }
     /// <summary>The nearest that anything near by gives way to its stand-in, from the eye. It should never change while somebody travels.</summary>
     internal static float NearestChange { get; private set; }
+
+    /// <summary>Whether a thing stands so deep within the full world that nothing of its stand-in can show.</summary>
+    /// <param name="extent">How far it reaches around the place it stands on.</param>
+    internal static bool Covered(Vector2 stands, float extent)
+    {
+        var inside = Math.Min(Math.Min(stands.X - LoadedLand.X, LoadedLand.Z - stands.X), Math.Min(stands.Y - LoadedLand.Y, LoadedLand.W - stands.Y));
+        return stands.DistanceTo(new(FullThings.X, FullThings.Y)) + extent < FullThings.Z && inside > extent + FullThings.W - FullThings.Z;
+    }
 
     /// <summary>
     /// How far out the full world is drawn: always equally far, whatever is being loaded. The land is loaded far enough ahead that its edge
@@ -123,11 +139,11 @@ internal static class NativeExteriorDetailBlend
             _last = this;
             var width = Width(radius, cell); var circle = new Vector4(eye.X, eye.Z, width - cell * Change, width);
             LoadedLand = Follow(loaded, MetresPerSecond * Math.Clamp(delta, 0, .1f) + new Vector2(eye.X - _eye.X, eye.Z - _eye.Z).Length(), atOnce);
-            FullWorld = landCovered ? circle : Vector4.Zero;
-            _eye = eye;
+            FullWorld = landCovered ? circle : Vector4.Zero; FullThings = circle;
+            (_eye, OwnThings) = (eye, ownThings);
             NearestChange = Math.Min(circle.Z, Math.Min(Math.Min(eye.X - LoadedLand.X, LoadedLand.Z - eye.X), Math.Min(eye.Z - LoadedLand.Y, LoadedLand.W - eye.Z)));
             RenderingServer.GlobalShaderParameterSet("opennv_detail_region", FullWorld);
-            RenderingServer.GlobalShaderParameterSet("opennv_stand_region", circle);
+            RenderingServer.GlobalShaderParameterSet("opennv_stand_region", FullThings);
             RenderingServer.GlobalShaderParameterSet("opennv_shipped_region", new Vector4(eye.X, eye.Z, ownThings * StandInFades, ownThings));
             RenderingServer.GlobalShaderParameterSet("opennv_near_edges", LoadedLand);
         }
@@ -145,7 +161,7 @@ internal static class NativeExteriorDetailBlend
         {
             if (_last != this) return;
             _last = null;
-            FullWorld = LoadedLand = Vector4.Zero;
+            FullWorld = FullThings = LoadedLand = Vector4.Zero;
             foreach (var region in Regions) RenderingServer.GlobalShaderParameterSet(region, Vector4.Zero);
         }
     }

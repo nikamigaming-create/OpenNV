@@ -5,15 +5,13 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 
 /// <summary>
 /// The pictures of far things, all in one stack on the card, small and compressed. Everything that stands far away is drawn
-/// with this one stack, so a whole block of country costs one draw however many different models stand in it.
+/// with this one stack, so a thing costs one draw however many pictures it has.
 /// </summary>
 internal sealed class NativeFarPictures : IDisposable
 {
     internal const int Side = 256; private const int Most = 2048;
     private readonly object _gate = new();
     private readonly Dictionary<string, int> _layers = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, int> _uses = [];
-    private readonly Stack<int> _free = [];
     private readonly List<Image?> _images = [null];
     private readonly Queue<int> _changed = [];
     private readonly Func<string, byte[]?> _read;
@@ -27,29 +25,20 @@ internal sealed class NativeFarPictures : IDisposable
     /// <param name="first">How many pictures there is room for before the stack has to be made anew.</param>
     internal NativeFarPictures(Func<string, byte[]?> read, int first = 512) => (_read, _first) = (read, first);
 
-    /// <summary>The place of a picture in the stack, counted as used once more. Any thread may ask.</summary>
+    /// <summary>The place of a picture in the stack, or less than nothing if there is none. Any thread may ask.</summary>
     internal int Take(string path)
     {
-        lock (_gate) if (_retired) return -1; else if (_layers.TryGetValue(path, out var known)) { _uses[known]++; return known; }
+        lock (_gate) if (_retired) return -1; else if (_layers.TryGetValue(path, out var known)) return known;
         var image = Small(path);
         lock (_gate)
         {
-            if (_layers.TryGetValue(path, out var raced)) { image?.Dispose(); _uses[raced]++; return raced; }
-            if (image is null) return -1; if (_retired) { image.Dispose(); return -1; }
-            if (!_free.TryPop(out var layer)) { if (_images.Count >= Most) { image.Dispose(); return -1; } layer = _images.Count; _images.Add(null); }
-            _images[layer] = image; _layers.Add(path, layer); _uses[layer] = 1; _changed.Enqueue(layer); return layer;
+            if (_layers.TryGetValue(path, out var raced)) { image?.Dispose(); return raced; }
+            if (image is null) return -1;
+            if (_retired || _images.Count >= Most) { image.Dispose(); return -1; }
+            var layer = _images.Count;
+            _images.Add(image); _layers.Add(path, layer); _changed.Enqueue(layer);
+            return layer;
         }
-    }
-
-    internal void Release(IEnumerable<int> layers)
-    {
-        lock (_gate)
-            foreach (var layer in layers)
-                if (_uses.TryGetValue(layer, out var uses) && uses > 1) _uses[layer] = uses - 1;
-                else if (_uses.Remove(layer))
-                {
-                    _layers.Remove(_layers.First(pair => pair.Value == layer).Key); _images[layer]?.Dispose(); _images[layer] = null; _free.Push(layer);
-                }
     }
 
     private Image? Small(string path)

@@ -26,8 +26,9 @@ public partial class RuntimeCoordinator
         land.SetDetailGrid(grid);
     }
 
-    private bool StandsOutdoors(FalloutPlacedReference reference) => _nativeReferences is not { } world ||
-        (reference.EnableParent is null && !FalloutCellSceneReader.IsInitiallyDisabled(reference) && !world.Holds(reference.FormKey) || world.IsEnabled(reference.FormKey));
+    /// <param name="ordinary">Whether it stands as far as the records alone go.</param>
+    private bool StandsOutdoors(FalloutFormKey reference, bool ordinary) => _nativeReferences is not { } world ||
+        ordinary && !world.Holds(reference) || world.IsEnabled(reference);
 
     /// <summary>Takes the distant land out of a place that is about to be freed.</summary>
     private static void DetachDistantLand(NativeCellRoot root)

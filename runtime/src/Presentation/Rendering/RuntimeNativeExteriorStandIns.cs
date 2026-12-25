@@ -11,136 +11,136 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// <summary>
 /// Everything of some size — houses, lorries, pylons, rocks, trees — standing where the full world does not reach yet. Each one is made from
 /// the thing itself, dissolves in at a distance that suits its size and hands over to the full thing dot for dot, so nothing appears from
-/// nowhere. The whole country is sent for at once, nearest first, and stays on the card for as long as there is room.
+/// nowhere. A country has hundreds of thousands of things but only a few thousand kinds of them, so every kind is put on the card once, all of
+/// them stay there, and what is in view is no more than a list of places. Until the whole country is there, the shipped far things stand
+/// farther out.
 /// </summary>
 internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 {
-    // Larger things are seen from farther away, so they are kept in larger blocks of their own.
-    private readonly record struct Block(bool Big, int X, int Y)
+    // What was read of one square of the country.
+    private readonly record struct Placed(string Kind, NativeFarModel Model, FalloutFormKey Reference, bool Ordinary, Transform3D Place, float Radius, bool Landmark);
+    private sealed record Listed((int X, int Y) At, Placed[] Things);
+
+    private struct Thing
     {
-        internal int Cells => Big ? BigCells : SmallCells;
-        internal float Reach => Big ? MostReach : SmallReach;
-        internal static Block Around((int X, int Y) cell, bool big)
-        {
-            var cells = big ? BigCells : SmallCells;
-            return new(big, Mathf.FloorToInt((float)cell.X / cells) * cells, Mathf.FloorToInt((float)cell.Y / cells) * cells);
-        }
-    }
-    private sealed record Thing(FalloutPlacedReference Reference, string Key, string Model, bool Tree, Transform3D Place, float Reach);
-    // What was read of a block, then which of it stands, then the finished shape.
-    private sealed record Listed(Block Block, Thing[] Things);
-    private sealed record Baked(Block Block, Thing[] Things, bool[] Shown, ArrayMesh[] Solid, int Corners, int[] Layers, (ArrayMesh Mesh, int[] Things)[] Trees, ArrayMesh Shade);
-
-    private sealed class Resident(Baked baked, Node3D root, Node3D shade, GeometryInstance3D[] meshes)
-    {
-        internal Baked Of { get; } = baked;
-        internal Node3D Root { get; } = root;
-        internal Node3D Shade { get; } = shade;
-        internal bool InSight { get; private set; }
-        internal float Arrived { get; private set; }
-        /// <summary>A new shape of it is being made because something in it came or went.</summary>
-        internal bool Changing { get; set; }
-
-        internal void Show(bool inSight)
-        {
-            if (InSight == inSight) return;
-            InSight = Root.Visible = inSight;
-            NativeRayScene.Show(Shade, inSight);
-        }
-
-        internal void Arrive(float share)
-        {
-            Arrived = share;
-            foreach (var mesh in meshes) mesh.SetInstanceShaderParameter(NativeExteriorDetailBlend.Arrive, share);
-        }
+        internal NativeFarModel Model;
+        internal FalloutFormKey Reference;
+        /// <summary>Nothing in the records themselves ever takes it away. Whether it stands is up to the game all the same.</summary>
+        internal bool Ordinary;
+        internal bool Stands;
+        internal Transform3D Place;
+        internal float Scale, Reach, ShadeReach;
+        /// <summary>What it keeps the sun away with, while it is near enough for that.</summary>
+        internal NativeRayScene.Piece? Shade;
     }
 
-    // A thing is worth drawing until it is about one hundredth of the picture's height.
-    private const float ReachPerRadius = 90, SmallReach = 320;
-    internal const float MostReach = 820;
+    /// <param name="Things">Those that are seen from farthest away come first.</param>
+    private sealed record Square((int X, int Y) At, Thing[] Things)
+    {
+        internal float Reach { get; } = Things[0].Reach;
+    }
+
+    // A thing is worth drawing until it is about nine dots of the picture across, and its shadow until about twenty.
+    private const float ReachPerRadius = 200, ShadePerRadius = 90;
+    // How far our own things reach before the whole country is there, and how fast they take over the rest of it.
+    private const float FirstReach = 820, TakeOverMetresPerSecond = 2500;
     private const float ArriveSeconds = .8f;
-    private const int SmallCells = 2, BigCells = 4;
-    // How far the eye moves before it is asked again what can be seen, and how much farther than that is loaded before anybody sets off.
+    // How far the eye moves before it is asked again what is around it, and how much farther than that is loaded before anybody sets off.
     private const float Step = 16, Ahead = 180;
-    // How many corners are kept on the card: with their pictures and shadows about a gigabyte.
-    private const int Room = 16_000_000;
+    // What is in view is chosen with something to spare, and again once the eye has used up a part of that.
+    private const float SpareMetres = 8, SpareAngle = .26f, Moved = 4, Turned = .09f;
+    private const int SquaresToARead = 16, SquaresToACheck = 8;
     private static readonly HashSet<string> Kinds = ["STAT", "SCOL", "TREE", "ACTI", "FURN", "CONT", "DOOR", "TACT", "TERM", "LIGH"];
 
     private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource _source = null!;
     private FalloutFormKey _world;
-    private float _units, _nearest;
-    private Func<FalloutPlacedReference, bool> _enabled = null!;
+    private float _units, _nearest, _span;
+    private bool _ownHorizon;
+    private Func<FalloutFormKey, bool, bool> _stands = null!;
     private Lazy<ILookup<(int X, int Y), (FalloutPlacedReference Reference, FalloutBaseObjectDefinition Base)>> _persistent = null!;
-    private readonly ConcurrentDictionary<string, Lazy<NativeFarShape[]>> _shapes = new();
     private readonly ConcurrentDictionary<FalloutFormKey, float> _radii = new();
     private NativeFarPictures _pictures = null!;
     private ShaderMaterial _look = null!;
-    private readonly Dictionary<Block, Resident> _blocks = [];
-    private readonly List<Resident> _inSight = [], _arriving = [];
-    // What nobody has asked for yet, by how far the eye has to go before any of it can be seen.
-    private PriorityQueue<Block, float> _toSend = new();
+    private readonly Dictionary<string, NativeFarModel> _models = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<NativeFarModel> _standing = [], _arriving = [];
+    private readonly List<Square> _country = [];
+    private List<Square> _around = [];
+    // What nobody has begun with yet, nearest first.
+    private Queue<(int X, int Y)> _toRead = new();
+    private readonly Queue<NativeFarModel> _toMake = new();
     private readonly ConcurrentQueue<Listed> _listed = new();
-    private readonly ConcurrentQueue<Baked> _baked = new();
+    private readonly ConcurrentQueue<NativeFarModel> _made = new();
     private readonly CancellationTokenSource _cancellation = new();
     private readonly SortedDictionary<string, string> _left = new(StringComparer.OrdinalIgnoreCase);
     private Vector3 _lookedFrom = new(float.PositiveInfinity, 0, 0);
-    private int _working, _checked, _faults, _corners;
-    private bool _full;
+    private NativeViewCone _chosenFor;
+    private Vector4 _chosenEdges;
+    private NativeRayScene? _rays;
+    private bool _chooseAnew = true, _shadeAnew = true;
+    private int _working, _checked, _faults, _things, _shown;
 
-    internal bool Busy => _working != 0 || !_listed.IsEmpty || Uploading;
-    internal bool Uploading => !_baked.IsEmpty || _pictures.Waiting;
+    /// <summary>How far from the eye our own things stand; the shipped ones stand beyond.</summary>
+    internal float Reach { get; private set; } = FirstReach;
+    /// <summary>Nothing shipped is needed any more.</summary>
+    internal bool WholeHorizon => Reach >= _span;
+    internal bool Busy => _working != 0 || !_listed.IsEmpty || _toMake.Count != 0 || Uploading;
+    internal bool Uploading => !_made.IsEmpty || _pictures.Waiting;
     internal object State => new
     {
-        blocks = _blocks.Count,
-        inSight = _inSight.Count,
-        toSend = _toSend.Count,
-        full = _full,
-        things = _blocks.Values.Sum(block => block.Of.Things.Length),
-        corners = _corners,
-        shapes = _shapes.Count,
+        squares = _country.Count,
+        squaresToRead = _toRead.Count,
+        reach = Reach,
+        things = _things,
+        shown = _shown,
+        kinds = _models.Count,
+        kindsStanding = _standing.Count,
         pictures = _pictures.Count,
-        waiting = _working + _listed.Count + _baked.Count,
+        waiting = _working + _listed.Count + _toMake.Count + _made.Count,
         faults = _faults,
         leftOut = _left.ToArray()
     };
 
-    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutFormKey world, FalloutFormKey persistentCell, float units, int radius,
-        Func<FalloutPlacedReference, bool> enabled)
+    /// <param name="ownHorizon">Whether what stands on the horizon belongs to this world, and not to the one it is a part of.</param>
+    /// <param name="stands">Whether a reference stands in the world now, given whether the records alone would have it stand.</param>
+    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutFormKey world, bool ownHorizon, FalloutFormKey persistentCell, float units, int radius,
+        Func<FalloutFormKey, bool, bool> stands)
     {
-        Name = "ExteriorStandIns"; _records = records; _source = source; _world = world; _units = units; _enabled = enabled;
+        Name = "ExteriorStandIns"; _records = records; _source = source; _world = world; _units = units; _stands = stands;
         _nearest = NativeExteriorDetailBlend.Reach.Width(radius, FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * units);
-        _pictures = new(path => source.TryRead(path, null, out var bytes, out _) ? bytes : null, first: 1024);
-        _look = new ShaderMaterial { Shader = _shader ??= new Shader { Code = Look() }, ResourceName = "Far things in one stack" };
+        _pictures = new(path => source.TryRead(path, null, out var bytes, out _) ? bytes : null, first: 2048);
+        _look = NativeHold.Keep(new ShaderMaterial { Shader = _shader ??= NativeHold.Keep(new Shader { Code = Look() }), ResourceName = "Far things in one stack" });
         _persistent = new(() =>
         {
             var scene = FalloutCellSceneReader.Read(records, persistentCell);
             return scene.References.ToLookup(reference => ((int)MathF.Floor(reference.Position[0] / 4096), (int)MathF.Floor(reference.Position[1] / 4096)),
                 reference => (reference, scene.BaseObjects[reference.Base]));
         });
-        foreach (var big in new[] { true, false })
-            _toSend.EnqueueRange(FalloutExteriorGrid.Extent(records, world).Select(cell => Block.Around(cell, big)).Distinct(), 0);
+        _toRead = new(FalloutExteriorGrid.Extent(records, world)); _ownHorizon = ownHorizon;
+        var (west, east) = (_toRead.Min(square => square.X), _toRead.Max(square => square.X)); var (south, north) = (_toRead.Min(square => square.Y), _toRead.Max(square => square.Y));
+        _span = new Vector2(east - west + 1, north - south + 1).Length() * FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * units;
     }
 
     // The land goes along from place to place, and each has rays of its own.
-    public override void _EnterTree()
+    public override void _EnterTree() => (_rays, _shadeAnew) = (NativeRayScene.PlaceOf(this), true);
+
+    public override void _ExitTree()
     {
-        foreach (var block in _blocks.Values) NativeRayScene.Admit(block.Shade, NativeRayScene.Far, block.InSight);
+        foreach (var square in _around) Unshade(square);
+        _rays = null;
     }
 
-    internal void Advance(Vector3 eye, float delta, bool loading)
+    /// <summary>Goes on with loading the country, as far as this frame has time for it.</summary>
+    internal void Load(Vector3 eye, bool loading)
     {
-        if (eye.DistanceSquaredTo(_lookedFrom) >= Step * Step) LookAround(eye);
-        _arriving.RemoveAll(block => { block.Arrive(Math.Min(1, block.Arrived + delta / ArriveSeconds)); return block.Arrived >= 1; });
-        while (_listed.TryDequeue(out var listed))
-            // Whether a thing stands is the game's to say, so it is asked here and the shape is made elsewhere.
-            if (listed.Things.Length != 0) Shape(listed.Block, listed.Things);
+        if (Flat(eye - _lookedFrom) >= Step) LookAround(eye);
+        while (_listed.TryDequeue(out var listed)) Settle(listed);
         while (Uploading && NativePublicationBudget.TryBegin(true, out var started))
         {
             try
             {
                 if (_pictures.Waiting || _pictures.Stack is null) { if (_pictures.Advance(out _)) _look.SetShaderParameter("pictures", _pictures.Stack!); }
-                else if (_baked.TryDequeue(out var next)) Publish(next, loading);
+                else if (_made.TryDequeue(out var model)) Stand(model, loading);
             }
             catch (Exception error) { Fault("publish", error); }
             finally { NativePublicationBudget.Complete(started); }
@@ -149,106 +149,128 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         Recheck();
     }
 
-    private float Away(Block block)
+    // The shipped far things give way from near to far, dot for dot, once everything of our own is there to take their place.
+    private void TakeOver(Vector3 eye, float seconds)
     {
-        var cell = FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units;
-        float size = block.Cells * cell, left = block.X * cell, top = -block.Y * cell - size;
-        float x = Math.Max(Math.Max(left - _lookedFrom.X, _lookedFrom.X - left - size), 0), z = Math.Max(Math.Max(top - _lookedFrom.Z, _lookedFrom.Z - top - size), 0);
-        return MathF.Sqrt(x * x + z * z);
+        if (!_ownHorizon || WholeHorizon || _toRead.Count != 0 || Busy) return;
+        Reach = Math.Min(_span, Reach + TakeOverMetresPerSecond * seconds);
+        LookAround(eye);
     }
 
-    /// <summary>How far the eye has to go before anything of a block can be seen; less than nothing for what may be in sight.</summary>
-    private float Beyond(Block block) => Away(block) - block.Reach - Step;
+    /// <summary>Shows what is in view of an eye, or everything around a place while there is no eye.</summary>
+    internal void Show(Vector3 eye, Camera3D? camera, float delta)
+    {
+        TakeOver(eye, delta);
+        if (_arriving.RemoveAll(model => model.Arrive(delta / ArriveSeconds)) != 0 || _shadeAnew && _arriving.Count == 0) ShadeAround();
+        var view = camera is null ? new NativeViewCone(eye, Vector3.Forward, MathF.PI) : NativeViewCone.Of(camera, SpareAngle);
+        var edges = NativeExteriorDetailBlend.LoadedLand;
+        if (!_chooseAnew && view.Eye.DistanceTo(_chosenFor.Eye) < Moved && view.Toward.AngleTo(_chosenFor.Toward) < Turned &&
+            Mathf.IsEqualApprox(view.HalfAngle, _chosenFor.HalfAngle) && (edges - _chosenEdges).Abs()[(int)(edges - _chosenEdges).Abs().MaxAxisIndex()] < Moved) return;
+        (_chosenFor, _chosenEdges, _chooseAnew) = (view, edges, false);
+        Choose(view, camera is null ? NativeFarShape.DotsPerRadian : DotsPerRadian(camera));
+    }
+
+    private static float DotsPerRadian(Camera3D camera) => camera.GetViewport().UseXR || camera.Projection != Camera3D.ProjectionType.Perspective ? NativeFarShape.DotsPerRadian :
+        camera.GetViewport().GetVisibleRect().Size.Y / 2 / MathF.Tan(Mathf.DegToRad(camera.Fov) / 2);
+
+    private void Choose(in NativeViewCone view, float dotsPerRadian)
+    {
+        foreach (var square in _around)
+        {
+            var nearest = Away(square.At, view.Eye) - SpareMetres;
+            if (nearest > Reach) continue;
+            for (var at = 0; at < square.Things.Length; at++)
+            {
+                ref readonly var thing = ref square.Things[at];
+                if (thing.Reach < nearest) break;
+                if (!thing.Stands || !thing.Model.Ready) continue;
+                var (stands, extent) = (thing.Place.Origin, thing.Model.Extent * thing.Scale);
+                if (Flat(stands - view.Eye) > Math.Min(Reach, thing.Reach) + SpareMetres || !view.Meets(stands, extent) ||
+                    NativeExteriorDetailBlend.Covered(new(stands.X, stands.Z), extent + SpareMetres)) continue;
+                // As soon as nobody can tell the next simpler shape from this one it takes over.
+                var stray = (stands.DistanceTo(view.Eye) - extent) / (dotsPerRadian * thing.Scale); var step = 0;
+                while (step + 1 < NativeFarShape.Strays.Length && stray > NativeFarShape.Strays[step + 1]) step++;
+                thing.Model.Add(thing.Place, thing.Reach, step);
+            }
+        }
+        _shown = 0;
+        foreach (var model in _standing) _shown += model.Show();
+    }
+
+    private static float Flat(Vector3 away) => MathF.Sqrt(away.X * away.X + away.Z * away.Z);
+
+    private float Away((int X, int Y) square) => Away(square, _lookedFrom);
+
+    private float Away((int X, int Y) square, Vector3 eye)
+    {
+        var side = FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units;
+        float left = square.X * side, top = -(square.Y + 1) * side;
+        return Flat(new(Math.Max(Math.Max(left - eye.X, eye.X - left - side), 0), 0, Math.Max(Math.Max(top - eye.Z, eye.Z - top - side), 0)));
+    }
+
+    private bool IsAround(Square square) => Away(square.At) <= Math.Min(Reach, square.Reach) + Step + SpareMetres;
 
     private void LookAround(Vector3 eye)
     {
-        _lookedFrom = eye; _full = false;
-        _toSend = new(_toSend.UnorderedItems.Select(waiting => (waiting.Element, Beyond(waiting.Element))));
-        _inSight.Clear();
-        foreach (var (block, resident) in _blocks)
-        {
-            resident.Show(Beyond(block) <= 0);
-            if (resident.InSight) _inSight.Add(resident);
-        }
+        var travelled = Flat(eye - _lookedFrom);
+        _lookedFrom = eye; _shadeAnew = _chooseAnew = true;
+        // Whoever turns up somewhere else wants that part of the country next.
+        if (travelled > Ahead) _toRead = new(_toRead.OrderBy(Away));
+        var before = _around; _around = _country.FindAll(IsAround);
+        foreach (var square in before) if (!IsAround(square)) Unshade(square);
     }
 
     // Behind the loading screen everything that can be seen on the first stretch of the way is sent for, with all hands. The rest of the
-    // country follows during play, a few blocks at a time.
+    // country follows during play.
     private void Send(bool loading)
     {
         var hands = loading ? FalloutContentWorkers.Concurrency * 2 : Math.Max(1, FalloutContentWorkers.Concurrency / 2);
-        while (!_full && _working + _listed.Count + _baked.Count < hands && _toSend.TryPeek(out var block, out var beyond) && (!loading || beyond <= Ahead))
-        {
-            if (_corners >= Room && !MakeRoom(beyond)) { _full = true; return; }
-            _toSend.Dequeue();
-            Work(token => _listed.Enqueue(new(block, [.. Read(block, token)])), block);
-        }
-        // The shapes were kept for other blocks with the same things in them.
-        if (_toSend.Count == 0 && !Busy) _shapes.Clear();
+        while (_working < hands)
+            if (_toMake.TryDequeue(out var model)) Work(model.Path, token => { Make(model, token); _made.Enqueue(model); });
+            else if (_toRead.TryPeek(out var next) && (!loading || Away(next) <= FirstReach + Ahead))
+            {
+                var squares = Enumerable.Range(0, Math.Min(SquaresToARead, _toRead.Count)).Select(_ => _toRead.Dequeue()).ToArray();
+                Work($"square {next}", token => { foreach (var square in squares) { token.ThrowIfCancellationRequested(); _listed.Enqueue(new(square, [.. Read(square)])); } });
+            }
+            else return;
     }
 
-    /// <summary>Lets go of the block that is farthest out of sight, if it is farther than what is to come.</summary>
-    private bool MakeRoom(float nearer)
-    {
-        var farthest = _blocks.Where(pair => !pair.Value.Changing).Select(pair => (Block: pair.Key, Beyond: Beyond(pair.Key))).MaxBy(row => row.Beyond);
-        if (farthest.Beyond <= Math.Max(0, nearer + Step)) return false;
-        _blocks.Remove(farthest.Block, out var left);
-        Drop(left!);
-        _toSend.Enqueue(farthest.Block, farthest.Beyond);
-        return true;
-    }
-
-    private void Drop(Resident resident)
-    {
-        _corners -= resident.Of.Corners;
-        _pictures.Release(resident.Of.Layers);
-        _arriving.Remove(resident); _inSight.Remove(resident);
-        resident.Root.QueueFree();
-    }
-
-    private void Work(Action<CancellationToken> job, Block block)
+    private void Work(string what, Action<CancellationToken> job)
     {
         Interlocked.Increment(ref _working); var token = _cancellation.Token;
         _ = FalloutContentWorkers.Run(() => { job(token); return true; }, token).ContinueWith(task =>
         {
-            if (task.IsFaulted) Fault($"block {block.X},{block.Y}", task.Exception!.GetBaseException());
+            if (task.IsFaulted) Fault(what, task.Exception!.GetBaseException());
             Interlocked.Decrement(ref _working);
         }, TaskScheduler.Default);
     }
 
-    private List<Thing> Read(Block block, CancellationToken cancellation)
+    private IEnumerable<Placed> Read((int X, int Y) square)
     {
-        var things = new List<Thing>();
-        for (var y = block.Y; y < block.Y + block.Cells; y++)
-            for (var x = block.X; x < block.X + block.Cells; x++)
+        var placed = _persistent.Value[square];
+        if (FalloutExteriorGrid.CellAt(_records, _world, square) is { } cell)
+        {
+            try
             {
-                cancellation.ThrowIfCancellationRequested();
-                var placed = _persistent.Value[(x, y)];
-                if (FalloutExteriorGrid.CellAt(_records, _world, (x, y)) is { } cell)
-                {
-                    try
-                    {
-                        var scene = FalloutCellSceneReader.Read(_records, cell);
-                        placed = placed.Concat(scene.References.Select(reference => (reference, scene.BaseObjects[reference.Base])));
-                    }
-                    catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(cell.ToString(), error); }
-                }
-                foreach (var (reference, known) in placed)
-                {
-                    if (known.ModelPath is not { } model || !Kinds.Contains(known.Signature) || model.Contains("marker", StringComparison.OrdinalIgnoreCase)) continue;
-                    var tree = model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase);
-                    // What is marked as seen from afar has a shipped far shape, which takes over where our own shapes end.
-                    var shipped = !tree && (reference.Flags & 0x8000) != 0 && known.Signature is ("STAT" or "SCOL" or "TREE");
-                    var reach = shipped ? MostReach : Math.Min(MostReach, Radius(known.FormKey) * reference.Scale * _units * ReachPerRadius);
-                    if (reach < _nearest || reach >= SmallReach != block.Big) continue;
-                    var key = model;
-                    if (tree) key = $"{known.FormKey}#{RuntimeNativeSpeedTree.SeedOf(_records, known.FormKey, reference.FormKey)}";
-                    things.Add(new(reference, key, model, tree, new Transform3D(
-                        GamebryoCoordinate.ConvertReferenceEuler(new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
-                        GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * _units), reach));
-                }
+                var scene = FalloutCellSceneReader.Read(_records, cell);
+                placed = placed.Concat(scene.References.Select(reference => (reference, scene.BaseObjects[reference.Base])));
             }
-        return things;
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(cell.ToString(), error); }
+        }
+        foreach (var (reference, known) in placed)
+        {
+            if (known.ModelPath is not { } model || !Kinds.Contains(known.Signature) || model.Contains("marker", StringComparison.OrdinalIgnoreCase)) continue;
+            var tree = model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase);
+            // What is marked as seen from afar is seen from everywhere.
+            var landmark = !tree && (reference.Flags & 0x8000) != 0;
+            var radius = Radius(known.FormKey) * reference.Scale * _units;
+            if (!landmark && radius * ReachPerRadius < _nearest) continue;
+            var kind = tree ? $"{known.FormKey}#{RuntimeNativeSpeedTree.SeedOf(_records, known.FormKey, reference.FormKey)}" : model;
+            yield return new(kind, new(model, tree, known.FormKey, reference.FormKey), reference.FormKey,
+                reference.EnableParent is null && !FalloutCellSceneReader.IsInitiallyDisabled(reference), new Transform3D(
+                    GamebryoCoordinate.ConvertReferenceEuler(new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
+                    GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * _units), radius, landmark);
+        }
     }
 
     private float Radius(FalloutFormKey form) => _radii.GetOrAdd(form, key =>
@@ -259,115 +281,112 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         return new Vector3(Side(0), Side(1), Side(2)).Length() / 2;
     });
 
-    private NativeFarShape[] Shapes(string model, CancellationToken cancellation)
+    /// <summary>A square of the country has been read. Whatever stands in it and has not been met before is made next.</summary>
+    private void Settle(Listed listed)
     {
-        try
+        if (listed.Things.Length == 0) return;
+        var things = Array.ConvertAll(listed.Things, placed =>
         {
-            if (!_source.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException("The model is missing.");
-            return NativeFarShape.Of(FalloutNifFile.Read(bytes), _units, _nearest, cancellation);
-        }
-        catch (Exception error) when (error is not OperationCanceledException) { Fault(model, error); return []; }
-    }
-
-    private void Shape(Block block, Thing[] things)
-    {
-        var shown = Array.ConvertAll(things, thing => _enabled(thing.Reference));
-        Work(token => _baked.Enqueue(Bake(block, things, shown, token)), block);
-    }
-
-    private Baked Bake(Block block, Thing[] things, bool[] shown, CancellationToken cancellation)
-    {
-        // Small things are gone before they could do with less.
-        var origin = Origin(block); var country = new NativeFarBlockMesh(fewerFacesFarOff: block.Big);
-        var layers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); var trees = new Dictionary<string, (ArrayMesh Mesh, Vector3[] Shade, List<int> Things)>();
-        try
-        {
-            for (var index = 0; index < things.Length; index++)
+            if (!_models.TryGetValue(placed.Kind, out var model)) { _models.Add(placed.Kind, model = placed.Model); _toMake.Enqueue(model); }
+            return new Thing
             {
-                cancellation.ThrowIfCancellationRequested();
-                if (!shown[index]) continue;
-                var thing = things[index];
-                if (thing.Tree) { Plant(thing, index); continue; }
-                foreach (var shape in _shapes.GetOrAdd(thing.Key, key => new(() => Shapes(key, cancellation))).Value)
-                    if (Layer(shape.Picture) is >= 0 and var picture)
-                        country.Add(shape, thing.Place.Basis, thing.Place.Origin - origin, thing.Reach, picture, shape.Relief is { } relief ? Layer(relief) : -1);
-            }
-        }
-        catch { _pictures.Release(Taken()); throw; }
-        var (solid, shade) = country.Build();
-        return new(block, things, shown, solid, country.Corners, [.. Taken()], [.. trees.Values.Select(stand => (stand.Mesh, stand.Things.ToArray()))], shade);
-
-        IEnumerable<int> Taken() => layers.Values.Where(layer => layer >= 0);
-
-        int Layer(string picture)
-        {
-            if (!layers.TryGetValue(picture, out var layer)) layers.Add(picture, layer = _pictures.Take(picture));
-            return layer;
-        }
-
-        void Plant(Thing thing, int index)
-        {
-            try
-            {
-                if (!trees.TryGetValue(thing.Key, out var stand))
-                {
-                    var (mesh, kept) = RuntimeNativeSpeedTree.FarShape(_records, _source, thing.Reference.Base, thing.Reference.FormKey, thing.Model, _units);
-                    trees.Add(thing.Key, stand = (mesh, kept, []));
-                }
-                stand.Things.Add(index);
-                country.AddShade(stand.Shade.Select(corner => thing.Place * corner - origin));
-            }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException) { Fault(thing.Model, error); }
-        }
+                Model = model,
+                Reference = placed.Reference,
+                Ordinary = placed.Ordinary,
+                Stands = _stands(placed.Reference, placed.Ordinary),
+                Place = placed.Place,
+                Scale = placed.Place.Basis.X.Length(),
+                Reach = placed.Landmark ? _span * 2 : placed.Radius * ReachPerRadius,
+                ShadeReach = placed.Radius * ShadePerRadius
+            };
+        });
+        Array.Sort(things, (one, other) => other.Reach.CompareTo(one.Reach));
+        var square = new Square(listed.At, things);
+        _country.Add(square); _things += things.Length;
+        if (!IsAround(square)) return;
+        _around.Add(square); _chooseAnew = _shadeAnew = true;
     }
 
-    private Vector3 Origin(Block block) => new Vector3(block.X + block.Cells / 2f, 0, -(block.Y + block.Cells / 2f)) * FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units;
-
-    private void Publish(Baked baked, bool loading)
+    private void Make(NativeFarModel model, CancellationToken cancellation)
     {
-        var root = new Node3D { Name = $"StandIns_{(baked.Block.Big ? "far" : "mid")}_{baked.Block.X}_{baked.Block.Y}", Visible = false };
-        var origin = Origin(baked.Block); var meshes = new List<GeometryInstance3D>();
-        foreach (var solid in baked.Solid) Add(new MeshInstance3D { Mesh = solid, MaterialOverride = _look, Position = origin });
-        foreach (var (mesh, things) in baked.Trees)
+        if (model.Tree)
         {
-            var pool = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = things.Length });
-            for (var index = 0; index < things.Length; index++)
-            {
-                pool.SetInstanceTransform(index, baked.Things[things[index]].Place);
-                pool.SetInstanceCustomData(index, new Color(baked.Things[things[index]].Reach, 0, 0, 0));
-            }
-            Add(new MultiMeshInstance3D { Multimesh = pool });
+            var (mesh, shade) = RuntimeNativeSpeedTree.FarShape(_records, _source, model.Form, model.First, model.Path, _units);
+            if (shade.Length != 0) NativeRayShape.Attach(mesh, shade, [.. Enumerable.Range(0, shade.Length)]);
+            (model.Shapes, model.Solid) = ([mesh], NativeRayShape.Of(mesh));
+            model.Extent = Enumerable.Range(0, 8).Max(corner => mesh.GetAabb().GetEndpoint(corner).Length());
+            return;
         }
-        var shade = new Node3D { Name = "Shade" };
-        shade.AddChild(new MeshInstance3D { Mesh = baked.Shade, Position = origin });
-        root.AddChild(shade); AddChild(root);
-        NativeRayScene.Admit(shade, NativeRayScene.Far, shown: false);
-        var resident = new Resident(baked, root, shade, [.. meshes]); resident.Show(Beyond(baked.Block) <= 0);
-        // What a quest changed takes the old block's place at once. A new one dissolves in if anybody could see it come.
-        var arrived = loading || !resident.InSight ? 1f : 0;
-        if (_blocks.Remove(baked.Block, out var old)) { arrived = old.Arrived; Drop(old); }
-        resident.Arrive(arrived);
-        if (arrived < 1) _arriving.Add(resident);
-        if (resident.InSight) _inSight.Add(resident);
-        _blocks.Add(baked.Block, resident); _corners += baked.Corners;
-
-        void Add(GeometryInstance3D visual)
-        {
-            visual.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            NativeExteriorDetailBlend.Mark(visual, NativeExteriorDetailBlend.StandIn);
-            visual.SetInstanceShaderParameter("source_exterior_environment", true);
-            root.AddChild(visual); meshes.Add(visual);
-        }
+        if (!_source.TryRead(model.Path, null, out var bytes, out _)) throw new FileNotFoundException("The model is missing.");
+        var parts = new List<NativeFarMesh.Part>();
+        foreach (var shape in NativeFarShape.Of(FalloutNifFile.Read(bytes), _units, _nearest, cancellation))
+            if (_pictures.Take(shape.Picture) is > 0 and var picture)
+                parts.Add(new(shape, picture, shape.Relief is { } relief ? Math.Max(0, _pictures.Take(relief)) : 0));
+        if (parts.Count == 0) return;
+        model.Shapes = Steps(parts);
+        model.Extent = parts.Max(part => part.Shape.Corners.Max(corner => corner.Point.Length()));
+        var (points, corners) = NativeFarMesh.Shade(parts);
+        NativeRayShape.Attach(model.Shapes[0], points, corners); model.Solid = NativeRayShape.Of(model.Shapes[0]);
     }
 
-    // A quest may raise or clear a thing while nobody is near it. One block that can be seen is looked over in each frame.
+    private static ArrayMesh[] Steps(List<NativeFarMesh.Part> parts)
+    {
+        var steps = new ArrayMesh[NativeFarShape.Strays.Length]; var least = float.PositiveInfinity;
+        for (var step = 0; step < steps.Length; step++)
+        {
+            var simpler = parts.Select(part => part with { Shape = part.Shape.At(step) }).Where(part => part.Shape.Faces[0].Length != 0).ToArray();
+            var faces = simpler.Sum(part => part.Shape.Faces[0].Length);
+            // Another shape is only worth its room if it saves a good part of the one before.
+            if (step != 0 && (faces == 0 || faces > least * .7f)) { steps[step] = steps[step - 1]; continue; }
+            (steps[step], least) = (NativeFarMesh.Of(simpler), faces);
+        }
+        return steps;
+    }
+
+    private void Stand(NativeFarModel model, bool loading)
+    {
+        // Some models have nothing in them that could be seen from afar.
+        if (model.Shapes.Length == 0) return;
+        model.Stand(this, _look, arrived: loading);
+        _standing.Add(model); _chooseAnew = _shadeAnew = true;
+        if (!loading) _arriving.Add(model);
+    }
+
+    private void ShadeAround()
+    {
+        _shadeAnew = false;
+        foreach (var (_, things) in _around)
+            for (var at = 0; at < things.Length; at++)
+                Shade(ref things[at], Flat(things[at].Place.Origin - _lookedFrom) <= Math.Min(Reach, things[at].ShadeReach) + Step);
+    }
+
+    private void Unshade(Square square)
+    {
+        for (var at = 0; at < square.Things.Length; at++) Shade(ref square.Things[at], false);
+    }
+
+    /// <summary>Has something keep the sun away, or no longer.</summary>
+    private void Shade(ref Thing thing, bool near)
+    {
+        var solid = near && thing.Stands && thing.Model.Ready ? thing.Model.Solid : null;
+        if (_rays is null || solid is null == thing.Shade is null) return;
+        if (thing.Shade is { } standing) { _rays.Leave(standing); thing.Shade = null; }
+        else if (NativeRayScene.Supported) thing.Shade = _rays.Stand(solid!, thing.Place, NativeRayScene.Far);
+    }
+
+    // A quest may raise or clear a thing while nobody is near it. A few squares are looked over in each frame.
     private void Recheck()
     {
-        if (_inSight.Count == 0) return;
-        var block = _inSight[_checked++ % _inSight.Count];
-        if (block.Changing || Enumerable.Range(0, block.Of.Things.Length).All(index => _enabled(block.Of.Things[index].Reference) == block.Of.Shown[index])) return;
-        block.Changing = true;
-        Shape(block.Of.Block, block.Of.Things);
+        for (var turn = Math.Min(SquaresToACheck, _around.Count); turn > 0; turn--)
+        {
+            var things = _around[_checked++ % _around.Count].Things;
+            for (var at = 0; at < things.Length; at++)
+            {
+                var stands = _stands(things[at].Reference, things[at].Ordinary);
+                if (stands == things[at].Stands) continue;
+                things[at].Stands = stands; _chooseAnew = _shadeAnew = true;
+            }
+        }
     }
 
     private static Shader? _shader;
@@ -383,22 +402,13 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             varying flat float picture; varying flat float relief; varying flat float cut; varying flat float both; varying flat vec4 shine;
             varying float shines;
             varying float source_fog_factor;
-            // Whether the thing is out of its own reach, or stands so deep within the full world that none of it can show.
-            bool gone(vec2 stands, float reach) {
-                if (opennv_detail_far <= 0.0) return true;
-                float radius = reach / {{ReachPerRadius:F1}}; vec2 inside = min(stands - opennv_near_edges.xy, opennv_near_edges.zw - stands);
-                return reach < {{MostReach:F1}} && length(stands - opennv_stand_region.xy) + radius < opennv_stand_region.z
-                    && min(inside.x, inside.y) > radius + opennv_stand_region.w - opennv_stand_region.z;
-            }
             void vertex() {
-                vec2 stands = (MODEL_MATRIX * vec4(CUSTOM1.x, 0.0, CUSTOM1.y, 1.0)).xz;
-                opennv_detail_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-                opennv_detail_far = 1.0 - smoothstep(CUSTOM1.z * {{NativeExteriorDetailBlend.StandInFades:F2}}, CUSTOM1.z, length(stands - opennv_stand_region.xy));
+                {{NativeExteriorDetailBlend.NearVertex}}
                 picture = floor(CUSTOM0.x * 255.0 + 0.5) + floor(CUSTOM0.y * 255.0 + 0.5) * 256.0; cut = CUSTOM0.z; both = CUSTOM0.w;
-                relief = CUSTOM1.w; shine = CUSTOM2;
+                relief = floor(CUSTOM1.x * 255.0 + 0.5) + floor(CUSTOM1.y * 255.0 + 0.5) * 256.0; shine = CUSTOM2;
                 source_fog_factor = owned_vertex_fog(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units());
                 // All its corners in one place leave nothing to draw.
-                if (gone(stands, CUSTOM1.z)) VERTEX = vec3(0.0);
+                if (opennv_detail_far <= 0.0) VERTEX = vec3(0.0);
             }
             void fragment() {
                 if (!FRONT_FACING && both < 0.5 || opennv_detail_hidden(FRAGCOORD.xy)) discard;
@@ -407,7 +417,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 vec2 span = UV * {{NativeFarPictures.Side}}.0; float level = max(0.0, 0.5 * log2(max(dot(dFdx(span), dFdx(span)), dot(dFdy(span), dFdy(span)))));
                 if (cut > 0.0 && seen.a * (1.0 + level * 0.25) < cut) discard;
                 shines = 1.0;
-                if (relief >= 0.0) {
+                if (relief > 0.0) {
                     vec4 uneven = texture(pictures, vec3(UV, relief)); vec3 bent = normalize(uneven.rgb * 2.0 - 1.0);
                     NORMAL = normalize(TANGENT * bent.x + BINORMAL * bent.y + NORMAL * bent.z); shines = uneven.a;
                 }

@@ -54,7 +54,7 @@ internal sealed partial class RuntimeNativeRayLighting : Node
         var pictures = _effect.Hang();
         var eye = camera.GlobalPosition; var share = RenderingRoom.Tight ? 2 : 1; const int lampShare = 2;
         var full = NativeExteriorDetailBlend.FullWorld;
-        _effect.Follow(new(_towardSun?.Invoke() ?? Vector3.Up, _towardSun is null ? -1 : SunHalfWidth, full with { Z = RuntimeNativeExteriorStandIns.MostReach * NativeExteriorDetailBlend.StandInFades },
+        _effect.Follow(new(_towardSun?.Invoke() ?? Vector3.Up, _towardSun is null ? -1 : SunHalfWidth, full with { Z = NativeExteriorDetailBlend.OwnThings * NativeExteriorDetailBlend.StandInFades },
             NativeExteriorDetailBlend.LoadedLand, _lamps.Around(eye), share, lampShare));
         RenderingServer.GlobalShaderParameterSet(EyeName, new Vector4(eye.X, eye.Y, eye.Z, pictures is null ? 0 : pictures.Of.Eyes > 1 ? -1 : 1));
         if (pictures is not null) RenderingServer.GlobalShaderParameterSet(StepsName, new Vector4(pictures.Of.Share, pictures.Of.LampShare, Shade, Corners));
