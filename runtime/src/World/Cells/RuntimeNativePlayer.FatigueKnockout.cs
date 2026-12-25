@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
@@ -224,7 +223,7 @@ internal partial class RuntimeNativePlayer
         _fatigueRecovery = clip;
         var p = GlobalPosition; var q = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         _fatigueKnockout = new(new(FalloutFatigueKnockoutPhase.GettingUp), Recovery:
-            new(idle.FormKey, Convert.ToHexString(SHA256.HashData(idle.ReadData())), 0,
+            new(idle.FormKey, idle.ReadDataHash(), 0,
                 new(clip.Path, clip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]));
     }
 
@@ -234,7 +233,7 @@ internal partial class RuntimeNativePlayer
         if (_fatigueRecovery is null)
         {
             var idle = _presentationRecords!.GetEffective(saved.Idle);
-            if (!saved.IdleSha256.Equals(Convert.ToHexString(SHA256.HashData(idle.ReadData())), StringComparison.OrdinalIgnoreCase))
+            if (!saved.IdleSha256.Equals(idle.ReadDataHash(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved player get-up IDLE changed.");
             _fatigueRecovery = PlayerRecoveryClip(idle);
             if (!_fatigueRecovery.Path.Equals(saved.Animation.Resource, StringComparison.OrdinalIgnoreCase) ||

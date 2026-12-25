@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
@@ -78,7 +77,7 @@ internal partial class RuntimeNativeNpc
         var position = GlobalPosition;
         var basis = GlobalBasis;
         var failure = new FalloutActorPackageBindingFailure(package.FormKey,
-            Convert.ToHexString(SHA256.HashData(package.ReadData())), _aiError!,
+            package.ReadDataHash(), _aiError!,
             [position.X, position.Y, position.Z], [basis.X.X, basis.X.Y, basis.X.Z,
                 basis.Y.X, basis.Y.Y, basis.Y.Z, basis.Z.X, basis.Z.Y, basis.Z.Z],
             _baseLocomotionMoving, _aiRandom.State, Math.Max(0, _aiPollRemaining), _aiScheduleTime,

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -121,5 +120,5 @@ internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte 
         return effects;
     }
 
-    private static string HashOf(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
+    private static string HashOf(FalloutPluginRecord record) => record.ReadDataHash();
 }

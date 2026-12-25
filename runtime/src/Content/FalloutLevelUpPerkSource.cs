@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace OpenNV.Runtime.Content;
@@ -89,7 +88,7 @@ internal sealed record FalloutLevelUpPerkSource(FalloutFormKey Form, string Sour
             source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(nextFields[0].Data.Span));
         if (next is { } nextForm && records.GetEffective(nextForm).Signature != "PERK")
             throw new InvalidDataException("Next-perk source link is not PERK.");
-        return new(form, Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant(),
+        return new(form, source.ReadDataHash().ToLowerInvariant(),
             Text("EDID", true)!, Text("FULL"), Text("DESC"), Text("ICON"), Text("MICO"),
             data[0] != 0, data[1], data[2], data[3] != 0, data.Length > 4 && data[4] != 0,
             top.Where(field => field.Signature == "CTDA").Select(field => FalloutCondition.Read(source, field.Data.Span)).ToArray(),

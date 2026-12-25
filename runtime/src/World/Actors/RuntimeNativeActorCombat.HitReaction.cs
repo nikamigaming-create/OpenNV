@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -103,7 +102,7 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_hitReactionClip.Animation.Sequence.CycleType != 2)
                 throw new NotSupportedException("Hit reaction requires a finite source KF.");
             var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
-            _state.HitReaction = new(selected.FormKey, Convert.ToHexString(SHA256.HashData(selected.ReadData())), hit.Part,
+            _state.HitReaction = new(selected.FormKey, selected.ReadDataHash(), hit.Part,
                 new(_hitReactionClip.Path, _hitReactionClip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]);
             RetireDisplacedPursuit();
             if (_state.Engagement is { } engagement) _state.Engagement = engagement.Transition("pursue");

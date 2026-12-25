@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -23,5 +22,5 @@ internal sealed record FalloutPlayerActorValueSource(FalloutFormKey Player, stri
             System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(acbs[0].Data.Span[14..]));
     }
 
-    private static string Hash(FalloutPluginRecord source) => Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant();
+    private static string Hash(FalloutPluginRecord source) => source.ReadDataHash().ToLowerInvariant();
 }

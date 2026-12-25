@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -218,6 +217,6 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
             state.Effects.Select(effect => effect.Generation).Distinct().Count() != state.Effects.Count)
             throw new InvalidDataException("Saved player active-effect identity/lifecycle is invalid.");
     }
-    private static string Hash(FalloutPluginRecord source) => Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant();
+    private static string Hash(FalloutPluginRecord source) => source.ReadDataHash().ToLowerInvariant();
     private static bool ValidHash(string value) => value is { Length: 64 } && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
 }

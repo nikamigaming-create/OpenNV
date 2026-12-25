@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -74,7 +73,7 @@ internal sealed class FalloutQuestObjectFlags(FalloutPluginStack records)
         if (_source.TryGetValue(record.FormKey, out var value)) return value;
         RequireMutableType(record.Signature);
         value = new(record.FormKey, record.Signature, record.Flags,
-            Convert.ToHexString(SHA256.HashData(record.ReadData())), (record.Flags & QuestObjectMask) != 0);
+            record.ReadDataHash(), (record.Flags & QuestObjectMask) != 0);
         _source.Add(record.FormKey, value);
         return value;
     }

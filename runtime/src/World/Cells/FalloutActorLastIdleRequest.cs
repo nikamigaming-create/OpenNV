@@ -1,5 +1,4 @@
 using Function = OpenNV.Runtime.Content.Definitions.FalloutConditionFunction;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -16,7 +15,7 @@ internal sealed record FalloutActorLastIdleRequest(FalloutFormKey? Idle, string?
     {
         var source = records.GetEffective(idle);
         if (source.Signature != "IDLE") throw new InvalidDataException("Idle request history requires an IDLE argument.");
-        return new(idle, Convert.ToHexString(SHA256.HashData(source.ReadData())));
+        return new(idle, source.ReadDataHash());
     }
 
     internal void Validate(FalloutPluginStack? records = null)

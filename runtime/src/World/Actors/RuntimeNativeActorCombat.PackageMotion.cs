@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Content;
@@ -14,7 +13,6 @@ internal sealed partial class RuntimeNativeActorCombat
     internal FalloutActorMovementAnimation? PackageAnimationSelection { get; private set; }
     private NativeActorCombatAnimation? _packageSneakWalk, _packageSneakRun, _packageSneakIdle;
     private NativeOwnedAnimationSoundPlayer? _packageSounds;
-    private readonly Dictionary<FalloutFormKey, string> _packageHashes = [];
     private NativeOwnedAnimationSoundPlayer PackageSounds()
     {
         if (_packageSounds is not null) return _packageSounds;
@@ -43,9 +41,9 @@ internal sealed partial class RuntimeNativeActorCombat
         !Dead && !_state.Unconscious && !HeldStill;
     /// <summary>One line on how the way goes, for whoever watches.</summary>
     internal string Gait => $"goes={(PackageRoutePending ? "looks for the way" : _pursuitPath.Length > 0 ? $"on the way {_pursuitCursor}/{_pursuitPath.Length}" : "stands")} searches={_routeRequests} failed={_routeFailures} " +
-        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} stall={_routeStall:f2} turning={_routeTurning} next={_waypointDistance:f2} moved={_lastRootMotion.Length() * 1000:f1}mm scale={_motionScale:f2}/{_pathHeadingMotionScale:f2} strides={_strides} again={_replanned} from={_actor.GlobalPosition:f2} to={_routeTarget:f2} no={(_routeError is { } wrong ? wrong[..Math.Min(wrong.Length, 420)] : "-")}";
+        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} stall={_routeStall:f2} turning={_routeTurning} next={_waypointDistance:f2} moved={_lastRootMotion.Length() * 1000:f1}mm scale={_motionScale:f2}/{_pathHeadingMotionScale:f2} again={_replanned} from={_actor.GlobalPosition:f2} to={_routeTarget:f2} no={(_routeError is { } wrong ? wrong[..Math.Min(wrong.Length, 420)] : "-")}";
     private Vector3 _lastRootMotion;
-    private string _replanned = "-", _strides = "";
+    private string _replanned = "-";
     internal bool PackageRouteRestorable => _routeSearch is null && _pursuitPath.Length > 0;
     internal bool PackageRoutePending => _routeSearch is not null;
     internal FalloutTravelRouteFailure? PackageRouteFailure => _routeSearch is null && _routeDoor is null &&
@@ -309,15 +307,14 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var incoming = _state.CapturePackageAssignment?.Invoke();
             if (incoming is null || incoming.Done || incoming.Package != package.FormKey ||
-                !incoming.Sha256.Equals(Convert.ToHexString(SHA256.HashData(package.ReadData())), StringComparison.OrdinalIgnoreCase))
+                !incoming.Sha256.Equals(package.ReadDataHash(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Deferred native motion has no matching active source assignment.");
         }
         StopPackageMotion();
         if (OwnsPose || !PackageMovementReady) return false;
         PrepareMovement();
         ValidatePackageRouteContinuity(package.FormKey, target, distance, navigationSha256);
-        if (!_packageHashes.TryGetValue(package.FormKey, out var hash))
-            _packageHashes.Add(package.FormKey, hash = Convert.ToHexString(SHA256.HashData(package.ReadData())));
+        var hash = package.ReadDataHash();
         var offset = target - _actor.GlobalPosition;
         var moving = (requireArrivalHeight ? offset.Length() : new Vector2(offset.X, offset.Z).Length()) > distance;
         var movementRequested = moving;
@@ -367,8 +364,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var playback = AdvancePackageAnimationLayers(retained, turning || moving ? requestedClip : null, delta, idleClip);
         var clip = playback.Clip; var next = playback.To;
         Activity.SetMovement(running && moving, sneaking);
-        var held = clip.Animation.AccumulationTime; var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
-        _strides = $"{_strides} {(turning ? "turn" : moving ? "go" : "idle")}:{playback.From:f3}>{next:f3}:{rootMotion.Length():f2}:dt{delta:f3}"; if (_strides.Length > 420) _strides = _strides[^420..];
+        var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
         // The latched source turn handler explicitly clears translation even
         // while old manager sequences continue their actual accumulation.
         MoveActor(turning || retainedArrival is not null ? Vector3.Zero : rootMotion, delta, destination);

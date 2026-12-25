@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -17,7 +16,7 @@ internal sealed record FalloutFormList(FalloutFormKey Form, string Winner, strin
     {
         var source = records.GetEffective(key);
         if (source.Signature != "FLST") throw new InvalidDataException("Form-list argument is not a winning FLST.");
-        return new(key, source.Plugin.Name, Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant(),
+        return new(key, source.Plugin.Name, source.ReadDataHash().ToLowerInvariant(),
             new SourceMembers(records, source));
     }
 

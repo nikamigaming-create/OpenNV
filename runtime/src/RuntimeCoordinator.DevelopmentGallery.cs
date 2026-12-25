@@ -65,7 +65,7 @@ public partial class RuntimeCoordinator
                     row["base"] = npc.FormKey.ToString();
                     row["baseSignature"] = npc.Signature;
                     if (npc.Signature == "NPC_") row["npc"] = npc.FormKey.ToString();
-                    row["referenceSha256"] = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+                    row["referenceSha256"] = record.ReadDataHash();
                     var cellKey = FalloutCellSceneReader.ParentCell(record) ?? throw new InvalidDataException("Actor has no source CELL.");
                     row["cell"] = cellKey.ToString();
                     var cell = FalloutCellSceneReader.Read(_nativePluginStack, cellKey);

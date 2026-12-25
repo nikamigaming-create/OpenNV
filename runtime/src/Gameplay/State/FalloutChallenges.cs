@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -17,7 +16,7 @@ internal sealed record FalloutChallengeDefinition(FalloutPluginRecord Record, ui
     internal int Needed => Math.Max(1, Threshold);
     internal bool StartDisabled => (Flags & 1) != 0;
     internal bool Recurring => (Flags & 2) != 0;
-    internal string Sha256 => Convert.ToHexString(SHA256.HashData(Record.ReadData())).ToLowerInvariant();
+    internal string Sha256 => Record.ReadDataHash().ToLowerInvariant();
 
     internal static FalloutChallengeDefinition Read(FalloutPluginRecord record)
     {

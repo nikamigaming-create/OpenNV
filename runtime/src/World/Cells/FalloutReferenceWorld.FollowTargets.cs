@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -24,7 +23,7 @@ internal sealed partial class FalloutReferenceWorld
         if (position is null) return null;
         var source = records.GetEffective(state.PackageAssignment!.Package);
         if (FalloutPackageData.Read(source).Procedure != 6 ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(state.PackageAssignment.Sha256, StringComparison.OrdinalIgnoreCase))
+            !source.ReadDataHash().Equals(state.PackageAssignment.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Retained Follow target differs from its winning completed Travel source.");
         return position;
     }

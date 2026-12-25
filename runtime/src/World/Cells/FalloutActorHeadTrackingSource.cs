@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal static class FalloutActorHeadTrackingSource
 {
-    internal static string Hash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
+    internal static string Hash(FalloutPluginRecord record) => record.ReadDataHash();
 
     internal static void Validate(FalloutPluginStack records, FalloutFormKey actor, FalloutActorHeadTrackingSnapshot saved)
     {

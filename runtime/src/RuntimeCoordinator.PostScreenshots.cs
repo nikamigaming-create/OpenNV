@@ -422,7 +422,7 @@ public partial class RuntimeCoordinator
     }
 
     private static string FalloutActorRecordHash(FalloutPluginRecord record) =>
-        Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        record.ReadDataHash();
 
     private static string PostScreenshotFileHash(string path)
     {

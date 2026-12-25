@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -48,7 +47,7 @@ internal sealed class FalloutLeveledItemState(FalloutPluginStack records) : IFal
     private FalloutLeveledItemChanges Capture(FalloutFormKey list, IReadOnlyList<FalloutLeveledItemAddition> entries)
     {
         var source = records.GetEffective(list);
-        return new(list, source.Plugin.Name, Convert.ToHexString(SHA256.HashData(source.ReadData())), entries.ToArray());
+        return new(list, source.Plugin.Name, source.ReadDataHash(), entries.ToArray());
     }
 
     internal FalloutLeveledItemsSnapshot Capture() => new(_added.OrderBy(pair => pair.Key.OwnerPlugin, StringComparer.OrdinalIgnoreCase)

@@ -30,7 +30,7 @@ internal sealed record FalloutPackageRetirement(long Revision, string? LastEvent
         Validate();
         if (LastPackage is not { } package) return;
         var source = records.GetEffective(package);
-        if (source.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(source.ReadData()))
+        if (source.Signature != "PACK" || !source.ReadDataHash()
             .Equals(LastPackageSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Saved retired package differs from its winning source.");
     }

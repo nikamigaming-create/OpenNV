@@ -186,7 +186,7 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         var source = records.GetEffective(selected.Source.FormKey);
         if (source.Signature != "SOUN") throw new InvalidDataException("Animation sound event has no winning SOUN.");
         var generation = checked(_generation + 1);
-        _events.Add(new(generation, source.FormKey, Convert.ToHexString(SHA256.HashData(source.ReadData())), textKey,
+        _events.Add(new(generation, source.FormKey, source.ReadDataHash(), textKey,
             selected.Source.LogicalPath, Array.AsReadOnly(variants.Select(FalloutBsaArchive.CanonicalPath).ToArray()),
             selected.Play, selected.Play ? FalloutBsaArchive.CanonicalPath(selected.Path!) : null, null, selected.PitchScale,
             selected.RandomBefore, selected.RandomAfter, stereoOutput, Array.AsReadOnly(selected.Unbound.ToArray()),
@@ -268,7 +268,7 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         foreach (var entry in snapshot.Events)
         {
             var record = records.GetEffective(entry.Sound);
-            if (record.Signature != "SOUN" || !Convert.ToHexString(SHA256.HashData(record.ReadData())).Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase))
+            if (record.Signature != "SOUN" || !record.ReadDataHash().Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved animation sound differs from the winning SOUN.");
             // Mutable source file overrides may change again after this ended
             // request. Retain that request's actual path and variant population.

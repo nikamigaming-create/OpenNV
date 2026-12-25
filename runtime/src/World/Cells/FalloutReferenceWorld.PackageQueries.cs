@@ -1,5 +1,4 @@
 using OpenNV.Runtime.Content;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -29,7 +28,7 @@ internal sealed partial class FalloutReferenceWorld
                 assignment.Validate();
                 motion.Validate();
                 var source = records.GetEffective(assignment.Package);
-                var hash = Convert.ToHexString(SHA256.HashData(source.ReadData()));
+                var hash = source.ReadDataHash();
                 if (!hash.Equals(assignment.Sha256, StringComparison.OrdinalIgnoreCase) ||
                     !hash.Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Portal handoff package differs from its winning source.");

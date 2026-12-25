@@ -137,7 +137,7 @@ internal sealed class RuntimeNativePlayerPackage
         var record = _stack.GetEffective(form.Value);
         var package = FalloutScriptPackage.Read(record);
         RequirePackage(package);
-        var hash = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        var hash = record.ReadDataHash();
         // A later request replaces the one pending script assignment without
         // restarting the already reached outgoing change event.
         if (_pendingPackage is not null)
@@ -240,7 +240,7 @@ internal sealed class RuntimeNativePlayerPackage
         var record = _stack.GetEffective(saved.Package);
         var package = FalloutScriptPackage.Read(record);
         RequirePackage(package);
-        var hash = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        var hash = record.ReadDataHash();
         if (!hash.Equals(saved.PackageSha256, StringComparison.OrdinalIgnoreCase) || saved.Cursor > package.Idles.Count ||
             saved.Wait > package.IdleTimer || saved.Complete && !package.DoOnce || saved.Idle is not null && saved.Wait != 0)
             throw new InvalidDataException("Saved player package differs from its winning source.");
@@ -285,7 +285,7 @@ internal sealed class RuntimeNativePlayerPackage
         {
             var nextRecord = _stack.GetEffective(next);
             pending = FalloutScriptPackage.Read(nextRecord); RequirePackage(pending);
-            if (!Convert.ToHexString(SHA256.HashData(nextRecord.ReadData())).Equals(saved.PendingPackageSha256, StringComparison.OrdinalIgnoreCase))
+            if (!nextRecord.ReadDataHash().Equals(saved.PendingPackageSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved pending player package differs from its winning source.");
             if (pending.Form != package.Form) PrepareEvent(pending, "POBA");
         }
@@ -329,7 +329,7 @@ internal sealed class RuntimeNativePlayerPackage
             if (!source.TryRead(selected.AnimationPath, null, out var bytes, out _))
                 throw new FileNotFoundException("Source player animation resource is missing.", selected.AnimationPath);
             clip = new(new(_skeleton, FalloutNifFile.Read(bytes), "Camera1st"), Convert.ToHexString(SHA256.HashData(bytes)),
-                Convert.ToHexString(SHA256.HashData(record.ReadData())), timing);
+                record.ReadDataHash(), timing);
             var sequence = clip.Animation.Sequence;
             if (!float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || !float.IsFinite(sequence.StartTime) ||
                 !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime)

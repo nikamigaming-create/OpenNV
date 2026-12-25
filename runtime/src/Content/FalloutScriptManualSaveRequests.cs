@@ -122,7 +122,7 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
             throw new InvalidDataException("Script save invocation differs from its winning program owner.");
         if (!_recordHashes.TryGetValue(program.FormKey, out var recordHash))
             _recordHashes.Add(program.FormKey, recordHash =
-                Convert.ToHexString(SHA256.HashData(program.ReadData())).ToLowerInvariant());
+                program.ReadDataHash().ToLowerInvariant());
         var entered = new Entered(caller, program.FormKey, recordHash,
             programHash, checked(++_invocation), inventory);
         _entered.Add(entered.Invocation);

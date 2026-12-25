@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 
 namespace OpenNV.Runtime.Content;
@@ -72,7 +71,7 @@ internal sealed class FalloutSoundPaths(FalloutPluginStack records)
                 rows[0].Data.Span.IndexOf((byte)0) != rows[0].Data.Length - 1)
                 throw new InvalidDataException("Sound FNAM requires one zero-terminated source path.");
             var file = FalloutPlugin.DecodeZeroTerminated(rows[0].Data.Span, "SOUN FNAM");
-            _paths.Add(key, state = new(file, Convert.ToHexString(SHA256.HashData(source.ReadData())), file, 0));
+            _paths.Add(key, state = new(file, source.ReadDataHash(), file, 0));
         }
         return (key, state);
     }

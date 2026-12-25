@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -123,7 +122,7 @@ public partial class RuntimeCoordinator
             baseForm = expected.ToString(),
             signature = source.Signature,
             winner = source.Plugin.Name,
-            sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData())),
+            sha256 = source.ReadDataHash(),
             admittedCell = destination.Cell.ToString(),
             worldspace = destinationCell.Worldspace?.ToString(),
             admittedPositionSource = destination.Position.ToArray(),

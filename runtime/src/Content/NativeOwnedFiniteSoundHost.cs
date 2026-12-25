@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 
@@ -105,7 +104,7 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
             throw new NotSupportedException("Finite sound lifetime lacks its matching actual source emitter, media or finite generation.");
         var source = records.GetEffective(entry.Sound);
         if (source.Signature != "SOUN" ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+            !source.ReadDataHash().Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
             FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None)
             throw new InvalidDataException("Finite sound lifetime differs from its winning source sound.");
         sourceScene?.RequireEmitter(emitter);

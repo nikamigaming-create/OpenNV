@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
 
@@ -41,7 +40,7 @@ internal static class FalloutFollowContinuation
     {
         _ = ReadResident(package);
         motion.Validate();
-        if (motion.Package != package.FormKey || !motion.PackageSha256.Equals(Convert.ToHexString(SHA256.HashData(package.ReadData())), StringComparison.OrdinalIgnoreCase) ||
+        if (motion.Package != package.FormKey || !motion.PackageSha256.Equals(package.ReadDataHash(), StringComparison.OrdinalIgnoreCase) ||
             new object?[] { motion.Patrol, motion.Escort, motion.EditorTravel, motion.Travel, motion.Guard, motion.Wander,
                 motion.Sandbox, motion.Eat, motion.Sleep, motion.EatPackage }.Any(value => value is not null) || motion.DialogueCompleted)
             throw new InvalidDataException("Follower motion differs from its source or retains another procedure.");

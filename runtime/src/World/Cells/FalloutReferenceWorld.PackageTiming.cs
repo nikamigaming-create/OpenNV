@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -40,7 +39,7 @@ internal sealed partial class FalloutReferenceWorld
         if (!OncePerDay(package)) return;
         _ = Actor(actor);
         var state = Get(actor);
-        var start = new FalloutPackageStart(package.FormKey, Convert.ToHexString(SHA256.HashData(package.ReadData())),
+        var start = new FalloutPackageStart(package.FormKey, package.ReadDataHash(),
             (clock ?? throw new NotSupportedException("Once-per-day package has no simulation clock.")).DaysPassed);
         start.Validate();
         state.PackageStarts.RemoveAll(value => value.Package == package.FormKey);
@@ -58,7 +57,7 @@ internal sealed partial class FalloutReferenceWorld
             _ = Actor(instance.Reference);
             var package = records.GetEffective(start.Package);
             if (!seen.Add(start.Package) || !OncePerDay(package) ||
-                !Convert.ToHexString(SHA256.HashData(package.ReadData())).Equals(start.Sha256, StringComparison.OrdinalIgnoreCase))
+                !package.ReadDataHash().Equals(start.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved package timing differs from its winning source.");
             instance.PackageStarts.Add(start);
         }
@@ -66,9 +65,9 @@ internal sealed partial class FalloutReferenceWorld
         _ = Actor(instance.Reference);
         var source = records.GetEffective(idle.Package);
         var animation = records.GetEffective(idle.Idle);
-        if (!Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(idle.PackageSha256, StringComparison.OrdinalIgnoreCase) ||
+        if (!source.ReadDataHash().Equals(idle.PackageSha256, StringComparison.OrdinalIgnoreCase) ||
             FalloutScriptPackage.Read(source).Events.GetValueOrDefault(idle.Kind) != idle.Idle ||
-            !Convert.ToHexString(SHA256.HashData(animation.ReadData())).Equals(idle.IdleSha256, StringComparison.OrdinalIgnoreCase) ||
+            !animation.ReadDataHash().Equals(idle.IdleSha256, StringComparison.OrdinalIgnoreCase) ||
             !FalloutActorIdleSource.Resolve(records, animation).AnimationPath.Equals(idle.Animation, StringComparison.OrdinalIgnoreCase) ||
             !FalloutIdleAnimationData.Read(animation).AdmitsAdditionalLoops(idle.Clock.SelectedAdditionalLoops))
             throw new InvalidDataException("Saved package event idle differs from its winning source.");

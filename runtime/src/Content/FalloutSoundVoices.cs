@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -84,7 +83,7 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
                 var source = records.GetEffective(lease.Voice.Sound);
                 if (lease.Voice.Reference != voice.SourceReference || lease.Voice.Sound != voice.Sound ||
                     voice.FiniteWait?.Invoke() != lease.Voice || source.Signature != "SOUN" ||
-                    !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(lease.Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+                    !source.ReadDataHash().Equals(lease.Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
                     FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None)
                     throw new InvalidDataException("Prepared native audio differs from its exact registered source voice.");
             }

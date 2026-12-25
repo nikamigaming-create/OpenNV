@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using OpenNV.Runtime.Content;
 
@@ -213,7 +212,7 @@ internal sealed class FalloutActorRetirementCandidate
                 voice.SoundSha256 != entry.SoundSha256 || voice.Path != entry.Path || voice.MediaSha256 != entry.MediaSha256) return null;
             var source = records.GetEffective(voice.Sound);
             if (source.Signature != "SOUN" ||
-                !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+                !source.ReadDataHash().Equals(voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
                 FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None) return null;
         }
         return active.Count == 0 ? voices : null;

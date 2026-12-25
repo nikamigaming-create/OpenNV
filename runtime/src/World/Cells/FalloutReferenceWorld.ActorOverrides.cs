@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -10,7 +9,7 @@ internal sealed partial class FalloutReferenceWorld
     private readonly Dictionary<FalloutFormKey, FalloutActorOverrides> _actorOverrides = [];
     private readonly FalloutAbilityModifiers _perkAbilities = new(records);
     private readonly Dictionary<FalloutPluginRecord, Dictionary<FalloutFormKey, int>> _basePerks = [];
-    private static string RecordHash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant();
+    private static string RecordHash(FalloutPluginRecord record) => record.ReadDataHash().ToLowerInvariant();
 
     private FalloutPluginRecord ActorOverrideSource(FalloutFormKey target)
     {

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -93,7 +92,7 @@ internal sealed class FalloutNoActivationSound(FalloutPluginStack records, Fallo
             var record = records.GetEffective(sound);
             if (record.Signature != "SOUN") throw new InvalidDataException("No-activation sound argument is not a SOUN form.");
             _ = FalloutSoundRecordReader.Read(record);
-            return new(sound, Convert.ToHexString(SHA256.HashData(record.ReadData())));
+            return new(sound, record.ReadDataHash());
         }
         catch (FalloutPluginFormatException error) { throw new InvalidDataException(error.Message, error); }
         catch (KeyNotFoundException error) { throw new InvalidDataException(error.Message, error); }

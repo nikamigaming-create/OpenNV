@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -123,5 +122,5 @@ internal sealed partial class FalloutQuestStages
                 throw new InvalidDataException("Saved quest-stage result is not a unique closed execution receipt.");
     }
 
-    private static string QuestResultHash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
+    private static string QuestResultHash(FalloutPluginRecord record) => record.ReadDataHash();
 }

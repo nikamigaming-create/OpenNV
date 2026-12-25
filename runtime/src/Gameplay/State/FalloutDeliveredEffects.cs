@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -172,7 +171,7 @@ internal sealed class FalloutDeliveredEffects
         var record = _records.GetEffective(script);
         if (record.Signature != "SCPT") throw new InvalidDataException("Delivered effect script is not SCPT.");
         var blocks = ReadBlocks(record);
-        var definition = new Definition(record, Convert.ToHexString(SHA256.HashData(record.ReadData())),
+        var definition = new Definition(record, record.ReadDataHash(),
             blocks.GetValueOrDefault("ScriptEffectStart"), blocks.GetValueOrDefault("ScriptEffectUpdate"), blocks.GetValueOrDefault("ScriptEffectFinish"));
         _scripts.Add(script, definition);
         return definition;

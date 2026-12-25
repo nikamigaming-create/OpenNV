@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -57,6 +56,6 @@ internal sealed record FalloutDestructible(FalloutFormKey Form, string Sha256, i
         if (stages.Count != header[4]) throw new InvalidDataException("Destruction stage count differs from DEST.");
         // Only bit zero has declared meaning. Retail writes nonzero padding
         // bits in this byte; preserve them without treating them as enable bits.
-        return new(key, Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant(), health, header[5], stages);
+        return new(key, record.ReadDataHash().ToLowerInvariant(), health, header[5], stages);
     }
 }

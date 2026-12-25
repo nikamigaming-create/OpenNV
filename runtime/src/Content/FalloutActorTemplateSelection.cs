@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -56,7 +55,7 @@ internal sealed class FalloutActorTemplateSelection
     internal FalloutFormKey Choose(FalloutPluginRecord list)
     {
         if (list.Signature is not ("LVLN" or "LVLC")) throw new InvalidDataException("Actor selection owner is not a leveled actor list.");
-        var hash = Convert.ToHexString(SHA256.HashData(list.ReadData())).ToLowerInvariant();
+        var hash = list.ReadDataHash().ToLowerInvariant();
         if (_choices.TryGetValue(list.FormKey, out var retained))
         {
             if (retained.SourceSha256 != hash) throw new InvalidDataException($"Saved actor list {list.FormKey} differs from its winning source.");

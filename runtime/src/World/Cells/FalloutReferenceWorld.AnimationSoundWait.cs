@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -73,7 +72,7 @@ internal sealed partial class FalloutReferenceWorld
                     throw new InvalidDataException("Finite audio wait lacks its exact retained source/native generation.");
                 var source = records.GetEffective(proof.Sound);
                 if (source.Signature != "SOUN" ||
-                    !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(proof.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+                    !source.ReadDataHash().Equals(proof.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
                     FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None)
                     throw new InvalidDataException("Finite audio wait differs from its winning source sound.");
                 result.Add(proof);

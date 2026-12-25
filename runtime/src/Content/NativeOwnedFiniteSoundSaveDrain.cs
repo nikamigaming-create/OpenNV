@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 
 namespace OpenNV.Runtime.Content;
@@ -91,7 +90,7 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
             throw new FalloutFiniteSoundSaveDrainInvalidatedException("A source producer emitted another generation while saving.");
         var source = _records.GetEffective(Voice.Sound);
         if (source.Signature != "SOUN" ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+            !source.ReadDataHash().Equals(Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
             FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None ||
             validateMedia && (!GodotObject.IsInstanceValid(_stream) || _stream.GetInstanceId() != _streamId ||
                 !double.IsFinite(_stream.GetLength()) || _stream.GetLength() <= 0 ||

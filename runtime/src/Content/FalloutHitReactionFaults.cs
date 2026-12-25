@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -82,7 +81,7 @@ internal sealed class FalloutHitReactionFaults(FalloutFormKey reference)
     }
 
     internal static FalloutHitReactionSource Source(FalloutPluginRecord record) =>
-        new(record.FormKey, Convert.ToHexString(SHA256.HashData(record.ReadData())));
+        new(record.FormKey, record.ReadDataHash());
 
     internal static int Ordinal(FalloutCondition condition)
     {

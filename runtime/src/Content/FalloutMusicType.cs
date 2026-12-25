@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -39,7 +38,7 @@ internal sealed record FalloutMusicType(FalloutFormKey Form, string? Path, float
         }
         // MUSC stores loop selection in ANAM's positive sign. Its magnitude is
         // attenuation, not a volume boost. An absent or zero ANAM does not loop.
-        return new(record.FormKey, path, -MathF.Abs(gain), gain > 0, Convert.ToHexString(SHA256.HashData(record.ReadData())));
+        return new(record.FormKey, path, -MathF.Abs(gain), gain > 0, record.ReadDataHash());
     }
 
     internal static FalloutMusicType ValidateSnapshot(FalloutPluginStack records, FalloutMusicPlaybackSnapshot snapshot)

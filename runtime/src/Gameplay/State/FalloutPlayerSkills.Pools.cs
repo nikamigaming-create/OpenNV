@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
 
@@ -157,7 +156,7 @@ internal sealed partial class FalloutPlayerSkills
             var identity = catalog.Single(skill => FalloutNativeTagSkillResolver.ActorValueName(_records, skill).Equals(name, StringComparison.OrdinalIgnoreCase));
             var source = _records.GetEffective(_records.RuntimeFormKey(identity.RuntimeFormId));
             return new FalloutPlayerSkillSource(value, source.FormKey, source.Plugin.Name,
-                Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant());
+                source.ReadDataHash().ToLowerInvariant());
         }).ToArray();
     }
 

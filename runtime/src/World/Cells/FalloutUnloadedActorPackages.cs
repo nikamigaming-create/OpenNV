@@ -19,7 +19,7 @@ internal sealed record FalloutActorPackageAssignment(FalloutFormKey Package, str
     {
         Validate();
         var source = records.GetEffective(Package);
-        if (source.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(Sha256, StringComparison.OrdinalIgnoreCase))
+        if (source.Signature != "PACK" || !source.ReadDataHash().Equals(Sha256, StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Saved actor package assignment differs from its winning source.");
         events.Restore(FalloutScriptPackage.Read(source), Done);
     }

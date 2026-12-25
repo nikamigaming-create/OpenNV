@@ -660,7 +660,7 @@ internal sealed partial class FalloutReferenceInstance
 internal sealed class FalloutReferenceScriptDefinition(FalloutPluginRecord record)
 {
     internal FalloutPluginRecord Record { get; } = record;
-    internal string Sha256 { get; } = Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant();
+    internal string Sha256 { get; } = record.ReadDataHash().ToLowerInvariant();
     internal IReadOnlyDictionary<string, uint> Locals { get; } = FalloutScriptLocals.Read(record);
     internal IReadOnlyDictionary<string, FalloutScriptLocalDeclaration> Declarations { get; } =
         FalloutScriptLocals.ReadDeclarations(record);
@@ -1198,7 +1198,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 if (!stale)
                 {
                     var package = records.GetEffective(motion.Package);
-                    if (package.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(package.ReadData()))
+                    if (package.Signature != "PACK" || !package.ReadDataHash()
                         .Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Saved package motion differs from the winning package.");
                     if (motion.Patrol is { } patrol) FalloutPatrolRoute.Read(records, package, snapshot.Reference).Validate(patrol);
@@ -1382,7 +1382,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             if (snapshot.HitReaction is { } reaction)
             {
                 var idle = records.GetEffective(reaction.Idle);
-                if (idle.Signature != "IDLE" || !Convert.ToHexString(SHA256.HashData(idle.ReadData()))
+                if (idle.Signature != "IDLE" || !idle.ReadDataHash()
                     .Equals(reaction.IdleSha256, StringComparison.OrdinalIgnoreCase) ||
                     !validated.BodyParts(snapshot.Reference).Parts.Any(part => part.Type == reaction.Part))
                     throw new InvalidDataException("Saved hit reaction differs from its source idle or anatomy.");

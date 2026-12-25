@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
@@ -153,7 +152,7 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_state.EssentialKnockout is { } essential)
                 _state.EssentialKnockout = essential with { Unconscious = false };
             var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
-            _state.HitReaction = new(selected.FormKey, Convert.ToHexString(SHA256.HashData(selected.ReadData())), 0,
+            _state.HitReaction = new(selected.FormKey, selected.ReadDataHash(), 0,
                 new(clip.Path, clip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]);
             if (_state.FatigueKnockout is not null)
                 _state.FatigueKnockout = new(FalloutFatigueKnockoutPhase.GettingUp);
