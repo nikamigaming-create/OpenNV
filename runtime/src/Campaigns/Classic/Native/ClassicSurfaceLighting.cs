@@ -35,6 +35,25 @@ internal static class ClassicSurfaceLighting
         return true;
     }
 
+    /// <summary>The same skin, but shining in a colour of its own. Anything else is left as it is.</summary>
+    internal static Material Glowing(Material material, Color colour)
+    {
+        var light = colour.SrgbToLinear();
+        return SkinWith(material, "skin_glow", new Vector3(light.R, light.G, light.B));
+    }
+
+    /// <summary>The same skin with a picture painted on it, which covers it where the picture is opaque.</summary>
+    internal static Material Painted(Material material, Texture2D paint) => SkinWith(material, "skin_paint", paint);
+
+    private static Material SkinWith(Material material, string trait, Variant value)
+    {
+        if (material is not ShaderMaterial skin || NativeSurfacePass.For(skin.Shader) is not { Face: true }) return material;
+        var changed = (ShaderMaterial)skin.Duplicate();
+        changed.ResourceName = skin.ResourceName;
+        changed.SetShaderParameter(trait, value);
+        return NativeHold.Keep(changed);
+    }
+
     private static string Generate(NativeSurfacePass pass, bool plant)
     {
         var modes = pass.RasterModes.Split(", ").Where(mode => mode is not ("ambient_light_disabled" or "specular_disabled"));
@@ -94,6 +113,8 @@ internal static class ClassicSurfaceLighting
         uniform sampler2D detail_mod_map : filter_linear_mipmap_anisotropic, {{tile}};
         uniform bool use_source_vertex_color;
         uniform vec3 source_ambient_rgb;
+        uniform vec3 skin_glow = vec3(0.);
+        uniform sampler2D skin_paint : source_color, hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
         """;
 
     private const string Skin = """
@@ -106,10 +127,20 @@ internal static class ClassicSurfaceLighting
         """;
 
     private const string SkinFinish = """
+        vec4 paint = texture(skin_paint, UV);
+        ALBEDO = mix(ALBEDO, paint.rgb, paint.a);
         ROUGHNESS = clamp(ROUGHNESS, .53, .82);
         SPECULAR *= .83;
         SSS_STRENGTH = .1;
         BACKLIGHT = ALBEDO * vec3(.2, .065, .036);
+        if (skin_glow != vec3(0.)) {
+            // The light comes from inside: most where the skin is torn and dark, and round the edges.
+            float torn = 1. - smoothstep(.01, .09, dot(ALBEDO, vec3(.3333)));
+            float edge = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.);
+            float beat = .9 + .1 * sin(TIME * 1.7 + 2. * sin(TIME * .61));
+            EMISSION = skin_glow * (.012 + .20 * torn * torn + .07 * edge) * beat;
+            ALBEDO *= mix(vec3(1.), skin_glow * 1.6, .45);
+        }
         """;
 
     private static string SurfaceInputs(string tile) => $$"""

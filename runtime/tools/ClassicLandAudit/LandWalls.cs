@@ -36,12 +36,12 @@ internal static class LandWalls
             for (var ray = 0; ray + 1 < rays.Length; ray++)
                 foreach (var end in rays[ray] ?? [])
                 {
-                    if (!built[end.Thing].IsWall || Next(rays, ray + 1, end) is not null) continue;
+                    if (!built[end.Thing].IsWall || IsFence(built[end.Thing]) || Next(rays, ray + 1, end) is not null) continue;
                     for (var farther = 2; farther * Step <= Widest + Step && ray + farther < rays.Length; farther++)
                     {
                         if (Next(rays, ray + farther, end) is not { } other) continue;
                         // A gap in one and the same wall is painted that way. A gap that a post or a door fills is none.
-                        if (other.Thing != end.Thing && built[other.Thing].IsWall) Note(end, other, spot(ray * Step, end.Depth, end.Height), spot((ray + farther) * Step, other.Depth, other.Height));
+                        if (other.Thing != end.Thing && built[other.Thing].IsWall && !IsFence(built[other.Thing])) Note(end, other, spot(ray * Step, end.Depth, end.Height), spot((ray + farther) * Step, other.Depth, other.Height));
                         break;
                     }
                 }
@@ -55,6 +55,9 @@ internal static class LandWalls
             var wall = built[end.Thing]; gaps[pair] = new("gap", wall.Place, wall.Name, wall.Model, (from + to) / 2, (to - from).Abs(), wide, $"{built[other.Thing].Name} {built[other.Thing].Model}".Trim());
         }
     }
+
+    // Fences, of wire or of wood, are made of gaps.
+    private static bool IsFence(LandThing thing) => Path.GetFileName(thing.Model) is { } name && (name.StartsWith("fen", StringComparison.OrdinalIgnoreCase) || name.StartsWith("vgat0", StringComparison.OrdinalIgnoreCase));
 
     // What the next ray meets in the line of a wall: the nearest to it in depth.
     private static Hit? Next(List<Hit>[] rays, int ray, Hit wall)

@@ -98,7 +98,7 @@ internal sealed partial class ClassicDoorWorld
         Minute();
     }
 
-    private void AdvanceClock(int through, int budget)
+    private void AdvanceClock(long through, int budget)
     {
         var before = _timers.CurrentTick;
         while (_timers.Pending.Count != 0 && _timers.Pending[0].DueTick <= (through = Math.Max(through, _timers.CurrentTick)))

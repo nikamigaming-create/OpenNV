@@ -387,7 +387,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         var context = new ClassicIntExpressionContext(state.ProgramVariables, state.LocalVariables, state.ScriptLocalVariables,
             state.MapVariables, state.GlobalVariables, dude, row is null ? MapController : row.Serial + 1, NormalDifficulty, NormalDifficulty,
             stats, metarules, new Dictionary<int, int>(), new Dictionary<(int, int), int>(),
-            _externals, TimerContract is null ? null : _timers.CurrentTick,
+            _externals, TimerContract is null ? null : ClassicIntTimerOwner.ScriptTime(_timers.CurrentTick),
             TimerContract is { } clock ? ClassicIntTimerOwner.GameTimeHour(clock, _timers.CurrentTick) : null, Today?.Month,
             births,
             SourceObject: sourceObject, TimerContract: TimerContract, CurrentMapIndex: level.Map.MapIndex,
@@ -552,7 +552,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     // Both games start on the middle of three settings, and there is no menu to change it yet.
     private const int NormalDifficulty = 1;
 
-    private (int Year, int Month, int Day) Calendar(int tick) => ClassicIntCalendar.Date(player.Choice.Campaign,
+    private (int Year, int Month, int Day) Calendar(long tick) => ClassicIntCalendar.Date(player.Choice.Campaign,
         TimerContract ?? throw new NotSupportedException("The campaign clock is unavailable."), tick);
 
     /// <summary>What is being used on what while a use event runs.</summary>
@@ -731,7 +731,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         var game = new ClassicIntExpressionContext(state.ProgramVariables, state.LocalVariables, state.ScriptLocalVariables,
             state.MapVariables, state.GlobalVariables, dude, entry.Definition.Object.Serial + 1, NormalDifficulty, NormalDifficulty,
             stats, Metarules(census), new Dictionary<int, int>(),
-            new Dictionary<(int, int), int>(), externals, TimerContract is null ? null : world.Timers.CurrentTick,
+            new Dictionary<(int, int), int>(), externals, TimerContract is null ? null : ClassicIntTimerOwner.ScriptTime(world.Timers.CurrentTick),
             TimerContract is { } clock ? ClassicIntTimerOwner.GameTimeHour(clock, world.Timers.CurrentTick) : null, Today?.Month,
             new ClassicIntObjectHandleTable(new Dictionary<ClassicIntObjectCreation, int>()), SourceObject: sourceObject,
             TimerContract: TimerContract, FixedParameter: fixedParameter, Traits: ScriptTraits(level), Day: Today?.Day,

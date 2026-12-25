@@ -38,44 +38,18 @@ internal static class RuntimeNativePlacedLightBuilder
         var source = FalloutPlacedLightResolver.Resolve(reference, baseObject, records, regionEmittance);
         // A model without a colour of its own to play leaves the light its written one, and so does a light that flickers or borrows its colour.
         if (socket is { HasChannel: false } || source.AnimationFlags != 0 || source.Emittance is not null) socket = null;
-        var color = new Color(
-            source.ShaderColorRgb[0], source.ShaderColorRgb[1], source.ShaderColorRgb[2]);
-        var flickerMovement = 0f;
-        if ((source.AnimationFlags & FalloutLightFlicker.Flags) != 0)
-        {
-            var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Animated light has no mounted owned source.");
-            flickerMovement = FalloutInstallationSettings.Read(content).Number("bLightAttenuation", "fFlickerMovement");
-            if (!float.IsFinite(flickerMovement)) throw new InvalidDataException("Source flicker movement is nonfinite.");
-        }
-        var light = new RuntimeNativePlacedLight
-        {
-            Name = $"LIGH_{reference.FormKey}",
-            Transform = transform,
-            LightColor = RetailLighting.GodotLightColor(color),
-            LightEnergy = MathF.Max(minimumEnergy, source.Intensity * energyScale),
-            // The source shader radius is the resolved light radius. Geometry
-            // scale changes its local coordinates, not its world-space reach.
-            OmniRange = source.RadiusGameUnits * gameUnitsToMeters,
-            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
-        };
+        var light = Shining(source, transform, gameUnitsToMeters, energyScale, minimumEnergy, regionEmittance, records, reference.FormKey);
+        light.Name = $"LIGH_{reference.FormKey}";
         // The parent transform places the lamp socket. Strip scale from
         // the emitter's global basis only, preserving that world position.
         light.SetDisableScale(true);
-        if (source.AnimationFlags != 0)
-            light.ConfigureAnimation(source, gameUnitsToMeters, flickerMovement, energyScale, minimumEnergy);
         light.SetMeta("opennv_ligh_source_flags", baseObject.Light!.Flags);
         light.SetMeta("opennv_ligh_dynamic", (baseObject.Light!.Flags & FalloutPlacedLightResolver.DynamicFlag) != 0);
         light.SetMeta("opennv_ligh_reference", reference.FormKey.ToString());
         light.SetMeta("opennv_ligh_base", baseObject.FormKey.ToString());
         light.SetMeta("opennv_ligh_source_rgb", source.ColorRgb);
         light.SetMeta("opennv_ligh_shader_rgb", source.ShaderColorRgb);
-        if (source.Emittance is { } emittance)
-        {
-            light.SetMeta("opennv_ligh_emittance", emittance.ToString());
-            if (records!.GetEffective(emittance).Signature == "REGN")
-                light.ConfigureRegionColor(() => FalloutPlacedLightResolver.ModulateColor(source.ColorRgb,
-                    regionEmittance!(emittance)));
-        }
+        if (source.Emittance is { } emittance) light.SetMeta("opennv_ligh_emittance", emittance.ToString());
         light.SetMeta("opennv_ligh_radius_game_units", source.RadiusGameUnits);
         light.SetMeta("opennv_ligh_base_radius_game_units", baseObject.Light!.RadiusGameUnits);
         light.SetMeta(
@@ -90,6 +64,65 @@ internal static class RuntimeNativePlacedLightBuilder
                 light.LightColor = RetailLighting.GodotLightColor(sample);
             });
         }
+        return light;
+    }
+
+    /// <summary>The light of a lamp that nobody is near, without the model it hangs in.</summary>
+    internal static RuntimeNativePlacedLight Far(FalloutPlacedReference reference, FalloutBaseObjectDefinition baseObject, Transform3D place, float units, float energyScale,
+        float minimumEnergy, FalloutPluginStack records, Func<FalloutFormKey, float[]> regionEmittance) =>
+        Shining(FalloutPlacedLightResolver.Resolve(reference, baseObject, records, regionEmittance), place, units, energyScale, minimumEnergy, regionEmittance, records, null);
+
+    /// <summary>Where in a model at rest its lamp hangs, as <see cref="ModelAttachment"/> finds it in one that has been built.</summary>
+    internal static Vector3 RestingAttachment(FalloutNifFile model, float units)
+    {
+        // Where a thing is placed takes the place of its model's own root.
+        if (!model.Roots.Any(IsNode)) return Vector3.Zero;
+        var parts = Below(model.Roots.First(IsNode), Transform3D.Identity).ToArray();
+        var socket = parts.FirstOrDefault(part => IsNode(part.Block) && model.ReadNode(part.Block).Name == "AttachLight", parts[0]);
+        return Below(socket.Block, socket.Place).FirstOrDefault(part => !IsNode(part.Block), socket).Place.Origin;
+
+        bool IsNode(int block) => model.Blocks[block].TypeName.EndsWith("Node", StringComparison.Ordinal);
+        bool IsBulb(int block) => model.Blocks[block].TypeName == "NiPointLight";
+        // Every node and bulb from one on downward, each with its place in the model.
+        IEnumerable<(int Block, Transform3D Place)> Below(int block, Transform3D place)
+        {
+            yield return (block, place);
+            if (!IsNode(block)) yield break;
+            foreach (var child in model.ReadNode(block).Children.Where(child => child >= 0 && (IsNode(child) || IsBulb(child))))
+                foreach (var part in Below(child, place * At(IsNode(child) ? model.ReadNode(child).Transform : ((FalloutNifPointLight)model.ReadObject(child)).Light.Transform)))
+                    yield return part;
+        }
+        Transform3D At(FalloutNifTransform own) => new(GamebryoCoordinate.ConvertBasis(own.RotationRowMajor, own.Scale, "NIF local transform"),
+            GamebryoCoordinate.ConvertVector(new(own.Translation.X, own.Translation.Y, own.Translation.Z)) * units);
+    }
+
+    private static RuntimeNativePlacedLight Shining(FalloutPlacedLight source, Transform3D place, float gameUnitsToMeters, float energyScale, float minimumEnergy,
+        Func<FalloutFormKey, float[]>? regionEmittance, FalloutPluginStack? records, FalloutFormKey? near)
+    {
+        var color = new Color(
+            source.ShaderColorRgb[0], source.ShaderColorRgb[1], source.ShaderColorRgb[2]);
+        var flickerMovement = 0f;
+        if ((source.AnimationFlags & FalloutLightFlicker.Flags) != 0)
+        {
+            var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Animated light has no mounted owned source.");
+            flickerMovement = FalloutInstallationSettings.Read(content).Number("bLightAttenuation", "fFlickerMovement");
+            if (!float.IsFinite(flickerMovement)) throw new InvalidDataException("Source flicker movement is nonfinite.");
+        }
+        var light = new RuntimeNativePlacedLight
+        {
+            Reference = near,
+            Transform = place,
+            LightColor = RetailLighting.GodotLightColor(color),
+            LightEnergy = MathF.Max(minimumEnergy, source.Intensity * energyScale),
+            // The source shader radius is the resolved light radius. Geometry
+            // scale changes its local coordinates, not its world-space reach.
+            OmniRange = source.RadiusGameUnits * gameUnitsToMeters,
+            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
+        };
+        if (source.AnimationFlags != 0)
+            light.ConfigureAnimation(source, gameUnitsToMeters, flickerMovement, energyScale, minimumEnergy);
+        if (source.Emittance is { } lent && records!.GetEffective(lent).Signature == "REGN")
+            light.ConfigureRegionColor(() => FalloutPlacedLightResolver.ModulateColor(source.ColorRgb, regionEmittance!(lent)));
         return light;
     }
 

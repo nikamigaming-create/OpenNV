@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame, string Skeleton, string Model,
     Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
     Dictionary<string, string>? SequenceNames = null, string[]? Parts = null, Dictionary<int, string[]>? Held = null, float Scale = 0, float WeaponScale = 1,
-    ClassicCreatureSpeech? Speech = null);
+    ClassicCreatureSpeech? Speech = null, ClassicOwnOutfit? Ours = null, string[]? Without = null);
 internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
@@ -52,7 +52,7 @@ internal sealed class ClassicOwnedCreatures
             name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
         if (binding is null) return null;
         // Somebody known by name has a body of their own, which moves like everyone else of the kind.
-        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts };
+        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without };
         if (binding.Model.StartsWith("own:", StringComparison.Ordinal))
         {
             var made = new ClassicCreatureBody();

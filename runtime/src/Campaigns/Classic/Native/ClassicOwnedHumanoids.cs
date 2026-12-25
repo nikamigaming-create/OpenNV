@@ -4,10 +4,12 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
+/// <summary>How the people of some pictures are put together. With KnownOnly that goes for those known by name, and the rest are creatures.</summary>
 internal sealed record ClassicHumanBinding(string[] ArtBases, bool Female, string Outfit, uint FaceDonor, string Remaining, string? HairColor = null,
     float ShoulderWidth = 1, float WaistWidth = 1, ClassicPropPalette[]? Palette = null,
     string? Idle = null, string? Station = null, string? Helmet = null, bool VaryResidents = false,
-    string? Cast = null, string[]? Races = null, string[]? Outfits = null, float Scale = 1, int? Rest = null);
+    string? Cast = null, string[]? Races = null, string[]? Outfits = null, float Scale = 1, int? Rest = null,
+    ClassicBuild? Build = null, bool KnownOnly = false);
 internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceDonor);
 /// <summary>What is worn on the fist or kept in the palm has no Pose: the body stands as the empty-handed do. At (millimetres) and Turn (degrees)
 /// lay the model in the hand, whose X runs to the knuckles, Y to the thumb side and Z out of its back. Curl closes the fingers, 1 being a fist, and Size fits the model to them.
@@ -15,7 +17,7 @@ internal sealed record ClassicPremadeFace(string Campaign, string Id, uint FaceD
 internal sealed record ClassicHeldItem(int Pid, int WeaponAnimation, string Model, string? Pose, string Socket, string? Grip = null,
     float[]? At = null, float[]? Turn = null, float Curl = 1, string? Other = null, float Size = 1, bool Covers = false);
 internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] Bindings, ClassicPremadeFace[] Premades, ClassicHeldItem[]? HeldItems = null,
-    Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null);
+    Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null, Dictionary<string, ClassicOwnOutfit>? OwnOutfits = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
 internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null) : IDisposable
@@ -31,6 +33,14 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
     internal ClassicCast Cast => _cast ??= new(_records, source.StackId);
     private FalloutFormKey Garment(string name) { lock (_garments) return _garments.TryGetValue(name, out var known) ? known : _garments[name] = FalloutDialogueTopic.Find(_records, "ARMO", name).FormKey; }
 
+    /// <summary>Clothes by name: what we made ourselves, and the owned garments under and beside it.</summary>
+    private (ClassicOwnOutfit[] Ours, FalloutFormKey[] Owned) Wardrobe(string[] clothes)
+    {
+        ClassicOwnOutfit? Ours(string name) => _recipe.OwnOutfits?.GetValueOrDefault(name);
+        var owned = clothes.Select(name => Ours(name) is { } own ? own.Over : name).OfType<string>().Distinct();
+        return ([.. clothes.Select(Ours).OfType<ClassicOwnOutfit>()], [.. owned.Select(Garment)]);
+    }
+
     /// <summary>The owned weapon for what someone carries. Scripts and pictures can arm a person without a marked item; then the usual one of that hold is shown.</summary>
     internal ClassicHeldItem? Weapon(Fallout1NativeMapObject placed, int hold)
     {
@@ -45,7 +55,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         if (_recipe.Schema != "opennv-classic-humanoids/v1") throw new InvalidDataException("Unsupported humanoid recipe.");
         var name = Path.GetFileNameWithoutExtension(artPath.Replace('\\', '/'));
         var binding = _recipe.Bindings.SingleOrDefault(row => row.ArtBases.Any(prefix => name.Length == prefix.Length + 2 && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
-        if (binding is null) return null;
+        if (binding is null || binding.KnownOnly && who?.Person?.Face is null) return null;
         // The dead lie as their picture says and have let go of what they held.
         var rest = binding.Rest ?? (placed is null ? 0 : (int)((placed.Fid >> 16) & 0xff));
         ClassicHeldItem? held = null;
@@ -82,7 +92,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         // A helmet that belongs to the picture would hide a known face, so the known say themselves what they have on their heads.
         string[] clothes = person is not null ? person.Wears ?? [binding.Outfit]
             : binding.Helmet is { } helmet ? [look?.Outfit ?? binding.Outfit, helmet] : [look?.Outfit ?? binding.Outfit];
-        FalloutFormKey[] armor = [.. clothes.Select(Garment)];
+        var (ours, armor) = Wardrobe(clothes);
         var appearance = person is not null ? (_likeness ??= new(source, _records)).Resolve(person, armor)
             : FalloutNpcAppearanceResolver.Resolve(_records, faceKey, equippedArmor: armor, appearanceState: state);
         if (choice?.Appearance is null && person is null && look is null && binding.HairColor is { } sourceHair)
@@ -102,13 +112,13 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
         {
-            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, binding.Idle);
+            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, binding.Idle, ours, person?.Glows, person?.Paint);
             if (binding.Station is not null)
             {
                 if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
                 body.SetMeta("station_model", binding.Station);
             }
-            if (choice?.Appearance is null) body.ConfigureShape(person?.Shoulders ?? look?.Shoulders ?? binding.ShoulderWidth, person?.Waist ?? look?.Waist ?? binding.WaistWidth);
+            if (choice?.Appearance is null) body.ConfigureShape(person?.Shoulders ?? look?.Shoulders ?? binding.ShoulderWidth, person?.Waist ?? look?.Waist ?? binding.WaistWidth, binding.Build);
             if (held is not null) body.BindHeldItem(source, held, own);
             body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest);
             body.Scale = Vector3.One * binding.Scale * (person?.Height ?? look?.Height ?? 1); body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");

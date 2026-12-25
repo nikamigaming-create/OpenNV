@@ -330,6 +330,9 @@ internal static class FalloutCellSceneReader
         return scale;
     }
 
+    /// <summary>Whether nothing in the records themselves ever takes a reference away.</summary>
+    internal static bool StandsByItself(FalloutPlacedReference reference) => reference.EnableParent is null && !IsInitiallyDisabled(reference);
+
     internal static bool IsInitiallyDisabled(FalloutPlacedReference reference) =>
         (reference.Flags & InitiallyDisabledFlag) != 0;
 

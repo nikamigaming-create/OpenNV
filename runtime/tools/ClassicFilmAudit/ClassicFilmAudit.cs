@@ -8,8 +8,10 @@ namespace OpenNV.Runtime.Tools;
 
 /// <summary>
 /// Plays films over a running scene the way the game does, watches that the scene stands still, holds each film against
-/// the clock on the wall, ends the last one with a key, and can keep one picture of each.
-/// Arguments: install, campaign, private output directory or "-", film names.
+/// the clock on the wall, tells when its first sound leaves the mixer, ends the last one with a key, and can keep one
+/// picture of each. "credits" in place of a film rolls the credits.
+/// Arguments: install, campaign, private output directory or "-", film names. With "--stage=<New Vegas data>" among them
+/// the films that have been staged in 3D are shown as that, with a picture every few seconds.
 /// </summary>
 public sealed partial class ClassicFilmAudit : Node
 {
@@ -17,16 +19,37 @@ public sealed partial class ClassicFilmAudit : Node
     private const double SkipAt = 8;
     // A film may take this much longer than its pictures: the start, and what the sound card holds back.
     private const double Patience = 2;
+    private const string Credits = "credits", Stage = "--stage=";
+    private const double StagedPictureEvery = 4;
+    private const double CreditsPictureAt = 14, CreditsSkipAt = 16;
+    // Quieter than this counts as silence, for the file as for the mixer.
+    private const float Audible = .003f;
+
+    private ClassicFilmSet? _set;
+    private ClassicCountry? _country;
+
+    private ClassicCountry Land(ClassicMapCatalog catalog, ClassicOwnedWorldAssets assets)
+    {
+        var country = new ClassicCountry();
+        AddChild(country);
+        country.Configure(catalog, new ClassicArtCache(path => catalog.Read(path, out _)), assets);
+        return country;
+    }
 
     public override async void _Ready()
     {
         try
         {
-            var args = OS.GetCmdlineUserArgs();
+            var args = OS.GetCmdlineUserArgs().Where(arg => !arg.StartsWith(Stage, StringComparison.Ordinal)).ToArray();
+            var look = OS.GetCmdlineUserArgs().FirstOrDefault(arg => arg.StartsWith(Stage, StringComparison.Ordinal))?[Stage.Length..];
             if (args.Length < 4) throw new ArgumentException("Provide install, campaign, private output directory or -, and film names.");
             using IFalloutClassicOwnedSource source = args[1] == "fallout-2" ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(source, args[1]);
-            foreach (var film in args[3..]) await Watch(catalog, film, args[2], skip: film == args[^1]);
+            using var assets = look is null ? null : new ClassicOwnedWorldAssets(look);
+            if (assets is not null) _set = new(assets, () => _country ??= Land(catalog, assets), null);
+            foreach (var film in args[3..])
+                if (film == Credits) await Roll(catalog, args[2]);
+                else await Watch(catalog, film, args[2], skip: _set is null && film == args[^1]);
             GD.Print($"OPENNV_CLASSIC_FILM_AUDIT_PASS campaign={args[1]} films={args.Length - 3}");
             GetTree().Quit();
         }
@@ -39,34 +62,72 @@ public sealed partial class ClassicFilmAudit : Node
 
     private async Task Watch(ClassicMapCatalog catalog, string film, string output, bool skip)
     {
-        var length = Length(catalog, film);
+        var (length, firstSound) = Measure(catalog, film);
         var over = false;
+        _ = _set?.Country();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var (pictured, slowest, last) = (false, 0.0, 0.0);
-        ClassicFilmScreen.Show(this, catalog, [film], staged: false, () => over = true);
+        var (pictures, slowest, last) = (0, 0.0, 0.0);
+        ClassicFilmScreen.Show(this, catalog, [film], _set, () => over = true);
+        double? seen = null, heard = null;
         while (!over)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var now = clock.Elapsed.TotalSeconds;
             (slowest, last) = (Math.Max(slowest, now - last), now);
             if (over) break;
-            if (now > length + Patience) throw new InvalidOperationException($"{film} does not come to its end.");
+            if (Screen() is { Picture: > 0 }) seen ??= now;
+            var ready = seen ?? now;
+            if (Loudness() > Audible) heard ??= now;
+            if (now > ready + length + Patience) throw new InvalidOperationException($"{film} does not come to its end.");
             if (!GetTree().Paused) throw new InvalidOperationException("The game goes on behind the film.");
-            if (!pictured && now >= PictureAt) { pictured = true; await Keep(film, output); }
+            if (now >= (_set is null ? PictureAt : ready + 1) + pictures * (_set is null ? length : StagedPictureEvery))
+            {
+                await Keep(_set is null ? film : $"{film}-{pictures:00}", output);
+                pictures++;
+            }
             if (skip && now >= SkipAt) GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true);
         }
         if (GetTree().Paused) throw new InvalidOperationException("The game stands still after the film.");
         var took = clock.Elapsed.TotalSeconds;
         if (skip && took > SkipAt + Patience) throw new InvalidOperationException($"The key does not end {film}.");
         if (!skip && took < length) throw new InvalidOperationException($"{film} took {took:0.0} of {length:0.0} seconds.");
-        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} took={took:0.0} skipped={skip} slowestFrame={slowest * 1000:0}ms");
+        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
     }
 
-    private static double Length(ClassicMapCatalog catalog, string film)
+    private async Task Roll(ClassicMapCatalog catalog, string output)
+    {
+        var (over, pictured, skipped) = (false, false, false);
+        double? heard = null;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        ClassicCreditsScreen.Show(this, catalog, TimeSpan.Zero, () => over = true);
+        while (!over)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var now = clock.Elapsed.TotalSeconds;
+            if (Loudness() > Audible) heard ??= now;
+            if (!over && !pictured && now >= CreditsPictureAt) { pictured = true; await Keep(Credits, output); }
+            if (!over && !skipped && now >= CreditsSkipAt) { skipped = true; GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true); }
+            if (now > CreditsSkipAt + Patience) throw new InvalidOperationException("The key does not end the credits.");
+        }
+        if (GetTree().Paused) throw new InvalidOperationException("The game stands still after the credits.");
+        GD.Print($"OPENNV_CLASSIC_CREDITS_AUDIT heardAt={heard:0.00} ended={clock.Elapsed.TotalSeconds:0.0}");
+    }
+
+    private ClassicFilmScreen? Screen() => FindChildren("*", "", true, false).OfType<ClassicFilmScreen>().FirstOrDefault();
+
+    private static float Loudness() => Mathf.DbToLinear(Math.Max(AudioServer.GetBusPeakVolumeLeftDb(0, 0), AudioServer.GetBusPeakVolumeRightDb(0, 0)));
+
+    /// <summary>How long the film is, and when the first sound comes in its file.</summary>
+    private static (double Length, double? FirstSound) Measure(ClassicMapCatalog catalog, string film)
     {
         using var movie = new Formats.Interplay.InterplayMovie(ClassicFilm.Load(catalog, catalog.Campaign, film).File);
-        while (movie.NextPicture()) { }
-        return (movie.PictureCount * movie.PictureTime).TotalSeconds;
+        double? first = null;
+        while (movie.NextPicture())
+        {
+            var loud = Array.FindIndex(movie.Sound, sample => Math.Abs((int)sample) > Audible * short.MaxValue);
+            if (first is null && loud >= 0) first = ((movie.PictureCount - 1) * movie.PictureTime).TotalSeconds;
+        }
+        return ((movie.PictureCount * movie.PictureTime).TotalSeconds, first);
     }
 
     private async Task Keep(string film, string output)

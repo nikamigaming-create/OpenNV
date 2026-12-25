@@ -69,7 +69,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     };
 
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
-        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance, Func<bool> inRuins)
+        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance,
+        Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light, Func<bool> inRuins)
     {
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
@@ -80,7 +81,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
-        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, stands, emittance, _rays);
+        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, stands, emittance, light, _rays);
         Grass.Configure(source, records, _world, grid.PersistentCell, units);
         AddChild(_standIns);
         AddChild(_ground);

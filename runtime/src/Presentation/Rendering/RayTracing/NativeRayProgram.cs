@@ -46,8 +46,8 @@ internal static class NativeRayProgram
         }
         // A lamp that rays are followed to carries its number where the engine keeps how strongly a light shines back.
         float owned_lamp_seen(float mark, vec4 dot_at, mat4 projection, vec3 eye) {
-            if (mark < 15.0 || !owned_ray_known(eye)) return 1.0;
-            int lamp = int(mark * 0.5 - 7.5); int bit = lamp & 7;
+            float number = mark * 0.5 - 7.99; if (number < 0.0 || !owned_ray_known(eye)) return 1.0;
+            int lamp = int(number); int bit = lamp & 7;
             float away = owned_ray_away(dot_at, projection); float sum = 0.0; float all = 0.0;
             for (int corner = 0; corner < 4; corner++) {
                 float counts; ivec2 at = owned_ray_corner(corner, dot_at.xy / opennv_ray_steps.y - 0.5, textureSize(opennv_ray_lamps, 0), projection, counts);
@@ -57,7 +57,8 @@ internal static class NativeRayProgram
                 int kept = int(lamp < 8 ? found.r : lamp < 16 ? found.b : found.a);
                 sum += float(1 - ((kept >> bit) & 1)) * counts; all += counts;
             }
-            return all > 0.0 ? sum / all : 1.0;
+            // The rest of the number says how far its shadows have come in.
+            return all > 0.0 ? mix(1.0, sum / all, min(fract(number) / 0.9, 1.0)) : 1.0;
         }
         """;
 

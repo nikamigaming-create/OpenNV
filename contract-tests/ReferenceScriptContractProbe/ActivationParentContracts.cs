@@ -27,10 +27,10 @@ internal static class ActivationParentContracts
             var cell = FalloutCellSceneReader.Read(records, Key(0x800));
             using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
             var player = records.RuntimeFormKey(0x14); var parent = Key(0x900); var child = Key(0x901);
-            var idleRevision = world.PresentationRevision;
+            var changes = 0; world.PresentationChanged += _ => ++changes;
             for (var frame = 0; frame < 120; ++frame)
                 Require(world.AdvanceActivationRelays(1f / 144).Count == 0, "Idle world invented an activation delivery.");
-            Require(world.PendingActivationWorkCount == 0 && world.PresentationRevision == idleRevision,
+            Require(world.PendingActivationWorkCount == 0 && changes == 0,
                 "Idle activation work changed visibility or retained a pending parent.");
             Require(records.ReadActivationParentIndex().Children[Key(0x920)].Select(value => value.Child)
                 .SequenceEqual(new uint[] { 0x921, 0x922, 0x923, 0x924 }.Select(Key)),

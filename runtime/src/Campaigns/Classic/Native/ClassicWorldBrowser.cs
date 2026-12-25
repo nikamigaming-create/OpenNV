@@ -27,7 +27,7 @@ internal sealed partial class ClassicWorldBrowser : Node
     private ClassicOwnedWorldAssets? _worldAssets;
     private ClassicAuthoredScenery? _authoredScenery;
     private ClassicCharacterDraft? _choice;
-    private Button _start = null!, _continue = null!, _intro = null!, _browse = null!, _choose = null!, _studio = null!;
+    private Button _start = null!, _continue = null!, _intro = null!, _credits = null!, _browse = null!, _choose = null!, _studio = null!;
     private Control _inspection = null!;
     private Control _panel = null!;
     private Button _resume = null!, _save = null!;
@@ -129,6 +129,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         _continue = new Button { Name = "ClassicContinue", Text = "Continue" }; actions.AddChild(_continue);
         _intro = new Button { Name = "ClassicIntro", Text = "Intro", TooltipText = "The films the game opens with." }; actions.AddChild(_intro);
         _intro.Pressed += () => Show(ClassicFilms.Opening(_campaign), () => { });
+        _credits = new Button { Name = "ClassicCreditsButton", Text = "Credits", TooltipText = "The people who made the game." }; actions.AddChild(_credits);
+        _credits.Pressed += () => ClassicCreditsScreen.Show(this, _source, TimeSpan.Zero, () => { });
         _browse = new Button { Name = "ClassicReturnToBrowser", Text = "Save and return to map browser", Visible = false }; actions.AddChild(_browse);
         var land = new CheckButton { Name = "ClassicConnectedLand", Text = "Connected land", ButtonPressed = OpenCountry, TooltipText = "On: towns lie in one land you walk or drive across, and M still opens the travel map.\nOff: leaving a town opens the travel map. Counts from the next place you enter." };
         actions.AddChild(land); land.Toggled += on => Try(() => { _settings.SetConnectedLand(on); });
@@ -168,13 +170,14 @@ internal sealed partial class ClassicWorldBrowser : Node
     /// <summary>Off for tools that press buttons and cannot sit through a film.</summary>
     internal bool ShowsFilms { get; init; } = DisplayServer.GetName() != "headless";
     private void Show(IReadOnlyList<string> films, Action then) =>
-        ClassicFilmScreen.Show(this, _source, ShowsFilms ? films : [], _settings.StagedFilms, then);
+        ClassicFilmScreen.Show(this, _source, ShowsFilms ? films : [],
+            _settings.StagedFilms && _worldAssets is { } assets ? new(assets, Country, PlayerController?.Player.Choice) : null, then);
 
     private void RefreshActions()
     {
         if (_start is null) return;
         var active = PlayerController is not null;
-        _inspection.Visible = !active; _start.Visible = !active; _continue.Visible = !active; _intro.Visible = !active;
+        _inspection.Visible = !active; _start.Visible = !active; _continue.Visible = !active; _intro.Visible = !active; _credits.Visible = !active;
         _panel.Visible = (_xr is null && !active) || _menuOpen || _error.Visible;
         _resume.Visible = active; _save.Visible = active;
         _start.Disabled = active || _choice is null || File.Exists(_savePath);

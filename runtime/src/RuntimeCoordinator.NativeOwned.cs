@@ -1657,9 +1657,10 @@ public partial class RuntimeCoordinator
     }
 
     /// <summary>The colour that a region or a lamp lends to whatever glows after it, as it is at the moment.</summary>
-    private Func<float[]> NativeEmittance(FalloutFormKey source) => new FalloutExternalEmittance(_nativePluginStack!, source,
-        region => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
-            .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour)).Sample;
+    private Func<float[]> NativeEmittance(FalloutFormKey source) => new FalloutExternalEmittance(_nativePluginStack!, source, NativeRegionEmittance).Sample;
+
+    private float[] NativeRegionEmittance(FalloutFormKey region) => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
+        .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour);
 
     private void AddNativePlacedLight(
         Node3D root,
@@ -1676,8 +1677,7 @@ public partial class RuntimeCoordinator
             _configuration.Renderer.PointLightEnergyScale,
             _configuration.Renderer.MinimumPointLightEnergy,
             _nativePluginStack,
-            region => (_nativeSkyLighting ?? throw new InvalidOperationException("Sky lighting state is absent."))
-                .RegionEmittance(region, (_nativeGameTime ?? throw new InvalidOperationException("Sky has no simulation clock.")).Hour), sourceModel);
+            NativeRegionEmittance, sourceModel);
         if (sourceModel is null) light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
         try { attachment.AddChild(light); }
         catch { light.Free(); throw; }

@@ -236,12 +236,19 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
         })
         { InstallRoot = installRoot };
         var dataRoot = Path.Combine(installRoot, "data");
-        if (Directory.Exists(dataRoot))
-            result._loose = Directory.EnumerateFiles(dataRoot, "*", SearchOption.AllDirectories)
-                .ToDictionary(path => Fo2Dat2Archive.CanonicalPath(Path.GetRelativePath(dataRoot, path)), path => path,
-                    StringComparer.OrdinalIgnoreCase);
+        // The installer puts the music beside the data folder. A file inside that folder still comes first.
+        result._loose = LooseFiles(dataRoot, dataRoot)
+            .Concat(LooseFiles(Path.Combine(installRoot, "sound", "music"), installRoot))
+            .DistinctBy(file => file.Logical, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(file => file.Logical, file => file.Path, StringComparer.OrdinalIgnoreCase);
         return result;
     }
+
+    private static IEnumerable<(string Logical, string Path)> LooseFiles(string folder, string root) =>
+        Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Select(path => (Fo2Dat2Archive.CanonicalPath(Path.GetRelativePath(root, path)), path))
+            : [];
 
     public byte[] Read(string logicalPath, out int archiveIndex)
     {

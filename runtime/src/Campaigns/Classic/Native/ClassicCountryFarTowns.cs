@@ -15,7 +15,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
 {
     private sealed class Town
     {
-        internal required MeshInstance3D Drawn; internal required ShaderMaterial Surface; internal float Shown = 1;
+        internal required Node3D Drawn; internal required ShaderMaterial Surface; internal float Shown = 1;
     }
     private const float Seconds = 1.2f;
     private readonly Dictionary<ClassicCountryPlace, Town> _towns = [];
@@ -29,7 +29,17 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             render_mode cull_disabled, shadows_disabled;
             uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
             uniform float shown = 1.;
+            varying vec2 ground;
+            float speck(vec2 at) { return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453); }
+            float drift(vec2 at) {
+                vec2 cell = floor(at); vec2 way = smoothstep(0., 1., at - cell);
+                return mix(mix(speck(cell), speck(cell + vec2(1, 0)), way.x), mix(speck(cell + vec2(0, 1)), speck(cell + vec2(1)), way.x), way.y);
+            }
+            void vertex() { ground = VERTEX.xz; }
             void fragment() {
+                // Paving with open ground beside it runs out under the sand.
+                float sand = drift(ground * .7) * .5 + drift(ground * 2.3) * .3 + drift(ground * 7.) * .2;
+                if (COLOR.r > 0. && COLOR.r * 1.3 + (sand - .5) * 1.5 > .75) discard;
                 float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
                 if (grain >= shown) discard;
                 vec4 paint = texture(sheet, UV);
@@ -39,17 +49,21 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             """
     });
 
-    /// <summary>One town laid out: its corners, where on the sheet each takes its paint, and the sheet itself.</summary>
-    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, int[] Order, Image Sheet);
+    /// <summary>One roof: the squares it covers with the picture on each, and how high it lies.</summary>
+    private sealed record Roof(Dictionary<int, string> Squares, float Height);
 
-    internal void Configure(ClassicCountryMap map, ClassicMapCatalog catalog, ClassicArtCache art)
+    /// <summary>One town laid out: its corners, where on the sheet each takes its paint, how much sand has blown over each, the sheet itself, and its roofs.</summary>
+    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, ClassicLandmark? Landmark);
+
+    internal void Configure(ClassicCountryMap map, ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
     {
         Name = "FarTowns"; var towns = map.Places.Where(place => !place.Under && !place.AtSea).ToArray(); var made = new Form?[towns.Length];
         var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst")); var policy = ClassicWorldPreview.ReadPolicy();
+        var paved = names.Select((name, id) => id != 1 && assets.GroundBinding(name) is { Wild: false }).ToArray();
         // The pictures of the walls go through the renderer, which has to keep answering meanwhile.
         var work = Task.Run(() => Parallel.For(0, towns.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, () => new ClassicArtCache(path => catalog.Read(path, out _)), (index, _, own) =>
         {
-            try { made[index] = Shape(catalog, own, names, towns[index], policy); }
+            try { made[index] = Shape(catalog, own, names, paved, towns[index], policy); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException) { Console.WriteLine($"OPENNV_CLASSIC_FAR_FORM_MISSING {towns[index].Name}: {error.Message}"); }
             return own;
         }, _ => { }));
@@ -58,12 +72,21 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         {
             if (made[index] is not { At.Length: > 0 } shape) continue;
             using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
+            arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Color] = shape.Sand; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
             var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
             var place = towns[index]; var ground = ClassicCountryMap.Ground(place.At); Corners += shape.At.Length;
             var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            AddChild(drawn); _towns.Add(place, new() { Drawn = drawn, Surface = surface });
+            AddChild(drawn); Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
+            if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer)); _towns.Add(place, new() { Drawn = drawn, Surface = surface });
         }
+    }
+
+    // The same things as on the roofs of the whole town, so they need no dissolving: one simply takes the place of the other.
+    private static void Furnish(Node3D town, Roof[] roofs, ClassicRooftops rooftops)
+    {
+        var dwellers = 0; var things = new List<(ArrayMesh Shape, Transform3D[] Places)>();
+        foreach (var roof in roofs) things.AddRange(rooftops.Furnish(roof.Squares.Keys, roof.Height, index => roof.Squares[index], ref dwellers));
+        foreach (var kind in things.GroupBy(row => row.Shape)) town.AddChild(ClassicRooftops.Stand(kind.Key, [.. kind.SelectMany(row => row.Places)]));
     }
 
     // Small pictures laid out in rows on one sheet, each with a rim of its own colour, so that nothing bleeds from afar.
@@ -92,13 +115,13 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         }
     }
 
-    private static Form Shape(ClassicMapCatalog catalog, ClassicArtCache art, IReadOnlyList<string> names, ClassicCountryPlace place, ClassicBlockoutPolicy policy)
+    private static Form Shape(ClassicMapCatalog catalog, ClassicArtCache art, IReadOnlyList<string> names, bool[] paved, ClassicCountryPlace place, ClassicBlockoutPolicy policy)
     {
-        var level = catalog.Load(place.Ways[0].MapPath); var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation; var tiles = level.Map.Elevations[elevation];
-        List<Vector3> at = [], away = []; List<Vector2> paint = []; List<int> order = []; var sheet = new Sheet();
+        var level = catalog.Load(place.Ways[0].MapPath); var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation; var tiles = level.Map.Elevations[elevation]; var landmark = ClassicLandmark.Of(level.Map.Name, elevation);
+        List<Vector3> at = [], away = []; List<Vector2> paint = []; List<Color> sand = []; List<int> order = []; List<Roof> covers = []; var sheet = new Sheet();
         void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 pa, Vector2 pb, Vector2 pc, Vector2 pd)
         {
-            var first = at.Count; at.AddRange([a, b, c, d]); away.AddRange([normal, normal, normal, normal]); paint.AddRange([pa, pb, pc, pd]);
+            var first = at.Count; at.AddRange([a, b, c, d]); away.AddRange([normal, normal, normal, normal]); paint.AddRange([pa, pb, pc, pd]); sand.AddRange([Colors.Black, Colors.Black, Colors.Black, Colors.Black]);
             order.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }
         // The walls, set up as the whole town sets them up.
@@ -123,8 +146,30 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             Face(panel.A - panel.Half, panel.A + panel.Half, panel.D + panel.Half, panel.D - panel.Half, -ahead, rim, rim, rim, rim);
             Face(panel.B - panel.Half, panel.B + panel.Half, panel.C + panel.Half, panel.C - panel.Half, ahead, rim, rim, rim, rim);
         }
-        Roofs(); var drawn = sheet.Close(out var size);
-        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. order], drawn);
+        Floors(); Roofs(); var drawn = sheet.Close(out var size);
+        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], landmark);
+
+        // The streets, yards and floors somebody laid. Everything else is the land itself.
+        void Floors()
+        {
+            const float x = .867f, z = 1.001f, above = .09f; var laid = new Dictionary<int, int>();
+            for (var index = 0; index < tiles.Length; index++)
+            {
+                var id = (int)(tiles[index] & 0xfff); if (id >= paved.Length || !paved[id]) continue;
+                if (!laid.TryGetValue(id, out var picture)) laid.Add(id, picture = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
+                if (picture < 0) continue;
+                var middle = Fo1HexMath.FloorPatchCenter(index) + Vector3.Up * above;
+                Face(middle + new Vector3(-x, 0, -z), middle + new Vector3(x, 0, -z), middle + new Vector3(x, 0, z), middle + new Vector3(-x, 0, z), Vector3.Up,
+                    sheet.Spot(picture, new(.03f, .03f)), sheet.Spot(picture, new(.97f, .03f)), sheet.Spot(picture, new(.97f, .97f)), sheet.Spot(picture, new(.03f, .97f)));
+                // The columns run towards minus X.
+                foreach (var (corner, side, back) in new[] { (4, 1, -1), (3, -1, -1), (2, -1, 1), (1, 1, 1) }) sand[^corner] = new(Open(index, side, back), 0, 0);
+            }
+
+            // How many of the four squares round a corner nobody paved.
+            float Open(int index, int side, int back) => new[] { (side, 0), (0, back), (side, back) }.Count(step => !Paved(index % Fo1HexMath.FloorWidth + step.Item1, index / Fo1HexMath.FloorWidth + step.Item2)) / 4f;
+            bool Paved(int column, int row) => column is >= 0 and < Fo1HexMath.FloorWidth && row >= 0 && row * Fo1HexMath.FloorWidth + column is var index && index < tiles.Length &&
+                (int)(tiles[index] & 0xfff) is var id && id < paved.Length && paved[id];
+        }
 
         // Every roof lies on the walls below it, with a rim as thick as a roof.
         void Roofs()
@@ -132,7 +177,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             var roofs = new Dictionary<int, int>(); var tops = new Dictionary<int, int>();
             for (var index = 0; index < tiles.Length; index++)
             {
-                var id = (int)((tiles[index] >> 16) & 0xfff); if (id == 1 || id >= names.Count) continue;
+                var id = (int)((tiles[index] >> 16) & 0xfff); if (id == 1 || id >= names.Count || landmark?.Covers(names[id]) == true) continue;
                 if (!tops.TryGetValue(id, out var top)) tops.Add(id, top = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
                 if (top >= 0) roofs.Add(index, top);
             }
@@ -146,6 +191,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                 foreach (var square in building) { var middle = Fo1HexMath.FloorPatchCenter(square); low = low.Min(new Vector2(middle.X - 1.5f, middle.Z - 1.5f)); high = high.Max(new Vector2(middle.X + 1.5f, middle.Z + 1.5f)); }
                 var under = walls.Tops.Where(top => (top.From + top.To) / 2 is var middle && middle.X > low.X && middle.Y > low.Y && middle.X < high.X && middle.Y < high.Y).Select(top => top.Height).Order().ToArray();
                 var height = Math.Clamp(under.Length == 0 ? policy.RoofHeight : under[under.Length * 3 / 4], 2, 6);
+                covers.Add(new(building.ToDictionary(square => square, square => "art/tiles/" + names[(int)((tiles[square] >> 16) & 0xfff)]), height + thick));
                 foreach (var square in building)
                 {
                     var middle = Fo1HexMath.FloorPatchCenter(square) + Vector3.Up * (height + thick); var top = roofs[square];

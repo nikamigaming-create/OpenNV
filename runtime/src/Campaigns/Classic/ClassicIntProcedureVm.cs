@@ -1500,7 +1500,7 @@ internal static class ClassicIntProcedureVm
                     _ = Pop(stack, program, procedure, offset);
                     break;
                 case GameTime:
-                    stack.Add(TimeMoved() ? timers.CurrentTick : game.GameTime ?? throw Failure(
+                    stack.Add(TimeMoved() ? ClassicIntTimerOwner.ScriptTime(timers.CurrentTick) : game.GameTime ?? throw Failure(
                         program, procedure, offset, "missing-game-time"));
                     break;
                 case ObjectElevation:

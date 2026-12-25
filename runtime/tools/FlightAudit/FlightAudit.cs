@@ -135,6 +135,7 @@ public sealed partial class FlightAudit : Node
             }
             var stood = GetViewport().GetCamera3D().GlobalPosition; if (!_game.Flight.TakeOff()) throw new InvalidOperationException("The camera did not take off: " + _game.FlightState);
             GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}");
+            if (double.TryParse(OS.GetEnvironment("OPENNV_WILDLIFE"), CultureInfo.InvariantCulture, out var filmed)) { await FilmWildlife(filmed, [.. stops.Skip(1).Select(stop => stop.Place)]); GetTree().Quit(); return; }
             var line = new List<Vector2> { new(stood.X, stood.Z) }; foreach (var stop in stops.Skip(1)) line.Add(new(stop.Place.X, stop.Place.Z));
             var total = line.Zip(line.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)); const float ring = 120; var near = Math.Max(0, total - ring);
             Vector2 On(float along) { for (var leg = 0; leg + 1 < line.Count; leg++) { var span = line[leg].DistanceTo(line[leg + 1]); if (along <= span) return line[leg].Lerp(line[leg + 1], along / span); along -= span; } return line[^1]; }

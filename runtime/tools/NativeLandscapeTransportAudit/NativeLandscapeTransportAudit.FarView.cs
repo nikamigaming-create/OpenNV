@@ -28,7 +28,7 @@ public partial class NativeLandscapeTransportAudit
         var environment = new RuntimeNativeExteriorEnvironment(); var hour = numbers.Length > 5 ? numbers[5] : 12; environment.Configure(records, sky, () => hour, units, shadowDistance: 300); AddChild(environment);
         AddChild(new Camera3D { Position = eye, RotationDegrees = new(numbers[4], numbers[3], 0), Fov = 75, Near = .1f, Far = 20000, Current = true });
         var land = new RuntimeNativeExteriorLod { ProcessMode = ProcessModeEnum.Pausable };
-        land.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], () => false); land.Grass.Environment = environment;
+        land.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], FarLight(records), () => false); land.Grass.Environment = environment;
         AddChild(land);
         var asked = System.Diagnostics.Stopwatch.GetTimestamp();
         GetTree().Paused = true; await land.PrepareInitialSelection(eye); GetTree().Paused = false;
@@ -54,6 +54,13 @@ public partial class NativeLandscapeTransportAudit
             GD.Print($"OPENNV_FAR_VIEW_HEAVY total={(long)things * corners / 3e6:f2}M triangles={corners / 3} things={things} {path} shorter={string.Join(' ', Shorter(shape))}");
         using (var seen = GetViewport().GetTexture().GetImage()) seen.SaveJpg(picture, .95f);
         await Flicker(eye, picture);
+    }
+
+    private static Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> FarLight(FalloutPluginStack records)
+    {
+        var configuration = RuntimeConfiguration.Load();
+        return (reference, known, place) => RuntimeNativePlacedLightBuilder.Far(reference, known, place, configuration.World.GameUnitsToMeters, configuration.Renderer.PointLightEnergyScale,
+            configuration.Renderer.MinimumPointLightEnergy, records, _ => [1, 1, 1]);
     }
 
     // How few triangles are left of the first surface, and from how far away on.

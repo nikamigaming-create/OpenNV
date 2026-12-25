@@ -28,6 +28,9 @@ internal static class ClassicFilms
     internal static IReadOnlyList<string> Opening(string campaign) =>
         campaign == "fallout-1" ? ["iplogo", "mplogo", "intro"] : ["iplogo", "intro", "credits"];
 
+    /// <summary>The song over the closing credits. It has begun in the first game's last film, which has no sound of its own.</summary>
+    internal static string ClosingSong(string campaign) => campaign == "fallout-1" ? "maybe" : "akiss";
+
     /// <summary>What a new character is told before the first map.</summary>
     internal static string NewGame(string campaign) => campaign == "fallout-1" ? "ovrintro" : "elder";
 }

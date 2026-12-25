@@ -16,17 +16,20 @@ internal sealed record ClassicCountryRain(int[] Order, int[] Into, float[] Land)
     }
 
     /// <summary>
-    /// Wears the land down for one age: water cuts the deeper the more of it runs and the steeper it falls, so valleys branch upward and leave
-    /// ridges between them. (The stream power law, solved upstream from the outlets as in Braun and Willett, "FastScape", 2013)
+    /// Lets one age pass: the ground rises, and water cuts the deeper the more of it runs and the steeper it falls, so valleys branch upward and
+    /// leave ridges between them. (The stream power law, solved upstream from the outlets as in Braun and Willett, "FastScape", 2013)
     /// </summary>
-    /// <param name="soft">How easily each cell is cut.</param>
-    internal void Wear(float[] heights, float[] soft, int width)
+    /// <param name="rises">By how many metres each cell rises.</param>
+    /// <param name="metres">How long a cell is.</param>
+    internal void Wear(float[] heights, float[] rises, int width, float metres)
     {
+        const float power = .4f;
         foreach (var cell in Order)
         {
-            var next = Into[cell]; if (next < 0 || heights[cell] <= heights[next]) continue;
+            var next = Into[cell]; if (next < 0) continue;
+            heights[cell] += rises[cell]; if (heights[cell] <= heights[next]) continue;
             var straight = cell / width == next / width || cell % width == next % width;
-            var cut = soft[cell] * MathF.Sqrt(Land[cell]) / (straight ? 1 : MathF.Sqrt(2));
+            var cut = MathF.Pow(Land[cell] * metres * metres, power) / (straight ? metres : metres * MathF.Sqrt(2));
             heights[cell] = (heights[cell] + cut * heights[next]) / (1 + cut);
         }
     }
@@ -53,6 +56,23 @@ internal sealed record ClassicCountryRain(int[] Order, int[] Into, float[] Land)
                     (into[above], reached[above]) = (cell, true); shore.Enqueue(above, Math.Max(brim, heights[above]));
                 }
         }
+        // Of the neighbours that let its water out, each cell takes the steepest. A little chance has its say too, or all valleys would run along the
+        // rows and columns of the cells.
+        var turn = new int[order.Length]; for (var at = 0; at < order.Length; at++) turn[order[at]] = at;
+        Parallel.For(0, height, y =>
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var cell = y * width + x; if (into[cell] < 0) continue; var steepest = 0f;
+                for (var down = Math.Max(0, y - 1); down <= Math.Min(height - 1, y + 1); down++)
+                    for (var across = Math.Max(0, x - 1); across <= Math.Min(width - 1, x + 1); across++)
+                    {
+                        var next = down * width + across; if (turn[next] >= turn[cell]) continue;
+                        var fall = (heights[cell] - heights[next]) / (down == y || across == x ? 1 : MathF.Sqrt(2)) * (.6f + .8f * ClassicCountryMap.Hash(cell, next, 53));
+                        if (fall > steepest) (steepest, into[cell]) = (fall, next);
+                    }
+            }
+        });
         return (order, into);
     }
 }

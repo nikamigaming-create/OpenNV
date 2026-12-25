@@ -38,7 +38,7 @@ internal sealed partial class FalloutReferenceWorld
     }
 
     /// <summary>The player's companions who are somewhere out of sight and have been told to come along.</summary>
-    internal IReadOnlyList<FalloutFormKey> CompanionsLeftBehind() => [.. _instances.Values.Where(state => state.PlayerTeammate && !IsResident(state.Reference))
+    internal IReadOnlyList<FalloutFormKey> CompanionsLeftBehind() => [.. _actorInstances.Where(state => state.PlayerTeammate && !IsResident(state.Reference))
         .Select(state => state.Reference).Where(actor => AbleToTravel(actor) && ToldToFollowPlayer(actor))];
 
     /// <summary>Puts somebody where the player is going, off whatever seat they were on.</summary>

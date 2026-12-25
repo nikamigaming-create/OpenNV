@@ -81,10 +81,11 @@ public partial class NativeReferencePresentationAudit : Node3D
             projection.Apply(new(FalloutReferenceEffectKind.ReferenceEnable, cards[0].FormKey, cards[0].FormKey, Enable: true));
             projection.Advance(0);
             if (!first.Visible || !second.Visible || materializations != 1) throw new InvalidOperationException("Enabling a reference rebuilt it or changed the control instance.");
-            var stableRevision = world.PresentationRevision;
+            var changes = 0; void Changed(FalloutFormKey _) => ++changes; world.PresentationChanged += Changed;
             for (var frame = 0; frame < 120; ++frame) projection.Advance(1d / 144);
-            if (!first.Visible || world.PresentationRevision != stableRevision || world.PendingEnableWorkCount != 0)
+            if (!first.Visible || changes != 0 || world.PendingEnableWorkCount != 0)
                 throw new InvalidOperationException("Unchanged presentation generated visibility work.");
+            world.PresentationChanged -= Changed;
             var state = world.Get(cards[0].FormKey);
             state.Taken = true; projection.Advance(0);
             if (first.Visible) throw new InvalidOperationException("Pickup failed to invalidate native visibility.");

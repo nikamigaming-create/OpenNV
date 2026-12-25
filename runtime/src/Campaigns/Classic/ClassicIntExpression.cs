@@ -69,7 +69,7 @@ internal sealed record ClassicIntExpressionContext(
     bool InterfaceDisabled = false,
     ClassicIntPlayerProgress? Progress = null,
     int? TravelVariable = null,
-    Func<int, (int Year, int Month, int Day)>? Calendar = null,
+    Func<long, (int Year, int Month, int Day)>? Calendar = null,
     Func<int, int, int, string>? CharacterSound = null,
     Func<int, int, int, int?, string>? WeaponSound = null,
     bool TownMapCommand = false);

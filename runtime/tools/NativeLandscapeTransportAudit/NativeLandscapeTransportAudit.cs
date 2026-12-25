@@ -230,7 +230,7 @@ public partial class NativeLandscapeTransportAudit : Node3D
     {
         var (x, y) = grid.Scene.Cell.Coordinates!.Value; var started = System.Diagnostics.Stopwatch.GetTimestamp(); var allocated = GC.GetTotalAllocatedBytes();
         var lod = new RuntimeNativeExteriorLod { ProcessMode = ProcessModeEnum.Pausable };
-        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], () => false); AddChild(lod); lod.SetDetailGrid(grid);
+        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], FarLight(records), () => false); AddChild(lod); lod.SetDetailGrid(grid);
         GetTree().Paused = true;
         await lod.PrepareInitialSelection(new Vector3(x + .5f, 0, -(y + .5f)) * 4096 * units);
         GetTree().Paused = false;

@@ -13,13 +13,15 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// </summary>
 internal sealed record ClassicSiteRecipe(string Name, string Story, string[] Things, float[]? At = null, string[]? Between = null, float Share = .5f, float Aside = 0,
     float Turn = 0, float Clear = 12);
-internal sealed record ClassicSiteRecipes(string Schema, Dictionary<string, ClassicSiteRecipe[]> Campaigns)
+/// <summary>Where a bomb came down: the spot of the map, how far away in metres its rim stands, and how high.</summary>
+internal sealed record ClassicCrater(float[] At, float Rim, float High);
+internal sealed record ClassicSiteRecipes(string Schema, Dictionary<string, ClassicSiteRecipe[]> Campaigns, Dictionary<string, ClassicCrater[]> Craters)
 {
-    internal static ClassicSiteRecipe[] Of(string campaign)
+    internal static (ClassicSiteRecipe[] Sites, ClassicCrater[] Craters) Of(string campaign)
     {
         var all = JsonSerializer.Deserialize<ClassicSiteRecipes>(Godot.FileAccess.GetFileAsString("res://config/classic-country-sites-v1.json")) ?? throw new InvalidDataException("The hand-made sites are absent.");
         if (all.Schema != "opennv-classic-country-sites/v1") throw new InvalidDataException("The hand-made sites are unsupported.");
-        return all.Campaigns.GetValueOrDefault(campaign) ?? [];
+        return (all.Campaigns.GetValueOrDefault(campaign) ?? [], all.Craters.GetValueOrDefault(campaign) ?? []);
     }
 }
 
@@ -93,8 +95,10 @@ internal sealed partial class ClassicCountrySites : Node3D
         while (!Settled) { if (_work is { IsFaulted: true } broken) throw broken.Exception!; PutUp(double.PositiveInfinity); RenderingServer.ForceSync(); }
     }
     public override void _Process(double delta) => PutUp(2);
-    public override void _ExitTree()
+    // The land can move to another scene and back, so its helper stops only when the land itself is given up.
+    public override void _Notification(int what)
     {
+        if (what != NotificationPredelete) return;
         _over.Cancel(); while (_work is { IsCompleted: false }) RenderingServer.ForceSync(); try { _work?.Wait(); } catch (AggregateException) { }
         while (_built.TryDequeue(out var row)) row.Made?.Free();
     }

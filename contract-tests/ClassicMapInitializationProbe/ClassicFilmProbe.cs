@@ -14,7 +14,19 @@ internal static class ClassicFilmProbe
         UnwindsAheadOfTheScreen();
         RefusesWhatItDoesNotKnow();
         ReadsWhatLiesOverThePictures();
-        Console.WriteLine("OPENNV_CLASSIC_FILM_PASS blocks=true copies=true palette=true sound=true timing=true restart=true reel=true subtitles=true fades=true names=true invalidRejected=true fixture=true playback=false");
+        ReadsTheCredits();
+        Console.WriteLine("OPENNV_CLASSIC_FILM_PASS blocks=true copies=true palette=true sound=true timing=true restart=true reel=true subtitles=true fades=true names=true credits=true invalidRejected=true fixture=true playback=false");
+    }
+
+    private static void ReadsTheCredits()
+    {
+        ClassicCredit[] expected =
+        [
+            new(ClassicCreditKind.Part, "MAKING"), new(ClassicCreditKind.Name, ""), new(ClassicCreditKind.Role, "Smith"),
+            new(ClassicCreditKind.Name, "A. Person"), new(ClassicCreditKind.Name, "B # Person"),
+        ];
+        if (!ClassicCredit.Read("#MAKING\r\n\r\n@ Smith \r\nA. Person\r\nB # Person\r\n\r\n\r\n").SequenceEqual(expected))
+            throw new InvalidOperationException("The credits lost a line, a gap or what a line is.");
     }
 
     private static void DrawsEveryBlock()

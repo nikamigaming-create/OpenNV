@@ -8,9 +8,8 @@ using OpenNV.Runtime.Content;
 internal static class ClassicFilmDays
 {
     private const int Day = 864000;
-    // The campaign clock counts tenths of a second in 32 bits with a sign, which is full soon after this.
-    private const int DaysTheClockHolds = 2480;
-    private const int ThirteenYears = 13 * 365 + 3;
+    // Longer than the second game lets anybody live. The first sets no such limit once its water is safe.
+    private const int LongestLife = 14 * 365;
 
     internal static int Run(string install, string campaign, string contractPath)
     {
@@ -34,10 +33,6 @@ internal static class ClassicFilmDays
             const int enemyOfTheVillage = 7, story = 494;
             Live("Vault 13 found", Begin((story, 3)));
             Live("enemy of the village", Begin((enemyOfTheVillage, 1)));
-            // Told of the day directly, as the clock cannot get there.
-            var old = Begin();
-            old.Passed((ThirteenYears - 1L) * Day, (long)ThirteenYears * Day);
-            Console.WriteLine($"  the last of thirteen years: {string.Join(", ", old.TakeFilms())} over={old.Finished}");
         }
         var dead = Begin();
         Console.WriteLine("  over the dead: " + string.Join(", ", Enumerable.Range(0, 1000).Select(roll => ClassicDeaths.Choose(dead, new Random(roll)).Narration)
@@ -49,7 +44,7 @@ internal static class ClassicFilmDays
     private static void Live(string story, ClassicPlayerSession player)
     {
         Console.WriteLine($"  {story}:");
-        for (var day = 1; day <= DaysTheClockHolds && !player.Finished; day++)
+        for (var day = 1; day <= LongestLife && !player.Finished; day++)
         {
             player.Road(Day);
             foreach (var film in player.TakeFilms()) Console.WriteLine($"    day {day}: {film}");

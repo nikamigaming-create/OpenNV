@@ -6,12 +6,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>Draws the land and the sea. All of the land is there from the first moment, in one form, as far as it goes.</summary>
 internal sealed partial class ClassicCountryLand : Node3D
 {
-    // A tile has so many cells along each side. Those beyond the edge of the map, where the land only runs on, take so many cells of the map for one.
-    private const int Cells = 64, BeyondStep = 4;
-    // So many tiles of that kind lie round the map.
-    private const int Beyond = 2;
-    /// <summary>How far the land goes on beyond the map, in cells of that.</summary>
-    internal const int Outskirts = Cells * BeyondStep * Beyond;
+    // A tile has so many cells along each side.
+    private const int Cells = 64;
     private ClassicCountryMap _map = null!;
     private ShaderMaterial _ground = null!;
     private readonly Dictionary<Vector2I, MeshInstance3D> _tiles = [];
@@ -67,20 +63,32 @@ internal sealed partial class ClassicCountryLand : Node3D
     private void Lay(Vector2I first, Vector2I last)
     {
         var tiles = (from y in Enumerable.Range(first.Y, last.Y - first.Y + 1) from x in Enumerable.Range(first.X, last.X - first.X + 1) select new Vector2I(x, y)).ToArray();
-        foreach (var (tile, shape) in tiles.AsParallel().Select(tile => (tile, Shape(tile * Cells, 1))).ToArray())
+        foreach (var (tile, shape) in tiles.AsParallel().Select(tile => (tile, Shape(tile * Cells, Vector2I.One))).ToArray())
         {
             if (_tiles.TryGetValue(tile, out var before)) before.QueueFree();
             _tiles[tile] = Drawn(tile * Cells, shape);
         }
     }
 
+    // Rings of tiles lie round the map, each as deep again as the one before it and its cells as much larger. Along the map a tile is only as
+    // long as lets a whole number of them fill the side.
     private void LayBeyond()
     {
-        const int wide = Cells * BeyondStep; var inside = (new Vector2I(_map.Width, _map.Height) / Cells + Vector2I.One) * Cells;
-        var corners = from y in Along(inside.Y) from x in Along(inside.X) where x < 0 || y < 0 || x >= inside.X || y >= inside.Y select new Vector2I(x, y);
-        foreach (var (corner, shape) in corners.AsParallel().Select(corner => (corner, Shape(corner, BeyondStep))).ToArray()) Drawn(corner, shape);
-        static IEnumerable<int> Along(int inside) => Enumerable.Range(-Beyond, Beyond).Select(tile => tile * wide)
-            .Concat(Enumerable.Range(0, (inside + wide - 1) / wide).Select(tile => tile * wide)).Concat(Enumerable.Range(0, Beyond).Select(tile => inside + tile * wide)).Distinct();
+        var from = Vector2I.Zero; var to = (new Vector2I(_map.Width, _map.Height) / Cells + Vector2I.One) * Cells; var tiles = new List<(Vector2I Corner, Vector2I Step)>();
+        for (var step = 2; to.X - _map.Width < ClassicCountryMap.Outskirts; step *= 2)
+        {
+            var deep = step * Cells; var across = Along(from.X, to.X, step).ToArray(); var down = Along(from.Y, to.Y, step).Prepend((from.Y - deep, step)).Append((to.Y, step)).ToArray();
+            foreach (var (x, wide) in across) tiles.AddRange([(new(x, from.Y - deep), new(wide, step)), (new(x, to.Y), new(wide, step))]);
+            foreach (var (y, tall) in down) tiles.AddRange([(new(from.X - deep, y), new(step, tall)), (new(to.X, y), new(step, tall))]);
+            from -= Vector2I.One * deep; to += Vector2I.One * deep;
+        }
+        foreach (var (corner, shape) in tiles.AsParallel().Select(tile => (tile.Corner, Shape(tile.Corner, tile.Step))).ToArray()) Drawn(corner, shape);
+
+        static IEnumerable<(int At, int Step)> Along(int from, int to, int step)
+        {
+            while ((to - from) / Cells % step != 0) step /= 2;
+            for (var at = from; at < to; at += step * Cells) yield return (at, step);
+        }
     }
 
     private MeshInstance3D Drawn(Vector2I corner, (Vector3[] Points, Vector3[] Normals, Vector2[] Places) shape)
@@ -93,7 +101,7 @@ internal sealed partial class ClassicCountryLand : Node3D
     }
 
     // One row beyond each edge hangs down, so that no gap opens towards a tile with larger cells.
-    private (Vector3[] Points, Vector3[] Normals, Vector2[] Places) Shape(Vector2I corner, int step)
+    private (Vector3[] Points, Vector3[] Normals, Vector2[] Places) Shape(Vector2I corner, Vector2I step)
     {
         const int side = Cells + 3; var (points, normals, places) = (new Vector3[side * side], new Vector3[side * side], new Vector2[side * side]);
         for (var row = 0; row < side; row++)
@@ -101,7 +109,7 @@ internal sealed partial class ClassicCountryLand : Node3D
             {
                 var off = new Vector2I(Math.Clamp(column - 1, 0, Cells), Math.Clamp(row - 1, 0, Cells)) * step; var at = corner + off; var ground = ClassicCountryMap.Ground(off);
                 var hangs = column is 0 or side - 1 || row is 0 or side - 1; var index = row * side + column;
-                (points[index], normals[index], places[index]) = (new(ground.X, _map.Cell(at.X, at.Y) - (hangs ? 2.5f * step : 0), ground.Y), Lie(at.X, at.Y), at);
+                (points[index], normals[index], places[index]) = (new(ground.X, _map.Cell(at.X, at.Y) - (hangs ? 2.5f * Math.Max(step.X, step.Y) : 0), ground.Y), Lie(at.X, at.Y), at);
             }
         return (points, normals, places);
     }
@@ -149,43 +157,56 @@ internal sealed partial class ClassicCountryLand : Node3D
 
         // Stuff lies there in patches of a few metres, each from somewhere else in its picture, so that nothing ever stands in rows. Three patches
         // meet at a spot at most. (Heitz and Neyret, "By-Example Noise", 2018; the simple blending is Mikkelsen's, 2022)
-        struct Patches { vec2 one; vec2 two; vec2 three; vec3 shares; };
+        struct Patches { vec2 one; vec2 two; vec2 three; vec3 shares; mat2 turn_one; mat2 turn_two; mat2 turn_three; };
+        mat2 turned(vec2 by) { float a = by.x * 6.2832; return mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))); }
         vec2 elsewhere(vec2 c) { return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453); }
         Patches patches_at(vec2 metres) {
             vec2 skewed = mat2(vec2(1., 0.), vec2(-.57735, 1.1547)) * metres / 4.6, corner = floor(skewed); vec2 inside = skewed - corner; float third = 1. - inside.x - inside.y;
             float over = step(third, 0.), turn = 2. * over - 1.; vec3 near = vec3(-third * turn, over - inside.y * turn, over - inside.x * turn); near *= near * near; near *= near;
-            return Patches(elsewhere(corner + over), elsewhere(corner + vec2(over, 1. - over)), elsewhere(corner + vec2(1. - over, over)), near / (near.x + near.y + near.z));
+            vec2 one = elsewhere(corner + over), two = elsewhere(corner + vec2(over, 1. - over)), three = elsewhere(corner + vec2(1. - over, over));
+            return Patches(one, two, three, near / (near.x + near.y + near.z), turned(one), turned(two), turned(three));
         }
         // The stuff at a spot, its picture so many metres wide. The steps are how far the next dot of the screen is from it, across and down.
         vec3 lay(sampler2D stuff, vec2 metres, mat2 steps, float wide, Patches from) {
             vec2 p = metres / wide; steps /= wide;
-            return textureGrad(stuff, p + from.one, steps[0], steps[1]).rgb * from.shares.x + textureGrad(stuff, p + from.two, steps[0], steps[1]).rgb * from.shares.y + textureGrad(stuff, p + from.three, steps[0], steps[1]).rgb * from.shares.z;
+            mat2 a = from.turn_one * steps, b = from.turn_two * steps, c = from.turn_three * steps;
+            return textureGrad(stuff, from.turn_one * p + from.one, a[0], a[1]).rgb * from.shares.x + textureGrad(stuff, from.turn_two * p + from.two, b[0], b[1]).rgb * from.shares.y
+                + textureGrad(stuff, from.turn_three * p + from.three, c[0], c[1]).rgb * from.shares.z;
+        }
+        // The bumps of the stuff, which lean the way each patch is turned.
+        vec3 lay_bumps(sampler2D stuff, vec2 metres, mat2 steps, float wide, Patches from) {
+            vec2 p = metres / wide; steps /= wide; mat2 a = from.turn_one * steps, b = from.turn_two * steps, c = from.turn_three * steps;
+            vec3 one = textureGrad(stuff, from.turn_one * p + from.one, a[0], a[1]).rgb, two = textureGrad(stuff, from.turn_two * p + from.two, b[0], b[1]).rgb, three = textureGrad(stuff, from.turn_three * p + from.three, c[0], c[1]).rgb;
+            one.xy = (one.xy - .5) * from.turn_one + .5; two.xy = (two.xy - .5) * from.turn_two + .5; three.xy = (three.xy - .5) * from.turn_three + .5;
+            return one * from.shares.x + two * from.shares.y + three * from.shares.z;
         }
 
         void land_look(vec2 at, float high, vec3 up, float away, out vec3 ground, out vec3 relief) {
-            // Beyond the edge the land goes on as its own mirror image.
-            vec2 metres = at * 3., where = 1. - abs(1. - abs(at / extent)); float slope = 1. - up.y; mat2 steps = mat2(dFdx(metres), dFdy(metres));
-            vec4 mark = texture(marks, where); float road = mark.r * 16. * 3.; float wild = mark.g;
-            float patches = field(metres * .021), fine = field(metres * .17); Patches from = patches_at(metres);
+            // Beyond the edge the land takes on the look of open hills, in the colours that edge has on the whole.
+            vec2 metres = at * 3., inside = clamp(at, vec2(1.), extent - 2.), where = (inside + .5) / extent; float past = length(at - inside); float slope = 1. - up.y; mat2 steps = mat2(dFdx(metres), dFdy(metres));
+            vec4 mark = mix(texture(marks, where), vec4(1., .6, 0., .5), smoothstep(0., 24., past)); float road = mark.r * 16. * 3.; float wild = mark.g;
+            float patches = field(metres * .021), fine = field(metres * .17), silt = grain(metres * 1.3) * .5 + grain(metres * 3.1) * .5; Patches from = patches_at(metres);
             // What lies where follows the water: scrub in the hollows and along the washes, bare stones on the brows, sand and gravel where it runs.
-            float hollow = (mark.a - .5) * 21., wash = mark.b; float bed = smoothstep(.42, .56, wash + (fine - .5) * .22), damp = smoothstep(.02, .42, wash) * .8 + clamp(hollow * .16, -.35, .4);
-            ground = lay(dirt, metres, steps, 4.3, from); relief = lay(dirt_n, metres, steps, 4.3, from); vec3 bare = ground;
+            float hollow = (mark.a - .5) * 21., wash = mark.b; float bed = smoothstep(.3, .74, wash + (fine - .5) * .3 + (silt - .5) * .35), damp = smoothstep(.02, .42, wash) * .8 + clamp(hollow * .16, -.35, .4) - wild * .35;
+            ground = lay(dirt, metres, steps, 4.3, from); relief = lay_bumps(dirt_n, metres, steps, 4.3, from); vec3 bare = ground;
             float w = smoothstep(.15, .95, clamp(-hollow * .13, -.2, .5) + wild * .45 + slope * 3. + (field(metres * .035 + 40.) - .5) * .7 + (fine - .5) * .4 + .12);
-            if (w > .003) { ground = mix(ground, lay(stony, metres, steps, 4.8, from), w); relief = mix(relief, lay(stony_n, metres, steps, 4.8, from), w); }
+            if (w > .003) { ground = mix(ground, lay(stony, metres, steps, 4.8, from), w); relief = mix(relief, lay_bumps(stony_n, metres, steps, 4.8, from), w); }
             w = smoothstep(.1, .95, damp + (patches - .5) * .8 + (fine - .5) * .5) * .8;
-            if (w > .003) { ground = mix(ground, lay(scrub, metres, steps, 3.9, from) * vec3(1.16, 1.07, .92), w); relief = mix(relief, lay(scrub_n, metres, steps, 3.9, from), w); }
-            if (bed > .003) { ground = mix(ground, mix(lay(sand, metres, steps, 4.3, from), bare, .35) * vec3(1.22, 1.14, 1.), bed * .9); relief = mix(relief, lay(sand_n, metres, steps, 4.3, from), bed * .9); }
+            if (w > .003) { ground = mix(ground, lay(scrub, metres, steps, 3.9, from) * vec3(1.16, 1.07, .92), w); relief = mix(relief, lay_bumps(scrub_n, metres, steps, 3.9, from), w); }
+            if (bed > .003) { ground = mix(ground, mix(lay(sand, metres, steps, 4.3, from), bare, .5) * vec3(1.13, 1.08, .97), bed * .85); relief = mix(relief, lay_bumps(sand_n, metres, steps, 4.3, from), bed * .85); }
             // Whole districts have an earth of their own: ochre, grey or red.
             float district = field(metres * .0019 + 7.), other = field(metres * .0031 + 70.);
-            ground *= mix(mix(vec3(1.), vec3(1.16, .97, .8), smoothstep(.45, .7, district)), vec3(.93, .97, 1.02), smoothstep(.55, .3, district) * .8) * mix(.88, 1.14, other);
+            ground *= mix(mix(vec3(1.), vec3(1.24, .95, .74), smoothstep(.45, .68, district)), vec3(1.03, .94, .93), smoothstep(.55, .32, district)) * mix(.82, 1.2, other);
+            // Low ground by the sea is greener, high ground paler.
+            ground *= mix(mix(vec3(1.06, .98, .94), vec3(.98, 1., .86), smoothstep(sea + 12., sea + 3., high)), vec3(1.07, 1.05, 1.02), smoothstep(30., 90., high));
             // Slopes are covered with what has come down from the rock above them.
             float fallen = smoothstep(.05, .16, slope + (fine - .5) * .1 + (patches - .5) * .08);
             if (fallen > .003) {
                 vec3 rubble = lay(scree, metres, steps, 5.2, from); rubble = mix(vec3(dot(rubble, vec3(.3, .59, .11))) * vec3(1.12, 1., .84), rubble, .35);
-                ground = mix(ground, rubble * 1.35, fallen); relief = mix(relief, lay(scree_n, metres, steps, 5.2, from), fallen);
+                ground = mix(ground, rubble * 1.35, fallen); relief = mix(relief, lay_bumps(scree_n, metres, steps, 5.2, from), fallen);
             }
             // The colours of the old map show through from far and near.
-            vec3 old = textureLod(paint, where, 3.2).rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
+            vec4 painted = textureLod(paint, where, 3.2 + log2(1. + past * .15)); vec3 old = painted.rgb; float light = max(.02, dot(old, vec3(.3, .59, .11)));
             vec3 tint = clamp(old / light, vec3(.45), vec3(1.75));
             // The rings drawn round the old towns and its violet shadows are ink, not ground.
             tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84);
@@ -198,7 +219,7 @@ internal sealed partial class ClassicCountryLand : Node3D
                 vec3 stone = vec3(0.), bumps = vec3(0.); float shape = 0.;
                 for (int side = 0; side < 2; side++) {
                     float share = side == 0 ? beside : 1. - beside; if (share < .003) continue;
-                    vec2 face = vec2(side == 0 ? metres.y : metres.x, -high); mat2 face_steps = mat2(dFdx(face), dFdy(face)); Patches face_from = patches_at(face * .3);
+                    vec2 face = vec2(side == 0 ? metres.y : metres.x, -high); mat2 face_steps = mat2(dFdx(face), dFdy(face)); Patches face_from = patches_at(face * .3); face_from.turn_one = face_from.turn_two = face_from.turn_three = mat2(1.); // The beds of a rock lie level.
                     stone += lay(rock, face, face_steps, 11., face_from) * share; bumps += lay(rock_n, face, face_steps, 11., face_from) * share;
                     // The same rock again, many times larger: whole walls have cracks and beds of their own.
                     vec2 whole = face / vec2(67., 43.); shape += dot(texture(rock, whole + .37).rgb, vec3(.3, .59, .11)) * share;
@@ -208,14 +229,19 @@ internal sealed partial class ClassicCountryLand : Node3D
                 stone *= clamp(shape * 16., .45, 1.7);
                 ground = mix(ground, stone * mix(1.35, 2.3, layer) * mix(vec3(1), tint, .3), steep); relief = mix(relief, bumps, steep);
             }
-            float beach = smoothstep(sea + 2.6, sea + 1.1, high + fine * .8); if (beach > .003) { ground = mix(ground, lay(sand, metres, steps, 4.3, from) * vec3(1.05, 1., .88), beach); relief = mix(relief, lay(sand_n, metres, steps, 4.3, from), beach); }
+            // Where a bomb came down the earth has run to dark glass, greenish, with ash blown over it.
+            float burnt = smoothstep(.12, .85, 1. - painted.a + (patches - .5) * .5) * (1. - painted.a); if (burnt > .003) {
+                float grey = dot(ground, vec3(.3, .59, .11)); vec3 ash = vec3(grey) * vec3(.62, .6, .54), glass = vec3(grey) * vec3(.2, .25, .2);
+                ground = mix(ground, mix(ash, glass, smoothstep(.45, .62, fine * .5 + patches * .5)), burnt);
+            }
+            float beach = smoothstep(sea + 2.6, sea + 1.1, high + fine * .8); if (beach > .003) { ground = mix(ground, lay(sand, metres, steps, 4.3, from) * vec3(1.05, 1., .88), beach); relief = mix(relief, lay_bumps(sand_n, metres, steps, 4.3, from), beach); }
             // What is left of the road: broken asphalt with dirt washed over it.
-            float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float tarred = smoothstep(edge + .35, edge - .35, road) * smoothstep(.66, .52, patches * .55 + broken * .45);
+            float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float tarred = smoothstep(edge + .35, edge - .35, road) * mix(.6, 1., smoothstep(.78, .62, patches * .3 + broken * .7));
             float track = smoothstep(9.5, 3.6, road + (fine - .5) * 7. + (broken - .5) * 3.); if (track > .003) ground = mix(ground, lay(dirt, metres, steps, 3.3, from) * .9 * mix(vec3(1), tint, .5), track * .6);
             if (tarred > .003) {
                 // The sun has bleached the tar.
                 vec3 tar = lay(asphalt, metres, steps, 3.6, from); ground = mix(ground, mix(vec3(dot(tar, vec3(.3, .59, .11))), tar, .3) * vec3(1.32, 1.24, 1.12), tarred * .93);
-                relief = mix(relief, lay(asphalt_n, metres, steps, 3.6, from), tarred);
+                relief = mix(relief, lay_bumps(asphalt_n, metres, steps, 3.6, from), tarred);
             }
             float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * tarred * .55);
             ground *= mix(1., .45, smoothstep(sea + .5, sea - .2, high));
@@ -247,7 +273,7 @@ internal sealed partial class ClassicCountryLand : Node3D
         void fragment() {
             if (gorge_on && texture(gorge, (world.xz - gorge_origin) / gorge_width).r > .5) discard;
             float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 ground, relief; land_look(at, high, normalize(lie), away, ground, relief);
-            ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .3, away); ROUGHNESS = .95; SPECULAR = .18;
+            ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .12, sqrt(away)); ROUGHNESS = .95; SPECULAR = .18;
         }
         """;
 

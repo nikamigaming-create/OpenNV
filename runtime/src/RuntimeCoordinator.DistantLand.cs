@@ -18,13 +18,17 @@ public partial class RuntimeCoordinator
         {
             land = new RuntimeNativeExteriorLod();
             land.Configure(_nativePluginStack!, RuntimeLiveContentSource.Current!, grid, _configuration.World.GameUnitsToMeters, StandsOutdoors,
-                NativeEmittance, () => _nativeReferences?.DistantLandInRuins == true);
+                NativeEmittance, NativeFarLight, () => _nativeReferences?.DistantLandInRuins == true);
             _nativeDistantLands[world] = land;
         }
         root.AddChild(land);
         root.DistantLand = land; land.Grass.Environment = root.Environment;
         land.SetDetailGrid(grid);
     }
+
+    private RuntimeNativePlacedLight NativeFarLight(FalloutPlacedReference reference, FalloutBaseObjectDefinition known, Transform3D place) => RuntimeNativePlacedLightBuilder.Far(
+        reference, known, place, _configuration.World.GameUnitsToMeters, _configuration.Renderer.PointLightEnergyScale, _configuration.Renderer.MinimumPointLightEnergy,
+        _nativePluginStack!, NativeRegionEmittance);
 
     /// <param name="ordinary">Whether it stands as far as the records alone go.</param>
     private bool StandsOutdoors(FalloutFormKey reference, bool ordinary) => _nativeReferences is not { } world ||

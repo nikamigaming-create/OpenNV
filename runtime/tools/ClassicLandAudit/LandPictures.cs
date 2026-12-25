@@ -15,8 +15,8 @@ internal sealed partial class LandPictures : SubViewport
     internal static readonly (string Name, Vector3 Way)[] Sides = [("north", -LandGrid.South), ("east", LandGrid.East), ("south", LandGrid.South), ("west", -LandGrid.East)];
 
     private const float FieldOfView = 60, Pitch = 35;
-    // Above the highest ground of a square by the height of the tallest thing on it, and no higher: far off things are drawn simpler.
-    private const float Overhead = 60;
+    // The picture is wider than the square, so it looks down over the peaks of the squares beside it as well.
+    private const float Overhead = 200;
     // After a change the shadows and the simpler forms of things take a few frames to follow.
     private const int Frames = 5;
 

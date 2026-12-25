@@ -17,7 +17,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 {
     // What was read of one square of the country.
     private readonly record struct Placed(string Kind, NativeFarModel Model, FalloutFormKey Reference, bool Ordinary, Transform3D Place, FalloutFormKey? Light);
-    private sealed record Listed((int X, int Y) At, Placed[] Things);
+    private sealed record Listed((int X, int Y) At, Placed[] Things, NativeFarLamps.Placed[] Lamps);
 
     // Nobody sees the shadow of anything smaller, in metres.
     private const float LeastShade = .4f;
@@ -54,6 +54,9 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     private readonly CancellationTokenSource _cancellation = new();
     private readonly SortedDictionary<string, string> _left = new(StringComparer.OrdinalIgnoreCase);
     private NativeRayWorld _rays = null!;
+    private NativeFarLamps _lamps = null!;
+    // How far the lamp of a model hangs from the point the model stands on.
+    private readonly ConcurrentDictionary<string, Vector3> _hangs = new(StringComparer.OrdinalIgnoreCase);
     private bool _whole;
     private int _working, _checked, _faults;
 
@@ -75,6 +78,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         crowds = _crowds.Count,
         pictures = _pictures.Count,
         reliefs = _reliefs.Count,
+        lamps = _lamps.Count,
         waiting = _working + _listed.Count + _toMake.Count,
         faults = _faults,
         leftOut = _left.ToArray()
@@ -82,9 +86,12 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 
     /// <param name="ownHorizon">Whether what stands on the horizon belongs to this world, and not to the one it is a part of.</param>
     /// <param name="stands">Whether a reference stands in the world now, given whether the records alone would have it stand.</param>
+    /// <param name="light">Makes the light of a lamp at a place.</param>
     internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutFormKey world, bool ownHorizon, FalloutFormKey persistentCell, float units,
-        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance, NativeRayWorld rays)
+        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance,
+        Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light, NativeRayWorld rays)
     {
+        AddChild(_lamps = new(stands, light));
         Name = "ExteriorStandIns"; _records = records; _source = source; _world = world; _units = units; _rays = rays; (_stands, _emittance) = (stands, emittance); WholeHorizon = ownHorizon;
         (_pictures, _reliefs, _mirrors) = (new(Bytes, first: 2048), new(Bytes, first: 2048), new(Bytes));
         _solid = Paint(_solidShader ??= NativeShare.Share(new Shader { Code = Lit("depth_draw_opaque", mixed: false) }), "Far things");
@@ -140,7 +147,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     internal void Follow()
     {
         if (!_whole) return;
-        Recheck(); Relight();
+        Recheck(); Relight(); _lamps.Follow();
         foreach (var crowd in _changed) crowd.Stand(LightNow);
         _changed.Clear();
     }
@@ -181,7 +188,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             else if (_toRead.TryPeek(out var next))
             {
                 var squares = Enumerable.Range(0, Math.Min(SquaresToARead, _toRead.Count)).Select(_ => _toRead.Dequeue()).ToArray();
-                Work($"square {next}", token => { foreach (var square in squares) { token.ThrowIfCancellationRequested(); _listed.Enqueue(new(square, [.. Read(square)])); } });
+                Work($"square {next}", token => { foreach (var square in squares) { token.ThrowIfCancellationRequested(); _listed.Enqueue(Read(square)); } });
             }
             else return;
     }
@@ -196,7 +203,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         }, TaskScheduler.Default);
     }
 
-    private IEnumerable<Placed> Read((int X, int Y) square)
+    private Listed Read((int X, int Y) square)
     {
         var placed = _persistent.Value[square];
         if (FalloutExteriorGrid.CellAt(_records, _world, square) is { } cell)
@@ -208,21 +215,34 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(cell.ToString(), error); }
         }
+        List<Placed> things = []; List<NativeFarLamps.Placed> lamps = [];
         foreach (var (reference, known) in placed)
         {
+            var place = new Transform3D(
+                GamebryoCoordinate.ConvertReferenceEuler(new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
+                GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * _units);
+            if (known.Light is not null) lamps.Add(new(reference, known, known.ModelPath is { } fitting ? place.TranslatedLocal(_hangs.GetOrAdd(fitting, Hangs)) : place));
             if (known.ModelPath is not { } model || !Kinds.Contains(known.Signature) || model.Contains("marker", StringComparison.OrdinalIgnoreCase)) continue;
             var tree = model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase);
             var kind = tree ? $"{known.FormKey}#{RuntimeNativeSpeedTree.SeedOf(_records, known.FormKey, reference.FormKey)}" : model;
-            yield return new(kind, new(model, tree, known.FormKey, reference.FormKey), reference.FormKey,
-                reference.EnableParent is null && !FalloutCellSceneReader.IsInitiallyDisabled(reference), new Transform3D(
-                    GamebryoCoordinate.ConvertReferenceEuler(new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
-                    GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * _units), reference.Emittance);
+            things.Add(new(kind, new(model, tree, known.FormKey, reference.FormKey), reference.FormKey,
+                FalloutCellSceneReader.StandsByItself(reference), place, reference.Emittance));
         }
+        return new(square, [.. things], [.. lamps]);
+    }
+
+    private Vector3 Hangs(string model)
+    {
+        try { return _source.TryRead(model, null, out var bytes, out _) ? RuntimeNativePlacedLightBuilder.RestingAttachment(FalloutNifFile.Read(bytes), _units) : Vector3.Zero; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(model, error); return Vector3.Zero; }
     }
 
     /// <summary>A square of the country has been read. Whatever stands in it and has not been met before is made next.</summary>
     private void Settle(Listed listed)
     {
+        foreach (var lamp in listed.Lamps)
+            try { _lamps.Put(lamp); }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(lamp.Reference.FormKey.ToString(), error); }
         if (listed.Things.Length == 0) return;
         var at = ((int)MathF.Floor((float)listed.At.X / BlockSide), (int)MathF.Floor((float)listed.At.Y / BlockSide));
         if (!_blocks.TryGetValue(at, out var block)) _blocks.Add(at, block = []);
@@ -334,6 +354,7 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             uniform samplerCubeArray mirrors : filter_linear_mipmap;
             {{Strongest}}
             {{Common}}
+            {{RetailLighting.ShineSource}}
             varying float shines; varying flat float mirror; varying flat float mirror_mask; varying flat float mirror_strength; varying flat float mirror_lit;
             void vertex() {
                 {{CommonVertex}}
@@ -343,11 +364,12 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 if (!FRONT_FACING && both < 0.5 || opennv_detail_hidden(FRAGCOORD.xy)) discard;
                 vec4 seen = seen_at(UV, picture); float solid = seen.a * COLOR.a;
                 if (is_hole(solid, UV, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, {{(mixed ? "true" : "false")}})) discard;
-                shines = 1.0;
+                shines = 1.0; vec3 mapped = vec3(0.0, 0.0, 1.0);
                 if (relief > 0.0) {
-                    vec4 uneven = texture(reliefs, vec3(UV, relief)); vec3 bent = normalize(uneven.rgb * 2.0 - 1.0);
+                    vec4 uneven = texture(reliefs, vec3(UV, relief)); mapped = uneven.rgb * 2.0 - 1.0; vec3 bent = normalize(mapped);
                     NORMAL = normalize(TANGENT * bent.x + BINORMAL * bent.y + NORMAL * bent.z); shines = uneven.a;
                 }
+                owned_unevenness = owned_uneven(NORMAL, mapped);
                 vec3 base = seen.rgb * COLOR.rgb;
                 vec3 mirrored = vec3(0.0);
                 if (mirror > 0.5) {

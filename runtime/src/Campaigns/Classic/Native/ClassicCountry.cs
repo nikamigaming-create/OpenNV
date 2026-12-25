@@ -28,10 +28,11 @@ internal sealed partial class ClassicCountry : Node3D
             picture.BlitRect(tile, new(Vector2I.Zero, size), new(index % sheet.Columns * size.X, index / sheet.Columns * size.Y));
         }
         var clock = System.Diagnostics.Stopwatch.StartNew(); long Lap() { var at = clock.ElapsedMilliseconds; clock.Restart(); return at; }
-        Map = new(picture, catalog.Overland, Places(catalog, art, assets), ClassicSiteRecipes.Of(catalog.Campaign));
+        var (scenes, craters) = ClassicSiteRecipes.Of(catalog.Campaign);
+        Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters);
         var raised = Lap(); Land = new(); AddChild(Land); Land.Configure(Map, assets); var drawn = Lap();
         Sites = new(); AddChild(Sites); Sites.Configure(Map, assets); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); var signs = Lap(); Growth = new(); AddChild(Growth); Growth.Configure(Map, assets, Signs.Standing); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
-        Lap(); FarTowns = new(); AddChild(FarTowns); FarTowns.Configure(Map, catalog, art); GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
+        Lap(); FarTowns = new(); AddChild(FarTowns); FarTowns.Configure(Map, catalog, art, assets); GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
         foreach (var place in Map.Places.Where(place => place.Under))
         {
             var mouth = new Node3D { Name = "WayIn" + place.Area }; AddChild(mouth); var ground = ClassicCountryMap.Ground(place.At); mouth.Position = new(ground.X, place.Level - .1f, ground.Y);

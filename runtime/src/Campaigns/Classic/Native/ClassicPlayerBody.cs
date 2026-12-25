@@ -27,9 +27,9 @@ internal sealed partial class ClassicPlayerBody : Node3D
         assembly.Basis = _actor.Basis.Orthonormalized();
     }
     private ClassicHumanoidShape? _shape;
-    internal void ConfigureShape(float shoulders, float waist)
+    internal void ConfigureShape(float shoulders, float waist, ClassicBuild? build = null)
     {
-        _shape = new ClassicHumanoidShape(_actor.Skeleton, shoulders, waist);
+        _shape = new ClassicHumanoidShape(_actor.Skeleton, shoulders, waist, build);
         SetMeta("classic_body_proportions", new Vector2(shoulders, waist));
     }
     internal RuntimeNativeNpc Actor => _actor;
@@ -58,13 +58,21 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("unbound", "retail-stride-and-turn-blending");
     }
 
-    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null)
+    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null, ClassicOwnOutfit[]? ours = null, string? glows = null, string? paint = null)
     {
         _source = source; _appearanceRecords = records;
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
-        _actor = RuntimeNativeNpc.Create(resolved, source, units,
-            (npc, part, nif, geometry) => ClassicPropMaterials.Surface(
-                ClassicVaultSuit.Numbered(NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, source), nif, geometry, palette));
+        var wardrobe = new ClassicOwnClothes(ours ?? []);
+        var faceMarks = paint is null ? null : GD.Load<Texture2D>($"res://assets/classic/people/{paint}.png") ?? throw new FileNotFoundException("Face paint is absent: " + paint);
+        _actor = RuntimeNativeNpc.Create(resolved, source, units, (npc, part, nif, geometry) =>
+        {
+            wardrobe.Notice(part, nif, geometry);
+            var made = ClassicPropMaterials.Surface(
+                ClassicVaultSuit.Numbered(NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, source), nif, geometry, palette);
+            if (faceMarks is not null && part.Role == "head") made = ClassicSurfaceLighting.Painted(made, faceMarks);
+            return glows is null ? made : ClassicSurfaceLighting.Glowing(made, Color.FromHtml(glows));
+        });
+        wardrobe.Dress(_actor);
         AddChild(_actor); _actor.SetProcess(false);
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);

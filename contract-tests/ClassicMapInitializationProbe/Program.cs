@@ -673,7 +673,7 @@ foreach (var path in args)
                         {
                             CritterStats = dialogueStats,
                             Traits = new Dictionary<(int, int, int), int>(),
-                            GameTime = ClassicIntTimerState.Initial.CurrentTick,
+                            GameTime = ClassicIntTimerOwner.ScriptTime(ClassicIntTimerState.Initial.CurrentTick),
                             MessageHandles = dialogueMessages.GetProperty("messages")
                                 .EnumerateObject().ToDictionary(
                                     row => (messageList, int.Parse(row.Name)),

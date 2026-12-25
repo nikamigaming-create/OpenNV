@@ -22,7 +22,10 @@ internal partial class RuntimeNativeReferencePresentation : Node
     private readonly Dictionary<FalloutFormKey, FalloutPlacedReference> _referencesByKey = [];
     private readonly HashSet<FalloutFormKey> _unresolvable = [];
     private readonly Dictionary<FalloutFormKey, bool> _enabled;
-    private long _publishedStateRevision = -1, _publishedAppearanceRevision = -1;
+    private long _publishedAppearanceRevision = -1;
+    // What may have come, gone or faded since it was last looked at; after a change of place that is everything.
+    private readonly HashSet<FalloutFormKey> _changed = [];
+    private bool _allChanged = true;
     private readonly List<OpenNV.Runtime.World.Actors.RuntimeNativeNpc> _awaitingAppearance = [];
     private readonly Dictionary<FalloutFormKey, GeometryInstance3D[]> _fadeGeometry = [];
     private readonly Dictionary<FalloutFormKey, float> _publishedOpacity = [];
@@ -188,7 +191,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         _referencesByKey.Clear();
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _unresolvable.Clear();
-        _publishedStateRevision = -1;
+        _allChanged = true;
         foreach (var key in _warmNodes.Keys.Where(key => !retained.Contains(key))) _leaving.Enqueue(key);
         Mark("exchange");
         if (gradually) return;
@@ -334,12 +337,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
 
     private void Synchronize()
     {
-        foreach (var node in _doorNodes.Values)
-        {
-            var children = node.GetChildren();
-            using var childrenOwner = (Godot.Collections.Array)children;
-            foreach (var motion in children.OfType<RuntimeNativeDoorMotion>()) motion.Synchronize();
-        }
+        foreach (var motion in _doorMotions.Values) motion.Synchronize();
         var appearanceRevision = _world.AppearanceRevision;
         if (_publishedAppearanceRevision != appearanceRevision)
         {
@@ -355,27 +353,29 @@ internal partial class RuntimeNativeReferencePresentation : Node
             foreach (var arrival in arrivals)
                 if (IsInstanceValid(arrival) && !arrival.IsQueuedForDeletion()) SynchronizeActorAppearance?.Invoke(arrival);
         }
-        var stateRevision = _world.PresentationRevision;
-        if (_publishedStateRevision == stateRevision) return;
-        foreach (var reference in _references)
+        if (!_allChanged && _changed.Count == 0) return;
+        var changed = _allChanged ? _references.Select(reference => reference.FormKey) : _changed.SelectMany(_world.WithDependants).Distinct().Where(_referencesByKey.ContainsKey);
+        // Putting something up can change others; those are looked at in the next frame.
+        var now = changed.ToArray(); _allChanged = false; _changed.Clear();
+        foreach (var key in now) Synchronize(key);
+    }
+
+    private void Synchronize(FalloutFormKey key)
+    {
+        var enabled = _world.IsEnabled(key);
+        if (_enabled[key] != enabled)
         {
-            var enabled = _world.IsEnabled(reference.FormKey);
-            if (_enabled[reference.FormKey] == enabled) { PublishOpacity(reference.FormKey); continue; }
-            if (!_nodes.TryGetValue(reference.FormKey, out var node))
-            {
-                if (!enabled) { _enabled[reference.FormKey] = false; continue; }
-                node = Resolve(reference.FormKey);
-            }
-            if (node is not null)
+            if ((_nodes.GetValueOrDefault(key) ?? (enabled ? Resolve(key) : null)) is { } node)
             {
                 GamebryoReferenceEnableRuntime.Apply(node, enabled);
-                ApplyImposterVisibility(reference.FormKey, node);
+                ApplyImposterVisibility(key, node);
             }
-            _enabled[reference.FormKey] = enabled;
-            PublishOpacity(reference.FormKey);
+            _enabled[key] = enabled;
         }
-        _publishedStateRevision = stateRevision;
+        PublishOpacity(key);
     }
+
+    private void Changed(FalloutFormKey key) => _changed.Add(key);
 
     private void PublishOpacity(FalloutFormKey key)
     {

@@ -46,13 +46,36 @@ internal sealed class ClassicCountryMap
     internal static Vector2 Ground(Vector2 at) => (East * at.X + South * at.Y) * Metres;
     internal static Vector2 Map(Vector2 ground) => new Vector2(ground.Dot(East), ground.Dot(South)) / Metres;
 
-    internal ClassicCountryMap(Image picture, ClassicOverland land, ClassicCountryPlace[] places, ClassicSiteRecipe[]? sites = null)
+    /// <param name="colours">The painted map: red, green, blue and a fourth for each cell, which says from now on how little of its ground is burnt.</param>
+    internal ClassicCountryMap(byte[] colours, int width, int height, ClassicOverland land, ClassicCountryPlace[] places, ClassicSiteRecipe[]? sites = null, ClassicCrater[]? craters = null)
     {
-        Width = picture.GetWidth(); Height = picture.GetHeight(); Places = places; Colours = picture.GetData();
-        if (picture.GetFormat() != Image.Format.Rgba8 || Colours.Length < Width * Height * 4) throw new InvalidDataException("The world map cannot be raised into land.");
-        CleanDiscs(); CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
-        Level(); Lay(); Level(); foreach (var site in sites ?? []) Settle(site); foreach (var place in places.Where(place => place.Under)) Open(place);
-        Washes = ClassicCountryWashes.Of(Heights, Water, Width, Height); var around = Soft(Soft(Heights, 9), 9); Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
+        Width = width; Height = height; Places = places; Colours = colours;
+        if (Colours.Length < Width * Height * 4) throw new InvalidDataException("The world map cannot be raised into land.");
+        CleanDiscs(); CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land);
+        _shore = Soft(Soft([.. Water.Select(wet => wet ? 1f : 0)], 6), 6); for (var cell = 0; cell < _shore.Length; cell++) _shore[cell] += (Fractal(cell % Width * .05f, cell / Width * .05f, 4, 71) - .5f) * 3.2f * _shore[cell] * (1 - _shore[cell]);
+        Water = [.. _shore.Select(wet => wet > .5f)]; _painted = Painted();
+        _ranges = new(Width, Height, Outskirts, Rise, Sunk); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
+        Level(); Lay(); Level(); foreach (var crater in craters ?? []) Blast(crater); foreach (var site in sites ?? []) Settle(site); foreach (var place in places.Where(place => place.Under)) Open(place);
+        Washes = ClassicCountryWashes.Of(Heights, Water, Width, Height); Parallel.For(0, Washes.Length, cell => { if (Washes[cell] > 0) foreach (var place in Places) if (!place.Under) Washes[cell] *= Mathf.SmoothStep(5, 70, Outside(place, new(cell % Width, cell / Width)) * (.45f + 1.1f * Fractal(cell % Width * .05f, cell / Width * .05f, 3, 91))); });
+        var around = Soft(Soft(Heights, 9), 9); Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
+    }
+
+    // The ground was thrown out of the middle and lies around it as a broken rim, which the road was cut through. What is left is burnt, less and less outwards.
+    private void Blast(ClassicCrater crater)
+    {
+        var middle = new Vector2(crater.At[0], crater.At[1]); var reach = crater.Rim * 2.6f / Metres;
+        Parallel.For(Math.Max(0, (int)(middle.Y - reach)), Math.Min(Height, (int)(middle.Y + reach)), y =>
+        {
+            for (var x = Math.Max(0, (int)(middle.X - reach)); x < Math.Min(Width, middle.X + reach); x++)
+            {
+                var off = new Vector2(x, y) - middle; var way = off.Normalized() * 2.3f; var ragged = Fractal(way.X + 9, way.Y + 9, 4, 83);
+                var far = off.Length() * Metres / (crater.Rim * (.86f + .28f * ragged)); if (far > 2.4f) continue;
+                var index = y * Width + x; var rim = far < 1 ? MathF.Pow(far, 5) : MathF.Exp((1 - far) * 3.4f);
+                var level = Places.Min(place => Outside(place, new(x, y))); rim *= Mathf.SmoothStep(3, 34, level) * Mathf.Lerp(.12f, 1, Mathf.SmoothStep(2, 13, Road[index]));
+                Heights[index] += crater.High * (.45f + 1.1f * Fractal(way.X * 1.9f, way.Y * 1.9f, 3, 87)) * rim + 5 * rim * (Fractal(x * .11f, y * .11f, 4, 95) - .5f);
+                Colours[index * 4 + 3] = (byte)(255 * Mathf.SmoothStep(.5f, 2, far + (Fractal(x * .07f, y * .07f, 4, 91) - .5f) * 1.3f));
+            }
+        });
     }
 
     /// <summary>A stretch of ground somebody was met on, level for as long as the party is there.</summary>
@@ -111,12 +134,17 @@ internal sealed class ClassicCountryMap
         var road = Roads.SelectMany(way => way).Where(spot => spot.DistanceTo(place.At) is > 5 and < 30).ToArray(); var ground = Ground(place.At);
         place.Opens = road.Length == 0 ? Vector2.Down : road.Aggregate(Vector2.Zero, (sum, spot) => sum + (Ground(spot) - ground).Normalized()).Normalized();
         if (!place.Opens.IsNormalized()) place.Opens = Vector2.Down;
-        for (var y = Math.Max(0, (int)place.At.Y - 40); y < Math.Min(Height, place.At.Y + 40); y++)
-            for (var x = Math.Max(0, (int)place.At.X - 40); x < Math.Min(Width, place.At.X + 40); x++)
+        const int reach = 45;
+        for (var y = Math.Max(0, (int)place.At.Y - reach); y < Math.Min(Height, place.At.Y + reach); y++)
+            for (var x = Math.Max(0, (int)place.At.X - reach); x < Math.Min(Width, place.At.X + reach); x++)
             {
-                var off = Ground(new(x, y)) - ground; var back = -off.Dot(place.Opens); var aside = Math.Abs(off.Dot(place.Opens.Orthogonal()));
-                var rise = Mathf.SmoothStep(5, 15, back) * (1 - Mathf.SmoothStep(16, 62, aside)) * (1 - Mathf.SmoothStep(38, 105, back)); var index = y * Width + x;
-                if (rise > 0) Heights[index] = Math.Max(Heights[index], place.Level + rise * (17 + 6 * Fractal(x * .1f, y * .1f, 3, 19)));
+                var off = Ground(new(x, y)) - ground; var back = -off.Dot(place.Opens); var aside = off.Dot(place.Opens.Orthogonal());
+                // A rocky spur: steep where the way in is, its face bending back to both sides, and running out behind in folds.
+                var wild = Mathf.SmoothStep(7, 24, Math.Abs(aside)); var face = back - aside * aside / 58 + wild * 22 * (Fractal(x * .13f, y * .13f, 3, 41) - .5f);
+                var far = new Vector2(aside / 62, (back - 30) / 88).Length() / (.6f + .8f * Fractal(x * .05f + 7, y * .05f, 3, 43));
+                var rise = Mathf.SmoothStep(5, 15 + 14 * wild, face) * (1 - Mathf.SmoothStep(.3f, 1, far)); if (rise <= 0) continue;
+                var fold = 1 - Math.Abs(2 * Fractal(x * .075f, y * .075f, 4, 19) - 1); var index = y * Width + x;
+                Heights[index] = Math.Max(Heights[index], Mathf.Lerp(Heights[index], place.Level + 14 + 15 * fold * fold, rise));
             }
     }
 
@@ -130,7 +158,7 @@ internal sealed class ClassicCountryMap
         return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
     }
 
-    /// <summary>Beyond its edges the land goes on as its own mirror image and climbs into mountains nobody crosses, which sink into the sea behind.</summary>
+    /// <summary>The height of a cell. Beyond the edges of the map the land goes on and climbs into mountains nobody crosses, or it is the open sea.</summary>
     internal float Cell(int x, int y)
     {
         var beyond = Math.Max(Math.Max(-x, x - Width + 1), Math.Max(-y, y - Height + 1));
@@ -139,13 +167,17 @@ internal sealed class ClassicCountryMap
             var height = Heights[y * Width + x];
             return Clearing is { } here && Outside(here, new(x, y)) is < 70 and var off ? Mathf.Lerp(here.Level, height, Mathf.SmoothStep(4, 70, off)) : height;
         }
-        var mirrored = Mirrored(y, Height) * Width + Mirrored(x, Width); if (Water[mirrored]) return Heights[mirrored];
-        const int outskirts = ClassicCountryLand.Outskirts; var ridge = 1 - Math.Abs(2 * Fractal(x * .009f, y * .009f, 5, 77) - 1);
-        var raised = Heights[mirrored] + Mathf.SmoothStep(0, outskirts * .45f, beyond) * (45 + 130 * ridge * ridge);
-        return Mathf.Lerp(raised, Sea - 8, Mathf.SmoothStep(outskirts * .55f, outskirts * .97f, beyond));
+        // Whatever roads and levelled ground did to the edge fades out behind it.
+        int inX = Math.Clamp(x, 0, Width - 1), inY = Math.Clamp(y, 0, Height - 1); var made = beyond < 40 ? (Heights[inY * Width + inX] - Untouched(inX, inY)) * (1 - Mathf.SmoothStep(0, 40, beyond)) : 0;
+        return Untouched(x, y) + made;
     }
 
-    private static int Mirrored(int at, int length) => length - 1 - Math.Abs(length - 1 - Math.Abs(at));
+    // The land as rain and time left it, without the smallest valleys.
+    private float Untouched(int x, int y)
+    {
+        var wild = Mathf.SmoothStep(.36f, .9f, Along(Rugged, x, y)); wild = Math.Max(wild, Mathf.SmoothStep(60, 420, Past(x, y, Width, Height)));
+        return Coast(Bedded(_ranges.At(x, y), x, y, wild) + Fine(x, y, wild), Shore(x, y), x, y);
+    }
 
     internal float Slope(Vector2 at) => new Vector2(HeightAt(at + Vector2.Right * .5f) - HeightAt(at - Vector2.Right * .5f), HeightAt(at + Vector2.Down * .5f) - HeightAt(at - Vector2.Down * .5f)).Length() / Metres;
     internal bool Dry(Vector2 at) => HeightAt(at) > Sea + .35f;
@@ -336,37 +368,83 @@ internal sealed class ClassicCountryMap
         return Soft(Soft(rough, 26), 26);
     }
 
-    // The painted hills are lit from one side. What stands out from the land around it is taken as high.
-    private float[] Raise()
+    /// <summary>How far the land goes on beyond the map, in cells of the map.</summary>
+    internal const int Outskirts = 1920;
+    private readonly ClassicCountryRanges _ranges;
+    // How deep in the sea each cell lies: a half on the shore, one far out, nought well inland.
+    private readonly float[] _shore;
+    // Where the painted map shows hills. They are lit from one side, so whatever stands out from the land around it is taken as high.
+    private readonly float[] _painted;
+
+    private float[] Painted()
     {
         var light = new float[Width * Height];
         Parallel.For(0, light.Length, index => light[index] = (.3f * Colours[index * 4] + .59f * Colours[index * 4 + 1] + .11f * Colours[index * 4 + 2]) / 255);
-        var near = Soft(Soft(light, 6), 6); var far = Soft(Soft(light, 45), 45); var shore = Soft(Soft([.. Water.Select(wet => wet ? 1f : 0)], 7), 7);
-        var land = new float[light.Length]; var soft = new float[light.Length];
-        Parallel.For(0, light.Length, index =>
-        {
-            int x = index % Width, y = index / Width; var wild = Rugged[index];
-            // Long swells everywhere, broken ridges where the map shows mountains.
-            var ridge = 1 - Math.Abs(2 * Fractal(x * .018f, y * .018f, 5, 21) - 1); ridge *= ridge;
-            land[index] = Water[index] ? Sea - .6f : 7 + Math.Clamp((near[index] - far[index]) * 3.2f, -.3f, 1) * (16 + 60 * wild) + (Fractal(x * .012f, y * .012f, 4, 3) - .5f) * 16
-                + ridge * 95 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 9 * wild);
-            soft[index] = Mathf.Lerp(.012f, .06f, Mathf.SmoothStep(.2f, .8f, wild));
-        });
-        const int ages = 3;
-        for (var age = 0; age < ages; age++) ClassicCountryRain.Fall(land, Water, Width, Height).Wear(land, soft, Width);
+        var near = Soft(Soft(light, 12), 12); var far = Soft(Soft(light, 45), 45); return [.. near.Zip(far, (here, around) => Math.Clamp((here - around) * 9, 0, 1))];
+    }
 
-        var bold = new float[light.Length];
-        Parallel.For(0, light.Length, index =>
+    // What the edge of the map is like next to a spot beyond it: the farther out the spot, the longer the stretch of edge that counts.
+    private float Along(float[] of, float x, float y)
+    {
+        float inX = Math.Clamp(x, 0, Width - 1), inY = Math.Clamp(y, 0, Height - 1); var beyond = Math.Max(Math.Abs(x - inX), Math.Abs(y - inY)); if (beyond < 1) return of[(int)inY * Width + (int)inX];
+        const int halves = 8; float sum = 0;
+        for (var turn = -halves; turn <= halves; turn++) { var at = Edge(inX, inY, turn * beyond * .8f / halves); sum += of[at.Y * Width + at.X]; }
+        return sum / (2 * halves + 1);
+    }
+
+    // So many cells farther along the edge of the map, round its corners.
+    private Vector2I Edge(float x, float y, float along)
+    {
+        int right = Width - 1, bottom = Height - 1, whole = 2 * (right + bottom);
+        var at = y <= 0 ? x : x >= right ? right + y : y >= bottom ? right + bottom + right - x : whole - y; at = Mathf.PosMod(at + along, whole);
+        return at < right ? new((int)at, 0) : at < right + bottom ? new(right, (int)at - right) : at < 2 * right + bottom ? new(2 * right + bottom - (int)at, bottom) : new(0, whole - (int)at);
+    }
+
+    private static float Past(float x, float y, int width, int height) => Math.Max(Math.Max(-x, x - width + 1), Math.Max(-y, y - height + 1));
+
+    private float Shore(float x, float y) => Along(_shore, x, y) + (Fractal(x * .011f, y * .011f, 4, 5) - .5f) * .5f * Mathf.SmoothStep(0, 80, Past(x, y, Width, Height));
+    private bool Sunk(float x, float y) => Shore(x, y) > .5f;
+
+    /// <summary>By how much the ground rises in an age: hardly on the plains, more where hills are painted, most in the mountains, and fast beyond the map, where nobody crosses.</summary>
+    private float Rise(float x, float y)
+    {
+        var wild = Mathf.SmoothStep(.36f, .9f, Along(Rugged, x, y)); var beyond = Mathf.SmoothStep(60, 420, Past(x, y, Width, Height)); wild = Math.Max(wild, beyond * Fractal(x * .004f, y * .004f, 3, 77) * 1.4f);
+        // A range is nowhere of one height, and it does not end along a line.
+        var swell = Fractal(x * .0065f + 3, y * .0065f, 3, 21); var uneven = Mathf.SmoothStep(.3f, .72f, swell);
+        var rise = .35f + 1.1f * Fractal(x * .012f, y * .012f, 3, 3) + Along(_painted, x, y) * (1.3f + 2.2f * wild) + wild * (1.2f + 6.5f * uneven);
+        // People settled in the open, and the mountains stand back from them.
+        foreach (var place in Places) if (!place.Under && !place.AtSea) rise *= Mathf.Lerp(.4f, 1, Mathf.SmoothStep(0, 340, Outside(place, new(x, y))));
+        return rise;
+    }
+
+    // Small stones and gullies, the coarser the wilder the land is.
+    private static float Fine(float x, float y, float wild) => (Fractal(x * .09f, y * .09f, 4, 9) - .5f) * (1.4f + 7 * wild) - Math.Abs(Fractal(x * .034f, y * .034f, 4, 12) - .5f) * 34 * wild;
+
+    // Hard layers in the hills stand out as steps with steep faces between them, here and there and never all round.
+    private static float Bedded(float height, float x, float y, float wild)
+    {
+        const float thick = 31; var hard = Mathf.SmoothStep(.1f, .6f, wild) * Mathf.SmoothStep(.5f, .64f, Fractal(x * .013f, y * .013f, 3, 61)); if (hard <= 0) return height;
+        var layer = (height + (Fractal(x * .021f, y * .021f, 3, 44) - .5f) * 30) / thick; var whole = MathF.Floor(layer); var within = layer - whole;
+        return height + (Mathf.SmoothStep(.36f, .64f, within) - within) * thick * hard * .8f;
+    }
+
+    // Towards the sea the land falls away, here as a cliff and there as a wide flat beach.
+    private static float Coast(float height, float shore, float x, float y)
+    {
+        var inland = (.5f - shore) * 2; if (inland <= 0) return Sea - 9 * MathF.Pow(-inland, .8f);
+        var steep = Mathf.Lerp(.3f, 1.7f, Mathf.SmoothStep(.3f, .7f, Fractal(x * .011f, y * .011f, 3, 17)));
+        return Sea + (Math.Max(Sea + 2.4f, height) - Sea) * MathF.Pow(inland, steep);
+    }
+
+    private float[] Raise()
+    {
+        var land = _ranges.Closer(Width, Height, Rise, Sunk);
+        Parallel.For(0, land.Length, index =>
         {
-            int x = index % Width, y = index / Width; var height = land[index];
-            // Hard layers in the hills stand out as steps, with steep faces between them.
-            const float thick = 12.5f; var layers = Mathf.SmoothStep(.35f, .7f, Rugged[index]) * Mathf.SmoothStep(.25f, .55f, Fractal(x * .02f, y * .02f, 2, 61));
-            var layer = (height + (Fractal(x * .03f, y * .03f, 3, 44) - .5f) * 9) / thick; var whole = MathF.Floor(layer);
-            height = Mathf.Lerp(height, (whole + Mathf.SmoothStep(.38f, .62f, layer - whole)) * thick + (layer - whole) * 1.2f, layers * .85f);
-            var wet = shore[index];
-            bold[index] = Water[index] ? Mathf.Lerp(Sea - .6f, Sea - 9, Mathf.SmoothStep(.5f, 1, wet)) : Mathf.Lerp(Math.Max(Sea + 2.4f, height), Sea + .5f, Mathf.SmoothStep(.02f, .5f, wet));
+            int x = index % Width, y = index / Width; var wild = Mathf.SmoothStep(.36f, .9f, Rugged[index]);
+            land[index] = Coast(Bedded(land[index], x, y, wild) + Fine(x, y, wild), _shore[index], x, y);
         });
-        return Soft(bold, 1);
+        return land;
     }
 
     private void Level()
@@ -379,7 +457,7 @@ internal sealed class ClassicCountryMap
             {
                 float sum = 0; var count = 0;
                 for (var v = -30; v <= 30; v += 3) for (var u = -30; u <= 30; u += 3) { sum += Heights[Index((int)place.At.X + u, (int)place.At.Y + v)]; count++; }
-                place.Level = Math.Max(Sea + 3, sum / count);
+                place.Level = Math.Max(Sea + 3, sum / count + 1.5f); // The rain runs off it.
             }
         }
         // Between two that stand close by the ground is a slope one can walk.
@@ -397,12 +475,14 @@ internal sealed class ClassicCountryMap
     // The ground of a place is level to its edge, whatever stands near it; beyond, all that are near have their share in the slope.
     private void Flatten(float from, float to, bool dry)
     {
-        const int reach = 75; var shares = new Dictionary<int, (float Sum, float Weight, float Least)>();
+        const int reach = 130; var shares = new Dictionary<int, (float Sum, float Weight, float Least)>();
         foreach (var place in Places.Where(place => !place.AtSea))
             for (var y = Math.Max(0, (int)place.At.Y - reach); y < Math.Min(Height, place.At.Y + reach); y++)
                 for (var x = Math.Max(0, (int)place.At.X - reach); x < Math.Min(Width, place.At.X + reach); x++)
                 {
-                    var share = Mathf.SmoothStep(from, to, Outside(place, new(x, y))); if (share >= 1) continue;
+                    // The higher the land stands there, the farther off the slope begins, and it follows no ruler.
+                    var off = Outside(place, new(x, y)); var step = Math.Abs(Heights[y * Width + x] - place.Level); off -= Math.Max(0, off - from) * .55f * Fractal(x * .035f, y * .035f, 3, 88);
+                    var share = Mathf.SmoothStep(from, Math.Min(to + step * 2.4f, 230), off); if (share >= 1) continue;
                     var weight = (1 - share) / Math.Max(share, 1e-5f); var had = shares.GetValueOrDefault(y * Width + x, (0, 0, 1)); shares[y * Width + x] = (had.Item1 + weight * place.Level, had.Item2 + weight, Math.Min(had.Item3, share));
                 }
         foreach (var (index, (sum, weight, least)) in shares) { Heights[index] = (sum + Heights[index]) / (weight + 1); if (dry && least < .6f) Water[index] = false; }
@@ -425,11 +505,12 @@ internal sealed class ClassicCountryMap
             }
         var laid = new Vector2[ways.Count][]; var list = ways.ToArray();
         Parallel.For(0, list.Length, index => laid[index] = Joined(Way(Places[list[index].Item1].At, Places[list[index].Item2].At), Places[list[index].Item1], Places[list[index].Item2]));
-        var heights = (float[])Heights.Clone();
+        // Where stretches of road lie near each other each has its say in the height of the ground, the more the nearer it is, so that no step is left between two.
+        const float wide = 16; var beds = new float[Heights.Length]; var says = new float[Heights.Length];
         foreach (var way in laid.Where(way => way.Length > 1))
         {
             Roads.Add(way); int first = Places.Any(place => place.Streets is not null && place.At == way[0]) ? 1 : 0, last = way.Length - 1 - (Places.Any(place => place.Streets is not null && place.At == way[^1]) ? 1 : 0);
-            var profile = way.Select(at => heights[Index((int)at.X, (int)at.Y)]).ToArray();
+            var profile = way.Select(at => Heights[Index((int)at.X, (int)at.Y)]).ToArray();
             var gentle = profile.Select((_, at) => Enumerable.Range(at - 14, 29).Average(near => profile[Math.Clamp(near, 0, profile.Length - 1)])).ToArray();
             for (var at = first; at < last; at++)
             {
@@ -438,11 +519,16 @@ internal sealed class ClassicCountryMap
                     for (var x = Math.Max(0, (int)low.X); x <= Math.Min(Width - 1, high.X); x++)
                     {
                         var spot = new Vector2(x, y); var share = Math.Clamp((spot - from).Dot(along) / length, 0, 1); var off = spot.DistanceTo(from + along * share); var index = y * Width + x;
-                        if (off >= Road[index]) continue;
-                        Road[index] = off; Heights[index] = Math.Max(Sea + 1.2f, Mathf.Lerp(Mathf.Lerp(gentle[at], gentle[at + 1], share), heights[index], Mathf.SmoothStep(1.6f, 14, off)));
-                        if (off < 3) Water[index] = false;
+                        if (off >= wide) continue;
+                        var say = (1 - off / wide) / (off * off + .25f); say *= say; beds[index] += Mathf.Lerp(gentle[at], gentle[at + 1], share) * say; says[index] += say; Road[index] = Math.Min(Road[index], off);
                     }
             }
+        }
+        for (var index = 0; index < says.Length; index++)
+        {
+            if (says[index] == 0) continue;
+            Heights[index] = Math.Max(Math.Min(Heights[index], Sea + 1.2f), Mathf.Lerp(beds[index] / says[index], Heights[index], Mathf.SmoothStep(1.6f, 14, Road[index])));
+            if (Road[index] < 3) { Heights[index] = Math.Max(Heights[index], Sea + 1.2f); Water[index] = false; }
         }
     }
 
@@ -476,7 +562,7 @@ internal sealed class ClassicCountryMap
                 {
                     if ((u, v) == (0, 0) || x + u < 0 || y + v < 0 || x + u >= columns || y + v >= rows) continue;
                     var next = (y + v) * columns + x + u; var length = MathF.Sqrt(u * u + v * v); var climb = Math.Abs(High(next) - High(node)) / (length * grid * Metres);
-                    var price = cost[node] + length * (1 + 14 * climb + 40 * climb * climb + (Water[Index((x + u) * grid + 2, (y + v) * grid + 2)] ? 30 : 0) + .5f * Hash(x + u, y + v, 31));
+                    var price = cost[node] + length * (1 + 14 * climb + 40 * climb * climb + (Water[Index((x + u) * grid + 2, (y + v) * grid + 2)] ? 30 : 0) + .5f * Hash(x + u, y + v, 31) + 2.2f * Fractal((x + u) * .16f, (y + v) * .16f, 2, 33));
                     if (price >= cost[next]) continue;
                     cost[next] = price; before[next] = node; open.Enqueue(next, price + (new Vector2(x + u, y + v) - new Vector2(to % columns, to / columns)).Length());
                 }

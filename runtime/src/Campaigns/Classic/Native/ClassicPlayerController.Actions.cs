@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.SceneGraph;
 
@@ -237,6 +238,12 @@ internal sealed partial class ClassicPlayerController
         // A film that ends the story comes before its closing pictures, and both before the menu.
         if (Player.PendingFilms.Count != 0) { FilmsRequested?.Invoke(Player.TakeFilms()); return; }
         if (Player.Concluded && !Player.EndingShown) { Player.EndingShown = true; ClassicEndingScreen.Open(this, _art, Player, ClassicEndings.Choose(Player), () => { }); return; }
+        if (Player.CreditsDue)
+        {
+            Player.CreditsShown = true;
+            ClassicCreditsScreen.Show(this, Player.Catalog, Player.Choice.Campaign == "fallout-1" ? LastWalk : TimeSpan.Zero, () => { });
+            return;
+        }
         if (Player.Finished) { MenuRequested?.Invoke(); return; }
         if (Player.Combat.Phase == ClassicCombatPhase.Defeated) { TellDeath(delta); return; }
         if (Player.Moving) return;
@@ -248,6 +255,8 @@ internal sealed partial class ClassicPlayerController
         _announced = Player.Progress.UnspentSkillPoints;
     }
     private int _announced = int.MaxValue;
+    // How long the first game's last film is, and with it how far the song has come.
+    private static readonly TimeSpan LastWalk = TimeSpan.FromSeconds(35.4);
 
     private void OpenTrade() { if (Player.Merchant is { } merchant && _talk is not null) ClassicTradeScreen.Open(this, _art, Player, merchant); }
 }

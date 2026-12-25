@@ -144,6 +144,7 @@ internal static class NativeNifLightingMaterial
                 {{NativeExteriorDetailBlend.NearDeclarations}}
                 {{NativeNifBillboard.ShaderSource}}
                 {{NativeLeafGaps.ShaderSource}}
+                {{RetailLighting.ShineSource}}
                 void vertex() {
                     if (source_billboard_mode >= 0) {
                         MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
@@ -177,13 +178,14 @@ internal static class NativeNifLightingMaterial
                     base *= base_factor;
                     if (use_vertex_alpha) base.a *= COLOR.a;
                     {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold, state.Blend)})) discard;" : "")}}
-                    source_specular_mask = 1.0;
+                    source_specular_mask = 1.0; vec3 mapped_normal = vec3(0.0, 0.0, 1.0);
                     if (use_normal_map) {
                         vec4 normal_sample = texture(normal_map, material_uv);
-                        vec3 tangent_normal = normalize(normal_sample.rgb * 2.0 - 1.0);
+                        mapped_normal = normal_sample.rgb * 2.0 - 1.0; vec3 tangent_normal = normalize(mapped_normal);
                         NORMAL = normalize(TANGENT * tangent_normal.x + BINORMAL * tangent_normal.y + NORMAL * tangent_normal.z);
                         source_specular_mask = normal_sample.a;
                     }
+                    owned_unevenness = owned_uneven(NORMAL, mapped_normal);
                     vec3 reflection = vec3(0.0);
                     if (use_environment) {
                         vec3 reflected_view = reflect(-normalize(VIEW), NORMAL);

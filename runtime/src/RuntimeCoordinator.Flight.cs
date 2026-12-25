@@ -46,6 +46,19 @@ public partial class RuntimeCoordinator
         [.. shown.Nodes.Values.Where(node => IsInstanceValid(node) && node is World.Actors.RuntimeNativeNpc or World.Actors.RuntimeNativeCreature).Where(node => node.IsVisibleInTree())
             .Select(node => (node.Name.ToString() + " " + (node is World.Actors.RuntimeNativeNpc one ? one.Appearance.Reference?.ToString() : ""), node.GlobalPosition, node is World.Actors.RuntimeNativeNpc))];
 
+    /// <summary>A living or dead animal of the land around.</summary>
+    internal readonly record struct Animal(FalloutFormKey Key, Node3D Body, bool Fighting, bool Dead);
+    internal IEnumerable<Animal> Animals()
+    {
+        if (_nativeReferencePresentation is not { } shown || _nativeReferences is not { } world) yield break;
+        foreach (var (key, node) in shown.Nodes)
+        {
+            if (node is not World.Actors.RuntimeNativeCreature animal || !IsInstanceValid(animal) || !animal.IsVisibleInTree()) continue;
+            var state = world.Get(key);
+            yield return new(key, animal, state.Engagement is not null, state.Injury?.Dead == true);
+        }
+    }
+
     /// <summary>What a person is made of and where each piece stands above the feet, for tools.</summary>
     internal string Pieces(string name) => _nativeReferencePresentation?.Nodes.Values.OfType<World.Actors.RuntimeNativeNpc>().FirstOrDefault(node => IsInstanceValid(node) && name.StartsWith(node.Name.ToString(), StringComparison.Ordinal)) is not { } person ? "gone" :
         string.Join(" ", person.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Where(piece => piece.Layers != 0).Select(piece =>

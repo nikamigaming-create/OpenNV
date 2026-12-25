@@ -818,6 +818,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     {
         _instances.Add(instance.Reference, instance);
         if (instance.NpcRadioStation is not null) _radioCarriers.Add(instance);
+        if (instance.EnableParent is { } parent)
+        {
+            if (!_enableChildren.TryGetValue(parent.Reference, out var children)) _enableChildren.Add(parent.Reference, children = []);
+            children.Add(instance);
+        }
         if (records.GetEffective(instance.Reference).Signature is not ("ACHR" or "ACRE")) return;
         _actorInstances.Add(instance);
         if (!_actorsByBase.TryGetValue(instance.Base, out var alike)) _actorsByBase.Add(instance.Base, alike = []);
@@ -827,6 +832,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private void Strike(FalloutReferenceInstance instance)
     {
         _instances.Remove(instance.Reference); _radioCarriers.Remove(instance);
+        if (instance.EnableParent is { } parent) _enableChildren[parent.Reference].Remove(instance);
         if (_actorInstances.Remove(instance)) _actorsByBase[instance.Base].Remove(instance);
     }
 
@@ -1594,6 +1600,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         _actorInstances.Clear();
         _actorsByBase.Clear();
         _enableWork.Clear();
+        _enableChildren.Clear();
         _activationWork.Clear();
         _definitions.Clear();
         _baseScriptDefinitions.Clear();

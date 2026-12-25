@@ -37,7 +37,7 @@ public partial class NativeLandscapeTransportAudit
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var world = FalloutDialogueTopic.Find(records, "WRLD", worldId).FormKey;
         AddChild(new RuntimeNifApplicationClock());
         var country = new RuntimeNativeExteriorStandIns();
-        country.Configure(records, content, world, ownHorizon: true, new FalloutExteriorGrid(records).PersistentCell(world), units, (_, stands) => stands, _ => () => [1, 1, 1], new());
+        country.Configure(records, content, world, ownHorizon: true, new FalloutExteriorGrid(records).PersistentCell(world), units, (_, stands) => stands, _ => () => [1, 1, 1], FarLight(records), new());
         AddChild(country); country.Visible = false;
         while (country.Busy) { country.Load(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
 

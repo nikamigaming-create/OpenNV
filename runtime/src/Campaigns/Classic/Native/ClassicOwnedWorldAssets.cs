@@ -25,6 +25,8 @@ internal sealed record ClassicWorldAssetRecipe(string Schema, string CaveWallPat
 internal sealed partial class ClassicOwnedWorldAssets : IDisposable
 {
     internal ClassicWorldAssetRecipe Recipe { get; }
+    /// <summary>What stands on the roofs of towns, near and far alike.</summary>
+    internal ClassicRooftops? Rooftops { get; set; }
     private readonly List<RuntimeLiveContentSource> _sources = [];
     private readonly Dictionary<ClassicSurfaceProfile, StandardMaterial3D> _materials = [];
     private readonly Dictionary<string, (Node3D Root, Aabb Bounds, bool Live)> _models = [];

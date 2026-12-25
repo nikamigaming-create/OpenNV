@@ -21,7 +21,7 @@ internal sealed record ClassicFilm(string Name, byte[] File, ClassicFilmSubtitle
             ClassicFilmFades.Parse(Text($"art/cuts/{name}.cfg")),
             source.Read($"art/cuts/{SubtitlePaletteName(campaign, name)}.pal", out _),
             // The two films that end the first game are silent. The song of its opening accompanies them.
-            campaign == "fallout-1" && name is "walkm" or "walkw" ? source.Read("sound/music/maybe.acm", out _) : null);
+            campaign == "fallout-1" && name is "walkm" or "walkw" ? source.Read($"sound/music/{ClassicFilms.ClosingSong(campaign)}.acm", out _) : null);
     }
 
     private static string SubtitlePaletteName(string campaign, string name) => (campaign, name) switch

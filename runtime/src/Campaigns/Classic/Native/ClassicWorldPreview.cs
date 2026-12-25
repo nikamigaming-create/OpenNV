@@ -692,7 +692,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result._roofs = new ClassicRoofPresentation(); result.AddChild(result._roofs);
             var covered = new bool[floorIds.Length];
             var hall = assets is null ? null : ClassicFinishedHall.Of(map.Name, elevation);
-            result._roofs.Build(tiles, tileNames, art, policy, assets, covered, hall);
+            result._roofs.Build(tiles, tileNames, art, policy, assets, covered, hall, ClassicLandmark.Of(map.Name, elevation));
             if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);
             var corbels = new Dictionary<int, float>();
             var dressedFloors = new List<ShaderMaterial>();

@@ -46,8 +46,8 @@ internal sealed partial class FalloutReferenceWorld
     internal void StopCombatAlarmOnActor(FalloutFormKey target)
     {
         if (records.RuntimeFormId(target) != 0x14) _ = Actor(target);
-        foreach (var instance in _instances.Values.Where(instance => instance.Investigation?.Maker == target).ToArray()) instance.EndInvestigation();
-        foreach (var instance in _instances.Values.Where(instance => instance.Engagement?.Target == target ||
+        foreach (var instance in _actorInstances.Where(instance => instance.Investigation?.Maker == target).ToArray()) instance.EndInvestigation();
+        foreach (var instance in _actorInstances.Where(instance => instance.Engagement?.Target == target ||
             instance.AggroWarning?.Target == target).ToArray())
         {
             if (instance.Engagement?.Target != target && instance.AggroWarning?.Target != target) continue;

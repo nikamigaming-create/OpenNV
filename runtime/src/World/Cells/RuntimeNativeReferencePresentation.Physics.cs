@@ -11,6 +11,7 @@ internal partial class RuntimeNativeReferencePresentation
 
     public override void _EnterTree()
     {
+        _allChanged = true; _world.PresentationChanged += Changed;
         foreach (var (key, binding) in _physicsBindings.ToArray())
         {
             binding.Instance.BindObjectPhysicsCapture(binding.Capture);

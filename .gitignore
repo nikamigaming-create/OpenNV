@@ -35,3 +35,8 @@
 .env*
 !.env.example
 *.blend1
+
+# Godot unpacks these from the people's models when it imports them.
+/runtime/assets/classic/people/*_colour.jpg*
+/runtime/assets/classic/people/*_normal.jpg*
+/runtime/assets/classic/people/*_orm.jpg*

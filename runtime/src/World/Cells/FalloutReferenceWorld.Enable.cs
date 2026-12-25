@@ -23,7 +23,10 @@ internal sealed partial class FalloutReferenceWorld
 {
     private readonly FalloutFormKey _enginePlayer = records.RuntimeFormKey(0x14);
     private readonly SortedDictionary<long, FalloutReferenceInstance> _enableWork = [];
-    internal long PresentationRevision { get; private set; }
+    // Everybody whose being there hangs on somebody else, by whom it hangs on.
+    private readonly Dictionary<FalloutFormKey, List<FalloutReferenceInstance>> _enableChildren = [];
+    /// <summary>Whether something stands, or how much of it can be seen, may have changed; and so may whatever hangs on it.</summary>
+    internal event Action<FalloutFormKey>? PresentationChanged;
     internal int PendingEnableWorkCount => _enableWork.Count;
 
     private void TrackReferenceWork(FalloutReferenceInstance instance, bool presentationChanged)
@@ -37,7 +40,17 @@ internal sealed partial class FalloutReferenceWorld
         if (instance.ActivationRelay is { Children.Count: > 0 })
             _activationWork[instance.WorldRegistrationOrder] = instance;
         else _activationWork.Remove(instance.WorldRegistrationOrder);
-        if (presentationChanged) ++PresentationRevision;
+        if (presentationChanged) PresentationChanged?.Invoke(instance.Reference);
+    }
+
+    /// <summary>A reference and all that come and go with it, near or through others.</summary>
+    internal IReadOnlyCollection<FalloutFormKey> WithDependants(FalloutFormKey reference)
+    {
+        var found = new HashSet<FalloutFormKey> { reference }; var open = new Queue<FalloutFormKey>(found);
+        while (open.TryDequeue(out var parent))
+            foreach (var child in _enableChildren.GetValueOrDefault(parent) ?? [])
+                if (found.Add(child.Reference)) open.Enqueue(child.Reference);
+        return found;
     }
 
     internal bool IsEnabled(FalloutFormKey reference)
@@ -90,18 +103,7 @@ internal sealed partial class FalloutReferenceWorld
         var pending = _enableWork.Values.Where(instance => instance.EnableRequest is not null).ToArray();
         void Apply(FalloutReferenceInstance instance, bool enabled, bool fade)
         {
-            bool Affected(FalloutReferenceInstance value)
-            {
-                var visited = new HashSet<FalloutFormKey>();
-                while (visited.Add(value.Reference))
-                {
-                    if (value == instance) return true;
-                    if (value.EnableParent is not { } parent || records.RuntimeFormId(parent.Reference) == 0x14) return false;
-                    value = Get(parent.Reference);
-                }
-                return false; // An unrelated invalid chain is not this command's target.
-            }
-            var affected = _instances.Values.ToArray().Where(Affected).ToArray();
+            var affected = WithDependants(instance.Reference).Select(Get).ToArray();
             var before = affected.ToDictionary(value => value.Reference, value => IsEnabled(value.Reference));
             instance.Enabled = enabled;
             instance.EnableRequest = null;

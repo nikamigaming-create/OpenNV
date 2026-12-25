@@ -5,7 +5,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What a family of drawn walls or roofs is made of. The weight says how much of the original picture gives way to the material.</summary>
 internal sealed record ClassicFinish(string Pattern, string Albedo, string Normal, float RepeatMeters, float Weight, float Relief = 1, float Roughness = .9f, bool Canvas = false, float Coping = 0, float Parapet = 0,
-    float[]? Tone = null, float[]? Rim = null, ClassicVaultShape? Vault = null, float Even = 0, bool Whole = false, string? RimAlbedo = null);
+    float[]? Tone = null, float[]? Rim = null, ClassicVaultShape? Vault = null, float Even = 0, bool Whole = false, string? RimAlbedo = null,
+    string? Carries = null);
 
 /// <summary>A roof drawn as a barrel: the part of its tiles the building really stands on, and how high it rises from the last column to the first, in metres above its walls.</summary>
 internal sealed record ClassicVaultShape(float[] Columns, float[] Rows, float[][] Profile, float[][]? Vents = null)

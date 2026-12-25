@@ -6,8 +6,12 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed partial class RuntimeNativePlacedLight : OmniLight3D
 {
+    // The hour changes the colour of a region so slowly that nobody sees steps of this length, in seconds.
+    private const double ColorStep = .25;
+    private static readonly HashSet<FalloutFormKey> NearBy = [];
     private Func<float[]>? _regionColor;
     private float[]? _lastColor;
+    private double _untilColor;
     internal void ConfigureRegionColor(Func<float[]> color) => _regionColor = color;
     private FalloutLightFlicker? _flicker;
     private FalloutLightPulse? _pulse;
@@ -29,9 +33,27 @@ internal sealed partial class RuntimeNativePlacedLight : OmniLight3D
         SetMeta("opennv_ligh_animation_owner", _flicker is not null ? "point-light-lifetime;shared-process-unsigned-rng" : "point-light-lifetime;source-frame-step;pulse-no-rng");
     }
 
+    /// <summary>The reference that a lamp of the full world belongs to; nothing for one that stands in for it far off.</summary>
+    internal FalloutFormKey? Reference { get; init; }
+    /// <summary>A lamp of the full world has come, or is gone.</summary>
+    internal static event Action<FalloutFormKey>? CameOrWent;
+    internal static bool IsNear(FalloutFormKey reference) => NearBy.Contains(reference);
+
+    public override void _EnterTree()
+    {
+        if (Reference is { } own && NearBy.Add(own)) CameOrWent?.Invoke(own);
+    }
+
+    public override void _ExitTree()
+    {
+        if (Reference is { } own && NearBy.Remove(own)) CameOrWent?.Invoke(own);
+    }
+
+    // Most lamps burn steadily, and a country has thousands of them.
+    public override void _Ready() => SetProcess(_regionColor is not null || _flicker is not null || _pulse is not null);
+
     public override void _Process(double delta)
     {
-        if (_regionColor is null && _flicker is null && _pulse is null) return;
         try
         {
             if (_flicker is not null)
@@ -43,8 +65,9 @@ internal sealed partial class RuntimeNativePlacedLight : OmniLight3D
             }
             if (_pulse is not null)
                 LightEnergy = MathF.Max(_minimumEnergy, _pulse.Advance(delta) * _energyScale);
-            if (_regionColor is not null)
+            if (_regionColor is not null && (_untilColor -= delta) <= 0)
             {
+                _untilColor = ColorStep;
                 var color = _regionColor();
                 if (_lastColor is null || !_lastColor.SequenceEqual(color))
                 {

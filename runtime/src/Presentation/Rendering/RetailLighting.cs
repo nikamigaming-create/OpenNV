@@ -79,7 +79,24 @@ internal static class RetailLighting
         source.AppendLine("}");
     }
 
+    /// <summary>
+    /// How unevenly a surface lies within one dot of the picture. All its slopes shine together there, wide and faint; a single one of them
+    /// that takes the whole dot flares up and is gone with the next step. After Toksvig and after Tokuyoshi and Kaplanyan.
+    /// </summary>
+    internal const string ShineSource = """
+        varying float owned_unevenness;
+        // mapped: the unevenness that was read, before it is made as long as one. The shorter it is, the more slopes went into it.
+        float owned_uneven(vec3 normal, vec3 mapped) {
+            vec3 across = dFdx(normal); vec3 down = dFdy(normal); float kept = clamp(length(mapped), 0.2, 1.0);
+            return min(0.25 * (dot(across, across) + dot(down, down)) + (1.0 - kept) / kept, 0.5);
+        }
+        float owned_shine(float toward, float narrowness) {
+            float wide = 2.0 / (2.0 / (narrowness + 2.0) + 2.0 * owned_unevenness);
+            return pow(max(toward, 0.0), max(wide - 2.0, 0.01)) * wide / (narrowness + 2.0);
+        }
+        """;
+
     /// <summary>Lets what the light function lights shine back as well: in which colour, and how narrowly.</summary>
     internal static void AddShine(StringBuilder source, string color, string narrowness) => source.Replace("    DIFFUSE_LIGHT +=",
-        $"    SPECULAR_LIGHT += {color} * (LIGHT_COLOR / PI) * retail_attenuation * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), {narrowness});\n    DIFFUSE_LIGHT +=");
+        $"    SPECULAR_LIGHT += {color} * (LIGHT_COLOR / PI) * retail_attenuation * owned_shine(dot(NORMAL, normalize(LIGHT + VIEW)), {narrowness});\n    DIFFUSE_LIGHT +=");
 }

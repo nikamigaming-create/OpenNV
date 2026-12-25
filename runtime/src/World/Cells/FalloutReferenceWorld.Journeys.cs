@@ -37,7 +37,7 @@ internal sealed partial class FalloutReferenceWorld
 
     private void ForgetWay(FalloutFormKey actor) { Get(actor).Journey = null; _ways.Remove(actor); }
 
-    private FalloutReferenceInstance[] Travellers() => [.. _instances.Values.Where(actor => actor.Journey is not null)];
+    private FalloutReferenceInstance[] Travellers() => [.. _actorInstances.Where(actor => actor.Journey is not null)];
 
     // Whoever is being taken along goes where they are led and nowhere else.
     private void FindLed(FalloutReferenceInstance[] travellers)

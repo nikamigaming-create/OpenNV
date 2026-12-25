@@ -314,7 +314,7 @@ internal sealed partial class ClassicPlayerSession
         if (!First || Finished) return;
         void Gone(string countdown, string blown, string quest, int film, int renown, int? message)
         {
-            if (Fact(countdown) is not (not 0 and var started) || (Doors.CurrentGameTime ?? 0) - started <= 2400) return;
+            if (Fact(countdown) is not (not 0 and var started) || unchecked(ClassicIntTimerOwner.ScriptTime(Doors.CurrentGameTime ?? 0) - started) <= 2400) return;
             PendingFilms.Enqueue(film); Record(quest, 2); Record("PLAYER_REPUATION", Math.Clamp(Fact("PLAYER_REPUATION") + renown, -100, 100));
             Record(countdown, 0); Record(blown, 1); AwardCombatExperience(10000);
             if (message is { } line && _catalog.Said("worldmap", line) is { } text) Doors.Notify(text);

@@ -80,6 +80,8 @@ internal sealed partial class ClassicCreatureBody : Node3D
             ClassicPropMaterials.Tone(piece, reference.Texture, picture);
             ClassicDonorPresentation.BindEnvironment(piece, new Vector3(0.22f, 0.23f, 0.20f));
         }
+        LayAside(whole, binding.Without ?? []);
+        if (binding.Ours is { } ours) new ClassicOwnClothes([ours]).PutOn(_skeleton);
         if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
         if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector);
@@ -157,6 +159,18 @@ internal sealed partial class ClassicCreatureBody : Node3D
             : action is null && _idle ? (phase + _talked) % 1 : Math.Clamp(phase, 0, 1);
         Publish();
         return true;
+    }
+
+    /// <summary>Hides pieces of the owned gear that somebody does not wear. A piece may be drawn in several parts, all named after it.</summary>
+    private static void LayAside(IEnumerable<Node3D> models, string[] pieces)
+    {
+        var shapes = models.SelectMany(model => model.FindChildren("*", "MeshInstance3D", true, false)).OfType<MeshInstance3D>().ToArray();
+        foreach (var piece in pieces)
+        {
+            var parts = shapes.Where(shape => shape.Name.ToString().StartsWith(piece, StringComparison.Ordinal)).ToArray();
+            if (parts.Length == 0) throw new InvalidDataException("The owned model has no piece " + piece);
+            foreach (var part in parts) part.Visible = false;
+        }
     }
 
     private Aabb PosedBounds(IEnumerable<Node3D> parts)

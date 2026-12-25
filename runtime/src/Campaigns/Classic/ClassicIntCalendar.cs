@@ -5,7 +5,7 @@ internal static class ClassicIntCalendar
 {
     private static readonly int[] MonthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-    internal static (int Year, int Month, int Day) Date(string campaign, ClassicIntTimerContract contract, int tick)
+    internal static (int Year, int Month, int Day) Date(string campaign, ClassicIntTimerContract contract, long tick)
     {
         if (contract.TicksPerSecond <= 0 || tick < 0)
             throw new InvalidOperationException("Classic INT calendar input is invalid.");

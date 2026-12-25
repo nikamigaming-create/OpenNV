@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.World.Cells;
 internal partial class RuntimeNativeReferencePresentation
 {
     private readonly Dictionary<FalloutFormKey, RuntimeNifControllerPlayer[]> _objectControllers = [];
-    private readonly Dictionary<FalloutFormKey, Node3D> _doorNodes = [];
+    private readonly Dictionary<FalloutFormKey, RuntimeNativeDoorMotion> _doorMotions = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceInstance> _animationInstances = [];
     private readonly Dictionary<FalloutFormKey, Func<IReadOnlyList<FalloutObjectAnimationSnapshot>>> _animationCaptures = [];
 
@@ -45,7 +45,7 @@ internal partial class RuntimeNativeReferencePresentation
         // Scenery that nothing moves is there for the rays; the rest casts into the shadow maps.
         if (controllers.Length == 0 && !sourceNodes.OfType<RuntimeNifRigidBody>().Any(body => !body.Freeze))
             NativeRayScene.Admit(node, NativeRayScene.Near, node.Visible);
-        if (RuntimeNativeDoorMotion.HasOpenClose(controllers)) _doorNodes.Add(key, node);
+        if (sourceNodes.OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) _doorMotions.Add(key, motion);
         _animationInstances[key] = instance;
         if (managed.Length != 0)
         {
@@ -59,7 +59,7 @@ internal partial class RuntimeNativeReferencePresentation
     private void UnbindObjectAnimation(FalloutFormKey key)
     {
         UnbindObjectPhysics(key);
-        _doorNodes.Remove(key);
+        _doorMotions.Remove(key);
         if (!_objectControllers.Remove(key)) return;
         var instance = _animationInstances[key];
         _animationInstances.Remove(key);
@@ -82,7 +82,11 @@ internal partial class RuntimeNativeReferencePresentation
         }
     }
 
-    public override void _ExitTree() => RetireBindings();
+    public override void _ExitTree()
+    {
+        _world.PresentationChanged -= Changed;
+        RetireBindings();
+    }
 
     private RuntimeNifControllerPlayer[] ObjectControllers(FalloutFormKey key)
     {

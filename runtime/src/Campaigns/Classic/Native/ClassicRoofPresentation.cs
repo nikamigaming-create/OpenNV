@@ -15,7 +15,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
     private bool _enabled = true;
 
     internal void Build(uint[] tiles, IReadOnlyList<string> names, ClassicArtCache art,
-        ClassicBlockoutPolicy policy, ClassicOwnedWorldAssets? assets, bool[] covered, ClassicFinishedHall? hall = null)
+        ClassicBlockoutPolicy policy, ClassicOwnedWorldAssets? assets, bool[] covered, ClassicFinishedHall? hall = null, ClassicLandmark? landmark = null)
     {
         Name = "ClassicSourceRoofs";
         int Art(int index) => (int)((tiles[index] >> 16) & 0xfff);
@@ -29,7 +29,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
             .Where(id => art.Frame(PathFor(id)).Frame.PaletteIndexes.Any(color => color != 0)).ToHashSet();
         var remaining = Enumerable.Range(0, tiles.Length).Where(index => valid.Contains(Art(index))).ToHashSet();
         var finishes = assets is null ? null : new ClassicFinishes(assets, assets.Recipe.RoofFinishes);
-        var originals = new Dictionary<int, ArrayMesh>();
+        var originals = new Dictionary<int, ArrayMesh>(); var dwellers = 0; var rooftops = assets is null ? null : ClassicRooftops.For(assets);
         while (remaining.Count > 0)
         {
             var group = new List<int>();
@@ -47,7 +47,9 @@ internal sealed partial class ClassicRoofPresentation : Node3D
             AddChild(building);
             _buildings.Add(building);
             foreach (var index in group) _byTile.Add(index, building);
-            if (assets is not null)
+            if (assets is not null && landmark is not null && group.Any(index => landmark.Covers(PathFor(Art(index)))))
+                building.AddChild(landmark.Raise(assets, ClassicWorldPreview.ModelLayer));
+            else if (assets is not null)
             {
                 var masked = hall is not null && group.Any(hall.Holds) && hall.Covers(PathFor(Art(group[0]))); IReadOnlyList<int> under = masked ? [.. hall!.Squares] : group;
                 string Cover(int index) => PathFor(Art(masked ? group[0] : index));
@@ -56,6 +58,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
                 {
                     if (ClassicRoofSurface.Build(under, walls, policy.RoofSoffit, Cover, art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius) is not var (shell, place, carried)) return;
                     var roof = new MeshInstance3D { Name = "RoofShell", Mesh = shell, Position = place, Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer }; roof.SetMeta("roof_level", place.Y); roof.SetMeta("roof_walls", carried); building.AddChild(roof);
+                    foreach (var (shape, places) in rooftops!.Furnish(group, place.Y + ClassicRoofSurface.Thickness, index => PathFor(Art(index)), ref dwellers)) building.AddChild(ClassicRooftops.Stand(shape, places));
                 });
             }
             foreach (var pieces in group.GroupBy(Art))

@@ -131,7 +131,7 @@ internal sealed partial class FalloutReferenceWorld
         ReadRoutinesAhead();
         if (!_routines!.IsCompletedSuccessfully) return [];
         // Whoever a script sent off may turn up anywhere.
-        var sent = _instances.Values.Where(actor => actor is { ScriptPackage: not null, ScriptPackageOver: false }).Select(actor => actor.Reference).ToArray();
+        var sent = _actorInstances.Where(actor => actor is { ScriptPackage: not null, ScriptPackageOver: false }).Select(actor => actor.Reference).ToArray();
         var index = _routines.Result; var found = new List<FalloutFormKey>(sent);
         if (scene.Cell.Worldspace is not { } world || (scene.Cell.Flags & 1) != 0) return [.. sent, .. index.Comers.GetValueOrDefault(new(scene.Cell.FormKey, 0, 0)) ?? []];
         foreach (var cell in cells ?? [scene.Cell])
@@ -171,7 +171,7 @@ internal sealed partial class FalloutReferenceWorld
         var before = Travellers().ToDictionary(traveller => traveller.Reference, traveller => Here(traveller.Reference));
         _ = MoveTravellers(around);
         foreach (var actor in RoutineComers(scene, cells).Concat(scene.References.Where(reference => scene.BaseObjects[reference.Base].Signature is "NPC_" or "CREA").Select(reference => reference.FormKey))
-            .Concat(_instances.Values.Where(Roused).Select(actor => actor.Reference)).Distinct().ToArray())
+            .Concat(_actorInstances.Where(Roused).Select(actor => actor.Reference)).Distinct().ToArray())
         {
             if (Dormant(actor)) continue;
             before.TryAdd(actor, Here(actor));
@@ -247,7 +247,7 @@ internal sealed partial class FalloutReferenceWorld
         {
             _routineFilled = milliseconds;
             _routineTurn = new(RoutineComers(scene, cells).Concat(RoutinesRead ? _routines!.Result.Movers : [])
-                .Concat(_instances.Values.Where(actor => (actor.PackageAssignment is not null || Roused(actor)) && !IsResident(actor.Reference)).Select(actor => actor.Reference)).Distinct());
+                .Concat(_actorInstances.Where(actor => (actor.PackageAssignment is not null || Roused(actor)) && !IsResident(actor.Reference)).Select(actor => actor.Reference)).Distinct());
         }
         // One at least, and as many more as go into a small part of a frame.
         while (_routineTurn.TryDequeue(out var actor))

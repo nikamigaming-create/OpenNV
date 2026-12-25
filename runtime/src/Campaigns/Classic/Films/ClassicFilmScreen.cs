@@ -31,14 +31,14 @@ internal sealed partial class ClassicFilmScreen : Control
     private string? _failure;
     private bool _paused;
 
-    /// <summary>Shows films one after the other, then goes on.</summary>
-    internal static void Show(Node owner, ClassicMapCatalog catalog, IReadOnlyList<string> films, bool staged, Action done)
+    /// <summary>Shows films one after the other, then goes on. Without a set they are all the originals.</summary>
+    internal static void Show(Node owner, ClassicMapCatalog catalog, IReadOnlyList<string> films, ClassicFilmSet? set, Action done)
     {
         if (films.Count == 0) { done(); return; }
-        Open(owner, catalog, films[0], staged, () => Show(owner, catalog, [.. films.Skip(1)], staged, done));
+        Open(owner, catalog, films[0], set, () => Show(owner, catalog, [.. films.Skip(1)], set, done));
     }
 
-    private static void Open(Node owner, ClassicMapCatalog catalog, string name, bool staged, Action done)
+    private static void Open(Node owner, ClassicMapCatalog catalog, string name, ClassicFilmSet? set, Action done)
     {
         var layer = new CanvasLayer { Name = "ClassicFilmLayer", Layer = LayerAboveEverything, ProcessMode = ProcessModeEnum.Always };
         owner.AddChild(layer);
@@ -51,12 +51,15 @@ internal sealed partial class ClassicFilmScreen : Control
             _catalog = catalog,
             _done = done,
             _loading = Task.Run(() => ClassicFilm.Load(catalog, catalog.Campaign, name)),
-            _staged = staged ? ClassicStagedFilms.Open(catalog.Campaign, name) : null,
+            _staged = set is null ? null : ClassicStagedFilms.Open(catalog.Campaign, name, set),
         };
         screen.SetAnchorsPreset(LayoutPreset.FullRect);
         layer.AddChild(screen);
         screen.TreeExiting += layer.QueueFree;
     }
+
+    /// <summary>The number of the picture on the screen, 0 before the first.</summary>
+    internal int Picture => _number;
 
     public override void _Ready()
     {
@@ -174,7 +177,7 @@ internal sealed partial class ClassicFilmScreen : Control
 
     public override void _Input(InputEvent input)
     {
-        if (input is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })) return;
+        if (!ClassicSkip.Wanted(input)) return;
         GetViewport().SetInputAsHandled();
         Finish(skipped: true);
     }
@@ -190,6 +193,7 @@ internal sealed partial class ClassicFilmScreen : Control
         if (IsQueuedForDeletion()) return;
         GD.Print($"OPENNV_CLASSIC_FILM_END film={_name} picture={_number} skipped={skipped}");
         GetTree().Paused = _paused;
+        _staged?.Strike();
         QueueFree();
         _done();
     }

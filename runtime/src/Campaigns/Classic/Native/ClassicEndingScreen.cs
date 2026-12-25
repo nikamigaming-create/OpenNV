@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -99,7 +100,7 @@ internal sealed partial class ClassicEndingScreen : Control
 
     public override void _Input(InputEvent input)
     {
-        if (input is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })) return;
+        if (!ClassicSkip.Wanted(input)) return;
         GetViewport().SetInputAsHandled(); Turn();
     }
 }

@@ -82,6 +82,9 @@ internal sealed partial class ClassicPlayerSession
     // The closing pictures were earned. Dying in the last explosion ends the game without them.
     internal bool Concluded { get; private set; }
     internal bool EndingShown { get; set; }
+    internal bool CreditsShown { get; set; }
+    // The first game sends its hero away between the closing pictures and the names. The second lets the player go on.
+    internal bool CreditsDue => EndingShown && !CreditsShown && (Finished || !First);
     internal event Action<int>? CameraMoved;
     internal const int CarTank = 80000;
     private const int MapSquare = 50;
