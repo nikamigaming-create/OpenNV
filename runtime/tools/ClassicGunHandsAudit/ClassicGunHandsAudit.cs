@@ -45,7 +45,7 @@ public sealed partial class ClassicGunHandsAudit : GunHandsRobot
                 begun.Save(save);
             }
             Trackers(); _rig = new NativeXrRig(RuntimeConfiguration.Load()); AddChild(_rig);
-            _browser = new ClassicWorldBrowser(); AddChild(_browser); _browser.Configure(Source(), save, args[2], campaign, xr: _rig);
+            _browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(_browser); _browser.Configure(Source(), save, args[2], campaign, xr: _rig);
             await Frames(6);
             if (_browser.PlayerController is null) (FindChild("ClassicContinue", true, false) as Button ?? throw new InvalidOperationException("Continue is absent.")).EmitSignal(BaseButton.SignalName.Pressed);
             for (var frame = 0; frame < 900 && _browser.PlayerController is null; frame++) await Frames(1);

@@ -291,13 +291,16 @@ internal sealed partial class ClassicPlayerSession
         return -1;
     }
 
+    internal bool VaultNeedsWater => Fact("FIND_WATER_CHIP") != 2;
+
     /// <summary>The first game counts the days its vault can still live on. Every midnight one is gone, wherever the player is.</summary>
     internal void Passed(long before, long after)
     {
-        if (!First || Finished) return;
+        if (Finished) return;
+        if (!First) { VillageCalls(before / TicksPerDay, after / TicksPerDay); return; }
         for (var day = before / TicksPerDay; day < after / TicksPerDay; day++)
         {
-            if (Fact("FIND_WATER_CHIP") == 2 || Fact("VAULT_WATER") is not (> 0 and var left)) return;
+            if (!VaultNeedsWater || Fact("VAULT_WATER") is not (> 0 and var left)) return;
             Record("VAULT_WATER", --left);
             if (left is 100 or 50) { PendingFilms.Enqueue(left == 100 ? 11 : 12); Doors.Notify($"Vault 13 has water for {left} more days."); }
             if (left != 0) continue;

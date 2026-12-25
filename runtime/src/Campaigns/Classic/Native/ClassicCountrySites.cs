@@ -12,7 +12,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// degrees, with +Z toward the road.
 /// </summary>
 internal sealed record ClassicSiteRecipe(string Name, string Story, string[] Things, float[]? At = null, string[]? Between = null, float Share = .5f, float Aside = 0,
-    float Turn = 0, float Clear = 12, float Seen = 450);
+    float Turn = 0, float Clear = 12);
 internal sealed record ClassicSiteRecipes(string Schema, Dictionary<string, ClassicSiteRecipe[]> Campaigns)
 {
     internal static ClassicSiteRecipe[] Of(string campaign)
@@ -29,10 +29,12 @@ internal sealed record ClassicCountrySite(ClassicSiteRecipe Recipe, Vector2 At, 
     internal float Far(Vector2 at) => At.DistanceTo(at) * ClassicCountryMap.Metres;
 }
 
-/// <summary>Puts the hand-made sites up as the traveller comes near, a few things at a time, and knows what is solid in them.</summary>
+/// <summary>Puts all the hand-made sites up, a few things at a time, and knows what is solid in them.</summary>
 internal sealed partial class ClassicCountrySites : Node3D
 {
     private const float Cell = .25f;
+    // From so many times its own size away a thing is no more than a dot of the screen.
+    private const float OneDot = 935;
     private sealed class Stand
     {
         internal required ClassicCountrySite Site; internal required (string Model, float[] Set)[] Things; internal Node3D? Root; internal int Next; internal bool Known;
@@ -41,7 +43,6 @@ internal sealed partial class ClassicCountrySites : Node3D
     private readonly List<Stand> _stands = [];
     private ClassicCountryMap _map = null!;
     private ClassicOwnedWorldAssets _assets = null!;
-    private Vector2 _around = new(-9999, -9999);
     internal List<string> Missing { get; } = [];
     internal IEnumerable<ClassicCountrySite> All => _stands.Select(stand => stand.Site);
     internal bool Settled => _stands.All(stand => stand.Root is null || stand.Next >= stand.Things.Length);
@@ -50,6 +51,8 @@ internal sealed partial class ClassicCountrySites : Node3D
     {
         Name = "ClassicCountrySites"; (_map, _assets) = (map, assets); Missing.AddRange(map.Lost);
         foreach (var site in map.Sites) _stands.Add(new() { Site = site, Things = [.. site.Recipe.Things.Select(Read)] });
+        foreach (var stand in _stands) Raise(stand);
+        _work = Task.Factory.StartNew(Work, TaskCreationOptions.LongRunning);
     }
 
     internal static (string, float[]) Read(string thing)
@@ -69,31 +72,27 @@ internal sealed partial class ClassicCountrySites : Node3D
     private readonly CancellationTokenSource _over = new();
     private Task? _work;
 
-    internal void Look(Vector2 at)
+    private void Raise(Stand stand)
     {
-        _around = at;
-        foreach (var stand in _stands.OrderBy(stand => stand.Site.Far(at)))
-        {
-            var far = stand.Site.Far(at);
-            if (stand.Root is null && far < stand.Site.Recipe.Seen && !(_map.Clearing is { } here && ClassicCountryMap.Outside(here, stand.Site.At) < stand.Site.Recipe.Clear + 4))
-            {
-                stand.Root = new Node3D { Name = "Site" }; AddChild(stand.Root); stand.Next = 0; stand.Solid.Clear();
-                for (var index = 0; index < stand.Things.Length; index++) _asked.Add((stand, stand.Root, index));
-                _work ??= Task.Factory.StartNew(Work, TaskCreationOptions.LongRunning);
-            }
-            else if (stand.Root is not null && far > stand.Site.Recipe.Seen + 120) Drop(stand);
-        }
+        Drop(stand);
+        if (_map.Clearing is { } here && ClassicCountryMap.Outside(here, stand.Site.At) < stand.Site.Recipe.Clear + 4) return;
+        stand.Root = new Node3D { Name = "Site" }; AddChild(stand.Root); stand.Next = 0;
+        for (var index = 0; index < stand.Things.Length; index++) _asked.Add((stand, stand.Root, index));
     }
     private static void Drop(Stand stand) { stand.Root?.QueueFree(); stand.Root = null; stand.Solid.Clear(); }
 
-    /// <summary>The ground was changed, so everything is put up again on it.</summary>
-    internal void Renew() { foreach (var stand in _stands) Drop(stand); Look(_around); }
+    /// <summary>The ground has changed round a spot of the map, so everything there is put up again on it.</summary>
+    internal void Renew(Vector2 at)
+    {
+        var reach = new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong).Length() + 70;
+        foreach (var stand in _stands.Where(stand => stand.Site.Far(at) < reach + stand.Site.Recipe.Clear)) Raise(stand);
+    }
     internal void Finish()
     {
         // The other thread waits for the renderer now and then, which only this one can serve.
-        while (!Settled) { if (_work is { IsFaulted: true } broken) throw broken.Exception!; Raise(double.PositiveInfinity); RenderingServer.ForceSync(); }
+        while (!Settled) { if (_work is { IsFaulted: true } broken) throw broken.Exception!; PutUp(double.PositiveInfinity); RenderingServer.ForceSync(); }
     }
-    public override void _Process(double delta) => Raise(4);
+    public override void _Process(double delta) => PutUp(2);
     public override void _ExitTree()
     {
         _over.Cancel(); while (_work is { IsCompleted: false }) RenderingServer.ForceSync(); try { _work?.Wait(); } catch (AggregateException) { }
@@ -122,7 +121,7 @@ internal sealed partial class ClassicCountrySites : Node3D
         catch (OperationCanceledException) { }
     }
 
-    private void Raise(double milliseconds)
+    private void PutUp(double milliseconds)
     {
         var clock = Stopwatch.StartNew(); while (clock.Elapsed.TotalMilliseconds < milliseconds && _built.TryDequeue(out var row)) Put(row);
     }
@@ -131,6 +130,7 @@ internal sealed partial class ClassicCountrySites : Node3D
     {
         var (stand, root, index, made, shape, fault) = row; if (stand.Root != root) { made?.Free(); return; }
         stand.Next++; if (made is null) { if (!Missing.Contains(fault!)) { Missing.Add(fault!); GD.PushWarning(fault); } return; }
+        made.SetMeta("source_site", stand.Site.Recipe.Name); made.SetMeta("source_model", stand.Things[index].Model);
         var set = stand.Things[index].Set; float Value(int at, float other = 0) => at < set.Length ? set[at] : other;
         var site = stand.Site; var middle = ClassicCountryMap.Ground(site.At); var ground = middle + new Vector2(Value(0), Value(1)).Rotated(-site.Yaw);
         made.Position = new(ground.X, _map.HeightAt(ClassicCountryMap.Map(ground)) + Value(3), ground.Y);
@@ -139,7 +139,8 @@ internal sealed partial class ClassicCountrySites : Node3D
         foreach (var shown in made.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(shown => shown.Layers != 0))
         {
             shown.Layers = ClassicWorldPreview.PresentationLayer;
-            if (shown is GeometryInstance3D drawn && size < 3) { drawn.VisibilityRangeEnd = 60 + size * 60; drawn.VisibilityRangeEndMargin = drawn.VisibilityRangeEnd * .18f; drawn.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self; if (size < .8f) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+            if (shown is not GeometryInstance3D drawn) continue;
+            drawn.VisibilityRangeEnd = size * OneDot; if (size < .8f) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         root.AddChild(made);
         // Whatever of it is between the knee and the head of somebody who walks there is in the way.

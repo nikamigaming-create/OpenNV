@@ -72,7 +72,7 @@ internal sealed partial class ClassicPlayerController
     /// <summary>Goes on from where a game was saved out in the country.</summary>
     internal void Resume(ClassicCountry country, Vector2 at)
     {
-        _world.GoOutside(this); country.Visible = true; country.ProcessMode = ProcessModeEnum.Inherit; country.Lay(null, at, false); country.Map.Clear(null); country.Land.Renew(); country.Growth.Renew();
+        _world.GoOutside(this); country.Visible = true; country.ProcessMode = ProcessModeEnum.Inherit; country.Lay(null, at, false); country.Clear(null);
         _feet = country.Foot(country.Scene(at)); Begin(country); if (_world.Camera.FirstPerson) _world.Camera.EnterFirstPerson(_feet, _facing);
     }
 

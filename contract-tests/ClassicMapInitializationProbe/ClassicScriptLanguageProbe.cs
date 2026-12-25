@@ -15,8 +15,8 @@ internal static class ClassicScriptLanguageProbe
     internal static void Run(ClassicIntExpressionContext context)
     {
         context = context with { DudeObject = Dude, SelfObject = Actor, InventoryContract = null, Equipment = new Pack(), Traits = new Dictionary<(int, int, int), int>() };
-        Frames(context); Operators(context); Items(context); World(context); Rules(context); Geometry(); Personalities(); Calendar();
-        Console.WriteLine("OPENNV_CLASSIC_SCRIPT_LANGUAGE_PASS frames=true while=true items=true currency=true destroyed=true facing=true sight=true calendar=true rules=true placement=true personalities=true");
+        Frames(context); Operators(context); Items(context); World(context); Rules(context); Geometry(); Personalities(); Calendar(); Words(context);
+        Console.WriteLine("OPENNV_CLASSIC_SCRIPT_LANGUAGE_PASS frames=true while=true items=true currency=true destroyed=true facing=true sight=true calendar=true rules=true placement=true personalities=true words=true reactions=true");
     }
 
     private static void Require(bool condition, string message)
@@ -182,6 +182,24 @@ internal static class ClassicScriptLanguageProbe
             [Crate] = new(Crate, 7, 20104, 0, true)
         }
     };
+
+    /// <summary>Words a script joins keep the recordings of the lines they came from, and what is said moves the speaker's mood.</summary>
+    private static void Words(ClassicIntExpressionContext context)
+    {
+        var messages = new ClassicNativeScriptMessages(path => System.Text.Encoding.Latin1.GetBytes(path == "scripts/scripts.lst"
+            ? "speaker.int" : "{100}{first}{Good}\r\n{101}{second}{morning}\r\n{102}{}{friend}"));
+        var world = World() with { DialogueSystemEntered = true, DialogueStart = new(1, Actor, (int)ClassicMood.Neutral, -1, -1) };
+        (ushort, int?)[] line(int id) => [(0xc001, 1), (0xc001, id), (0x8105, null)];
+        (ushort, int?)[] rows = [(0xc001, 1), .. line(100), (0x9001, 4), (0x8039, null), .. line(101), (0x8039, null), (0x811e, null),
+            (0xc001, -1), (0x80e0, null), (0x801c, null)];
+        var program = Program((0, rows)) with { StringReferences = new Dictionary<int, string> { [4] = " " } };
+        var said = Execute(program, context with { MessageSource = messages }, world).WorldObjects;
+        var reply = said.DialogueReplies.Single();
+        var heard = messages.Spoken(reply.MessageList, reply.MessageId, reply.Composed);
+        Require(heard.Text == "Good morning", "A script's own words between two lines were lost.");
+        Require(heard.VoiceCue == "first" && heard.LaterCues.SequenceEqual(["second"]), "Joined lines lost their recordings.");
+        Require(said.DialogueStart!.Mood == (int)ClassicMood.Good, "A reaction did not move the mood.");
+    }
 
     private static int Top(ClassicIntExpressionContext context, ClassicIntWorldObjectState world, params (ushort, int?)[] rows) =>
         Execute(Program((0, [.. rows, (0x801c, null)])), context, world).State.ValueStack[^1];

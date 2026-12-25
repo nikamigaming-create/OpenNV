@@ -219,13 +219,26 @@ internal sealed partial class ClassicPlayerController
     }
 
     /// <summary>Everything an event left for the screen to do, one thing at a time.</summary>
+    private const double SecondsToFall = 2.5;
+    private double _fallen;
+    private bool _deathTold;
+    private void TellDeath(double delta)
+    {
+        _fallen += delta;
+        if (_deathTold || _fallen < SecondsToFall) return;
+        _deathTold = true;
+        ClassicEndingScreen.Open(this, _art, Player, [ClassicDeaths.Choose(Player, Random.Shared)], () => MenuRequested?.Invoke());
+    }
+
     private void AnswerRequests(double delta)
     {
         if (_shade is not null) { _covered = Mathf.MoveToward(_covered, _dark ? 1 : 0, (float)delta * 1.5f); _shade.Color = new(0, 0, 0, _covered); }
         if (_talk is not null || Waiting) return;
-        if (Player.Concluded && !Player.EndingShown) { Player.EndingShown = true; ClassicEndingScreen.Open(this, _art, Player, () => { }); return; }
+        // A film that ends the story comes before its closing pictures, and both before the menu.
+        if (Player.PendingFilms.Count != 0) { FilmsRequested?.Invoke(Player.TakeFilms()); return; }
+        if (Player.Concluded && !Player.EndingShown) { Player.EndingShown = true; ClassicEndingScreen.Open(this, _art, Player, ClassicEndings.Choose(Player), () => { }); return; }
         if (Player.Finished) { MenuRequested?.Invoke(); return; }
-        if (Player.PendingFilms.Count != 0) Player.PendingFilms.Clear();
+        if (Player.Combat.Phase == ClassicCombatPhase.Defeated) { TellDeath(delta); return; }
         if (Player.Moving) return;
         if (Player.TakeTravel() is { } exit) { ExitRequested?.Invoke(exit); return; }
         if (Player.TakeWorldMap())

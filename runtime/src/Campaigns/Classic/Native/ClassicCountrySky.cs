@@ -37,16 +37,23 @@ internal static class ClassicCountrySky
         air.FogLightColor = new Color(.60f, .50f, .41f); air.FogAerialPerspective = .35f; air.FogSkyAffect = 0; air.FogSunScatter = .12f; air.VolumetricFogEnabled = false;
     }
 
-    internal static DirectionalLight3D Sun() => new()
+    internal static DirectionalLight3D Sun() => ShadeAll(new()
     {
         RotationDegrees = new(-36, -62, 0),
         LightColor = new Color("ffe9cb"),
         LightEnergy = 1.52f,
         ShadowEnabled = true,
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-        DirectionalShadowMaxDistance = 320,
         ShadowBias = .03f,
         ShadowNormalBias = .6f,
         ShadowBlur = 1.3f,
-    };
+    });
+
+    /// <summary>Shadows reach as far as the land does. Each of the four pictures of them covers five times what the one before does.</summary>
+    internal static DirectionalLight3D ShadeAll(DirectionalLight3D sun)
+    {
+        sun.DirectionalShadowMaxDistance = 6000; sun.DirectionalShadowFadeStart = 1; sun.DirectionalShadowBlendSplits = true;
+        (sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (.007f, .035f, .18f);
+        return sun;
+    }
 }

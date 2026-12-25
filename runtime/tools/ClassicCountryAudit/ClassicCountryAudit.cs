@@ -35,7 +35,7 @@ public sealed partial class ClassicCountryAudit : Node
                 if (campaign == "fallout-2") { var bridge = catalog.Load("maps/arbridge.map").Map; begun.ChangeLevel("maps/arbridge.map", bridge.EnteringElevation, bridge.EnteringTile, bridge.EnteringRotation); }
                 begun.Save(save);
             }
-            var browser = new ClassicWorldBrowser(); AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
             browser.Configure(Source(), save, args[2] == "-" ? null : args[2], campaign);
             async Task Frames(int frames) { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             async Task Until(Func<bool> done, int frames, string what)
@@ -238,7 +238,7 @@ public sealed partial class ClassicCountryAudit : Node
                 }
                 async Task Stand(string name, Vector3 at, Vector3 toward)
                 {
-                    browser.Flight.Place(at, toward); await Frames(30); var waited = 0; while (!country.Land.Settled && waited++ < 400) await Frames(1); await Frames(20); await Shot(name);
+                    browser.Flight.Place(at, toward); await Frames(30); var waited = 0; while (!country.Growth.Settled && waited++ < 400) await Frames(1); await Frames(20); await Shot(name);
                 }
             }
             // Down into the streets, at the height of somebody's eyes and only where somebody could walk, from one crowd to the next.
@@ -334,7 +334,7 @@ public sealed partial class ClassicCountryAudit : Node
                 if (stuck > 6 && detour == 0 || detour > 0 && stuck > 12) { side = detour > 0 || tries % 2 == 1 ? -side : side; tries++; detour = 25 + tries * 12; stuck = 0; }
                 if (tries > 40) { await Shot("stuck"); throw new InvalidOperationException($"Stuck at {at} on the way to {goal.Name}, leg {leg}/{path.Length} toward {path[leg]}: slope {map.Slope(at):f2}, {walker.Hindrance(new Vector3(toward.X, 0, toward.Y))}."); }
                 if (frames % 150 == 0) GD.Print($"  {clock.Elapsed.TotalSeconds:f0}s at={at} leg={leg}/{path.Length} next={path[leg]} fps={Engine.GetFramesPerSecond():f0} ahead={walker.Ahead?.Place.Name} detour={detour} tries={tries} {(tries > 0 ? walker.Hindrance(new Vector3(toward.X, 0, toward.Y)) : "")}");
-                var share = leg / (float)path.Length; if (share * 8 > shown) { shown++; var eyes = Shown<ClassicWorldPreview>()!.Camera; await Shot($"way{shown}"); GD.Print($"OPENNV_CLASSIC_COUNTRY_AT {share:p0} at={at} high={map.HeightAt(at):f1} fps={Engine.GetFramesPerSecond():f0} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} nodes={GetTree().GetNodeCount()} cpu={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f0}ms things={country.Growth.Drawn} day={((Player().Doors.CurrentGameTime ?? 0) - began) / 864000.0:f1}"); }
+                var share = leg / (float)path.Length; if (share * 8 > shown) { shown++; var eyes = Shown<ClassicWorldPreview>()!.Camera; await Shot($"way{shown}"); GD.Print($"OPENNV_CLASSIC_COUNTRY_AT {share:p0} at={at} high={map.HeightAt(at):f1} fps={Engine.GetFramesPerSecond():f0} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} nodes={GetTree().GetNodeCount()} cpu={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:f0}ms day={((Player().Doors.CurrentGameTime ?? 0) - began) / 864000.0:f1}"); }
                 if (shown == 4) { shown++; Press(Key.V); await Frames(6); await Shot("switched"); Press(Key.V); await Frames(3); }
                 if (clock.Elapsed.TotalSeconds > 200) { await Shot("late"); throw new InvalidOperationException($"Not there after 200 seconds; at {at}, leg {leg}/{path.Length}."); }
             }

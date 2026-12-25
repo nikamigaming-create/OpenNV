@@ -23,7 +23,7 @@ public sealed partial class ClassicCarAudit : Node
             if (args.Length != 4) throw new ArgumentException("Provide install, New Vegas Data or -, save and town.");
             Directory.CreateDirectory(temporary);
             var save = Path.Combine(temporary, "campaign.json"); File.Copy(args[2], save);
-            var browser = new ClassicWorldBrowser(); AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
             browser.Configure(Fo2NativeOwnedSource.LoadInstall(args[0]), save, args[1] == "-" ? null : args[1], "fallout-2");
             async Task Frames(int frames) { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             async Task Until(Func<bool> done, int frames, string what)

@@ -209,16 +209,17 @@ internal sealed partial class ClassicWorldPreview : Node3D
         return sprite;
     }
 
-    private bool PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor)
+    private bool PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor, Func<Fallout1NativeMapObject, ClassicIdentity>? who)
     {
         if (_assets is null) return false;
         _drawnActors ??= new(art, Policy);
         Node3D? model = null;
         try
         {
-            model = _assets.Creature(path, art, placed, Policy);
+            var identity = who?.Invoke(placed);
+            model = _assets.Creature(path, art, placed, Policy, identity);
             if (model is null)
-                model = _assets.Humanoid(path, placed: placed, taken: _faces);
+                model = _assets.Humanoid(path, placed: placed, taken: _faces, who: identity);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
         {
@@ -259,7 +260,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var (path, frame) = art.Critter(actor.Fid, actor.Frame);
             var offset = ClassicMapProjection.World(4816 + actor.PixelX, 11 + actor.PixelY);
             var anchor = Fo1HexMath.Center(actor.Tile) + new Vector3((float)offset.X, 0, (float)offset.Z);
-            if (!PresentActor(art, actor, path, frame, anchor))
+            if (!PresentActor(art, actor, path, frame, anchor, critter => player.Catalog.People.Who(player.Level, critter)))
                 throw new NotSupportedException($"Resident {actor.Serial} has no bound body for {path}.");
             ClassicSourceLighting.Add(this, actor, path, Policy);
             _actors.Add((actor.Serial, anchor, path));
@@ -480,7 +481,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         if (_air is not null) _air.Environment = ClassicCountrySky.Air();
         if (_sun is not null)
         {
-            using var light = ClassicCountrySky.Sun(); _sun.Transform = light.Transform; _sun.LightColor = light.LightColor; _sun.LightEnergy = light.LightEnergy; _sun.ShadowBias = light.ShadowBias; _sun.ShadowNormalBias = light.ShadowNormalBias; _sun.Visible = true; light.Free();
+            using var light = ClassicCountrySky.Sun(); _sun.Transform = light.Transform; _sun.LightColor = light.LightColor; _sun.LightEnergy = light.LightEnergy; _sun.ShadowBias = light.ShadowBias; _sun.ShadowNormalBias = light.ShadowNormalBias; ClassicCountrySky.ShadeAll(_sun); _sun.Visible = true; light.Free();
         }
         _roomLighting = null; Camera.Far = 9000; _gone = true;
     }
@@ -559,7 +560,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
     {
         var aside = parent is null;
         var policy = ReadPolicy();
-        var level = source is ClassicMapCatalog catalog ? catalog.Load(mapPath) : null;
+        var catalog = source as ClassicMapCatalog; var level = catalog?.Load(mapPath);
+        Func<Fallout1NativeMapObject, ClassicIdentity>? who = level is null ? null : critter => catalog!.People.Who(level, critter);
         var resource = level is null ? source.Read(mapPath, out _) : null;
         var map = level?.Map ?? Fallout1NativeMapReader.Read(resource!);
         var doors = new List<Node3D>(); var mounted = new List<(Node3D Part, Fallout1NativeFrmFrame Frame, bool Held)>();
@@ -849,7 +851,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     {
                         try
                         {
-                            if (result.PresentActor(art, placed, path.Item1, path.Item2, anchor)) continue;
+                            if (result.PresentActor(art, placed, path.Item1, path.Item2, anchor, who)) continue;
                         }
                         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                         { result._unresolved.Add($"serial={placed.Serial} 3D creature unavailable; original FRM retained: {error.Message}"); }
@@ -1133,6 +1135,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             };
             result.AddChild(sun); result._sun = sun;
             result.Outdoors = assets is not null && !caveGround && stone is not null && groundPalette is not null;
+            if (result.Outdoors) ClassicCountrySky.ShadeAll(sun);
             if (assets is not null && !result.Outdoors)
                 result.SetMeta("ways_out", ClassicWayOut.Build(result, [.. graph.TopLevelObjects.Where(row => row.Elevation == elevation && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype))],
                     levelWalls.Select(row => row.Tile).ToHashSet(), caveGround, WallMaterial(assets.Material(caveGround ? assets.Recipe.CaveWall : assets.Recipe.VaultWall)), WallMaterial(assets.Material(caveGround ? assets.Recipe.CaveFloor : assets.Recipe.VaultWall))));
@@ -1173,7 +1176,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 MaximumDistance = policy.CameraMaximumDistance,
                 MinimumDistance = policy.CameraMinimumDistance,
                 FramePadding = policy.CameraFramePadding,
-                ShadowLight = sun,
+                ShadowLight = result.Outdoors ? null : sun,
             };
             result.Camera.ToggleRoofs += result._roofs.Toggle;
             result.AddChild(result.Camera);
@@ -1276,8 +1279,6 @@ internal sealed partial class ClassicWorldPreview : Node3D
         var focus = _playerPosition ?? Camera.Focus;
         // Only over somebody who is watched from above; a town looked at from outside keeps all its roofs.
         _roofs?.Reveal(board && _playerPosition is { } under && !Presentation.FreeFlight.Active ? under : null); LampShadows.Advance(GetViewport(), delta);
-        // In the street the shadows of the next houses are what is seen; from high up it is those of the whole country.
-        if (_sun is { DirectionalShadowMaxDistance: > 100 } sun && GetViewport().GetCamera3D() is { } looks) { var reach = Mathf.Remap(Math.Clamp(looks.GlobalPosition.Y - GlobalPosition.Y, 6, 40), 6, 40, 130, 340); if (Math.Abs(reach - sun.DirectionalShadowMaxDistance) > 6) sun.DirectionalShadowMaxDistance = reach; }
         _roomLighting?.Update(focus);
         if (_roomReflection is { } probe && new Vector2(probe.Position.X - focus.X, probe.Position.Z - focus.Z).LengthSquared() > 36)
             probe.Position = new Vector3(focus.X, 1.35f, focus.Z);

@@ -1,0 +1,32 @@
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.FaceGen;
+
+namespace OpenNV.Runtime.Campaigns.Classic.Native;
+
+/// <summary>Gives a described person their own head and clothes out of the owned game.</summary>
+internal sealed class ClassicLikeness(RuntimeLiveContentSource source, FalloutPluginStack records)
+{
+    private const string Owner = "FalloutNV.esm";
+    private readonly Lazy<ClassicFaceShape> _shape = new(() => source.TryRead("facegen/si.ctl", null, out var bytes, out _)
+        ? new(FalloutCtlFile.Read(bytes)) : throw new FileNotFoundException("Faces need the owned facegen/si.ctl."));
+
+    internal static FalloutFormKey Donor(ClassicPerson person) =>
+        new(Owner, person.Face ?? throw new InvalidDataException($"{person.Script} has no face."));
+
+    /// <summary>The person dressed in what they wear, and in what else they have on.</summary>
+    internal FalloutNpcAppearance Resolve(ClassicPerson person, IReadOnlyList<FalloutFormKey> clothes)
+    {
+        var donor = FalloutNpcAppearanceResolver.Resolve(records, Donor(person), equippedArmor: []);
+        if (donor.Female != person.Female) throw new InvalidDataException($"The face of {person.Script} is of the other sex.");
+        // Brows belong to the face, a beard to the person.
+        var brows = donor.Models.Where(part => part.Role == "head-addon").Select(part => part.Source)
+            .Where(part => FalloutDialogueTopic.Text(records.GetEffective(part).ReadSubrecords().First(row => row.Signature == "EDID").Data.Span).StartsWith("Eyebrow", StringComparison.OrdinalIgnoreCase));
+        return FalloutNpcAppearanceResolver.Resolve(records, donor.Npc, equippedArmor: clothes, appearanceState: new(person.Female, donor.Race,
+            person.Hair is { } hair ? Named("HAIR", hair) : null, person.Eyes is { } eyes ? Named("EYES", eyes) : donor.Eyes,
+            _shape.Value.Move(donor.FaceGen, donor.RaceFaceGen, person.Years, person.Features ?? []),
+            person.HairColor is { } dye ? [.. Convert.FromHexString(dye), 0] : donor.HairColorBytes, donor.HairLengthBytes,
+            [.. brows, .. (person.Beard ?? []).Select(part => Named("HDPT", part))], HairOverridden: true));
+    }
+
+    private FalloutFormKey Named(string signature, string name) => FalloutDialogueTopic.Find(records, signature, name).FormKey;
+}

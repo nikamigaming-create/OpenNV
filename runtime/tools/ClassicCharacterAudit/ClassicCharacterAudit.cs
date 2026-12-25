@@ -41,7 +41,7 @@ public sealed partial class ClassicCharacterAudit : Node
             if (DisplayServer.GetName() == "headless" && !checkViews) { GetTree().Quit(); return; }
             ClassicWorldBrowser BuildBrowser(bool firstPerson)
             {
-                var browser = new ClassicWorldBrowser();
+                var browser = new ClassicWorldBrowser { ShowsFilms = false };
                 AddChild(browser);
                 IFalloutClassicOwnedSource source = campaign == "fallout-1"
                     ? Fallout1OwnedContentSource.LoadInstall(args[0]) : Fo2NativeOwnedSource.LoadInstall(args[0]);
@@ -51,7 +51,7 @@ public sealed partial class ClassicCharacterAudit : Node
             var session = checkViews ? BuildBrowser(true) : null;
             if (session is null && campaign == "fallout-1")
             {
-                var browser = new ClassicWorldBrowser(); AddChild(browser);
+                var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
                 browser.Configure(Fallout1OwnedContentSource.LoadInstall(args[0]), save, args[1]);
             }
             else if (session is null)

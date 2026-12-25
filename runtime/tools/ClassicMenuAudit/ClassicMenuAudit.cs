@@ -23,7 +23,7 @@ public sealed partial class ClassicMenuAudit : Node
             Directory.CreateDirectory(temporary);
             var save = Path.Combine(temporary, "campaign.json"); File.Copy(args[3], save);
             IFalloutClassicOwnedSource source = args[2] == "fallout-2" ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
-            var browser = new ClassicWorldBrowser(); AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
             browser.Configure(source, save, args[1] == "-" ? null : args[1], args[2]);
             async Task Settle(int frames = 6)
             { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -82,7 +82,7 @@ public sealed partial class ClassicMenuAudit : Node
                 if (IsInstanceValid(trade) && !trade.IsQueuedForDeletion()) throw new InvalidOperationException("The trade screen did not close.");
             }
             var slides = ClassicEndings.Choose(player); var finished = false;
-            _ = ClassicEndingScreen.Open(this, art, player, () => finished = true);
+            _ = ClassicEndingScreen.Open(this, art, player, slides, () => finished = true);
             for (var index = 0; index < slides.Length; index++) { await Shoot("ending-" + slides[index].Picture); Press(Key.Space); }
             await Settle();
             if (!finished || slides.Length < 2) throw new InvalidOperationException("The closing slides did not run to their end.");

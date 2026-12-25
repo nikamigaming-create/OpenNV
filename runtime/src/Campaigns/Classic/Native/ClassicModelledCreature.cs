@@ -22,6 +22,7 @@ internal sealed partial class ClassicCreatureBody
         _player = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault()
             ?? throw new InvalidDataException("A creature of our own has no motions: " + binding.Model);
         _player.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+        if (binding.Speech is { } speech) _face = new(model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().Single(), Vector3.Back, speech, axis => axis);
         _restState = (int)((placed.Fid >> 16) & 0xff); _armed = ((placed.Fid >> 12) & 0xf) != 0 && _player.HasAnimation("armed");
         Seek("idle", 0);
         var least = new Vector2(1e9f, 1e9f); var most = -least; float low = 1e9f, high = -1e9f, left = 1e9f, right = -1e9f; var side = Basis.LookingAt(-new Vector3(.8660254f, 0, .5f), Vector3.Up);
@@ -52,8 +53,16 @@ internal sealed partial class ClassicCreatureBody
     {
         if (!_player!.HasAnimation(clip)) clip = "idle";
         if (_clip != clip || _player.CurrentAnimation != clip) { _player.Play(clip); _clip = clip; }
+        _face?.Restore();
         _player.Seek(Math.Clamp(share, 0, 1) * _player.GetAnimation(clip).Length, true);
+        _face?.Apply();
         SetMeta("owned_animation", clip); SetMeta("owned_animation_seconds", share);
+    }
+
+    private void PassIdle(double delta)
+    {
+        var clip = _armed ? "armed" : "idle"; var length = _player!.GetAnimation(clip).Length;
+        _idleClock += delta; Seek(clip, _idleClock % length / length);
     }
 
     private void PublishOwn(int? action, double phase)
@@ -62,7 +71,7 @@ internal sealed partial class ClassicCreatureBody
         var clip = kind switch { 1 or 19 => "walk", 13 or 14 or 15 => "hit", (>= 16 and <= 18) or (>= 41 and <= 47) => "attack", >= 20 and <= 37 => "death", _ => _armed ? "armed" : "idle" };
         if (clip is "idle" or "armed")
         {
-            _idleClock += IsInsideTree() ? GetProcessDeltaTime() : 0; var length = _player!.GetAnimation(clip).Length; phase = _idleClock % length / length;
+            PassIdle(IsInsideTree() ? GetProcessDeltaTime() : 0); return;
         }
         if (clip == "death") phase = state >= 48 ? 1 : kind is 36 or 37 ? 1 - phase : phase;
         Seek(clip, phase);

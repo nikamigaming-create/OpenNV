@@ -27,6 +27,7 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     private readonly Dictionary<int, string> _messages = [];
     internal string Campaign { get; }
     internal ClassicSpeechLibrary Speech { get; }
+    internal ClassicPeople People { get; }
     private string ConfigurationPath => _source switch
     {
         Fallout1OwnedContentSource source => Path.Combine(source.InstallRoot, "fallout.cfg"),
@@ -52,7 +53,7 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     {
         if (campaign is not ("fallout-1" or "fallout-2")) throw new ArgumentException("Unknown classic campaign.");
         _source = source; Campaign = campaign;
-        Speech = new(source);
+        Speech = new(source); People = new(this);
         Maps = source.EffectiveLogicalPaths("maps/", ".map").Select(Canonical).Order().ToArray();
         if (Maps.Count == 0) throw new InvalidDataException("The owned installation contains no MAP levels.");
         byte[]? messageBytes = null;

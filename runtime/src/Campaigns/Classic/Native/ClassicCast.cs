@@ -21,14 +21,14 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
     private Member[]? _members;
     private readonly Dictionary<(string Kind, string Descents, int Sex), uint[]> _groups = [];
 
-    internal ClassicLook Look(ClassicHumanBinding binding, int identity, HashSet<uint>? taken = null)
+    internal ClassicLook Look(ClassicHumanBinding binding, int identity, bool? sex = null, HashSet<uint>? taken = null)
     {
         var id = unchecked((uint)identity); var kind = binding.Cast ?? "adult"; var either = kind == "child"; var races = binding.Races ?? [];
         // Neighbours in the count are different people for as long as the group is large.
-        var group = Group(kind, races, either ? null : binding.Female); if (group.Length == 0) throw new InvalidDataException($"Nobody in the owned game can stand for {binding.ArtBases[0]}.");
+        var group = Group(kind, races, sex ?? (either ? null : binding.Female)); if (group.Length == 0) throw new InvalidDataException($"Nobody in the owned game can stand for {binding.ArtBases[0]}.");
         // Two of one place who come out alike would be noticed: the later of them is the next in the group instead.
         var turn = id % (uint)group.Length; for (var tries = 0; taken is not null && tries < group.Length && taken.Contains(group[turn]); tries++) turn = (turn + 1) % (uint)group.Length;
-        var face = group[turn]; taken?.Add(face); var female = either ? _members!.First(row => row.Id == face).Female : binding.Female;
+        var face = group[turn]; taken?.Add(face); var female = sex ?? (either ? _members!.First(row => row.Id == face).Female : binding.Female);
         float Share(uint salt) { var mix = unchecked((id + 1) * 2654435761u ^ salt * 2246822519u); mix ^= mix >> 15; mix = unchecked(mix * 3266489917u); mix ^= mix >> 13; return (mix & 0xffff) / 65535f; }
         var clothes = binding.Outfits is { Length: > 0 } wardrobe ? wardrobe[(int)(id % (uint)wardrobe.Length)] : binding.Outfit;
         return new(new(Owner, face), female, clothes, either ? Mathf.Lerp(.84f, 1.05f, Share(1)) : Mathf.Lerp(.945f, 1.045f, (Share(1) + Share(2)) / 2),
@@ -52,9 +52,11 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
     private Member[] Read()
     {
         var races = records.EffectiveRecords("RACE").ToDictionary(row => row.FormKey, row => Text(row, "EDID"), FalloutFormKeyComparer.Instance); var seen = new HashSet<string>(); var clock = System.Diagnostics.Stopwatch.StartNew(); var members = new List<Member>();
+        // Nobody in the crowd has the face of somebody known by name.
+        var known = ClassicPeople.Known.Select(row => row.Face).ToHashSet();
         foreach (var record in records.EffectiveRecordsInRegistrationOrder("NPC_"))
         {
-            if (!record.FormKey.OwnerPlugin.Equals(Owner, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!record.FormKey.OwnerPlugin.Equals(Owner, StringComparison.OrdinalIgnoreCase) || known.Contains(record.FormKey.ObjectId)) continue;
             var fields = record.ReadSubrecords().ToArray(); var basis = fields.FirstOrDefault(row => row.Signature == "ACBS").Data; if (basis.Length != 24) continue;
             // Whoever borrows a face from somebody else is not another person, and the well-known stay who they are.
             var flags = BinaryPrimitives.ReadUInt32LittleEndian(basis.Span); if ((flags & 0x22) != 0 || fields.Any(row => row.Signature == "TPLT") && (BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[22..]) & 65) != 0) continue;

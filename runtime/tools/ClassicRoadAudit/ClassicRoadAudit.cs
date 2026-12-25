@@ -34,7 +34,7 @@ public sealed partial class ClassicRoadAudit : Node
                 if (campaign == "fallout-2") { var bridge = catalog.Load("maps/arbridge.map").Map; begun.ChangeLevel("maps/arbridge.map", bridge.EnteringElevation, bridge.EnteringTile, bridge.EnteringRotation); }
                 begun.Save(save);
             }
-            var browser = new ClassicWorldBrowser(); AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
             browser.Configure(Source(), save, args[2] == "-" ? null : args[2], campaign);
             async Task Frames(int frames) { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             async Task Until(Func<bool> done, int frames, string what)

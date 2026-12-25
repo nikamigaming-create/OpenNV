@@ -66,11 +66,13 @@ internal static class ClassicConversationProbe
                     var turnIndex = 0;
                     while (player.Doors.Conversation is { } turn && turnIndex < 12)
                     {
-                        Console.WriteLine($"TURN {label} index={turnIndex} replies={string.Join(',', turn.Replies.Select(r => $"{r.List}/{r.Id}"))} " +
+                        foreach (var r in turn.Replies) player.Meet(r.Line.Text);
+                        var about = turn.Topics(choice.Campaign, player.Doors.Messages)?.Topics;
+                        Console.WriteLine($"TURN {label} index={turnIndex} mood={turn.Mood} topics={about?.Topics.Count ?? 0} known={about?.Within(player.WordsMet()).Count() ?? 0} replies={string.Join(',', turn.Replies.Select(r => $"{r.List}/{r.Id}"))} " +
                             $"recordings={turn.Replies.Count(r => r.Line.VoiceCue is not null)} " +
                             $"answers={string.Join(',', turn.Options.Select(r => $"{r.Source.MessageId}:{r.Source.TargetProcedureIndex}"))}");
                         foreach (var r in turn.Replies)
-                            if (r.Line.VoiceCue is { } cue) _ = catalog.Speech.Decode(cue);
+                            _ = catalog.Speech.Decode(r.Line);
                         try { player.Actors.Respond(turn, turn.Options.Length); throw new InvalidDataException("Invalid dialogue selection was accepted."); }
                         catch (InvalidOperationException) { }
                         if (player.Doors.Conversation != turn) throw new InvalidDataException("Rejected response advanced the dialogue.");

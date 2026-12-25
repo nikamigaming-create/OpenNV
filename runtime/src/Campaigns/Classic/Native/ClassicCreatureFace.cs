@@ -1,0 +1,102 @@
+using Godot;
+
+namespace OpenNV.Runtime.Campaigns.Classic.Native;
+
+/// <summary>A bone that opens a mouth, and how far: a turn in degrees about each of its own axes.</summary>
+internal sealed record ClassicCreatureJaw(string Bone, float[] Open);
+
+/// <summary>What a creature can speak with. Something <c>Rooted</c> cannot turn round to whom it talks with.</summary>
+internal sealed record ClassicCreatureSpeech(string[] Heads, ClassicCreatureJaw[]? Jaws = null, bool Rooted = false);
+
+/// <summary>Turns the heads and opens the jaws of a body that has no clip for talking, over whatever pose it is in.</summary>
+internal sealed class ClassicCreatureFace
+{
+    /// <summary>How far a head turns away from where its pose has it, in radians.</summary>
+    private const float Reach = .7f;
+    private const float LookPerSecond = 2.2f;
+    /// <summary>How far a head without a jaw dips with every open sound, in radians.</summary>
+    private const float Dip = .07f;
+
+    private readonly Skeleton3D _skeleton;
+    private readonly Vector3 _forward;
+    private readonly (int Bone, Vector3 Forward)[] _heads;
+    private readonly (int Bone, Vector3 Axis, float Angle)[] _jaws;
+    private readonly List<(int Bone, Quaternion Turn)> _before = [];
+    private Vector3? _target;
+    private float _look;
+
+    internal ClassicCreatureFace(Skeleton3D skeleton, Vector3 forward, ClassicCreatureSpeech speech, Func<Vector3, Vector3> axes)
+    {
+        _skeleton = skeleton;
+        _forward = forward;
+        _heads = speech.Heads.Select(Find).Select(bone => (bone, skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse() * forward)).ToArray();
+        if (_heads.Length == 0) throw new InvalidDataException("A creature that speaks has no head.");
+        _jaws = (speech.Jaws ?? []).Select(jaw =>
+        {
+            if (jaw.Open is not { Length: 3 }) throw new InvalidDataException("A jaw opens about three axes.");
+            var turn = axes(new(jaw.Open[0], jaw.Open[1], jaw.Open[2]));
+            return (Find(jaw.Bone), turn.Normalized(), Mathf.DegToRad(turn.Length()));
+        }).ToArray();
+        int Find(string name) => skeleton.FindBone(name) is var bone and >= 0 ? bone : throw new InvalidDataException("A creature that speaks has no bone " + name);
+    }
+
+    internal bool Looking => _target is not null;
+    internal bool HasJaw => _jaws.Length > 0;
+    internal ClassicMouth Mouth { get; set; }
+    internal Vector3 Position => _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_heads[0].Bone).Origin;
+
+    /// <summary>Looks at a place in the world, or nowhere in particular any more.</summary>
+    internal void LookAt(Vector3? target, double delta)
+    {
+        if (target is not null) _target = target;
+        _look = Mathf.MoveToward(_look, target is null ? 0 : 1, (float)delta * LookPerSecond);
+        if (_look == 0) _target = null;
+    }
+
+    /// <summary>Gives every bone back the pose that was there before.</summary>
+    internal void Restore()
+    {
+        foreach (var (bone, turn) in _before) _skeleton.SetBonePoseRotation(bone, turn);
+        _before.Clear();
+    }
+
+    internal void Apply()
+    {
+        Restore();
+        if (_target is { } target)
+            foreach (var (bone, forward) in _heads) Turn(bone, Towards(bone, forward, target));
+        var open = Mouth.Jaw;
+        if (open <= 0) return;
+        foreach (var (bone, axis, angle) in _jaws) Turn(bone, _skeleton.GetBonePoseRotation(bone) * new Quaternion(axis, angle * open));
+        if (HasJaw) return;
+        var nod = new Quaternion(_forward.Cross(Vector3.Up).Normalized(), -Dip * open);
+        foreach (var (bone, _) in _heads) Turn(bone, InParent(bone, nod * Pose(bone)));
+    }
+
+    private Quaternion Towards(int bone, Vector3 forward, Vector3 target)
+    {
+        var pose = Pose(bone);
+        var from = (pose * forward).Normalized();
+        var to = (_skeleton.GlobalTransform.AffineInverse() * target - _skeleton.GetBoneGlobalPose(bone).Origin).Normalized();
+        var angle = from.AngleTo(to);
+        var axis = from.Cross(to);
+        // Straight behind is no direction to turn a head in.
+        if (angle < .001f || axis.LengthSquared() < 1e-6f) return _skeleton.GetBonePoseRotation(bone);
+        var turn = Math.Min(angle, Reach) * Mathf.SmoothStep(0f, 1f, _look);
+        return InParent(bone, new Quaternion(axis.Normalized(), turn) * pose);
+    }
+
+    private Quaternion Pose(int bone) => _skeleton.GetBoneGlobalPose(bone).Basis.GetRotationQuaternion();
+
+    private Quaternion InParent(int bone, Quaternion pose)
+    {
+        var parent = _skeleton.GetBoneParent(bone);
+        return parent < 0 ? pose : (Pose(parent).Inverse() * pose).Normalized();
+    }
+
+    private void Turn(int bone, Quaternion turn)
+    {
+        if (_before.All(row => row.Bone != bone)) _before.Add((bone, _skeleton.GetBonePoseRotation(bone)));
+        _skeleton.SetBonePoseRotation(bone, turn);
+    }
+}

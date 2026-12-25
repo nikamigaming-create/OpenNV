@@ -8,6 +8,7 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Builds the connected land of a campaign and looks at it from given spots of its world map ("x:y:up:yaw:pitch;...").
 /// Arguments: install, campaign, New Vegas data, output folder, spots.
+/// "grid" instead of spots surveys the whole land square by square, "grid:12-30,45" only those squares.
 /// </summary>
 public sealed partial class ClassicLandAudit : Node3D
 {
@@ -23,6 +24,7 @@ public sealed partial class ClassicLandAudit : Node3D
             var country = new ClassicCountry(); AddChild(country); country.Configure(catalog, art, assets); var map = country.Map;
             GD.Print($"OPENNV_CLASSIC_LAND campaign={args[1]} size={map.Width}x{map.Height} metres={map.Width * ClassicCountryMap.Metres}x{map.Height * ClassicCountryMap.Metres} places={map.Places.Length} roads={map.Roads.Count} built={clock.ElapsedMilliseconds}ms missing={country.Growth.Missing.Count}");
             foreach (var row in country.Growth.Missing.Concat(country.Sites.Missing)) GD.Print("  missing " + row);
+            if (LandGrid.Asked(args[4])) { await Survey(country, catalog, assets, args[3], args[4]); GetTree().Quit(); return; }
             foreach (var road in map.Roads) GD.Print($"  road {map.Places.MinBy(place => place.At.DistanceTo(road[0]))!.Name} - {map.Places.MinBy(place => place.At.DistanceTo(road[^1]))!.Name}: {road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres:f0} m");
             foreach (var site in map.Sites) GD.Print($"  site {site.Recipe.Name} at={site.At} level={site.Level:f1} things={site.Recipe.Things.Length}");
             foreach (var place in map.Places) GD.Print($"  place {place.Name} at={place.At} level={place.Level:f1} near={map.Places.Where(other => other != place).Min(other => other.At.DistanceTo(place.At)):f0} ways={string.Join(',', place.Ways.Select(way => Path.GetFileNameWithoutExtension(way.MapPath)))}");
@@ -54,6 +56,7 @@ public sealed partial class ClassicLandAudit : Node3D
             }
             AddChild(new WorldEnvironment { Environment = ClassicCountrySky.Air() }); var sun = ClassicCountrySky.Sun(); AddChild(sun);
             var camera = new Camera3D { Fov = 60, Far = 9000 }; AddChild(camera); camera.MakeCurrent(); var number = 0;
+            RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); GD.Print("  kinds " + country.Growth.Counts);
             foreach (var spot in args[4].Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 // "Name~angle~distance~height" looks at a site made by hand, from the road when the angle is nought.
@@ -76,11 +79,41 @@ public sealed partial class ClassicLandAudit : Node3D
                 camera.Position = Vector3.Up * part[2]; camera.Rotation = new(Mathf.DegToRad(part[4]), Mathf.DegToRad(part[3]), 0);
                 if (DisplayServer.GetName() == "headless") continue;
                 for (var frame = 0; frame < 12; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                if (OS.GetEnvironment("OPENNV_LAND_COST") == "1") await Costs(country, sun);
                 using var picture = GetViewport().GetTexture().GetImage(); picture.SaveJpg(Path.Combine(args[3], $"{++number:00}.jpg"), .88f);
-                GD.Print("  kinds " + country.Growth.Counts); GD.Print($"OPENNV_CLASSIC_LAND_VIEW {number} at={at} high={map.HeightAt(at):f1} patches={country.Land.Patches} things={country.Growth.Drawn} ready={ready}ms fps={Engine.GetFramesPerSecond()}");
+                GD.Print($"OPENNV_CLASSIC_LAND_VIEW {number} at={at} high={map.HeightAt(at):f1} ready={ready}ms card={RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()):f1}ms draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} triangles={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:f1}M");
             }
             GetTree().Quit();
         }
         catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    // How long the card takes for the picture, and how long without each part of the land.
+    private async Task Costs(ClassicCountry country, DirectionalLight3D sun)
+    {
+        await Take("everything");
+        foreach (var part in new Node3D[] { country.Land, country.Growth, country.Sites, country.FarTowns }) { part.Visible = false; await Take("without " + part.Name); part.Visible = true; }
+        sun.ShadowEnabled = false; await Take("without shadows"); sun.ShadowEnabled = true;
+        GetViewport().Scaling3DScale = .5f; await Take("a quarter of the dots"); GetViewport().Scaling3DScale = 1;
+        using var plain = new StandardMaterial3D(); foreach (var bed in country.Growth.GetChildren().OfType<MultiMeshInstance3D>()) bed.MaterialOverride = plain;
+        await Take("everything grown in plain grey"); foreach (var bed in country.Growth.GetChildren().OfType<MultiMeshInstance3D>()) bed.MaterialOverride = null;
+        foreach (var bed in country.Growth.GetChildren().OfType<MultiMeshInstance3D>()) bed.LodBias /= 1000;
+        await Take("everything grown with the fewest corners"); foreach (var bed in country.Growth.GetChildren().OfType<MultiMeshInstance3D>()) bed.LodBias *= 1000;
+        var models = country.Growth.Standing().GroupBy(thing => thing.Shape).ToDictionary(things => things.Key, things => things.First().Model);
+        foreach (var kind in country.Growth.GetChildren().OfType<MultiMeshInstance3D>().GroupBy(bed => models.TryGetValue(bed.Multimesh.Mesh, out var model) ? model.Split('#')[0] : "grass"))
+        {
+            foreach (var bed in kind) bed.Visible = false; await Take($"without {kind.Count()} beds of {kind.Key}"); foreach (var bed in kind) bed.Visible = true;
+        }
+
+        async Task Take(string name)
+        {
+            const int settle = 4, frames = 12; double card = 0, render = 0; var view = GetViewport().GetViewportRid();
+            for (var frame = 0; frame < settle + frames; frame++)
+            {
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (frame < settle) continue;
+                card += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view) / frames; render += (RenderingServer.ViewportGetMeasuredRenderTimeCpu(view) + RenderingServer.GetFrameSetupTimeCpu()) / frames;
+            }
+            GD.Print($"OPENNV_CLASSIC_LAND_VIEW_COST {name} card={card:f1}ms processor={render:f1}ms draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):f0} triangles={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:f1}M");
+        }
     }
 }

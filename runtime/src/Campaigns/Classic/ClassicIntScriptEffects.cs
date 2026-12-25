@@ -48,7 +48,9 @@ internal sealed record ClassicIntScriptEffects
     internal IReadOnlyDictionary<int, (int X, int Y)> AreaPositions { get; init; } = new Dictionary<int, (int, int)>();
     internal ClassicIntMapStartOverride? MapStart { get; init; }
     internal IReadOnlyDictionary<int, (int Intensity, int Distance)> Lights { get; init; } = new Dictionary<int, (int, int)>();
-    /// <summary>Films in the order a script asked for them; -1 is the campaign's ending.</summary>
+    /// <summary>The slides that tell how the campaign ended, and the film after them. Neither has a number of its own in the game.</summary>
+    internal const int ClosingPictures = -1, ClosingFilm = -2;
+    /// <summary>Films in the order a script asked for them.</summary>
     internal IReadOnlyList<int> Films { get; init; } = [];
     internal IReadOnlyDictionary<int, bool> Party { get; init; } = new Dictionary<int, bool>();
     internal int? BarterModifier { get; init; }

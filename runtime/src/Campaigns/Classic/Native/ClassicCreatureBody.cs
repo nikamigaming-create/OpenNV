@@ -82,6 +82,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
         }
         if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
+        if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector);
         _restState = (int)((placed.Fid >> 16) & 0xff);
         _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);
         _animation = animations[role];
@@ -111,11 +112,13 @@ internal sealed partial class ClassicCreatureBody : Node3D
     {
         var sequence = _animation.Sequence;
         var seconds = sequence.StartTime + (float)_phase * (sequence.StopTime - sequence.StartTime);
+        _face?.Restore();
         _animation.ApplySourceTime(seconds);
+        _face?.Apply();
         SetMeta("owned_animation_seconds", seconds);
     }
 
-    internal void Face(Vector3 facing)
+    private void Stand(Vector3 facing)
     {
         // Something killed goes over onto its side. A blow it has no clip for throws it forward or back.
         if (_own is not null) { _own.Basis = Basis.LookingAt(-facing, Vector3.Up).Scaled(Vector3.One * _size); _own.Position = Vector3.Up * _foot; return; }
@@ -139,6 +142,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
         {
             // An action can omit bones animated by its predecessor. Restore
             // the source bind pose before applying the next clip's channels.
+            _face?.Restore();
             _skeleton.ResetSourceBonePoses();
             _skeleton.Node.SetBonePose(_skeleton.BoneIndex(next.Sequence.TargetName), Transform3D.Identity);
             _animation = next;
@@ -150,7 +154,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
         // Walk, attack and reaction timing belong to the original FRM clock.
         _phase = _fallen > 0 ? 0 : !clip ? _phase : action is null && _staticSourceIdle && IsInsideTree()
             ? (_phase + GetProcessDeltaTime() / (_animation.Sequence.StopTime - _animation.Sequence.StartTime)) % 1
-            : Math.Clamp(phase, 0, 1);
+            : action is null && _idle ? (phase + _talked) % 1 : Math.Clamp(phase, 0, 1);
         Publish();
         return true;
     }

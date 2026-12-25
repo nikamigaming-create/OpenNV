@@ -9,5 +9,11 @@
   <ItemGroup>
     <Compile Include="../../runtime/src/Content/ClassicCharacterProfile.cs" Link="ClassicCharacterProfile.cs" />
     <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicTextLayout.cs" Link="ClassicTextLayout.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/ClassicMood.cs" Link="ClassicMood.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicLipTrack.cs" Link="ClassicLipTrack.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicManners.cs" Link="ClassicManners.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicMessageLine.cs" Link="ClassicMessageLine.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicMouth.cs" Link="ClassicMouth.cs" />
+    <Compile Include="../../runtime/src/Campaigns/Classic/Native/ClassicTopics.cs" Link="ClassicTopics.cs" />
   </ItemGroup>
 </Project>

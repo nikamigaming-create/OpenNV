@@ -34,7 +34,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private RuntimeLiveContentSource? _appearanceSource;
     private ClassicOwnedHumanoids? _customHumanoids;
     internal bool Prefer3D { get; set; } = true;
-    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null)
+    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null, ClassicIdentity? who = null)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame);
         if (source is null) return null;
@@ -47,7 +47,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
             return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
+        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken, who);
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -106,8 +106,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal bool IsVaultWall(string path) => Matches(path, Recipe.VaultWallPattern);
     internal bool IsVaultFrame(string path) => Matches(path, Recipe.VaultFramePattern);
 
-    internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy) =>
-        _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon);
+    internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy, ClassicIdentity? who = null) =>
+        _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
     private Node3D OwnCreature(string name)
     {
         var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb"); Finish(model); return model;
@@ -184,48 +184,36 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         uniform float cut;
         varying float whole;
         void vertex() {
-            vec3 stands = MODEL_MATRIX[3].xyz; whole = 1. - smoothstep(48., 74., distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, stands)); VERTEX *= mix(.25, 1., whole);
+            vec3 stands = MODEL_MATRIX[3].xyz;
+            // Each tuft goes at a distance of its own, most of them far off, so that the grass has no edge.
+            float reach = GRASS_REACH * mix(.3, 1., sqrt(fract(sin(dot(stands.xz, vec2(12.9898, 78.233))) * 43758.5453)));
+            whole = 1. - smoothstep(reach * .75, reach, distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, stands)); VERTEX *= mix(.25, 1., whole);
             vec3 sway = (inverse(MODEL_MATRIX) * vec4(sin(TIME * 1.7 + stands.x * .35 + stands.z * .22), 0, cos(TIME * 1.3 + stands.x * .2), 0)).xyz;
             VERTEX += sway * COLOR.a * COLOR.a * .06; NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(0, 1, 0, 0)).xyz);
         }
         void fragment() {
-            vec4 leaf = texture(blades, UV); ALBEDO = leaf.rgb * mix(.55, 1.05, COLOR.r); ALPHA = leaf.a; ALPHA_SCISSOR_THRESHOLD = clamp(cut, .2, .6) + (1. - whole) * .5; ROUGHNESS = 1.; BACKLIGHT = leaf.rgb * .25;
+            vec4 leaf = texture(blades, UV);
+            // Dry grass has bleached in the sun.
+            leaf.rgb = mix(vec3(dot(leaf.rgb, vec3(.3, .59, .11))) * vec3(1.12, 1., .74), leaf.rgb, .45);
+            ALBEDO = leaf.rgb * mix(.55, 1.05, COLOR.r); ALPHA = leaf.a; ALPHA_SCISSOR_THRESHOLD = clamp(cut, .2, .6) + (1. - whole) * .5; ROUGHNESS = 1.; BACKLIGHT = leaf.rgb * .25;
         }
         """;
 
     /// <summary>The meshes of a model that stands still, each with its own materials, to be drawn many times over.</summary>
-    /// <summary>The same thing with far fewer corners, for where it is small in the picture.</summary>
-    internal static Mesh Coarse(Mesh mesh, int corners = 900)
-    {
-        var coarse = NativeHold.Keep(new ArrayMesh()); var fewer = false;
-        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
-        {
-            using var arrays = mesh.SurfaceGetArrays(surface); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-            if (order.Length > Math.Min(180, corners))
-            {
-                using var importer = new ImporterMesh(); importer.AddTriangles(arrays); using var bones = new Godot.Collections.Array(); importer.GenerateLods(60, 25, bones);
-                for (var level = 0; level < importer.GetSurfaceLodCount(0); level++) if (importer.GetSurfaceLodIndices(0, level) is { Length: >= 36 } less && less.Length < order.Length) { order = less; fewer = true; if (less.Length < corners) break; }
-                arrays[(int)Mesh.ArrayType.Index] = order;
-            }
-            coarse.AddTriangles(arrays); coarse.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
-        }
-        return fewer ? coarse : mesh;
-    }
-
-    internal (Mesh Mesh, Transform3D At)[] Parts(string model, bool plant, bool far = false)
+    internal (Mesh Mesh, Transform3D At)[] Parts(string model, bool plant)
     {
         if (OwnStation(model) is { } made) try { return Pieces(made, model); } finally { made.Free(); }
         var library = Source(model.Contains('#') ? model.Split('#')[0] + ".spt" : model);
         if (model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
         {
             // Name of the tree file and of its leaves: "trees/wastelandshrub01#WastelandShrub01Foliage.dds#3.spt", the last its seed.
-            var words = model[..^4].Split('#'); var shape = Presentation.Rendering.RuntimeNativeSpeedTree.Shape(library, words[0].Replace('/', '\\') + ".spt", words[1], int.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture), RuntimeConfiguration.Load().World.GameUnitsToMeters);
-            return [(far ? shape.Far : shape.Near, Transform3D.Identity)];
+            var words = model[..^4].Split('#');
+            return [(Presentation.Rendering.RuntimeNativeSpeedTree.Shape(library, words[0].Replace('/', '\\') + ".spt", words[1], int.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture), RuntimeConfiguration.Load().World.GameUnitsToMeters), Transform3D.Identity)];
         }
         if (!library.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
         if (model.StartsWith("meshes/landscape/grass/", StringComparison.OrdinalIgnoreCase))
         {
-            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model); var look = NativeHold.Keep(new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram } });
+            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model); var look = NativeHold.Keep(new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram.Replace("GRASS_REACH", $"{ClassicCountryGrowth.GrassReach:f1}") } });
             look.SetShaderParameter("blades", blades.Texture); look.SetShaderParameter("cut", blades.AlphaCutoff); blades.Mesh.SurfaceSetMaterial(0, look);
             return [(blades.Mesh, new(new Basis(new(units, 0, 0), new(0, 0, -units), new(0, units, 0)), Vector3.Zero))];
         }

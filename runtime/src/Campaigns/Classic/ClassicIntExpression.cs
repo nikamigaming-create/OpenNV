@@ -47,6 +47,7 @@ internal sealed record ClassicIntExpressionContext(
     IReadOnlyDictionary<(int Object, int Skill), int>? Skills = null,
     IReadOnlyDictionary<int, int>? CritterStates = null,
     bool VoidCritterAddTrait = false,
+    int? OpinionVariable = null,
     IReadOnlyDictionary<int, int>? PartyMembersByPid = null,
     Action<int>? RequestElevator = null,
     Func<int, int>? ObjectArt = null,

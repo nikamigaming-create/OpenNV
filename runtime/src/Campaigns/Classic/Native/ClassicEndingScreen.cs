@@ -3,7 +3,7 @@ using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-/// <summary>Shows the closing slides with their recorded narration and subtitles.</summary>
+/// <summary>Shows pictures with their recorded narration and subtitles: how the story ended, or how the player did.</summary>
 internal sealed partial class ClassicEndingScreen : Control
 {
     private ClassicPlayerSession _player = null!;
@@ -18,7 +18,7 @@ internal sealed partial class ClassicEndingScreen : Control
     private AudioStreamPlayer? _voice;
     private bool _paused;
 
-    internal static ClassicEndingScreen Open(Node owner, ClassicArtCache art, ClassicPlayerSession player, Action done)
+    internal static ClassicEndingScreen Open(Node owner, ClassicArtCache art, ClassicPlayerSession player, ClassicEnding[] slides, Action done)
     {
         var layer = new CanvasLayer { Name = "ClassicEndingLayer", Layer = 12, ProcessMode = ProcessModeEnum.Always };
         owner.AddChild(layer);
@@ -32,7 +32,7 @@ internal sealed partial class ClassicEndingScreen : Control
             _art = art,
             _done = done,
             _font = new(art.Read("font1.aaf"), art.Read("color.pal"), 32767),
-            _slides = ClassicEndings.Choose(player),
+            _slides = slides,
         };
         layer.AddChild(screen);
         screen.TreeExiting += layer.QueueFree;
@@ -94,9 +94,7 @@ internal sealed partial class ClassicEndingScreen : Control
         var spoken = _elapsed / Math.Max(.1, _length - 1.5) * total;
         var line = _lines.TakeWhile(text => (spoken -= text.Length) > 0).Count();
         if (line >= _lines.Length) return;
-        DrawSetTransform(stage.Position, 0, new(scale, scale));
-        DrawRect(new Rect2(40, 424, 560, 46), new Color(0, 0, 0, .55f));
-        _font.Draw(this, _lines[line], new Rect2(50, 426, 540, 42), HorizontalAlignment.Center, VerticalAlignment.Center, 4, tint: new("fbeabc"));
+        ClassicSubtitle.Draw(this, _font, canvas.Size, _lines[line], new("fbeabc"));
     }
 
     public override void _Input(InputEvent input)

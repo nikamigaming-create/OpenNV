@@ -26,7 +26,7 @@ public sealed partial class ClassicStudioAudit : Node
             var studio = args.Last() == "--talk" ? Presentation.Speech.RuntimeVoiceStudio.Start(this) : null;
             if (campaign == "fallout-1")
             {
-                var browser = new ClassicWorldBrowser(); AddChild(browser);
+                var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
                 browser.Configure(Fallout1OwnedContentSource.LoadInstall(args[0]), save, args[1]);
             }
             else if (campaign == "fallout-2")

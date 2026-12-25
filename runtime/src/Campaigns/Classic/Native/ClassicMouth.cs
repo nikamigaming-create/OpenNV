@@ -1,0 +1,24 @@
+namespace OpenNV.Runtime.Campaigns.Classic.Native;
+
+/// <summary>How far each shape of a talking mouth is taken, from 0 to 1. All zero is a mouth at rest.</summary>
+internal readonly record struct ClassicMouth(float Open, float Teeth, float Smile, float Lip, float Tongue, float Pressed, float Round, float Small)
+{
+    /// <summary>The nine pictures the original draws a talking head with: at rest, wide open, teeth, half open smile, lip under teeth,
+    /// tongue behind the teeth, pressed shut, round, and small and round.</summary>
+    private static readonly ClassicMouth[] Pictures =
+    [
+        default, new() { Open = 1 }, new() { Teeth = 1 }, new() { Smile = 1 }, new() { Lip = 1 },
+        new() { Tongue = 1 }, new() { Pressed = 1 }, new() { Round = 1 }, new() { Small = 1 },
+    ];
+
+    internal static ClassicMouth Picture(int number) => Pictures[number];
+
+    /// <summary>How far the lower jaw is down, for a face that has nothing else to move.</summary>
+    internal float Jaw => .95f * Open + .25f * Teeth + .5f * Smile + .12f * Lip + .45f * Tongue + Round + .35f * Small;
+
+    public static ClassicMouth operator +(ClassicMouth a, ClassicMouth b) => new(a.Open + b.Open, a.Teeth + b.Teeth, a.Smile + b.Smile,
+        a.Lip + b.Lip, a.Tongue + b.Tongue, a.Pressed + b.Pressed, a.Round + b.Round, a.Small + b.Small);
+
+    public static ClassicMouth operator *(ClassicMouth mouth, float share) => new(mouth.Open * share, mouth.Teeth * share, mouth.Smile * share,
+        mouth.Lip * share, mouth.Tongue * share, mouth.Pressed * share, mouth.Round * share, mouth.Small * share);
+}

@@ -34,6 +34,7 @@ internal sealed partial class ClassicPlayerController : Node3D
     internal ClassicPlayerBody? Body => _body;
     internal event Action<ClassicMapExit>? ExitRequested;
     internal event Action? MenuRequested;
+    internal event Action<IReadOnlyList<string>>? FilmsRequested;
     private bool _trackedView;
 
     internal void Configure(IFalloutClassicOwnedSource source, ClassicWorldPreview world, ClassicPlayerSession player,
@@ -513,7 +514,11 @@ internal sealed partial class ClassicPlayerController : Node3D
     private bool PublishMessages()
     {
         var messages = Player.Doors.TakeMessages();
-        foreach (var message in messages) Hud.Message(message);
+        foreach (var message in messages)
+        {
+            Hud.Message(message);
+            Player.Meet(message);
+        }
         var floats = Player.Doors.TakeFloatingMessages();
         foreach (var effect in floats)
         {
@@ -521,7 +526,8 @@ internal sealed partial class ClassicPlayerController : Node3D
             if (effect.ObjectHandle is { } handle && effect.Text is { } text)
             {
                 var line = effect.MessageList > 0 ? Player.Doors.Messages.Line(effect.MessageList, effect.MessageId)
-                    : new ClassicMessageLine(text, null);
+                    : Player.Doors.Messages.Joined(text, effect.Lines);
+                Player.Meet(text);
                 Speak(handle, line with { Text = text }, $"{effect.MessageList}/{effect.MessageId}");
             }
         }

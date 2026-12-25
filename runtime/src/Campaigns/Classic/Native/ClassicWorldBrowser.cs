@@ -1,6 +1,7 @@
 using OpenNV.Runtime.Gameplay.Settings;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Presentation.OpenXR;
 using OpenNV.Runtime.Campaigns.Fallout1;
@@ -26,7 +27,7 @@ internal sealed partial class ClassicWorldBrowser : Node
     private ClassicOwnedWorldAssets? _worldAssets;
     private ClassicAuthoredScenery? _authoredScenery;
     private ClassicCharacterDraft? _choice;
-    private Button _start = null!, _continue = null!, _browse = null!, _choose = null!, _studio = null!;
+    private Button _start = null!, _continue = null!, _intro = null!, _browse = null!, _choose = null!, _studio = null!;
     private Control _inspection = null!;
     private Control _panel = null!;
     private Button _resume = null!, _save = null!;
@@ -126,15 +127,22 @@ internal sealed partial class ClassicWorldBrowser : Node
         _save.Pressed += () => PlayerController?.Save();
         _start = new Button { Name = "ClassicEnterWorld", Text = "Enter cave" }; actions.AddChild(_start);
         _continue = new Button { Name = "ClassicContinue", Text = "Continue" }; actions.AddChild(_continue);
+        _intro = new Button { Name = "ClassicIntro", Text = "Intro", TooltipText = "The films the game opens with." }; actions.AddChild(_intro);
+        _intro.Pressed += () => Show(ClassicFilms.Opening(_campaign), () => { });
         _browse = new Button { Name = "ClassicReturnToBrowser", Text = "Save and return to map browser", Visible = false }; actions.AddChild(_browse);
         var land = new CheckButton { Name = "ClassicConnectedLand", Text = "Connected land", ButtonPressed = OpenCountry, TooltipText = "On: towns lie in one land you walk or drive across, and M still opens the travel map.\nOff: leaving a town opens the travel map. Counts from the next place you enter." };
         actions.AddChild(land); land.Toggled += on => Try(() => { _settings.SetConnectedLand(on); });
+        var films = new CheckButton { Name = "ClassicStagedFilms", Text = "Films in 3D", ButtonPressed = _settings.StagedFilms, TooltipText = "On: a film that was redone in 3D plays that way, and every other one as the original.\nOff: the original films." };
+        actions.AddChild(films); films.Toggled += on => Try(() => _settings.SetStagedFilms(on));
         _start.Pressed += () => Try(() =>
         {
             if (File.Exists(_savePath)) throw new InvalidOperationException("A game already occupies this save slot. Use Continue.");
             if (_choice is null) throw new InvalidOperationException("Choose and save a character first.");
-            Enter(ClassicPlayerSession.Begin(_source, _choice, _initializationContract, combatContracts: _combatContracts));
-            PlayerController!.Player.Save(_savePath); RefreshActions();
+            Show([ClassicFilms.NewGame(_campaign)], () => Try(() =>
+            {
+                Enter(ClassicPlayerSession.Begin(_source, _choice, _initializationContract, combatContracts: _combatContracts));
+                PlayerController!.Player.Save(_savePath);
+            }));
         });
         _continue.Pressed += () => Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatContracts: _combatContracts)));
         _browse.Pressed += () => Try(() =>
@@ -154,13 +162,19 @@ internal sealed partial class ClassicWorldBrowser : Node
         SetMenuOpen(_xr is not null);
         if (DisplayServer.GetName() != "headless" && File.Exists(_savePath))
             Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatContracts: _combatContracts)));
+        else if (!File.Exists(_savePath)) Show(ClassicFilms.Opening(_campaign), () => { });
     }
+
+    /// <summary>Off for tools that press buttons and cannot sit through a film.</summary>
+    internal bool ShowsFilms { get; init; } = DisplayServer.GetName() != "headless";
+    private void Show(IReadOnlyList<string> films, Action then) =>
+        ClassicFilmScreen.Show(this, _source, ShowsFilms ? films : [], _settings.StagedFilms, then);
 
     private void RefreshActions()
     {
         if (_start is null) return;
         var active = PlayerController is not null;
-        _inspection.Visible = !active; _start.Visible = !active; _continue.Visible = !active;
+        _inspection.Visible = !active; _start.Visible = !active; _continue.Visible = !active; _intro.Visible = !active;
         _panel.Visible = (_xr is null && !active) || _menuOpen || _error.Visible;
         _resume.Visible = active; _save.Visible = active;
         _start.Disabled = active || _choice is null || File.Exists(_savePath);
@@ -335,6 +349,7 @@ internal sealed partial class ClassicWorldBrowser : Node
         if (_xr is not null) controller.SetTrackedBoard(_xr.BoardActive ? _xr.Camera : null);
         controller.ExitRequested += exit => Callable.From(() => Try(() => Transition(exit))).CallDeferred();
         controller.MenuRequested += () => SetMenuOpen(true);
+        controller.FilmsRequested += films => Show(films, () => { });
         var afield = player.Afield; Surround(controller);
         if (afield && player.WorldPosition is { } left && Country() is { } land) controller.Resume(land, new(left.X, left.Y));
         GD.Print($"OPENNV_CLASSIC_PLAYER_ENTER name={player.Choice.Character.Name} map={player.MapPath} tile={player.Tile} " +
@@ -400,6 +415,7 @@ internal sealed partial class ClassicWorldBrowser : Node
             if (_xr is not null) controller.SetTrackedBoard(_xr.BoardActive ? _xr.Camera : null);
             controller.ExitRequested += destination => Callable.From(() => Try(() => Transition(destination))).CallDeferred();
             controller.MenuRequested += () => SetMenuOpen(true);
+            controller.FilmsRequested += films => Show(films, () => { });
             player.Save(_savePath);
         }
         catch when (!afield)

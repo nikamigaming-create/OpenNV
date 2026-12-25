@@ -4,7 +4,12 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal sealed record ClassicResident(Fallout1NativeMapObject Object, int ScriptIndex);
+internal sealed record ClassicResident(Fallout1NativeMapObject Object, int ScriptIndex)
+{
+    /// <summary>Who a companion already was before coming here. Worked out again from the journey whenever a game is loaded.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ClassicIdentity? Origin { get; init; }
+}
 internal sealed record ClassicResidentBirth(int Handle, ClassicIntObjectCreationRequest Request, int Tile, int Elevation, int Rotation,
     int? Equipped, ClassicIntItemInstance? Instance)
 {
@@ -97,7 +102,7 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
         };
         return level with
         {
-            Residents = [.. level.Residents, new(arrival, script)],
+            Residents = [.. level.Residents, new(arrival, script) { Origin = catalog.People.Who(from, source) }],
             Objects = level.Objects with { TotalTopLevelObjects = checked(level.Objects.TotalTopLevelObjects + 1), TopLevelObjects = [.. level.Objects.TopLevelObjects, arrival] }
         };
     }

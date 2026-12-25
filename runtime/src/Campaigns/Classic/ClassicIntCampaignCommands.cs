@@ -293,7 +293,7 @@ internal static class ClassicIntCampaignCommands
                 return true;
             case 0x8146: // endgame_slideshow
             case 0x8148: // endgame_movie
-                run.Effects = run.Effects with { Films = [.. run.Effects.Films, opcode == 0x8146 ? -1 : -2] };
+                run.Effects = run.Effects with { Films = [.. run.Effects.Films, opcode == 0x8146 ? ClassicIntScriptEffects.ClosingPictures : ClassicIntScriptEffects.ClosingFilm] };
                 return true;
             case 0x8124: // party_add(critter)
             case 0x8125: // party_remove(critter)

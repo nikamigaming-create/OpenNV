@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
@@ -11,8 +10,28 @@ internal sealed partial class ClassicPlayerController
 {
     private readonly Dictionary<int, SpatialSpeech> _speaking = [];
 
-    private ClassicPlayerBody? SpeakerBody(int serial) => _world.GetChildren().OfType<ClassicPlayerBody>()
-        .FirstOrDefault(body => body.HasMeta("source_serial") && body.GetMeta("source_serial").AsInt32() == serial);
+    private IClassicSpeaker? SpeakerBody(int serial) => _world.GetChildren()
+        .FirstOrDefault(body => body is IClassicSpeaker && body.HasMeta("source_serial") && body.GetMeta("source_serial").AsInt32() == serial) as IClassicSpeaker;
+
+    /// <summary>How long words take to say when nobody knows before they are said.</summary>
+    private const double LettersPerSecond = 14;
+
+    /// <summary>What a mouth does by the loudness of a voice alone.</summary>
+    private static ClassicMouth Heard(SpeechShape voice) =>
+        new() { Open = .45f * voice.Open, Round = .36f * voice.Round, Smile = .27f * voice.Wide, Lip = .48f * voice.Friction };
+
+    /// <summary>Lets a body say what is heard: by the movements that were made for a recording, or else by how loud it is.</summary>
+    private static void Embody(SpatialSpeech speech, IClassicSpeaker speaker, ClassicRecordedLine? recording, double length)
+    {
+        var lip = recording?.Lip;
+        speech.Follow(seconds =>
+        {
+            if (!IsInstanceValid(speaker as Node)) return;
+            speaker.Say(seconds, length);
+            if (lip is not null) speaker.Shape(seconds is { } now ? lip.At(now) : default);
+        });
+        if (lip is null) speech.BindFace(voice => { if (IsInstanceValid(speaker as Node)) speaker.Shape(Heard(voice)); }, recording?.Pcm);
+    }
 
     private void InterruptSpeaker(int handle)
     {
@@ -36,8 +55,7 @@ internal sealed partial class ClassicPlayerController
         {
             if (Player.MapPath != map || Player.Elevation != elevation) return null;
             if (actor is not null && !Player.ActorMotion.Visible(actor)) return null;
-            if (IsInstanceValid(body) && body!.IsInsideTree())
-                return body.Actor.HeadTargetPoint ?? body.GlobalPosition + Vector3.Up * (1.55f * body.Scale.Y);
+            if (body is Node3D node && IsInstanceValid(node) && node.IsInsideTree()) return body.FacePosition;
             if (actor is null) return _position.GlobalPosition + Vector3.Up * 1.57f;
             var point = Fo1HexMath.Center(Player.ActorMotion.Tile(map, actor));
             return _world.ToGlobal(_world.Relief.Foot(point) + Vector3.Up * 1.55f);
@@ -47,11 +65,9 @@ internal sealed partial class ClassicPlayerController
             var settings = Player.Catalog.SpeechSettings;
             if (!settings.Enabled || settings.Master == 0 || settings.Effects == 0) return;
             SpatialSpeech? speech;
-            byte[]? pcm = null;
-            if (line.VoiceCue is { } cue)
+            var sound = Player.Catalog.Speech.Decode(line);
+            if (sound is not null)
             {
-                var sound = Player.Catalog.Speech.Decode(cue);
-                pcm = sound.Pcm;
                 var stream = NativeHold.Keep(new AudioStreamWav
                 {
                     Format = AudioStreamWav.FormatEnum.Format16Bits,
@@ -72,11 +88,10 @@ internal sealed partial class ClassicPlayerController
                 speech = studio.Speak(this, role, line.Text, Anchor, settings.Decibels);
                 if (speech is null) return;
             }
-            if (body?.Actor is { HasSpeechShapes: true } face)
-                speech.BindFace(shape => { if (IsInstanceValid(face)) face.AnimateSpeechEnvelope(shape); }, pcm);
+            if (body is not null) Embody(speech, body, sound, sound?.Seconds ?? line.Text.Length / LettersPerSecond);
             _speaking.Add(handle, speech);
             speech.Completed += () => _speaking.Remove(handle);
-            GD.Print($"OPENNV_CLASSIC_SPEECH map={map} handle={handle} line={source} recorded={line.VoiceCue is not null} spatial=true face={speech.Articulate is not null}");
+            GD.Print($"OPENNV_CLASSIC_SPEECH map={map} handle={handle} line={source} recorded={sound is not null} lip={sound?.Lip is not null} spatial=true speaks={body?.SpeaksWith ?? "nothing"}");
         }
         catch (Exception e) when (e is NotSupportedException or InvalidOperationException or InvalidDataException or
             IOException or UnauthorizedAccessException or OverflowException)
@@ -85,14 +100,6 @@ internal sealed partial class ClassicPlayerController
         }
     }
 
-    private VoiceCasting Casting(Fallout1NativeMapObject actor)
-    {
-        var bytes = Player.Catalog.Read(actor.Prototype.LogicalPath!, out _);
-        if (bytes.Length is not (412 or 416)) throw new InvalidDataException("Unknown speaker prototype layout.");
-        int Stat(int index) => checked(BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(48 + index * 4)) +
-            BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(188 + index * 4)));
-        var female = Stat(34) switch { 0 => false, 1 => true, _ => throw new InvalidDataException("Unknown actor sex.") };
-        var role = Stat(33) switch { > 0 and < 22 => "young", >= 60 => "senior", _ => "adult" };
-        return VoiceCasting.For($"{Player.Choice.Campaign}/{actor.Pid}/{actor.ObjectId}", female, role);
-    }
+    private VoiceCasting Casting(Fallout1NativeMapObject actor) =>
+        ClassicVoices.For(Player.Catalog.Campaign, Player.Catalog.People.Who(Player.Level, actor));
 }

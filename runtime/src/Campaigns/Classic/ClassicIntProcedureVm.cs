@@ -116,9 +116,17 @@ internal sealed record ClassicIntDialogueStart(
     int Head,
     int Background);
 
+/// <summary>Words a script put together itself, and the message lines it took them from.</summary>
+internal sealed record ClassicIntText(string Words, int[] Lines)
+{
+    internal static ClassicIntText Unsaid(string words) => new(words, []);
+}
+
 internal sealed record ClassicIntDialogueReply(int MessageList, int MessageId)
 {
-    public string? ComposedText { get; init; }
+    public ClassicIntText? Composed { get; init; }
+    /// <summary>How hearing this is taken when it leaves nothing to answer.</summary>
+    public int Reaction { get; init; } = ClassicMoods.Indifferent;
 }
 
 internal sealed record ClassicIntDialogueOption(
@@ -128,7 +136,7 @@ internal sealed record ClassicIntDialogueOption(
     int TargetProcedureIndex,
     int Reaction)
 {
-    public string? ComposedText { get; init; }
+    public ClassicIntText? Composed { get; init; }
 }
 
 /// <summary>Lasting injuries a script inflicts or heals: crippled legs, crippled arms and blindness.</summary>
@@ -536,7 +544,7 @@ internal sealed record ClassicIntProcedureState(
 // Private interpreter frames. Only used while a conversation owns the
 // player's input. The dialogue UI never supplies an instruction address.
 internal sealed record ClassicIntDialogueFrame(ClassicIntProgram Program, string Entry, ClassicIntProcedure Procedure,
-    int Offset, int ReturnValue, int? GlobalBase, int[] Values, int[] Addresses, int[] Bases, Dictionary<int, string> Strings,
+    int Offset, int ReturnValue, int? GlobalBase, int[] Values, int[] Addresses, int[] Bases, Dictionary<int, ClassicIntText> Strings,
     (int Offset, ClassicIntProcedure Procedure, int BaseDepth, int AddressDepth)[] Calls);
 
 internal sealed record ClassicIntProcedureResult(
@@ -561,6 +569,8 @@ internal sealed record ClassicIntMessageEffect(
     int? Color)
 {
     internal string? Text { get; init; }
+    /// <summary>The message lines a text was put together from.</summary>
+    internal int[] Lines { get; init; } = [];
 }
 
 internal static class ClassicIntProcedureVm
@@ -794,7 +804,7 @@ internal static class ClassicIntProcedureVm
         var initializing = initializeModule && program.ModuleInitializer is not null;
         if (initializeModule && (procedure != program.StartupProcedure || source.ValueStack.Count != 0))
             throw new InvalidOperationException("Module initialization requires its startup procedure and an empty value stack.");
-        var strings = new Dictionary<int, string>(resume?.Strings ?? []);
+        var strings = new Dictionary<int, ClassicIntText>(resume?.Strings ?? []);
         var fractions = new Dictionary<int, double>();
         var current = initializing ? program.ModuleInitializer! : entry;
         var offset = current.BodyOffset;
@@ -1777,7 +1787,8 @@ internal static class ClassicIntProcedureVm
                             throw Failure(program, procedure, offset,
                                 "dialogue-already-started");
                         dialogueStart = new ClassicIntDialogueStart(
-                            messageList, obj, mood, head, background);
+                            messageList, obj, (int)ClassicMoods.Opening(mood, game.OpinionVariable is { } opinion ? scriptLocals.GetValueOrDefault(opinion) : null),
+                            head, background);
                         dialogueReady = false;
                         break;
                     }
@@ -1795,7 +1806,7 @@ internal static class ClassicIntProcedureVm
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
                             messageList, messageId)
-                        { ComposedText = strings.GetValueOrDefault(messageId) });
+                        { Composed = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GiqOption:
@@ -1813,7 +1824,7 @@ internal static class ClassicIntProcedureVm
                                 "dialogue-option-target");
                         dialogueOptions.Add(new ClassicIntDialogueOption(
                             intelligence, messageList, messageId, target, reaction)
-                        { ComposedText = strings.GetValueOrDefault(messageId) });
+                        { Composed = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case GsayMessage:
@@ -1821,12 +1832,12 @@ internal static class ClassicIntProcedureVm
                         if (dialogueStart is null)
                             throw Failure(program, procedure, offset,
                                 "dialogue-message-before-start");
-                        _ = Pop(stack, program, procedure, offset);
+                        var reaction = Pop(stack, program, procedure, offset);
                         var messageId = Pop(stack, program, procedure, offset);
                         var messageList = Pop(stack, program, procedure, offset);
                         dialogueReplies.Add(new ClassicIntDialogueReply(
                             messageList, messageId)
-                        { ComposedText = strings.GetValueOrDefault(messageId) });
+                        { Composed = strings.GetValueOrDefault(messageId), Reaction = reaction });
                         dialogueReady = true;
                         if (yieldDialogue) return Suspend(next);
                         break;
@@ -1841,7 +1852,7 @@ internal static class ClassicIntProcedureVm
                     if (dialogueReplies.Count == 0)
                     {
                         if (dialogueOptions.Count == 0) { dialogueReady = true; break; }
-                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { ComposedText = "" });
+                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { Composed = ClassicIntText.Unsaid("") });
                     }
                     dialogueReady = true;
                     if (yieldDialogue) return Suspend(next);
@@ -2033,7 +2044,7 @@ internal static class ClassicIntProcedureVm
                 case 0x8028: // procedure index by name
                     {
                         var handle = Pop(stack, program, procedure, offset);
-                        var name = strings.GetValueOrDefault(handle) ?? program.StringReferences.GetValueOrDefault(handle)
+                        var name = strings.GetValueOrDefault(handle)?.Words ?? program.StringReferences.GetValueOrDefault(handle)
                             ?? throw Failure(program, procedure, offset, "called-procedure-name");
                         var found = program.ProcedureOrder.Select((row, index) => (row, index))
                             .Where(row => row.row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -2091,7 +2102,7 @@ internal static class ClassicIntProcedureVm
                         var messageList = Pop(stack, program, procedure, offset);
                         if (target < 0 || target >= program.ProcedureOrder.Count) throw Failure(program, procedure, offset, "dialogue-option-target");
                         dialogueOptions.Add(new ClassicIntDialogueOption(0, messageList, messageId, target, reaction)
-                        { ComposedText = strings.GetValueOrDefault(messageId) });
+                        { Composed = strings.GetValueOrDefault(messageId) });
                         break;
                     }
                 case 0x80e4: // load_map(name or index, entrance)
@@ -2100,7 +2111,7 @@ internal static class ClassicIntProcedureVm
                         var destination = Pop(stack, program, procedure, offset);
                         // The value's type decides between a name and an index.
                         var pushed = current.Instructions.Where(row => row.Offset < offset).TakeLast(2).ToArray();
-                        var name = strings.GetValueOrDefault(destination) ??
+                        var name = strings.GetValueOrDefault(destination)?.Words ??
                             (pushed.Length == 2 && pushed[0].Opcode == PushReference ? Read(program.StringReferences, destination, program, procedure, offset, "map-name") : null);
                         if (name is null && (pushed.Length != 2 || pushed[0].Opcode != PushInteger))
                             throw Failure(program, procedure, offset, "map-destination-type");
@@ -2196,10 +2207,16 @@ internal static class ClassicIntProcedureVm
                     stack.Add(Pop(stack, program, procedure, offset) >> 16 & 0xff);
                     break;
                 case 0x80a2: // script_returns(value): retained by the caller, which reads the override flag instead
-                case 0x80e0: // dialogue_reaction(value)
                 case 0x806b: // Writes its value to the original debug window.
                     _ = Pop(stack, program, procedure, offset);
                     break;
+                case 0x80e0: // dialogue_reaction(value): below nothing pleases the speaker, above it offends
+                    {
+                        var reaction = Pop(stack, program, procedure, offset);
+                        if (dialogueStart is { } talk)
+                            dialogueStart = talk with { Mood = (int)ClassicMoods.After(ClassicMoods.Read(talk.Mood), ClassicMoods.Indifferent + reaction) };
+                        break;
+                    }
                 case 0x800f: // exit_prog
                     if (initializing) throw Failure(program, procedure, offset, "module-exited-before-startup");
                     stack.Clear();
@@ -2211,9 +2228,9 @@ internal static class ClassicIntProcedureVm
                 case 0x8054: // say_message(name, text)
                     {
                         if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-reply-before-start");
-                        var text = Text(Pop(stack, program, procedure, offset));
+                        var text = Spoken(Pop(stack, program, procedure, offset));
                         _ = Pop(stack, program, procedure, offset);
-                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { ComposedText = text });
+                        dialogueReplies.Add(new ClassicIntDialogueReply(0, 0) { Composed = text });
                         if (instruction.Opcode == 0x8052) break;
                         dialogueReady = true;
                         if (yieldDialogue) return Suspend(next);
@@ -2223,9 +2240,9 @@ internal static class ClassicIntProcedureVm
                     {
                         if (dialogueStart is null) throw Failure(program, procedure, offset, "dialogue-option-before-start");
                         var target = Pop(stack, program, procedure, offset);
-                        var text = Text(Pop(stack, program, procedure, offset));
+                        var text = Spoken(Pop(stack, program, procedure, offset));
                         if (target < 0 || target >= program.ProcedureOrder.Count) throw Failure(program, procedure, offset, "dialogue-option-target");
-                        dialogueOptions.Add(new ClassicIntDialogueOption(0, 0, 0, target, 50) { ComposedText = text });
+                        dialogueOptions.Add(new ClassicIntDialogueOption(0, 0, 0, target, ClassicMoods.Indifferent) { Composed = text });
                         break;
                     }
                 case 0x804d: // say_end
@@ -2627,27 +2644,41 @@ internal static class ClassicIntProcedureVm
             return NextOffset(current, resultConsumerOffset);
         }
 
-        string Text(int handle) => strings.GetValueOrDefault(handle) ?? game.MessageSource?.TextForHandle(handle) ??
-            program.StringReferences.GetValueOrDefault(handle) ?? throw Failure(program, procedure, offset, "string-reference");
+        string Text(int handle) => Spoken(handle).Words;
 
-        int Compose(string value)
+        ClassicIntText Spoken(int handle) => KnownText(handle) ??
+            (program.StringReferences.GetValueOrDefault(handle) is { } literal ? ClassicIntText.Unsaid(literal) : null) ??
+            throw Failure(program, procedure, offset, "string-reference");
+
+        ClassicIntText? KnownText(int handle) => strings.GetValueOrDefault(handle) ??
+            (game.MessageSource?.TextForHandle(handle) is { } line ? new ClassicIntText(line, [handle]) : null);
+
+        int Compose(string value) => Keep(ClassicIntText.Unsaid(value));
+
+        int Keep(ClassicIntText text)
         {
             // The zero-list handle range is reserved for transient VM text.
-            if (strings.Count >= ushort.MaxValue || value.Length > ushort.MaxValue)
+            if (strings.Count >= ushort.MaxValue || text.Words.Length > ushort.MaxValue)
                 throw Failure(program, procedure, offset, "dynamic-text-overflow");
             var handle = int.MinValue + strings.Count;
-            strings.Add(handle, value);
+            strings.Add(handle, text);
             return handle;
         }
 
         int Sum(int left, int right)
         {
-            var a = strings.GetValueOrDefault(left) ?? game.MessageSource?.TextForHandle(left);
-            var b = strings.GetValueOrDefault(right) ?? game.MessageSource?.TextForHandle(right);
+            var (a, b) = (KnownText(left), KnownText(right));
             if (a is null && b is null) return unchecked(left + right);
-            return Compose((a ?? left.ToString(CultureInfo.InvariantCulture)) +
-                (b ?? right.ToString(CultureInfo.InvariantCulture)));
+            a ??= ClassicIntText.Unsaid(Written(left));
+            b ??= ClassicIntText.Unsaid(Written(right));
+            return Keep(new(a.Words + b.Words, [.. a.Lines, .. b.Lines]));
         }
+
+        // The stack holds a text of the program by its place, which looks like any other number.
+        // It is the text if this procedure pushed that very place as one.
+        string Written(int value) =>
+            current.Instructions.Any(row => row.Offset < offset && row.Opcode == PushReference && row.Operand == value) &&
+            program.StringReferences.TryGetValue(value, out var literal) ? literal : value.ToString(CultureInfo.InvariantCulture);
 
         ClassicIntMessageEffect MessageEffect(
             int handle,
@@ -2655,7 +2686,7 @@ internal static class ClassicIntProcedureVm
             int? color)
         {
             if (strings.TryGetValue(handle, out var composed))
-                return new(0, 0, handle, objectHandle, color) { Text = composed };
+                return new(0, 0, handle, objectHandle, color) { Text = composed.Words, Lines = composed.Lines };
             if (game.MessageSource is not null && handle < 0)
                 return game.MessageSource.Resolve(handle, objectHandle, color);
             var matches = game.MessageHandles

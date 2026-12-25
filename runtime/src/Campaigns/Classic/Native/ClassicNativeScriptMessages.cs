@@ -5,8 +5,6 @@ using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal sealed record ClassicMessageLine(string Text, string? VoiceCue);
-
 /// <summary>Original script message lists, read on demand. Stable handles survive saved INT variables.</summary>
 internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : IClassicIntMessageSource
 {
@@ -17,6 +15,7 @@ internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : I
     internal IReadOnlyCollection<string> AbsentLines => _absent;
     private IReadOnlyList<string>? _scripts;
     private readonly Dictionary<int, Dictionary<int, ClassicMessageLine>> _lists = [];
+    private readonly Dictionary<int, ClassicTopics> _topics = [];
 
     public int Handle(int list, int id)
     {
@@ -42,9 +41,10 @@ internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : I
             ? entries.GetValueOrDefault(handle & 0xffff)?.Text : null;
     }
 
-    internal ClassicMessageLine Spoken(int list, int id, string? text)
+    /// <summary>What is said for a line, or for words a script put together itself. Those are heard as the recordings of their parts.</summary>
+    internal ClassicMessageLine Spoken(int list, int id, ClassicIntText? composed)
     {
-        if (text is not null) return new(text, null);
+        if (composed is not null) return Joined(composed.Words, composed.Lines);
         if (id < 0)
         {
             var message = Resolve(id, null, null);
@@ -53,21 +53,42 @@ internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : I
         return Line(list, id);
     }
 
+    internal ClassicMessageLine Joined(string words, int[] handles)
+    {
+        var cues = handles.Select(handle => Spoken(0, handle, null).VoiceCue).OfType<string>().ToArray();
+        return new(words, cues.FirstOrDefault()) { LaterCues = cues.Skip(1).ToArray() };
+    }
+
+    /// <summary>What somebody can be asked about, from the list their own words come from.</summary>
+    internal ClassicTopics Topics(int list)
+    {
+        if (_topics.TryGetValue(list, out var topics)) return topics;
+        return _topics[list] = ClassicTopics.Read(List(list) ?? []);
+    }
+
+    internal IEnumerable<int> Recorded(int list) => (List(list) ?? []).Where(row => row.Value.VoiceCue is not null).Select(row => row.Key);
+
     internal ClassicMessageLine Line(int list, int id)
+    {
+        if (List(list)?.TryGetValue(id, out var text) == true) return text;
+        _absent.Add($"{list}:{id}");
+        return Absent;
+    }
+
+    private Dictionary<int, ClassicMessageLine>? List(int list)
     {
         if (!_lists.TryGetValue(list, out var messages))
         {
             _scripts ??= Fallout1NativeLists.Read(read("scripts/scripts.lst"));
-            if (list <= 0 || list > _scripts.Count) { _absent.Add($"{list}:{id}"); return Absent; }
+            if (list <= 0 || list > _scripts.Count) return null;
             var name = Path.ChangeExtension(_scripts[list - 1], ".msg");
             var path = ClassicMapCatalog.Canonical("text/english/dialog/" + name);
-            try { messages = ReadDialogue(read(path)); }
+            // The first game leaves a few people an empty file. They have nothing to say.
+            try { messages = read(path) is { Length: > 0 } bytes ? ReadDialogue(bytes) : []; }
             catch (FileNotFoundException) { messages = []; }
             _lists.Add(list, messages);
         }
-        if (messages.TryGetValue(id, out var text)) return text;
-        _absent.Add($"{list}:{id}");
-        return Absent;
+        return messages;
     }
 
     internal static Dictionary<int, string> ReadMessages(byte[] bytes) =>

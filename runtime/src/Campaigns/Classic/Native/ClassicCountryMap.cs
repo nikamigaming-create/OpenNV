@@ -34,6 +34,10 @@ internal sealed class ClassicCountryMap
     /// <summary>How far each cell is from the middle of a road, in cells, up to sixteen.</summary>
     internal float[] Road { get; }
     internal bool[] Water { get; }
+    /// <summary>How near each cell is to a wash: one in the middle of its bed, a half at the edge of that, nought where its damp ends.</summary>
+    internal float[] Washes { get; }
+    /// <summary>How far each cell lies below the land around it, in metres.</summary>
+    internal float[] Hollow { get; }
     internal byte[] Colours { get; }
     internal ClassicCountryPlace[] Places { get; }
     internal List<Vector2[]> Roads { get; } = [];
@@ -48,6 +52,7 @@ internal sealed class ClassicCountryMap
         if (picture.GetFormat() != Image.Format.Rgba8 || Colours.Length < Width * Height * 4) throw new InvalidDataException("The world map cannot be raised into land.");
         CleanDiscs(); CleanLines(); Water = Shore(); Strike(); foreach (var place in places) place.AtSea = Away(place.At); Rugged = Roughness(land); Heights = Raise(); Road = new float[Width * Height]; Array.Fill(Road, 16);
         Level(); Lay(); Level(); foreach (var site in sites ?? []) Settle(site); foreach (var place in places.Where(place => place.Under)) Open(place);
+        Washes = ClassicCountryWashes.Of(Heights, Water, Width, Height); var around = Soft(Soft(Heights, 9), 9); Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
     }
 
     /// <summary>A stretch of ground somebody was met on, level for as long as the party is there.</summary>
@@ -125,24 +130,22 @@ internal sealed class ClassicCountryMap
         return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
     }
 
-    /// <summary>The ground as it is drawn far off, where only every so many cells are.</summary>
-    internal float HeightAt(Vector2 at, int step)
-    {
-        int x = Mathf.FloorToInt(at.X / step) * step, y = Mathf.FloorToInt(at.Y / step) * step; float u = (at.X - x) / step, v = (at.Y - y) / step;
-        float a = Cell(x, y), b = Cell(x + step, y), c = Cell(x, y + step), d = Cell(x + step, y + step);
-        return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
-    }
-
-    /// <summary>Beyond its edges the land climbs into a rim nobody crosses; out at sea it stays under water.</summary>
+    /// <summary>Beyond its edges the land goes on as its own mirror image and climbs into mountains nobody crosses, which sink into the sea behind.</summary>
     internal float Cell(int x, int y)
     {
-        var height = Heights[Index(x, y)];
-        if (Clearing is { } here && Outside(here, new(x, y)) is < 70 and var off) height = Mathf.Lerp(here.Level, height, Mathf.SmoothStep(4, 70, off));
         var beyond = Math.Max(Math.Max(-x, x - Width + 1), Math.Max(-y, y - Height + 1));
-        if (beyond <= 0 || Water[Index(x, y)]) return height;
-        var rise = Mathf.SmoothStep(0, 260, beyond);
-        return height + rise * (70 + 90 * Fractal(x * .011f, y * .011f, 4, 77));
+        if (beyond <= 0)
+        {
+            var height = Heights[y * Width + x];
+            return Clearing is { } here && Outside(here, new(x, y)) is < 70 and var off ? Mathf.Lerp(here.Level, height, Mathf.SmoothStep(4, 70, off)) : height;
+        }
+        var mirrored = Mirrored(y, Height) * Width + Mirrored(x, Width); if (Water[mirrored]) return Heights[mirrored];
+        const int outskirts = ClassicCountryLand.Outskirts; var ridge = 1 - Math.Abs(2 * Fractal(x * .009f, y * .009f, 5, 77) - 1);
+        var raised = Heights[mirrored] + Mathf.SmoothStep(0, outskirts * .45f, beyond) * (45 + 130 * ridge * ridge);
+        return Mathf.Lerp(raised, Sea - 8, Mathf.SmoothStep(outskirts * .55f, outskirts * .97f, beyond));
     }
+
+    private static int Mirrored(int at, int length) => length - 1 - Math.Abs(length - 1 - Math.Abs(at));
 
     internal float Slope(Vector2 at) => new Vector2(HeightAt(at + Vector2.Right * .5f) - HeightAt(at - Vector2.Right * .5f), HeightAt(at + Vector2.Down * .5f) - HeightAt(at - Vector2.Down * .5f)).Length() / Metres;
     internal bool Dry(Vector2 at) => HeightAt(at) > Sea + .35f;
@@ -339,28 +342,31 @@ internal sealed class ClassicCountryMap
         var light = new float[Width * Height];
         Parallel.For(0, light.Length, index => light[index] = (.3f * Colours[index * 4] + .59f * Colours[index * 4 + 1] + .11f * Colours[index * 4 + 2]) / 255);
         var near = Soft(Soft(light, 6), 6); var far = Soft(Soft(light, 45), 45); var shore = Soft(Soft([.. Water.Select(wet => wet ? 1f : 0)], 7), 7);
-        var bold = new float[light.Length];
+        var land = new float[light.Length]; var soft = new float[light.Length];
         Parallel.For(0, light.Length, index =>
         {
             int x = index % Width, y = index / Width; var wild = Rugged[index];
             // Long swells everywhere, broken ridges where the map shows mountains.
             var ridge = 1 - Math.Abs(2 * Fractal(x * .018f, y * .018f, 5, 21) - 1); ridge *= ridge;
-            var height = Math.Clamp((near[index] - far[index]) * 3.2f, -.3f, 1) * (16 + 44 * wild) + (Fractal(x * .012f, y * .012f, 4, 3) - .5f) * 16
-                - Gully(x, y) * (3 + 17 * Mathf.SmoothStep(.2f, .8f, wild)) + ridge * 62 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 5 * wild) + 7;
+            land[index] = Water[index] ? Sea - .6f : 7 + Math.Clamp((near[index] - far[index]) * 3.2f, -.3f, 1) * (16 + 60 * wild) + (Fractal(x * .012f, y * .012f, 4, 3) - .5f) * 16
+                + ridge * 95 * Mathf.SmoothStep(.34f, .95f, wild) + (Fractal(x * .09f, y * .09f, 3, 9) - .5f) * (1.6f + 9 * wild);
+            soft[index] = Mathf.Lerp(.012f, .06f, Mathf.SmoothStep(.2f, .8f, wild));
+        });
+        const int ages = 3;
+        for (var age = 0; age < ages; age++) ClassicCountryRain.Fall(land, Water, Width, Height).Wear(land, soft, Width);
+
+        var bold = new float[light.Length];
+        Parallel.For(0, light.Length, index =>
+        {
+            int x = index % Width, y = index / Width; var height = land[index];
             // Hard layers in the hills stand out as steps, with steep faces between them.
-            var layers = Mathf.SmoothStep(.4f, .8f, wild) * Mathf.SmoothStep(.35f, .6f, Fractal(x * .02f, y * .02f, 2, 61)); var layer = (height + (Fractal(x * .03f, y * .03f, 3, 44) - .5f) * 9) / 12.5f; var whole = MathF.Floor(layer);
-            height = Mathf.Lerp(height, (whole + Mathf.SmoothStep(.34f, .66f, layer - whole)) * 12.5f + (layer - whole) * 1.2f, layers * .85f);
+            const float thick = 12.5f; var layers = Mathf.SmoothStep(.35f, .7f, Rugged[index]) * Mathf.SmoothStep(.25f, .55f, Fractal(x * .02f, y * .02f, 2, 61));
+            var layer = (height + (Fractal(x * .03f, y * .03f, 3, 44) - .5f) * 9) / thick; var whole = MathF.Floor(layer);
+            height = Mathf.Lerp(height, (whole + Mathf.SmoothStep(.38f, .62f, layer - whole)) * thick + (layer - whole) * 1.2f, layers * .85f);
             var wet = shore[index];
             bold[index] = Water[index] ? Mathf.Lerp(Sea - .6f, Sea - 9, Mathf.SmoothStep(.5f, 1, wet)) : Mathf.Lerp(Math.Max(Sea + 2.4f, height), Sea + .5f, Mathf.SmoothStep(.02f, .5f, wet));
         });
         return Soft(bold, 1);
-    }
-
-    // Water has cut its winding ways into every slope.
-    private static float Gully(int x, int y)
-    {
-        float u = x + 14 * (Fractal(x * .02f, y * .02f, 2, 91) - .5f), v = y + 14 * (Fractal(x * .02f, y * .02f, 2, 92) - .5f);
-        var cut = 1 - Math.Abs(2 * Fractal(u * .036f, v * .036f, 3, 33) - 1); return cut * cut * cut;
     }
 
     private void Level()

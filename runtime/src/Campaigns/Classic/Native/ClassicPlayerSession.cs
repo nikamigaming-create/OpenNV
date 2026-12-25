@@ -10,7 +10,7 @@ internal sealed record ClassicPlayerSave(string Schema, string Campaign, string 
     ClassicCombatEncounterSave? Combat = null, ClassicCampaignEventSave? CampaignEvents = null,
     ClassicRetailRandomLifecycleState? CampaignRandom = null, int Experience = 0, ClassicActorScriptsSave? ActorScripts = null,
     ClassicSpatialSave[]? Spatial = null, IReadOnlyDictionary<string, long>? LeftMaps = null, int[]? WorldPosition = null, bool? Afield = null,
-    ClassicPlayerProgress? Progress = null, ClassicSequenceSave? Sequences = null);
+    ClassicPlayerProgress? Progress = null, ClassicSequenceSave? Sequences = null, string[]? WordsMet = null);
 
 /// <summary>The classic player owns movement and persistence; cameras, meshes and HUDs consume it.</summary>
 internal sealed partial class ClassicPlayerSession
@@ -455,7 +455,7 @@ internal sealed partial class ClassicPlayerSession
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
             Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save(),
-            Afield: _afield ? true : null, LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null, Progress: Progress, Sequences: Sequences.Save());
+            Afield: _afield ? true : null, LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null, Progress: Progress, Sequences: Sequences.Save(), WordsMet: _wordsMet.Order(StringComparer.Ordinal).ToArray());
         var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (_sourceRecoveryBackup is { } recovered)
         {
@@ -497,6 +497,7 @@ internal sealed partial class ClassicPlayerSession
             savedCampaignEvents: save.CampaignEvents, randomContract: initializationContract, savedRandom: save.CampaignRandom, combatContracts: combatContracts, savedActors: save.ActorScripts, savedProgress: save.Progress);
         result.Spatial.Restore(save.Spatial ?? []);
         result.Sequences.Restore(save.Sequences);
+        result._wordsMet.UnionWith(save.WordsMet ?? []);
         // Earlier saves retained every map's event ledger instead of this list.
         var left = save.LeftMaps ?? save.CampaignEvents?.Events.Select(row => row.Map).Distinct().Where(map => map != save.MapPath).ToDictionary(map => map, _ => 0L) ?? [];
         if (left.Any(row => row.Value < 0 || !sourceCatalog.Maps.Contains(row.Key)) || save.WorldPosition is { } saved && (saved.Length != 2 || saved.Any(value => value < 0)))

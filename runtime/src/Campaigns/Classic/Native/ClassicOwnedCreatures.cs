@@ -7,7 +7,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame, string Skeleton, string Model,
     Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
-    Dictionary<string, string>? SequenceNames = null, string[]? Parts = null, Dictionary<int, string[]>? Held = null, float Scale = 0, float WeaponScale = 1);
+    Dictionary<string, string>? SequenceNames = null, string[]? Parts = null, Dictionary<int, string[]>? Held = null, float Scale = 0, float WeaponScale = 1,
+    ClassicCreatureSpeech? Speech = null);
 internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
@@ -44,12 +45,14 @@ internal sealed class ClassicOwnedCreatures
     }
 
     internal ClassicCreatureBody? Create(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed,
-        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf, Func<string, Node3D?> ownWeapon)
+        ClassicBlockoutPolicy policy, Func<string, string, RuntimeLiveContentSource> resolve, Func<string, Node3D> own, Func<Fallout1NativeMapObject, int, string?> weaponOf, Func<string, Node3D?> ownWeapon, ClassicPersonBody? person = null)
     {
         var name = Path.GetFileNameWithoutExtension(artPath);
         var binding = _recipe.Bindings.SingleOrDefault(row => name.Length == row.ArtBase.Length + 2 &&
             name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
         if (binding is null) return null;
+        // Somebody known by name has a body of their own, which moves like everyone else of the kind.
+        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts };
         if (binding.Model.StartsWith("own:", StringComparison.Ordinal))
         {
             var made = new ClassicCreatureBody();

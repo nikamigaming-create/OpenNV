@@ -1,6 +1,6 @@
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal sealed record ClassicSpokenReply(int List, int Id, ClassicMessageLine Line);
+internal sealed record ClassicSpokenReply(int List, int Id, ClassicMessageLine Line, int Reaction = ClassicMoods.Indifferent);
 internal sealed record ClassicResponse(ClassicIntDialogueOption Source, ClassicMessageLine Line);
 
 /// <summary>One actual script turn, including the interpreter frames waiting at gsay_end or gsay_message.</summary>
@@ -10,6 +10,26 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
     internal static bool Eligible(int requirement, int intelligence) =>
         requirement >= 0 ? intelligence >= requirement : intelligence <= -(long)requirement;
 
+    /// <summary>How the speaker feels about the player at this point.</summary>
+    internal ClassicMood Mood => ClassicMoods.Read(Start.Mood);
+
+    /// <summary>What the speaker can be asked about: from the list they are speaking from, or else the one they opened with.</summary>
+    internal (int List, ClassicTopics Topics)? Topics(string campaign, ClassicNativeScriptMessages messages)
+    {
+        // The second game took the feature out, and what a few of its lists still hold of it is about the first game's world.
+        if (campaign != "fallout-1") return null;
+        foreach (var list in Replies.Select(reply => reply.List).Append(Start.MessageList).Where(list => list > 0).Distinct())
+            if (messages.Topics(list) is { Topics.Count: > 0 } topics) return (list, topics);
+        return null;
+    }
+
+    /// <summary>The mood after an answer, or after hearing something that leaves nothing to answer.</summary>
+    private ClassicIntDialogueStart Answered(int? choice)
+    {
+        var reaction = choice is { } index ? Options[index].Source.Reaction : Replies.LastOrDefault()?.Reaction ?? ClassicMoods.Indifferent;
+        return Start with { Mood = (int)ClassicMoods.After(Mood, reaction) };
+    }
+
     internal int? Selection(int? choice)
     {
         if (choice is null && Options.Length == 0) return null;
@@ -18,6 +38,10 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
         var target = Options[index].Source.TargetProcedureIndex;
         return target == 0 ? null : target;
     }
+
+    // Whoever in the first game forms an opinion of the player keeps how good it is beside the number it is worked out from.
+    private static int? OpinionVariable(string campaign, ClassicIntProgram program) =>
+        campaign == "fallout-1" && program.ProcedureOrder.Any(procedure => procedure.Name.Equals("ReactToLevel", StringComparison.OrdinalIgnoreCase)) ? 1 : null;
 
     internal static (ClassicIntProcedureResult Result, ClassicConversation? Next) Execute(
         int serial, string campaign, ClassicIntProgram program, ClassicIntProcedureState state,
@@ -43,7 +67,7 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
         {
             world = world with
             {
-                DialogueStart = previous.Start,
+                DialogueStart = previous.Answered(choice),
                 DialogueSystemEntered = previous.Entered,
                 DialogueReady = true,
                 ScriptOverrides = previous.Overrides
@@ -54,7 +78,7 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
         var remaining = ClassicIntEvents.InstructionBudget - (initialized?.ExecutedInstructions ?? 0);
         var text = new List<ClassicIntMessageEffect>(initialized?.MessageEffects ?? []);
         var sound = new List<string>(initialized?.SoundEffects ?? []);
-        context = context with { ScriptAction = action, VoidCritterAddTrait = campaign == "fallout-1" };
+        context = context with { ScriptAction = action, VoidCritterAddTrait = campaign == "fallout-1", OpinionVariable = OpinionVariable(campaign, program) };
         if (procedure is null && frames.Count == 0)
             return (new ClassicIntProcedureResult(state, 0, 0, [], [], ClassicIntWorldObjectState.Empty with { Objects = world.Objects, Doors = world.Doors, Timers = world.Timers, CombatActive = world.CombatActive, ScriptOverrides = previous!.Overrides })
             { ExternalVariables = context.ExternalVariables!, ExternalOwners = context.ExternalOwners! }, null);
@@ -77,9 +101,10 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
                 if (!world.DialogueReady || world.DialogueStart is not { } start)
                     throw new InvalidDataException("Reply has no conversation or continuation.");
                 var replies = world.DialogueReplies.Select(r =>
-                    new ClassicSpokenReply(r.MessageList, r.MessageId, messages.Spoken(r.MessageList, r.MessageId, r.ComposedText))).ToArray();
+                    new ClassicSpokenReply(r.MessageList, r.MessageId, messages.Spoken(r.MessageList, r.MessageId, r.Composed), r.Reaction)).ToArray();
                 var options = world.DialogueOptions.Where(o => Eligible(o.Intelligence, intelligence))
-                    .Select(o => new ClassicResponse(o, messages.Spoken(o.MessageList, o.MessageId, o.ComposedText))).ToArray();
+                    // Nobody recorded the player. A script that offers one of a character's own lines as an answer lends the words only.
+                    .Select(o => new ClassicResponse(o, new(messages.Spoken(o.MessageList, o.MessageId, o.Composed).Text, null))).ToArray();
                 next = new(serial, action, start, world.DialogueSystemEntered, world.ScriptOverrides, replies, options, frames.Reverse().ToArray());
             }
             else if (frames.Count > 0)

@@ -24,6 +24,17 @@ internal sealed partial class ClassicConversationScreen : Control
     /// <summary>The answers that were given before, by their place in the list.</summary>
     internal IReadOnlySet<int> Used { get; set; } = new HashSet<int>();
     internal Action<double>? Animate { get; set; }
+
+    private const int LongestQuestion = 24;
+    private string _question = "";
+    private Action<string>? _ask;
+    /// <summary>Takes a question in the player's own words. While somebody waits for one, letters are written and are not commands.</summary>
+    internal Action<string>? Ask
+    {
+        get => _ask;
+        set { _ask = value; _question = ""; QueueRedraw(); }
+    }
+
     public override void _Process(double delta)
     {
         if (_running) Animate?.Invoke(delta);
@@ -119,7 +130,8 @@ internal sealed partial class ClassicConversationScreen : Control
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("0d1514f4"));
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("847557"), false);
         Text(_beforeReview is null ? _speaker : "Conversation   [Tab]   Back", 25, 7, 236, _cream);
-        Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : _note + "   [Tab] Review",
+        if (_ask is not null && _beforeReview is null) Text("Ask about: " + _question + "_", 260, 7, Width - 285, _cream, HorizontalAlignment.Right);
+        else Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : _note + "   [Tab] Review",
             260, 7, Width - 285, _dim, HorizontalAlignment.Right);
         for (var n = 0; n < 8 && n + _offset < _words.Length; n++)
             Text(_words[n + _offset], 27, 23 + n * _font.LineHeight, Width - 54, Colors.White);
@@ -206,6 +218,7 @@ internal sealed partial class ClassicConversationScreen : Control
             else if (code is Key.Escape or Key.Enter) Review();
             return;
         }
+        if (_ask is not null && Write(key, code)) return;
         switch (code)
         {
             case Key.Up: Move(-1); break;
@@ -219,6 +232,28 @@ internal sealed partial class ClassicConversationScreen : Control
                 if (index < _answers.Length) _select?.Invoke(index);
                 break;
         }
+    }
+
+    /// <summary>One key of a question. False when the key is none, and does what it does elsewhere: a number picks an answer until something is written.</summary>
+    private bool Write(InputEventKey key, Key code)
+    {
+        var writing = _question.Length > 0;
+        if (code is Key.Enter or Key.KpEnter && writing)
+        {
+            var question = _question;
+            _question = "";
+            _ask!(question);
+        }
+        else if (code == Key.Backspace) _question = writing ? _question[..^1] : "";
+        else if (code == Key.Escape && writing) _question = "";
+        else if (code == Key.Escape) _select?.Invoke(_answers.Length - 1);
+        else if (key.Unicode is > ' ' and < 127 or > 160 and < 256 && (writing || !char.IsAsciiDigit((char)key.Unicode)) || key.Unicode == ' ' && writing)
+        {
+            if (_question.Length < LongestQuestion) _question += (char)key.Unicode;
+        }
+        else return false;
+        QueueRedraw();
+        return true;
     }
 
     internal void Finish()

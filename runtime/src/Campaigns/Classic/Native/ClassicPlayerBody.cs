@@ -96,31 +96,12 @@ internal sealed partial class ClassicPlayerBody : Node3D
         Publish(false, 0, Vector3.Forward);
     }
 
-    private Action? _headSetup;
-    private bool _turning;
-    private int _releaseHead;
-    internal Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
-    internal void AttendTo(Vector3 target, double delta)
-    {
-        _headSetup?.Invoke();
-        _headSetup = null;
-        var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
-        direction.Y = 0;
-        // A seated/anchored animation is local to its station. Never swing
-        // the furniture towards the camera when the player talks to its owner.
-        if (_station is null && direction.LengthSquared() > .0001f) _turning = true;
-        else direction = -_actor.Basis.Z;
-        Publish(false, 0, direction, delta);
-        _actor.PublishHeadTarget(target);
-        _releaseHead = 20;
-    }
-
     /// <summary>Time that passes for somebody whose pose is not wanted this frame.</summary>
     internal void Wait(double delta) => _idleSeconds += delta;
     internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
     {
         _actor.RestoreAuthoredHeadPose();
-        Unpose(); _shape?.Restore();
+        Unpose(); _shape?.Restore(); _gesturing?.Restore();
         var animation = moving ? _walk : _idle;
         var duration = animation.Sequence.StopTime - animation.Sequence.StartTime;
         if (moving) _idleSeconds = 0;
@@ -129,6 +110,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         if (_heldPose is null) { animation.ApplySourceTime(seconds); foreach (var (bone, pose) in _curled) _actor.Skeleton.Node.SetBonePose(bone, pose); }
         else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime));
         else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
+        Gesture(moving);
         _shape?.Apply(); Pose();
         if (facing.LengthSquared() > 0)
         {
@@ -145,12 +127,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
             _actor.Basis = desired.Scaled(_actor.Scale);
         }
         if (talkDelta.HasValue) _actor.AdvanceFaceAnimation(talkDelta.Value);
-        else if (_releaseHead > 0)
-        {
-            _actor.PublishHeadTarget(null);
-            _actor.AdvanceFaceAnimation(GetProcessDeltaTime());
-            _releaseHead--;
-        }
+        else LetGo(GetProcessDeltaTime());
         if (_station is not null)
         {
             _station.Visible = !moving;

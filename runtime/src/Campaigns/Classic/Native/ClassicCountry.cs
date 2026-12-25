@@ -30,7 +30,7 @@ internal sealed partial class ClassicCountry : Node3D
         var clock = System.Diagnostics.Stopwatch.StartNew(); long Lap() { var at = clock.ElapsedMilliseconds; clock.Restart(); return at; }
         Map = new(picture, catalog.Overland, Places(catalog, art, assets), ClassicSiteRecipes.Of(catalog.Campaign));
         var raised = Lap(); Land = new(); AddChild(Land); Land.Configure(Map, assets); var drawn = Lap();
-        Growth = new(); AddChild(Growth); Growth.Configure(Map, assets); Sites = new(); AddChild(Sites); Sites.Configure(Map, assets); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); Growth.Keep = Signs.Standing; Growth.Renew(); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
+        Sites = new(); AddChild(Sites); Sites.Configure(Map, assets); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); var signs = Lap(); Growth = new(); AddChild(Growth); Growth.Configure(Map, assets, Signs.Standing); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
         Lap(); FarTowns = new(); AddChild(FarTowns); FarTowns.Configure(Map, catalog, art); GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
         foreach (var place in Map.Places.Where(place => place.Under))
         {
@@ -44,9 +44,19 @@ internal sealed partial class ClassicCountry : Node3D
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>
     internal void Lay(ClassicCountryPlace? place, Vector2 at, bool here, ClassicGorge? gorge = null, ClassicCountryYard? yard = null)
     {
-        var was = Map.Clearing; Map.Clear(place is null ? at : null); if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard); if (was is not null || Map.Clearing is not null) { Anchor(at, Middle); Look(Middle); Land.Renew(); Growth.Look(at); Growth.Renew(); Sites.Renew(); }
+        Clear(place is null ? at : null); if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard);
         Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level); Land.Under(here, gorge); Look(Middle);
     }
+
+    /// <summary>Levels the land for a chance meeting at a spot, and gives back what was levelled before. Without a spot it only does the latter.</summary>
+    internal void Clear(Vector2? at)
+    {
+        var changed = new[] { Map.Clearing?.At, at }.OfType<Vector2>().ToArray(); if (changed.Length == 0) return;
+        Map.Clear(at);
+        foreach (var spot in changed) { Land.Renew(spot); Growth.Replant(spot); Sites.Renew(spot); }
+        Growth.Finish();
+    }
+
     internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.At == new Vector2(spot.X, spot.Y)) : null;
 
     // One place for every town with a spot on the map. Craters stand where the town was; meetings on the road stand nowhere.
@@ -69,6 +79,6 @@ internal sealed partial class ClassicCountry : Node3D
     internal Vector3 Scene(Vector2 at) { var ground = ClassicCountryMap.Ground(at); return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y); }
 
     internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth);
-    internal void Look(Vector3 from) { var at = MapPoint(from); Land.Look(at); Growth.Look(at); Sites.Look(at); }
-    internal void Finish() { Land.Finish(); Growth.Finish(); Sites.Finish(); }
+    internal void Look(Vector3 from) { var at = MapPoint(from); Growth.Look(at); }
+    internal void Finish() { Growth.Finish(); Sites.Finish(); }
 }

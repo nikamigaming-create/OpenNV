@@ -26,6 +26,7 @@ foreach (var (campaign, shift) in new[] { ("fallout-1", 0), ("fallout-2", 1) })
 }
 Console.WriteLine("OPENNV_CLASSIC_CHARACTER_CONTRACT_PASS campaignLayouts=2 malformedInputs=14");
 ClassicTextLayoutContracts.Run();
+ClassicSpeechContracts.Run();
 
 static void Reject(Action action)
 {

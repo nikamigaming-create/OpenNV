@@ -196,8 +196,8 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
     {
         var host = player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
         if (host.Prototype.ObjectType == 0) return Definition(host).Name;
-        return ClassicItemDefinitions.Messages(player.Catalog.Read(host.Prototype.ObjectType == 2 ? "text/english/game/pro_scen.msg" : "text/english/game/pro_crit.msg", out _))
-            .GetValueOrDefault(host.Prototype.MessageNumber ?? -1, "Remains");
+        if (host.Prototype.ObjectType == 1) return player.Catalog.People.Name(player.Level, host) ?? "Remains";
+        return ClassicItemDefinitions.Messages(player.Catalog.Read("text/english/game/pro_scen.msg", out _)).GetValueOrDefault(host.Prototype.MessageNumber ?? -1, "Remains");
     }
     internal void CheckAccess(int serial)
     {

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -67,7 +68,15 @@ internal sealed partial class ClassicPlayerSession
     internal bool TakeWorldMap() { var asked = PendingWorldMap; PendingWorldMap = false; _road |= asked; return asked; }
     // A script put the player on the road without a step onto the map's edge.
     private bool _road;
+    // The first game ends on its hero's back, a man's or a woman's.
+    private int WalkIntoTheDesert => Choice.Character.Female ? 9 : 8;
     internal Queue<int> PendingFilms { get; } = [];
+    internal IReadOnlyList<string> TakeFilms()
+    {
+        string[] films = [.. PendingFilms.Select(film => ClassicFilms.Name(Choice.Campaign, film))];
+        PendingFilms.Clear();
+        return films;
+    }
     // The script ended the game: won, or lost for good.
     internal bool Finished { get; private set; }
     // The closing pictures were earned. Dying in the last explosion ends the game without them.
@@ -99,6 +108,9 @@ internal sealed partial class ClassicPlayerSession
     internal void RequestTalk(int serial) => _talk ??= serial;
     internal int? TakeTalk() { var serial = _talk; _talk = null; return serial; }
 
+    private int Area(int id) => Progress.Areas.TryGetValue("0:" + id, out var state) ? state : _catalog.Areas.FirstOrDefault(row => row.Id == id)?.Open == true ? 1 : 0;
+    internal bool AreaKnown(int id) => Area(id) != 0;
+
     /// <summary>Facts about the campaign a script can ask for by number. Null means nobody knows.</summary>
     internal int? Metarule(int rule, int argument)
     {
@@ -109,7 +121,7 @@ internal sealed partial class ClassicPlayerSession
         {
             case 16: return Progress.Party.Length + 1;
             case 17:
-                return Progress.Areas.TryGetValue("0:" + argument, out var area) ? area : _catalog.Areas.FirstOrDefault(row => row.Id == argument)?.Open == true ? 1 : 0;
+                return Area(argument);
             case 19:
                 if (Progress.Areas.TryGetValue("1:" + argument, out var known)) return known;
                 try { return _catalog.ResolveMap(argument) is var path && (path == MapPath || _leftMaps.ContainsKey(path)) ? 1 : 0; }
@@ -384,7 +396,11 @@ internal sealed partial class ClassicPlayerSession
             // Getting into the car means setting off.
             PendingWorldMap |= effects.WorldMap || effects.CarGiven;
             PendingBarter |= effects.Barter;
-            foreach (var film in effects.Films) if (film == -1) Concluded = true; else PendingFilms.Enqueue(film);
+            foreach (var film in effects.Films)
+            {
+                if (film == ClassicIntScriptEffects.ClosingPictures) Concluded = true;
+                else PendingFilms.Enqueue(film == ClassicIntScriptEffects.ClosingFilm ? WalkIntoTheDesert : film);
+            }
             foreach (var (actor, item) in effects.Wields) Inventory.ScriptWield(actor, item);
             foreach (var use in effects.ItemUses) _uses.Enqueue((MapPath, use.Item, use.Pid, use.Target, use.Source));
             foreach (var (attacker, target) in effects.Attacks) Combat.RequestAttack(attacker, target);
@@ -481,6 +497,7 @@ internal sealed partial class ClassicPlayerSession
     {
         Doors.Journey(ticks);
         Tidings();
+        LeaveForTheRoad();
         if (ticks > 0 && HitPoints > 0 && Combat.Active != true)
             SetHealth((int)Math.Min(Stats.HitPoints, HitPoints + (long)(ticks / (180 * 60 * 10)) * Math.Max(0, ScriptStats()[(Dude, 14)])));
     }

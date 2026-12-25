@@ -456,6 +456,7 @@ ClassicScriptLanguageProbe.Run(gameContext);
 ClassicEventDispatchProbe.Run(gameContext);
 ClassicMapLocalsProbe.Run(gameContext);
 ClassicAcmProbe.Run();
+ClassicFilmProbe.Run();
 ClassicScriptSoundsProbe.Run();
 ClassicComparisonProbe.Run(gameContext);
 ClassicFo1StartingSkillsProbe.Run(gameContext);
