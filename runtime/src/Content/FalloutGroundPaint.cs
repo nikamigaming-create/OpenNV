@@ -3,71 +3,65 @@ using System.Collections.Concurrent;
 namespace OpenNV.Runtime.Content;
 
 /// <summary>
-/// What the ground of a square of cells looks like, told in its own points: which textures lie on it and how much of each, its colour and
-/// which way it faces. It says the same as the full land does, so the two look alike at any distance.
+/// The ground of a square of cells, point by point as the land itself tells it: how high it is, which way it faces, its colour, which
+/// textures lie on it and how much of each.
 /// </summary>
 internal sealed class FalloutGroundPaint
 {
+    /// <summary>How many cells it is wide.</summary>
+    internal const int Cells = 4;
+    internal const int Quadrants = Cells * 2;
     /// <summary>One texture under everything, and the most that can be painted over it.</summary>
     internal const int Layers = 9;
     internal const int WeightsPerPage = 4;
-    private const int QuadrantLast = FalloutLandscapeTransportResolver.QuadrantVertexSide - 1, CellLast = FalloutLandscapeTransportResolver.VertexSide - 1;
-
-    private readonly int _step;
-
-    /// <param name="cells">How many cells it is wide.</param>
-    /// <param name="step">Every how many points of the land it keeps one.</param>
-    internal FalloutGroundPaint(int cells, int step)
-    {
-        (Cells, _step) = (cells, step);
-        Quadrants = cells * 2;
-        QuadrantPoints = QuadrantLast / step + 1;
-        WeightSide = Quadrants * QuadrantPoints;
-        PointSide = cells * CellLast / step + 1;
-        Textures = new FalloutLandscapeTexture?[Quadrants * Quadrants * Layers];
-        Weights = [new byte[WeightSide * WeightSide * WeightsPerPage], new byte[WeightSide * WeightSide * WeightsPerPage]];
-        Colors = Enumerable.Repeat(byte.MaxValue, PointSide * PointSide * 4).ToArray();
-        Facing = new byte[PointSide * PointSide * 4];
-    }
-
-    internal int Cells { get; }
-    internal int Quadrants { get; }
     /// <summary>How many points a quadrant has along one side. Neighbours do not share theirs, because each has textures of its own.</summary>
-    internal int QuadrantPoints { get; }
-    internal int WeightSide { get; }
-    internal int PointSide { get; }
-    /// <summary>The textures of each quadrant, lowest first, row by row from the south-west.</summary>
-    internal FalloutLandscapeTexture?[] Textures { get; }
+    internal const int QuadrantPoints = FalloutLandscapeTransportResolver.QuadrantVertexSide;
+    internal const int WeightSide = Quadrants * QuadrantPoints;
+    /// <summary>From one point to the next, along the whole square.</summary>
+    internal const int Spans = Cells * CellSpans;
+    internal const int PointSide = Spans + 1;
+    private const int CellSpans = FalloutLandscapeTransportResolver.VertexSide - 1;
+
+    private readonly bool[] _known = new bool[Cells * Cells];
+
+    /// <summary>In game units, row by row from the south-west like everything else here.</summary>
+    internal float[] Heights { get; } = new float[PointSide * PointSide];
+    /// <summary>The textures of each quadrant, lowest first.</summary>
+    internal FalloutLandscapeTexture?[] Textures { get; } = new FalloutLandscapeTexture?[Quadrants * Quadrants * Layers];
     /// <summary>How much of each painted texture shows, four to a page. Whatever they leave belongs to the lowest.</summary>
-    internal byte[][] Weights { get; }
-    internal byte[] Colors { get; }
-    internal byte[] Facing { get; }
+    internal byte[][] Weights { get; } = [new byte[WeightSide * WeightSide * WeightsPerPage], new byte[WeightSide * WeightSide * WeightsPerPage]];
+    internal byte[] Colors { get; } = new byte[PointSide * PointSide * 4];
+    internal byte[] Facing { get; } = new byte[PointSide * PointSide * 4];
     /// <summary>Whether anything is painted that needs the second page.</summary>
     internal bool Deep { get; private set; }
-    /// <summary>Whether some cell has no ground of its own to tell of.</summary>
-    internal bool Gaps { get; private set; }
+    internal float Lowest { get; private set; } = float.MaxValue;
+    internal float Highest { get; private set; } = float.MinValue;
 
-    internal void LeaveOut() => Gaps = true;
+    /// <summary>Whether a cell, counted from the south-west, has any ground.</summary>
+    internal bool Knows(int cellX, int cellY) => _known[cellY * Cells + cellX];
 
-    internal void Put(int cellX, int cellY, float[] normals, byte[] colors, FalloutLandscapeLayer[] bases, FalloutLandscapeLayer[] painted,
+    internal void Put(int cellX, int cellY, float[] heights, float[] normals, byte[] colors, FalloutLandscapeLayer[] bases, FalloutLandscapeLayer[] painted,
         Func<FalloutFormKey, FalloutLandscapeTexture> texture)
     {
-        PutPoints(cellX, cellY, normals, colors);
+        PutPoints(cellX, cellY, heights, normals, colors);
         for (var quadrant = 0; quadrant < 4; quadrant++)
             PutLayers(cellX * 2 + quadrant % 2, cellY * 2 + quadrant / 2, bases[quadrant], [.. painted.Where(layer => layer.Quadrant == quadrant)], texture);
+        _known[cellY * Cells + cellX] = true;
     }
 
-    private void PutPoints(int cellX, int cellY, float[] normals, byte[] colors)
+    private void PutPoints(int cellX, int cellY, float[] heights, float[] normals, byte[] colors)
     {
-        for (var y = 0; y <= CellLast; y += _step)
-            for (var x = 0; x <= CellLast; x += _step)
+        for (var y = 0; y <= CellSpans; y++)
+            for (var x = 0; x <= CellSpans; x++)
             {
-                var from = (y * (CellLast + 1) + x) * 3;
-                var to = ((cellY * CellLast + y) / _step * PointSide + (cellX * CellLast + x) / _step) * 4;
+                var from = y * (CellSpans + 1) + x;
+                var to = (cellY * CellSpans + y) * PointSide + cellX * CellSpans + x;
+                Heights[to] = heights[from];
+                (Lowest, Highest) = (Math.Min(Lowest, heights[from]), Math.Max(Highest, heights[from]));
                 for (var part = 0; part < 3; part++)
                 {
-                    Colors[to + part] = colors[from + part];
-                    Facing[to + part] = (byte)MathF.Round((normals[from + part] * .5f + .5f) * byte.MaxValue);
+                    Colors[to * 4 + part] = colors[from * 3 + part];
+                    Facing[to * 4 + part] = (byte)MathF.Round((normals[from * 3 + part] * .5f + .5f) * byte.MaxValue);
                 }
             }
     }
@@ -87,38 +81,56 @@ internal sealed class FalloutGroundPaint
             for (var y = 0; y < QuadrantPoints; y++)
                 for (var x = 0; x < QuadrantPoints; x++)
                     page[((quadrantY * QuadrantPoints + y) * WeightSide + quadrantX * QuadrantPoints + x) * WeightsPerPage + part] =
-                        (byte)MathF.Round(weight[y * _step * (QuadrantLast + 1) + x * _step] * byte.MaxValue);
+                        (byte)MathF.Round(weight[y * QuadrantPoints + x] * byte.MaxValue);
         }
     }
 }
 
-/// <summary>Reads what the ground of one world looks like, as many cells at once as are asked for. Any thread may ask.</summary>
-internal sealed class FalloutGroundPainter(FalloutPluginStack records, FalloutFormKey world, FalloutLandscapeTexture usual)
+/// <summary>
+/// Reads the ground of one world, as many squares at once as are asked for. Any thread may ask. Where the world has no cell of its own,
+/// the land that is seen beyond it lies there.
+/// </summary>
+/// <param name="beyond">The world whose land is seen in the distance, which may be this one itself.</param>
+internal sealed class FalloutGroundPainter(FalloutPluginStack records, FalloutFormKey world, FalloutFormKey beyond, FalloutLandscapeTexture usual)
 {
     private readonly ConcurrentDictionary<FalloutFormKey, FalloutLandscapeTexture> _textures = new(FalloutFormKeyComparer.Instance);
 
+    /// <summary>Every cell there is, whether or not it has any ground.</summary>
+    internal IReadOnlySet<(int X, int Y)> Extent { get; } =
+        FalloutExteriorGrid.Extent(records, world).Concat(FalloutExteriorGrid.Extent(records, beyond)).ToHashSet();
+
     /// <summary>The ground of a square of cells, or nothing when no cell in it has any.</summary>
-    internal FalloutGroundPaint? Read(int west, int south, int cells, int step, CancellationToken cancellation)
+    internal FalloutGroundPaint? Read(int west, int south, Action<FalloutFormKey, Exception> fault, CancellationToken cancellation)
     {
-        var paint = new FalloutGroundPaint(cells, step); var any = false;
-        for (var y = 0; y < cells; y++)
-            for (var x = 0; x < cells; x++)
+        var paint = new FalloutGroundPaint(); var any = false;
+        for (var y = 0; y < FalloutGroundPaint.Cells; y++)
+            for (var x = 0; x < FalloutGroundPaint.Cells; x++)
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (Put(paint, x, y, (west + x, south + y))) any = true;
-                else paint.LeaveOut();
+                any |= Put(paint, x, y, (west + x, south + y), fault);
             }
         return any ? paint : null;
     }
 
-    private bool Put(FalloutGroundPaint paint, int x, int y, (int X, int Y) at)
+    private bool Put(FalloutGroundPaint paint, int x, int y, (int X, int Y) at, Action<FalloutFormKey, Exception> fault)
     {
-        if (FalloutExteriorGrid.CellAt(records, world, at) is not { } cell || FalloutLandscapeTransportResolver.LandOf(records, cell, world, at) is not { } land) return false;
-        var fields = land.ReadSubrecords().ToArray();
-        if (!FalloutLandscapeTransportResolver.HasShape(land, fields)) return false;
-        var (bases, painted) = FalloutLandscapeTransportResolver.ReadLayers(records, land, fields);
-        paint.Put(x, y, FalloutLandscapeTransportResolver.ReadNormals(land, fields), FalloutLandscapeTransportResolver.ReadColors(land, fields), bases, painted, Texture);
-        return true;
+        var owner = world;
+        if (FalloutExteriorGrid.CellAt(records, world, at) is not { } cell)
+        {
+            if (FalloutExteriorGrid.CellAt(records, beyond, at) is not { } farther) return false;
+            (owner, cell) = (beyond, farther);
+        }
+        try
+        {
+            if (FalloutLandscapeTransportResolver.LandOf(records, cell, owner, at) is not { } land) return false;
+            var fields = land.ReadSubrecords().ToArray();
+            if (!FalloutLandscapeTransportResolver.HasShape(land, fields)) return false;
+            var (bases, painted) = FalloutLandscapeTransportResolver.ReadLayers(records, land, fields);
+            paint.Put(x, y, FalloutLandscapeTransportResolver.ReadHeights(land, fields), FalloutLandscapeTransportResolver.ReadNormals(land, fields),
+                FalloutLandscapeTransportResolver.ReadColors(land, fields), bases, painted, Texture);
+            return true;
+        }
+        catch (InvalidDataException error) { fault(cell, error); return false; }
     }
 
     private FalloutLandscapeTexture Texture(FalloutFormKey key) => key.ObjectId == 0 ? usual :

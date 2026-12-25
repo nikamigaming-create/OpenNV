@@ -6,8 +6,8 @@ using OpenNV.Runtime.Formats.Gamebryo;
 namespace OpenNV.Runtime.Presentation.Rendering;
 
 /// <summary>
-/// The land beyond the full world. Whoever arrives sees all of it at once, coarse towards the horizon. The finest tiles of the
-/// whole world then follow, nearest first, and stay: from there on nothing out there changes however far one goes.
+/// The land beyond the full world. The ground is there once and for all. Of what was shipped to stand on it whoever arrives sees all at once,
+/// coarse towards the horizon; the finest tiles of the whole world then follow, nearest first, and stay.
 /// </summary>
 internal sealed partial class RuntimeNativeExteriorLod : Node3D
 {
@@ -19,7 +19,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private (string World, IReadOnlyList<string> Files) _shipped;
     private Func<bool> _inRuins = null!;
     private RuntimeNativeExteriorStandIns _standIns = null!;
-    private NativeFarGround _ground = null!;
+    private NativeGround _ground = null!;
     private FalloutFormKey _world;
     private float _units;
     private bool _loading;
@@ -38,7 +38,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
 
     private readonly NativeExteriorDetailBlend.Reach _reach = new();
     private ImageTexture? _cells;
-    private Vector4 _cellBounds;
+    private (int X, int Y)[] _loadedCells = [];
+    private Vector4 _loadedBounds;
     private int _cellRadius;
 
     private bool Reading => _read is not null || _arrived is not null;
@@ -52,6 +53,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         landWhole = _landWhole,
         thingsWhole = _thingsWhole,
         reading = Reading,
+        ground = _ground.State,
         standIns = _standIns.State,
         errors = _errors.ToArray(),
         maximumUploadMilliseconds = _uploadTiming.MaximumStepMilliseconds,
@@ -64,28 +66,55 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         _source = source; _units = units; _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
         var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
-        _ground = new(records, source, shown, units);
+        _ground = new();
+        _ground.Configure(records, source, _world, shown, units);
         _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins;
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
         _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, grid.Radius, stands);
         AddChild(_standIns);
+        AddChild(_ground);
     }
 
     /// <summary>Tells the distant land where the full world stands, so that it gives way there and nowhere else.</summary>
     internal void SetDetailGrid(FalloutExteriorGridScene grid)
     {
         _cellRadius = grid.Radius;
-        var cells = grid.Cells.Select(cell => cell.Coordinates ?? throw new InvalidDataException("LOD near grid is not spatial.")).ToArray();
-        int west = cells.Min(cell => cell.X), east = cells.Max(cell => cell.X), south = cells.Min(cell => cell.Y), north = cells.Max(cell => cell.Y);
-        using var image = Image.CreateEmpty(east - west + 1, north - south + 1, false, Image.Format.R8);
-        foreach (var cell in cells) image.SetPixel(cell.X - west, north - cell.Y, Colors.White);
+        _loadedCells = [.. grid.Cells.Select(cell => cell.Coordinates ?? throw new InvalidDataException("LOD near grid is not spatial."))];
+        _loadedBounds = Bounds(_loadedCells).Place;
+        MarkCells();
+    }
+
+    /// <summary>
+    /// The full world is about to move on. What it leaves is cleared at once, so the distant view has to stand there in the same picture; what
+    /// it comes to counts only once its scenery is up, which <see cref="SetDetailGrid"/> says.
+    /// </summary>
+    internal void LeaveDetailGrid(FalloutExteriorGridScene next)
+    {
+        var staying = next.Cells.Select(cell => cell.Coordinates).ToHashSet();
+        _loadedCells = [.. _loadedCells.Where(cell => staying.Contains(cell))];
+        _loadedBounds = _loadedCells.Length == 0 ? Vector4.Zero : Bounds(_loadedCells).Place;
+        MarkCells();
+    }
+
+    // Tells the shipped distant land where the world has ground of its own, and where it merely has a cell loaded.
+    private void MarkCells()
+    {
+        var (west, north, size, place) = Bounds([.. _ground.Extent, .. _loadedCells]);
+        using var image = Image.CreateEmpty(size.X, size.Y, false, Image.Format.R8);
+        foreach (var (x, y) in _loadedCells) image.SetPixel(x - west, north - y, Colors.Gray);
+        foreach (var (x, y) in _ground.Known) image.SetPixel(x - west, north - y, Colors.White);
         if (_cells is { } standing && standing.GetSize() == image.GetSize()) standing.Update(image);
         else _cells = ImageTexture.CreateFromImage(image);
-        _cellBounds = new Vector4(west, -(north + 1), east + 1, -south) * 4096 * _units;
         RenderingServer.GlobalShaderParameterSet("opennv_detail_cells", _cells);
-        RenderingServer.GlobalShaderParameterSet("opennv_detail_bounds", _cellBounds);
+        RenderingServer.GlobalShaderParameterSet("opennv_detail_bounds", place);
+    }
+
+    private (int West, int North, Vector2I Size, Vector4 Place) Bounds(IReadOnlyCollection<(int X, int Y)> cells)
+    {
+        int west = cells.Min(cell => cell.X), east = cells.Max(cell => cell.X), south = cells.Min(cell => cell.Y), north = cells.Max(cell => cell.Y);
+        return (west, north, new(east - west + 1, north - south + 1), new Vector4(west, -(north + 1), east + 1, -south) * 4096 * _units);
     }
 
     /// <summary>Loads the first view of the whole world behind the loading screen, where a frame may take as long as it likes.</summary>
@@ -94,21 +123,29 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         if (!GetTree().Paused || CanProcess() || !viewPosition.IsFinite())
             throw new InvalidOperationException("Initial distant-world preparation requires the loading pause and finite destination view.");
         _loading = NativePublicationBudget.Loading = true;
+        // The loading screen covers the world on a flat screen, so there is no use in drawing it before it is whole. A headset shows both.
+        var view = GetViewport(); var drawn = !view.Disable3D; view.Disable3D |= !view.UseXR;
         try
         {
             Advance(viewPosition, 0);
-            while (Reading && !(_landWhole && _thingsWhole) || _standIns.Busy)
+            while (!_ground.Whole || Reading && !(_landWhole && _thingsWhole) || _standIns.Busy)
             {
                 _cancellation.Token.ThrowIfCancellationRequested();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Advance(viewPosition, 0);
             }
         }
-        finally { _loading = NativePublicationBudget.Loading = false; }
+        finally
+        {
+            _loading = NativePublicationBudget.Loading = false;
+            view.Disable3D = !drawn;
+        }
+        // The first pictures of a new world take the longest. They too belong behind the loading screen.
+        for (var picture = 0; picture < 2; picture++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_wanted is { Count: not 0 } && _tiles.Count == 0)
             throw new InvalidDataException("The selected distant world has no admitted geometry; see its source failures.");
         GD.Print($"OPENNV_NATIVE_LOD_PREPARED tiles={_tiles.Count} failed={_failed.Count} landWhole={_landWhole} thingsWhole={_thingsWhole} " +
-            $"sourceFailures={_errors.Count} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns.State)}");
+            $"sourceFailures={_errors.Count} ground={System.Text.Json.JsonSerializer.Serialize(_ground.State)} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns.State)}");
     }
 
     // The land is kept while the player is indoors, and comes back into another scene.
@@ -120,13 +157,14 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     public override void _Process(double delta)
     {
         if (GetViewport().GetCamera3D() is not { } camera) return;
-        camera.Far = Math.Max(camera.Far, _catalog.Span * _units);
+        camera.Far = Math.Max(camera.Far, Math.Max(_catalog.Span * _units, _ground.Span));
         Advance(camera.GlobalPosition, (float)delta);
     }
 
     private void Advance(Vector3 eye, float delta)
     {
-        _reach.Publish(eye, 4096 * _units, _cellRadius, _cellBounds, _landWhole, _standIns.Reach, delta, _loading || FreeFlight.Settling);
+        _reach.Publish(eye, 4096 * _units, _cellRadius, _loadedBounds, _landWhole, _standIns.Reach, delta, _loading || FreeFlight.Settling);
+        if (_ground.Advance(eye)) MarkCells();
         // One change of tiles comes to its end before the next begins. What is shown stays whole all the while.
         if (_fading.Count != 0 && _fading.RemoveAll(part => part.Advance(delta)) != 0 && _fading.Count == 0) ShowBest();
         if (_read is { IsCompleted: true } read)
@@ -143,7 +181,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         }
         if (_standIns.WholeHorizon) foreach (var tile in _tiles.Values) tile.Things.Want(false, atOnce: true);
         if (_arrived is { } arrived) Publish(arrived);
-        if (Reading) return;
+        if (Reading || !_ground.Whole) return;
         if (_catalog.InRuins != _inRuins()) { _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins); Want(_catalog.Finest, eye); }
         else if (_wanted is null) Want(_catalog.FirstView(eye.X / _units, -eye.Z / _units), eye);
         else if (!_loading && !ReferenceEquals(_wanted, _catalog.Finest)) Want(_catalog.Finest, eye);
@@ -186,15 +224,17 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     {
         var root = new Node3D { Name = $"LOD_{block.Level}_{block.X}_{block.Y}" };
         var faults = new List<(string, Exception)>();
-        try { return new(block, new(root, Part(block.Terrain, shipped => _ground.Paint(block, shipped, _cancellation.Token)), Part(block.Objects, null)), faults); }
+        try { return new(block, new(root, Part(block.Terrain, land: true), !Cells(block).Any(_ground.Knows), Part(block.Objects, land: false)), faults); }
         catch { root.Free(); throw; }
 
-        Node3D? Part(string? path, Func<Action<ShaderMaterial>, ShaderMaterial?>? paint)
+        Node3D? Part(string? path, bool land)
         {
             if (path is null) return null;
             try
             {
-                var built = BuildPart(path, paint, faults);
+                var built = land && Cells(block).All(_ground.Knows) ? FarWaters(path) : BuildPart(path, land, faults);
+                foreach (var mesh in built.GetChildren().OfType<MeshInstance3D>()) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                built.Visible = false;
                 root.AddChild(built);
                 return built;
             }
@@ -202,35 +242,44 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         }
     }
 
-    // What has a painter is land; the rest are the things that stand on it.
-    private Node3D BuildPart(string path, Func<Action<ShaderMaterial>, ShaderMaterial?>? paint, List<(string, Exception)> faults)
+    private static IEnumerable<(int X, int Y)> Cells(FalloutLodBlock block) =>
+        Enumerable.Range(0, block.Level * block.Level).Select(at => (block.X + at % block.Level, block.Y + at / block.Level));
+
+    private FalloutNifFile Shape(string path) =>
+        FalloutNifFile.Read(_source.TryRead(path, null, out var bytes, out _) ? bytes : throw new FileNotFoundException(path));
+
+    // Where the world has ground of its own, only its waters are left to take from the shipped land.
+    private Node3D FarWaters(string path)
     {
-        if (!_source.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
-        var source = FalloutNifFile.Read(bytes); var waters = new List<MeshInstance3D>();
-        var built = RuntimeNativeNifMeshBuilder.Build(source, _units, contentSource: _source, farGround: paint, unboundPropertyFreeLod: paint is null ? null : geometry =>
+        var source = Shape(path); var waters = new Node3D();
+        foreach (var index in RuntimeNativeNifMeshBuilder.TerrainStreamRoles(source).Keys)
+            if (source.ReadObject(index) is FalloutNifGeometry geometry && FarWater(source, geometry) is { } sheet) waters.AddChild(sheet);
+        return waters;
+    }
+
+    private Node3D BuildPart(string path, bool land, List<(string, Exception)> faults)
+    {
+        var source = Shape(path); var waters = new List<MeshInstance3D>();
+        var built = RuntimeNativeNifMeshBuilder.Build(source, _units, contentSource: _source, unboundPropertyFreeLod: !land ? null : geometry =>
         {
             if (FarWater(source, geometry) is { } sheet) waters.Add(sheet);
             else faults.Add(($"{path}#geometry{geometry.Block.Index}", new NotSupportedException("Distant geometry without a look of its own is neither land nor water; it is not drawn.")));
         }).Root;
         foreach (var sheet in waters) built.AddChild(sheet);
         foreach (var mesh in built.FindChildren("*", "", true, false).OfType<MeshInstance3D>()) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        built.Visible = false;
         return built;
     }
 
     private void Publish(ChannelReader<Built> arrived)
     {
         var published = false;
-        while ((arrived.Count != 0 || _ground.Uploading) && NativePublicationBudget.TryBegin(true, out var started))
+        while (arrived.Count != 0 && NativePublicationBudget.TryBegin(true, out var started))
         {
-            // What a tile is painted with was asked for before the tile was finished, so once nothing waits all of it is there.
-            if (_ground.Uploading) { _ground.Advance(); NativePublicationBudget.Complete(started); continue; }
             if (!arrived.TryRead(out var built)) { NativePublicationBudget.Complete(started); break; }
             var (block, tile, faults) = built;
             foreach (var (path, error) in faults) Report(path, error);
             if (tile.Land.Loaded || tile.Things.Loaded)
             {
-                foreach (var painted in tile.Land.Painted) _ground.Hang(painted);
                 AddChild(tile.Root);
                 tile.MeetRays();
                 _tiles.Add(block, tile);
@@ -278,8 +327,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         foreach (var block in _tiles.Where(pair => !pair.Value.Shown && !needed.Contains(pair.Key)).Select(pair => pair.Key).ToArray())
         {
             _tiles.Remove(block, out var replaced);
-            foreach (var painted in replaced!.Land.Painted) _ground.Forget(painted);
-            replaced.Root.Free();
+            replaced!.Root.Free();
         }
     }
 
@@ -294,7 +342,6 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     {
         if (what != NotificationPredelete) return;
         _ = StopReading();
-        _ground?.Dispose();
     }
 
     internal Task StopSourceReads()
@@ -306,7 +353,7 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     private Task StopReading()
     {
         _cancellation.Cancel(); _standIns?.Stop();
-        return Retire(_read ?? Task.CompletedTask, _arrived);
+        return Task.WhenAll(_ground?.Stop() ?? Task.CompletedTask, Retire(_read ?? Task.CompletedTask, _arrived));
 
         // Finished tiles that were still waiting in line belong to nobody else.
         static async Task Retire(Task read, ChannelReader<Built>? line)

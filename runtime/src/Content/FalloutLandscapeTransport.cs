@@ -135,6 +135,10 @@ internal static class FalloutLandscapeTransportResolver
         return (BinaryPrimitives.ReadUInt32LittleEndian(data.Span) & VertexDataFlag) != 0;
     }
 
+    /// <summary>How high every point is, in game units.</summary>
+    internal static float[] ReadHeights(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields) =>
+        ReadHeights(RequiredSingle(fields, "VHGT", record), record);
+
     /// <summary>The upward direction of every point, three numbers each.</summary>
     internal static float[] ReadNormals(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields) =>
         ReadNormals(RequiredSingle(fields, "VNML", record), record);

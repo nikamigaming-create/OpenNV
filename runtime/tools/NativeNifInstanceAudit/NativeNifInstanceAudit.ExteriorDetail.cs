@@ -16,7 +16,7 @@ public partial class NativeNifInstanceAudit
         var terrain = Create(); var objects = Create(); var ordinary = Create();
         try
         {
-            NativeExteriorDetailBlend.BindLand(terrain);
+            NativeExteriorDetailBlend.MarkLand(MeshOf(terrain));
             NativeExteriorDetailBlend.Mark(MeshOf(objects), NativeExteriorDetailBlend.NearOnly);
             // Everything here lies outside the full world. Land stays until there is distant land under all of it.
             var reach = new NativeExteriorDetailBlend.Reach(); var everywhere = new Vector4(-9999, -9999, 9999, 9999);

@@ -13,7 +13,6 @@ namespace OpenNV.Runtime;
 public partial class RuntimeCoordinator
 {
     private FalloutExteriorGrid? _nativeExteriorGrid;
-    private readonly Dictionary<string, Texture2D> _nativeLandscapeTextures = new(StringComparer.OrdinalIgnoreCase);
     private Node3D? _nativeStreamRoot;
     private sealed record PreparedExteriorGrid(FalloutExteriorGridScene Grid, IReadOnlyDictionary<FalloutFormKey, FalloutLandscapeTransport?> Landscapes,
         IReadOnlyDictionary<string, PreparedModel> Models);
@@ -186,7 +185,7 @@ public partial class RuntimeCoordinator
             var target = coordinates;
             if (flying || coordinates == _nativeActiveCell.Cell.Coordinates)
             {
-                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units);
+                var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units, flying ? 2 : 1);
                 target = (ahead.X, ahead.Y);
             }
             if (target == _nativeActiveCell.Cell.Coordinates || target == _nativeGridFailed) return;
@@ -216,12 +215,6 @@ public partial class RuntimeCoordinator
                     {
                         cancellation.ThrowIfCancellationRequested();
                         RuntimeNativeLandscapeTransportBuilder.Prepare(land, units);
-                    }
-                    foreach (var path in landscapes.Values.OfType<FalloutLandscapeTransport>().SelectMany(land => land.Textures.Values)
-                        .SelectMany(texture => new[] { texture.DiffusePath, texture.NormalPath }).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        _ = content.TryRead(path, null, out _, out _);
                     }
                     return (resolved, landscapes);
                 }, cancellation);
@@ -339,7 +332,7 @@ public partial class RuntimeCoordinator
         {
             if (prepared.Landscapes[cell.FormKey] is not { } source) continue;
             var preparation = new RuntimeNativeLandscapeTransportBuilder.Assembly(source,
-                _configuration.World.GameUnitsToMeters, _nativeLandscapeTextures);
+                _configuration.World.GameUnitsToMeters);
             _nativeLandPreparations.Add(preparation);
             _nativeGridUploads.Enqueue((cell.FormKey.ToString(), () =>
             {
@@ -439,6 +432,7 @@ public partial class RuntimeCoordinator
         var center = grid.Scene.Cell.Coordinates!.Value;
         DiscoverNativeCellReferences(grid.Scene);
         Mark("source-discovery");
+        root.DistantLand?.LeaveDetailGrid(grid);
         _nativeReferencePresentation!.SetResidency(grid.Scene.References, reference => MaterializeNativeReference(root, grid.Scene, reference),
             reference => Math.Abs((int)MathF.Floor(reference.Position[0] / 4096) - center.X) <= grid.Radius + 1 &&
                 Math.Abs((int)MathF.Floor(reference.Position[1] / 4096) - center.Y) <= grid.Radius + 1, phases);
@@ -489,11 +483,6 @@ public partial class RuntimeCoordinator
         var warmModels = _nativeRecentModelSets.SelectMany(set => set).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _nativePrototypeRetirements.EnqueueCold(_nativeNifPrototypes, warmModels);
         Mark("prototype-eviction");
-        var textures = root.Landscapes
-            .SelectMany(land => land.Source.Textures.Values).SelectMany(texture => new[] { texture.DiffusePath, texture.NormalPath })
-            .Where(path => path is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in _nativeLandscapeTextures.Keys.Where(path => !textures.Contains(path)).ToArray()) _nativeLandscapeTextures.Remove(path);
-        Mark("texture-prune");
         _nativeGridCommitMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         GD.Print($"OPENNV_EXTERIOR_STREAM_READY previous={previous} active={grid.Scene.Cell.FormKey} cells={grid.Cells.Count} overlap=retained commitMs={_nativeGridCommitMilliseconds:F3} " +
             (phases is null ? "" : $"phases={string.Join(',', phases.OrderByDescending(row => row.Value).Take(9).Select(row => $"{row.Key}:{row.Value:F0}"))} ") +
@@ -556,7 +545,7 @@ public partial class RuntimeCoordinator
         foreach (var cell in grid.Cells)
             if (FalloutLandscapeTransportResolver.ResolveCell(_nativePluginStack!, cell, grid.PersistentCell) is { } source)
                 root.AddLandscape(RuntimeNativeLandscapeTransportBuilder.Build(source,
-                    _configuration.World.GameUnitsToMeters, _nativeLandscapeTextures));
+                    _configuration.World.GameUnitsToMeters));
         CompleteExteriorLandscape(root, grid);
     }
 

@@ -122,8 +122,7 @@ internal static class NativeNifMaterialEnvironment
         {
             var material = mesh is MeshInstance3D model ? model.GetActiveMaterial(index) : mesh.MaterialOverride ?? geometry.SurfaceGetMaterial(index);
             var name = material?.ResourceName;
-            lit |= name is NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity
-                or NativeNifLodMaterial.ResourceIdentity or World.Actors.NativeToddlerRig.ClothIdentity;
+            lit |= name is NativeNifLightingMaterial.ResourceIdentity or NativeNifLodMaterial.ResourceIdentity or World.Actors.NativeToddlerRig.ClothIdentity;
             effect |= name == NativeNifEffectMaterial.ResourceIdentity;
         }
         return (lit, effect);

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.World.Actors;
 
 namespace OpenNV.Runtime;
@@ -10,7 +11,7 @@ namespace OpenNV.Runtime;
 // The distant view of that land gives way only once the scenery stands.
 public partial class RuntimeCoordinator
 {
-    private static readonly TimeSpan NativeArrivalBudget = TimeSpan.FromMilliseconds(2);
+    private static TimeSpan NativeArrivalBudget => TimeSpan.FromMilliseconds(Math.Min(2, NativePublicationBudget.Milliseconds));
 
     private sealed record NativeArrival(FalloutPlacedReference Reference, Node3D? Scenery = null, RuntimeNativeNpc? Npc = null,
         RuntimeNativeCreature.Body? Creature = null)

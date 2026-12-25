@@ -38,10 +38,9 @@ public partial class NativeLandscapeTransportAudit
             throw new InvalidDataException("Default LAND lost its qualified physical declaration.");
 
         RuntimeNativeLandscapeTransport? land = null;
-        var textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source, units, textures);
+            using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source, units);
             while (!assembly.Advance()) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             land = assembly.Take(); AddChild(land);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -79,7 +78,6 @@ public partial class NativeLandscapeTransportAudit
         finally
         {
             land?.Free();
-            foreach (var texture in textures.Values.Distinct()) texture.Dispose();
         }
 
         static float Number(string value) => float.Parse(value, CultureInfo.InvariantCulture);

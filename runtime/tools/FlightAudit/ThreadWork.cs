@@ -12,7 +12,7 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 internal sealed class ThreadWork : IDisposable
 {
-    private readonly record struct Picture(double Physics, double Game, double Drawing)
+    private readonly record struct Picture(double Physics, double Game, double Drawing, double Tidying)
     {
         internal double Whole => Physics + Game + Drawing;
     }
@@ -24,7 +24,7 @@ internal sealed class ThreadWork : IDisposable
     private Func<Picture, double, Picture> _doing = Game;
     private ulong _lastCycles;
     private long _allocatedAtStart;
-    private TimeSpan _pausedAtStart;
+    private TimeSpan _pausedAtStart, _pausedBefore;
 
     /// <summary>Has to be made at the start of a picture's game code, which is also where <see cref="EndPicture"/> belongs.</summary>
     internal ThreadWork(SceneTree tree)
@@ -58,16 +58,26 @@ internal sealed class ThreadWork : IDisposable
 
     internal void Restart()
     {
-        _pictures.Clear(); _picture = default; _doing = Game;
+        _pictures.Clear();
         _allocatedAtStart = GC.GetAllocatedBytesForCurrentThread();
         _pausedAtStart = GC.GetTotalPauseDuration();
+        Skip();
+    }
+
+    /// <summary>Leaves out what has gone by since the last picture.</summary>
+    internal void Skip()
+    {
+        _picture = default; _doing = Game;
+        _pausedBefore = GC.GetTotalPauseDuration();
         _lastCycles = ReadCycles();
     }
 
     internal void EndPicture()
     {
         Turn(Game);
-        _pictures.Add(_picture); _picture = default;
+        var paused = GC.GetTotalPauseDuration();
+        _pictures.Add(_picture with { Tidying = (paused - _pausedBefore).TotalMilliseconds });
+        (_picture, _pausedBefore) = (default, paused);
     }
 
     public override string ToString()
@@ -80,12 +90,12 @@ internal sealed class ThreadWork : IDisposable
         var allocated = (GC.GetAllocatedBytesForCurrentThread() - _allocatedAtStart) / 1024.0 / sorted.Length;
         var paused = (GC.GetTotalPauseDuration() - _pausedAtStart).TotalMilliseconds;
         return string.Create(CultureInfo.InvariantCulture,
-            $"work={sorted.Average():f1}ms median={Quantile(.5):f1} worst1%={Quantile(.99):f1} most={sorted[^1]:f0} " +
+            $"work={sorted.Average():f1}ms median={Quantile(.5):f1} under99%={Quantile(.99):f1} worst1%={worst.Average(picture => picture.Whole):f1} most={sorted[^1]:f0} " +
             $"over16={Above(16.7)} over33={Above(33.3)} over100={Above(100)} of={sorted.Length} " +
             $"allocatedKB={allocated:f0} gcPauseMs={paused:f0} each=({Parts(_pictures)}) worst=({Parts(worst)})");
 
         string Parts(IReadOnlyCollection<Picture> of) => string.Create(CultureInfo.InvariantCulture,
-            $"physics {of.Average(picture => picture.Physics):f1} game {of.Average(picture => picture.Game):f1} drawing {of.Average(picture => picture.Drawing):f1}");
+            $"physics {of.Average(picture => picture.Physics):f1} game {of.Average(picture => picture.Game):f1} drawing {of.Average(picture => picture.Drawing):f1} stood-still-for-memory {of.Average(picture => picture.Tidying):f1}");
     }
 
     // The counter runs at one fixed rate. Of a few short spins the fastest is the one nobody interrupted.

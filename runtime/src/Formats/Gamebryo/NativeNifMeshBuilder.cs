@@ -160,7 +160,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         RuntimeLiveContentSource? contentSource = null,
         Action<FalloutNifGeometry>? unboundPropertyFreeLod = null,
         IReadOnlySet<string>? externalTransformTargets = null, HashSet<uint>? addonAncestors = null, bool autoStartManagedLoops = true,
-        bool shareImmutableGeometry = false, bool visualDonor = false, Func<Action<ShaderMaterial>, ShaderMaterial?>? farGround = null)
+        bool shareImmutableGeometry = false, bool visualDonor = false)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0.0f)
             throw new ArgumentOutOfRangeException(
@@ -173,7 +173,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             root.Name = "NativeNif";
             root.SetMeta("opennv_nif_fixed_strings", source.Strings.ToArray());
             var state = new BuildState(source, unitsToMetres, preferredTextureArchive, externalSkeleton: externalTransformTargets is not null, contentSource: contentSource)
-            { VisualDonor = visualDonor, AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, FarGround = farGround, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
+            { VisualDonor = visualDonor, AutoStartManagedLoops = autoStartManagedLoops, ShareImmutableGeometry = shareImmutableGeometry, UnboundPropertyFreeLod = unboundPropertyFreeLod, ExternalTransformTargets = externalTransformTargets, AddonAncestors = addonAncestors ?? [] };
             foreach (var rootIndex in source.Roots)
                 if (unboundPropertyFreeLod is not null && source.Blocks[rootIndex].TypeName is ("NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") &&
                     source.ReadGeometry(rootIndex) is { } unbound && unbound.Properties.All(index => index == -1))
@@ -363,7 +363,6 @@ internal static partial class RuntimeNativeNifMeshBuilder
         internal Transform3D? RigidFaceBind { get; set; }
         internal string? SelectedGeometryName { get; init; }
         internal Action<FalloutNifGeometry>? UnboundPropertyFreeLod { get; init; }
-        internal Func<Action<ShaderMaterial>, ShaderMaterial?>? FarGround { get; init; }
         private bool _animationReported;
         // A colour that cannot be shown changing stays as it is. The rest of the
         // model, and whatever it belongs to, is not lost over it.
@@ -1908,7 +1907,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
         private Material BuildMaterialCore(FalloutNifGeometry geometry, Color? hairColor, IReadOnlyList<string>? texturePaths)
         {
             if (Part<Material>("sky", geometry.Block.Index, () => NativeNifSkyMaterial.TryBuild(_source, geometry)) is { } sky) return sky;
-            if (Part<Material>("far-land", geometry.Block.Index, () => NativeNifLodMaterial.TryBuild(_source, geometry, FarGround)) is { } lod) return lod;
+            if (Part<Material>("far-land", geometry.Block.Index, () => NativeNifLodMaterial.TryBuild(_source, geometry)) is { } lod) return lod;
             FalloutNifShaderProperty? shader = null;
             FalloutNifNoLightingProperty? noLighting = null;
             FalloutNifMaterialProperty? material = null;

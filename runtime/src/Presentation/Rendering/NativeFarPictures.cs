@@ -15,15 +15,16 @@ internal sealed class NativeFarPictures : IDisposable
     private readonly List<Image?> _images = [null];
     private readonly Queue<int> _changed = [];
     private readonly Func<string, byte[]?> _read;
-    private readonly int _first;
+    private readonly int _side, _first;
     private Texture2DArray? _stack;
     private int _room;
     private bool _retired;
     internal Texture2DArray? Stack => _stack;
     internal int Count { get { lock (_gate) return _layers.Count; } }
     internal bool Waiting { get { lock (_gate) return _changed.Count != 0; } }
+    /// <param name="side">How many dots wide each of them is.</param>
     /// <param name="first">How many pictures there is room for before the stack has to be made anew.</param>
-    internal NativeFarPictures(Func<string, byte[]?> read, int first = 512) => (_read, _first) = (read, first);
+    internal NativeFarPictures(Func<string, byte[]?> read, int side = Side, int first = 512) => (_read, _side, _first) = (read, side, first);
 
     /// <summary>The place of a picture in the stack, or less than nothing if there is none. Any thread may ask.</summary>
     internal int Take(string path)
@@ -44,13 +45,14 @@ internal sealed class NativeFarPictures : IDisposable
     private Image? Small(string path)
     {
         if (_read(path) is not { } payload) return null;
+        if (NativeDdsPart.Take(payload, _side) is { } part) return part;
         var image = NativeHold.Keep(new Image());
         if (image.LoadDdsFromBuffer(payload) != Error.Ok || image.IsEmpty() || image.IsCompressed() && image.Decompress() != Error.Ok) { image.Dispose(); return null; }
         if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
         if (OwnSmaller(image) is { } own) { image.Dispose(); image = own; }
         else
         {
-            image.ClearMipmaps(); if (image.GetWidth() != Side || image.GetHeight() != Side) image.Resize(Side, Side, Image.Interpolation.Trilinear);
+            image.ClearMipmaps(); if (image.GetWidth() != _side || image.GetHeight() != _side) image.Resize(_side, _side, Image.Interpolation.Trilinear);
             image.GenerateMipmaps();
         }
         // One stack holds one kind of picture, so those without holes carry an alpha channel as well.
@@ -59,11 +61,11 @@ internal sealed class NativeFarPictures : IDisposable
     }
 
     // Most pictures bring smaller versions of themselves along. The full world shows just those from afar, so they are the right ones here too.
-    private static Image? OwnSmaller(Image whole)
+    private Image? OwnSmaller(Image whole)
     {
-        if (!whole.HasMipmaps() || whole.GetWidth() != whole.GetHeight() || whole.GetWidth() < Side || !System.Numerics.BitOperations.IsPow2(whole.GetWidth())) return null;
-        var begins = (int)whole.GetMipmapOffset(System.Numerics.BitOperations.Log2((uint)(whole.GetWidth() / Side)));
-        return Image.CreateFromData(Side, Side, true, Image.Format.Rgba8, whole.GetData().AsSpan(begins));
+        if (!whole.HasMipmaps() || whole.GetWidth() != whole.GetHeight() || whole.GetWidth() < _side || !System.Numerics.BitOperations.IsPow2(whole.GetWidth())) return null;
+        var begins = (int)whole.GetMipmapOffset(System.Numerics.BitOperations.Log2((uint)(whole.GetWidth() / _side)));
+        return Image.CreateFromData(_side, _side, true, Image.Format.Rgba8, whole.GetData().AsSpan(begins));
     }
 
     /// <summary>Puts new pictures on the card, one at a time. Returns whether the stack itself was replaced.</summary>
@@ -75,7 +77,7 @@ internal sealed class NativeFarPictures : IDisposable
             if (_stack is null || _images.Count > _room)
             {
                 _room = Math.Max(_first, _room); while (_room < _images.Count) _room = Math.Min(Most, _room * 2);
-                using var plain = Image.CreateEmpty(Side, Side, false, Image.Format.Rgba8); plain.Fill(new Color(.5f, .5f, .5f));
+                using var plain = Image.CreateEmpty(_side, _side, false, Image.Format.Rgba8); plain.Fill(new Color(.5f, .5f, .5f));
                 plain.GenerateMipmaps(); plain.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba);
                 var all = new Godot.Collections.Array<Image>(); for (var layer = 0; layer < _room; layer++) all.Add(layer < _images.Count && _images[layer] is { } image ? image : plain);
                 var stack = NativeHold.Keep(new Texture2DArray()); var error = stack.CreateFromImages(all); if (error != Error.Ok) throw new InvalidOperationException($"The far picture stack could not be made: {error}.");

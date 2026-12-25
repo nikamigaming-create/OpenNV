@@ -2,6 +2,7 @@ using System.Text.Json;
 using Godot;
 using OpenNV.Runtime;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
 
@@ -248,8 +249,15 @@ internal static partial class NativeNavigationContracts
         var width = 4096 * units;
         if (FalloutExteriorStreamTarget.Predict(width - 10, 10, 5, 0, units) != (1, 0) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
-            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))
+            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0) ||
+            FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units, 2) != (-3, 1))
             throw new InvalidOperationException("Exterior demand lost early loading, negative-grid ownership or bounded lookahead.");
+        var pace = new LoadingPace();
+        for (var picture = 0; picture < 100; picture++) pace.Picture(20);
+        var steady = pace.Share; pace.Picture(100); pace.Picture(100); var stalled = pace.Share;
+        for (var picture = 0; picture < 16; picture++) pace.Picture(20);
+        if (steady != 1 || stalled != .25 || pace.Share != 1)
+            throw new InvalidOperationException("Loading did not back off from late pictures and come back afterwards.");
         Console.WriteLine("OPENNV_WORLD_NAVIGATION_CONTRACT_PASS sourceEdgeFlags=true distantProjection=true boundedPrefetch=true");
     }
 

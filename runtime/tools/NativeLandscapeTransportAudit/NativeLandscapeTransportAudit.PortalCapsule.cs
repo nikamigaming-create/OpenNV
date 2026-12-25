@@ -77,14 +77,13 @@ public partial class NativeLandscapeTransportAudit
             world.LoadCell(grid.Scene);
             fixture = new Node3D { Name = "OwnedPortalCapsuleFixture" };
             AddChild(fixture);
-            var textureCache = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
             var terrains = new List<RuntimeNativeLandscapeTransport>();
             var models = new List<(FalloutFormKey Key, Node3D Node, string Path, string Hash)>();
             foreach (var cell in grid.Cells)
             {
                 var landSource = FalloutLandscapeTransportResolver.ResolveCell(records, cell, grid.PersistentCell);
                 if (landSource is null) continue;
-                var terrain = RuntimeNativeLandscapeTransportBuilder.Build(landSource, units, textureCache);
+                var terrain = RuntimeNativeLandscapeTransportBuilder.Build(landSource, units);
                 terrains.Add(terrain); fixture.AddChild(terrain);
                 GD.Print(JsonSerializer.Serialize(new
                 {

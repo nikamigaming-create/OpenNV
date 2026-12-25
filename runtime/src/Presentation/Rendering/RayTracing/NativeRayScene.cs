@@ -182,6 +182,8 @@ internal sealed class NativeRayScene
     /// <summary>Hands what changed to the render thread. Called once for each frame, before it is drawn.</summary>
     internal void Publish()
     {
+        // The whole world is put together anew for every change, however small. Behind the loading screen nobody sees it before the last one.
+        if (NativePublicationBudget.Loading) return;
         _waiting.RemoveWhere(owner => owner.Arrived());
         if (_arriving.Count == 0 && _leaving.Count == 0) return;
         var (arriving, leaving) = (_arriving, _leaving);

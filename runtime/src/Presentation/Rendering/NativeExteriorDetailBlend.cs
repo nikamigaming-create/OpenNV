@@ -34,14 +34,12 @@ internal static class NativeExteriorDetailBlend
 
         global uniform sampler2D opennv_detail_cells;
         global uniform vec4 opennv_detail_bounds;
-        // Whether the full world has a cell here. Where it has none, the distant land is all there is.
-        bool opennv_detail_stands(vec2 world_xz) {
+        // The shipped distant land shows only where the world has no ground of its own, and gives way to loaded cells without any.
+        bool opennv_far_land_hidden(vec2 world_xz, float grain) {
             vec2 share = (world_xz - opennv_detail_bounds.xy) / max(opennv_detail_bounds.zw - opennv_detail_bounds.xy, vec2(0.001));
             if (any(lessThan(share, vec2(0.0))) || any(greaterThanEqual(share, vec2(1.0)))) return false;
-            return texelFetch(opennv_detail_cells, ivec2(share * vec2(textureSize(opennv_detail_cells, 0))), 0).r > 0.5;
-        }
-        bool opennv_far_land_hidden(vec2 world_xz, float grain) {
-            return opennv_detail_stands(world_xz) && opennv_detail_near(world_xz, opennv_detail_region) > grain;
+            float cell = texelFetch(opennv_detail_cells, ivec2(share * vec2(textureSize(opennv_detail_cells, 0))), 0).r;
+            return cell > 0.75 || cell > 0.25 && opennv_detail_near(world_xz, opennv_detail_region) > grain;
         }
         bool opennv_far_things_hidden(vec2 world_xz, float grain) {
             return opennv_shipped_region.w > 0.0 && grain >= opennv_shipped_shown(world_xz);
@@ -73,17 +71,7 @@ internal static class NativeExteriorDetailBlend
         """;
     internal const string NearFragment = "if (opennv_detail_hidden(FRAGCOORD.xy)) discard;";
 
-    /// <summary>Marks full land, whose own distant shape takes over from it.</summary>
-    internal static void BindLand(Node root)
-    {
-        foreach (var mesh in root.FindChildren("*", "", true, false).OfType<MeshInstance3D>())
-        {
-            if (Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).All(index => mesh.GetActiveMaterial(index)?.ResourceName is
-                NativeNifLightingMaterial.ResourceIdentity or RuntimeNativeLandscapeTransportBuilder.MaterialIdentity))
-                MarkLand(mesh);
-        }
-    }
-
+    /// <summary>Marks what lies on the full land like its water, whose own distant shape takes over from it.</summary>
     internal static void MarkLand(GeometryInstance3D mesh) => Mark(mesh, Land);
 
     /// <summary>

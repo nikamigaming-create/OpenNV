@@ -20,7 +20,6 @@ public partial class RuntimeCoordinator
     private async Task AddExteriorLandscapeResponsive(SceneGraph.NativeCellRoot root, FalloutExteriorGridScene grid)
     {
         if (DisplayServer.GetName() == "headless") { AddExteriorLandscape(root, grid); return; }
-        var content = RuntimeLiveContentSource.Current!;
         var records = _nativePluginStack!;
         using var cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
@@ -43,12 +42,6 @@ public partial class RuntimeCoordinator
                         token.ThrowIfCancellationRequested();
                         var landscape = FalloutLandscapeTransportResolver.ResolveCell(records, cell, grid.PersistentCell);
                         if (landscape is null) return null;
-                        foreach (var path in landscape.Textures.Values.SelectMany(texture =>
-                            new[] { texture.DiffusePath, texture.NormalPath }).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
-                        {
-                            token.ThrowIfCancellationRequested();
-                            _ = content.TryRead(path, null, out _, out _);
-                        }
                         RuntimeNativeLandscapeTransportBuilder.Prepare(landscape, _configuration.World.GameUnitsToMeters);
                         return landscape;
                     }, token));
@@ -58,7 +51,7 @@ public partial class RuntimeCoordinator
                     throw new OperationCanceledException("Landscape construction session retired.");
                 if (source is null) continue;
                 using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source,
-                    _configuration.World.GameUnitsToMeters, _nativeLandscapeTextures);
+                    _configuration.World.GameUnitsToMeters);
                 while (true)
                 {
                     if (_nativeSessionTransitioning || _retiringNativeSession)
