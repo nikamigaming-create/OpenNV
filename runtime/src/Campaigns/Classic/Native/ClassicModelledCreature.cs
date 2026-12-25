@@ -22,7 +22,7 @@ internal sealed partial class ClassicCreatureBody
         _player = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault()
             ?? throw new InvalidDataException("A creature of our own has no motions: " + binding.Model);
         _player.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
-        if (binding.Speech is { } speech) _face = new(model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().Single(), Vector3.Back, speech, axis => axis);
+        if (binding.Speech is { } speech) _face = new(model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().Single(), Vector3.Back, speech, axis => axis, model);
         _restState = (int)((placed.Fid >> 16) & 0xff); _armed = ((placed.Fid >> 12) & 0xf) != 0 && _player.HasAnimation("armed");
         Seek("idle", 0);
         var least = new Vector2(1e9f, 1e9f); var most = -least; float low = 1e9f, high = -1e9f, left = 1e9f, right = -1e9f; var side = Basis.LookingAt(-new Vector3(.8660254f, 0, .5f), Vector3.Up);

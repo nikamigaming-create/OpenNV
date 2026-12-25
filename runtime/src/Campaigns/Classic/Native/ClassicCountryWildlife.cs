@@ -117,16 +117,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
     private ClassicCreatureBody? Make(string kind)
     {
         var (assets, art) = _workshop.Value;
-        var pictures = Fallout1NativeLists.Read(art.Read("art/critters/critters.lst"));
-        var number = Enumerable.Range(0, pictures.Count).First(index => pictures[index].Split(',')[0].Equals(kind, StringComparison.OrdinalIgnoreCase));
-        var fid = 0x01000000u | (uint)number;
-        var placed = new Fallout1NativeMapObject(0, 0, "", 0, 20100, 0, 0, 0, 1, fid, 0, 0, 0, uint.MaxValue, 0, 0, [], 0, new(0, 1, null, fid, null, null), []);
-        try
-        {
-            var made = assets.Creature($"art/critters/{kind}aa.frm", art, placed, ClassicWorldPreview.ReadPolicy());
-            foreach (var part in made?.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.Layers != 0) ?? []) part.Layers = ClassicWorldPreview.PresentationLayer;
-            return made;
-        }
+        try { return assets.Animal(kind, art); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
         {
             Console.WriteLine($"OPENNV_CLASSIC_WILDLIFE_MISSING {kind}: {error.Message}");

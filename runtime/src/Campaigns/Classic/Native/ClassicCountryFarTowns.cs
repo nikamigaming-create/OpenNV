@@ -26,7 +26,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     {
         Code = """
             shader_type spatial;
-            render_mode cull_disabled, shadows_disabled;
+            render_mode cull_disabled;
             uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
             uniform float shown = 1.;
             varying vec2 ground;
@@ -44,7 +44,9 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                 if (grain >= shown) discard;
                 vec4 paint = texture(sheet, UV);
                 if (paint.a < .4) discard;
-                ALBEDO = paint.rgb; ROUGHNESS = .95; SPECULAR = .2;
+                // Two centuries of sun have bleached what is paved, and the wind keeps leaving dust on it.
+                float dust = COLOR.g * (.16 + .5 * smoothstep(.42, .72, drift(ground * .13) * .6 + sand * .4));
+                ALBEDO = mix(paint.rgb + COLOR.g * .035, vec3(.27, .205, .14), dust); ROUGHNESS = .95; SPECULAR = .2;
             }
             """
     });
@@ -52,7 +54,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     /// <summary>One roof: the squares it covers with the picture on each, and how high it lies.</summary>
     private sealed record Roof(Dictionary<int, string> Squares, float Height);
 
-    /// <summary>One town laid out: its corners, where on the sheet each takes its paint, how much sand has blown over each, the sheet itself, and its roofs.</summary>
+    /// <summary>One town laid out: its corners, where on the sheet each takes its paint, how much open ground lies beside each and whether it is paved, the sheet itself, and its roofs.</summary>
     private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, ClassicLandmark? Landmark);
 
     internal void Configure(ClassicCountryMap map, ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
@@ -75,7 +77,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Color] = shape.Sand; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
             var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
             var place = towns[index]; var ground = ClassicCountryMap.Ground(place.At); Corners += shape.At.Length;
-            var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer };
             AddChild(drawn); Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
             if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer)); _towns.Add(place, new() { Drawn = drawn, Surface = surface });
         }
@@ -162,7 +164,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
                 Face(middle + new Vector3(-x, 0, -z), middle + new Vector3(x, 0, -z), middle + new Vector3(x, 0, z), middle + new Vector3(-x, 0, z), Vector3.Up,
                     sheet.Spot(picture, new(.03f, .03f)), sheet.Spot(picture, new(.97f, .03f)), sheet.Spot(picture, new(.97f, .97f)), sheet.Spot(picture, new(.03f, .97f)));
                 // The columns run towards minus X.
-                foreach (var (corner, side, back) in new[] { (4, 1, -1), (3, -1, -1), (2, -1, 1), (1, 1, 1) }) sand[^corner] = new(Open(index, side, back), 0, 0);
+                foreach (var (corner, side, back) in new[] { (4, 1, -1), (3, -1, -1), (2, -1, 1), (1, 1, 1) }) sand[^corner] = new(Open(index, side, back), 1, 0);
             }
 
             // How many of the four squares round a corner nobody paved.

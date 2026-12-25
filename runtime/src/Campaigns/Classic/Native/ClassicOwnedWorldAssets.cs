@@ -36,7 +36,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private RuntimeLiveContentSource? _appearanceSource;
     private ClassicOwnedHumanoids? _customHumanoids;
     internal bool Prefer3D { get; set; } = true;
-    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null, ClassicIdentity? who = null)
+    internal ClassicPlayerBody? Humanoid(string path, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null, ClassicIdentity? who = null, string? idle = null)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame);
         if (source is null) return null;
@@ -49,7 +49,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
             return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken, who);
+        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Create(path, Remains, choice, placed, equipped, taken, who, idle);
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -61,7 +61,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private Node3D PosedBody(string text)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
-        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Posed(text, MatchedRecipe.Value.Poses ?? []);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(text, MatchedRecipe.Value.Poses ?? []);
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
     }
 
@@ -108,6 +108,18 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal bool IsVaultWall(string path) => Matches(path, Recipe.VaultWallPattern);
     internal bool IsVaultFrame(string path) => Matches(path, Recipe.VaultFramePattern);
 
+    /// <summary>An animal of a kind, by the name of its pictures, that was not put anywhere by a map.</summary>
+    internal ClassicCreatureBody? Animal(string kind, ClassicArtCache art)
+    {
+        var pictures = Fallout1NativeLists.Read(art.Read("art/critters/critters.lst"));
+        var number = Enumerable.Range(0, pictures.Count).First(index => pictures[index].Split(',')[0].Equals(kind, StringComparison.OrdinalIgnoreCase));
+        var fid = 0x01000000u | (uint)number;
+        var placed = new Fallout1NativeMapObject(0, 0, "", 0, 20100, 0, 0, 0, 1, fid, 0, 0, 0, uint.MaxValue, 0, 0, [], 0, new(0, 1, null, fid, null, null), []);
+        var made = Creature($"art/critters/{kind}aa.frm", art, placed, ClassicWorldPreview.ReadPolicy());
+        foreach (var part in made?.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.Layers != 0) ?? []) part.Layers = ClassicWorldPreview.PresentationLayer;
+        return made;
+    }
+
     internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy, ClassicIdentity? who = null) =>
         _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
     private Node3D OwnCreature(string name)
@@ -115,7 +127,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb"); Finish(model); return model;
     }
     private string? WeaponModel(Fallout1NativeMapObject placed, int weapon) => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) is { } source
-        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Weapon(placed, weapon)?.Model : null;
+        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Weapon(placed, weapon)?.Model : null;
     /// <summary>One of our own weapons, turned the way the later games' weapon models lie in the hand.</summary>
     internal Node3D? OwnWeapon(string name)
     {

@@ -45,13 +45,14 @@ internal sealed partial class ClassicCountrySites : Node3D
     private readonly List<Stand> _stands = [];
     private ClassicCountryMap _map = null!;
     private ClassicOwnedWorldAssets _assets = null!;
+    private ShaderMaterial _earth = null!;
     internal List<string> Missing { get; } = [];
     internal IEnumerable<ClassicCountrySite> All => _stands.Select(stand => stand.Site);
     internal bool Settled => _stands.All(stand => stand.Root is null || stand.Next >= stand.Things.Length);
 
-    internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets)
+    internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets, ShaderMaterial earth)
     {
-        Name = "ClassicCountrySites"; (_map, _assets) = (map, assets); Missing.AddRange(map.Lost);
+        Name = "ClassicCountrySites"; (_map, _assets, _earth) = (map, assets, earth); Missing.AddRange(map.Lost);
         foreach (var site in map.Sites) _stands.Add(new() { Site = site, Things = [.. site.Recipe.Things.Select(Read)] });
         foreach (var stand in _stands) Raise(stand);
         _work = Task.Factory.StartNew(Work, TaskCreationOptions.LongRunning);
@@ -145,6 +146,9 @@ internal sealed partial class ClassicCountrySites : Node3D
         {
             shown.Layers = ClassicWorldPreview.PresentationLayer;
             if (shown is not GeometryInstance3D drawn) continue;
+            if (shown is MeshInstance3D { Mesh: { } mesh } built)
+                for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+                    if (built.GetActiveMaterial(surface)?.ResourceName.Split('+', '|')[0] is "soil" or "dirt") built.SetSurfaceOverrideMaterial(surface, _earth);
             drawn.VisibilityRangeEnd = size * OneDot; if (size < .8f) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         root.AddChild(made);

@@ -23,7 +23,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private Vector3 _root;
 
     internal void Configure(ClassicCreatureBinding binding, RuntimeLiveContentSource library,
-        byte[] skeletonBytes, byte[] modelBytes,
+        byte[] skeletonBytes, Func<RuntimeNativeNifSkeleton, Node3D> dress,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> clips,
         Fallout1NativeMapObject placed, string role, Fallout1NativeFrmFrame frame,
         (ImageTexture Texture, Fallout1NativeFrmFrame Frame) reference, ClassicBlockoutPolicy policy,
@@ -31,10 +31,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
     {
         _skeleton = NativeNifMeshBuilder.BuildActorSkeleton(skeletonBytes, RuntimeConfiguration.Load().World.GameUnitsToMeters);
         AddChild(_skeleton.Node);
-        var part = NativeNifMeshBuilder.AddActorPart(modelBytes, _skeleton, contentSource: library);
-        part.Root.SetMeta("opennv_source_model", binding.Model);
+        var body = dress(_skeleton);
+        body.SetMeta("opennv_source_model", binding.Model);
         // A robot is put together from its arms, treads and brain, a mutant from a body and what it wears.
-        List<Node3D> whole = [part.Root]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
+        List<Node3D> whole = [body]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
         RuntimeNativeNifAnimation Bind((FalloutNifFile File, FalloutNifControllerSequence Sequence) clip)
         {
             var animation = new RuntimeNativeNifAnimation(clip.File, clip.Sequence, _skeleton,
@@ -49,10 +49,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
                 }, externalObjectTargets: new HashSet<string>());
             // A clip may move parts that this skeleton does not have. They have nothing to show.
             _missing += animation.UnboundChannels.Count;
-            _skeleton.Node.SetBonePose(_skeleton.BoneIndex(clip.Sequence.TargetName), Transform3D.Identity);
             return animation;
         }
         var animations = clips.ToDictionary(row => row.Key, row => Bind(row.Value));
+        ClearRoot(animations["idle"].Sequence);
         animations["idle"].ApplySourceTime(animations["idle"].Sequence.StartTime);
         var neighbor = ClassicHexGrid.Neighbor(placed.Tile, placed.Rotation);
         if (neighbor < 0) throw new InvalidDataException("Creature facing leaves the source grid.");
@@ -79,14 +79,15 @@ internal sealed partial class ClassicCreatureBody : Node3D
         PresentationHeight = bounds.Size.Y * scale; _size = scale; _foot = -bounds.Position.Y * scale; _girth = bounds.Size.X * scale * .42f;
         foreach (var piece in whole)
         {
-            ClassicPropMaterials.Tone(piece, reference.Texture, picture);
+            // What we made has the colours it is meant to have.
+            if (piece != body || !binding.IsOwn) ClassicPropMaterials.Tone(piece, reference.Texture, picture, Color.FromHtml(binding.Hide ?? "ffffff"));
             ClassicDonorPresentation.BindEnvironment(piece, new Vector3(0.22f, 0.23f, 0.20f));
         }
         LayAside(whole, binding.Without ?? []);
         if (binding.Ours is { } ours) new ClassicOwnClothes([ours]).PutOn(_skeleton);
         if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
-        if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector);
+        if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector, body);
         _restState = (int)((placed.Fid >> 16) & 0xff);
         _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);
         _animation = animations[role];
@@ -120,6 +121,16 @@ internal sealed partial class ClassicCreatureBody : Node3D
         if (_own is not null) { PublishOwn(null, 0); return; }
         _phase = (_phase + delta / _cycleSeconds) % 1;
         Publish();
+    }
+
+    /// <summary>
+    /// Most clips keep the way the body stands and faces in the joint below the root, which then has nothing left to say.
+    /// A clip without that joint leaves both to the root, as the skeleton has it.
+    /// </summary>
+    private void ClearRoot(FalloutNifControllerSequence clip)
+    {
+        if (clip.ControlledBlocks.Any(block => block.NodeName == clip.TargetName + " NonAccum"))
+            _skeleton.Node.SetBonePose(_skeleton.BoneIndex(clip.TargetName), Transform3D.Identity);
     }
 
     private void Publish()
@@ -158,7 +169,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
             // the source bind pose before applying the next clip's channels.
             _face?.Restore();
             _skeleton.ResetSourceBonePoses();
-            _skeleton.Node.SetBonePose(_skeleton.BoneIndex(next.Sequence.TargetName), Transform3D.Identity);
+            ClearRoot(next.Sequence);
             _animation = next;
             _phase = 0;
             SetMeta("owned_animation", _binding.Animations[_binding.SourceAnimations[state]]);

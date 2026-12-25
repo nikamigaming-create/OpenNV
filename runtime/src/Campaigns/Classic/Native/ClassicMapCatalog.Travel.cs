@@ -72,7 +72,7 @@ internal sealed partial class ClassicMapCatalog
         _ => throw new InvalidDataException($"Unrecognized world state '{text}'.")
     };
 
-    private static SortedDictionary<int, Dictionary<string, string>> Sections(byte[] bytes, string group)
+    private static SortedDictionary<int, Dictionary<string, string>> Sections(byte[] bytes, string group, bool passOverMistakes = false)
     {
         var rows = new SortedDictionary<int, Dictionary<string, string>>();
         Dictionary<string, string>? active = null;
@@ -96,7 +96,10 @@ internal sealed partial class ClassicMapCatalog
             if (active is null) continue;
             var field = line.Split('=', 2, StringSplitOptions.TrimEntries);
             if (field.Length != 2 || !active.TryAdd(field[0], field[1]))
+            {
+                if (passOverMistakes) continue;
                 throw new InvalidDataException($"Invalid or duplicate {group} field '{line}'.");
+            }
         }
         return rows;
     }

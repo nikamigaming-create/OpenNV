@@ -112,6 +112,10 @@ internal sealed partial class ClassicWorldBrowser : Node
             try { studio.Configure(_campaign, source.ProfileId, appearanceRoot!, savePath); }
             catch (Exception error) { RemoveChild(studio); studio.Free(); _error.Text = error.Message; _error.Visible = true; }
         };
+        var surroundings = new ClassicSurroundings { Name = "Surroundings" };
+        surroundings.Configure(_source, () => PlayerController is { Player: var player } controller
+            ? new(player.MapPath, player.WorldPosition is not null, controller.CountryDriving) : null, () => PlayerController?.Player.Sounds);
+        AddChild(surroundings);
         _error = new Label
         {
             Modulate = new Color("ffb58e"),
@@ -171,7 +175,7 @@ internal sealed partial class ClassicWorldBrowser : Node
     internal bool ShowsFilms { get; init; } = DisplayServer.GetName() != "headless";
     private void Show(IReadOnlyList<string> films, Action then) =>
         ClassicFilmScreen.Show(this, _source, ShowsFilms ? films : [],
-            _settings.StagedFilms && _worldAssets is { } assets ? new(assets, Country, PlayerController?.Player.Choice) : null, then);
+            _settings.StagedFilms && _worldAssets is { } assets ? new(_source, assets, new ClassicArtCache(path => _source.Read(path, out _)), Country, PlayerController?.Player.Choice) : null, then);
 
     private void RefreshActions()
     {

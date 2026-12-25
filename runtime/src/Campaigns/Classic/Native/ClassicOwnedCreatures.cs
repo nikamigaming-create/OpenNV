@@ -8,13 +8,19 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicCreatureBinding(string ArtBase, string SourceGame, string Skeleton, string Model,
     Dictionary<string, string> Animations, Dictionary<int, string> SourceAnimations,
     Dictionary<string, string>? SequenceNames = null, string[]? Parts = null, Dictionary<int, string[]>? Held = null, float Scale = 0, float WeaponScale = 1,
-    ClassicCreatureSpeech? Speech = null, ClassicOwnOutfit? Ours = null, string[]? Without = null);
+    ClassicCreatureSpeech? Speech = null, ClassicOwnOutfit? Ours = null, string[]? Without = null, string? Hide = null)
+{
+    private const string OwnPrefix = "own:";
+    /// <summary>Whether the body is a model of ours, and under which name.</summary>
+    internal bool IsOwn => Model.StartsWith(OwnPrefix, StringComparison.Ordinal);
+    internal string OwnName => Model[OwnPrefix.Length..];
+}
 internal sealed record ClassicCreatureRecipe(string Schema, ClassicCreatureBinding[] Bindings);
 
 /// <summary>Recovered classic creature donors, read directly from the selected owned library.</summary>
 internal sealed class ClassicOwnedCreatures
 {
-    private sealed record ModelSource(RuntimeLiveContentSource Library, byte[] Skeleton, byte[] Model, byte[][] Parts,
+    private sealed record ModelSource(RuntimeLiveContentSource Library, byte[] Skeleton, byte[]? Model, byte[][] Parts,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> Clips);
     private readonly ClassicCreatureRecipe _recipe;
     private readonly Dictionary<(ClassicCreatureBinding Binding, int Weapon), ModelSource> _sources = [];
@@ -52,11 +58,12 @@ internal sealed class ClassicOwnedCreatures
             name.StartsWith(row.ArtBase, StringComparison.OrdinalIgnoreCase));
         if (binding is null) return null;
         // Somebody known by name has a body of their own, which moves like everyone else of the kind.
-        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without };
-        if (binding.Model.StartsWith("own:", StringComparison.Ordinal))
+        if (person is not null) binding = binding with { Model = person.Model, Parts = person.Parts, Ours = person.Ours, Without = person.Without, Hide = person.Hide };
+        // A model of ours without an owned skeleton brings its own bones and motions.
+        if (binding.IsOwn && binding.Skeleton.Length == 0)
         {
             var made = new ClassicCreatureBody();
-            try { made.ConfigureOwn(binding, own(binding.Model[4..]), placed, art.Frame(artPath, placed.Rotation, placed.Frame).Frame, art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0), policy); return made; }
+            try { made.ConfigureOwn(binding, own(binding.OwnName), placed, art.Frame(artPath, placed.Rotation, placed.Frame).Frame, art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0), policy); return made; }
             catch { made.Free(); throw; }
         }
         // A robot's weapon is part of it. Others hold the owned model of what the original gave them.
@@ -66,7 +73,7 @@ internal sealed class ClassicOwnedCreatures
             throw new NotSupportedException($"Creature {binding.ArtBase} action {sourceState} has no faithful 3D clip; original art retained.");
         if (!_sources.TryGetValue((binding, weapon), out var model))
         {
-            var library = resolve(binding.Model, binding.SourceGame);
+            var library = resolve(binding.IsOwn ? binding.Skeleton : binding.Model, binding.SourceGame);
             byte[] Read(string path) => library.TryRead(path, null, out var bytes, out _)
                 ? bytes : throw new FileNotFoundException("Owned creature resource is absent: " + path);
             var clips = new Dictionary<string, (FalloutNifFile, FalloutNifControllerSequence)>();
@@ -81,7 +88,7 @@ internal sealed class ClassicOwnedCreatures
                     throw new InvalidDataException("Creature clip has no complete source duration: " + path);
                 clips.Add(key, (file, sequence));
             }
-            model = new(library, Read(binding.Skeleton), Read(binding.Model), (binding.Parts ?? []).Select(Read).ToArray(), clips);
+            model = new(library, Read(binding.Skeleton), binding.IsOwn ? null : Read(binding.Model), (binding.Parts ?? []).Select(Read).ToArray(), clips);
             _sources.Add((binding, weapon), model);
         }
         var body = new ClassicCreatureBody();
@@ -90,10 +97,14 @@ internal sealed class ClassicOwnedCreatures
             // Seen from the side it shows how long and how high it is, whichever way this one faces.
             var reference = art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0);
             var frame = art.Frame(artPath, placed.Rotation, placed.Frame).Frame;
-            body.Configure(binding, model.Library, model.Skeleton, model.Model, model.Clips,
+            body.Configure(binding, model.Library, model.Skeleton, Dress, model.Clips,
                 placed, role, frame, reference, policy, model.Parts, weapon == 0 ? null : weaponOf(placed, weapon), ownWeapon);
             return body;
         }
         catch { body.Free(); throw; }
+
+        Node3D Dress(RuntimeNativeNifSkeleton skeleton) => model.Model is { } owned
+            ? NativeNifMeshBuilder.AddActorPart(owned, skeleton, contentSource: model.Library).Root
+            : ClassicOwnSkin.Dress(own(binding.OwnName), skeleton);
     }
 }

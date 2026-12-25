@@ -8,6 +8,8 @@ internal sealed record ClassicSoundSettings(bool Enabled, int Master, int Effect
     internal static ClassicSoundSettings Read(string configuration) => ReadMix(configuration, "sounds", "sndfx_volume");
     internal static ClassicSoundSettings ReadSpeech(string configuration) => ReadMix(configuration, "speech", "speech_volume");
 
+    internal static ClassicSoundSettings ReadMusic(string configuration) => ReadMix(configuration, "music", "music_volume");
+
     private static ClassicSoundSettings ReadMix(string configuration, string enabledKey, string volumeKey)
     {
         var values = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

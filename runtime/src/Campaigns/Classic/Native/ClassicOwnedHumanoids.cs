@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -20,7 +21,8 @@ internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] B
     Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null, Dictionary<string, ClassicOwnOutfit>? OwnOutfits = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
-internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null) : IDisposable
+internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null,
+    Func<string, Node3D>? sculpted = null) : IDisposable
 {
     private readonly FalloutPluginStack _records = FalloutPluginStack.Load(source.PluginSources);
     private readonly ClassicHumanRecipe _recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(
@@ -50,7 +52,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
     private ClassicHeldItem? HeldRow(int pid, int hold, bool exact) =>
         _recipe.HeldItems?.FirstOrDefault(row => row.Pid == pid && row.WeaponAnimation == hold) ?? (exact || hold == 0 ? null : _recipe.HeldItems?.FirstOrDefault(row => row.WeaponAnimation == hold));
 
-    internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null, ClassicIdentity? who = null)
+    internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null, Fallout1NativeMapObject? placed = null, ClassicInventoryEntry? equipped = null, HashSet<uint>? taken = null, ClassicIdentity? who = null, string? idle = null)
     {
         if (_recipe.Schema != "opennv-classic-humanoids/v1") throw new InvalidDataException("Unsupported humanoid recipe.");
         var name = Path.GetFileNameWithoutExtension(artPath.Replace('\\', '/'));
@@ -112,7 +114,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
         {
-            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, binding.Idle, ours, person?.Glows, person?.Paint);
+            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, idle ?? binding.Idle, ours, person?.Glows, person?.Paint, Sculpture(person));
             if (binding.Station is not null)
             {
                 if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
@@ -120,7 +122,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             }
             if (choice?.Appearance is null) body.ConfigureShape(person?.Shoulders ?? look?.Shoulders ?? binding.ShoulderWidth, person?.Waist ?? look?.Waist ?? binding.WaistWidth, binding.Build);
             if (held is not null) body.BindHeldItem(source, held, own);
-            body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest);
+            body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest, person?.Stance);
             body.Scale = Vector3.One * binding.Scale * (person?.Height ?? look?.Height ?? 1); body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
             body.SetMeta("donor_face", faceKey.ToString()); body.SetMeta("donor_outfit", armor[0].ToString());
             if (armor.Length > 1) body.SetMeta("donor_helmet", armor[1].ToString());
@@ -132,6 +134,9 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         }
         catch { body.Free(); throw; }
     }
+
+    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(ClassicPerson? person) => person?.Sculpted is { } name && sculpted is { } load
+        ? skeleton => ClassicOwnSkin.Dress(load(name), skeleton) : null;
 
     public void Dispose() => _records.Dispose();
 }

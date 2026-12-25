@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Fallout2.Native;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Tools;
 
@@ -22,6 +23,7 @@ public sealed partial class ClassicLandAudit : Node3D
             using IFalloutClassicOwnedSource source = args[1] == "fallout-1" ? Fallout1OwnedContentSource.LoadInstall(args[0]) : Fo2NativeOwnedSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(source, args[1]); using var assets = new ClassicOwnedWorldAssets(args[2]);
             var art = new ClassicArtCache(path => catalog.Read(path, out _)); var clock = System.Diagnostics.Stopwatch.StartNew();
+            AddChild(new RuntimeNifApplicationClock());
             var country = new ClassicCountry(); AddChild(country); country.Configure(catalog, art, assets); var map = country.Map;
             GD.Print($"OPENNV_CLASSIC_LAND campaign={args[1]} size={map.Width}x{map.Height} metres={map.Width * ClassicCountryMap.Metres}x{map.Height * ClassicCountryMap.Metres} places={map.Places.Length} roads={map.Roads.Count} built={clock.ElapsedMilliseconds}ms missing={country.Growth.Missing.Count}");
             foreach (var row in country.Growth.Missing.Concat(country.Sites.Missing)) GD.Print("  missing " + row);

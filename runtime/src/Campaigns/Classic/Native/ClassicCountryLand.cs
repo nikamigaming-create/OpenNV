@@ -44,6 +44,21 @@ internal sealed partial class ClassicCountryLand : Node3D
     /// <summary>Gives the ground of a town everything it needs to look like the land it stands on.</summary>
     internal void Lend(ShaderMaterial ground) { foreach (var (name, value) in _look) ground.SetShaderParameter(name, value); }
 
+    private ShaderMaterial? _drift;
+    /// <summary>The land's own earth, for what the wind has heaped over things that stand on it.</summary>
+    internal ShaderMaterial Drift()
+    {
+        if (_drift is not null) return _drift;
+        _drift = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = DriftProgram }) });
+        Lend(_drift);
+        _drift.SetShaderParameter("map_east", ClassicCountryMap.East / ClassicCountryMap.Metres);
+        _drift.SetShaderParameter("map_south", ClassicCountryMap.South / ClassicCountryMap.Metres);
+        return _drift;
+    }
+
+    /// <summary>The whole land has been moved in the world. Heaped earth still has the colours of the spot on the map it lies at.</summary>
+    internal void Moved(Vector3 origin) => Drift().SetShaderParameter("country", origin);
+
     /// <summary>Where a map lies on the land, the land lies a little lower.</summary>
     internal void Under(bool here, ClassicGorge? gorge = null)
     {
@@ -273,6 +288,30 @@ internal sealed partial class ClassicCountryLand : Node3D
         void fragment() {
             if (gorge_on && texture(gorge, (world.xz - gorge_origin) / gorge_width).r > .5) discard;
             float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 ground, relief; land_look(at, high, normalize(lie), away, ground, relief);
+            ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .12, sqrt(away)); ROUGHNESS = .95; SPECULAR = .18;
+        }
+        """;
+
+    private const string DriftProgram = """
+        shader_type spatial;
+        render_mode cull_back;
+        """ + "\n" + LandLook + "\n" + """
+        uniform vec2 map_east;
+        uniform vec2 map_south;
+        uniform vec3 country;
+        varying vec3 world;
+        varying vec3 lie;
+
+        void vertex() {
+            world = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz - country; lie = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+            TANGENT = normalize(vec3(1, 0, 0) - NORMAL * NORMAL.x); BINORMAL = normalize(cross(NORMAL, TANGENT));
+        }
+
+        void fragment() {
+            // It is the same loose earth as on the level round it, however steep it lies: no scree and no rock.
+            vec3 up = normalize(vec3(lie.x * .05, 1., lie.z * .05));
+            float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 ground, relief;
+            land_look(vec2(dot(world.xz, map_east), dot(world.xz, map_south)), world.y, up, away, ground, relief);
             ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .12, sqrt(away)); ROUGHNESS = .95; SPECULAR = .18;
         }
         """;

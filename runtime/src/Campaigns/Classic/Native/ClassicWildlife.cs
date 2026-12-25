@@ -190,13 +190,31 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         var (party, animals) = packs(here, dice);
         if (animals.Length == 0) return null;
         var pack = new ClassicPack(here, party) { Pasture = here, Rest = Between(5, 60), Hunger = Between(5, 120) };
-        foreach (var animal in animals)
+        foreach (var record in animals)
         {
-            var slot = Somewhere(3 + 2.2f * MathF.Sqrt(animals.Length) * (1 + animal.Kind.Girth));
-            pack.Members.Add(new(animal, pack, open(here, here + slot, animal.Kind.Girth) ? here + slot : here) { Slot = slot, Heading = Vector2.FromAngle(Between(0, MathF.Tau)), Pause = Between(0, 9) });
+            var animal = new ClassicAnimal(record, pack, here) { Heading = Vector2.FromAngle(Between(0, MathF.Tau)), Pause = Between(0, 9) };
+            // Where there is no room for all of them, fewer live.
+            if (Room(animal, 3 + 2.2f * MathF.Sqrt(animals.Length) * (1 + record.Kind.Girth)) is not { } slot) continue;
+            (animal.Slot, animal.At) = (slot, here + slot);
+            pack.Members.Add(animal);
         }
-        return pack;
+        return pack.Members.Count > 0 ? pack : null;
     }
+
+    /// <summary>A place on the pack's pasture where the animal can stand and no other of its pack does, seen from the middle.</summary>
+    private Vector2? Room(ClassicAnimal animal, float reach)
+    {
+        var (pack, girth) = (animal.Pack, animal.Record.Kind.Girth);
+        for (var tries = 0; tries < 16; tries++, reach += girth * .5f)
+        {
+            var slot = Somewhere(reach);
+            var at = pack.Pasture + slot;
+            if (open(at, at, girth) && !pack.Members.Any(other => other != animal && Crowd(animal, other, at, pack.Pasture + other.Slot))) return slot;
+        }
+        return null;
+    }
+
+    private static bool Crowd(ClassicAnimal one, ClassicAnimal other, Vector2 at, Vector2 there) => at.DistanceTo(there) < 1.5f * (one.Record.Kind.Girth + other.Record.Kind.Girth);
 
     // What the pack is about: a pasture for a while, then another, and from time to time a hunt.
     private void Lead(ClassicPack pack, float seconds)
@@ -232,12 +250,14 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         if ((animal.Fear.Left -= seconds) > 0) { Go(animal, animal.At + (animal.At - animal.Fear.From).Normalized() * 20, kind.Run, seconds); return; }
         if (Prey(animal) is { } prey) { Hunt(animal, prey, seconds); return; }
         var spot = animal.Pack.Pasture + animal.Slot;
-        if (animal.At.DistanceTo(spot) > (animal.Deed == ClassicDeed.Walk ? .6f : 5)) { if (Go(animal, spot, kind.Walk, seconds)) return; animal.Slot = Somewhere(8); }
+        var crowded = animal.Pack.Members.Any(other => other != animal && Crowd(animal, other, animal.At, other.At));
+        if (animal.At.DistanceTo(spot) > (animal.Deed == ClassicDeed.Walk || crowded ? .6f : 5) && Go(animal, spot, kind.Walk, seconds)) return;
+        if (crowded || !open(spot, spot, kind.Girth)) animal.Slot = Room(animal, 8) ?? animal.Slot;
         animal.Speed = 0;
         if ((animal.Pause -= seconds) > 0) return;
         animal.Pause = Between(4, 14);
         // Now and then it takes a few steps, or it goes on with what lies before its nose.
-        if (_dice.Next(8) == 0) { animal.Slot += Somewhere(7); animal.Slot = animal.Slot.LimitLength(6 + 2 * animal.Pack.Members.Count); }
+        if (_dice.Next(8) == 0) animal.Slot = Room(animal, 6 + 2 * animal.Pack.Members.Count) ?? animal.Slot;
         animal.Begin(_dice.Next(5) < 3 ? ClassicDeed.Browse : ClassicDeed.Stand);
     }
 
@@ -301,7 +321,15 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         if (!victim.Pack.Living.Any()) victim.Pack.DiedOut = _clock;
         var pack = animal.Pack;
         (pack.Quarry, pack.Pasture, pack.Rest, pack.Hunger) = (null, victim.At, Between(45, 110), Between(150, 400));
-        foreach (var hunter in pack.Members) { hunter.Victim = null; hunter.Slot = Vector2.FromAngle(Between(0, MathF.Tau)) * (hunter.Record.Kind.Girth + victim.Record.Kind.Girth + .2f); }
+        // They stand round it, as close as there is room.
+        var turn = Between(0, MathF.Tau);
+        foreach (var hunter in pack.Living)
+        {
+            var girth = hunter.Record.Kind.Girth;
+            var ring = Math.Max(girth + victim.Record.Kind.Girth + .2f, 3.2f * girth * pack.Living.Count() / MathF.Tau);
+            (hunter.Victim, hunter.Slot) = (null, Vector2.FromAngle(turn) * ring);
+            turn += MathF.Tau / pack.Living.Count();
+        }
     }
 
     /// <summary>One step towards a place, round what is in the way. False when there is no way on.</summary>

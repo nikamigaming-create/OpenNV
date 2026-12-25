@@ -58,7 +58,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("unbound", "retail-stride-and-turn-blending");
     }
 
-    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null, ClassicOwnOutfit[]? ours = null, string? glows = null, string? paint = null)
+    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null, ClassicOwnOutfit[]? ours = null, string? glows = null, string? paint = null,
+        Func<RuntimeNativeNifSkeleton, Node3D>? sculpted = null)
     {
         _source = source; _appearanceRecords = records;
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
@@ -74,6 +75,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         });
         wardrobe.Dress(_actor);
         AddChild(_actor); _actor.SetProcess(false);
+        if (sculpted is not null) _actor.ReplaceBody(sculpted(_actor.Skeleton));
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));
@@ -146,6 +148,18 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("classic_pose_facing", facing);
         SetMeta("classic_pose_clip", animation.Sequence.Name);
         SetMeta("classic_pose_seconds", seconds);
+    }
+
+    /// <summary>Straps something on where it goes with a bone. The turn and the way from the bone are those of the standing body, which looks along its own forward axis.</summary>
+    internal void Wear(Node3D thing, string bone, Basis turn, Vector3 from)
+    {
+        var skeleton = _actor.Skeleton.Node;
+        var number = _actor.Skeleton.BoneIndex(bone);
+        var socket = new BoneAttachment3D { Name = "Worn" + thing.Name, BoneIdx = number };
+        var standing = GlobalTransform.AffineInverse() * skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(number);
+        thing.Transform = standing.AffineInverse() * new Transform3D(turn, standing.Origin + from);
+        skeleton.AddChild(socket);
+        socket.AddChild(thing);
     }
 
     internal ClassicHeldItem? HeldItem { get; private set; }

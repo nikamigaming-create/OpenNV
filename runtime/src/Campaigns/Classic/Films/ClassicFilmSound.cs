@@ -34,6 +34,8 @@ internal sealed partial class ClassicFilmSound : Node
         return sound;
     }
 
+    internal float Loudness { set => _player?.VolumeDb = value; }
+
     internal void Start()
     {
         _started = Stopwatch.GetTimestamp();

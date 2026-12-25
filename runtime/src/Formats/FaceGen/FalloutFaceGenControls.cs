@@ -17,6 +17,14 @@ internal static class FalloutFaceGenControls
         return RelativeToRace(combined, race);
     }
 
+    /// <summary>The same head with only a share of everything that sets it apart from the plain one.</summary>
+    internal static byte[] Soften(ReadOnlySpan<byte> npc, ReadOnlySpan<byte> race, int count, float share)
+    {
+        var combined = Combined(npc, race, count);
+        for (var index = 0; index < combined.Length; index++) combined[index] *= share;
+        return RelativeToRace(combined, race);
+    }
+
     internal static float Attribute(ReadOnlySpan<byte> npc, ReadOnlySpan<byte> race, FalloutCtlAffineAxis axis)
         => Project(npc, race, axis.Axis) + axis.Offset;
 

@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\runtime\OpenNV.csproj" />
+    <None Include="..\..\runtime\config\classic-humanoids-v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

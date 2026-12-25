@@ -51,8 +51,11 @@ internal static class ClassicPropMaterials
         replacement.SetMeta("classic_source_palette", rule.Color); return NativeHold.Keep(replacement);
     }
 
-    /// <summary>Gives a model the overall colour of its picture and leaves its own markings as they are.</summary>
-    internal static void Tone(Node3D root, Texture2D picture, bool[] shown)
+    /// <summary>
+    /// Gives a model the overall colour of its picture and leaves its own markings as they are.
+    /// The tint sets one of a kind apart from the others; white changes nothing.
+    /// </summary>
+    internal static void Tone(Node3D root, Texture2D picture, bool[] shown, Color? tint = null)
     {
         static Vector3 Mean(Image image, Func<int, bool> counts)
         {
@@ -72,6 +75,7 @@ internal static class ClassicPropMaterials
                 {
                     using var image = texture.GetImage(); var own = Mean(image, _ => true); var light = Math.Clamp(Light(wanted) / Light(own), .75f, 1.35f);
                     var dye = wanted / Light(wanted) / (own / Light(own)).Max(new Vector3(.05f, .05f, .05f)); dye = dye.Clamp(new Vector3(.45f, .45f, .45f), new Vector3(2, 2, 2)) * light;
+                    if (tint is { } hide) dye *= new Vector3(hide.R, hide.G, hide.B);
                     var bytes = image.GetData();
                     for (var at = 0; at < bytes.Length; at++) if (at % 4 < 3) bytes[at] = (byte)Math.Clamp(bytes[at] * dye[at % 4], 0, 255);
                     using var colored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, bytes); colored.GenerateMipmaps();

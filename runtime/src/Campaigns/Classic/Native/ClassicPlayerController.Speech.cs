@@ -16,10 +16,6 @@ internal sealed partial class ClassicPlayerController
     /// <summary>How long words take to say when nobody knows before they are said.</summary>
     private const double LettersPerSecond = 14;
 
-    /// <summary>What a mouth does by the loudness of a voice alone.</summary>
-    private static ClassicMouth Heard(SpeechShape voice) =>
-        new() { Open = .45f * voice.Open, Round = .36f * voice.Round, Smile = .27f * voice.Wide, Lip = .48f * voice.Friction };
-
     /// <summary>Lets a body say what is heard: by the movements that were made for a recording, or else by how loud it is.</summary>
     private static void Embody(SpatialSpeech speech, IClassicSpeaker speaker, ClassicRecordedLine? recording, double length)
     {
@@ -30,7 +26,7 @@ internal sealed partial class ClassicPlayerController
             speaker.Say(seconds, length);
             if (lip is not null) speaker.Shape(seconds is { } now ? lip.At(now) : default);
         });
-        if (lip is null) speech.BindFace(voice => { if (IsInstanceValid(speaker as Node)) speaker.Shape(Heard(voice)); }, recording?.Pcm);
+        if (lip is null) speech.BindFace(voice => { if (IsInstanceValid(speaker as Node)) speaker.Shape(voice.Mouth()); }, recording?.Pcm);
     }
 
     private void InterruptSpeaker(int handle)

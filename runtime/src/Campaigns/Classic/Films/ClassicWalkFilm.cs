@@ -24,16 +24,11 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
 
     private readonly List<Node3D> _bushes = [];
     private ClassicPlayerBody _hero = null!;
-    private (Node Parent, Vector3 Position, bool Visible) _home;
+    private ClassicFilmLand _land = null!;
 
     public override void _Ready()
     {
-        _home = (country.GetParent(), country.Position, country.Visible);
-        country.MoveTo(this);
-        country.Visible = true;
-        country.Anchor(Lake, Vector3.Zero);
-        country.Look(Vector3.Zero);
-        country.Finish();
+        _land = new(country, this, Lake);
         AddChild(new WorldEnvironment { Environment = ClassicCountrySky.Air() });
         var sun = ClassicCountrySky.Sun();
         sun.RotationDegrees = new(-15, -66, 0);
@@ -43,6 +38,8 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
         _hero = set.Assets.Humanoid(female ? "art/critters/hfjmpsaa.frm" : "art/critters/hmjmpsaa.frm", set.Hero)
             ?? throw new InvalidOperationException("There is nobody to walk into the desert.");
         AddChild(_hero);
+        _hero.Wear(set.Own("film_hip_holster"), "Bip01 Pelvis", new Basis(Vector3.Up, Mathf.Pi / 2), new(.185f, .06f, .01f));
+        _hero.Wear(set.Own("film_shoulder_pad"), "Bip01 L Clavicle", new Basis(Vector3.Up, Mathf.Pi), new(-.15f, .06f, 0));
         foreach (var bush in Bushes)
         {
             var rolls = new Node3D { Scale = Vector3.One * bush.Size };
@@ -61,7 +58,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
     internal override void Show(TimeSpan at)
     {
         var gone = Gone((float)at.TotalSeconds - SetsOff);
-        _hero.Position = country.Foot(Away * gone);
+        _hero.Position = _land.Foot(Away * gone);
         _hero.Publish(gone > 0, gone / Stride, Away);
         foreach (var (bush, rolls) in Bushes.Zip(_bushes)) Roll(bush, rolls, (float)at.TotalSeconds - bush.Begins);
     }
@@ -74,7 +71,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
         var far = bush.Pace * (seconds + .5f * Mathf.Sin(seconds * 1.1f) - .16f * Mathf.Sin(seconds * 2.7f));
         var radius = BushRadius * bush.Size;
         var leap = Math.Abs(Mathf.Sin(far * .95f)) * (.18f + .22f * Mathf.Sin(far * .31f) * Mathf.Sin(far * .31f));
-        rolls.Position = country.Foot(new(bush.From.X + far, 0, bush.From.Y + .8f * Mathf.Sin(far * .2f))) + Vector3.Up * (radius + leap);
+        rolls.Position = _land.Foot(new(bush.From.X + far, 0, bush.From.Y + .8f * Mathf.Sin(far * .2f))) + Vector3.Up * (radius + leap);
         rolls.Basis = new Basis(Vector3.Forward, far / radius) * new Basis(Vector3.Right, far * .23f) * Basis.FromScale(Vector3.One * bush.Size);
     }
 
@@ -127,9 +124,5 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
         _ => Pace * (seconds - GetsGoing / 2),
     };
 
-    internal override void Strike()
-    {
-        country.MoveTo(_home.Parent);
-        (country.Position, country.Visible) = (_home.Position, _home.Visible);
-    }
+    internal override void Strike() => _land.Return();
 }

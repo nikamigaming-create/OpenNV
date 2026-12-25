@@ -32,7 +32,7 @@ internal sealed partial class ClassicCountry : Node3D
         var (scenes, craters) = ClassicSiteRecipes.Of(catalog.Campaign);
         Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters);
         var raised = Lap(); Land = new(); AddChild(Land); Land.Configure(Map, assets); var drawn = Lap();
-        Sites = new(); AddChild(Sites); Sites.Configure(Map, assets); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); var signs = Lap(); Growth = new(); AddChild(Growth); Growth.Configure(Map, assets, Signs.Standing); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
+        Sites = new(); AddChild(Sites); Sites.Configure(Map, assets, Land.Drift()); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); var signs = Lap(); Growth = new(); AddChild(Growth); Growth.Configure(Map, assets, Signs.Standing); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
         Lap(); FarTowns = new(); AddChild(FarTowns); FarTowns.Configure(Map, catalog, art, assets); GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
         Wildlife = new(); AddChild(Wildlife); Wildlife.Configure(this, catalog, assets);
         foreach (var place in Map.Places.Where(place => place.Under))
@@ -76,7 +76,18 @@ internal sealed partial class ClassicCountry : Node3D
     }
 
     /// <summary>Puts a spot of the world map, at the height of its ground, under a point of the scene.</summary>
-    internal void Anchor(Vector2 at, Vector3 under, float? level = null) { var ground = ClassicCountryMap.Ground(at); Position = under - new Vector3(ground.X, level ?? Map.HeightAt(at), ground.Y); }
+    internal void Anchor(Vector2 at, Vector3 under, float? level = null)
+    {
+        var ground = ClassicCountryMap.Ground(at);
+        StandAt(under - new Vector3(ground.X, level ?? Map.HeightAt(at), ground.Y));
+    }
+
+    internal void StandAt(Vector3 origin)
+    {
+        Position = origin;
+        Land.Moved(origin);
+    }
+
     internal Vector2 MapPoint(Vector3 scene) { var local = scene - Position; return ClassicCountryMap.Map(new(local.X, local.Z)); }
     internal Vector3 Foot(Vector3 scene) { scene.Y = Map.HeightAt(MapPoint(scene)) + Position.Y; return scene; }
     internal Vector3 Scene(Vector2 at) { var ground = ClassicCountryMap.Ground(at); return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y); }

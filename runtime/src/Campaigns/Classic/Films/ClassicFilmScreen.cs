@@ -98,7 +98,7 @@ internal sealed partial class ClassicFilmScreen : Control
     // The first few pictures and their sound are ready before anything is seen or heard.
     private bool Start(ClassicFilmReel reel)
     {
-        while (_waiting.Count < ClassicFilmReel.PicturesAhead && reel.Next() is { } picture) _waiting.Enqueue(picture);
+        while (_waiting.Count < ClassicFilmReel.PicturesAhead && Read(reel) is { } picture) _waiting.Enqueue(picture);
         if (_waiting.Count < ClassicFilmReel.PicturesAhead && !reel.Ended) return false;
         var mix = _catalog.SoundSettings with { Effects = short.MaxValue };
         _sound = ClassicFilmSound.Create(reel.SoundFormat, mix.Enabled ? mix.Decibels : Silence);
@@ -110,10 +110,17 @@ internal sealed partial class ClassicFilmScreen : Control
         return true;
     }
 
+    private ClassicFilmPicture? Read(ClassicFilmReel reel)
+    {
+        var picture = reel.Next();
+        if (picture is not null && _staged is not null && reel.SoundFormat is { } format) _staged.Hear(picture.Sound, format);
+        return picture;
+    }
+
     // Sound goes to the mixer as early as it has room, and its picture waits for its turn.
     private void TakeSound(ClassicFilmReel reel)
     {
-        while ((_unheard ??= reel.Next()) is { } picture && _sound!.TryPlay(picture.Sound))
+        while ((_unheard ??= Read(reel)) is { } picture && _sound!.TryPlay(picture.Sound))
         {
             _waiting.Enqueue(picture);
             _unheard = null;

@@ -41,7 +41,12 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
         ["Ruddy"] = (Skin, 32, -1),
     };
 
-    internal static bool Knows(string word) => Words.ContainsKey(word);
+    /// <summary>
+    /// How many tenths of the owned head's own colouring to take away, red, orange and blue alike. How dark the skin is stays.
+    /// </summary>
+    private const string Even = "SkinEven";
+
+    internal static bool Knows(string word) => word == Even || Words.ContainsKey(word);
 
     internal FalloutNpcFaceGen Move(FalloutNpcFaceGen face, FalloutNpcFaceGen race, int? years, IReadOnlyDictionary<string, float> features)
     {
@@ -51,13 +56,22 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
             bones = FalloutFaceGenControls.SetAttribute(bones, race.SymmetricGeometry, AgeAxes(0), 0, age);
             skin = FalloutFaceGenControls.SetAttribute(skin, race.SymmetricTexture, AgeAxes(1), 0, age);
         }
+        if (features.TryGetValue(Even, out var tenths)) skin = Evened(skin, race.SymmetricTexture, tenths);
         foreach (var (word, amount) in features)
         {
+            if (word == Even) continue;
             var (group, index, sign) = Words[word]; var axis = sliders.Controls[group][index].Axis;
             if (group == Bones) bones = FalloutFaceGenControls.SetControl(bones, race.SymmetricGeometry, axis, sign * amount);
             else skin = FalloutFaceGenControls.SetControl(skin, race.SymmetricTexture, axis, sign * amount);
         }
         return face with { SymmetricGeometry = bones, SymmetricTexture = skin };
+    }
+
+    private byte[] Evened(byte[] skin, byte[] race, float tenths)
+    {
+        var (group, index, _) = Words["SkinLight"]; var shade = sliders.Controls[group][index].Axis;
+        var dark = FalloutFaceGenControls.Project(skin, race, shade);
+        return FalloutFaceGenControls.SetControl(FalloutFaceGenControls.Soften(skin, race, shade.Length, 1 - tenths / 10), race, shade, dark);
     }
 
     private FalloutCtlAffineAxis[] AgeAxes(int domain) => [sliders.AffineAxes[0][0][domain], sliders.AffineAxes[0][1][domain]];

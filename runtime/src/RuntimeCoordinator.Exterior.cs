@@ -517,11 +517,7 @@ public partial class RuntimeCoordinator
         var key = reference.FormKey.ToString();
         bool Represents(Node3D node) => !node.IsQueuedForDeletion() &&
             (node is RuntimeNativeNpc actor ? actor.Appearance.Reference == reference.FormKey : node.GetMeta(ReferenceKeyMeta, "").AsString() == key);
-        if (root.GetChildren().OfType<Node3D>().SingleOrDefault(Represents) is { } existing)
-        {
-            GD.Print($"OPENNV_REFERENCE_ALREADY_STANDS {key}");
-            return existing;
-        }
+        if (_nativeReferencePresentation?.Nodes.GetValueOrDefault(reference.FormKey) is { } existing && Represents(existing)) return existing;
         var before = root.GetChildCount();
         try
         {

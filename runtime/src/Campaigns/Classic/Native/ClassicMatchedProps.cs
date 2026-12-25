@@ -83,7 +83,7 @@ internal sealed partial class ClassicOwnedWorldAssets
     private ShaderMaterial Made(string name, ClassicFinishBinding finish, bool both)
     {
         if (both) name += "|both"; if (_finishes.TryGetValue(name, out var known)) return known;
-        var material = NativeHold.Keep(new ShaderMaterial { Shader = both ? TwoSided.Value : PropSurface.Value }); var part = finish.Part ?? [0, 0, 1, 1];
+        var material = NativeHold.Keep(new ShaderMaterial { ResourceName = name, Shader = both ? TwoSided.Value : PropSurface.Value }); var part = finish.Part ?? [0, 0, 1, 1];
         var colour = new Color(finish.Colour[0] / 255, finish.Colour[1] / 255, finish.Colour[2] / 255).SrgbToLinear();
         material.SetShaderParameter("surface", Texture(finish.Texture)); if (finish.Normal is { } bumps) material.SetShaderParameter("bumps", Texture(bumps));
         material.SetShaderParameter("part", new Vector4(part[0], part[1], part[2], part[3]));
