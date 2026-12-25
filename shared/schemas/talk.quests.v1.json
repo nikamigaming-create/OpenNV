@@ -1,0 +1,46 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/talk.quests/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/talk.quests/v1.0"
+  },
+  "Quests": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Global": {
+      "type": "integer"
+     },
+     "Shown": {
+      "type": "integer"
+     },
+     "Done": {
+      "type": "integer"
+     },
+     "Group": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Name",
+     "Global",
+     "Shown",
+     "Done",
+     "Group"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Quests"
+ ],
+ "additionalProperties": false
+}

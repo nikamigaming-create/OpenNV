@@ -1,0 +1,447 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/talk.travel/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/talk.travel/v1.0"
+  },
+  "SquareSize": {
+   "description": "How many points of the world map one square is wide and high.",
+   "type": "integer"
+  },
+  "Columns": {
+   "type": "integer"
+  },
+  "Rows": {
+   "type": "integer"
+  },
+  "Grounds": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Slowness": {
+      "type": "integer"
+     },
+     "Maps": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Slowness",
+     "Maps"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Squares": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Column": {
+      "type": "integer"
+     },
+     "Row": {
+      "type": "integer"
+     },
+     "Ground": {
+      "type": "string"
+     },
+     "Chances": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Zone": {
+      "type": "string"
+     },
+     "Difficulty": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Column",
+     "Row",
+     "Ground",
+     "Chances",
+     "Zone",
+     "Difficulty"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Towns": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Known": {
+      "type": "boolean"
+     },
+     "Ways": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Map": {
+         "type": "string"
+        },
+        "Open": {
+         "type": "boolean"
+        },
+        "Floor": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Tile": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Direction": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "KnownBy": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "OpenBy": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Name",
+        "Map",
+        "Open"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "X": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Y": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Number",
+     "Name",
+     "Known",
+     "Ways"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Meetings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Zone": {
+      "type": "string"
+     },
+     "Maps": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Meetings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Chance": {
+         "type": "integer"
+        },
+        "Groups": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "Party": {
+            "type": "string"
+           },
+           "Least": {
+            "type": "integer"
+           },
+           "Most": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "Party",
+           "Least",
+           "Most"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "When": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "Fact": {
+            "type": "string"
+           },
+           "Argument": {
+            "type": "integer"
+           },
+           "Comparison": {
+            "type": "string"
+           },
+           "Value": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "Fact",
+           "Argument",
+           "Comparison",
+           "Value"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "Uses": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Map": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "FightsAfter": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Sight": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Name",
+        "Chance",
+        "Groups",
+        "When"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "Zone",
+     "Maps",
+     "Meetings"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Parties": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Formation": {
+      "type": "string"
+     },
+     "Spacing": {
+      "type": "integer"
+     },
+     "Members": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Critter": {
+         "type": "string"
+        },
+        "Dead": {
+         "type": "boolean"
+        },
+        "Carries": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "Item": {
+            "type": "string"
+           },
+           "Least": {
+            "type": "integer"
+           },
+           "Most": {
+            "type": "integer"
+           },
+           "Worn": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "Item",
+           "Least",
+           "Most",
+           "Worn"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "When": {
+         "type": "array",
+         "items": {
+          "$ref": "#/properties/Meetings/items/properties/Meetings/items/properties/When/items"
+         }
+        },
+        "Share": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Distance": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Talk": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Critter",
+        "Dead",
+        "Carries",
+        "When"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Distance": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Team": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Formation",
+     "Spacing",
+     "Members"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Rare": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Map": {
+      "type": "string"
+     },
+     "Share": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Map",
+     "Share"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "SquareSize",
+  "Columns",
+  "Rows",
+  "Grounds",
+  "Squares",
+  "Towns",
+  "Meetings",
+  "Parties",
+  "Rare"
+ ],
+ "additionalProperties": false
+}

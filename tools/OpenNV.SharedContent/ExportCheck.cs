@@ -24,6 +24,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
         ["placed"] = "people",
         ["item"] = "items",
         ["creature"] = "creatures",
+        ["critter"] = "creatures",
         ["map"] = "world",
         ["talk"] = "talk",
         ["film"] = "films",
@@ -80,7 +81,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     {
         try
         {
-            var document = JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, path)));
+            var document = SharedDocument.Parse(File.ReadAllBytes(Path.Combine(folder, path)));
             var name = (string?)document?["Schema"] ?? "";
             if (Rules(name) is not { } rules) _complaints.Add($"{path} has the unknown schema '{name}'.");
             else Complain(rules.Complaints(document).Select(complaint => $"{path}: {complaint}"));
@@ -155,7 +156,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     [GeneratedRegex(@"^opennv-shared/[a-z.-]+/v\d+\.\d+$")]
     private static partial Regex SchemaName();
 
-    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|map|talk|film|mission)/\S+$")]
+    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|critter|map|talk|film|mission)/\S+$")]
     private static partial Regex Identity();
 
     [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]
