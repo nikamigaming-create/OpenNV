@@ -66,7 +66,8 @@ An identity never changes once it has been published, whatever happens to names,
 | A person | `<game>/person/<key>` | `fallout-1/person/killian` |
 | One placed individual | `<game>/placed/<map>/<floor>/<serial>` | `fallout-1/placed/junkent/0/212` |
 | A kind of thing | `<game>/item/<pid>` | `fallout-1/item/9` |
-| A creature | `<game>/creature/<art>` | `fallout-1/creature/madogs` |
+| A creature's body | `<game>/creature/<art>` | `fallout-1/creature/maddog` |
+| A kind of person or animal, with its stats | `<game>/critter/<number>` | `fallout-1/critter/164` |
 | A map | `<game>/map/<file>` | `fallout-1/map/junkent` |
 | A conversation, a film | `<game>/talk/<script>`, `<game>/film/<name>` | `fallout-1/film/walkm` |
 

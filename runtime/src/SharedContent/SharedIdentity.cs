@@ -14,6 +14,8 @@ internal static class SharedIdentity
 
     internal static string Creature(string game, string art) => $"{game}/creature/{art}";
 
+    internal static string Critter(string game, int pid) => $"{game}/critter/{pid & 0xffffff}";
+
     internal static string Map(string game, string mapPath) => $"{game}/map/{MapName(mapPath)}";
 
     internal static string Talk(string game, string script) => $"{game}/talk/{script}";

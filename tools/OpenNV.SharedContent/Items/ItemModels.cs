@@ -2,14 +2,13 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.Items;
 
 /// <summary>What the running game shows for a thing: in the hand, and lying on the ground.</summary>
 internal sealed class ItemModels
 {
-    private const string Ours = "own:";
-
     private readonly SharedPart _part;
     private readonly string _game;
     private readonly ClassicHumanRecipe _people;
@@ -27,11 +26,6 @@ internal sealed class ItemModels
         _stage = job.OpenStage(part).Files;
     }
 
-    internal static bool IsOurs(string model) => model.StartsWith(Ours, StringComparison.Ordinal);
-
-    /// <summary>The name of a model of ours without the word that marks it as one.</summary>
-    internal static string Name(string model) => model[Ours.Length..];
-
     internal HeldBinding[]? Held(int pid)
     {
         var rows = _people.HeldItems!.Where(item => item.Pid == pid).Select(Bind).ToArray();
@@ -43,7 +37,7 @@ internal sealed class ItemModels
         var inPalm = item.Pose is null;
         HeldModel Place(string name, bool left)
         {
-            if (!IsOurs(name)) return new(InExport(name));
+            if (!OurModels.IsOurs(name)) return new(InExport(name));
             var (model, turn) = ClassicHeldItem.Lay(name);
             var place = (inPalm ? item.InPalm(left) : Transform3D.Identity) * new Transform3D(turn, Vector3.Zero);
             return new(InExport(model), Row(place.Origin), Row(place.Basis), place.Basis.Scale.X);
@@ -68,7 +62,7 @@ internal sealed class ItemModels
 
     private string InExport(string model)
     {
-        if (IsOurs(model)) return _part.Model($"props/{Name(model)}");
+        if (OurModels.IsOurs(model)) return _part.Model($"props/{OurModels.Name(model)}");
         if (!_stage.TryRead(model, null, out _, out _)) throw new FileNotFoundException($"The owned New Vegas has no {model}.");
         return model;
     }

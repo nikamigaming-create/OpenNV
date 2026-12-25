@@ -1,0 +1,106 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/creatures.critters/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/creatures.critters/v1.0"
+  },
+  "Kinds": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Id": {
+      "type": "string"
+     },
+     "Art": {
+      "type": "string"
+     },
+     "Experience": {
+      "type": "integer"
+     },
+     "KilledAs": {
+      "description": "The original\u0027s number for what is counted when it is killed.",
+      "type": "integer"
+     },
+     "Body": {
+      "description": "0 two legs, 1 four legs, 2 machine.",
+      "type": "integer"
+     },
+     "AiPacket": {
+      "type": "integer"
+     },
+     "Team": {
+      "type": "integer"
+     },
+     "Flags": {
+      "description": "The original\u0027s flags for critters.",
+      "type": "integer"
+     },
+     "Stats": {
+      "description": "35 stats in the original\u0027s order: strength, perception, endurance, charisma, intelligence, agility, luck, hit points, action points, armour class and so on.",
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Skills": {
+      "description": "What is added to each of the 18 skills.",
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Description": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Talk": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "DamageKind": {
+      "description": "The kind of damage its bare blows do.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Id",
+     "Art",
+     "Experience",
+     "KilledAs",
+     "Body",
+     "AiPacket",
+     "Team",
+     "Flags",
+     "Stats",
+     "Skills"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Kinds"
+ ],
+ "additionalProperties": false
+}

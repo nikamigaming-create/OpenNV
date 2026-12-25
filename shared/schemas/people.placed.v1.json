@@ -47,9 +47,9 @@
        "type": "number"
       }
      },
-     "Pid": {
-      "description": "The original\u0027s number for this kind of critter.",
-      "type": "integer"
+     "Critter": {
+      "description": "Their stats and skills, in creatures/critters.json.",
+      "type": "string"
      },
      "Art": {
       "description": "The original\u0027s picture, without the letters for the pose.",
@@ -616,7 +616,7 @@
      "Rotation",
      "Position",
      "Turn",
-     "Pid",
+     "Critter",
      "Art",
      "Kind",
      "Female",

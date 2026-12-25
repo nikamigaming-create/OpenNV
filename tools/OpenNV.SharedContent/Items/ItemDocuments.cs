@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using OpenNV.Runtime.SharedContent;
 using OpenNV.Runtime.World.Guns;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.Items;
 
@@ -16,8 +17,6 @@ internal sealed record WeaponModel(
     ModelNode[] Nodes,
     [property: Description("Absent for what is never loaded.")] GunWorkings? Workings = null,
     [property: Description("The original's picture that gives the model its colours.")] string? Portrait = null);
-
-internal sealed record ModelNode(string Name, bool HasMesh, string? Parent = null);
 
 internal sealed record GunWorkings(
     LoadedPiece Feed,

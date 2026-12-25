@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -11,9 +10,11 @@ internal sealed record ClassicBeast(string Art, float Walk, float Run, float Gir
 internal sealed record ClassicPackRecipe(string[] Zones, int Critter, int Least, int Most, int Chance);
 internal sealed record ClassicWildlifeRecipe(string Schema, ClassicBeast[] Beasts, ClassicPackRecipe[] FirstGame)
 {
-    internal static ClassicWildlifeRecipe Read()
+    internal const string Path = "config/classic-wildlife-v1.json";
+
+    internal static ClassicWildlifeRecipe Read(ReadOnlySpan<byte> bytes)
     {
-        var recipe = JsonSerializer.Deserialize<ClassicWildlifeRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-wildlife-v1.json"));
+        var recipe = JsonSerializer.Deserialize<ClassicWildlifeRecipe>(bytes);
         return recipe is { Schema: "opennv-classic-wildlife/v1" } ? recipe : throw new InvalidDataException("The wildlife is absent or unsupported.");
     }
 }
@@ -108,11 +109,9 @@ internal sealed class ClassicWildPacks(ClassicMapCatalog catalog, ClassicWildlif
         if (_records.TryGetValue(critter, out var known)) return known;
         if (critter >> 24 != 1) return _records[critter] = null;
         var bytes = catalog.Read(Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, critter).LogicalPath!, out _);
-        int Word(int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
-        // A creature's statistics lie in one row, and what is added to them in another.
-        int Statistic(int index) => Word(48 + index * 4) + Word(188 + index * 4);
-        var picture = _pictures[Word(8) & 0xfff].Split(',')[0];
-        return _records[critter] = _kinds.TryGetValue(picture, out var kind) ? new(critter, kind, Statistic(7), Statistic(11), Statistic(9)) : null;
+        var definition = ClassicCritterDefinition.Read(bytes);
+        var picture = _pictures[(int)(definition.Fid & 0xfff)].Split(',')[0];
+        return _records[critter] = _kinds.TryGetValue(picture, out var kind) ? new(critter, kind, definition.Stats[7], definition.Stats[11], definition.Stats[9]) : null;
     }
 }
 

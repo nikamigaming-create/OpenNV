@@ -97,7 +97,7 @@ internal sealed record PlacedActor(
     [property: Description("0 to 5, clockwise from the upper right of the original's view.")] int Rotation,
     [property: Description("Metres from the map's origin. The height comes from the ground.")] float[] Position,
     float[] Turn,
-    [property: Description("The original's number for this kind of critter.")] int Pid,
+    [property: Description("Their stats and skills, in creatures/critters.json.")] string Critter,
     [property: Description("The original's picture, without the letters for the pose.")] string Art,
     ClassicKind Kind,
     bool Female,

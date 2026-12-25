@@ -3,6 +3,7 @@ using System.Text;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.People;
 
@@ -28,7 +29,7 @@ internal sealed class LookWriter(FalloutPluginStack records, SharedPart part)
         body.Ours is { } ours ? Outfit(ours) : null, body.Without, body.Hide);
 
     /// <summary>The path of a creature's model: our own in the export, or the one in the owned game.</summary>
-    internal string CreatureModel(string name) => name.StartsWith("own:", StringComparison.Ordinal) ? part.Model($"creatures/{name["own:".Length..]}") : name;
+    internal string CreatureModel(string name) => OurModels.IsOurs(name) ? part.Model($"creatures/{OurModels.Name(name)}") : name;
 
     private OwnOutfit Outfit(ClassicOwnOutfit outfit) => new(part.Model($"people/{outfit.File}"), outfit.Pieces, outfit.Hides, outfit.Dye);
 

@@ -54,6 +54,8 @@ internal sealed record ClassicIdentity(string Key, int Number, bool Female, Clas
 /// </summary>
 internal sealed class ClassicPeople(ClassicMapCatalog catalog)
 {
+    internal const string CastPath = "config/classic-cast-v1.json";
+
     private const int SexStat = 34, KillTypeOffset = 408, FirstName = 101;
     private const string OldManPicture = "nmoldd";
     private static readonly Lazy<ClassicPerson[]> List = new(ReadList);

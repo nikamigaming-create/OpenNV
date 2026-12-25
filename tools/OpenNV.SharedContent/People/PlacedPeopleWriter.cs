@@ -4,6 +4,7 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.People;
 
@@ -54,7 +55,7 @@ internal sealed class PlacedPeopleWriter
         var isCreature = _creatures.Binding(picture) is not null;
         var dressed = isCreature ? null : Dress(id, path, placed, who);
         return new(id, placed.Elevation, placed.Serial, placed.ObjectId, placed.Tile, placed.Rotation, Position(placed), Turn(placed.Rotation),
-            placed.Pid, picture[..^2], who.Kind, who.Female, who.Old, who.Key, new(voice.Id, voice.Pitch, voice.Seed), IsHidden(placed),
+            SharedIdentity.Critter(_job.Game, placed.Pid), picture[..^2], who.Kind, who.Female, who.Old, who.Key, new(voice.Id, voice.Pitch, voice.Seed), IsHidden(placed),
             [.. placed.Inventory.Select(Carried)],
             who.Person?.Identity,
             isCreature ? SharedIdentity.Creature(_job.Game, picture[..^2]) : null,
@@ -79,7 +80,7 @@ internal sealed class PlacedPeopleWriter
     private string? Station(string? name) => name switch
     {
         null => null,
-        _ when name.StartsWith("own:", StringComparison.Ordinal) => _part.Model($"props/{name["own:".Length..]}"),
+        _ when OurModels.IsOurs(name) => _part.Model($"props/{OurModels.Name(name)}"),
         _ => _part.Model($"architecture/{name}"),
     };
 

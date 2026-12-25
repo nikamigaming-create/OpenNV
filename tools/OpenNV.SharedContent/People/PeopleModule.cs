@@ -11,7 +11,6 @@ namespace OpenNV.SharedContent.People;
 internal sealed class PeopleModule : IContentModule
 {
     private const string Described = "described", Looks = "looks";
-    private const string CastPath = "runtime/config/classic-cast-v1.json";
 
     public string Name => "people";
 
@@ -24,7 +23,7 @@ internal sealed class PeopleModule : IContentModule
         foreach (var name in parts)
         {
             var part = job.Begin(this, name);
-            part.ReadRepository(job.Repository, CastPath);
+            part.ReadRepository(job.Repository, "runtime/" + ClassicPeople.CastPath);
             var (document, origin) = name switch
             {
                 Described => ((object)Describe(job.Game, part), SharedOrigin.Authored),

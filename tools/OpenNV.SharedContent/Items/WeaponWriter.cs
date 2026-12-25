@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.SharedContent;
 using OpenNV.Runtime.World.Guns;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.Items;
 
@@ -16,14 +17,14 @@ internal sealed class WeaponWriter(ExportJob job, SharedPart part)
     internal WeaponModels Write()
     {
         var recipe = ClassicHumanRecipe.Read(part.ReadRepository(job.Repository, "runtime/" + ClassicHumanRecipe.Path));
-        var ours = recipe.HeldItems!.SelectMany(item => new[] { item.Model, item.Other }).OfType<string>().Where(ItemModels.IsOurs)
-            .Select(name => ItemModels.Name(ClassicHeldItem.Lay(name).Model)).Distinct().Order(StringComparer.Ordinal);
+        var ours = recipe.HeldItems!.SelectMany(item => new[] { item.Model, item.Other }).OfType<string>().Where(OurModels.IsOurs)
+            .Select(name => OurModels.Name(ClassicHeldItem.Lay(name).Model)).Distinct().Order(StringComparer.Ordinal);
         return new([.. ours.Select(Describe)]);
     }
 
     private WeaponModel Describe(string name)
     {
-        var nodes = GlbNodes.Read(part.ReadRepository(job.Repository, SharedModels.InRepository($"props/{name}.glb")));
+        var nodes = AuthoredModel.Read(part.ReadRepository(job.Repository, SharedModels.InRepository($"props/{name}.glb"))).Nodes;
         var workings = _guns.TryGetValue(name, out var how) ? Workings(how) : null;
         foreach (var piece in how?.Pieces ?? [])
             if (!nodes.Any(node => node.HasMesh && node.Name.Equals(piece, StringComparison.OrdinalIgnoreCase)))

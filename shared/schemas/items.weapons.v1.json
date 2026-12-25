@@ -31,6 +31,11 @@
           "null"
          ],
          "default": null
+        },
+        "IsBone": {
+         "description": "A joint that a skin hangs on.",
+         "type": "boolean",
+         "default": false
         }
        },
        "required": [
