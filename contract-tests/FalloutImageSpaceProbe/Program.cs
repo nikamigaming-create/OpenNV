@@ -227,6 +227,12 @@ try
     skyState.Apply(skyModifier with { Animated = true }); skyState.Advance(1);
     Require(MathF.Abs(skyState.Compose(classic, skyOwned: true).SkyScale - classic.RawTraits[8] * .865f) < .000001f,
         "Sky scale lost the independent animated modifier clock.");
+    var bright = classic with { RawTraits = [.5f, 3, .. classic.RawTraits[2..5], .9f, 1.5f, .25f, .. classic.RawTraits[8..]] };
+    var hazy = skyModifier with { Multiply = Enumerable.Range(0, 21).Select(index => index is 6 or 7 ? new FalloutImageFloatKey[] { new(0, 2) } : []).ToArray() };
+    var eyeFrame = new FalloutImageSpaceState().Compose(bright, weather: [new(0, hazy, .5f), new(1, null, .5f)]);
+    Require(eyeFrame.Eye == new FalloutEyeResponse(.5f, 3, .9f, 2.25f, .375f) && eyeFrame.UnboundChannels.Count == 0 &&
+        eyeFrame.Eye.Kept(0) == 1 && MathF.Abs(eyeFrame.Eye.Kept(2) - .25f) < .000001f,
+        "A place's own glow and eye adaptation, or what the weather makes of them, did not reach the picture.");
     var gradingBase = classic with { Cinematic = new Vector4(1, .25f, 2, 1) };
     var gradingModifier = modifier with
     {

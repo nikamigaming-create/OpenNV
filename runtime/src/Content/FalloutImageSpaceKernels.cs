@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Numerics;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -96,6 +97,33 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
         if (fraction == 0) fraction = 1;
         return Blur[upper - 1].Select((value, index) => new Vector4(value.X, value.Y,
             Blur[lower - 1][index].Z + (value.Z - Blur[lower - 1][index].Z) * fraction, value.W)).ToArray();
+    }
+
+    /// <summary>The table as a shader reads it, and the weight of one sample of a blur of any width between two of its rows.</summary>
+    internal string ComputeFunctions()
+    {
+        var taps = Blur[0].Length;
+        return $$"""
+            const int owned_blur_taps = {{taps}};
+            const vec4 owned_blur_kernels[{{Blur.Length * taps}}] = vec4[](
+            {{string.Join(",\n", Blur.SelectMany(row => row).Select(ShaderVector))}});
+            float owned_blur_weight(float radius, int tap) {
+                int upper = clamp(int(ceil(radius)), 1, {{Blur.Length}});
+                float above = owned_blur_kernels[(upper - 1) * owned_blur_taps + tap].z;
+                float below = owned_blur_kernels[(max(upper - 1, 1) - 1) * owned_blur_taps + tap].z;
+                float share = radius - float(upper - 1);
+                return share <= 0.0 ? above : mix(below, above, min(share, 1.0));
+            }
+            """;
+    }
+
+    internal static string ShaderVector(Vector4 value) =>
+        $"vec4({ShaderNumber(value.X)}, {ShaderNumber(value.Y)}, {ShaderNumber(value.Z)}, {ShaderNumber(value.W)})";
+
+    private static string ShaderNumber(float value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);
+        return text.Contains('.') || text.Contains('E') ? text : text + ".0";
     }
 
     private static float F(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadSingleLittleEndian(data[offset..]);

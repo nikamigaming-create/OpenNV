@@ -123,7 +123,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _scripts.MessageResults.Take, actor => _speech!.IsTalking(actor), ActorValue, IsPlayerTagSkill, _globals,
                 ApplyNativeSourceCommand, IsInCombat, IsInSameCell, _scripts.Events, ReferenceDistance, IsInInterior,
                 (reference, group, initialization) => ReferencePresentation().PlayGroup(reference, group, initialization),
-                (reference, group) => ReferencePresentation().IsAnimPlaying(reference, group), () => Vitals.Level,
+                (reference, group) => ReferencePresentation().IsAnimPlaying(reference, group), () => SourcePlayerLevel,
                 () => _scripts.Session.LocationSpecificLoadScreensOnly, () => _scripts.Session.InCharGen,
                 reference => ReferencePresentation().GetOpenState(reference),
                 ReadActorValue: ReadActorValue, ChangeActorValue: ChangeActorValue, Inventory: InventoryCommands, Challenges: _scripts.Challenges,
@@ -140,7 +140,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         GameplayHost = host;
         var results = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests, host);
         _resultScripts = results;
-        _scripts.References!.Selecting = (() => Vitals.Level, _globals);
+        _scripts.References!.Selecting = (() => SourcePlayerLevel, _globals);
         _stageResults = new(_pluginStack, _quests, results.StageSteps,
             EvaluateMessageCondition, () => !_moviePlaying, evaluateRunOn: true);
         RestoreStageResults();

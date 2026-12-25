@@ -22,6 +22,10 @@ internal static class NvseNumericProbe
         void Execute(string statements) => FalloutGameModeProgram.Read("begin GameMode\n" + statements + "\nend")
             .Execute(Read, Write, (_, _) => throw new InvalidOperationException("An assignment escaped to the command host."), Function);
 
+        foreach (var (word, named, bare) in new[] { ("a", true, true), ("_a9", true, true), ("a.b", true, false), ("$a", true, false), ("$", false, false),
+            ("9mm", true, false), ("12", false, false), ("1.5", false, false), ("1e5", false, false), ("0x1F", false, false), ("00000014.x", true, false),
+            ("0000014.x", false, false), ("00000014.", false, false), ("a-b", false, false), ("\"a\"", false, false), ("", false, false), (".", false, false), ("a$", false, false) })
+            Require(FalloutNvseNumericExpression.Identifier(word) == named && FalloutScriptValueContext.IsBareSourceName(word) == bare, $"The script word {word} was read as something else.");
         Execute("let result := other := 2 + 3 * 4\ncharge -= 2\ncharge *= 3\ncharge /= 5\ncharge += 1");
         Require(state["result"] == 14 && state["other"] == 14 && state["charge"] == 7 &&
             writes.Take(2).SequenceEqual(["other", "result"]), "Numeric assignment ordering or arithmetic differs.");

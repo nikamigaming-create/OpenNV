@@ -192,7 +192,7 @@ public partial class RuntimeCoordinator
             IsInSameCell = (caller, target) => Gameplay().IsInSameCell(caller, target),
             Distance = (caller, target) => Gameplay().ReferenceDistance(caller, target),
             IsInInterior = actor => Gameplay().IsInInterior(actor),
-            PlayerLevel = () => Gameplay().Vitals.Level,
+            PlayerLevel = () => Gameplay().PlayerLevel,
             ReadActorValue = (actor, name, kind) => Gameplay().ReadActorValue(actor, name, kind),
             ChangeActorValue = (actor, name, operation, value) => Gameplay().ChangeActorValue(actor, name, operation, value),
             Inventory = driver?.InventoryCommands,

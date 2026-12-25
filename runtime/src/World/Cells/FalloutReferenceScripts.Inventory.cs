@@ -16,6 +16,11 @@ internal sealed partial class FalloutReferenceScripts
         (FalloutScriptBindings Bindings, IReadOnlyList<FalloutScriptEventProgram> Blocks)> _inventoryPrograms = [];
     private bool _advancingInventory;
 
+    /// <summary>Whether nothing carried here has a script, and nothing has been put in or taken out since that was looked up.</summary>
+    internal bool CarriesNoScripts(FalloutFormKey container, FalloutPlayerInventory contents) =>
+        contents.PartedScripts.Count == 0 && _inventoryCatalogs.TryGetValue(container, out var catalog) && catalog.Instances.Count == 0 &&
+        ReferenceEquals(catalog.Inventory, contents) && catalog.Revision == contents.Revision;
+
     internal IReadOnlyList<FalloutInventoryScriptResult> AdvanceInventory(FalloutFormKey container, double seconds, bool gameMode = true, Func<bool>? canContinue = null)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));

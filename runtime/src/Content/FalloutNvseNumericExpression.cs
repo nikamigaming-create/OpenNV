@@ -1,5 +1,5 @@
+using System.Buffers;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace OpenNV.Runtime.Content;
 
@@ -174,8 +174,7 @@ internal static class FalloutNvseNumericExpression
                 if (tokens[at] == ".")
                 {
                     ++at;
-                    if (at >= tokens.Count || !Regex.IsMatch(tokens[at],
-                        @"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant))
+                    if (at >= tokens.Count || !FalloutScriptValueContext.IsBareSourceName(tokens[at]))
                         throw new InvalidDataException("Postfix reference call needs a method name.");
                     var name = tokens[at++];
                     var command = values.ReferenceFunction?.Invoke(name) ??
@@ -312,9 +311,19 @@ internal static class FalloutNvseNumericExpression
 
     // Owned editor IDs can start with digits. Keep the same complete token
     // that the lexer retained; actual numeric literals still take precedence.
-    internal static bool Identifier(string token) => Regex.IsMatch(token,
-        @"^(?:[A-Za-z_$]|[0-9]+[A-Za-z_]|[0-9]{8}\.[A-Za-z_])[A-Za-z0-9_.]*$", RegexOptions.CultureInvariant) &&
-        token != "$" && (!char.IsAsciiDigit(token[0]) || !TryLiteral(token, out _));
+    internal static bool Identifier(string token)
+    {
+        var digits = token.AsSpan().IndexOfAnyExceptInRange('0', '9');
+        if (digits < 0 || token.AsSpan(digits + 1).ContainsAnyExcept(DottedName)) return false;
+        return token[digits] switch
+        {
+            '$' => digits == 0 && token.Length > 1,
+            '.' => digits == 8 && token.Length > 9 && FalloutScriptValueContext.BeginsName(token[9]),
+            var first => FalloutScriptValueContext.BeginsName(first),
+        } && (digits == 0 || !TryLiteral(token, out _));
+    }
+
+    private static readonly SearchValues<char> DottedName = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.");
 
     // Optional command arguments are whitespace-delimited in compiled source.
     // A bare prefix operator after the last required argument is therefore an

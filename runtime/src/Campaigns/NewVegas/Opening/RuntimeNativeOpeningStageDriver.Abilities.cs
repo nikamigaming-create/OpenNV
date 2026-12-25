@@ -24,7 +24,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 ReferenceDistance, IsInInterior,
                 (reference, group, initialization) => ReferencePresentation().PlayGroup(reference, group, initialization),
                 (reference, group) => ReferencePresentation().IsAnimPlaying(reference, group),
-                () => (_vitals ?? throw new NotSupportedException("Ability level query requires initialized player vitals.")).State.Level,
+                () => (_vitals ?? throw new NotSupportedException("Ability level query requires initialized player vitals.")).Level,
                 () => _scripts.Session.LocationSpecificLoadScreensOnly, () => _scripts.Session.InCharGen,
                 reference => ReferencePresentation().GetOpenState(reference),
                 ReadActorValue: ReadActorValue, ChangeActorValue: ChangeActorValue, Inventory: InventoryCommands,

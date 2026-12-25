@@ -99,6 +99,7 @@ internal sealed partial class FalloutGameModeProgram
 {
     internal const int ParserVersion = 12;
     private readonly IReadOnlyList<string[]> _lines;
+    private readonly string[] _keywords;
     private readonly IReadOnlyList<string>[] _expressionTokens;
     private readonly IReadOnlySet<int> _baselineEndIf;
     private int _startLine = 0;
@@ -113,6 +114,7 @@ internal sealed partial class FalloutGameModeProgram
     private FalloutGameModeProgram(IReadOnlyList<string[]> lines, IReadOnlySet<int>? baselineEndIf = null)
     {
         _lines = lines;
+        _keywords = [.. lines.Select(tokens => tokens[0].ToLowerInvariant())];
         _expressionTokens = new IReadOnlyList<string>[lines.Count];
         var baseline = new HashSet<int>();
         var ifDepth = 0;
@@ -120,7 +122,7 @@ internal sealed partial class FalloutGameModeProgram
         for (var index = 0; index < lines.Count; ++index)
         {
             var tokens = lines[index];
-            var offset = tokens[0].ToLowerInvariant() switch
+            var offset = _keywords[index] switch
             {
                 "if" or "elseif" => tokens.Length > 1 && tokens[1].Equals("eval", StringComparison.OrdinalIgnoreCase) ? 2 : 1,
                 "set" => Math.Min(3, tokens.Length),
@@ -130,14 +132,14 @@ internal sealed partial class FalloutGameModeProgram
             // These views stay inside expression readers. A command host still
             // receives its own fresh argument array on every dispatch below.
             _expressionTokens[index] = offset == 0 ? tokens : new ArraySegment<string>(tokens, offset, tokens.Length - offset);
-            if (lines[index][0].Equals("if", StringComparison.OrdinalIgnoreCase)) ++ifDepth;
-            if (lines[index][0].Equals("endif", StringComparison.OrdinalIgnoreCase))
+            if (_keywords[index] == "if") ++ifDepth;
+            if (_keywords[index] == "endif")
             {
                 if (ifDepth == 0) baseline.Add(index);
                 else --ifDepth;
             }
-            if (lines[index][0].Equals("while", StringComparison.OrdinalIgnoreCase)) loops.Push(index);
-            if (lines[index][0].Equals("loop", StringComparison.OrdinalIgnoreCase)) _loopEnds.Add(loops.Pop(), index);
+            if (_keywords[index] == "while") loops.Push(index);
+            if (_keywords[index] == "loop") _loopEnds.Add(loops.Pop(), index);
         }
         _baselineEndIf = baselineEndIf ?? baseline;
     }
@@ -321,7 +323,7 @@ internal sealed partial class FalloutGameModeProgram
             budget.Spend();
             var tokens = _lines[line];
             if (active) LastStatement = line;
-            switch (tokens[0].ToLowerInvariant())
+            switch (_keywords[line])
             {
                 case "if":
                     var result = active && Condition(tokens, _expressionTokens[line]);
@@ -357,7 +359,7 @@ internal sealed partial class FalloutGameModeProgram
                 case "break" or "continue" when active:
                     var loop = loops.Pop();
                     while (branches.Count > loop.Branches) branches.Pop();
-                    line = tokens[0].Equals("break", StringComparison.OrdinalIgnoreCase) ? loop.End : loop.Start - 1;
+                    line = _keywords[line] == "break" ? loop.End : loop.Start - 1;
                     break;
                 case "set" when active:
                     if (tokens.Length < 4 || !tokens[2].Equals("to", StringComparison.OrdinalIgnoreCase))

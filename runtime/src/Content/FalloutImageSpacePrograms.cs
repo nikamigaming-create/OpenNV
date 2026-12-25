@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using OpenNV.Runtime.Formats.Gamebryo;
 
@@ -49,25 +48,11 @@ internal sealed record FalloutImageSpacePrograms(FalloutImageSpaceKernels Kernel
     // declarations. No derivative shader asset is read at subsequent launches.
     internal string ComputeFunctions()
     {
-        static string Number(float value)
-        {
-            var text = value.ToString("R", CultureInfo.InvariantCulture);
-            return text.Contains('.') || text.Contains('E') ? text : text + ".0";
-        }
-        static string Vector(System.Numerics.Vector4 value) =>
-            $"vec4({Number(value.X)}, {Number(value.Y)}, {Number(value.Z)}, {Number(value.W)})";
         var result = new StringBuilder();
-        result.AppendLine($"const vec4 owned_blur_kernels[{Kernels.Blur.Sum(row => row.Length)}] = vec4[](");
-        result.AppendLine(string.Join(",\n", Kernels.Blur.SelectMany(row => row).Select(Vector)) + ");");
         result.AppendLine("""
             vec4 owned_blur_offset(int tap) {
-                int upper = int(ceil(params.image_effects.x));
-                int lower = max(upper - 1, 1);
-                float fraction = params.image_effects.x - float(upper - 1);
-                if (fraction == 0.0) fraction = 1.0;
-                vec4 value = owned_blur_kernels[(upper - 1) * 15 + tap];
-                float previous = owned_blur_kernels[(lower - 1) * 15 + tap].z;
-                value.z = previous + (value.z - previous) * fraction;
+                vec4 value = owned_blur_kernels[(int(ceil(params.image_effects.x)) - 1) * owned_blur_taps + tap];
+                value.z = owned_blur_weight(params.image_effects.x, tap);
                 return value;
             }
             """);
@@ -75,7 +60,7 @@ internal sealed record FalloutImageSpacePrograms(FalloutImageSpaceKernels Kernel
         {
             [2] = "vec4(1.0 / params.image_effects.yz, params.image_effects.x, 0.0)",
         };
-        for (var tap = 0; tap < Kernels.Prefilter.Length; tap++) prefilterConstants.Add(tap + 3, Vector(Kernels.Prefilter[tap]));
+        for (var tap = 0; tap < Kernels.Prefilter.Length; tap++) prefilterConstants.Add(tap + 3, FalloutImageSpaceKernels.ShaderVector(Kernels.Prefilter[tap]));
         var samplers = new Dictionary<int, string> { [0] = "source_zero" };
         result.AppendLine(Prefilter.ComputeFunction("owned_blur_prefilter", prefilterConstants, samplers));
         for (var index = 0; index < Blur.Count; index++)

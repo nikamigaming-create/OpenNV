@@ -1867,11 +1867,9 @@ public partial class RuntimeCoordinator
         root.SetMeta("opennv_source_image_space", imageSpace.Form.ToString());
         root.SetMeta("opennv_source_image_space_version", imageSpace.FormVersion);
         root.SetMeta("opennv_source_image_space_dnam_sha256", imageSpace.DnamSha256);
-        root.SetMeta("opennv_image_space_cinematic", application.Cinematic);
-        root.SetMeta("opennv_image_space_tint", application.Tint);
         GD.Print($"OPENNV_NATIVE_IMAGE_SPACE source={imageSpace.Form} version={imageSpace.FormVersion} " +
-            $"cinematic={application.Cinematic} tint={application.Tint} " +
-            "adaptation=runtime hdrParameterCoverage=partial depthOfField=unbound parity=unmeasured");
+            $"cinematic={application.Frame.Cinematic} tint={application.Frame.Tint} eye={application.Frame.Eye} " +
+            "adaptation=runtime depthOfField=unbound parity=unmeasured");
         return application.Compositor;
     }
 

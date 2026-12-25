@@ -15,9 +15,14 @@ public partial class NativeSessionRetirementAudit : Node3D
             if (RenderingServer.GetRenderingDevice() is null)
                 throw new InvalidOperationException("This lifecycle fixture requires the native Forward+ renderer.");
             var configuration = RuntimeConfiguration.Load();
-            RetailHdrCompositorEffect Effect() => new(1, 1, new(1, .2f, 1, 1), Vector4.Zero, Vector4.Zero,
+            var traits = new float[32]; traits[4] = 1;
+            var source = new FalloutImageSpace(new("Synthetic.esm", 1), 15, new('0', 64), traits,
+                null, new(1, .2f, 1, 1), System.Numerics.Vector4.Zero, []);
+            var unblurred = new FalloutImageSpaceKernels([.. Enumerable.Range(1, 7).Select(_ => Enumerable.Range(-7, 15)
+                .Select(tap => new System.Numerics.Vector4(tap, tap, tap == 0 ? 1 : 0, 0)).ToArray())], [], new('0', 64));
+            RetailHdrCompositorEffect Effect() => new(new FalloutImageSpaceState().Compose(source), unblurred,
                 configuration.FalloutEnvironment.ImageSpace, configuration.Capture,
-                configuration.ActorCompiler.FaceGenMaterial.RuntimeAlbedoTransfer, runtimeAdaptation: true);
+                configuration.ActorCompiler.FaceGenMaterial.RuntimeAlbedoTransfer);
             var unused = Effect(); retained.Add(unused);
             unused.ReleaseRenderingResources(); unused.ReleaseRenderingResources();
             if (unused.Enabled || unused.Operational) throw new InvalidOperationException("An unused retired effect remained enabled.");
@@ -37,9 +42,6 @@ public partial class NativeSessionRetirementAudit : Node3D
                 });
                 cell.AddChild(new Camera3D { Position = new(0, 0, 3), Current = true });
                 cell.AddChild(new MeshInstance3D { Mesh = new SphereMesh() });
-                var traits = new float[32]; traits[4] = 1;
-                var source = new FalloutImageSpace(new("Synthetic.esm", 1), 15, new('0', 64), traits,
-                    null, new(1, .2f, 1, 1), System.Numerics.Vector4.Zero, []);
                 var owner = new RuntimeNativeImageSpace();
                 owner.Configure(source, new FalloutImageSpaceState(), effect); cell.AddChild(owner);
                 for (var frame = 0; frame < 120 && !effect.Operational; frame++)

@@ -9,7 +9,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 {
     internal IReadOnlyList<FalloutWorkingEffect> EffectsAtWork => _playerSkills.AtWork((form, error) => Unanswered($"effect {form}", error));
 
-    internal FalloutKarmaTitle KarmaTitle => FalloutKarmaTitle.Read(_pluginStack, _playerActorValues.ReadCurrent(23), Vitals.Level);
+    internal FalloutKarmaTitle KarmaTitle => FalloutKarmaTitle.Read(_pluginStack, _playerActorValues.ReadCurrent(23), SourcePlayerLevel);
 
     /// <summary>The peoples whom the player has met: by what was done to them, or by having found a place of theirs.</summary>
     internal IReadOnlyList<FalloutStanding> Standings

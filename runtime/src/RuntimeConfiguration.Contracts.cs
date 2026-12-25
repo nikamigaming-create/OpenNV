@@ -511,8 +511,6 @@ internal sealed record FalloutEnvironmentConfiguration(
 internal sealed record RetailImageSpaceConfiguration(
     ConfigurationProvenance Provenance,
     string Schema,
-    IReadOnlyList<ImageSpaceModifierChannelConfiguration> ModifierChannels,
-    ImageSpaceTraitIndexConfiguration TraitIndices,
     float[] LuminanceWeightsRgb,
     string ShaderPath,
     int ShaderByteCount,
@@ -533,16 +531,6 @@ internal sealed record RetailImageSpaceConfiguration(
     {
         if (Schema != ExpectedSchema)
             throw new InvalidOperationException("Unexpected Fallout image-space configuration schema.");
-        if (ModifierChannels.Count < 1 ||
-            ModifierChannels.Any(channel =>
-                string.IsNullOrWhiteSpace(channel.Name) || channel.TraitIndex < 0) ||
-            ModifierChannels.Select(channel => channel.Name)
-                .Distinct(StringComparer.Ordinal).Count() != ModifierChannels.Count ||
-            ModifierChannels.Select(channel => channel.TraitIndex).Distinct().Count() !=
-                ModifierChannels.Count)
-            throw new InvalidOperationException(
-                "Fallout image-space modifier channels must be unique and nonempty.");
-        TraitIndices.Validate();
         if (LuminanceWeightsRgb.Length != 3 ||
             LuminanceWeightsRgb.Any(value => !float.IsFinite(value) || value < 0.0f) ||
             MathF.Abs(LuminanceWeightsRgb.Sum() - 1.0f) > ShaderConstantTolerance)
@@ -586,12 +574,7 @@ internal sealed record RetailHdrBlendConfiguration(
     int WorkGroupSidePixels,
     int ReadbackTimeoutSeconds,
     RetailHdrTargetConfiguration Targets,
-    float AdaptationDeltaSeconds,
-    float AdaptationRetentionBase,
     float MinimumAdaptationMagnitude,
-    float BrightThreshold,
-    float BrightScale,
-    IReadOnlyList<float> BlurWeights,
     float BloomNormalizationScale,
     bool SamplerSrgbEnabled,
     bool RenderTargetSrgbWriteEnabled,
@@ -606,15 +589,8 @@ internal sealed record RetailHdrBlendConfiguration(
             string.IsNullOrWhiteSpace(D3D9TextureFormatName) ||
             ComponentCount <= 0 || ComponentBytes <= 0 ||
             WorkGroupSidePixels <= 0 || ReadbackTimeoutSeconds <= 0 ||
-            !float.IsFinite(AdaptationDeltaSeconds) || AdaptationDeltaSeconds <= 0.0f ||
-            !float.IsFinite(AdaptationRetentionBase) ||
-            AdaptationRetentionBase <= 0.0f || AdaptationRetentionBase > 1.0f ||
             !float.IsFinite(MinimumAdaptationMagnitude) ||
             MinimumAdaptationMagnitude <= 0.0f ||
-            !float.IsFinite(BrightThreshold) || BrightThreshold <= 0.0f ||
-            !float.IsFinite(BrightScale) || BrightScale <= 0.0f ||
-            BlurWeights.Count < 1 || BlurWeights.Count % 2 == 0 ||
-            BlurWeights.Any(value => !float.IsFinite(value) || value <= 0.0f) ||
             !float.IsFinite(BloomNormalizationScale) || BloomNormalizationScale <= 0.0f ||
             !OutputTransfer.Equals("linear", StringComparison.Ordinal) ||
             !SamplerFilter.Equals("linear", StringComparison.Ordinal))
@@ -649,45 +625,6 @@ internal sealed record RetailHdrTargetConfiguration(
                 target.Length != 2 || target.Any(value => value <= 0)))
             throw new InvalidOperationException(
                 "Fallout HDR target dimensions must contain positive pixel pairs.");
-    }
-}
-
-internal sealed record ImageSpaceModifierChannelConfiguration(string Name, int TraitIndex);
-
-internal sealed record ImageSpaceTraitIndexConfiguration(
-    int TargetLuminance,
-    int SunlightDimmer,
-    int SkinDimmer,
-    int CinematicSaturation,
-    int CinematicContrastAverageLuminance,
-    int CinematicContrast,
-    int CinematicBrightness,
-    int CinematicTintRed,
-    int CinematicTintGreen,
-    int CinematicTintBlue,
-    int CinematicTintStrength)
-{
-    internal IEnumerable<int> Values() =>
-    [
-        TargetLuminance,
-        SunlightDimmer,
-        SkinDimmer,
-        CinematicSaturation,
-        CinematicContrastAverageLuminance,
-        CinematicContrast,
-        CinematicBrightness,
-        CinematicTintRed,
-        CinematicTintGreen,
-        CinematicTintBlue,
-        CinematicTintStrength,
-    ];
-
-    internal void Validate()
-    {
-        var indices = Values().ToArray();
-        if (indices.Any(index => index < 0) || indices.Distinct().Count() != indices.Length)
-            throw new InvalidOperationException(
-                "Fallout image-space trait indices must be unique and nonnegative.");
     }
 }
 

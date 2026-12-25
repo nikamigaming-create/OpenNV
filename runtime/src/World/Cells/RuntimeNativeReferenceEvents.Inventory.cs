@@ -64,7 +64,7 @@ internal partial class RuntimeNativeReferenceEvents
             foreach (var binding in _owner._bindings.Values)
             {
                 if (!_owner.IsProcessing()) return;
-                if (binding.Instance.Inventory is not null && _owner._world.IsEnabled(binding.Reference.FormKey))
+                if (binding.Instance.Inventory is { } carried && !_owner._scripts.CarriesNoScripts(binding.Reference.FormKey, carried.Contents) && _owner._world.IsEnabled(binding.Reference.FormKey))
                     _owner.AdvanceInventoryScripts(binding.Reference.FormKey, 0, false);
             }
         }

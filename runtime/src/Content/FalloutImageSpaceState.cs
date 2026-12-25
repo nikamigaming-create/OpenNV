@@ -8,7 +8,14 @@ internal sealed record FalloutWeatherImageModifier(int Slot, FalloutImageSpaceMo
     internal bool EngineDefault => Source is null;
 }
 
-internal sealed record FalloutImageSpaceFrame(float TargetLuminance, Vector4 Cinematic, Vector4 Tint, Vector4 Fade,
+/// <summary>How the eye takes the light of a place: how it grows used to it, and what glows.</summary>
+internal readonly record struct FalloutEyeResponse(float AdaptSpeed, float GlowRadius, float BrightestAverage, float GlowStrength, float GlowsAbove)
+{
+    /// <summary>How much of what the eye was used to is left after a while.</summary>
+    internal float Kept(float seconds) => MathF.Pow(Math.Clamp(AdaptSpeed, 0, 1), seconds);
+}
+
+internal sealed record FalloutImageSpaceFrame(float TargetLuminance, FalloutEyeResponse Eye, Vector4 Cinematic, Vector4 Tint, Vector4 Fade,
     IReadOnlyList<FalloutActiveImageModifier> Active, IReadOnlyList<string> UnboundChannels, float BlurRadius = 0,
     Vector2 DoubleVisionOffset = default, IReadOnlyList<FalloutWeatherImageModifier>? Weather = null, float SunlightDimmer = 1, float SkyScale = 1);
 
@@ -72,6 +79,8 @@ internal sealed class FalloutImageSpaceState
         var blurRadius = 0f;
         var doubleVision = 0f;
         var unbound = new HashSet<string>(StringComparer.Ordinal);
+        // The channels the picture answers to: the eye and its glow, the grading, and the sun and sky where they are drawn.
+        bool Bound(int channel) => channel is 0 or 1 or 4 or 5 or 6 or 7 or 17 or 18 or 19 or 20 || sunlightOwned && channel == 11 || skyOwned && channel == 8;
         // Native weather instances first aggregate straight RGBA. Only that
         // aggregate enters the ordinary premultiplied/max-strength accumulator.
         // Applying the ordinary maximum independently to weather slots loses
@@ -99,7 +108,7 @@ internal sealed class FalloutImageSpaceState
                 var add = FalloutImageSpaceModifier.Sample(modifier.Add[index], 0, 0);
                 multipliers[index] += (multiplier - 1) * strength;
                 adds[index] += add * strength;
-                if (strength > 0 && index is not (4 or 17 or 18 or 19 or 20) && !(sunlightOwned && index == 11) && !(skyOwned && index == 8) && (multiplier != 1 || add != 0))
+                if (strength > 0 && !Bound(index) && (multiplier != 1 || add != 0))
                     unbound.Add($"{modifier.Form}/{index}IAD");
             }
             weatherTint += FalloutImageSpaceModifier.Sample(modifier.Tint, 0, new Vector4(1, 1, 1, 0)) * strength;
@@ -128,7 +137,7 @@ internal sealed class FalloutImageSpaceState
                 var add = FalloutImageSpaceModifier.Sample(modifier.Add[index], time, 0);
                 multipliers[index] += multiplier - 1;
                 adds[index] += add;
-                if (index is not (4 or 17 or 18 or 19 or 20) && !(sunlightOwned && index == 11) && !(skyOwned && index == 8) && (multiplier != 1 || add != 0))
+                if (!Bound(index) && (multiplier != 1 || add != 0))
                     unbound.Add($"{modifier.Form}/{index}IAD");
             }
             var tint = FalloutImageSpaceModifier.Sample(modifier.Tint, time, new Vector4(1, 1, 1, 0));
@@ -162,7 +171,7 @@ internal sealed class FalloutImageSpaceState
         // the shared game-time global, independently of the IMAD lifetime.
         var angle = phase?.Angle(gameHour.GetValueOrDefault()) ?? 0;
         var doubleVisionOffset = new Vector2((float)(Math.Cos(angle) * doubleVision), (float)(Math.Sin(angle) * doubleVision));
-        return new(traits[4], new Vector4(traits[25], traits[26], traits[27], traits[28]), finalTint, finalFade,
+        return new(traits[4], new(traits[0], traits[1], traits[5], traits[6], traits[7]), new Vector4(traits[25], traits[26], traits[27], traits[28]), finalTint, finalFade,
             activeModifiers, unbound.Order(StringComparer.Ordinal).ToArray(), blurRadius, doubleVisionOffset, weather, traits[11], traits[8]);
     }
 }

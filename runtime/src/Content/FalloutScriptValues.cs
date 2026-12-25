@@ -1,5 +1,5 @@
+using System.Buffers;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace OpenNV.Runtime.Content;
 
@@ -104,8 +104,9 @@ internal sealed record FalloutScriptValueContext(
     Func<string, bool>? IsForm = null,
     Func<string, bool>? HasValueOwner = null)
 {
-    internal static bool IsBareSourceName(string token) => Regex.IsMatch(token,
-        @"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant);
+    internal static bool IsBareSourceName(string token) => token.Length != 0 && BeginsName(token[0]) && !token.AsSpan().ContainsAnyExcept(Name);
+    private static readonly SearchValues<char> Name = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
+    internal static bool BeginsName(char character) => character == '_' || char.IsAsciiLetter(character);
 
     // Only an explicitly declared source-string parameter admits an unbound
     // bare name as literal text. Ownership checks are pure metadata and stay

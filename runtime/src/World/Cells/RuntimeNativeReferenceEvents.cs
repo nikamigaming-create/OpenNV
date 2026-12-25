@@ -495,7 +495,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
     {
         // While the land moves on around the player a place can have left before its bindings do: nothing there happens any more, and what is pending waits.
         if (!_world.IsResident(binding.Reference.FormKey)) return;
-        if (binding.Instance.Inventory is not null && _world.IsEnabled(binding.Reference.FormKey))
+        if (binding.Instance.Inventory is { } carried && !_scripts.CarriesNoScripts(binding.Reference.FormKey, carried.Contents) && _world.IsEnabled(binding.Reference.FormKey))
             AdvanceInventoryScripts(binding.Reference.FormKey, delta, true);
         var grabBatch = binding.Instance.GrabEvents is { HasPending: true } grabEvents ? grabEvents : null;
         var hasGrabEvents = grabBatch is not null;
