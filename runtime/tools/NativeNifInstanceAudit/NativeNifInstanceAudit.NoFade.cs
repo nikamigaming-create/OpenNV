@@ -55,7 +55,8 @@ public partial class NativeNifInstanceAudit
                     material.GetMeta("opennv_nif_shader_flags").AsUInt32() != (0x80000100U | decal) ||
                     !Mathf.IsEqualApprox(material.GetShaderParameter("base_factor").AsVector4().W, .65f) ||
                     material.GetMeta("opennv_nif_alpha_flags").AsUInt32() != 4845 ||
-                    !material.Shader.Code.Contains("base.a > 0.47058824", StringComparison.Ordinal) ||
+                    !material.Shader.Code.Contains("base.a > (use_base_map ? leaf_least(0.47058824, ", StringComparison.Ordinal) ||
+                    !material.Shader.Code.Contains(" : 0.47058824)", StringComparison.Ordinal) ||
                     !material.Shader.Code.Contains("depth_draw_always", StringComparison.Ordinal) ||
                     material.Shader.Code.Contains("depth_test_disabled", StringComparison.Ordinal))
                     throw new InvalidDataException("NoFade geometry lost source identity, alpha GREATER120 or depth state.");

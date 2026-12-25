@@ -9,6 +9,7 @@ namespace OpenNV.Runtime.Tools;
 /// Builds the connected land of a campaign and looks at it from given spots of its world map ("x:y:up:yaw:pitch;...").
 /// Arguments: install, campaign, New Vegas data, output folder, spots.
 /// "grid" instead of spots surveys the whole land square by square, "grid:12-30,45" only those squares.
+/// "wildlife:seconds:x,y;x,y" films the animals.
 /// </summary>
 public sealed partial class ClassicLandAudit : Node3D
 {
@@ -55,6 +56,7 @@ public sealed partial class ClassicLandAudit : Node3D
                 plan.SavePng(Path.Combine(args[3], "towns.png"));
             }
             AddChild(new WorldEnvironment { Environment = ClassicCountrySky.Air() }); var sun = ClassicCountrySky.Sun(); AddChild(sun);
+            if (args[4].StartsWith("wildlife:", StringComparison.Ordinal)) { await Wildlife(country, args[3], args[4]); GetTree().Quit(); return; }
             var camera = new Camera3D { Fov = 60, Far = 9000 }; AddChild(camera); camera.MakeCurrent(); var number = 0;
             RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); GD.Print("  kinds " + country.Growth.Counts);
             foreach (var spot in args[4].Split(';', StringSplitOptions.RemoveEmptyEntries))

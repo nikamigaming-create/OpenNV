@@ -4,7 +4,11 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Somebody met on the way: the map it happens on, who is there and, when the traveller saw them first, what they look like from afar.</summary>
-internal sealed record ClassicRoadMeeting(string Map, ClassicRoadEvent? Event, string? Sight, string Zone);
+internal sealed record ClassicRoadMeeting(string Map, ClassicRoadEvent? Event, string? Sight, string Zone)
+{
+    /// <summary>Animals of the open country that went for the player.</summary>
+    internal ClassicBeastRecord[] Beasts { get; init; } = [];
+}
 /// <summary>How far a journey came before it was over or somebody was met.</summary>
 internal sealed record ClassicRoadTrip((int X, int Y) End, ClassicRoadMeeting? Meeting, bool Over);
 /// <summary>A body for somebody met on the road.</summary>
@@ -144,16 +148,14 @@ internal sealed partial class ClassicPlayerSession
         int Three() => dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road");
         var land = _catalog.Overland;
         if (Three() > land.Chance(at.X, at.Y, 0) || land.Towns.Any(town => town.Column == at.X / ClassicOverland.Square && town.Row == at.Y / ClassicOverland.Square)) return null;
-        string? Map(string name) => _catalog.Maps.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(name, StringComparison.OrdinalIgnoreCase));
-        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && Map(row.Map) is not null).ToArray();
+        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && MapCalled(row.Map) is not null).ToArray();
         if (rare.Length != 0 && Three() + Stats.Special[6] - 5 + 2 * Progress.Perks.GetValueOrDefault(Explorer) >= 18)
         {
             var drawn = dice.Roll(1, rare.Sum(row => row.Share), "road"); var index = 0;
             while (drawn > rare[index].Share) drawn -= rare[index++].Share;
-            return new(Map(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
+            return new(MapCalled(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
         }
-        var stem = land.Ground(at.X, at.Y) switch { "Mountain" => "mountn", "City" => "city", "Coast" => "coast", _ => "desert" };
-        var places = Enumerable.Range(1, 3).Select(number => Map(stem + number)).OfType<string>().Where(path => path != MapPath).ToArray();
+        var places = FirstGrounds(at);
         return places.Length == 0 ? null : new(places[dice.Roll(0, places.Length - 1, "road")], null, null, land.Zone(at.X, at.Y));
     }
 
@@ -184,7 +186,7 @@ internal sealed partial class ClassicPlayerSession
         var index = 0;
         while (index < likely.Length - 1 && drawn >= likely[index].Chance) drawn -= likely[index++].Chance;
         var chosen = likely[index];
-        var maps = (chosen.Map is { } only ? [only] : table.Maps.Length != 0 ? table.Maps : land.Maps(land.Ground(at.X, at.Y))).Where(path => path != MapPath).ToArray();
+        var maps = chosen.Map is { } only ? only == MapPath ? [] : [only] : SecondGrounds(at, table);
         if (maps.Length == 0) return null;
         // Whoever knows the wild sees them first and can go round.
         var skill = Math.Min(95, SkillOf(Outdoorsman)) + land.Difficulty(at.X, at.Y); string? sight = null;
@@ -195,6 +197,32 @@ internal sealed partial class ClassicPlayerSession
         }
         return new(maps[dice.Roll(0, maps.Length - 1, "road")], chosen, sight, land.Zone(at.X, at.Y));
     }
+
+    // The first game's maps bring creatures of their own for every zone they know. This one belongs to nobody.
+    private const string Nobodys = "-1";
+
+    /// <summary>Animals of the open country go for the player where they stand.</summary>
+    internal ClassicRoadMeeting? Attacked(ClassicBeastRecord[] beasts)
+    {
+        if (!_afield || Finished || PendingTravel is not null || _worldPosition is not { } at) return null;
+        var maps = First ? FirstGrounds(at) : SecondGrounds(at, _catalog.Overland.Table(at.X, at.Y));
+        if (maps.Length == 0) return null;
+        var dice = new ClassicDice(this);
+        var map = maps[dice.Roll(0, maps.Length - 1, "road")];
+        dice.Commit();
+        return new(map, null, null, First ? Nobodys : _catalog.Overland.Zone(at.X, at.Y)) { Beasts = beasts };
+    }
+
+    private string? MapCalled(string name) => _catalog.Maps.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    // The maps that look like the country there.
+    private string[] FirstGrounds((int X, int Y) at)
+    {
+        var stem = _catalog.Overland.Ground(at.X, at.Y) switch { "Mountain" => "mountn", "City" => "city", "Coast" => "coast", _ => "desert" };
+        return [.. Enumerable.Range(1, 3).Select(number => MapCalled(stem + number)).OfType<string>().Where(path => path != MapPath)];
+    }
+    private string[] SecondGrounds((int X, int Y) at, ClassicRoadTable table) =>
+        [.. (table.Maps.Length != 0 ? table.Maps : _catalog.Overland.Maps(_catalog.Overland.Ground(at.X, at.Y))).Where(path => path != MapPath)];
 
     private ClassicRoadMeeting? _meeting;
     /// <summary>Goes to where somebody was met. That stretch of road is nobody's any more, whatever happened on it before.</summary>
@@ -226,6 +254,7 @@ internal sealed partial class ClassicPlayerSession
     {
         if (_meeting is not { } meeting) return;
         _meeting = null;
+        if (meeting.Beasts.Length != 0) { Surround(meeting.Beasts); return; }
         if (meeting.Event is not { Groups.Length: > 0 } scene) return;
         var dice = new ClassicDice(this); var heading = dice.Roll(0, 5, "road"); var taken = new HashSet<int> { Tile }; var firsts = new List<int?>();
         var attacks = new List<(int Attacker, int Target)>();
@@ -241,7 +270,7 @@ internal sealed partial class ClassicPlayerSession
                     var spot = Stand(party, member.Distance ?? party.Distance, heading, place++, dice, taken);
                     if (spot < 0) continue;
                     var items = member.Items.Select(item => (item.Pid, Quantity: dice.Roll(item.Least, item.Most, "road"), item.Worn)).Where(item => item.Quantity > 0).ToArray();
-                    bodies.Add(new(member.Pid, spot, Elevation, Enumerable.Range(0, 6).MinBy(way => ClassicHexGrid.Neighbor(spot, way) is >= 0 and var next ? ClassicHexGrid.Distance(next, Tile) : int.MaxValue), member.Script, items)); fallen.Add(member.Dead);
+                    bodies.Add(new(member.Pid, spot, Elevation, Toward(spot), member.Script, items)); fallen.Add(member.Dead);
                 }
             }
             if (bodies.Count == 0) { firsts.Add(null); continue; }
@@ -261,6 +290,26 @@ internal sealed partial class ClassicPlayerSession
         Actors.EnterCreated(); RefreshNavigation();
         foreach (var (attacker, victim) in attacks) Combat.RequestAttack(attacker, victim);
     }
+
+    private void Surround(ClassicBeastRecord[] beasts)
+    {
+        var pack = new ClassicRoadParty([], "surrounding", 2, 7, null);
+        var dice = new ClassicDice(this);
+        var taken = new HashSet<int> { Tile };
+        var bodies = new List<ClassicRoadBody>();
+        foreach (var beast in beasts)
+            if (Stand(pack, pack.Distance, 0, bodies.Count, dice, taken) is >= 0 and var spot)
+                bodies.Add(new(beast.Critter, spot, Elevation, Toward(spot), beast.Script, []));
+        dice.Commit();
+        var serials = Residents.Meet(MapPath, [.. bodies]);
+        RefreshResidents();
+        Actors.EnterCreated();
+        RefreshNavigation();
+        foreach (var serial in serials) Combat.RequestAttack(serial + 1, Dude);
+    }
+
+    // The way to look from a hex to see the player.
+    private int Toward(int spot) => Enumerable.Range(0, 6).MinBy(way => ClassicHexGrid.Neighbor(spot, way) is >= 0 and var next ? ClassicHexGrid.Distance(next, Tile) : int.MaxValue);
 
     // Around the player or drawn up in front of them, on the nearest free hex.
     private int Stand(ClassicRoadParty party, int? distance, int heading, int place, ClassicDice dice, HashSet<int> taken)

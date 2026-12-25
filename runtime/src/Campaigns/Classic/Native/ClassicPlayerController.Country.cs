@@ -146,7 +146,7 @@ internal sealed partial class ClassicPlayerController
         }
         Stand(delta); var gone = _feet.DistanceTo(before); _stride += gone / 1.55f;
         if (!_watched) country.Look(_world.ToGlobal(_feet)); if (country.Sites.Found(country.MapPoint(_world.ToGlobal(_feet))) is { } found) Hud.Message(found.Recipe.Story); March();
-        if (_left || _asking) return;
+        if (_left || _asking || Hunted()) return;
         Arrive();
     }
 
@@ -235,6 +235,15 @@ internal sealed partial class ClassicPlayerController
         var meet = false;
         var choice = ClassicChoiceScreen.Open(this, _art, () => (Player.Catalog.Said("worldmap", 2999) ?? "Do you wish to encounter:", meeting.Sight, [new("Go there", ""), new("Go round", "")]), index => { meet = index == 0; return false; });
         choice.TreeExited += () => { if (!IsInsideTree()) return; if (meet) Meet(meeting); else _asking = false; };
+    }
+
+    // Whoever comes too near to a pack that hunts has to fight it. The timid run away.
+    private bool Hunted()
+    {
+        if (_country!.Wildlife.Pass(_world.ToGlobal(_feet), _car is not null) is not { } beasts || Player.Attacked(beasts) is not { } meeting) return false;
+        (_speed, _goal, _asking) = (0, null, true);
+        Meet(meeting);
+        return true;
     }
 
     private void Meet(ClassicRoadMeeting meeting)

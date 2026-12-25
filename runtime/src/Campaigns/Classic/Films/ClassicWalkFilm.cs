@@ -29,7 +29,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
     public override void _Ready()
     {
         _home = (country.GetParent(), country.Position, country.Visible);
-        country.Reparent(this, keepGlobalTransform: false);
+        country.MoveTo(this);
         country.Visible = true;
         country.Anchor(Lake, Vector3.Zero);
         country.Look(Vector3.Zero);
@@ -129,7 +129,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, ClassicCountry
 
     internal override void Strike()
     {
-        country.Reparent(_home.Parent, keepGlobalTransform: false);
+        country.MoveTo(_home.Parent);
         (country.Position, country.Visible) = (_home.Position, _home.Visible);
     }
 }

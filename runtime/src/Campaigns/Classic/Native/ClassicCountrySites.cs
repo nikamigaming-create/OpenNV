@@ -95,10 +95,11 @@ internal sealed partial class ClassicCountrySites : Node3D
         while (!Settled) { if (_work is { IsFaulted: true } broken) throw broken.Exception!; PutUp(double.PositiveInfinity); RenderingServer.ForceSync(); }
     }
     public override void _Process(double delta) => PutUp(2);
-    // The land can move to another scene and back, so its helper stops only when the land itself is given up.
-    public override void _Notification(int what)
+    /// <summary>Set while the land goes from one scene to another, which its helper outlives.</summary>
+    internal bool Moving { get; set; }
+    public override void _ExitTree()
     {
-        if (what != NotificationPredelete) return;
+        if (Moving) return;
         _over.Cancel(); while (_work is { IsCompleted: false }) RenderingServer.ForceSync(); try { _work?.Wait(); } catch (AggregateException) { }
         while (_built.TryDequeue(out var row)) row.Made?.Free();
     }

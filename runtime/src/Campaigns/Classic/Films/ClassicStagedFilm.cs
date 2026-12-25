@@ -25,6 +25,7 @@ internal static class ClassicStagedFilms
     internal static ClassicStagedFilm? Open(string campaign, string film, ClassicFilmSet set) => (campaign, film) switch
     {
         ("fallout-1", "walkm" or "walkw") when set.Country() is { } country => new ClassicWalkFilm(set, country, female: film == "walkw"),
+        ("fallout-2", "vsuit") => new ClassicSuitFilm(set),
         _ => null,
     };
 }

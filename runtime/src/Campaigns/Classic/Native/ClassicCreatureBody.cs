@@ -20,6 +20,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private float _size = 1, _foot, _girth, _fallen, _thrown;
     internal float PresentationHeight { get; private set; }
     private int _missing;
+    private Vector3 _root;
 
     internal void Configure(ClassicCreatureBinding binding, RuntimeLiveContentSource library,
         byte[] skeletonBytes, byte[] modelBytes,
@@ -44,6 +45,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
                     if (sample.Translation is { } translation && (!float.IsFinite(translation.X) ||
                         !float.IsFinite(translation.Y) || !float.IsFinite(translation.Z)))
                         throw new InvalidDataException("Creature root animation is nonfinite.");
+                    if (sample.Translation is { } gone) _root = new(gone.X, gone.Y, gone.Z);
                 }, externalObjectTargets: new HashSet<string>());
             // A clip may move parts that this skeleton does not have. They have nothing to show.
             _missing += animation.UnboundChannels.Count;
@@ -100,6 +102,16 @@ internal sealed partial class ClassicCreatureBody : Node3D
         SetMeta("owned_animation", binding.Animations[role]); SetMeta("bound_animation_roles", animations.Keys.ToArray());
         SetMeta("clip_parts_without_bone", _missing);
         SetMeta("presentation", "owned-skinned-creature; source-pose-and-idle; AI-and-combat-unbound");
+    }
+
+    /// <summary>How long what it does in a state of the original takes, and how far its feet carry it meanwhile. Nothing when it has no clip for it.</summary>
+    internal (float Seconds, float Metres)? Clip(int state)
+    {
+        if (!_actions.TryGetValue(state, out var clip)) return null;
+        clip.ApplySourceTime(clip.Sequence.StartTime);
+        var from = _root;
+        clip.ApplySourceTime(clip.Sequence.StopTime);
+        return (clip.Sequence.StopTime - clip.Sequence.StartTime, _root.DistanceTo(from) * RuntimeConfiguration.Load().World.GameUnitsToMeters * _size);
     }
 
     public override void _Process(double delta)

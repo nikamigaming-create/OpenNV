@@ -40,3 +40,7 @@
 /runtime/assets/classic/people/*_colour.jpg*
 /runtime/assets/classic/people/*_normal.jpg*
 /runtime/assets/classic/people/*_orm.jpg*
+/runtime/assets/classic/props/film_*_colour.jpg*
+/runtime/assets/classic/props/film_*_normal.jpg*
+/runtime/assets/classic/props/film_*_orm.jpg*
+/runtime/assets/classic/props/film_*_signs.png*
