@@ -58,7 +58,8 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("unbound", "retail-stride-and-turn-blending");
     }
 
-    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null)
+    internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null,
+        Func<RuntimeNativeNifSkeleton, Node3D>? sculpted = null)
     {
         _source = source; _appearanceRecords = records;
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
@@ -66,6 +67,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
             (npc, part, nif, geometry) => ClassicPropMaterials.Surface(
                 ClassicVaultSuit.Numbered(NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, new Color(0.22f, 0.24f, 0.22f), source), nif, geometry, source), nif, geometry, palette));
         AddChild(_actor); _actor.SetProcess(false);
+        if (sculpted is not null) _actor.ReplaceBody(sculpted(_actor.Skeleton));
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));

@@ -17,12 +17,15 @@ internal sealed record ClassicPersonVoice(string Like, string Depth, string Age,
 /// Somebody of the old games, described by hand. Face is the owned person whose head they start from and Years how old it looks;
 /// Features then moves that head by the words of <see cref="ClassicFaceShape"/>. No Hair means a bald head.
 /// Wears lists the clothes first, then what goes with them. Creatures have a Body, or keep the one of their picture.
+/// Sculpted names a model of ours for somebody nobody in the owned games resembles. It is clothed and takes the place of all they look like.
+/// Stance names a body pose they never quite leave.
 /// Where several people share a script, each has a description: for one Map only, or wherever the script is met.
 /// </summary>
 internal sealed record ClassicPerson(string Campaign, string Script, string Who, string? Map = null, bool Female = false, string Age = "adult",
     uint? Face = null, int? Years = null, Dictionary<string, float>? Features = null, string? Hair = null, string? HairColor = null,
     string? Eyes = null, string[]? Beard = null, string[]? Wears = null, ClassicPropPalette[]? Palette = null,
-    float Height = 1, float Shoulders = 1, float Waist = 1, ClassicPersonBody? Body = null, ClassicPersonVoice? Voice = null);
+    float Height = 1, float Shoulders = 1, float Waist = 1, ClassicPersonBody? Body = null, ClassicPersonVoice? Voice = null,
+    string? Sculpted = null, string? Stance = null);
 internal sealed record ClassicPeopleList(string Schema, ClassicPerson[] People);
 
 /// <summary>What a critter is, in the order in which the original numbers them.</summary>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -18,7 +19,8 @@ internal sealed record ClassicHumanRecipe(string Schema, ClassicHumanBinding[] B
     Dictionary<string, ClassicBodyPose>? Poses = null, ClassicBodyAction[]? Actions = null);
 
 /// <summary>Appearance donors only. No donor NPC inventory, stats, AI or reference enters the classic world.</summary>
-internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null) : IDisposable
+internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource source, Func<string, Node3D?>? own = null,
+    Func<string, Node3D>? sculpted = null) : IDisposable
 {
     private readonly FalloutPluginStack _records = FalloutPluginStack.Load(source.PluginSources);
     private readonly ClassicHumanRecipe _recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(
@@ -102,7 +104,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
         {
-            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, binding.Idle);
+            body.Configure(source, _records, appearance, person?.Palette ?? binding.Palette, binding.Idle, Sculpture(person));
             if (binding.Station is not null)
             {
                 if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
@@ -110,7 +112,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             }
             if (choice?.Appearance is null) body.ConfigureShape(person?.Shoulders ?? look?.Shoulders ?? binding.ShoulderWidth, person?.Waist ?? look?.Waist ?? binding.WaistWidth);
             if (held is not null) body.BindHeldItem(source, held, own);
-            body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest);
+            body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, rest, person?.Stance);
             body.Scale = Vector3.One * binding.Scale * (person?.Height ?? look?.Height ?? 1); body.SetMeta("source_art", artPath); body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
             body.SetMeta("donor_face", faceKey.ToString()); body.SetMeta("donor_outfit", armor[0].ToString());
             if (armor.Length > 1) body.SetMeta("donor_helmet", armor[1].ToString());
@@ -122,6 +124,9 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
         }
         catch { body.Free(); throw; }
     }
+
+    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(ClassicPerson? person) => person?.Sculpted is { } name && sculpted is { } load
+        ? skeleton => ClassicOwnSkin.Dress(load(name), skeleton) : null;
 
     public void Dispose() => _records.Dispose();
 }

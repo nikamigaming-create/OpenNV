@@ -41,6 +41,7 @@ internal static class Written
             Require(Ages.Contains(person.Age), $"{name} has an unknown age.");
             Require(person.Face is null || person.Body is null, $"{name} has both a person's face and a creature's body.");
             Require(person.Face is null || person.Wears is { Length: > 0 }, $"{name} has nothing to wear.");
+            Require(person.Face is not null || person.Sculpted is null && person.Stance is null, $"{name} has no person's frame for their own look to hang on.");
             Require((person.Features ?? []).All(row => ClassicFaceShape.Knows(row.Key) && Math.Abs(row.Value) <= 10), $"{name} has an unknown or impossible feature.");
             Require(person.Shoulders is >= .8f and <= 1.3f && person.Waist is >= .8f and <= 1.2f, $"{name} has a build no body can take.");
             if (person.Voice is not { } voice) continue;
@@ -52,6 +53,7 @@ internal static class Written
         foreach (var campaign in people.GroupBy(person => person.Campaign))
         {
             RequireOwn(campaign.Where(person => person.Face is not null), person => person.Face.ToString()!);
+            RequireOwn(campaign.Where(person => person.Sculpted is not null), person => person.Sculpted!);
             RequireOwn(campaign.Where(person => person.Body is not null), person => string.Join(' ', [person.Body!.Model, .. person.Body.Parts ?? []]));
             var absent = Prominent[campaign.Key].Except(campaign.Select(person => person.Script)).ToArray();
             Require(absent.Length == 0, $"{campaign.Key} lacks {string.Join(", ", absent)}.");
@@ -141,7 +143,8 @@ internal static class Wardrobe
         var dressed = 0;
         foreach (var person in ClassicPeople.Known)
         {
-            foreach (var model in person.Body is { } body ? [body.Model, .. body.Parts ?? []] : Array.Empty<string>())
+            var models = person.Body is { } body ? [body.Model, .. body.Parts ?? []] : Array.Empty<string>();
+            foreach (var model in models.Where(model => !model.StartsWith("own:", StringComparison.Ordinal)))
                 Written.Require(source.TryRead(model, null, out _, out _), $"{person.Script} needs the absent {model}.");
             if (person.Face is null) continue;
             var appearance = likeness.Resolve(person, [.. person.Wears!.Select(name => FalloutDialogueTopic.Find(records, "ARMO", name).FormKey)]);

@@ -8,15 +8,18 @@ internal sealed partial class ClassicPlayerBody
     private readonly Dictionary<int, Transform3D> _unposed = [];
     private Dictionary<int, ClassicBodyAction> _actions = [];
     private Dictionary<string, ClassicBodyPose> _poses = [];
+    private ClassicBodyPose? _stance;
     private Func<string, Node3D>? _remains;
     private (int Animation, double Phase)? _act;
     private Node3D? _left;
     private int _rest = -1;
 
-    internal void ConfigureActions(IReadOnlyList<ClassicBodyAction> actions, Dictionary<string, ClassicBodyPose> poses, Func<string, Node3D> remains, int rest)
+    /// <summary>Stance names the pose in which somebody holds themselves whatever they do, when it is not that of everybody else.</summary>
+    internal void ConfigureActions(IReadOnlyList<ClassicBodyAction> actions, Dictionary<string, ClassicBodyPose> poses, Func<string, Node3D> remains, int rest, string? stance = null)
     {
         _actions = actions.SelectMany(row => row.Animations.Select(animation => (animation, row))).ToDictionary(row => row.animation, row => row.row);
         _poses = poses; _remains = remains;
+        _stance = stance is null ? null : Known(stance);
         if (rest >= 20) { _rest = Kind(rest); Act(null, 0); }
     }
     // The single-picture endings of the original's deaths are the same deaths, over.
@@ -45,18 +48,31 @@ internal sealed partial class ClassicPlayerBody
     }
     private void Pose()
     {
-        if (_act is not { } act || !_actor.Visible) return;
+        if (!_actor.Visible) return;
+        if (_act is not { } act)
+        {
+            if (_stance is { } own) Turn(own.Turn, own.Shift);
+            return;
+        }
         var steps = _actions[act.Animation].Steps; var next = Array.FindIndex(steps, step => step.At >= act.Phase); if (next < 0) next = steps.Length - 1;
         var last = Math.Max(0, next - 1); ClassicBodyPose? from = Find(steps[last].Pose), to = Find(steps[next].Pose);
         var span = steps[next].At - steps[last].At; var share = span <= 0 ? 1 : (float)((act.Phase - steps[last].At) / span); share = share * share * (3 - 2 * share);
         if (from is null && to is null) return;
+        Turn(bone => (from?.Turn(bone) ?? Vector3.Zero).Lerp(to?.Turn(bone) ?? Vector3.Zero, share), (from?.Shift ?? Vector3.Zero).Lerp(to?.Shift ?? Vector3.Zero, share));
+
+        ClassicBodyPose? Find(string? name) => name is null ? _stance : Known(name);
+    }
+
+    private ClassicBodyPose Known(string name) => _poses.TryGetValue(name, out var pose) ? pose : throw new InvalidDataException("Unknown body pose: " + name);
+
+    private void Turn(Func<string, Vector3> turn, Vector3 shift)
+    {
         var node = _actor.Skeleton.Node;
-        var after = ClassicBodyPose.Set(node, Transform3D.Identity, bone => (from?.Turn(bone) ?? Vector3.Zero).Lerp(to?.Turn(bone) ?? Vector3.Zero, share), (from?.Shift ?? Vector3.Zero).Lerp(to?.Shift ?? Vector3.Zero, share));
+        var after = ClassicBodyPose.Set(node, Transform3D.Identity, turn, shift);
         for (var bone = 0; bone < after.Length; bone++)
         {
             var parent = node.GetBoneParent(bone); _unposed.Add(bone, node.GetBonePose(bone));
             node.SetBonePose(bone, parent < 0 ? after[bone] : after[parent].AffineInverse() * after[bone]);
         }
-        ClassicBodyPose? Find(string? name) => name is null ? null : _poses.TryGetValue(name, out var pose) ? pose : throw new InvalidDataException("Unknown body pose: " + name);
     }
 }

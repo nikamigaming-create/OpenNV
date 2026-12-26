@@ -47,7 +47,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
             return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken, who);
+        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Create(path, Remains, choice, placed, equipped, taken, who);
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -59,7 +59,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private Node3D PosedBody(string text)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
-        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Posed(text, MatchedRecipe.Value.Poses ?? []);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(text, MatchedRecipe.Value.Poses ?? []);
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
     }
 
@@ -113,7 +113,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb"); Finish(model); return model;
     }
     private string? WeaponModel(Fallout1NativeMapObject placed, int weapon) => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) is { } source
-        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon)).Weapon(placed, weapon)?.Model : null;
+        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Weapon(placed, weapon)?.Model : null;
     /// <summary>One of our own weapons, turned the way the later games' weapon models lie in the hand.</summary>
     internal Node3D? OwnWeapon(string name)
     {

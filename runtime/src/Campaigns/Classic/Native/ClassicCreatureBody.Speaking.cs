@@ -14,7 +14,7 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     /// <summary>The share of its idle that went by in conversations, while the original's clock stood still.</summary>
     private double _talked;
 
-    public string SpeaksWith => _face switch { null => "nothing", { HasJaw: true } => "jaw", _ => "head" };
+    public string SpeaksWith => _face switch { null => "nothing", { HasLips: true } => "face", { HasJaw: true } => "jaw", _ => "head" };
     public Vector3 FacePosition => _face?.Position ?? GlobalPosition + Vector3.Up * PresentationHeight * .9f;
 
     public void AttendTo(Vector3 target, double delta)

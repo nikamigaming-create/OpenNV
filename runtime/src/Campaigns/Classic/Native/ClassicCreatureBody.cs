@@ -22,7 +22,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private int _missing;
 
     internal void Configure(ClassicCreatureBinding binding, RuntimeLiveContentSource library,
-        byte[] skeletonBytes, byte[] modelBytes,
+        byte[] skeletonBytes, Func<RuntimeNativeNifSkeleton, Node3D> dress,
         Dictionary<string, (FalloutNifFile File, FalloutNifControllerSequence Sequence)> clips,
         Fallout1NativeMapObject placed, string role, Fallout1NativeFrmFrame frame,
         (ImageTexture Texture, Fallout1NativeFrmFrame Frame) reference, ClassicBlockoutPolicy policy,
@@ -30,10 +30,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
     {
         _skeleton = NativeNifMeshBuilder.BuildActorSkeleton(skeletonBytes, RuntimeConfiguration.Load().World.GameUnitsToMeters);
         AddChild(_skeleton.Node);
-        var part = NativeNifMeshBuilder.AddActorPart(modelBytes, _skeleton, contentSource: library);
-        part.Root.SetMeta("opennv_source_model", binding.Model);
+        var body = dress(_skeleton);
+        body.SetMeta("opennv_source_model", binding.Model);
         // A robot is put together from its arms, treads and brain, a mutant from a body and what it wears.
-        List<Node3D> whole = [part.Root]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
+        List<Node3D> whole = [body]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
         RuntimeNativeNifAnimation Bind((FalloutNifFile File, FalloutNifControllerSequence Sequence) clip)
         {
             var animation = new RuntimeNativeNifAnimation(clip.File, clip.Sequence, _skeleton,
@@ -77,12 +77,13 @@ internal sealed partial class ClassicCreatureBody : Node3D
         PresentationHeight = bounds.Size.Y * scale; _size = scale; _foot = -bounds.Position.Y * scale; _girth = bounds.Size.X * scale * .42f;
         foreach (var piece in whole)
         {
-            ClassicPropMaterials.Tone(piece, reference.Texture, picture);
+            // What we made has the colours it is meant to have.
+            if (piece != body || !binding.IsOwn) ClassicPropMaterials.Tone(piece, reference.Texture, picture);
             ClassicDonorPresentation.BindEnvironment(piece, new Vector3(0.22f, 0.23f, 0.20f));
         }
         if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
         _binding = binding;
-        if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector);
+        if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector, body);
         _restState = (int)((placed.Fid >> 16) & 0xff);
         _actions = binding.SourceAnimations.ToDictionary(row => row.Key, row => animations[row.Value]);
         _animation = animations[role];
