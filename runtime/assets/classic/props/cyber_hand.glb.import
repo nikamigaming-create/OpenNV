@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ckxsfcgbu11jn"
-path="res://.godot/imported/film_walk_pouches.glb-a6b8b7e1f16b1ec445854666f41625e8.scn"
+uid="uid://dxhdvjr7qdvpg"
+path="res://.godot/imported/cyber_hand.glb-5ad36f16034c003150c242f491276ef6.scn"
 
 [deps]
 
-source_file="res://assets/classic/props/film_walk_pouches.glb"
-dest_files=["res://.godot/imported/film_walk_pouches.glb-a6b8b7e1f16b1ec445854666f41625e8.scn"]
+source_file="res://assets/classic/props/cyber_hand.glb"
+dest_files=["res://.godot/imported/cyber_hand.glb-5ad36f16034c003150c242f491276ef6.scn"]
 
 [params]
 

@@ -51,7 +51,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
     }
 
     /// <summary>What was painted from several sides can be turned. It then looks along its way, and our models look against it.</summary>
-    private float Ahead(string sprite) => Beginning(sprite).Animations[0].Directions > 1 ? 180 : 0;
+    private float Ahead(string sprite) => Beginning(sprite).Animations is [{ Directions: > 1 }, ..] ? 180 : 0;
 
     private static bool LooksLeft(string sprite)
     {

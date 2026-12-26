@@ -17,6 +17,8 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     public string SpeaksWith => _face switch { null => "nothing", { HasLips: true } => "face", { HasJaw: true } => "jaw", _ => "head" };
     public Vector3 FacePosition => _face?.Position ?? GlobalPosition + Vector3.Up * PresentationHeight * .9f;
 
+    public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
+
     public Vector3 Facing => (GlobalBasis * _facing).Slide(Vector3.Up).Normalized();
 
     public void AttendTo(Vector3 target, double delta)

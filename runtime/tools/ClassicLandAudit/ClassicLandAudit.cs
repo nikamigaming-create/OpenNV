@@ -42,6 +42,7 @@ public sealed partial class ClassicLandAudit : Node3D
             foreach (var road in map.Roads) GD.Print($"  road {map.Places.MinBy(place => place.At.DistanceTo(road[0]))!.Name} - {map.Places.MinBy(place => place.At.DistanceTo(road[^1]))!.Name}: {road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second)) * ClassicCountryMap.Metres:f0} m");
             foreach (var site in map.Sites) GD.Print($"  site {site.Recipe.Name} at={site.At} level={site.Level:f1} things={site.Recipe.Things.Length}");
             foreach (var place in map.Places) GD.Print($"  place {place.Name} at={place.At} level={place.Level:f1} near={map.Places.Where(other => other != place).Min(other => other.At.DistanceTo(place.At)):f0} ways={string.Join(',', place.Ways.Select(way => Path.GetFileNameWithoutExtension(way.MapPath)))}");
+            Plan(map, args[3]);
             using (var chart = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgb8))
             {
                 for (var y = 0; y < map.Height; y++) for (var x = 0; x < map.Width; x++)
@@ -81,6 +82,12 @@ public sealed partial class ClassicLandAudit : Node3D
             AddChild(new WorldEnvironment { Environment = ClassicCountrySky.Air() });
             var sun = ClassicCountrySky.Sun();
             AddChild(sun);
+            if (args[4].StartsWith("flight:", StringComparison.Ordinal))
+            {
+                await Flight(country, catalog, assets, args[3], args[4]);
+                GetTree().Quit();
+                return;
+            }
             if (args[4].StartsWith("wildlife:", StringComparison.Ordinal))
             {
                 await Wildlife(country, args[3], args[4]);
@@ -145,6 +152,23 @@ public sealed partial class ClassicLandAudit : Node3D
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // What somebody needs who plans a site at a desk: the height, wetness and nearness to a road of every cell, and the roads and sites themselves.
+    private static void Plan(ClassicCountryMap map, string folder)
+    {
+        using (var file = new BinaryWriter(File.Create(Path.Combine(folder, "land.bin"))))
+        {
+            foreach (var height in map.Heights) file.Write(height);
+            foreach (var wash in map.Washes) file.Write(wash);
+            foreach (var road in map.Road) file.Write(road);
+        }
+        static string Row(Vector2 at) => FormattableString.Invariant($"{at.X:f2},{at.Y:f2}");
+        string Nearest(Vector2 at) => map.Places.MinBy(place => place.At.DistanceTo(at))!.Name;
+        var roads = map.Roads.Select(road => $"road|{Nearest(road[0])}|{Nearest(road[^1])}|{string.Join(' ', road.Select(Row))}");
+        var sites = map.Sites.Select(site => FormattableString.Invariant($"site|{site.Recipe.Name}|{Row(site.At)}|{site.Yaw:f4}|{site.Level:f2}|{site.Recipe.Clear}"));
+        var places = map.Places.Select(place => FormattableString.Invariant($"place|{place.Name}|{Row(place.At)}|{place.Level:f2}|{place.Half.X},{place.Half.Y}"));
+        File.WriteAllLines(Path.Combine(folder, "land.txt"), [$"size|{map.Width}|{map.Height}", .. roads, .. sites, .. places, .. map.Lost.Select(lost => "lost|" + lost)]);
     }
 
     // How long the card takes for the picture, and how long without each part of the land.

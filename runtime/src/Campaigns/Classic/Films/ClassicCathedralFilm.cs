@@ -15,7 +15,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
     // How high the first blast reaches down, and how far the eye is tilted while it looks up at the wall.
     private const float RoofBegins = 24, Tilt = -.36f;
     // The last burst swallows the building for so long before its light blinds the eye.
-    private const float Blinds = 1;
+    private const float Blinds = 1.5f;
     private const string Outside = "Outside", Door = "Door", Nave = "Nave";
     // Open ground in the south, with hills behind it.
     private static readonly Vector2 Spot = new(738, 742);
@@ -127,10 +127,10 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         _air.TonemapExposure = 1.1f * (1 + (early ? .9f * Pulse(seconds - FirstBlast, .9f) : 9 * Pulse(seconds - LastBlast - Blinds, .9f)));
         var (source, strength) = seconds switch
         {
-            < 5.7f => (_foot + new Vector3(1, 24, -10), 1.5f * Pulse(seconds - FirstBlast, 2.6f)),
+            < 5.7f => (_foot + new Vector3(1, 24, -10), .4f * Pulse(seconds - FirstBlast, 2.6f)),
             < 7.35f => (new Vector3(0, 2.6f, -3), 1.8f * Mathf.SmoothStep(DoorShock - .1f, DoorShock + .1f, seconds)),
             < Rises => (new Vector3(.2f, 7.6f, -4), .06f + 1.9f * Mathf.SmoothStep(WindowBlows - .3f, WindowBlows, seconds)),
-            _ => (_foot + new Vector3(0, 13, -10), 2.6f * grows * (1 - Mathf.SmoothStep(LastBlast + .4f, LastBlast + 1.2f, seconds))),
+            _ => (_foot + new Vector3(0, 13, -10), 2.6f * grows * (1 - Mathf.SmoothStep(LastBlast + .05f, LastBlast + .45f, seconds))),
         };
         _rays.Stream(Camera, source, strength);
     }
@@ -213,7 +213,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         ];
         scene.AddChild(Beam(new(-5, 7.5f, 9), new(.2f, 2.2f, 0), Sunset, energy: 11, angle: 26, haze: .5f));
         // Grey daylight from the side gives the stone round the door its shape.
-        scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 66, 0), LightColor = new("a3a7ab"), LightEnergy = .55f, LightSpecular = .3f, LightVolumetricFogEnergy = 0 });
+        scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 66, 0), LightColor = new("a3a7ab"), LightEnergy = 1.9f, LightSpecular = .3f, LightVolumetricFogEnergy = 0 });
         scene.AddChild(_behindDoor = new OmniLight3D { Position = new(0, 2.8f, -2), LightColor = Bomb, OmniRange = 16, ShadowEnabled = true, LightVolumetricFogEnergy = 3 });
         Burn(scene, new(0, 2.6f, -4), new(Wide: 4.4f, Bursts: .5f, Cools: 2.2f), DoorShock - .02f, Vector3.Up, Soot, SootLit);
         Cloud(scene, Splinters(new(0, 2.6f, -.4f), around: new(1.7f, 2.4f, .1f), throws: 13, size: .3f), DoorShock);

@@ -523,6 +523,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
         Camera.Far = 9000;
     }
 
+    private bool[] _covered = [];
+    /// <summary>Whether a hex lies under a roof.</summary>
+    internal bool Covered(int tile) => _covered[ClassicHexGrid.FloorIndex(tile)];
     private ClassicCountryYard? _yard;
     private List<ShaderMaterial> _dressed = [];
     private ClassicCountry? _worn;
@@ -843,6 +846,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             result._roofs = new ClassicRoofPresentation();
             result.AddChild(result._roofs);
             var covered = new bool[floorIds.Length];
+            result._covered = covered;
             var hall = assets is null ? null : ClassicFinishedHall.Of(map.Name, elevation);
             result._roofs.Build(tiles, tileNames, art, policy, assets, covered, hall, ClassicLandmark.Of(map.Name, elevation));
             if (assets is not null) result.Relief.Load(result, assets, tileNames, floorIds);

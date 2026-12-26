@@ -36,6 +36,8 @@ internal sealed partial class ClassicTalkingHead : SubViewport
             Name = "TalkingHead",
             RenderTargetUpdateMode = UpdateMode.Always,
             Msaa3D = Msaa.Msaa4X,
+            // Twice as fine as the window shows it, so that brows and single hairs hold together.
+            Scaling3DScale = 2,
             ProcessMode = ProcessModeEnum.Always,
             _speaker = speaker,
             _from = ahead.Rotated(Vector3.Up, turn),
@@ -52,7 +54,7 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         // The point others look at lies where a person's head joins the neck.
         speaker.FacePosition + Vector3.Up * (speaker is ClassicPlayerBody ? .1f : 0);
 
-    // A hard warm lamp from one side and a cold one behind the other shoulder. They shine on this person alone.
+    // The lamps shine on this person alone.
     private void Light(Node3D body)
     {
         foreach (var part in body.FindChildren("*", nameof(VisualInstance3D), true, false).OfType<VisualInstance3D>().Where(part => part is not Light3D))
@@ -62,8 +64,7 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         }
         AddChild(_camera);
         _camera.Attributes = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurFarDistance = Distance * _size + .5f, DofBlurFarTransition = 1.5f, DofBlurAmount = .12f });
-        _camera.AddChild(Lamp(new(-1.05f, .6f, -.75f), new("ffcb8e"), 15));
-        _camera.AddChild(Lamp(new(.75f, .35f, -1.75f), new("6f90dc"), 6));
+        foreach (var lamp in _speaker.Lamps) _camera.AddChild(Shine(lamp));
     }
 
     // The air of the place itself, seen with the eye half closed.
@@ -76,11 +77,11 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         _camera.Environment = dim;
     }
 
-    private SpotLight3D Lamp(Vector3 at, Color colour, float energy) => new()
+    private SpotLight3D Shine(ClassicLamp lamp) => new()
     {
-        Transform = new Transform3D(Basis.Identity, at * _size).LookingAt(Vector3.Forward * Distance * _size, Vector3.Up),
-        LightColor = colour,
-        LightEnergy = energy,
+        Transform = new Transform3D(Basis.Identity, new Vector3(lamp.At[0], lamp.At[1], lamp.At[2] - Distance) * _size).LookingAt(Vector3.Forward * Distance * _size, Vector3.Up),
+        LightColor = new(lamp.Color),
+        LightEnergy = lamp.Energy,
         LightCullMask = PortraitLayer,
         // Seen by the portrait's camera alone.
         Layers = PortraitLayer,

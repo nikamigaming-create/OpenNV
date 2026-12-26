@@ -37,6 +37,8 @@ internal static class ClassicGroundLayers
         uniform float dampness;
         uniform bool woven;
         uniform bool paved;
+        // Soil nobody laid. Its squares only say how light or dark the ground is thereabouts.
+        uniform bool loose = false;
         // Where the ground is gone.
         uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
         uniform vec2 gorge_origin = vec2(0.);
@@ -55,7 +57,14 @@ internal static class ClassicGroundLayers
             // ordinary minification at a distance.
             vec2 footprint = fwidth(palette_uv)*vec2(textureSize(source_tiles, 0));
             float lod = max(source_mip_bias, log2(max(1.,max(footprint.x,footprint.y))));
-            vec3 original = textureLod(source_tiles, palette_uv, lod).rgb;
+            vec2 painted_at = palette_uv;
+            if (loose) {
+                // Wider than a square, and drawn aside unevenly, so that no square can be told from its neighbours.
+                vec2 aside = vec2(field(ground_position.xz * .19), field(ground_position.xz * .19 + 31.7)) - .5;
+                painted_at += aside * 3.4 / 100.;
+                lod = max(lod, 5.6);
+            }
+            vec3 original = textureLod(source_tiles, painted_at, lod).rgb;
             // Mix two orientations at different scales. The same slowly changing
             // weights and rotation apply to the diffuse and normal samples.
             mat2 turn = mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6));
@@ -82,7 +91,7 @@ internal static class ClassicGroundLayers
                 textureLod(source_tiles, palette_uv - vec2(texel.x,0), lod).g,
                 textureLod(source_tiles, palette_uv + vec2(0,texel.y), lod).g -
                 textureLod(source_tiles, palette_uv - vec2(0,texel.y), lod).g);
-            slope += slope_source * (1.-finish_weight) * 2.9;
+            if (!loose) slope += slope_source * (1.-finish_weight) * 2.9;
             float contact = texture(contact_map, (ground_position.xz - contact_origin) / contact_width).r;
             // Dust gathers in joints and sheltered corners. Worn high points
             // of steel grating return sharper highlights than painted recesses.
@@ -140,6 +149,7 @@ internal static class ClassicGroundLayers
         material.SetShaderParameter("soil_color", surface.AlbedoTexture);
         material.SetShaderParameter("woven", binding.Woven);
         material.SetShaderParameter("paved", binding.Paved);
+        material.SetShaderParameter("loose", binding.Wild);
         material.SetShaderParameter("soil_normal", surface.NormalTexture);
         material.SetShaderParameter("material_tint", surface.AlbedoColor);
         material.SetShaderParameter("roughness", surface.Roughness);

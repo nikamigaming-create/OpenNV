@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://chab8ewyo5rpj"
-path="res://.godot/imported/film_walk_strap.glb-41c65fce3f17c25c00fb3c3d96399d9a.scn"
+uid="uid://dsrctcumreh13"
+path="res://.godot/imported/scorpion_pincers.glb-0e98c4554d5f8d2c47547fe7c007cc34.scn"
 
 [deps]
 
-source_file="res://assets/classic/props/film_walk_strap.glb"
-dest_files=["res://.godot/imported/film_walk_strap.glb-41c65fce3f17c25c00fb3c3d96399d9a.scn"]
+source_file="res://assets/classic/props/scorpion_pincers.glb"
+dest_files=["res://.godot/imported/scorpion_pincers.glb-0e98c4554d5f8d2c47547fe7c007cc34.scn"]
 
 [params]
 
