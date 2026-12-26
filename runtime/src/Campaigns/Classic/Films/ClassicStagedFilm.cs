@@ -21,7 +21,7 @@ internal abstract partial class ClassicStagedFilm : Node3D
     /// <summary>Moments that together show everything there is. They are drawn unseen before the film begins, so that nothing is left to be made ready while it runs.</summary>
     internal virtual IEnumerable<TimeSpan> Rehearsal => [TimeSpan.Zero];
 
-    /// <summary>The seconds at which one picture gives way to a wholly different one.</summary>
+    /// <summary>The seconds, in order, at which something jumps instead of moving: the camera to another place, or what a screen shows.</summary>
     internal virtual IEnumerable<float> CutTimes => [];
 
     /// <summary>The next piece of the film's sound, a little before it is heard.</summary>

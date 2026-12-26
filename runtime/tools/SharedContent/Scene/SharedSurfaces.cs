@@ -59,6 +59,8 @@ internal sealed partial class SharedSurfaces(SharedPictures pictures)
         _ => throw new NotSupportedException($"A surface is a {material.GetClass()}."),
     };
 
+    internal int? Picture(Texture2D texture) => pictures.Number(texture);
+
     /// <summary>The kind of a program, or nothing where its values fit none.</summary>
     internal SharedSurfaceKind? Kind(Shader shader)
     {
@@ -78,7 +80,7 @@ internal sealed partial class SharedSurfaces(SharedPictures pictures)
     {
         var shader = material.Shader;
         var kind = Kind(shader);
-        if (kind is null) Unknown.Add($"{material.ResourceName}: {string.Join(", ", Uniforms(shader).Select(value => value.Name))}");
+        if (kind is null) Unknown.Add($"{Named(material) ?? "a surface"} with {string.Join(", ", Uniforms(shader).Select(value => value.Name))}");
         var values = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var uniform in Uniforms(shader))
             if ((Value(material.GetShaderParameter(uniform.Name)) ?? uniform.Usual) is { } value) values[uniform.Name] = value;

@@ -9,7 +9,7 @@ namespace OpenNV.Runtime.Tools.SharedContent;
 /// <param name="StartedBy">What makes the game show the film, in words.</param>
 /// <param name="Seconds">How long it is. The original's sound goes on for exactly as long.</param>
 /// <param name="Samples">The seconds that the keys of all tracks count by.</param>
-/// <param name="Cuts">The seconds at which one picture gives way to another. Each falls on a sample, with one right before it.</param>
+/// <param name="Cuts">The seconds at which something jumps instead of moving: the camera to another place, or what a screen in it shows. Each falls on a sample, with one right before it.</param>
 /// <param name="Air">Which of the Airs there is.</param>
 /// <param name="Shade">Red, green and blue that lie over the finished picture, and how solid they are.</param>
 /// <param name="Melt">How solid the last picture before the cut still lies over the new one.</param>
@@ -83,7 +83,10 @@ internal sealed record FilmView(int Picture, FilmTrack? Air = null, FilmTrack? O
 /// <summary>What fills the space, as named rows of numbers over time.</summary>
 internal sealed record FilmAir(SortedDictionary<string, FilmTrack> Values);
 
-/// <summary>A surface of the scene that changes while the film goes on. Each named value replaces the one the surface has.</summary>
+/// <summary>
+/// A surface of the scene that changes while the film goes on. Each named value replaces the one the surface has. For one that is a
+/// picture it is the number of the scene's picture, or -1 for none; yes and no are 1 and 0.
+/// </summary>
 internal sealed record FilmSurface(int Surface, SortedDictionary<string, FilmTrack> Values);
 
 /// <summary>The film is played on the open land that world/land holds.</summary>

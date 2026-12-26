@@ -135,10 +135,10 @@ internal sealed partial class ClassicIntroFilm
 
     private void Report(float seconds)
     {
-        var runs = seconds is > NewsBegins - 3 and < NewsEnds + .5f;
+        var runs = seconds is >= NewsBegins - 3 and < NewsEnds + .5f;
         _news.RenderTargetUpdateMode = runs ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (!runs) return;
-        var portrait = seconds > Portrait;
+        var portrait = seconds >= Portrait;
         var shakes = new Vector3(.012f * Mathf.Sin(seconds * 2.7f), .010f * Mathf.Sin(seconds * 3.9f), 0);
         _reporter.Fov = portrait ? 34 : 38;
         _reporter.Position = shakes + (portrait ? Studio + new Vector3(-.12f, 1.74f, .92f) : new Vector3(-.35f, 2.7f, 9.6f));
