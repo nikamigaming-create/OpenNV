@@ -3,7 +3,7 @@
   "Bindings": [
     {"ArtBases": ["hmjmps", "nmvalt"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
     {"ArtBases": ["hfjmps", "nfvalt"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 678372, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
-    {"ArtBases": ["hmwalk"], "Female": false, "Outfit": "VaultSuitWorn", "FaceDonor": 354527, "Remaining": "only seen from behind, at the end of the first game"},
+    {"ArtBases": ["hmwalk"], "Female": false, "Outfit": "VaultSuitWorn", "FaceDonor": 513061, "Remaining": "only seen from behind, at the end of the first game"},
     {"ArtBases": ["hfwalk"], "Female": true, "Outfit": "VaultSuitWornHers", "FaceDonor": 704021, "Remaining": "only seen from behind, at the end of the first game"},
     {"ArtBases": ["nmover"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "HairColor": "aba493", "Idle": "idleanims/dynamicidle_chairsit.kf", "Station": "cell_operator", "Remaining": "individual face, chair pose and fit"},
     {"ArtBases": ["hmbjmp"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1310331, "HairColor": "16120b", "Remaining": "individual face and jumpsuit fit", "Races": ["AfricanAmerican"], "VaryResidents": true},
