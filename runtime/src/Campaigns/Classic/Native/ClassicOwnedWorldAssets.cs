@@ -64,7 +64,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 throw new InvalidDataException("Custom face belongs to another owned appearance stack.");
             return (_customHumanoids ??= new ClassicOwnedHumanoids(_appearanceSource, OwnWeapon)).Create(path, Remains, choice, placed, equipped, taken);
         }
-        return (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Create(path, Remains, choice, placed, equipped, taken, who, idle);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnSculpture)).Create(path, Remains, choice, placed, equipped, taken, who, idle);
+        if (who is not null) body?.SetMeta("plays", who.Key);
+        return body;
     }
 
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
@@ -78,7 +80,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     private Node3D PosedBody(ClassicPosedPerson person)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
-        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(person, MatchedRecipe.Value.Poses ?? []);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnSculpture)).Posed(person, MatchedRecipe.Value.Poses ?? []);
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f));
         return body;
     }
@@ -111,6 +113,10 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             source.TryResolve(logicalPath, null, out _) && (companion is null || source.TryResolve(companion, null, out _)))
         ?? throw new FileNotFoundException($"Owned scenery resource absent from selected donor libraries ({game ?? "FNV / FO3"}): {logicalPath}");
 
+    /// <summary>The bytes of a file as its library holds them.</summary>
+    internal byte[] Read(string logicalPath) =>
+        Source(logicalPath).TryRead(logicalPath, null, out var bytes, out _) ? bytes : throw new FileNotFoundException(logicalPath);
+
     private static string Filename(string path) => Path.GetFileName(path.Replace('\\', '/'));
     // A map asks this for each of its ten thousand squares, of a few dozen pictures.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassicGroundBinding?> _grounds = new(StringComparer.OrdinalIgnoreCase);
@@ -142,14 +148,15 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
 
     internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy, ClassicIdentity? who = null) =>
         _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
-    private Node3D OwnCreature(string name)
+    private Node3D OwnCreature(string name) => OwnSculpture("creatures/" + name);
+    private Node3D OwnSculpture(string path)
     {
-        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb");
+        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/{path}.glb");
         Finish(model);
         return model;
     }
     private string? WeaponModel(Fallout1NativeMapObject placed, int weapon) => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) is { } source
-        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Weapon(placed, weapon)?.Model : null;
+        ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnSculpture)).Weapon(placed, weapon)?.Model : null;
     /// <summary>One of our own weapons, turned the way the later games' weapon models lie in the hand.</summary>
     internal Node3D? OwnWeapon(string name)
     {
@@ -221,10 +228,11 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal Texture2D Texture(string path)
     {
         if (_textures.TryGetValue(path, out var known)) return known;
-        if (!Source(path).TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
+        if (!Source(path).TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
         using var image = new Image();
         if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned landscape texture failed to decode: " + path);
-        return _textures[path] = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image)); texture.SetMeta("owned_source", identity);
+        return _textures[path] = texture;
     }
 
     /// <summary>Whether the installation has the ground, rocks and plants open country is made of.</summary>

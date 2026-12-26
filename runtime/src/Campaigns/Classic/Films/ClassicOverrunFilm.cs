@@ -218,7 +218,14 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         Shine(way, "screen").SetShaderParameter("power", .5f);
         foreach (var lamp in Named(way, "lamp_*").Where(lamp => lamp.Position.Z is > -10 and < 3))
         {
-            var tube = new OmniLight3D { Position = lamp.Position * new Vector3(.86f, 1, 1), LightColor = Tube, OmniRange = 6.5f, ShadowEnabled = true, LightVolumetricFogEnergy = 1.6f };
+            var tube = new OmniLight3D
+            {
+                Position = lamp.Position * new Vector3(.86f, 1, 1),
+                LightColor = Tube,
+                OmniRange = 6.5f,
+                ShadowEnabled = true,
+                LightVolumetricFogEnergy = 1.6f,
+            };
             _tubes.Add((tube, 1.1f));
             scene.AddChild(tube);
         }
@@ -295,7 +302,9 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
     private static IEnumerable<Node3D> Named(Node3D model, string pattern) => model.FindChildren(pattern, nameof(Node3D), true, false).OfType<Node3D>();
 
     private ClassicPlayerBody Dweller(int seed) =>
-        Stage.Assets.Humanoid(seed % 2 == 0 ? "art/critters/nfvaltaa.frm" : "art/critters/nmvaltaa.frm", who: new("film-dweller", seed, seed % 2 == 0, seed % 2 == 0 ? ClassicKind.Woman : ClassicKind.Man, false, null))
+        Stage.Assets.Humanoid(
+            seed % 2 == 0 ? "art/critters/nfvaltaa.frm" : "art/critters/nmvaltaa.frm",
+            who: new("film-dweller", seed, seed % 2 == 0, seed % 2 == 0 ? ClassicKind.Woman : ClassicKind.Man, false, null))
         ?? throw new InvalidOperationException("The vault has no dwellers.");
 
     /// <summary>One of the mutants with miniguns who keep the Military Base, as they stand there.</summary>

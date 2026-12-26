@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Formats.Interplay;
+using OpenNV.Runtime.SceneGraph;
 using static OpenNV.Runtime.Campaigns.Classic.Films.ClassicFilmLight;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Films;
@@ -16,9 +17,11 @@ internal sealed partial class ClassicVatBlastFilm(ClassicFilmSet set) : ClassicC
     private const float First = 3.75f, Above = 9.8f, Second = 11.45f, Third = 18.65f, Last = 19.5f;
     private const float Breaks = 11.7f, GivesWay = 13.9f, CraneFalls = 19.7f;
     private const float Weight = 9.8f, Floor = .25f, LooseEnd = 4.5f;
-    private static readonly Color Fire = new("ffb066");
+    private static readonly Color Fire = new("ffc27c");
 
     protected override ClassicShot[] Shots => Cuts;
+    // The film is one shot, so its fires have to be named: they are drawn once before anybody sees them.
+    internal override IEnumerable<TimeSpan> Rehearsal => [.. base.Rehearsal, TimeSpan.FromSeconds(First + .5f), TimeSpan.FromSeconds(Last + .5f)];
     private static readonly ClassicShot[] Cuts =
     [
         new(0, Hall, new(.10f, 5.62f, 10.4f), new(.0f, 4.35f, -2), new(.05f, 5.58f, 9.7f), new(.05f, 4.3f, -2), 52),
@@ -48,9 +51,9 @@ internal sealed partial class ClassicVatBlastFilm(ClassicFilmSet set) : ClassicC
         var scene = Place(Hall, ClassicVatHall.Air(Indoors(new Color("6a6656"), .14f)));
         scene.AddChild(_hall = new(Stage));
         var stand = _hall.Loose("stand");
-        (stand.Position, stand.Rotation) = (new(0, ClassicVatHall.Deck, -6), new(0, .4f, 0));
+        (stand.Position, stand.Rotation) = (_hall.Podium(-6.4f), new(0, .4f, 0));
         scene.AddChild(stand);
-        scene.AddChild(Beam(new(1.8f, 11.5f, -3.5f), stand.Position, ClassicVatHall.Lamp, energy: 12, angle: 13, haze: 1.2f));
+        scene.AddChild(Beam(new(1.8f, 11.5f, -3.5f), stand.Position, ClassicVatHall.Lamp, energy: 15, angle: 16, haze: 1.2f));
         _catwalk = [.. Enumerable.Range(0, 18).Select(number => _hall.Part($"walk_{number:00}")).Select((node, number) => new Length(node, node.Transform, number % 6))];
         SetBlasts(scene);
         SetFires(scene);
@@ -145,13 +148,13 @@ internal sealed partial class ClassicVatBlastFilm(ClassicFilmSet set) : ClassicC
         Explode(scene, Above, new(-.6f, 9.4f, -.6f), reach: 2.4f, energy: 12, strength: .5f);
         Explode(scene, Second, new(.7f, 3.6f, 1.8f), reach: 5.2f, energy: 26, strength: 1);
         Explode(scene, Third, new(-4.9f, 3.8f, 1.4f), reach: 3.6f, energy: 18, strength: .9f);
-        Explode(scene, Last, new(-.3f, 4.8f, 1.4f), reach: 8.5f, energy: 34, strength: 1.4f);
+        Explode(scene, Last, new(-.9f, 5.2f, -.4f), reach: 6.4f, energy: 34, strength: 1.4f);
     }
 
     private void Explode(Node3D scene, float at, Vector3 where, float reach, float energy, float strength)
     {
         var ball = new ClassicBlastFire(reach, burns: 1.1f + reach * .16f, own: at) { Position = where };
-        var light = new OmniLight3D { Position = where + new Vector3(0, .6f, .8f), LightColor = Fire, OmniRange = 13 + reach * 2.4f, OmniAttenuation = 1.2f, ShadowEnabled = true, LightVolumetricFogEnergy = .35f, LightSpecular = .4f };
+        var light = new OmniLight3D { Position = where + new Vector3(0, .6f, .8f), LightColor = Fire, OmniRange = 18 + reach * 2.4f, OmniAttenuation = .9f, ShadowEnabled = true, LightVolumetricFogEnergy = 1.1f, LightSpecular = .4f };
         scene.AddChild(light);
         scene.AddChild(ball);
         _blasts.Add(new(at, ball, light, energy, strength));
@@ -180,10 +183,19 @@ internal sealed partial class ClassicVatBlastFilm(ClassicFilmSet set) : ClassicC
             scene.AddChild(light);
             _fires.Add((flames, light, begins, 1.3f * high));
             var smoke = Smoke(at + Vector3.Up * high * .7f, size: high * .55f);
+            ColourSmoke(smoke);
             scene.AddChild(smoke);
             smoke.Emitting = false;
             _clouds.Add((smoke, begins));
         }
+    }
+
+    // Near the flames the smoke glows with them. Higher up it is black.
+    private static void ColourSmoke(GpuParticles3D smoke)
+    {
+        var ramp = NativeHold.Keep(new Gradient { Offsets = [0, .35f, 1], Colors = [new(.62f, .25f, .07f), new(.17f, .09f, .05f), new(.035f, .03f, .027f)] });
+        ((ParticleProcessMaterial)smoke.ProcessMaterial).ColorRamp = NativeHold.Keep(new GradientTexture1D { Gradient = ramp });
+        ((StandardMaterial3D)((QuadMesh)smoke.DrawPass1).Material).AlbedoColor = new(1, 1, 1, .26f);
     }
 
     // What the blasts shake loose from the roof: something for each of them, and most of it at the end.

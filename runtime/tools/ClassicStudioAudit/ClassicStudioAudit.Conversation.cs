@@ -121,22 +121,31 @@ public sealed partial class ClassicStudioAudit
             if (player.Tile != near.Tile || player.Moving)
                 throw new InvalidDataException($"Ordinary approach failed at {player.Tile} expected={near.Tile} {player.Status}");
         }
-        if (!world.Camera.FirstPerson) key(Key.V);
-        await settle();
-        var direction = (feet + Vector3.Up * 1.45f - world.Camera.GlobalPosition).Normalized();
-        var delta = Mathf.AngleDifference(world.Camera.Rotation.Y, Mathf.Atan2(-direction.X, -direction.Z));
-        GetViewport().PushInput(new InputEventMouseMotion
+        // Seen from above, the speaker shows on the set of the originals. At eye level they stand before the player.
+        if (OS.GetEnvironment("OPENNV_TALK_VIEW") == "hex")
         {
-            ButtonMask = MouseButtonMask.Right,
-            Relative = new Vector2(-delta / .005f, (world.Camera.Pitch - Mathf.Asin(direction.Y)) / .004f),
-        }, true);
-        await settle();
-        await MeasureView("eye", world);
-        Capture("aim");
-        if (excerpt is not null)
+            world.Camera.Focus = feet + Vector3.Up * .85f;
+            await settle();
+        }
+        else
         {
-            var look = Time.GetTicksMsec() + 900;
-            while (Time.GetTicksMsec() < look) await settle();
+            if (!world.Camera.FirstPerson) key(Key.V);
+            await settle();
+            var direction = (feet + Vector3.Up * 1.45f - world.Camera.GlobalPosition).Normalized();
+            var delta = Mathf.AngleDifference(world.Camera.Rotation.Y, Mathf.Atan2(-direction.X, -direction.Z));
+            GetViewport().PushInput(new InputEventMouseMotion
+            {
+                ButtonMask = MouseButtonMask.Right,
+                Relative = new Vector2(-delta / .005f, (world.Camera.Pitch - Mathf.Asin(direction.Y)) / .004f),
+            }, true);
+            await settle();
+            await MeasureView("eye", world);
+            Capture("aim");
+            if (excerpt is not null)
+            {
+                var look = Time.GetTicksMsec() + 900;
+                while (Time.GetTicksMsec() < look) await settle();
+            }
         }
         Press(Aim());
         await settle();

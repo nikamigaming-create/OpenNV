@@ -1,0 +1,83 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/world.surfaces/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/world.surfaces/v1.0"
+  },
+  "Kinds": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Kind": {
+      "type": "string"
+     },
+     "Marks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Words": {
+      "type": "string"
+     },
+     "Colour": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Bumps": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Glow": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Tint": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Roughness": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Metallic": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Kind",
+     "Marks",
+     "Words"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Kinds"
+ ],
+ "additionalProperties": false
+}

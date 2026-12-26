@@ -41,7 +41,7 @@ internal static class Written
             Require(Ages.Contains(person.Age), $"{name} has an unknown age.");
             Require(person.Face is null || person.Body is null, $"{name} has both a person's face and a creature's body.");
             Require(person.Face is null || person.Wears is { Length: > 0 }, $"{name} has nothing to wear.");
-            Require(person.Face is not null || person.Sculpted is null && person.Stance is null, $"{name} has no person's frame for their own look to hang on.");
+            Require(person.Face is not null || person.Sculpted is null && person.Head is null && person.Stance is null, $"{name} has no person's frame for their own look to hang on.");
             Require((person.Features ?? []).All(row => ClassicFaceShape.Knows(row.Key) && Math.Abs(row.Value) <= 10), $"{name} has an unknown or impossible feature.");
             Require(person.Shoulders is >= .8f and <= 1.3f && person.Waist is >= .8f and <= 1.2f, $"{name} has a build no body can take.");
             if (person.Voice is not { } voice) continue;
@@ -54,6 +54,7 @@ internal static class Written
         {
             RequireOwn(campaign.Where(person => person.Face is not null), person => person.Face.ToString()!);
             RequireOwn(campaign.Where(person => person.Sculpted is not null), person => person.Sculpted!);
+            RequireOwn(campaign.Where(person => person.Head is not null), person => person.Head!);
             RequireOwn(campaign.Where(person => person.Body is not null), person => string.Join(' ', [person.Body!.Model, person.Body.Hide ?? "", .. person.Body.Parts ?? []]));
             var absent = Prominent[campaign.Key].Except(campaign.Select(person => person.Script)).ToArray();
             Require(absent.Length == 0, $"{campaign.Key} lacks {string.Join(", ", absent)}.");

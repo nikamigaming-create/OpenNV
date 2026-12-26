@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbnkjsoapb81g"
-path="res://.godot/imported/chip_drawing.png-7f82fb40ca2a934ec1cc99f70584cb5a.ctex"
+path.bptc="res://.godot/imported/chip_drawing.png-7f82fb40ca2a934ec1cc99f70584cb5a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/classic/films/chip_drawing.png"
-dest_files=["res://.godot/imported/chip_drawing.png-7f82fb40ca2a934ec1cc99f70584cb5a.ctex"]
+dest_files=["res://.godot/imported/chip_drawing.png-7f82fb40ca2a934ec1cc99f70584cb5a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

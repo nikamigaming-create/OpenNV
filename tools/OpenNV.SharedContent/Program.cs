@@ -8,7 +8,7 @@ using OpenNV.SharedContent.Missions;
 using OpenNV.SharedContent.People;
 using OpenNV.SharedContent.Talk;
 
-IContentModule[] classicModules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule()], tacticsModules = [new MissionsModule()];
+IContentModule[] classicModules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule(), new WorldModule(), new FilmModule()], tacticsModules = [new MissionsModule()];
 
 try
 {

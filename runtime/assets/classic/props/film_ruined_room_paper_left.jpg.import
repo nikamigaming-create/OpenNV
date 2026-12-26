@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmxti3rlj4t6q"
-path="res://.godot/imported/film_ruined_room_paper_left.jpg-098484087cbbfed1732ddc3490617278.ctex"
+path.bptc="res://.godot/imported/film_ruined_room_paper_left.jpg-098484087cbbfed1732ddc3490617278.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "be40e0591d2b03302e1023057a956c44"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/classic/props/film_ruined_room_paper_left.jpg"
-dest_files=["res://.godot/imported/film_ruined_room_paper_left.jpg-098484087cbbfed1732ddc3490617278.ctex"]
+dest_files=["res://.godot/imported/film_ruined_room_paper_left.jpg-098484087cbbfed1732ddc3490617278.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

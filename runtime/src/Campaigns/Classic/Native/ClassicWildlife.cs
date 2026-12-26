@@ -67,12 +67,16 @@ internal sealed class ClassicWildPacks(ClassicMapCatalog catalog, ClassicWildlif
     private readonly Dictionary<string, ClassicBeast> _kinds = recipe.Beasts.ToDictionary(kind => kind.Art, StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<string> _pictures = Fallout1NativeLists.Read(catalog.Read("art/critters/critters.lst", out _));
 
-    private sealed record Choice(int Chance, int Least, int Most, string? Party, (ClassicBeastRecord Record, int Share)[] Kinds);
+    /// <summary>One of the packs that may live somewhere, by its share of the chances of all of them there.</summary>
+    internal sealed record Choice(int Chance, int Least, int Most, string? Party, (ClassicBeastRecord Record, int Share)[] Kinds);
+
+    /// <summary>The packs that may live at a spot of the map.</summary>
+    internal Choice[] Choices(int x, int y) => catalog.Campaign == "fallout-1" ? First(x, y) : Second(x, y);
 
     /// <summary>The animals of a pack that lives there, or nobody.</summary>
     internal (string? Party, ClassicBeastRecord[] Animals) Draw(int x, int y, Random dice)
     {
-        var choices = catalog.Campaign == "fallout-1" ? First(x, y) : Second(x, y);
+        var choices = Choices(x, y);
         var drawn = dice.Next(Math.Max(1, choices.Sum(choice => choice.Chance)));
         foreach (var choice in choices)
         {
@@ -123,8 +127,10 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
 {
     /// <summary>Animals farther away than this wait until somebody comes nearer.</summary>
     internal const float Reach = 420;
-    private const float Square = ClassicOverland.Square * ClassicCountryMap.Metres;
-    private const float Sight = 115, Startle = 42, Notice = 16, Settled = .55f;
+    internal const float Square = ClassicOverland.Square * ClassicCountryMap.Metres;
+    private const float Sight = 115, Startle = 42, Notice = 16;
+    /// <summary>The share of all squares where a pack lives, if any may.</summary>
+    internal const float Settled = .55f;
     // How far a pack strays from its home, and how far it goes for new grass.
     private const float Wide = 130, Stroll = 38;
     /// <summary>After so many seconds others have moved in where a pack died out, if nobody was there to see it.</summary>

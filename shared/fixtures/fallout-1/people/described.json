@@ -63,18 +63,13 @@
    "Female": false,
    "Age": "adult",
    "Height": 1,
-   "Shoulders": 1.15,
-   "Waist": 1.2,
-   "Features": {
-    "SkinEven": 6,
-    "FaceHeavy": 8,
-    "CheeksHollow": -4,
-    "EyesLarge": 2,
-    "BrowHigh": 1
-   },
+   "Shoulders": 1,
+   "Waist": 1,
    "Wears": [
     "OutfitPrewarCasualwear"
    ],
+   "Stance": "hands_on_desk",
+   "Sculpted": "models/creatures/gizmo.glb",
    "Voice": {
     "Like": "ash",
     "Depth": "low",

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Godot;
+using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.Runtime.Tools.SharedContent;
 
 namespace OpenNV.Runtime.Tools;
 
@@ -16,11 +18,17 @@ public sealed partial class SharedContentHost : Node3D
         try
         {
             var request = JsonSerializer.Deserialize<SharedRequest>(await File.ReadAllBytesAsync(OS.GetCmdlineUserArgs().Single()), SharedDocument.Spelling)!;
+            // Models of the later games ask the scene they are in for the time.
+            AddChild(new RuntimeNifApplicationClock());
+            using var maker = Maker(request);
             foreach (var name in request.Parts)
             {
                 var part = new SharedPart(request.Module, Path.Combine(request.Folder, name));
-                await Make(request, name, part);
+                NoteConfiguration(part);
+                maker.Make(name, part);
                 part.Finish();
+                GD.Print($"OPENNV_SHARED_PART {request.Module}/{name}");
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             GetTree().Quit();
         }
@@ -31,8 +39,26 @@ public sealed partial class SharedContentHost : Node3D
         }
     }
 
-    private static Task Make(SharedRequest request, string name, SharedPart part) => request.Module switch
+    /// <summary>The root of this repository.</summary>
+    internal static string Repository => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), ".."));
+
+    private IPartMaker Maker(SharedRequest request) => request.Module switch
     {
-        _ => throw new NotSupportedException($"{request.Module}/{name} is not made here."),
+        WorldParts.Module => new WorldParts(request, this),
+        FilmParts.Module => new FilmParts(request, this),
+        _ => throw new NotSupportedException($"{request.Module} is not made here."),
     };
+
+    // Our own rules for the old games. Which of them a room or a scene goes by cannot be told from outside, so each part depends on all.
+    private static void NoteConfiguration(SharedPart part)
+    {
+        foreach (var file in DirAccess.GetFilesAt("res://config").Where(file => file.StartsWith("classic-", StringComparison.Ordinal) || file.StartsWith("shared-", StringComparison.Ordinal)))
+            part.ReadRepository(Repository, $"runtime/config/{file}");
+    }
+}
+
+/// <summary>Makes the parts of one module, one after the other.</summary>
+internal interface IPartMaker : IDisposable
+{
+    void Make(string name, SharedPart part);
 }

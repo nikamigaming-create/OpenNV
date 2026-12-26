@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4funb3fhv3da"
-path="res://.godot/imported/film_cinema_carpet.jpg-34187a42680c3fd79f9134c5cc750fd8.ctex"
+path.bptc="res://.godot/imported/film_cinema_carpet.jpg-34187a42680c3fd79f9134c5cc750fd8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "df88ba1ffc0ffce8a74c67af3bd42010"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/classic/props/film_cinema_carpet.jpg"
-dest_files=["res://.godot/imported/film_cinema_carpet.jpg-34187a42680c3fd79f9134c5cc750fd8.ctex"]
+dest_files=["res://.godot/imported/film_cinema_carpet.jpg-34187a42680c3fd79f9134c5cc750fd8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

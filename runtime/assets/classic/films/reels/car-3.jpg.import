@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7178os7bue4r"
-path="res://.godot/imported/car-3.jpg-285fcdbf329ef4c2bb1a44fd905148bd.ctex"
+path.bptc="res://.godot/imported/car-3.jpg-285fcdbf329ef4c2bb1a44fd905148bd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/classic/films/reels/car-3.jpg"
-dest_files=["res://.godot/imported/car-3.jpg-285fcdbf329ef4c2bb1a44fd905148bd.ctex"]
+dest_files=["res://.godot/imported/car-3.jpg-285fcdbf329ef4c2bb1a44fd905148bd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

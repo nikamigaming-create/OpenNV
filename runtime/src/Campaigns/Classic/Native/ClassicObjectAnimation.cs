@@ -195,7 +195,7 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
     }
 
     private Fallout1NativeMapObject? Way(int serial) => player.Level.Objects.TopLevelObjects.FirstOrDefault(row => row.Serial == serial &&
-        row.Elevation == player.Elevation && (row.Flags & 1) == 0) is { } way && player.Passage(way) is not null ? way : null;
+        row.Elevation == player.Elevation && (row.Flags & 1) == 0) is { } way && ClassicPassages.Through(player.Catalog, player.Level, way) is not null ? way : null;
 
     internal bool Interactive(int serial, bool examine = false)
         => Way(serial) is not null || _entries.TryGetValue(Key(player.MapPath, serial), out var entry) &&
