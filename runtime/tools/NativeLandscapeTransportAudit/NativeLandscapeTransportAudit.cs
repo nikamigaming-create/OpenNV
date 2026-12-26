@@ -68,7 +68,8 @@ public partial class NativeLandscapeTransportAudit : Node3D
             sky.EnterCell(grid.Scene.Cell, globals, entry);
             var snapshot = sky.Capture();
             var restored = new FalloutSkyLightingState(records, sky.DaytimeExtension);
-            restored.Restore(snapshot); restored.EnterCell(grid.Scene.Cell, globals, entry);
+            restored.Restore(snapshot);
+            restored.EnterCell(grid.Scene.Cell, globals, entry);
             if (JsonSerializer.Serialize(snapshot) != JsonSerializer.Serialize(restored.Capture()))
                 throw new InvalidDataException("Cold exterior sky changed its weather or random continuation.");
             var terrain = new List<RuntimeNativeLandscapeTransport>();
@@ -102,14 +103,16 @@ public partial class NativeLandscapeTransportAudit : Node3D
                     throw new InvalidDataException($"Worker LAND faces differ native={faces.Length} prepared={prepared.Faces.Length} {detail}");
                 }
                 GD.Print($"OPENNV_LAND_PUBLICATION_PASS cell={cell.FormKey} steps={steps} maxStepMs={maximumStep:F3} workerFaces=true");
-                terrain.Add(land); AddChild(land);
+                terrain.Add(land);
+                AddChild(land);
                 if (land.Geometry.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
                     throw new InvalidDataException("Loaded LAND is drawn a second time over the ground of the world.");
             }
             await CheckGround(records, content, exit.DestinationWorldspace, terrain, units);
             await TimeHorizon(records, content, grid, units);
             var environment = new RuntimeNativeExteriorEnvironment();
-            environment.Configure(records, sky, () => 12f, units, shadowDistance: 300); AddChild(environment);
+            environment.Configure(records, sky, () => 12f, units, shadowDistance: 300);
+            AddChild(environment);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var sun = environment.GetChildren().OfType<DirectionalLight3D>().Single();
             if (!sun.ShadowEnabled || !sun.DirectionalShadowBlendSplits || sun.DirectionalShadowMaxDistance != 300)
@@ -177,13 +180,16 @@ public partial class NativeLandscapeTransportAudit : Node3D
     {
         var before = environment.RegisteredSurfaces;
         var roots = new List<Node3D>();
-        var isolated = new SubViewport { OwnWorld3D = true }; AddChild(isolated);
+        var isolated = new SubViewport { OwnWorld3D = true };
+        AddChild(isolated);
         try
         {
             foreach (var path in new[] { "meshes/Projectiles/45CalCasing.NIF", "meshes/Effects/ImpactBallisticConcrete01.NIF" })
             {
                 if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
-                var root = NativeNifMeshBuilder.Build(bytes, units).Root; roots.Add(root); AddChild(root);
+                var root = NativeNifMeshBuilder.Build(bytes, units).Root;
+                roots.Add(root);
+                AddChild(root);
                 foreach (var surface in root.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
                 {
                     if (surface is not (MeshInstance3D or MultiMeshInstance3D)) continue;
@@ -192,11 +198,16 @@ public partial class NativeLandscapeTransportAudit : Node3D
                 }
             }
             var sample = roots[0].FindChildren("*", "", true, false).OfType<MeshInstance3D>().First();
-            var privateMesh = new MeshInstance3D { Mesh = sample.Mesh }; isolated.AddChild(privateMesh);
+            var privateMesh = new MeshInstance3D { Mesh = sample.Mesh };
+            isolated.AddChild(privateMesh);
             if (privateMesh.GetInstanceShaderParameter("source_fog_range").VariantType != Variant.Type.Nil)
                 throw new InvalidOperationException("World lighting crossed a separate viewport boundary.");
         }
-        finally { foreach (var root in roots) root.Free(); isolated.Free(); }
+        finally
+        {
+            foreach (var root in roots) root.Free();
+            isolated.Free();
+        }
         if (environment.RegisteredSurfaces != before) throw new InvalidOperationException("Expired effects remained in the world lighting registry.");
         GD.Print("OPENNV_LATE_EFFECT_ENVIRONMENT_PASS casings=true particles=true isolatedViewport=preserved teardown=released");
     }
@@ -204,14 +215,18 @@ public partial class NativeLandscapeTransportAudit : Node3D
     // The ground that is seen and the land that is walked on have to be the same, in each of these cells and at every point.
     private async Task CheckGround(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey world, IReadOnlyList<RuntimeNativeLandscapeTransport> terrain, float units)
     {
-        var (beyond, _) = FalloutExteriorLod.Shown(records, world); var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var ground = new NativeGround(); ground.Configure(records, content, world, beyond, units, new()); AddChild(ground);
+        var (beyond, _) = FalloutExteriorLod.Shown(records, world);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var ground = new NativeGround();
+        ground.Configure(records, content, world, beyond, units, new());
+        AddChild(ground);
         while (!ground.Advance(Vector3.Zero)) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GD.Print($"OPENNV_GROUND milliseconds={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} {JsonSerializer.Serialize(ground.State)}");
         var painter = new FalloutGroundPainter(records, world, beyond, FalloutLandscapeTransportResolver.ReadDefaultTexture(FalloutInstallationSettings.Read(content)));
         foreach (var source in terrain.Select(land => land.Source))
         {
-            var (x, y) = source.ActiveCoordinates; const int cells = FalloutGroundPaint.Cells, spans = FalloutLandscapeTransportResolver.VertexSide - 1;
+            var (x, y) = source.ActiveCoordinates;
+            const int cells = FalloutGroundPaint.Cells, spans = FalloutLandscapeTransportResolver.VertexSide - 1;
             var (west, south) = (x & -cells, y & -cells);
             var paint = painter.Read(west, south, (cell, error) => throw error, default);
             if (!ground.Knows((x, y)) || paint?.Knows(x - west, y - south) != true) throw new InvalidDataException($"The ground leaves out the LAND of {source.ActiveCell}.");
@@ -228,15 +243,20 @@ public partial class NativeLandscapeTransportAudit : Node3D
     // How long whoever arrives waits for everything far away.
     private async Task TimeHorizon(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutExteriorGridScene grid, float units)
     {
-        var (x, y) = grid.Scene.Cell.Coordinates!.Value; var started = System.Diagnostics.Stopwatch.GetTimestamp(); var allocated = GC.GetTotalAllocatedBytes();
+        var (x, y) = grid.Scene.Cell.Coordinates!.Value;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var allocated = GC.GetTotalAllocatedBytes();
         var lod = new RuntimeNativeExteriorLod { ProcessMode = ProcessModeEnum.Pausable };
-        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], FarLight(records), () => false); AddChild(lod); lod.SetDetailGrid(grid);
+        lod.Configure(records, content, grid, units, (_, ordinary) => ordinary, _ => () => [1, 1, 1], FarLight(records), () => false);
+        AddChild(lod);
+        lod.SetDetailGrid(grid);
         GetTree().Paused = true;
         await lod.PrepareInitialSelection(new Vector3(x + .5f, 0, -(y + .5f)) * 4096 * units);
         GetTree().Paused = false;
         GD.Print($"OPENNV_HORIZON milliseconds={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} " +
             $"allocatedMB={(GC.GetTotalAllocatedBytes() - allocated) >> 20} paused={GC.GetTotalPauseDuration().TotalMilliseconds:F0}");
-        await lod.StopSourceReads(); lod.Free();
+        await lod.StopSourceReads();
+        lod.Free();
     }
 
     private void VerifyInteriorTriangleHeights(FalloutLandscapeTransport source, float units)

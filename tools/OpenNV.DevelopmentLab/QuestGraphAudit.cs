@@ -39,22 +39,38 @@ internal static partial class QuestGraphAudit
         var signatures = new HashSet<string>(["QUST", "SCPT", "INFO", "PACK", "TERM"]);
         var counts = new Dictionary<string, int>();
         var conditionCounts = new Dictionary<uint, int>();
-        var programs = 0; var parsedPrograms = 0; var sourcePrograms = 0;
-        var sourceBodies = 0; var parsedSourceBodies = 0; var inspectionFailureBodies = 0;
-        var compiledProgramRows = 0; var emptyCompiledRows = 0; var orphanPrograms = 0; var deletedProgramRows = 0;
+        var programs = 0;
+        var parsedPrograms = 0;
+        var sourcePrograms = 0;
+        var sourceBodies = 0;
+        var parsedSourceBodies = 0;
+        var inspectionFailureBodies = 0;
+        var compiledProgramRows = 0;
+        var emptyCompiledRows = 0;
+        var orphanPrograms = 0;
+        var deletedProgramRows = 0;
         var unreadRecords = 0;
         var discoveredFields = new Dictionary<string, long>(StringComparer.Ordinal);
         var accountedFields = new Dictionary<string, long>(StringComparer.Ordinal);
         var winners = WinningSourceRecords(records);
         var discoveredFieldIdentities = new HashSet<string>(StringComparer.Ordinal);
         var accountedFieldIdentities = new HashSet<string>(StringComparer.Ordinal);
-        var compiledPrograms = 0; var compiledOnlyPrograms = 0;
-        var references = 0; var resolvedReferences = 0;
-        var localReferences = 0; var parsedSourceFailures = 0;
-        var conditions = 0; var parsedConditions = 0;
-        var stageCount = 0; var objectiveCount = 0;
-        var statements = 0; var predicates = 0; var expressionStatements = 0;
-        var unboundStatements = 0; var uninspectedCommands = 0; var loopPredicates = 0;
+        var compiledPrograms = 0;
+        var compiledOnlyPrograms = 0;
+        var references = 0;
+        var resolvedReferences = 0;
+        var localReferences = 0;
+        var parsedSourceFailures = 0;
+        var conditions = 0;
+        var parsedConditions = 0;
+        var stageCount = 0;
+        var objectiveCount = 0;
+        var statements = 0;
+        var predicates = 0;
+        var expressionStatements = 0;
+        var unboundStatements = 0;
+        var uninspectedCommands = 0;
+        var loopPredicates = 0;
         var authoredStages = new Dictionary<FalloutFormKey, HashSet<short>>();
         void Failure(string lane, FalloutPluginRecord record, string scope, Exception error) =>
             failures.Add(new { lane, source = record.FormKey.ToString(), record.Signature, deleted = record.IsDeleted, scope, error = error.Message });
@@ -83,7 +99,9 @@ internal static partial class QuestGraphAudit
             }
             catch (Exception error)
             {
-                ++unreadRecords; signatures.Add(record.Signature); Failure("record-discovery", record, "record", error);
+                ++unreadRecords;
+                signatures.Add(record.Signature);
+                Failure("record-discovery", record, "record", error);
                 recordRows.WriteLine(JsonSerializer.Serialize(new { source = record.FormKey.ToString(), record.Signature,
                     winner = record.Plugin.Name, record.Flags, deleted = record.IsDeleted, record.HeaderOffset,
                     disposition = "unread-winning-record-program-denominator-unknown", error = error.Message }));
@@ -114,7 +132,11 @@ internal static partial class QuestGraphAudit
             {
                 FalloutPluginSubrecord[] fields;
                 try { fields = record.ReadSubrecords().ToArray(); }
-                catch (Exception error) { Failure("record-reader", record, "record", error); continue; }
+                catch (Exception error)
+                {
+                    Failure("record-reader", record, "record", error);
+                    continue;
+                }
                 foreach (var conditionField in fields.Select((field, ordinal) => (Field: field, Ordinal: ordinal))
                     .Where(value => value.Field.Signature == "CTDA"))
                 {
@@ -175,7 +197,8 @@ internal static partial class QuestGraphAudit
                     if (record.IsDeleted) ++deletedProgramRows;
                     for (var ordinal = program.FieldStart; ordinal < program.FieldEnd; ++ordinal)
                     {
-                        var rawField = fields[ordinal]; if (!IsProgramField(rawField.Signature)) continue;
+                        var rawField = fields[ordinal];
+                        if (!IsProgramField(rawField.Signature)) continue;
                         accountedFields[rawField.Signature] = accountedFields.GetValueOrDefault(rawField.Signature) + 1;
                         if (!accountedFieldIdentities.Add(record.FormKey + "/field:" + ordinal))
                             Failure("program-field-duplicate-owner", record, scopeIdentity, new InvalidDataException("Source field belongs to more than one row."));
@@ -215,10 +238,24 @@ internal static partial class QuestGraphAudit
                         {
                             if (reference.Data.Length != 4) throw new InvalidDataException("Script reference is not UInt32.");
                             var raw = BinaryPrimitives.ReadUInt32LittleEndian(reference.Data.Span);
-                            if (reference.Signature == "SCRV") { ++localReferences; continue; }
-                            if (raw == 0) { ++resolvedReferences; continue; }
+                            if (reference.Signature == "SCRV")
+                            {
+                                ++localReferences;
+                                continue;
+                            }
+                            if (raw == 0)
+                            {
+                                ++resolvedReferences;
+                                continue;
+                            }
                             var key = record.Plugin.AdjustFormId(raw);
-                            if (records.RuntimeFormId(key) == 0x14) { bindings["player"] = key; bindings["playerref"] = key; ++resolvedReferences; continue; }
+                            if (records.RuntimeFormId(key) == 0x14)
+                            {
+                                bindings["player"] = key;
+                                bindings["playerref"] = key;
+                                ++resolvedReferences;
+                                continue;
+                            }
                             if (!records.TryGetWinner(key, out var target))
                                 throw new KeyNotFoundException("Source script form reference has no winner: " + key);
                             foreach (var editor in target.ReadSubrecords().Where(value => value.Signature == "EDID"))
@@ -238,13 +275,16 @@ internal static partial class QuestGraphAudit
                     {
                         ++sourceBodies;
                         var sourceIdentity = scopeIdentity + "/SCTX:" + source.Index;
-                        var bodyParsed = false; string? sourceError = null;
+                        var bodyParsed = false;
+                        string? sourceError = null;
                         try
                         {
                             var text = FalloutDialogueTopic.ScriptText(source.Field.Data.Span);
                             var events = signature == "SCPT" ? FalloutGameModeProgram.ReadEvents(text) :
                                 [new FalloutScriptEventProgram("Result", null, FalloutGameModeProgram.Read("begin GameMode\n" + text + "\nend"))];
-                            bodyParsed = true; ++parsedBodies; ++parsedSourceBodies;
+                            bodyParsed = true;
+                            ++parsedBodies;
+                            ++parsedSourceBodies;
                             foreach (var command in events.SelectMany(value => value.Program.CommandNames).Distinct())
                             {
                                 commands.Add(command);
@@ -297,7 +337,11 @@ internal static partial class QuestGraphAudit
                                 if (uncommented.Length == 0) continue;
                                 string[] tokens;
                                 try { tokens = FalloutGameModeProgram.Tokens(uncommented); }
-                                catch (Exception error) { Failure("transition-token-inspection", record, sourceIdentity, error); continue; }
+                                catch (Exception error)
+                                {
+                                    Failure("transition-token-inspection", record, sourceIdentity, error);
+                                    continue;
+                                }
                                 if (tokens.Length < 3 || !tokens[0].Equals("setstage", StringComparison.OrdinalIgnoreCase)) continue;
                                 var bound = bindings.TryGetValue(tokens[1], out var destination);
                                 var literal = short.TryParse(tokens[2], out var destinationStage);
@@ -310,8 +354,16 @@ internal static partial class QuestGraphAudit
                         catch (Exception error)
                         {
                             sourceError = error.Message;
-                            if (!bodyParsed) { ++parsedSourceFailures; Failure("source-parser", record, sourceIdentity, error); }
-                            else { ++inspectionFailureBodies; Failure("source-inspection", record, sourceIdentity, error); }
+                            if (!bodyParsed)
+                            {
+                                ++parsedSourceFailures;
+                                Failure("source-parser", record, sourceIdentity, error);
+                            }
+                            else
+                            {
+                                ++inspectionFailureBodies;
+                                Failure("source-inspection", record, sourceIdentity, error);
+                            }
                         }
                         sourceRows.WriteLine(JsonSerializer.Serialize(new { source = sourceIdentity, fieldOrdinal = source.Index,
                             deleted = record.IsDeleted, bytes = source.Field.Data.Length,

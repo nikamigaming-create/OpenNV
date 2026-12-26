@@ -27,7 +27,8 @@ internal sealed partial class RuntimeNativeImpactDecals : Node
 
     internal RuntimeNativeImpactDecals(FalloutPluginStack records, float units)
     {
-        Name = "SourceImpactDecals"; _units = units;
+        Name = "SourceImpactDecals";
+        _units = units;
         _lifetime = records.IniSettings.Float("fDecalLifetime:Display");
         if (_lifetime <= 0) throw new InvalidDataException("Source decal lifetime must be positive.");
     }
@@ -54,7 +55,8 @@ internal sealed partial class RuntimeNativeImpactDecals : Node
             UpperFade = 0,
             LowerFade = 0,
         };
-        AddChild(decal); decal.GlobalTransform = pose;
+        AddChild(decal);
+        decal.GlobalTransform = pose;
         _entries.Add(new(decal, target, target is null ? pose : target.GlobalTransform.AffineInverse() * pose, _seconds));
         _last = new
         {
@@ -75,7 +77,11 @@ internal sealed partial class RuntimeNativeImpactDecals : Node
         {
             var entry = _entries[i];
             if (_seconds - entry.Created >= _lifetime || entry.Target is not null && !IsInstanceValid(entry.Target))
-            { entry.Node.Free(); _entries.RemoveAt(i); continue; }
+            {
+                entry.Node.Free();
+                _entries.RemoveAt(i);
+                continue;
+            }
             if (entry.Target is not null) entry.Node.GlobalTransform = entry.Target.GlobalTransform * entry.Local;
         }
     }

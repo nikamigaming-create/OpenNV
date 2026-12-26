@@ -26,7 +26,8 @@ internal static class LandStance
         // The engine is asked for the shapes from here alone; only the measuring is shared out.
         var solids = things.Select(thing => (Thing: thing, Solid: thing.Pieces.Select(piece => (shapes.Points(piece), toSquare * piece.At)).ToArray())).ToArray();
         var stances = solids.AsParallel().AsOrdered().Select(row => Measure(row.Thing, row.Solid, ground)).Where(stance => float.IsFinite(stance.Lowest)).ToArray();
-        var square = new Rect2(Vector2.Zero, metres); bool Within(Stance stance) => square.HasPoint(new(stance.Box.GetCenter().X, stance.Box.GetCenter().Z));
+        var square = new Rect2(Vector2.Zero, metres);
+        bool Within(Stance stance) => square.HasPoint(new(stance.Box.GetCenter().X, stance.Box.GetCenter().Z));
 
         foreach (var stance in Unborne(stances).Where(Within)) yield return stance.Finding("hanging", stance.Lowest);
         foreach (var stance in stances.Where(Within))
@@ -38,13 +39,19 @@ internal static class LandStance
 
     private static Stance Measure(LandThing thing, (Vector3[] Points, Transform3D At)[] solid, LandGround ground)
     {
-        var low = Vector3.Inf; var high = -Vector3.Inf; float lowest = float.PositiveInfinity, highest = float.NegativeInfinity;
+        var low = Vector3.Inf;
+        var high = -Vector3.Inf;
+        float lowest = float.PositiveInfinity, highest = float.NegativeInfinity;
         foreach (var (points, at) in solid)
             foreach (var point in points)
             {
-                var spot = at * point; low = low.Min(spot); high = high.Max(spot);
-                var above = spot.Y - ground.HeightAt(spot.X, spot.Z); if (float.IsNaN(above)) continue;
-                lowest = Math.Min(lowest, above); highest = Math.Max(highest, above);
+                var spot = at * point;
+                low = low.Min(spot);
+                high = high.Max(spot);
+                var above = spot.Y - ground.HeightAt(spot.X, spot.Z);
+                if (float.IsNaN(above)) continue;
+                lowest = Math.Min(lowest, above);
+                highest = Math.Max(highest, above);
             }
         return new(thing, solid, new(low, high - low), lowest, highest);
     }
@@ -52,14 +59,21 @@ internal static class LandStance
     // What does not reach the ground may lie on something that does, or on something that lies on that.
     private static List<Stance> Unborne(Stance[] stances)
     {
-        var hanging = stances.Where(stance => stance.Lowest > Clear).ToList(); if (hanging.Count == 0) return hanging;
-        var near = hanging.Select(stance => stance.Box.Grow(2 * Touch)).ToArray(); var borne = new HashSet<Vector3I>();
+        var hanging = stances.Where(stance => stance.Lowest > Clear).ToList();
+        if (hanging.Count == 0) return hanging;
+        var near = hanging.Select(stance => stance.Box.Grow(2 * Touch)).ToArray();
+        var borne = new HashSet<Vector3I>();
         foreach (var stance in stances.Where(stance => stance.Lowest <= Clear && near.Any(stance.Box.Intersects))) borne.UnionWith(stance.Boxes);
         var boxes = hanging.ToDictionary(stance => stance, stance => stance.Boxes.ToArray());
         for (var changed = true; changed;)
         {
             changed = false;
-            foreach (var stance in hanging.Where(stance => boxes[stance].Any(Borne)).ToArray()) { borne.UnionWith(boxes[stance]); hanging.Remove(stance); changed = true; }
+            foreach (var stance in hanging.Where(stance => boxes[stance].Any(Borne)).ToArray())
+            {
+                borne.UnionWith(boxes[stance]);
+                hanging.Remove(stance);
+                changed = true;
+            }
         }
         return hanging;
 

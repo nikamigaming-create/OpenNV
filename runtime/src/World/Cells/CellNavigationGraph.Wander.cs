@@ -96,7 +96,9 @@ internal sealed partial class CellNavigationGraph
             var offset = description.Center - center;
             if (new Vector2(offset.X, offset.Y).Length() >= distance && acceptsDestination(description))
             {
-                best = node; reached = true; break;
+                best = node;
+                reached = true;
+                break;
             }
             var permutation = randomBounded(6);
             if (permutation >= 6) throw new InvalidDataException("Wander edge permutation is outside its six outcomes.");
@@ -113,7 +115,11 @@ internal sealed partial class CellNavigationGraph
                 costs[neighbor] = cost;
                 previous[neighbor] = node;
                 pending.Enqueue((neighbor, cost), (Cost(cost + avoidance), --order));
-                if (avoidance < bestAvoidance) { best = neighbor; bestAvoidance = avoidance; }
+                if (avoidance < bestAvoidance)
+                {
+                    best = neighbor;
+                    bestAvoidance = avoidance;
+                }
             }
         }
 
@@ -125,7 +131,11 @@ internal sealed partial class CellNavigationGraph
         path.Reverse();
         var vertices = best.NavMesh.Triangles[best.TriangleIndex].VertexIndices;
         float u, v;
-        do { u = Unit(); v = Unit(); } while (u + v > 1);
+        do
+        {
+            u = Unit();
+            v = Unit();
+        } while (u + v > 1);
         var a = best.NavMesh.Vertices[vertices[0]];
         var point = a + u * (best.NavMesh.Vertices[vertices[1]] - a) +
             v * (best.NavMesh.Vertices[vertices[2]] - a);

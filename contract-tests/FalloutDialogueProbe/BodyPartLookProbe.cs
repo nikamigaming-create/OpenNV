@@ -49,7 +49,8 @@ internal static class BodyPartLookProbe
     private static FalloutPluginSubrecord[] Part(byte part, byte flags, string target, float cone)
     {
         var data = new byte[84];
-        data[4] = flags; data[5] = part;
+        data[4] = flags;
+        data[5] = part;
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(20), cone);
         return [new("BPTN", Encoding.ASCII.GetBytes("Synthetic part\0")),
             new("BPNN", Encoding.ASCII.GetBytes("DifferentSeverJoint\0")),

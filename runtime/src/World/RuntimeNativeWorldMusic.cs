@@ -15,7 +15,15 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     private const float SilentDb = -60;
 
     private sealed record Wish(string Of, IReadOnlyList<string> Pieces, float GainDb, double FadeSeconds, double LeastSeconds = 0, bool Together = false, bool Once = false);
-    private sealed class Voice { internal required AudioStreamPlayer Player; internal required Wish Wish; internal required string Piece; internal float Level; internal double Fade; internal bool Wanted = true; }
+    private sealed class Voice
+    {
+        internal required AudioStreamPlayer Player;
+        internal required Wish Wish;
+        internal required string Piece;
+        internal float Level;
+        internal double Fade;
+        internal bool Wanted = true;
+    }
 
     private readonly Random _random = new();
     private readonly List<Voice> _voices = [];
@@ -39,14 +47,20 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
 
     public override void _Process(double delta)
     {
-        Fade(delta); _played += delta;
+        Fade(delta);
+        _played += delta;
         try
         {
             if (_reading is { IsCompleted: true } read)
             {
                 _reading = null;
-                var (wish, piece, from) = _next!.Value; _next = null;
-                if (read.IsFaulted) { Refuse(read.Exception!.InnerException!.Message); _silent = wish.Of; }
+                var (wish, piece, from) = _next!.Value;
+                _next = null;
+                if (read.IsFaulted)
+                {
+                    Refuse(read.Exception!.InnerException!.Message);
+                    _silent = wish.Of;
+                }
                 else Begin(wish, piece, from, read.Result);
             }
             if ((_look -= delta) > 0) return;
@@ -57,7 +71,10 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
             Follow(wished);
             Stinger(here, wished);
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException or InvalidOperationException) { Refuse(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException or InvalidOperationException)
+        {
+            Refuse(error.Message);
+        }
     }
 
     private Wish? Wanted(RuntimeNativeMusicPlace here)
@@ -115,7 +132,10 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     {
         if (known.TryGetValue(form, out var result)) return result;
         try { result = read(records.GetEffective(form)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{form}: {error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
+        {
+            Refuse($"{form}: {error.Message}");
+        }
         known.Add(form, result);
         return result;
     }
@@ -124,7 +144,15 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     {
         if (_reading is not null) return;
         if (wished?.Of != _silent) _silent = null;
-        if (wished is null) { if (_now is not null) { _now.Wanted = false; _now = null; } return; }
+        if (wished is null)
+        {
+            if (_now is not null)
+            {
+                _now.Wanted = false;
+                _now = null;
+            }
+            return;
+        }
         var same = _now?.Wish.Of == wished.Of;
         if (same && _now!.Player.Playing || _silent == wished.Of) return;
         if (same && wished.Once) return;
@@ -142,7 +170,11 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
         var alone = wish.Pieces.Count == 1 && !wish.Once;
         if (stream is AudioStreamMP3 mp3) mp3.Loop = alone; else if (stream is AudioStreamOggVorbis ogg) ogg.Loop = alone;
         var again = _now?.Wish.Of == wish.Of;
-        if (_now is not null) { _now.Wanted = false; _now.Fade = Math.Min(_now.Fade, wish.FadeSeconds); }
+        if (_now is not null)
+        {
+            _now.Wanted = false;
+            _now.Fade = Math.Min(_now.Fade, wish.FadeSeconds);
+        }
         var player = new AudioStreamPlayer { Name = "WorldMusic", Stream = stream, VolumeDb = SilentDb };
         player.AddToGroup(NativeSoundHush.Music);
         AddChild(player);
@@ -156,10 +188,18 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
     private void Stinger(RuntimeNativeMusicPlace here, Wish? wished)
     {
         if (wished is not null || here.Elsewhere || here.Dead || here.Regions.Select(region => region.Incidental).FirstOrDefault(form => form is not null) is not { } form || Set(form) is not { } set)
-        { _untilStinger = double.NaN; return; }
-        var day = here.Hour is >= 6 and < 18; double least = set.Times[day ? 0 : 1] * 60, most = set.Times[day ? 2 : 3] * 60;
+        {
+            _untilStinger = double.NaN;
+            return;
+        }
+        var day = here.Hour is >= 6 and < 18;
+        double least = set.Times[day ? 0 : 1] * 60, most = set.Times[day ? 2 : 3] * 60;
         if (most < least) most = least;
-        if (double.IsNaN(_untilStinger)) { _untilStinger = least + _random.NextDouble() * (most - least); return; }
+        if (double.IsNaN(_untilStinger))
+        {
+            _untilStinger = least + _random.NextDouble() * (most - least);
+            return;
+        }
         if ((_untilStinger -= LookSeconds) > 0 || _reading is not null) return;
         _untilStinger = double.NaN;
         if ((day ? set.First : set.Last) is not { } sound || FalloutSoundRecordReader.Read(records, sound) is not { } source) return;
@@ -168,15 +208,23 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
         var player = new AudioStreamPlayer { Name = "WorldStinger", Stream = NativeOwnedMediaLoader.LoadAudio(pieces[_random.Next(pieces.Count)]), VolumeDb = Volume() - source.StaticAttenuationDb };
         player.Finished += player.QueueFree;
         player.AddToGroup(NativeSoundHush.Music);
-        AddChild(player); player.Play();
+        AddChild(player);
+        player.Play();
         GD.Print($"OPENNV_WORLD_MUSIC_STINGER set={set.Form} sound={source.EditorId}");
     }
 
     private float Volume()
     {
         if (_volume is { } known) return known;
-        try { _volume = Mathf.LinearToDb(Math.Clamp((float)FalloutInstallationSettings.Read(content).NumericIni.Read("fDefaultMusicVolume:Audio"), .01f, 1)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse(error.Message); _volume = Mathf.LinearToDb(.5f); }
+        try
+        {
+            _volume = Mathf.LinearToDb(Math.Clamp((float)FalloutInstallationSettings.Read(content).NumericIni.Read("fDefaultMusicVolume:Audio"), .01f, 1));
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
+        {
+            Refuse(error.Message);
+            _volume = Mathf.LinearToDb(.5f);
+        }
         return _volume.Value;
     }
 
@@ -188,9 +236,13 @@ internal sealed partial class RuntimeNativeWorldMusic(FalloutPluginStack records
             voice.Level = (float)Math.Clamp(voice.Level + (voice.Wanted ? delta : -delta) / Math.Max(.05, voice.Fade), 0, 1);
             voice.Player.VolumeDb = voice.Level <= 0 ? SilentDb : MathF.Max(SilentDb, voice.Wish.GainDb + Volume() + Mathf.LinearToDb(voice.Level));
             if (voice.Wanted || voice.Level > 0) continue;
-            voice.Player.QueueFree(); _voices.RemoveAt(index);
+            voice.Player.QueueFree();
+            _voices.RemoveAt(index);
         }
     }
 
-    private void Refuse(string message) { if (_refused.Add(message)) GD.PushWarning($"OPENNV_WORLD_MUSIC_DIVERGENCE {message}"); }
+    private void Refuse(string message)
+    {
+        if (_refused.Add(message)) GD.PushWarning($"OPENNV_WORLD_MUSIC_DIVERGENCE {message}");
+    }
 }

@@ -68,12 +68,23 @@ internal sealed class ClassicOwnedCreatures
         if (binding.IsOwn && binding.Skeleton.Length == 0)
         {
             var made = new ClassicCreatureBody();
-            try { made.ConfigureOwn(binding, own(binding.OwnName), placed, art.Frame(artPath, placed.Rotation, placed.Frame).Frame, art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0), policy); return made; }
-            catch { made.Free(); throw; }
+            try
+            {
+                made.ConfigureOwn(binding, own(binding.OwnName), placed, art.Frame(artPath, placed.Rotation, placed.Frame).Frame, art.Frame($"art/critters/{binding.ArtBase}aa.frm", 1, 0), policy);
+                return made;
+            }
+            catch
+            {
+                made.Free();
+                throw;
+            }
         }
         // A robot's weapon is part of it. Others hold the owned model of what the original gave them.
-        var weapon = (int)((placed.Fid >> 12) & 0xf); var held = binding.Held?.GetValueOrDefault(weapon); if (held is null) weapon = 0;
-        var sourceState = (int)((placed.Fid >> 16) & 0xff); if (sourceState >= 20) sourceState = 0;
+        var weapon = (int)((placed.Fid >> 12) & 0xf);
+        var held = binding.Held?.GetValueOrDefault(weapon);
+        if (held is null) weapon = 0;
+        var sourceState = (int)((placed.Fid >> 16) & 0xff);
+        if (sourceState >= 20) sourceState = 0;
         if (!binding.SourceAnimations.TryGetValue(sourceState, out var role))
             throw new NotSupportedException($"Creature {binding.ArtBase} action {sourceState} has no faithful 3D clip; original art retained.");
         if (!_sources.TryGetValue((binding, weapon), out var model))
@@ -106,7 +117,11 @@ internal sealed class ClassicOwnedCreatures
                 placed, role, frame, reference, policy, model.Parts, weapon == 0 ? null : weaponOf(placed, weapon), ownWeapon);
             return body;
         }
-        catch { body.Free(); throw; }
+        catch
+        {
+            body.Free();
+            throw;
+        }
 
         Node3D Dress(RuntimeNativeNifSkeleton skeleton) => model.Model is { } owned
             ? NativeNifMeshBuilder.AddActorPart(owned, skeleton, contentSource: model.Library).Root

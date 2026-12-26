@@ -12,16 +12,24 @@ internal static partial class InventoryCommandContracts
         try
         {
             const string program = "short Visits\nbegin OnHit\nref Target\nset Visits to Visits + 1\nset Target to GetOwnerLastTarget\nif Target.GetIsCreatureType 6\nTarget.DamageAV Health 10\nelse\nTarget.DamageAV Fatigue 35\nendif\nend\nbegin OnFire\nset Visits to Visits + 10\nplayer.DetonatePlacedExplosives\nend";
-            var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 0);
+            var header = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 0);
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
-            var number = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(number, 1); number[16] = 1;
-            var targetLocal = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(targetLocal, 2);
-            var weapon = new byte[196]; BinaryPrimitives.WriteUInt32LittleEndian(weapon, 3);
+            var number = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(number, 1);
+            number[16] = 1;
+            var targetLocal = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(targetLocal, 2);
+            var weapon = new byte[196];
+            BinaryPrimitives.WriteUInt32LittleEndian(weapon, 3);
             BinaryPrimitives.WriteSingleLittleEndian(weapon.AsSpan(4), 1);
             BinaryPrimitives.WriteSingleLittleEndian(weapon.AsSpan(60), 1);
-            var acbs = new byte[24]; acbs[8] = 1;
-            var creature = new byte[17]; creature[0] = 6;
-            var inherited = (byte[])acbs.Clone(); inherited[22] = 1;
+            var acbs = new byte[24];
+            acbs[8] = 1;
+            var creature = new byte[17];
+            creature[0] = 6;
+            var inherited = (byte[])acbs.Clone();
+            inherited[22] = 1;
             File.WriteAllBytes(Path.Combine(directory.FullName, "Items.esm"), Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])), Record("NPC_", 7, Field("ACBS", acbs)),
                 Record("NPC_", 0x100, Field("ACBS", acbs), Field("CNTO", BitConverter.GetBytes(1u).Concat(BitConverter.GetBytes(1)).ToArray())),
@@ -70,10 +78,14 @@ internal static partial class InventoryCommandContracts
             }
             finally { FalloutPluginRecord.ReadObserver = previousReadObserver; }
             using var world = new FalloutReferenceWorld(records);
-            var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
-            var player = new FalloutPlayerInventory(); world.BindPlayerInventory(player);
+            var cell = FalloutCellSceneReader.Read(records, Key(0x800));
+            world.LoadCell(cell);
+            var player = new FalloutPlayerInventory();
+            world.BindPlayerInventory(player);
             var globals = FalloutGlobalState.Read(records);
-            player.Add(records, Key(1), 1, 1, true, globals); player.PrepareInventoryScripts(records); player.Equip(records, Key(1));
+            player.Add(records, Key(1), 1, 1, true, globals);
+            player.PrepareInventoryScripts(records);
+            player.Equip(records, Key(1));
             var npc = world.Inventory(Key(0x900), 1, globals).Contents;
             npc.Equip(records, Key(1));
             var writes = new List<(FalloutFormKey Target, string Value, string Operation, double Amount)>();
@@ -109,13 +121,16 @@ internal static partial class InventoryCommandContracts
                 writes[1].Target == Key(0x901) && writes[1].Amount == 35 && writes[1].Value.Equals("fatigue", StringComparison.OrdinalIgnoreCase),
                 "NPC inventory contact borrowed player instance, target or value delivery.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             Reject(() => cold.OwnerLastTarget(Key(0x900)));
-            world.RetireOutgoingWeaponTarget(Key(0x14)); Reject(() => world.OwnerLastTarget(Key(0x14)));
+            world.RetireOutgoingWeaponTarget(Key(0x14));
+            Reject(() => world.OwnerLastTarget(Key(0x14)));
             world.RecordActorWeaponContact(Key(0x901), Key(0x14), Key(1), State(player).Identity);
             Require(world.OwnerLastTarget(Key(0x14)) == Key(0x901), "New real contact did not reacquire known process scope.");
             scripts.AdvanceInventory(Key(0x14), 0, false);
-            player.Add(records, Key(2), 1, 1, true, globals); player.PrepareInventoryScripts(records);
+            player.Add(records, Key(2), 1, 1, true, globals);
+            player.PrepareInventoryScripts(records);
             var retained = player.Capture();
             var legacy = new FalloutPlayerInventory();
             legacy.Restore(retained.Inventory with { ScriptOrder = null }, retained.EquippedRuntimeFormIds.ToArray(), retained.InventoryRandomState);
@@ -182,12 +197,15 @@ internal static partial class InventoryCommandContracts
         foreach (var (form, expected) in new[] { (0x0e5391u, 35d), (0x0e58bbu, 50d), (0x12d852u, 20d), (0x13316du, 50d) })
         {
             using var world = new FalloutReferenceWorld(records);
-            var player = new FalloutPlayerInventory(); world.BindPlayerInventory(player);
+            var player = new FalloutPlayerInventory();
+            world.BindPlayerInventory(player);
             var weapon = records.RuntimeFormKey(form);
             var actor = records.RuntimeFormKey(0x14);
             var target = records.RuntimeFormKey(0x157b41);
             var globals = FalloutGlobalState.Read(records);
-            player.Add(records, weapon, 1, 1, true, globals); player.PrepareInventoryScripts(records); player.Equip(records, weapon);
+            player.Add(records, weapon, 1, 1, true, globals);
+            player.PrepareInventoryScripts(records);
+            player.Equip(records, weapon);
             var retained = player.Capture();
             var legacy = new FalloutPlayerInventory();
             legacy.Restore(retained.Inventory with { ScriptOrder = null }, retained.EquippedRuntimeFormIds.ToArray(), retained.InventoryRandomState);

@@ -12,10 +12,15 @@ internal sealed partial class ClassicWorldPreview
 
     internal void RefreshDoor(ClassicPlayerSession player, ClassicArtCache art, int serial)
     {
-        var definition = player.Doors.Definition(serial); var placed = definition.Object;
+        var definition = player.Doors.Definition(serial);
+        var placed = definition.Object;
         if (placed.Elevation != player.Elevation || (placed.Flags & 1) != 0) return;
         if (_doors.Remove(serial, out var previous))
-        { RemovePair(previous.Sprite); RemoveChild(previous.Root); previous.Root.QueueFree(); }
+        {
+            RemovePair(previous.Sprite);
+            RemoveChild(previous.Root);
+            previous.Root.QueueFree();
+        }
         else
         {
             foreach (var old in GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial") && node.GetMeta("source_serial").AsInt32() == serial).ToArray())
@@ -24,9 +29,13 @@ internal sealed partial class ClassicWorldPreview
                 {
                     var path = old.GetMeta("source_art").AsString();
                     if (_spriteGaps.TryGetValue(path, out var count))
-                    { if (count == 1) _spriteGaps.Remove(path); else _spriteGaps[path] = count - 1; }
+                    {
+                        if (count == 1) _spriteGaps.Remove(path); else _spriteGaps[path] = count - 1;
+                    }
                 }
-                RemovePair(old); RemoveChild(old); old.QueueFree();
+                RemovePair(old);
+                RemoveChild(old);
+                old.QueueFree();
             }
         }
         var pose = player.Doors.Pose(serial);
@@ -35,8 +44,12 @@ internal sealed partial class ClassicWorldPreview
         var offset = ClassicMapProjection.World(4816 + placed.PixelX, 11 + placed.PixelY);
         var anchor = Fo1HexMath.Center(placed.Tile) + new Vector3((float)offset.X, 0, (float)offset.Z);
         var root = new Node3D { Name = $"InteractiveDoor_{serial}" };
-        root.SetMeta("source_serial", serial); root.SetMeta("source_tile", placed.Tile); root.SetMeta("source_pid", placed.Pid);
-        root.SetMeta("source_door_frame", pose.Frame); root.SetMeta("source_door_open", pose.Open); root.SetMeta("source_door_locked", pose.Locked);
+        root.SetMeta("source_serial", serial);
+        root.SetMeta("source_tile", placed.Tile);
+        root.SetMeta("source_pid", placed.Pid);
+        root.SetMeta("source_door_frame", pose.Frame);
+        root.SetMeta("source_door_open", pose.Open);
+        root.SetMeta("source_door_locked", pose.Locked);
         var face = NativeHold.Keep(new StandardMaterial3D
         {
             AlbedoTexture = decoded.Texture,
@@ -56,9 +69,12 @@ internal sealed partial class ClassicWorldPreview
         if (model is null && _assets?.Matched(definition.Art, reference.Frame) is { } matched)
         {
             // The leaf swings, slides or rolls as far as the original's own frame says.
-            var turn = art.Turn(definition.Art, placed.Rotation); matched.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
+            var turn = art.Turn(definition.Art, placed.Rotation);
+            matched.Rotation = new(0, -turn * Mathf.Pi / 3, 0);
             matched.Position = Relief.Place(matched, anchor + ClassicSceneryPlacement.ArtOffset(matched, reference.Frame, Policy.PixelsPerMeter));
-            HangModel(matched, anchor); ClassicMovingProp.Find(matched)?.Pose(pose.Frame, decoded.Frame.FramesPerDirection); model = matched;
+            HangModel(matched, anchor);
+            ClassicMovingProp.Find(matched)?.Pose(pose.Frame, decoded.Frame.FramesPerDirection);
+            model = matched;
         }
         else if (model is null) model = ClassicArtExtrusion.Build(decoded.Frame, anchor, Policy, edge, face, reference.Frame);
         else model.Position = anchor;
@@ -76,7 +92,10 @@ internal sealed partial class ClassicWorldPreview
             TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
-        root.AddChild(sprite); AddChild(root); RegisterPair(sprite, model); _doors.Add(serial, (root, sprite, model));
+        root.AddChild(sprite);
+        AddChild(root);
+        RegisterPair(sprite, model);
+        _doors.Add(serial, (root, sprite, model));
         RepresentationChanged?.Invoke();
     }
 }

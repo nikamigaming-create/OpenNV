@@ -84,7 +84,8 @@ internal static class ClassicIntEvents
             // FO1 schedules the fresh source program with the triggering action.
             // FO2 runs startup at action zero, then explicitly calls the event.
             if (campaign == "fallout-1") return initialized;
-            state = initialized.State; world = initialized.WorldObjects;
+            state = initialized.State;
+            world = initialized.WorldObjects;
             context = context with { ExternalVariables = initialized.ExternalVariables, ExternalOwners = initialized.ExternalOwners };
             instructionBudget -= initialized.ExecutedInstructions;
         }

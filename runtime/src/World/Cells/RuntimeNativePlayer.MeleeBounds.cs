@@ -16,7 +16,8 @@ internal partial class RuntimeNativePlayer
             if (!ReferenceEquals(source, _meleeBoundSource))
             {
                 var bound = FalloutActorMeleeBounds.Read(source);
-                _meleeSourceBound = bound; _meleeBoundSource = source;
+                _meleeSourceBound = bound;
+                _meleeBoundSource = source;
             }
             var current = _meleeSourceBound!;
             return FalloutActorMeleeBounds.MaximumY(current.Center, current.Dimensions,

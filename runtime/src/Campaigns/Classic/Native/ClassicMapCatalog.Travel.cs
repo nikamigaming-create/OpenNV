@@ -132,7 +132,9 @@ internal sealed partial class ClassicMapCatalog
                 }
                 var open = Enabled(parts[0]);
                 if (!open && !hidden) continue;
-                var elevation = Number(parts[4]); var tile = Number(parts[5]); var direction = Number(parts[6]);
+                var elevation = Number(parts[4]);
+                var tile = Number(parts[5]);
+                var direction = Number(parts[6]);
                 if (parts[3].Length == 0 || elevation is < -1 or > 2 || tile is < -1 or >= ClassicHexGrid.Count ||
                     direction is < -1 or >= 6)
                     throw new InvalidDataException($"Invalid entrance in area {id}.");

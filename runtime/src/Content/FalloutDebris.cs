@@ -5,7 +5,8 @@ internal sealed record FalloutDebris(FalloutFormKey Form, IReadOnlyList<(byte Pe
 {
     internal static FalloutDebris Read(FalloutPluginStack records, FalloutFormKey form)
     {
-        var record = records.GetEffective(form); if (record.Signature != "DEBR") throw new InvalidDataException("Debris is not a DEBR.");
+        var record = records.GetEffective(form);
+        if (record.Signature != "DEBR") throw new InvalidDataException("Debris is not a DEBR.");
         var pieces = new List<(byte, string, byte)>();
         foreach (var data in record.ReadSubrecords().Where(field => field.Signature == "DATA").Select(field => field.Data))
         {
@@ -21,8 +22,15 @@ internal sealed record FalloutDebris(FalloutFormKey Form, IReadOnlyList<(byte Pe
     /// <summary>One piece, by a number between nothing and one; those that are likelier come up oftener.</summary>
     internal string? Pick(float unit)
     {
-        var all = Pieces.Sum(piece => piece.Percent); if (Pieces.Count == 0) return null; if (all == 0) return Pieces[(int)(unit * Pieces.Count)].Model;
-        var left = unit * all; foreach (var piece in Pieces) { if (left < piece.Percent) return piece.Model; left -= piece.Percent; }
+        var all = Pieces.Sum(piece => piece.Percent);
+        if (Pieces.Count == 0) return null;
+        if (all == 0) return Pieces[(int)(unit * Pieces.Count)].Model;
+        var left = unit * all;
+        foreach (var piece in Pieces)
+        {
+            if (left < piece.Percent) return piece.Model;
+            left -= piece.Percent;
+        }
         return Pieces[^1].Model;
     }
 }

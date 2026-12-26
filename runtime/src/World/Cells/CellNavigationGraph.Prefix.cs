@@ -55,7 +55,8 @@ internal sealed partial class CellNavigationGraph
                 if (reached is null)
                 {
                     reached = [start];
-                    unfilteredPending = new(); unfilteredPending.Enqueue(start);
+                    unfilteredPending = new();
+                    unfilteredPending.Enqueue(start);
                 }
                 while (!reached.Contains(target) && unfilteredPending!.TryDequeue(out var current))
                     foreach (var next in Neighbors(current))
@@ -67,7 +68,8 @@ internal sealed partial class CellNavigationGraph
                 // Callback-backed portal scopes retain their existing full
                 // snapshot evaluation and callback order on the first query.
                 reached = [];
-                var pending = new Queue<NavigationNode>(); pending.Enqueue(start);
+                var pending = new Queue<NavigationNode>();
+                pending.Enqueue(start);
                 while (pending.TryDequeue(out var current))
                     if (reached.Add(current))
                         foreach (var next in Neighbors(current))

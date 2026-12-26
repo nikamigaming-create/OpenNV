@@ -55,7 +55,8 @@ internal sealed partial class RuntimeNativeNifAnimation
                     !skeleton.MaterialChannels.HasSourceTarget(link.NodeName) && !externalObjectTargets.Contains(link.NodeName))
                 {
                     if (link.Interpolator >= 0) _ = source.ReadObject(link.Interpolator);
-                    _absentTargets.Add(link); continue;
+                    _absentTargets.Add(link);
+                    continue;
                 }
                 if (skeleton.MaterialChannels.HasAbsentSourceController(link))
                 {
@@ -73,7 +74,11 @@ internal sealed partial class RuntimeNativeNifAnimation
                         if (rootBound) throw new NotSupportedException("Multiple accumulation channels require a blend owner.");
                         rootBound = true;
                         var rootSampler = new FalloutNifAnimationSampler(source, link.Interpolator);
-                        if (externalAccumulationRoot) { _accumulationSampler = rootSampler; _accumulationPriority = link.Priority; }
+                        if (externalAccumulationRoot)
+                        {
+                            _accumulationSampler = rootSampler;
+                            _accumulationPriority = link.Priority;
+                        }
                         if (accumulationRoot is not null) _otherChannels.Add(time => accumulationRoot(rootSampler.Sample(time)));
                         continue;
                     }
@@ -150,7 +155,11 @@ internal sealed partial class RuntimeNativeNifAnimation
     // Smoke and sparks that cannot be driven are missed, and it is said so. The body they come from still moves.
     private void Refuse(FalloutNifControllerLink link, string reason)
     {
-        if (link.ControllerType != "NiVisController" && !link.ControllerType.StartsWith("NiPSys", StringComparison.Ordinal)) { _unbound.Add(new(link, reason)); return; }
+        if (link.ControllerType != "NiVisController" && !link.ControllerType.StartsWith("NiPSys", StringComparison.Ordinal))
+        {
+            _unbound.Add(new(link, reason));
+            return;
+        }
         Miss(link, reason);
     }
 
@@ -215,7 +224,8 @@ internal sealed partial class RuntimeNativeNifAnimation
             throw new InvalidOperationException("Snapshot transform target has no unique live source binding.");
         var sampler = new FalloutNifAnimationSampler(Source, link.Interpolator);
         _snapshotTargets.Add(link.NodeName, (target, link.Priority, sampler));
-        _otherChannels.Remove(action); _snapshotCandidateActions.Remove(link);
+        _otherChannels.Remove(action);
+        _snapshotCandidateActions.Remove(link);
     }
 
     internal IReadOnlyList<RuntimeNifSnapshotTransform> CaptureSnapshotTransforms() => _snapshotTargets
@@ -224,7 +234,9 @@ internal sealed partial class RuntimeNativeNifAnimation
             var (node, priority, _) = pair.Value;
             if (!GodotObject.IsInstanceValid(node) || node.IsQueuedForDeletion())
                 throw new InvalidOperationException("Snapshot transform target was retired.");
-            var p = node.Position; var q = node.Quaternion; var s = node.Scale;
+            var p = node.Position;
+            var q = node.Quaternion;
+            var s = node.Scale;
             if (!Uniform(s)) throw new NotSupportedException("Snapshot target requires uniform positive local scale.");
             var units = _skeleton.UnitsToMetres;
             return new RuntimeNifSnapshotTransform(pair.Key, priority,
@@ -462,26 +474,35 @@ internal sealed partial class RuntimeNativeNifAnimation
                 if (!GodotObject.IsInstanceValid(target.Node) || target.Node.IsQueuedForDeletion())
                     throw new InvalidOperationException("Animated external transform target was retired.");
                 nodes.TryGetValue(target.Node, out var current);
-                current.Weights.Attach(target.Priority); nodes[target.Node] = current;
+                current.Weights.Attach(target.Priority);
+                nodes[target.Node] = current;
             }
             foreach (var binding in animation._scalars.Values)
             {
                 scalarBlend.TryGetValue(binding.Target, out var current);
-                current.Binding = binding; current.Weights.Attach(binding.Priority); scalarBlend[binding.Target] = current;
+                current.Binding = binding;
+                current.Weights.Attach(binding.Priority);
+                scalarBlend[binding.Target] = current;
             }
         }
         foreach (var item in snapshots)
         {
-            var snapshotOwner = item.Owner; var external = item.Targets; var scalars = item.Scalars;
+            var snapshotOwner = item.Owner;
+            var external = item.Targets;
+            var scalars = item.Scalars;
             foreach (var (bone, priority, _) in snapshotOwner._transforms) blend.Bones[bone].Weights.Attach(priority);
             foreach (var value in external!)
             {
                 var node = snapshotOwner._snapshotTargets[value.Target].Node;
-                var current = nodes[node]; current.Weights.Attach(value.Priority); nodes[node] = current;
+                var current = nodes[node];
+                current.Weights.Attach(value.Priority);
+                nodes[node] = current;
             }
             foreach (var value in scalars!)
             {
-                var current = scalarBlend[value.Target]; current.Weights.Attach(value.Priority); scalarBlend[value.Target] = current;
+                var current = scalarBlend[value.Target];
+                current.Weights.Attach(value.Priority);
+                scalarBlend[value.Target] = current;
             }
         }
         foreach (var (animation, time, ease) in layers)
@@ -490,27 +511,35 @@ internal sealed partial class RuntimeNativeNifAnimation
                 blend.Bones[bone].Weights.Gather(priority, SequenceWeight(animation, snapshots), ease);
             foreach (var (_, target) in animation._snapshotTargets)
             {
-                var current = nodes[target.Node]; current.Weights.Gather(target.Priority, SequenceWeight(animation, snapshots), ease);
+                var current = nodes[target.Node];
+                current.Weights.Gather(target.Priority, SequenceWeight(animation, snapshots), ease);
                 nodes[target.Node] = current;
             }
             foreach (var binding in animation._scalars.Values)
             {
-                var current = scalarBlend[binding.Target]; current.Weights.Gather(binding.Priority, SequenceWeight(animation, snapshots), ease);
+                var current = scalarBlend[binding.Target];
+                current.Weights.Gather(binding.Priority, SequenceWeight(animation, snapshots), ease);
                 scalarBlend[binding.Target] = current;
             }
         }
         foreach (var item in snapshots)
         {
-            var snapshotOwner = item.Owner; var external = item.Targets; var scalars = item.Scalars; var snapshotWeight = item.SnapshotWeight;
+            var snapshotOwner = item.Owner;
+            var external = item.Targets;
+            var scalars = item.Scalars;
+            var snapshotWeight = item.SnapshotWeight;
             foreach (var (bone, priority, _) in snapshotOwner._transforms) blend.Bones[bone].Weights.Gather(priority, snapshotWeight, 1);
             foreach (var value in external!)
             {
                 var node = snapshotOwner._snapshotTargets[value.Target].Node;
-                var current = nodes[node]; current.Weights.Gather(value.Priority, snapshotWeight, 1); nodes[node] = current;
+                var current = nodes[node];
+                current.Weights.Gather(value.Priority, snapshotWeight, 1);
+                nodes[node] = current;
             }
             foreach (var value in scalars!)
             {
-                var current = scalarBlend[value.Target]; current.Weights.Gather(value.Priority, snapshotWeight, 1);
+                var current = scalarBlend[value.Target];
+                current.Weights.Gather(value.Priority, snapshotWeight, 1);
                 scalarBlend[value.Target] = current;
             }
         }
@@ -539,8 +568,11 @@ internal sealed partial class RuntimeNativeNifAnimation
         }
         foreach (var item in snapshots)
         {
-            var snapshotOwner = item.Owner; var external = item.Targets; var scalars = item.Scalars;
-            var snapshotWeight = item.SnapshotWeight; var snapshot = item.Samples;
+            var snapshotOwner = item.Owner;
+            var external = item.Targets;
+            var scalars = item.Scalars;
+            var snapshotWeight = item.SnapshotWeight;
+            var snapshot = item.Samples;
             foreach (var (bone, priority, _) in snapshotOwner._transforms)
             {
                 ref var current = ref blend.Bones[bone];
@@ -550,13 +582,15 @@ internal sealed partial class RuntimeNativeNifAnimation
             foreach (var value in external!)
             {
                 var node = snapshotOwner._snapshotTargets[value.Target].Node;
-                var current = nodes[node]; var weight = current.Weights.Normalize(value.Priority, snapshotWeight, 1);
+                var current = nodes[node];
+                var weight = current.Weights.Normalize(value.Priority, snapshotWeight, 1);
                 if (weight > 0) current.Add(value.Local, weight);
                 nodes[node] = current;
             }
             foreach (var value in scalars!)
             {
-                var current = scalarBlend[value.Target]; var weight = current.Weights.Normalize(value.Priority, snapshotWeight, 1);
+                var current = scalarBlend[value.Target];
+                var weight = current.Weights.Normalize(value.Priority, snapshotWeight, 1);
                 if (weight > 0) current.Add(value.Value, weight);
                 scalarBlend[value.Target] = current;
             }

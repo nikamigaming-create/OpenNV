@@ -111,7 +111,11 @@ internal sealed class LiveGameView : Panel
         if (_thumbnail == 0)
         {
             var result = DwmRegisterThumbnail(form.Handle, _sourceWindow, out _thumbnail);
-            if (result != 0) { _compositorError = $"DWM registration 0x{result:X8}"; return; }
+            if (result != 0)
+            {
+                _compositorError = $"DWM registration 0x{result:X8}";
+                return;
+            }
             _thumbnailSource = _sourceWindow;
             _thumbnailDestination = destination;
         }
@@ -132,7 +136,9 @@ internal sealed class LiveGameView : Panel
     private void ReleaseThumbnail()
     {
         if (_thumbnail != 0) _ = DwmUnregisterThumbnail(_thumbnail);
-        _thumbnail = 0; _thumbnailSource = 0; _thumbnailDestination = 0;
+        _thumbnail = 0;
+        _thumbnailSource = 0;
+        _thumbnailDestination = 0;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -160,7 +166,12 @@ internal sealed class LiveGameView : Panel
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { ReleaseThumbnail(); _nativePreview?.Dispose(); _nativePreview = null; }
+        if (disposing)
+        {
+            ReleaseThumbnail();
+            _nativePreview?.Dispose();
+            _nativePreview = null;
+        }
         base.Dispose(disposing);
     }
 }

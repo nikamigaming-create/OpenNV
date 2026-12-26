@@ -15,12 +15,22 @@ internal static class SandboxCapabilityGraph
             FalloutPackageData data;
             try { data = FalloutPackageData.Read(record); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)
-            { failures.Add(new { source = record.FormKey.ToString(), stage = "package-data", error = error.Message }); continue; }
-            if (data.Procedure != 12) { other++; continue; }
+            {
+                failures.Add(new { source = record.FormKey.ToString(), stage = "package-data", error = error.Message });
+                continue;
+            }
+            if (data.Procedure != 12)
+            {
+                other++;
+                continue;
+            }
             FalloutScriptPackage declaration;
             try { declaration = FalloutScriptPackage.Read(record); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)
-            { failures.Add(new { source = record.FormKey.ToString(), stage = "declaration", error = error.Message }); continue; }
+            {
+                failures.Add(new { source = record.FormKey.ToString(), stage = "declaration", error = error.Message });
+                continue;
+            }
             string? refusal = null;
             try { _ = FalloutSandboxPackage.Read(record); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)

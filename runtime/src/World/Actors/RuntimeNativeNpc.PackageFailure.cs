@@ -126,12 +126,16 @@ internal partial class RuntimeNativeNpc
             _packageIdleSource = declaration;
             _packageIdles = CreatePackageIdles(declaration);
             if (failure.IdleState is { } state) _packageIdles.Restore(state.Collection);
-            _aiError = failure.Error; _failedPackage = failure.Package;
-            _aiPollRemaining = failure.PollRemaining; _aiScheduleTime = failure.ScheduleTime;
-            _aiQuestRevision = _questState!.ProgressRevision; _aiActivityRevision = Activity.Revision;
+            _aiError = failure.Error;
+            _failedPackage = failure.Package;
+            _aiPollRemaining = failure.PollRemaining;
+            _aiScheduleTime = failure.ScheduleTime;
+            _aiQuestRevision = _questState!.ProgressRevision;
+            _aiActivityRevision = Activity.Revision;
         }
         else _requestedSelection = new(package, declaration);
-        _selectedSourcePackage = package.FormKey; _sourceSelectionKnown = true;
+        _selectedSourcePackage = package.FormKey;
+        _sourceSelectionKnown = true;
         _selectionCaptureBlocker = _aiReferenceState!.ProcedureCaptureBlocker;
         RestoreBindingFailurePose(failure);
     }

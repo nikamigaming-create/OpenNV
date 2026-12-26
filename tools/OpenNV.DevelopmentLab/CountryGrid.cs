@@ -30,13 +30,15 @@ internal sealed class CountryGrid(FalloutPluginStack records, Func<string, byte[
         {
             var cells = FalloutExteriorGrid.Extent(records, world.FormKey);
             if (cells.Count == 0) continue;
-            var roaming = Roaming(world.FormKey); var squares = new ConcurrentDictionary<(int X, int Y), Square>();
+            var roaming = Roaming(world.FormKey);
+            var squares = new ConcurrentDictionary<(int X, int Y), Square>();
             Parallel.ForEach(cells, at => squares[at] = Look(FalloutExteriorGrid.CellAt(records, world.FormKey, at)!.Value, roaming[at], land: true));
             var (left, top) = (cells.Min(at => at.X), cells.Max(at => at.Y));
             failures += Report(folder, Name(world), squares.Select(pair => ((pair.Key.X - left, top - pair.Key.Y), $"{pair.Key.X},{pair.Key.Y}", pair.Value)).ToArray());
         }
         var rooms = records.EffectiveRecords("CELL").Where(cell => FalloutCellSceneReader.ParentWorldspace(cell) is null).OrderBy(Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        var looked = new Square[rooms.Length]; var wide = (int)Math.Ceiling(Math.Sqrt(rooms.Length));
+        var looked = new Square[rooms.Length];
+        var wide = (int)Math.Ceiling(Math.Sqrt(rooms.Length));
         Parallel.For(0, rooms.Length, index => looked[index] = Look(rooms[index].FormKey, [], land: false));
         failures += Report(folder, "rooms", [.. looked.Select((square, index) => ((index % wide, index / wide), Name(rooms[index]), square))]);
         return failures == 0 ? 0 : 1;
@@ -53,8 +55,14 @@ internal sealed class CountryGrid(FalloutPluginStack records, Func<string, byte[
 
     private Square Look(FalloutFormKey cell, IEnumerable<(FalloutPlacedReference Reference, FalloutBaseObjectDefinition Base)> roaming, bool land)
     {
-        var faults = new List<string>(); var state = State.Bare; var things = 0;
-        void Note(State found, string? fault) { if (found > state) state = found; if (fault is not null) faults.Add(fault); }
+        var faults = new List<string>();
+        var state = State.Bare;
+        var things = 0;
+        void Note(State found, string? fault)
+        {
+            if (found > state) state = found;
+            if (fault is not null) faults.Add(fault);
+        }
         try
         {
             var scene = FalloutCellSceneReader.Read(records, cell);
@@ -67,7 +75,9 @@ internal sealed class CountryGrid(FalloutPluginStack records, Func<string, byte[
             foreach (var (reference, known) in scene.References.Select(reference => (reference, scene.BaseObjects[reference.Base])).Concat(roaming))
             {
                 if (known.ModelPath is not { } model) continue;
-                things++; var (found, fault) = _models.GetOrAdd(model, path => new(() => Model(path))).Value; Note(found, fault);
+                things++;
+                var (found, fault) = _models.GetOrAdd(model, path => new(() => Model(path))).Value;
+                Note(found, fault);
                 float[] at = [.. reference.Position, .. reference.RotationRadians];
                 // Two of the same thing in exactly the same place flicker through each other.
                 if (known.Signature is "STAT" or "SCOL" && reference.EnableParent is null && (reference.Flags & 0x800) == 0 &&
@@ -83,7 +93,11 @@ internal sealed class CountryGrid(FalloutPluginStack records, Func<string, byte[
         try
         {
             if (read(path) is not { } bytes) return (State.Missing, "no model " + path);
-            if (path.EndsWith(".spt", StringComparison.OrdinalIgnoreCase)) { _ = FalloutSpeedTreeFile.Read(bytes); return (State.Whole, null); }
+            if (path.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
+            {
+                _ = FalloutSpeedTreeFile.Read(bytes);
+                return (State.Whole, null);
+            }
             var file = FalloutNifFile.Read(bytes);
             var absent = Enumerable.Range(0, file.Blocks.Count).Where(index => file.Blocks[index].TypeName is "BSShaderTextureSet" or "BSShaderNoLightingProperty")
                 .SelectMany(index => file.ReadObject(index) switch
@@ -101,7 +115,8 @@ internal sealed class CountryGrid(FalloutPluginStack records, Func<string, byte[
     private static int Report(string folder, string name, ((int X, int Y) At, string Name, Square Square)[] squares)
     {
         const int block = 6;
-        int width = (squares.Max(row => row.At.X) + 1) * block, height = (squares.Max(row => row.At.Y) + 1) * block; var picture = new byte[width * height];
+        int width = (squares.Max(row => row.At.X) + 1) * block, height = (squares.Max(row => row.At.Y) + 1) * block;
+        var picture = new byte[width * height];
         foreach (var (at, _, square) in squares)
             for (var y = 0; y < block - 1; y++) Array.Fill(picture, (byte)square.State, (at.Y * block + y) * width + at.X * block, block - 1);
         ClassicInventoryPng.Write(Path.Combine(folder, name + ".png"), new(0, 0, 0, 0, 0, 0, (ushort)width, (ushort)height, 0, 0, picture), Colours);

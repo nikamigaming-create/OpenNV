@@ -73,7 +73,11 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
                     // which the commands CompleteQuest and FailQuest do not.
                     if ((flags.Span[0] & 1) != 0) quests.Complete(key);
                     if ((flags.Span[0] & 2) != 0) quests.Fail(key);
-                    if ((flags.Span[0] & 3) != 0) { quests.SetRunning(key, false); quests.ClearActive(key); }
+                    if ((flags.Span[0] & 3) != 0)
+                    {
+                        quests.SetRunning(key, false);
+                        quests.ClearActive(key);
+                    }
                     var sources = entry.Where(field => field.Signature == "SCTX").ToArray();
                     if (sources.Length > 1) throw new InvalidDataException("Quest stage entry has ambiguous source.");
                     if (sources.Length == 1)
@@ -94,7 +98,8 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
 
     internal void Continue()
     {
-        var pending = _pending.ToArray(); _pending.Clear();
+        var pending = _pending.ToArray();
+        _pending.Clear();
         for (var index = 0; index < pending.Length; ++index)
             try { Resume(pending[index]); }
             catch
@@ -108,7 +113,11 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
 
     private void Resume((FalloutFormKey Quest, short Stage, IEnumerator<bool> Steps) execution)
     {
-        if (++_depth > 64) { --_depth; throw new InvalidDataException("Recursive quest stage limit exceeded."); }
+        if (++_depth > 64)
+        {
+            --_depth;
+            throw new InvalidDataException("Recursive quest stage limit exceeded.");
+        }
         try
         {
             while (canContinue?.Invoke() ?? true)

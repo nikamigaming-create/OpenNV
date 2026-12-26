@@ -23,24 +23,35 @@ public partial class RuntimeCoordinator
     private NativeHudStatus? NativeHudStatus()
     {
         var now = Time.GetTicksMsec();
-        if (_hudLast is null || now - _hudAsked >= 50) { _hudAsked = now; _hudLast = ReadHudStatus(); }
+        if (_hudLast is null || now - _hudAsked >= 50)
+        {
+            _hudAsked = now;
+            _hudLast = ReadHudStatus();
+        }
         return _hudLast;
     }
 
     private NativeHudStatus? ReadHudStatus()
     {
         if (_nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeReferences is not { } world || _nativePluginStack is not { } records) return null;
-        var vitals = driver.Vitals; var self = records.RuntimeFormKey(0x14); var now = Time.GetTicksMsec();
+        var vitals = driver.Vitals;
+        var self = records.RuntimeFormKey(0x14);
+        var now = Time.GetTicksMsec();
         if (now - _hudRadsAsked >= 1000)
         {
             // What has built up over the last second. Medicine that takes some away does not count.
             _hudRadsRate = _hudRadsAsked == 0 ? 0 : Math.Max(0, vitals.RadiationRads - _hudRadsBefore) * 1000 / (now - _hudRadsAsked);
-            _hudRadsBefore = vitals.RadiationRads; _hudRadsAsked = now;
+            _hudRadsBefore = vitals.RadiationRads;
+            _hudRadsAsked = now;
         }
         NativeHudStealth? stealth = null;
         if (player.Activity.Sneaking)
         {
-            if (now - _hudStealthAsked >= 250) { _hudStealthAsked = now; _hudStealth = HowHidden(self); }
+            if (now - _hudStealthAsked >= 250)
+            {
+                _hudStealthAsked = now;
+                _hudStealth = HowHidden(self);
+            }
             stealth = _hudStealth;
         }
         var body = _hudBody ??= FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
@@ -48,7 +59,8 @@ public partial class RuntimeCoordinator
         var eye = player.Camera.GlobalTransform;
         float Around(Vector3 point)
         {
-            var away = point - eye.Origin; var ahead = -eye.Basis.Z;
+            var away = point - eye.Origin;
+            var ahead = -eye.Basis.Z;
             return Mathf.Wrap(MathF.Atan2(away.X, -away.Z) - MathF.Atan2(ahead.X, -ahead.Z), -MathF.PI, MathF.PI);
         }
         return new(FoeInSights(player, world, self), stealth, vitals.RadiationRads, _hudRadsRate, crippled,
@@ -106,7 +118,8 @@ public partial class RuntimeCoordinator
         using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0 || hit["collider"].AsGodotObject() is not Node collider || RuntimeNativeActorCombat.Find(collider) is not { Dead: false } actor) return null;
         var hostile = actor.FightsPlayer || actor.WarnsPlayer || world.ActorRelation(actor.Who, self) == 1;
-        var health = world.Health(actor.Who); var most = Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        var health = world.Health(actor.Who);
+        var most = Math.Max(1, health.Base + health.Permanent + health.Temporary);
         string? numbers = null;
         if (world.Perks.Has(FalloutPerkPoint.SeesHealth, self, null, actor.Who))
         {

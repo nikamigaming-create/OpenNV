@@ -140,7 +140,12 @@ internal sealed partial class FalloutDialogueTopic
             var previous = record.ReadSubrecords().Where(field => field.Signature == "PNAM").ToArray();
             if (previous.Length > 1 || (previous.Length == 1 && previous[0].Data.Length != 4))
                 throw new InvalidDataException($"INFO {record.FormKey} has invalid PNAM.");
-            if (record.IsDeleted) { order.Remove(record.FormKey); unplaced.Remove(record.FormKey); continue; }
+            if (record.IsDeleted)
+            {
+                order.Remove(record.FormKey);
+                unplaced.Remove(record.FormKey);
+                continue;
+            }
             if (previous.Length == 0)
             {
                 if (!order.Contains(record.FormKey) && !unplaced.ContainsKey(record.FormKey)) order.Add(record.FormKey);
@@ -149,7 +154,11 @@ internal sealed partial class FalloutDialogueTopic
             order.Remove(record.FormKey);
             unplaced.Remove(record.FormKey);
             var raw = BinaryPrimitives.ReadUInt32LittleEndian(previous[0].Data.Span);
-            if (raw == 0) { order.Insert(0, record.FormKey); continue; }
+            if (raw == 0)
+            {
+                order.Insert(0, record.FormKey);
+                continue;
+            }
             var predecessor = record.Plugin.AdjustFormId(raw);
             var indexOfPrevious = order.IndexOf(predecessor);
             if (indexOfPrevious >= 0) order.Insert(indexOfPrevious + 1, record.FormKey);
@@ -264,9 +273,15 @@ internal sealed partial class FalloutDialogueTopic
         var kept = new System.Text.StringBuilder(words.Length);
         for (var at = 0; at < words.Length;)
         {
-            var open = words.IndexOf('{', at); var close = open < 0 ? -1 : words.IndexOf('}', open);
-            if (close < 0) { kept.Append(words, at, words.Length - at); break; }
-            kept.Append(words, at, open - at); at = close + 1;
+            var open = words.IndexOf('{', at);
+            var close = open < 0 ? -1 : words.IndexOf('}', open);
+            if (close < 0)
+            {
+                kept.Append(words, at, words.Length - at);
+                break;
+            }
+            kept.Append(words, at, open - at);
+            at = close + 1;
             // The blank on one side of a note goes with it.
             if (at < words.Length && words[at] == ' ' && (kept.Length == 0 || kept[^1] == ' ')) at++;
         }
@@ -293,7 +308,11 @@ internal sealed partial class FalloutDialogueTopic
         {
             var field = fields[index];
             if (field.Signature is "NEXT" or "SCTX") continue;
-            if (field.Signature == "CTDA") { conditions.Add(field.Data.ToArray()); continue; }
+            if (field.Signature == "CTDA")
+            {
+                conditions.Add(field.Data.ToArray());
+                continue;
+            }
             if (field.Signature is "NAM1" or "NAM2" or "NAM3" or "SNAM" or "LNAM")
                 throw new InvalidDataException($"INFO {record.FormKey} has response fields without TRDT.");
             if (field.Signature != "TRDT") continue;
@@ -442,7 +461,10 @@ internal sealed partial class FalloutDialogueTopic
             {
                 // Some scalar callers lack actor traits. In that case the
                 // ordinary ordered evaluator retains the unresolved query.
-                try { if (!FalloutCondition.AllPass([condition], context)) return false; }
+                try
+                {
+                    if (!FalloutCondition.AllPass([condition], context)) return false;
+                }
                 catch (NotSupportedException) { }
             }
         }

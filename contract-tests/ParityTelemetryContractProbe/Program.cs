@@ -56,9 +56,21 @@ var publicationSelection = new LiveHarnessPublicationSelection();
 var selectionReads = 0;
 var selectedGameplay = new object();
 var selectedControls = new object();
-(string StateKey, ulong EventOrdinal) CaptureSelectionIdentity() { selectionReads++; return ("source-state", 41); }
-object CaptureSelectionGameplay() { selectionReads++; return selectedGameplay; }
-object CaptureSelectionControls() { selectionReads++; return selectedControls; }
+(string StateKey, ulong EventOrdinal) CaptureSelectionIdentity()
+{
+    selectionReads++;
+    return ("source-state", 41);
+}
+object CaptureSelectionGameplay()
+{
+    selectionReads++;
+    return selectedGameplay;
+}
+object CaptureSelectionControls()
+{
+    selectionReads++;
+    return selectedControls;
+}
 var fullSelection = publicationSelection.Capture(CaptureSelectionIdentity, CaptureSelectionGameplay, CaptureSelectionControls);
 if (publicationSelection.Scope != "full" || fullSelection is null || selectionReads != 3 ||
     fullSelection.Identity != ("source-state", 41UL) || !ReferenceEquals(fullSelection.Gameplay, selectedGameplay) ||
@@ -197,7 +209,8 @@ try
     if (thresholdCadence.Capture() is not { Samples: 1, MedianMilliseconds: 5, MaximumMilliseconds: 5, OverBudgetIntervals: 0 })
         throw new InvalidOperationException("A new measurement did not resume on its own draw timestamps.");
     var flatThreshold = new FrameIntervalWindow();
-    flatThreshold.Record(0); flatThreshold.Record(FrameIntervalWindow.FlatFrameBudgetMilliseconds);
+    flatThreshold.Record(0);
+    flatThreshold.Record(FrameIntervalWindow.FlatFrameBudgetMilliseconds);
     flatThreshold.Record(FrameIntervalWindow.FlatFrameBudgetMilliseconds * 2 + .001);
     if (flatThreshold.Capture() is not { TotalSamples: 2, TotalOverFlatBudgetIntervals: 1, TotalOver144BudgetIntervals: 2 })
         throw new InvalidOperationException("Frame cadence did not retain the strict 60 Hz budget boundary.");

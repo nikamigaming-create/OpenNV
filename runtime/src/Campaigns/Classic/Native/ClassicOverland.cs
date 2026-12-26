@@ -74,7 +74,9 @@ internal sealed class ClassicOverland
                 int x = Word(at + 4 * town), y = Word(at + 4 * town + 2), known = Word(at + 4 * towns + 2 * town);
                 if (x is < 0 or >= columns || y is < 0 or >= rows || !seen.Add((x, y)) || known is <= 0 or > 700) return false;
             }
-            var zones = program.AsSpan(at - squares, squares); var chances = program.AsSpan(at - 2 * squares, squares); var ground = program.AsSpan(at - 3 * squares, squares);
+            var zones = program.AsSpan(at - squares, squares);
+            var chances = program.AsSpan(at - 2 * squares, squares);
+            var ground = program.AsSpan(at - 3 * squares, squares);
             return ground.IndexOfAnyExceptInRange((byte)0, (byte)3) < 0 && chances.IndexOfAnyExceptInRange((byte)0, (byte)3) < 0 && zones.IndexOfAnyExceptInRange((byte)0, (byte)15) < 0 &&
                 ground.IndexOfAnyExcept((byte)0) >= 0;
         }
@@ -103,7 +105,8 @@ internal sealed class ClassicOverland
 
     private static ClassicRoadCondition[] Conditions(string text) => [.. Regex.Matches(text, @"\bIf\s*\(((?:[^()]|\([^()]*\))*)\)", RegexOptions.IgnoreCase).Select(match =>
     {
-        var inside = match.Groups[1].Value; var fact = Condition.Match(inside);
+        var inside = match.Groups[1].Value;
+        var fact = Condition.Match(inside);
         var test = Regex.Match(inside, @"(>=|<=|==|!=|>|<)\s*(-?\d+)\s*$");
         if (!fact.Success || !test.Success && !fact.Groups[1].Value.Equals("Rand", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"Unknown condition '{inside}' for a meeting on the road.");
         var name = (fact.Groups[1].Success ? fact.Groups[1].Value : fact.Groups[3].Value).ToLowerInvariant();
@@ -120,7 +123,11 @@ internal sealed class ClassicOverland
         foreach (var raw in Encoding.Latin1.GetString(bytes).Split('\n'))
         {
             var line = raw.Split(';', 2)[0].Trim();
-            if (line.StartsWith('[') && line.IndexOf(']') is > 0 and var end) { sections.Add((line[1..end].Trim(), [])); continue; }
+            if (line.StartsWith('[') && line.IndexOf(']') is > 0 and var end)
+            {
+                sections.Add((line[1..end].Trim(), []));
+                continue;
+            }
             var field = line.Split('=', 2, StringSplitOptions.TrimEntries);
             if (field.Length == 2 && sections.Count != 0) sections[^1].Rows.Add((field[0], field[1]));
         }
@@ -131,7 +138,10 @@ internal sealed class ClassicOverland
         var columns = Number(Section("Tile Data").First(row => row.Key.Equals("num_horizontal_tiles", StringComparison.OrdinalIgnoreCase)).Value) * across;
         var tiles = sections.Where(row => Regex.IsMatch(row.Name, @"^Tile\s+\d+$", RegexOptions.IgnoreCase)).OrderBy(row => Number(row.Name[4..])).ToArray();
         var rows = tiles.Length / (columns / across) * down;
-        var ground = new string[columns * rows]; var chances = new int[ground.Length][]; var zones = new string[ground.Length]; var difficulty = new int[ground.Length];
+        var ground = new string[columns * rows];
+        var chances = new int[ground.Length][];
+        var zones = new string[ground.Length];
+        var difficulty = new int[ground.Length];
         for (var tile = 0; tile < tiles.Length; tile++)
         {
             var harder = tiles[tile].Rows.Where(row => row.Key.Equals("encounter_difficulty", StringComparison.OrdinalIgnoreCase)).Select(row => Number(row.Value)).FirstOrDefault();
@@ -139,7 +149,10 @@ internal sealed class ClassicOverland
             {
                 if (Regex.Match(key, @"^(\d+)_(\d+)$") is not { Success: true } at || value.Split(',', StringSplitOptions.TrimEntries) is not [var land, _, var morning, var noon, var night, var zone, ..]) continue;
                 var index = (tile / (columns / across) * down + Number(at.Groups[2].Value)) * columns + tile % (columns / across) * across + Number(at.Groups[1].Value);
-                ground[index] = land; chances[index] = [Often(morning), Often(noon), Often(night)]; zones[index] = zone; difficulty[index] = harder;
+                ground[index] = land;
+                chances[index] = [Often(morning), Often(noon), Often(night)];
+                zones[index] = zone;
+                difficulty[index] = harder;
             }
         }
         if (Array.IndexOf(ground, null) >= 0) throw new InvalidDataException("The world table leaves squares of the map out.");
@@ -183,8 +196,10 @@ internal sealed class ClassicOverland
     private static ClassicRoadEvent Event(string key, string text, int message, Func<string, string?> resolve)
     {
         string? Field(string name) => Regex.Match(text, @"(?:^|,)\s*" + name + @"\s*:\s*([^,]*)", RegexOptions.IgnoreCase) is { Success: true } match ? match.Groups[1].Value.Trim() : null;
-        var who = Regex.Replace(Field("Enc") ?? "", @"\bIf\s*\(.*$", "", RegexOptions.IgnoreCase); var parts = Regex.Split(who, @"\b(AND|FIGHTING|AMBUSH)\b", RegexOptions.IgnoreCase);
-        var groups = new List<ClassicRoadGroup>(); int? fights = null;
+        var who = Regex.Replace(Field("Enc") ?? "", @"\bIf\s*\(.*$", "", RegexOptions.IgnoreCase);
+        var parts = Regex.Split(who, @"\b(AND|FIGHTING|AMBUSH)\b", RegexOptions.IgnoreCase);
+        var groups = new List<ClassicRoadGroup>();
+        int? fights = null;
         for (var part = 0; part < parts.Length; part += 2)
         {
             if (part > 0 && !parts[part - 1].Equals("AND", StringComparison.OrdinalIgnoreCase)) fights = groups.Count;

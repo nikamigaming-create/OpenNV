@@ -6,7 +6,8 @@ public partial class NativeLocomotionAudit
     private async Task CheckNavigationScheduling()
     {
         var baseline = NativeCapsuleNavigation.RegisteredSearches;
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         var floor = new StaticBody3D { Position = new(0, -.25f, 1) };
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(12, .5f, 14) } });
         scene.AddChild(floor);
@@ -24,14 +25,17 @@ public partial class NativeLocomotionAudit
                 Position = new(0, .9f, 0),
                 Shape = new CapsuleShape3D { Radius = .32f, Height = 1.8f }
             });
-            scene.AddChild(body); return body;
+            scene.AddChild(body);
+            return body;
         }
-        var first = Body(-1); var second = Body(1);
+        var first = Body(-1);
+        var second = Body(1);
         IEnumerator<IReadOnlyList<Vector3>?>? a = null, b = null, lattice = null, retired = null;
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            var targetA = new Vector3(-1, 0, 4); var targetB = new Vector3(1, 0, 4);
+            var targetA = new Vector3(-1, 0, 4);
+            var targetB = new Vector3(1, 0, 4);
             a = NativeCapsuleNavigation.Search(first, first.GlobalPosition, targetA, .4f, .3f,
                 _ => true, 512, corridor: [targetA]).GetEnumerator();
             b = NativeCapsuleNavigation.Search(second, second.GlobalPosition, targetB, .4f, .3f,
@@ -47,10 +51,12 @@ public partial class NativeLocomotionAudit
                     if (NativeCapsuleNavigation.Work(search)!.IteratorSteps - before > NativeNavigationWorkSchedule.MaximumIteratorSteps)
                         throw new InvalidOperationException("Scheduled native query exceeded its iterator-step slice bound.");
                 }
-                Advance(a, ref pathA); Advance(b, ref pathB);
+                Advance(a, ref pathA);
+                Advance(b, ref pathB);
                 if (pathA is null || pathB is null) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
-            var workA = NativeCapsuleNavigation.Work(a)!; var workB = NativeCapsuleNavigation.Work(b)!;
+            var workA = NativeCapsuleNavigation.Work(a)!;
+            var workB = NativeCapsuleNavigation.Work(b)!;
             if (pathA is null || pathB is null || pathA[^1].DistanceTo(targetA) > .02f || pathB[^1].DistanceTo(targetB) > .02f ||
                 workA.State != "completed" || workB.State != "completed" || workA.Grants == 0 || workB.Grants == 0 ||
                 workA.GuidedSamples == 0 || workB.GuidedSamples == 0 || NativeCapsuleNavigation.RegisteredSearches != baseline)
@@ -93,7 +99,10 @@ public partial class NativeLocomotionAudit
         }
         finally
         {
-            a?.Dispose(); b?.Dispose(); lattice?.Dispose(); retired?.Dispose();
+            a?.Dispose();
+            b?.Dispose();
+            lattice?.Dispose();
+            retired?.Dispose();
             if (GodotObject.IsInstanceValid(first) && !first.IsInsideTree()) first.Free();
             scene.Free();
         }

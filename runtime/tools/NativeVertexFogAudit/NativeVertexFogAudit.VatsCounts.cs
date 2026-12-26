@@ -14,10 +14,12 @@ public partial class NativeVertexFogAudit
                     for (var x = 0; x < 256; x++)
                     {
                         var offset = (y * 256 + x) * 4;
-                        var red = format == RenderingDevice.DataFormat.B8G8R8A8Unorm ? 2 : 0; var blue = 2 - red;
+                        var red = format == RenderingDevice.DataFormat.B8G8R8A8Unorm ? 2 : 0;
+                        var blue = 2 - red;
                         for (var frame = 0; frame < 4; frame++)
                         {
-                            var data = frames[frame]; var first = frame is 0 or 2;
+                            var data = frames[frame];
+                            var first = frame is 0 or 2;
                             data[offset + red] = (byte)(first ? x : y);
                             data[offset + blue] = (byte)(first ? y : x);
                             data[offset + 3] = 255;
@@ -47,7 +49,8 @@ public partial class NativeVertexFogAudit
         var halfFrames = Enumerable.Range(0, 4).Select(_ => new byte[width * height * 8]).ToArray();
         for (var pixel = 0; pixel < width * height; pixel++)
         {
-            var item = cases[pixel % cases.Length]; var colors = new[] { item.R, item.B, item.MeasuredR, item.MeasuredB };
+            var item = cases[pixel % cases.Length];
+            var colors = new[] { item.R, item.B, item.MeasuredR, item.MeasuredB };
             for (var frame = 0; frame < 4; frame++)
                 for (var channel = 0; channel < 4; channel++)
                 {
@@ -86,12 +89,17 @@ public partial class NativeVertexFogAudit
                 if (!sources[i].IsValid) throw new InvalidOperationException("VATS GPU audit texture creation failed.");
                 counts.Capture(sources[i], i);
             }
-            counts.Dispatch(); device.Submit(); device.Sync(); // This is a local audit device, never the live main device.
+            counts.Dispatch();
+            device.Submit();
+            device.Sync(); // This is a local audit device, never the live main device.
             var observed = NativeVatsGpuCounts.Decode(device.BufferGetData(counts.Result));
             var expected = NativeVatsVisibilitySamples.CountReferencePixels(frames[0], frames[1], frames[2], frames[3], format);
             if (observed != expected)
                 throw new InvalidOperationException($"VATS full-resolution GPU counts differ from CPU oracle: {format} expected={expected}, actual={observed}.");
         }
-        finally { foreach (var source in sources) if (source.IsValid) device.FreeRid(source); }
+        finally
+        {
+            foreach (var source in sources) if (source.IsValid) device.FreeRid(source);
+        }
     }
 }

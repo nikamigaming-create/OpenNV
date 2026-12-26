@@ -116,7 +116,8 @@ internal sealed partial class FalloutReferenceWorld
             (stopped is null && instance.ProcedureCaptureBlocker?.StartsWith(FalloutSandboxPackage.CaptureBlockerPrefix, StringComparison.Ordinal) == true))
         {
             // Whatever held them up where they stood is of no matter where they are put now: they begin afresh there.
-            stopped = null; instance.ProcedureCaptureBlocker = null;
+            stopped = null;
+            instance.ProcedureCaptureBlocker = null;
         }
         stopped?.Validate(records, instance);
         var relocated = stopped?.Relocate(next);
@@ -139,15 +140,22 @@ internal sealed partial class FalloutReferenceWorld
                 instance.ProcedureCaptureBlocker = null;
         }
         // Nobody takes their chair along, but whoever is only turned round keeps it. Whoever is put elsewhere is no longer on their way.
-        if (instance is not { LeaveSeat: null, FurnitureContinuation: null } && (PlacementNow(reference) is var was && was.Cell != next.Cell || Apart(was, next) > 1)) { instance.LeaveSeat?.Invoke(); RiseFromSeat(reference); }
-        ForgetWay(reference); _lastLooked.Remove(reference); if (!IsResident(reference) && UnloadedPackages is not null) LeaveSight(reference);
+        if (instance is not { LeaveSeat: null, FurnitureContinuation: null } && (PlacementNow(reference) is var was && was.Cell != next.Cell || Apart(was, next) > 1))
+        {
+            instance.LeaveSeat?.Invoke();
+            RiseFromSeat(reference);
+        }
+        ForgetWay(reference);
+        _lastLooked.Remove(reference);
+        if (!IsResident(reference) && UnloadedPackages is not null) LeaveSight(reference);
         instance.Placement = next;
         instance.RegionCellAttached = false;
         instance.SandboxAdmissionFailure = relocated;
         instance.PackageMotion = null;
         instance.SandboxRescan = null;
         instance.Engagement = null;
-        instance.AggroWarning = null; instance.Investigation = null;
+        instance.AggroWarning = null;
+        instance.Investigation = null;
         instance.HitReaction = null;
         MarkMoved(instance);
     }
@@ -167,7 +175,8 @@ internal sealed partial class FalloutReferenceWorld
         var placement = Placement(reference);
         if (state.QuerySpatialPlacement is { } live)
         {
-            var observed = live(); observed.Validate();
+            var observed = live();
+            observed.Validate();
             if (observed.Cell != placement.Cell) throw new InvalidDataException("SetPos live reference has a different authoritative cell.");
             placement = observed.Copy();
         }
@@ -301,11 +310,19 @@ internal sealed partial class FalloutReferenceWorld
     private bool Release(FalloutFormKey reference)
     {
         var remaining = _residentReferences[reference] - 1;
-        if (remaining > 0) { _residentReferences[reference] = remaining; return false; }
+        if (remaining > 0)
+        {
+            _residentReferences[reference] = remaining;
+            return false;
+        }
         _residentReferences.Remove(reference);
         _residentSnapshot = null;
         var instance = _instances[reference];
-        if (instance.DeletePending) { instance.Deleted = true; instance.DeletePending = false; }
+        if (instance.DeletePending)
+        {
+            instance.Deleted = true;
+            instance.DeletePending = false;
+        }
         return true;
     }
 }

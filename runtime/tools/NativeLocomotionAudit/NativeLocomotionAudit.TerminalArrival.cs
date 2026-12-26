@@ -8,12 +8,14 @@ public partial class NativeLocomotionAudit
     private async Task CheckNativeTerminalArrivalRegion()
     {
         await CheckNativePackageRouteArrival();
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         StaticBody3D Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
             box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-            scene.AddChild(box); return box;
+            scene.AddChild(box);
+            return box;
         }
         Box(new(0, -.5f, 0), new(16, 1, 16));
         var wall = Box(new(0, 1, -2.322f), new(4, 2, .2f));
@@ -126,7 +128,8 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckNativePackageRouteArrival()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         var floor = new StaticBody3D { Position = new(0, -.5f, 0) };
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(16, 1, 16) } });
         scene.AddChild(floor);
@@ -213,7 +216,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < maximumFrames; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                var offset = waypoint - body.GlobalPosition; offset.Y = 0;
+                var offset = waypoint - body.GlobalPosition;
+                offset.Y = 0;
                 if (offset.Length() <= .001f) break;
                 if (frame == maximumFrames - 1) throw new InvalidOperationException("Ordinary movement did not reach its checked terminal waypoint.");
                 var delta = (float)GetPhysicsProcessDeltaTime();

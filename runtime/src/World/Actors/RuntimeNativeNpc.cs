@@ -80,7 +80,8 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             throw new NotSupportedException("Base animation accumulation requires a root-motion owner.");
         Skeleton.Node.SetBonePose(Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
         animation.ApplySourceTime(sequence.StartTime);
-        _baseAnimation = animation; _baseAnimationSeconds = sequence.StartTime;
+        _baseAnimation = animation;
+        _baseAnimationSeconds = sequence.StartTime;
         _baseElapsedSeconds = 0;
         BindBaseClock(source, owner, ambient: sequence.CycleType == 0);
         SetMeta("opennv_base_animation_source", owner);
@@ -188,7 +189,15 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                         throw new InvalidOperationException("Animated visibility target was retired.");
                 }
                 return RuntimeNifScalarBinding.Visibility(source, link,
-                    () => { RequireLive(); return target.Visible; }, value => { RequireLive(); target.Visible = value; });
+                    () =>
+                    {
+                        RequireLive();
+                        return target.Visible;
+                    }, value =>
+                    {
+                        RequireLive();
+                        target.Visible = value;
+                    });
             }
             var selected = new RuntimeNativeNifAnimation(source, sequence, Skeleton, BindObject,
                 externalObjectTargets: externalTargets, bindScalarChannel: BindScalar);
@@ -217,13 +226,15 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             _idleData = timing;
             _idlePlayback = clock;
             _animationSeconds = clock.SourceSeconds;
-            _idleAnimationResource = path; _idleAnimationSha256 = source.Sha256;
+            _idleAnimationResource = path;
+            _idleAnimationSha256 = source.Sha256;
             _idleForm = idle.Form;
             _idleOwner = owner;
             request.Activate(selected, path);
             if (_idleEaseIn is not null) request.EaseIn();
             if (snapshot) request.SnapshotBlend();
-            _currentIdleRequest = request; _queuedIdleRequest = null;
+            _currentIdleRequest = request;
+            _queuedIdleRequest = null;
             if (saved is null)
             {
                 _idleRevision++;
@@ -353,14 +364,17 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         var completed = _idleForm;
         var owner = _idleOwner;
         _currentIdleRequest?.Inactivate();
-        _idleEaseIn = null; _currentIdleEaseOut = null; _idleNaturalEndPending = false;
+        _idleEaseIn = null;
+        _currentIdleEaseOut = null;
+        _idleNaturalEndPending = false;
         ClearIdleSnapshot();
         _animation = null;
         _idleData = null;
         _idlePlayback = null;
         _idleForm = null;
         _idleOwner = null;
-        _idleAnimationResource = null; _idleAnimationSha256 = null;
+        _idleAnimationResource = null;
+        _idleAnimationSha256 = null;
         foreach (var item in _animationObjects) item.Free();
         _animationObjects.Clear();
         _idleObjectBindings = [];
@@ -375,14 +389,18 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     private void CancelIdle()
     {
         _currentIdleRequest?.Inactivate();
-        _queuedIdleRequest = null; _idleEaseIn = null; _currentIdleEaseOut = null; _idleNaturalEndPending = false;
+        _queuedIdleRequest = null;
+        _idleEaseIn = null;
+        _currentIdleEaseOut = null;
+        _idleNaturalEndPending = false;
         ClearIdleSnapshot();
         _animation = null;
         _idleData = null;
         _idlePlayback = null;
         _idleForm = null;
         _idleOwner = null;
-        _idleAnimationResource = null; _idleAnimationSha256 = null;
+        _idleAnimationResource = null;
+        _idleAnimationSha256 = null;
         foreach (var item in _animationObjects) item.Free();
         _animationObjects.Clear();
         _idleObjectBindings = [];
@@ -432,8 +450,16 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     {
         var actor = Create(FalloutNpcAppearanceResolver.Resolve(stack, reference.Base, reference.FormKey, equippedArmor, appearanceState, selection, formLists), source,
             unitsToMetres, materialOwner);
-        try { actor.BindSourceBehavior(stack, selection); return actor; }
-        catch { actor.Free(); throw; }
+        try
+        {
+            actor.BindSourceBehavior(stack, selection);
+            return actor;
+        }
+        catch
+        {
+            actor.Free();
+            throw;
+        }
     }
 
     internal static RuntimeNativeNpc Create(FalloutNpcAppearance appearance, RuntimeLiveContentSource source,

@@ -34,7 +34,12 @@ internal sealed partial class ClassicPlayerSession
             force -= force * Math.Clamp(body.Stat(24 + Explosive), 0, 100) / 100;
             if (force <= 0) continue;
             var left = Math.Max(0, body.HitPoints - force);
-            if (body.IsPlayer) { SetHealth(left); Changed?.Invoke(); continue; }
+            if (body.IsPlayer)
+            {
+                SetHealth(left);
+                Changed?.Invoke();
+                continue;
+            }
             Combat.RecordHealth(MapPath, body.Handle - 1, null, left, 20);
             _consequences.Enqueue((MapPath, body.Handle - 1, blast.Source, force, left == 0));
             if (left == 0 && blast.Source == Dude) experience += body.Experience;
@@ -106,7 +111,12 @@ internal sealed partial class ClassicPlayerSession
     internal string? ApplySkill(int skill, int target)
     {
         Combat.RequireExploration();
-        if (skill == Sneak) { Sneaking = !Sneaking; Changed?.Invoke(); return Sneaking ? "You are sneaking." : "You stop sneaking."; }
+        if (skill == Sneak)
+        {
+            Sneaking = !Sneaking;
+            Changed?.Invoke();
+            return Sneaking ? "You are sneaking." : "You stop sneaking.";
+        }
         if (UseSkillOn(skill, target)) return null;
         if (skill is not (FirstAid or Doctor)) return target == Dude || Actors.Contains(target - 1) ? "That does nothing." : null;
         if (target != Dude && !Combat.IsLivingTarget(target - 1)) return "It is too late for that.";
@@ -119,7 +129,8 @@ internal sealed partial class ClassicPlayerSession
         var now = Doors.CurrentGameTime ?? 0;
         var uses = Progress.Treatments.Where(row => row[0] == skill && now - row[1] < TicksPerDay).ToArray();
         if (uses.Length >= 3) return "You have done all you can for today.";
-        var health = Combat.HitPointsOf(target); var most = Combat.MaximumHitPoints(target);
+        var health = Combat.HitPointsOf(target);
+        var most = Combat.MaximumHitPoints(target);
         const int limbs = ClassicHitFlags.LeftLeg | ClassicHitFlags.RightLeg | ClassicHitFlags.LeftArm | ClassicHitFlags.RightArm | ClassicHitFlags.Blind;
         var hurt = skill == Doctor ? new ClassicFighter(this, target).Results & limbs : 0;
         if (health >= most && hurt == 0) return target == Dude ? "You are healthy." : "They are healthy.";
@@ -134,7 +145,10 @@ internal sealed partial class ClassicPlayerSession
             if (target == Dude) Combat.InjurePlayer(0, mended);
             else Actors.Mend(target - 1, mended);
         }
-        if (healed > 0) { if (target == Dude) SetHealth(health + healed); else Combat.RecordHealth(MapPath, target - 1, null, health + healed, 0); }
+        if (healed > 0)
+        {
+            if (target == Dude) SetHealth(health + healed); else Combat.RecordHealth(MapPath, target - 1, null, health + healed, 0);
+        }
         if (healed > 0 || mended != 0)
         {
             Progress = Progress with { Treatments = [.. uses, .. Progress.Treatments.Where(row => row[0] != skill), new long[] { skill, now }] };
@@ -167,7 +181,8 @@ internal sealed partial class ClassicPlayerSession
         if (Inventory.Definition(pid).Drug is not { } drug) return false;
         Inventory.Consume(item);
         var now = Doors.CurrentGameTime ?? 0;
-        var stats = drug.Stats; var first = (int[])drug.Immediate.Clone();
+        var stats = drug.Stats;
+        var first = (int[])drug.Immediate.Clone();
         if (stats[0] == -2)
         {
             var dice = new ClassicDice(this);
@@ -184,16 +199,27 @@ internal sealed partial class ClassicPlayerSession
 
     private void Feel(int[] stats, int[] amounts)
     {
-        var special = (int[])Progress.Drugged.Clone(); var bonuses = new Dictionary<int, int>(Progress.Bonuses);
+        var special = (int[])Progress.Drugged.Clone();
+        var bonuses = new Dictionary<int, int>(Progress.Bonuses);
         int health = 0, poison = Progress.Poison, radiation = Progress.Radiation;
         for (var index = stats[0] == -2 ? 1 : 0; index < 3; index++)
             switch (stats[index])
             {
-                case >= 0 and < 7 and var attribute: special[attribute] += amounts[index]; break;
-                case >= 7 and < 35 and var derived: bonuses[derived] = bonuses.GetValueOrDefault(derived) + amounts[index]; break;
-                case 35: health += amounts[index]; break;
-                case 36: poison = Math.Max(0, poison + amounts[index]); break;
-                case 37: radiation = Math.Max(0, radiation + amounts[index]); break;
+                case >= 0 and < 7 and var attribute:
+                    special[attribute] += amounts[index];
+                    break;
+                case >= 7 and < 35 and var derived:
+                    bonuses[derived] = bonuses.GetValueOrDefault(derived) + amounts[index];
+                    break;
+                case 35:
+                    health += amounts[index];
+                    break;
+                case 36:
+                    poison = Math.Max(0, poison + amounts[index]);
+                    break;
+                case 37:
+                    radiation = Math.Max(0, radiation + amounts[index]);
+                    break;
             }
         Progress = Progress with { Drugged = special, Bonuses = bonuses, Poison = poison, Radiation = radiation };
         Stats = CurrentStats();

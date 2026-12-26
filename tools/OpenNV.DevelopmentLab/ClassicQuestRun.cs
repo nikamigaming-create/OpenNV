@@ -26,7 +26,11 @@ internal static class ClassicQuestRun
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         try { action(); }
-        finally { var spent = System.Diagnostics.Stopwatch.GetTimestamp() - start; Times.AddOrUpdate(kind, (spent, 1), (_, row) => (row.Ticks + spent, row.Count + 1)); }
+        finally
+        {
+            var spent = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            Times.AddOrUpdate(kind, (spent, 1), (_, row) => (row.Ticks + spent, row.Count + 1));
+        }
     }
 
     internal static int Run(string install, string campaign, string contractPath, double seconds, string[] options)
@@ -98,19 +102,34 @@ internal static class ClassicQuestRun
                 if (way is not null)
                 {
                     if (_keep is null) throw new ArgumentException("way= needs state=<file>.");
-                    var step = Array.FindLastIndex(walked!, row => !row.IsEmpty) + 1; if (step == way.Length) return;
-                    if (step > 0 && random.Next(6) == 0) { var earlier = random.Next(step + 1); if (earlier == 0 || !walked![earlier - 1].IsEmpty) step = earlier; }
+                    var step = Array.FindLastIndex(walked!, row => !row.IsEmpty) + 1;
+                    if (step == way.Length) return;
+                    if (step > 0 && random.Next(6) == 0)
+                    {
+                        var earlier = random.Next(step + 1);
+                        if (earlier == 0 || !walked![earlier - 1].IsEmpty) step = earlier;
+                    }
                     var begun = step == 0 ? null : walked![step - 1].ToArray() is var held ? held[random.Next(held.Length)] : null;
-                    var (variable, value) = way[step]; var toward = journal.FirstOrDefault(quest => quest.Variable == variable && quest.Done == value) ?? new ClassicQuest($"step {step + 1}", variable, 0, value);
+                    var (variable, value) = way[step];
+                    var toward = journal.FirstOrDefault(quest => quest.Variable == variable && quest.Done == value) ?? new ClassicQuest($"step {step + 1}", variable, 0, value);
                     var session = begun is null ? ClassicPlayerSession.Begin(catalog, choice, contract, combatContracts: rules) : ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, begun.File), contract, combatContracts: rules);
                     var walk = new World(session, random, begun?.Style ?? made?.Name ?? premade.Id, journal, toward, begun?.Events ?? 0, file => ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, file), contract, combatContracts: rules)) { Enough = row => row.Holds(variable, value) && besides![step].All(row.Has), Calm = random.Next(4) != 0 };
                     if (_told) Console.WriteLine($"  walk step {step + 1} of {way.Length}: {variable}={value}");
-                    if (begun is not null && !walk.Holds(way[step - 1].Variable, begun.Value)) { walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)]; continue; }
+                    if (begun is not null && !walk.Holds(way[step - 1].Variable, begun.Value))
+                    {
+                        walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)];
+                        continue;
+                    }
                     // A dead end is told once and not walked into again.
                     if (walk.Hopeless())
                     {
-                        if (told.TryAdd(step, true)) { Console.WriteLine($"  no way from here to step {step + 1}: {variable}={value}"); walk.Tell(); }
-                        if (step > 0) walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)]; continue;
+                        if (told.TryAdd(step, true))
+                        {
+                            Console.WriteLine($"  no way from here to step {step + 1}: {variable}={value}");
+                            walk.Tell();
+                        }
+                        if (step > 0) walked![step - 1] = [.. walked[step - 1].Where(row => row != begun)];
+                        continue;
                     }
                     walk.Play(() => clock.Elapsed.TotalSeconds >= seconds);
                     // The step holds if it is there exactly, or if the same visit already went on along the way.
@@ -121,7 +140,11 @@ internal static class ClassicQuestRun
                         var spoiled = Enumerable.Range(stands + 1, way.Length - stands - 1).Select(row => (int?)row).FirstOrDefault(row => new World(ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, reached.File), contract, combatContracts: rules), random, reached.Style, journal,
                             new ClassicQuest("", way[row!.Value].Variable, 0, way[row.Value].Value), 0, _ => throw new NotSupportedException()).Hopeless());
                         Console.WriteLine($"  {(spoiled is null ? "walked" : $"spoiled {spoiled + 1} by")} step {stands + 1} of {way.Length}: {variable}={way[stands].Value} after {reached.Events} events");
-                        if (spoiled is null) { walked![stands].Add(reached); continue; }
+                        if (spoiled is null)
+                        {
+                            walked![stands].Add(reached);
+                            continue;
+                        }
                         if (_told && told.TryAdd(100 + stands, true)) new World(ClassicPlayerSession.Restore(catalog, Path.Combine(_keep, reached.File), contract, combatContracts: rules), random, reached.Style, journal, new ClassicQuest("", way[spoiled.Value].Variable, 0, way[spoiled.Value].Value), 0, _ => throw new NotSupportedException()).Tell();
                     }
                     // Whoever leads nowhere eight times over is left behind.
@@ -178,7 +201,8 @@ internal static class ClassicQuestRun
         }
         if (memory is not null)
             File.WriteAllLines(memory, Reached.SelectMany(row => row.Value.Select(item => $"{row.Key}\t{item.Key}\t{item.Value.Where}\t{item.Value.Events}\t{item.Value.Style}")));
-        var finished = 0; var impossible = 0;
+        var finished = 0;
+        var impossible = 0;
         foreach (var quest in journal)
         {
             var values = Reached.GetValueOrDefault(quest.Variable);
@@ -195,7 +219,8 @@ internal static class ClassicQuestRun
             if (best is not null) continue;
             if (Front.TryGetValue(quest.Variable, out var front) && _told)
             {
-                using var source = Open(install, campaign); using var catalog = new ClassicMapCatalog(source, campaign);
+                using var source = Open(install, campaign);
+                using var catalog = new ClassicMapCatalog(source, campaign);
                 try
                 {
                     var world = new World(ClassicPlayerSession.Restore(catalog, Path.Combine(_keep!, front.Kept.File), contract, combatContracts: rules), new(1), front.Kept.Style, journal, quest, 0, _ => throw new NotSupportedException());
@@ -317,7 +342,8 @@ internal static class ClassicQuestRun
             foreach (var step in steps.Where(step => step.Goal.Kind == 'w'))
                 try { player.WalkWorld(step.Goal.Index / 10000, step.Goal.Index % 10000); }
                 catch (Exception error) when (Expected(error)) { Stop("walk", error); }
-            _goals = [.. way]; _stepsOf = "";
+            _goals = [.. way];
+            _stepsOf = "";
             foreach (var step in steps)
                 if (step.Goal.Kind == 'i') _wanted[step.Goal.Index] = Math.Max(step.Goal.Amount, _wanted.GetValueOrDefault(step.Goal.Index));
                 else if (step.Goal is { Kind: 's', Holds: true }) _practice.Add(step.Goal.Index);
@@ -343,7 +369,8 @@ internal static class ClassicQuestRun
             var near = target.Variable == ClassicQuestPlan.Ending ? _map.Plan.EndingMaps : _map.SettingMaps(target.Variable).ToArray();
             var around = _map.AskingMaps(target.Variable).Concat(_map.Related(target.Variable).SelectMany(_map.SettingMaps)).Except(near).Distinct().ToArray();
             // Like anybody who saves before a talk: whatever brings the quest no nearer is played again from the nearest point so far.
-            _best = Cost(); Mark(_best);
+            _best = Cost();
+            Mark(_best);
             var idle = 0;
             for (var visit = 0; visit < 60 && !_over() && idle < 10; visit++)
             {
@@ -357,7 +384,8 @@ internal static class ClassicQuestRun
                 {
                     if (Front.TryGetValue(target.Variable, out var front) && front.Kept.File == false_) Front.TryRemove(target.Variable, out _);
                     if (honest >= 1e6) return;
-                    _best = honest; Mark(honest);
+                    _best = honest;
+                    Mark(honest);
                 }
                 if (there)
                 {
@@ -371,8 +399,20 @@ internal static class ClassicQuestRun
                 if (_over()) return;
                 if (player.Doors.Globals.GetValueOrDefault(target.Variable) >= target.Done) return;
                 var now = there && !Ended ? Cost() : 1e6;
-                if (_nearer || now < _best - .01) { _nearer = false; idle = 0; if (now < _best - .01) { _best = now; Mark(_best); } else if (!Again()) return; }
-                else if (++idle % 2 == 0 || now > _best + .01) { if (!Again()) return; }
+                if (_nearer || now < _best - .01)
+                {
+                    _nearer = false;
+                    idle = 0;
+                    if (now < _best - .01)
+                    {
+                        _best = now;
+                        Mark(_best);
+                    } else if (!Again()) return;
+                }
+                else if (++idle % 2 == 0 || now > _best + .01)
+                {
+                    if (!Again()) return;
+                }
             }
         }
 
@@ -392,8 +432,14 @@ internal static class ClassicQuestRun
             if (player.HitPoints <= 0) return null;
             var file = $"{Guid.NewGuid():N}.json";
             try { player.Save(Path.Combine(_keep!, file)); }
-            catch (Exception error) when (Expected(error)) { Stop("put", error); return null; }
-            var kept = new Kept(variable, value, file, _events, style); Archive[(variable, value)] = kept; return kept;
+            catch (Exception error) when (Expected(error))
+            {
+                Stop("put", error);
+                return null;
+            }
+            var kept = new Kept(variable, value, file, _events, style);
+            Archive[(variable, value)] = kept;
+            return kept;
         }
 
         internal void Tell()
@@ -421,13 +467,20 @@ internal static class ClassicQuestRun
         private void Doom(string after)
         {
             if (!_told || _doomed || !Calm || Cost() < 1e6) return;
-            _doomed = true; Console.WriteLine($"    doomed {target.Variable} on {Path.GetFileNameWithoutExtension(player.MapPath)} by {after} ({_last})"); Tell();
+            _doomed = true;
+            Console.WriteLine($"    doomed {target.Variable} on {Path.GetFileNameWithoutExtension(player.MapPath)} by {after} ({_last})");
+            Tell();
         }
         // Saves as soon as something is gained, before anybody can take it back.
         private void Gain()
         {
             if (Ended || _wanted.Keys.All(pid => Short(pid) == 1 && Carries(pid) == 0)) return;
-            if (Cost() is var now && now < _best - .01) { _best = now; _nearer = true; Mark(now); }
+            if (Cost() is var now && now < _best - .01)
+            {
+                _best = now;
+                _nearer = true;
+                Mark(now);
+            }
         }
 
         private static readonly ConcurrentDictionary<string, int> _lost = new(StringComparer.Ordinal);
@@ -437,7 +490,11 @@ internal static class ClassicQuestRun
             if (_keep is null || Ended || cost >= 1e6) return;
             var file = $"{Guid.NewGuid():N}.json";
             try { player.Save(Path.Combine(_keep, file)); }
-            catch (Exception error) when (Expected(error)) { Stop("mark", error); return; }
+            catch (Exception error) when (Expected(error))
+            {
+                Stop("mark", error);
+                return;
+            }
             _mark = file;
             var kept = new Kept(target.Variable, 0, file, _events, style);
             Front.AddOrUpdate(target.Variable, (cost, kept), (_, known) => cost < known.Cost - .01 ? (cost, kept) : known);
@@ -446,18 +503,33 @@ internal static class ClassicQuestRun
         private bool Again()
         {
             if (_mark is null) return true;
-            try { Timed("reload", () => player = restore(_mark)); _known.Clear(); _wanted.Clear(); return true; }
-            catch (Exception error) when (Expected(error)) { Stop("again", error); return false; }
+            try
+            {
+                Timed("reload", () => player = restore(_mark));
+                _known.Clear();
+                _wanted.Clear();
+                return true;
+            }
+            catch (Exception error) when (Expected(error))
+            {
+                Stop("again", error);
+                return false;
+            }
         }
 
         private void Keep()
         {
             if (_new.Count == 0 || _keep is null || Ended) return;
-            var fresh = _new.Where(row => !Archive.ContainsKey(row)).ToArray(); _new.Clear();
+            var fresh = _new.Where(row => !Archive.ContainsKey(row)).ToArray();
+            _new.Clear();
             if (fresh.Length == 0) return;
             var file = $"{Guid.NewGuid():N}.json";
             try { player.Save(Path.Combine(_keep, file)); }
-            catch (Exception error) when (Expected(error)) { Stop("keep", error); return; }
+            catch (Exception error) when (Expected(error))
+            {
+                Stop("keep", error);
+                return;
+            }
             foreach (var row in fresh) Archive.TryAdd(row, new(row.Variable, row.Value, file, _events, style));
         }
 
@@ -483,7 +555,11 @@ internal static class ClassicQuestRun
                 Settle();
                 return true;
             }
-            catch (Exception error) when (Expected(error)) { Stop("travel to " + map, error); return false; }
+            catch (Exception error) when (Expected(error))
+            {
+                Stop("travel to " + map, error);
+                return false;
+            }
         }
 
         private void Visit(bool violent)
@@ -502,7 +578,12 @@ internal static class ClassicQuestRun
                 // Where somebody died before, others walk around, and nobody walks on badly hurt.
                 if (Mines.ContainsKey((map, site.Tile, site.Elevation)) && random.Next(6) != 0) continue;
                 Mend();
-                Act("step", () => { Approach(site.Tile, site.Elevation); if (site.Elevation == player.Elevation) player.Spatial.Step(); Ride(); });
+                Act("step", () =>
+                {
+                    Approach(site.Tile, site.Elevation);
+                    if (site.Elevation == player.Elevation) player.Spatial.Step();
+                    Ride();
+                });
                 if (player.HitPoints <= 0) Mines.TryAdd((map, site.Tile, site.Elevation), true);
             }
             // Whoever the plan needs always gets a visit; the rest of the town only now and then.
@@ -525,11 +606,20 @@ internal static class ClassicQuestRun
                     if (_told && Mind(serial) is { } sought && _goals.Any(row => row.Program == sought))
                         Console.WriteLine($"    meets {target.Variable} {sought} {serial} on {Path.GetFileNameWithoutExtension(player.MapPath)}: tile {player.ActorMotion.Tile(map, there)}/{there.Elevation} player {player.Tile}/{player.Elevation} flags {there.Flags:x} phase {player.Combat.Phase} dead {player.Combat.Dead(serial)} ended {Ended}");
                     if (Ended || player.MapPath != map) return;
-                    if (player.Actors.Contains(serial)) { Meet(serial); Doom("meeting " + Mind(serial)); }
+                    if (player.Actors.Contains(serial))
+                    {
+                        Meet(serial);
+                        Doom("meeting " + Mind(serial));
+                    }
                     else if (player.Animations.Program(serial) is not null) Handle(serial, action => player.Animations.UseOn(serial, action));
-                    else if (player.Doors.Program(serial) is not null) Handle(serial, action => { player.Doors.Send(serial, action); return true; });
+                    else if (player.Doors.Program(serial) is not null) Handle(serial, action =>
+                    {
+                        player.Doors.Send(serial, action);
+                        return true;
+                    });
                 }
-                Collect(); Doom("things and doors");
+                Collect();
+                Doom("things and doors");
                 Gain();
                 Act("wait", () => player.Doors.PassTime(600));
                 Doom("waiting");
@@ -540,7 +630,11 @@ internal static class ClassicQuestRun
                 foreach (var floor in player.Level.Objects.TopLevelObjects.Where(row => row.Tile >= 0 && row.Elevation != player.Elevation && row.Prototype.ObjectType is 1 or 2).GroupBy(row => row.Elevation).Select(row => row.First()).ToArray())
                 {
                     if (Ended || player.MapPath != map) return;
-                    Act("floor", () => { Approach(floor.Tile, floor.Elevation); player.Doors.PassTime(700); });
+                    Act("floor", () =>
+                    {
+                        Approach(floor.Tile, floor.Elevation);
+                        player.Doors.PassTime(700);
+                    });
                 }
             // Places the plan wants somebody led to.
             foreach (var hex in _haunts)
@@ -572,11 +666,19 @@ internal static class ClassicQuestRun
             foreach (var serial in crowd.Count == 0 ? rows : [.. rows, .. player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1).Select(row => row.Serial).Except(rows)])
                 {
                     if (Ended || player.MapPath != map) return;
-                    if (!player.Actors.Contains(serial)) { if (!Calm && (violent || random.Next(3) == 0)) Damage(serial); continue; }
+                    if (!player.Actors.Contains(serial))
+                    {
+                        if (!Calm && (violent || random.Next(3) == 0)) Damage(serial);
+                        continue;
+                    }
                     if (player.Combat.Dead(serial) || player.Actors.Program(serial) is not { } mind) continue;
                     // Early rounds only take on whoever the quest wants dead.
                     if (!Asked(mind.Identity, "destroy_p_proc") && !crowd.Overlaps(_map.Plan.Tolls(mind.Identity)) && (Calm || violent ? Calm || random.Next(3) == 0 : random.Next(3) != 0 || !_map.SettlesByDeath(target.Variable, mind.Identity))) continue;
-                    Act("kill", () => { player.Combat.RecordHealth(map, serial, null, 0, 20); player.Actors.Dispatch(serial, 18, sourceObject: Dude); });
+                    Act("kill", () =>
+                    {
+                        player.Combat.RecordHealth(map, serial, null, 0, 20);
+                        player.Actors.Dispatch(serial, 18, sourceObject: Dude);
+                    });
                     Collect();
                 }
             if (_told) Console.WriteLine($"    fought {target.Variable} on {Path.GetFileNameWithoutExtension(player.MapPath)} 373={player.Doors.Globals.GetValueOrDefault(373)} 377={player.Doors.Globals.GetValueOrDefault(377)} cost {Cost():0.0} best {_best:0.0}");
@@ -620,21 +722,28 @@ internal static class ClassicQuestRun
                 foreach (var mine in player.Inventory.Carried.OrderBy(row => row.Object.Pid == ClassicInventory.CurrencyPid ? 0 : _map.Wanted.Contains(row.Object.Pid) ? 2 : 1))
                 {
                     if (price <= 0) break;
-                    var each = player.Worth(mine, 1); if (each <= 0 || _map.Wanted.Contains(mine.Object.Pid) && mine.Object.Pid != ClassicInventory.CurrencyPid) continue;
+                    var each = player.Worth(mine, 1);
+                    if (each <= 0 || _map.Wanted.Contains(mine.Object.Pid) && mine.Object.Pid != ClassicInventory.CurrencyPid) continue;
                     var count = Math.Min(mine.Amount, (price + each - 1) / each);
-                    offer.Add((mine.Id, count)); price -= count * each;
+                    offer.Add((mine.Id, count));
+                    price -= count * each;
                 }
                 if (price <= 0 && player.Trade(wanted, offer) is null) Interlocked.Increment(ref _bought);
             }
             // Many a door opens for cash. What nobody asks for is sold for as much of it as the trader has.
             if (player.Pockets(merchant).FirstOrDefault(row => row.Object.Pid == ClassicInventory.CurrencyPid) is not { } till) return;
-            var sum = Math.Min(till.Amount, Savings - Carries(ClassicInventory.CurrencyPid)); if (sum <= 0) return;
-            var sold = new List<(string, int)>(); var worth = 0;
+            var sum = Math.Min(till.Amount, Savings - Carries(ClassicInventory.CurrencyPid));
+            if (sum <= 0) return;
+            var sold = new List<(string, int)>();
+            var worth = 0;
             foreach (var mine in player.Inventory.Carried.Where(row => row.Object.Pid != ClassicInventory.CurrencyPid && !_wanted.ContainsKey(row.Object.Pid) && !_map.Wanted.Contains(row.Object.Pid)).OrderByDescending(row => player.Worth(row, 1)))
             {
                 if (worth >= sum) break;
-                var each = player.Worth(mine, 1); if (each <= 0) continue;
-                var count = Math.Min(mine.Amount, (sum - worth + each - 1) / each); sold.Add((mine.Id, count)); worth += count * each;
+                var each = player.Worth(mine, 1);
+                if (each <= 0) continue;
+                var count = Math.Min(mine.Amount, (sum - worth + each - 1) / each);
+                sold.Add((mine.Id, count));
+                worth += count * each;
             }
             if (worth > 0) player.Trade([(till.Id, Math.Min(sum, worth))], sold);
         }
@@ -704,7 +813,11 @@ internal static class ClassicQuestRun
             var central = _goals.Any(row => row.Program == program.Identity) || random.Next(5) == 0;
             if (Answers(8) && central)
                 foreach (var skill in new[] { 6, 7, 9, 11, 12, 13, 17 }.SelectMany(skill => Enumerable.Repeat(skill, _practice.Contains(skill) ? 6 : 1)))
-                    Act("skill", () => { player.Doors.Applied = (serial + 1, 0, skill); try { send(8); } finally { player.Doors.Applied = null; } });
+                    Act("skill", () =>
+                    {
+                        player.Doors.Applied = (serial + 1, 0, skill);
+                        try { send(8); } finally { player.Doors.Applied = null; }
+                    });
             if (Answers(7) && central && (!Calm || Asked(program.Identity, "use_obj_on_p_proc")))
                 foreach (var item in player.Inventory.ScriptEquipment().Everything(Dude)
                     .Where(item => player.Inventory.ScriptEquipment().Find(item.ObjectHandle) is { } carried && Known(program).Contains(carried.Pid ?? 0)).OrderBy(_ => random.Next()).Take(12).ToArray())
@@ -747,12 +860,23 @@ internal static class ClassicQuestRun
             {
                 if (_over()) return;
                 bool Holds(Fallout1NativeMapObject row) => _wanted.ContainsKey(row.Pid) || row.Inventory.Any(Holds);
-                void Say(string why) { if (_told && Holds(host)) Console.WriteLine($"    kept {target.Variable} {host.Serial} pid {host.Pid} on {Path.GetFileNameWithoutExtension(player.MapPath)}: {why}"); }
+                void Say(string why)
+                {
+                    if (_told && Holds(host)) Console.WriteLine($"    kept {target.Variable} {host.Serial} pid {host.Pid} on {Path.GetFileNameWithoutExtension(player.MapPath)}: {why}");
+                }
                 try
                 {
                     player.PrepareRelocation(new(Dude, -1, host.Tile, host.Elevation, true)).Invoke();
-                    if (_travelled()) { Say("led away"); continue; }
-                    if (host.Elevation != player.Elevation || (host.Flags & 1) != 0 || player.Inventory.Taken(player.MapPath, host.Serial)) { Say($"player on {player.Elevation}, flags {host.Flags:x}"); continue; }
+                    if (_travelled())
+                    {
+                        Say("led away");
+                        continue;
+                    }
+                    if (host.Elevation != player.Elevation || (host.Flags & 1) != 0 || player.Inventory.Taken(player.MapPath, host.Serial))
+                    {
+                        Say($"player on {player.Elevation}, flags {host.Flags:x}");
+                        continue;
+                    }
                     var answered = false;
                     if (host.Prototype is { ObjectType: 0, Subtype: 1 } && player.Animations.Contains(host.Serial))
                     {
@@ -778,10 +902,20 @@ internal static class ClassicQuestRun
                         }
                         for (var attempt = 0; attempt < 25 && answered && !Shut(); attempt++) answered = player.Animations.UseOn(host.Serial, 6);
                     }
-                    if (answered) { if (player.Sneaking) player.ApplySkill(ClassicPlayerSession.Sneak, 0); Say($"{player.Animations.Program(host.Serial)?.Identity} answered"); Settle(); continue; }
+                    if (answered)
+                    {
+                        if (player.Sneaking) player.ApplySkill(ClassicPlayerSession.Sneak, 0);
+                        Say($"{player.Animations.Program(host.Serial)?.Identity} answered");
+                        Settle();
+                        continue;
+                    }
                     if (Holds(host))
                     {
-                        foreach (var skill in new[] { ClassicPlayerSession.Lockpick, 11 }) { _practice.Add(skill); for (var attempt = 0; attempt < 25 && player.Level.Objects.TopLevelObjects.First(row => row.Serial == host.Serial) is { InstanceFlags: var lid } && (lid & 0x02000000) != 0; attempt++) _ = player.UseSkillOn(skill, host.Serial + 1); }
+                        foreach (var skill in new[] { ClassicPlayerSession.Lockpick, 11 })
+                        {
+                            _practice.Add(skill);
+                            for (var attempt = 0; attempt < 25 && player.Level.Objects.TopLevelObjects.First(row => row.Serial == host.Serial) is { InstanceFlags: var lid } && (lid & 0x02000000) != 0; attempt++) _ = player.UseSkillOn(skill, host.Serial + 1);
+                        }
                         if (player.Sneaking) player.ApplySkill(ClassicPlayerSession.Sneak, 0);
                     }
                     foreach (var item in player.Inventory.Contents(host.Serial).OrderBy(item => _wanted.ContainsKey(item.Object.Pid) ? 0 : 1).ToArray())
@@ -789,7 +923,9 @@ internal static class ClassicQuestRun
                             player.Inventory.Take(host.Serial, item.Id);
                 }
                 catch (InvalidOperationException error) // Locked, or too heavy to carry.
-                { Say($"{error.Message} sneak {player.SkillOf(8)} locks {player.SkillOf(9)} hidden {player.Sneaking} lid {player.Level.Objects.TopLevelObjects.First(row => row.Serial == host.Serial).InstanceFlags:x} doors {player.Doors.External("quarters")}"); }
+                {
+                    Say($"{error.Message} sneak {player.SkillOf(8)} locks {player.SkillOf(9)} hidden {player.Sneaking} lid {player.Level.Objects.TopLevelObjects.First(row => row.Serial == host.Serial).InstanceFlags:x} doors {player.Doors.External("quarters")}");
+                }
                 catch (Exception error) when (Expected(error)) { Stop("take", error); }
             }
             // What scripts and people have left lying about.
@@ -824,15 +960,24 @@ internal static class ClassicQuestRun
         private static readonly ConcurrentDictionary<(string Map, int Tile, int Elevation), bool> Mines = [];
         private void Mend()
         {
-            try { for (var day = 0; day < 4 && !Ended && player.Combat.Active != true && player.HitPoints * 5 < player.Combat.MaximumHitPoints(Dude) * 3; day++) player.Road(864000); }
+            try
+            {
+                for (var day = 0; day < 4 && !Ended && player.Combat.Active != true && player.HitPoints * 5 < player.Combat.MaximumHitPoints(Dude) * 3; day++) player.Road(864000);
+            }
             catch (Exception error) when (Expected(error)) { Stop("rest", error); }
         }
 
         private void Act(string kind, Action action)
         {
             if (Ended) return;
-            Interlocked.Increment(ref ClassicQuestRun._events); _events++; _last = kind;
-            try { Timed(kind, action); Timed("answers", Converse); }
+            Interlocked.Increment(ref ClassicQuestRun._events);
+            _events++;
+            _last = kind;
+            try
+            {
+                Timed(kind, action);
+                Timed("answers", Converse);
+            }
             catch (Exception error) when (Expected(error)) { Stop(kind, error); }
             Timed("settle", Settle);
         }
@@ -874,7 +1019,10 @@ internal static class ClassicQuestRun
                     if (_told) Console.WriteLine($"    calls {target.Variable} {(player.Actors.Program(caller) ?? player.Animations.Program(caller))?.Identity}: open {player.Doors.Conversation is not null}");
                     Converse();
                 }
-                _ = player.TakeWorldMap(); _ = player.TakeBarter(); _ = player.TakeTravel(); player.PendingFilms.Clear();
+                _ = player.TakeWorldMap();
+                _ = player.TakeBarter();
+                _ = player.TakeTravel();
+                player.PendingFilms.Clear();
                 if (player.Combat.Active == true && player.Combat.PendingStrike is null) player.Combat.EndByScript();
                 player.SettleConsequences();
             }

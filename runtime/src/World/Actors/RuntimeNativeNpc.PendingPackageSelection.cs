@@ -66,10 +66,15 @@ internal partial class RuntimeNativeNpc
         }
         var source = saved.Package is { } package ? _aiStack!.GetEffective(package) : null;
         _requestedSelection = new(source, source is null ? null : FalloutScriptPackage.Read(source));
-        _selectedSourcePackage = saved.Package; _sourceSelectionKnown = true;
-        _aiError = saved.Error; _failedPackage = saved.FailedPackage; _packageIdleError = saved.IdleError;
-        _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
-        _aiQuestRevision = saved.QuestRevision; _aiActivityRevision = saved.ActivityRevision;
+        _selectedSourcePackage = saved.Package;
+        _sourceSelectionKnown = true;
+        _aiError = saved.Error;
+        _failedPackage = saved.FailedPackage;
+        _packageIdleError = saved.IdleError;
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
+        _aiActivityRevision = saved.ActivityRevision;
         _selectionCaptureBlocker = FalloutActorPendingPackageSelection.CaptureBlocker;
         Transform = ReadFurniturePose(saved.Pose);
     }

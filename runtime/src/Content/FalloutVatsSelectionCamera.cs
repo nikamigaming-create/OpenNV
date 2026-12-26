@@ -78,13 +78,15 @@ internal sealed class FalloutVatsCameraTransition
     {
         if (!float.IsFinite(start) || !float.IsFinite(target) || !float.IsFinite(duration))
             throw new InvalidDataException("VATS camera transition inputs are invalid.");
-        _duration = _remaining = duration; _target = target;
+        _duration = _remaining = duration;
+        _target = target;
         float accumulated = 0, increment = .02f;
         for (var i = 0; i < 50; i++)
         {
             _samples[i] = start + accumulated / 99 * (target - start);
             _samples[99 - i] = start + (float)((99d - accumulated) / 99) * (target - start);
-            accumulated += increment; increment += .04f;
+            accumulated += increment;
+            increment += .04f;
         }
     }
 

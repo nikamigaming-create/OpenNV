@@ -92,7 +92,11 @@ internal sealed class ClassicGesturing(ClassicGestureLibrary library, RuntimeNat
     internal void Apply(double delta)
     {
         Advance(delta);
-        if (_playing is null && _from is null) { _applied = false; return; }
+        if (_playing is null && _from is null)
+        {
+            _applied = false;
+            return;
+        }
         for (var bone = 0; bone < _under.Length; bone++) _under[bone] = skeleton.Node.GetBonePose(bone);
         if (_playing is { } gesture) gesture.Clip.ApplyTransformChannels(gesture.Clip.Sequence.StartTime + (float)gesture.Seconds);
         var share = Mathf.SmoothStep(0f, 1f, (float)(_eased / EaseSeconds));

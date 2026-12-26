@@ -43,7 +43,10 @@ internal sealed record GunHandling(GunFeed Feed, GunWork? Work = null, GunTrigge
     internal IEnumerable<string> Pieces => new[] { Feed.Piece, Work?.Piece, Trigger is null ? null : "trigger", Round, Spin?.Piece }.OfType<string>().Distinct();
     internal void Validate(string name)
     {
-        void Require(bool good, string why) { if (!good) throw new InvalidDataException($"{name}: {why}"); }
+        void Require(bool good, string why)
+        {
+            if (!good) throw new InvalidDataException($"{name}: {why}");
+        }
         Require(Feed.Kind is "magazine" or "rounds", "unknown feed");
         Require(Three(Feed.Way).Length() is > .01f and < .5f && Three(Feed.Grab).IsFinite() && Feed.Each > 0, "feed has no way out");
         Require(Work is null || Three(Work.Way).Length() is > .01f and < .4f && Three(Work.Grab).IsFinite(), "work has no path");
@@ -118,9 +121,15 @@ internal sealed class WorkedGun
 
     internal WorkedGun(GunHandling how, IGunSupply supply)
     {
-        _how = how; _supply = supply;
-        _way = GunHandling.Three(how.Feed.Way); _feedGrab = GunHandling.Three(how.Feed.Grab);
-        if (how.Work is { } work) { _workWay = GunHandling.Three(work.Way); _workGrab = GunHandling.Three(work.Grab); }
+        _how = how;
+        _supply = supply;
+        _way = GunHandling.Three(how.Feed.Way);
+        _feedGrab = GunHandling.Three(how.Feed.Grab);
+        if (how.Work is { } work)
+        {
+            _workWay = GunHandling.Three(work.Way);
+            _workGrab = GunHandling.Three(work.Grab);
+        }
         Settle();
     }
 
@@ -142,19 +151,36 @@ internal sealed class WorkedGun
     /// <summary>As the gun lies when it was loaded some other way: from the bag, by a companion, or in an earlier sitting.</summary>
     internal void Settle()
     {
-        _known = _supply.Rounds; Seated = true; Carrying = Working = _drawn = false; Entering = null; _handful = 0;
-        Chambered = Chambers && !Dry; Caught = _how.Work is { Stays: true } && Dry; Open = _aim = Caught ? 1 : 0;
+        _known = _supply.Rounds;
+        Seated = true;
+        Carrying = Working = _drawn = false;
+        Entering = null;
+        _handful = 0;
+        Chambered = Chambers && !Dry;
+        Caught = _how.Work is { Stays: true } && Dry;
+        Open = _aim = Caught ? 1 : 0;
     }
 
     /// <summary>The count went down because the gun was fired.</summary>
     internal void Fired()
     {
-        _known = _supply.Rounds; _paid = false;
+        _known = _supply.Rounds;
+        _paid = false;
         if (!Chambers || _how.Work is not { } work) return;
-        if (!work.Springs) { Chambered = false; return; }
+        if (!work.Springs)
+        {
+            Chambered = false;
+            return;
+        }
         // Self-loading: the round just fired works the gun.
-        _kick = .11; Open = 1; Chambered = !Dry && (Seated || !Magazine);
-        if (Dry && work.Stays && Seated) { Caught = true; _kick = 0; }
+        _kick = .11;
+        Open = 1;
+        Chambered = !Dry && (Seated || !Magazine);
+        if (Dry && work.Stays && Seated)
+        {
+            Caught = true;
+            _kick = 0;
+        }
     }
 
     internal GunStep Step
@@ -177,17 +203,26 @@ internal sealed class WorkedGun
 
     internal void Advance(GunHands hands)
     {
-        Events.Clear(); Refusal = null; Chosen = null;
+        Events.Clear();
+        Refusal = null;
+        Chosen = null;
         if (_supply.Rounds < _known && !Working) Fired(); else if (_supply.Rounds != _known) Settle();
         var seconds = (float)Math.Clamp(hands.Seconds, 0, .1);
         if (hands.Button) Press();
         // Lost tracking keeps what is held where it is. It never lets go of it.
         if (hands.Tracked)
         {
-            var pressed = hands.Grip && !_gripped; var let = !hands.Grip && _gripped; _gripped = hands.Grip;
+            var pressed = hands.Grip && !_gripped;
+            var let = !hands.Grip && _gripped;
+            _gripped = hands.Grip;
             // The trigger held at the belt for a while changes to the next kind of ammunition.
-            var before = _choosing; _choosing = hands.Choose && hands.AtPouch && !Carrying && !Working ? _choosing + seconds : 0;
-            if (_choosing >= .8 && before < .8) { Chosen = _supply.Next(); if (Chosen is null) Refusal = "You carry no other ammunition for this weapon."; else Events.Add(GunEvent.Click); }
+            var before = _choosing;
+            _choosing = hands.Choose && hands.AtPouch && !Carrying && !Working ? _choosing + seconds : 0;
+            if (_choosing >= .8 && before < .8)
+            {
+                Chosen = _supply.Next();
+                if (Chosen is null) Refusal = "You carry no other ammunition for this weapon."; else Events.Add(GunEvent.Click);
+            }
             if (pressed) Take(hands);
             if (Carrying) Carry(hands);
             if (Working) Follow(hands.Other);
@@ -202,83 +237,184 @@ internal sealed class WorkedGun
         if (Latched && (!Magazine || _how.Feed.Open))
         {
             // Under an open cover the same catch lets go of what is spent. With a full one in place it shuts.
-            if (Magazine && Open >= .9f && Seated && (_supply.Switching || _supply.Rounds < _supply.Capacity && !_fresh)) { Drop(); return; }
-            _aim = Open < .5f ? 1 : 0; Events.Add(GunEvent.Click); return;
+            if (Magazine && Open >= .9f && Seated && (_supply.Switching || _supply.Rounds < _supply.Capacity && !_fresh))
+            {
+                Drop();
+                return;
+            }
+            _aim = Open < .5f ? 1 : 0;
+            Events.Add(GunEvent.Click);
+            return;
         }
-        if (!Magazine) { Refusal = "It is loaded one round at a time."; return; }
-        if (Caught && Seated && !Dry) { Caught = false; _drawn = true; return; }
+        if (!Magazine)
+        {
+            Refusal = "It is loaded one round at a time.";
+            return;
+        }
+        if (Caught && Seated && !Dry)
+        {
+            Caught = false;
+            _drawn = true;
+            return;
+        }
         if (Seated) Drop();
     }
 
     private void Drop()
     {
         var keep = Chambered && !_supply.Switching ? _supply.Use : 0;
-        try { if (_supply.Rounds > keep) _supply.Return(keep); }
-        catch (InvalidOperationException error) { Refusal = error.Message; return; }
-        _known = _supply.Rounds; Seated = _fresh = false; Entering = null; if (keep == 0) Chambered = false; Events.Add(GunEvent.Eject);
+        try
+        {
+            if (_supply.Rounds > keep) _supply.Return(keep);
+        }
+        catch (InvalidOperationException error)
+        {
+            Refusal = error.Message;
+            return;
+        }
+        _known = _supply.Rounds;
+        Seated = _fresh = false;
+        Entering = null;
+        if (keep == 0) Chambered = false;
+        Events.Add(GunEvent.Eject);
     }
 
     private void Take(GunHands hands)
     {
         if (Carrying || Working) return;
-        var work = _workGrab + _workWay * Open; var feed = Magazine && Seated && _how.Feed.Pull && !Closed ? hands.Other.DistanceTo(_feedGrab) : float.MaxValue;
+        var work = _workGrab + _workWay * Open;
+        var feed = Magazine && Seated && _how.Feed.Pull && !Closed ? hands.Other.DistanceTo(_feedGrab) : float.MaxValue;
         var reach = _how.Work is null ? float.MaxValue : hands.Other.DistanceTo(work);
         if (feed < Near && feed < reach)
         {
-            Drop(); if (!Seated) { Events.Clear(); Carrying = true; _handful = 1; Events.Add(GunEvent.Draw); }
+            Drop();
+            if (!Seated)
+            {
+                Events.Clear();
+                Carrying = true;
+                _handful = 1;
+                Events.Add(GunEvent.Draw);
+            }
             return;
         }
         if (reach < Near)
         {
-            Working = true; _from = (hands.Other.Dot(_workWay) / _workWay.LengthSquared()) - Open; _drawn = Open >= .9f && (_drawn || Caught); _kick = 0;
+            Working = true;
+            _from = (hands.Other.Dot(_workWay) / _workWay.LengthSquared()) - Open;
+            _drawn = Open >= .9f && (_drawn || Caught);
+            _kick = 0;
             return;
         }
         if (!hands.AtPouch) return;
-        if (!_supply.Spare) { Refusal = "No ammunition for this weapon."; return; }
-        Carrying = true; _away = true; _handful = Magazine ? 1 : Math.Max(_how.Feed.Each, 4); Events.Add(GunEvent.Draw);
+        if (!_supply.Spare)
+        {
+            Refusal = "No ammunition for this weapon.";
+            return;
+        }
+        Carrying = true;
+        _away = true;
+        _handful = Magazine ? 1 : Math.Max(_how.Feed.Each, 4);
+        Events.Add(GunEvent.Draw);
     }
 
     private void Carry(GunHands hands)
     {
-        var off = hands.Other - _feedGrab; var length = _way.Length(); var along = off.Dot(_way) / length; var across = off - _way * (along / length);
+        var off = hands.Other - _feedGrab;
+        var length = _way.Length();
+        var along = off.Dot(_way) / length;
+        var across = off - _way * (along / length);
         // The real hand may stop short, so anywhere between there and the true line is on the way in.
-        var wide = Short - _way * (Short.Dot(_way) / (length * length)); var aside = wide.LengthSquared() < .000001f ? across.Length() : across.DistanceTo(wide * Math.Clamp(across.Dot(wide) / wide.LengthSquared(), 0, 1));
+        var wide = Short - _way * (Short.Dot(_way) / (length * length));
+        var aside = wide.LengthSquared() < .000001f ? across.Length() : across.DistanceTo(wide * Math.Clamp(across.Dot(wide) / wide.LengthSquared(), 0, 1));
         along -= Short.Dot(_way) / length;
-        if (!_away) { _away = aside > Mouth || along > length * .7f; if (!_away) { Entering = null; return; } }
+        if (!_away)
+        {
+            _away = aside > Mouth || along > length * .7f;
+            if (!_away)
+            {
+                Entering = null;
+                return;
+            }
+        }
         var room = Magazine ? !Seated : _supply.Switching || _supply.Rounds < _supply.Capacity;
         // The mouth is forgiving to get into and holds on to what is in it.
         if (Entering is null && (!room || aside > Mouth || along > length * 1.25f || along < length * .35f)) return;
-        if (_how.Feed.Open && Open < .9f) { Entering = null; Refusal = Near > aside ? "Open it first." : null; return; }
-        if (Entering is not null && (aside > Mouth * 1.8f || along > length * 1.4f)) { Entering = null; return; }
+        if (_how.Feed.Open && Open < .9f)
+        {
+            Entering = null;
+            Refusal = Near > aside ? "Open it first." : null;
+            return;
+        }
+        if (Entering is not null && (aside > Mouth * 1.8f || along > length * 1.4f))
+        {
+            Entering = null;
+            return;
+        }
         Entering = Math.Clamp(along, 0, length);
         if (along > Home) return;
-        if (!_paid && _supply.Spare && !_supply.Pay()) { Entering = length; _away = false; Refusal = "Reloading takes 2 action points on your turn."; return; }
+        if (!_paid && _supply.Spare && !_supply.Pay())
+        {
+            Entering = length;
+            _away = false;
+            Refusal = "Reloading takes 2 action points on your turn.";
+            return;
+        }
         // One payment covers filling a gun that takes its rounds singly.
-        _paid = !Magazine; int loaded;
+        _paid = !Magazine;
+        int loaded;
         try
         {
             // Rounds of another kind come out before the first of the new ones goes in.
-            if (!Magazine && _supply.Switching && _supply.Rounds > 0) { _supply.Return(0); Chambered = false; }
+            if (!Magazine && _supply.Switching && _supply.Rounds > 0)
+            {
+                _supply.Return(0);
+                Chambered = false;
+            }
             loaded = _supply.Load(Magazine ? int.MaxValue : _how.Feed.Each);
         }
-        catch (InvalidOperationException error) { Entering = null; _away = false; Refusal = error.Message; return; }
-        _known = _supply.Rounds; Entering = null; Events.Add(GunEvent.Insert);
-        if (Magazine) { Seated = _fresh = true; Carrying = false; return; }
-        _handful -= Math.Max(1, loaded); _away = false;
-        if (_handful <= 0 || !_supply.Spare || _known >= _supply.Capacity) { Carrying = false; _handful = 0; }
+        catch (InvalidOperationException error)
+        {
+            Entering = null;
+            _away = false;
+            Refusal = error.Message;
+            return;
+        }
+        _known = _supply.Rounds;
+        Entering = null;
+        Events.Add(GunEvent.Insert);
+        if (Magazine)
+        {
+            Seated = _fresh = true;
+            Carrying = false;
+            return;
+        }
+        _handful -= Math.Max(1, loaded);
+        _away = false;
+        if (_handful <= 0 || !_supply.Spare || _known >= _supply.Capacity)
+        {
+            Carrying = false;
+            _handful = 0;
+        }
     }
 
     private void Follow(Vector3 other)
     {
-        Open = Math.Clamp((other.Dot(_workWay) / _workWay.LengthSquared()) - _from, 0, 1); _aim = Open;
+        Open = Math.Clamp((other.Dot(_workWay) / _workWay.LengthSquared()) - _from, 0, 1);
+        _aim = Open;
         if (Open >= .9f && !_drawn)
         {
-            _drawn = true; Events.Add(GunEvent.Pull);
+            _drawn = true;
+            Events.Add(GunEvent.Pull);
             if (Chambered)
             {
                 // Working a loaded gun throws out the round that was up. It goes back to the bag.
                 Chambered = false;
-                try { _supply.Return(Math.Max(0, _supply.Rounds - _supply.Use)); _known = _supply.Rounds; Events.Add(GunEvent.LiveRound); }
+                try
+                {
+                    _supply.Return(Math.Max(0, _supply.Rounds - _supply.Use));
+                    _known = _supply.Rounds;
+                    Events.Add(GunEvent.LiveRound);
+                }
                 catch (InvalidOperationException error) { Refusal = error.Message; }
             }
         }
@@ -290,21 +426,40 @@ internal sealed class WorkedGun
     {
         if (Working)
         {
-            Working = false; var work = _how.Work!;
-            Caught = work.Stays && Open >= .9f && Seated && Dry; _aim = Caught ? 1 : work.Springs ? 0 : Open;
-            if (Caught) { _drawn = false; Events.Add(GunEvent.CaughtOpen); }
+            Working = false;
+            var work = _how.Work!;
+            Caught = work.Stays && Open >= .9f && Seated && Dry;
+            _aim = Caught ? 1 : work.Springs ? 0 : Open;
+            if (Caught)
+            {
+                _drawn = false;
+                Events.Add(GunEvent.CaughtOpen);
+            }
             // What does not spring back is nudged the last little way, as a detent would.
             else if (!work.Springs) _aim = Open < .25f ? 0 : Open > .75f ? 1 : Open;
         }
         if (!Carrying) return;
         // Let go in the mouth of the gun it stays in the hand's reach; anywhere else it goes back to the belt.
-        Carrying = false; Entering = null; _handful = 0; Events.Add(atPouch ? GunEvent.PutBack : GunEvent.Eject);
+        Carrying = false;
+        Entering = null;
+        _handful = 0;
+        Events.Add(atPouch ? GunEvent.PutBack : GunEvent.Eject);
     }
 
     private void Return(float seconds)
     {
-        if (_kick > 0) { _kick -= seconds; Open = _kick > 0 ? (float)Math.Clamp(_kick / .11 * 1.4, 0, 1) : 0; _aim = 0; return; }
-        if (Caught) { Open = 1; return; }
+        if (_kick > 0)
+        {
+            _kick -= seconds;
+            Open = _kick > 0 ? (float)Math.Clamp(_kick / .11 * 1.4, 0, 1) : 0;
+            _aim = 0;
+            return;
+        }
+        if (Caught)
+        {
+            Open = 1;
+            return;
+        }
         if (_how.Work is { Springs: true }) _aim = 0;
         Open = Mathf.MoveToward(Open, _aim, seconds * (_how.Work is { Springs: true } ? 16 : 5));
         if (Latched && Open >= .9f) _drawn = true;
@@ -315,7 +470,11 @@ internal sealed class WorkedGun
     {
         if (!_drawn) return;
         _drawn = _paid = _fresh = false;
-        if (Chambers && !Chambered && !Dry && Seated) { Chambered = true; Events.Add(GunEvent.Chamber); }
+        if (Chambers && !Chambered && !Dry && Seated)
+        {
+            Chambered = true;
+            Events.Add(GunEvent.Chamber);
+        }
         else Events.Add(GunEvent.Close);
     }
 }

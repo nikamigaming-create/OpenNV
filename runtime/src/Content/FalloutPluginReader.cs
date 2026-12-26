@@ -91,7 +91,11 @@ internal sealed class FalloutRecordCache(long budget, int capacity)
         }
         byte[] data;
         try { data = read.Value; }
-        catch { lock (_gate) _ = Finished(record, read); throw; }
+        catch
+        {
+            lock (_gate) _ = Finished(record, read);
+            throw;
+        }
         lock (_gate) if (Finished(record, read) && !_closed && data.Length <= budget) Keep(new(record, data));
         return data;
     }
@@ -100,7 +104,8 @@ internal sealed class FalloutRecordCache(long budget, int capacity)
     private bool Finished(FalloutPluginRecord record, Lazy<byte[]> read)
     {
         if (_reads.GetValueOrDefault(record) != read) return false;
-        _reads.Remove(record); _decodes++;
+        _reads.Remove(record);
+        _decodes++;
         return true;
     }
 
@@ -109,15 +114,30 @@ internal sealed class FalloutRecordCache(long budget, int capacity)
         while (_line.Count != 0 && (_bytes + kept.Data.Length > budget || _line.Count >= capacity))
         {
             var oldest = _line.Dequeue();
-            if (oldest.Asked) { oldest.Asked = false; _line.Enqueue(oldest); continue; }
-            _ = _kept.TryRemove(oldest.Record, out _); _bytes -= oldest.Data.Length;
+            if (oldest.Asked)
+            {
+                oldest.Asked = false;
+                _line.Enqueue(oldest);
+                continue;
+            }
+            _ = _kept.TryRemove(oldest.Record, out _);
+            _bytes -= oldest.Data.Length;
         }
-        _kept[kept.Record] = kept; _line.Enqueue(kept); _bytes += kept.Data.Length;
+        _kept[kept.Record] = kept;
+        _line.Enqueue(kept);
+        _bytes += kept.Data.Length;
     }
 
     internal void Close()
     {
-        lock (_gate) { _closed = true; _kept.Clear(); _line.Clear(); _reads.Clear(); _bytes = 0; }
+        lock (_gate)
+        {
+            _closed = true;
+            _kept.Clear();
+            _line.Clear();
+            _reads.Clear();
+            _bytes = 0;
+        }
     }
 }
 
@@ -334,9 +354,14 @@ internal sealed class FalloutPluginRecord
 
     private bool Seek(string signature, out byte[]? found)
     {
-        found = null; if (ReadObserver is not null || Made is not null) return false;
+        found = null;
+        if (ReadObserver is not null || Made is not null) return false;
         if (!IsCompressed) return _plugin.Look(_dataOffset, _storedSize, signature, out found);
-        foreach (var field in ParseSubrecords(ReadUncachedData())) if (field.Signature == signature) { found = field.Data.ToArray(); break; }
+        foreach (var field in ParseSubrecords(ReadUncachedData())) if (field.Signature == signature)
+        {
+            found = field.Data.ToArray();
+            break;
+        }
         return true;
     }
 
@@ -349,7 +374,11 @@ internal sealed class FalloutPluginRecord
     private IEnumerable<FalloutPluginSubrecord> KeepSubrecords()
     {
         var fields = new List<FalloutPluginSubrecord>();
-        foreach (var field in ParseSubrecords(_plugin.ReadShared(this))) { fields.Add(field); yield return field; }
+        foreach (var field in ParseSubrecords(_plugin.ReadShared(this)))
+        {
+            fields.Add(field);
+            yield return field;
+        }
         _plugin.KeepFields(this, [.. fields]);
     }
 
@@ -448,7 +477,11 @@ internal sealed class FalloutPlugin : IDisposable
     // A plugin that exists in memory alone. Its numbers are those of the whole load order, and FF is its own.
     private FalloutPlugin(string name, IReadOnlyList<string> loaded)
     {
-        Path = ""; Name = name; _masters = new ReadOnlyCollection<string>(loaded.ToArray()); _namespaces = _masters; _records = new ReadOnlyCollection<FalloutPluginRecord>([]);
+        Path = "";
+        Name = name;
+        _masters = new ReadOnlyCollection<string>(loaded.ToArray());
+        _namespaces = _masters;
+        _records = new ReadOnlyCollection<FalloutPluginRecord>([]);
         _injectedNamespaces = new ReadOnlyDictionary<uint, string>(new Dictionary<uint, string> { [0xff] = name });
     }
     internal static FalloutPlugin InMemory(string name, IReadOnlyList<string> loaded) => new(name, loaded);
@@ -462,7 +495,9 @@ internal sealed class FalloutPlugin : IDisposable
     /// <summary>The version that a file's header states for the program it was made with.</summary>
     internal static float ReadVersion(string path)
     {
-        using var stream = File.OpenRead(path); Span<byte> start = stackalloc byte[RecordHeaderSize + 10]; stream.ReadExactly(start);
+        using var stream = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[RecordHeaderSize + 10];
+        stream.ReadExactly(start);
         return start[..SignatureSize].SequenceEqual("TES4"u8) && start[RecordHeaderSize..][..SignatureSize].SequenceEqual("HEDR"u8)
             ? BinaryPrimitives.ReadSingleLittleEndian(start[(RecordHeaderSize + 6)..]) : throw new FalloutPluginFormatException($"Plugin header states no version: {path}");
     }
@@ -621,16 +656,19 @@ internal sealed class FalloutPlugin : IDisposable
         return result;
     }
 
-    private System.IO.MemoryMappedFiles.MemoryMappedFile? _map; private System.IO.MemoryMappedFiles.MemoryMappedViewAccessor? _view;
+    private System.IO.MemoryMappedFiles.MemoryMappedFile? _map;
+    private System.IO.MemoryMappedFiles.MemoryMappedViewAccessor? _view;
 
     /// <summary>Whether the fields that lie there could be read through; if so, a copy of the first one of that name, or null.</summary>
     internal bool Look(long at, int size, string signature, out byte[]? found)
     {
-        found = null; if (_handle is null || at < 0 || size < 0 || at > _length - size || signature.Length != SignatureSize) return false;
+        found = null;
+        if (_handle is null || at < 0 || size < 0 || at > _length - size || signature.Length != SignatureSize) return false;
         if (Volatile.Read(ref _view) is not { } view)
             lock (_viewGate)
             {
-                ObjectDisposedException.ThrowIf(_handle.IsClosed, this); EnsureUnchanged();
+                ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
+                EnsureUnchanged();
                 if (_view is null)
                 {
                     _map = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(_handle, null, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read, HandleInheritability.None, true);
@@ -642,19 +680,32 @@ internal sealed class FalloutPlugin : IDisposable
         try
         {
             view.SafeMemoryMappedViewHandle.ReadSpan((ulong)(view.PointerOffset + at), lent.AsSpan(0, size));
-            ReadOnlySpan<byte> data = lent.AsSpan(0, size); var offset = 0; uint? extended = null;
-            Span<byte> name = stackalloc byte[SignatureSize]; for (var index = 0; index < SignatureSize; index++) name[index] = (byte)signature[index];
+            ReadOnlySpan<byte> data = lent.AsSpan(0, size);
+            var offset = 0;
+            uint? extended = null;
+            Span<byte> name = stackalloc byte[SignatureSize];
+            for (var index = 0; index < SignatureSize; index++) name[index] = (byte)signature[index];
             while (offset < size)
             {
                 if (size - offset < SubrecordHeaderSize) return false;
-                var here = data.Slice(offset, SignatureSize); var declared = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + SignatureSize)..]); offset += SubrecordHeaderSize;
+                var here = data.Slice(offset, SignatureSize);
+                var declared = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + SignatureSize)..]);
+                offset += SubrecordHeaderSize;
                 if (here.SequenceEqual("XXXX"u8))
                 {
                     if (declared != sizeof(uint) || extended.HasValue || size - offset < sizeof(uint)) return false;
-                    extended = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]); offset += sizeof(uint); continue;
+                    extended = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+                    offset += sizeof(uint);
+                    continue;
                 }
-                var length = extended ?? declared; extended = null; if (length > size - offset) return false;
-                if (here.SequenceEqual(name)) { found = data.Slice(offset, (int)length).ToArray(); return true; }
+                var length = extended ?? declared;
+                extended = null;
+                if (length > size - offset) return false;
+                if (here.SequenceEqual(name))
+                {
+                    found = data.Slice(offset, (int)length).ToArray();
+                    return true;
+                }
                 offset += (int)length;
             }
             return !extended.HasValue;
@@ -700,7 +751,12 @@ internal sealed class FalloutPlugin : IDisposable
     public void Dispose()
     {
         _kept.Close();
-        lock (_viewGate) { _view?.Dispose(); _map?.Dispose(); _handle?.Dispose(); }
+        lock (_viewGate)
+        {
+            _view?.Dispose();
+            _map?.Dispose();
+            _handle?.Dispose();
+        }
     }
 
     internal void ValidateReadSource()

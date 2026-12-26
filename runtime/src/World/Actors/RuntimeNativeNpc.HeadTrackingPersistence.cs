@@ -37,7 +37,8 @@ internal partial class RuntimeNativeNpc
             throw new NotSupportedException("Head tracking has an active conversation-facing continuation.");
         var saved = new FalloutActorHeadTrackingSnapshot(HeadTrackingBinding(), _headTargets.Capture(), _headPose?.Capture(),
             _headOverrideName is null ? null : Skeleton.FloatExtraData.Get(_headPart!.TargetNode, _headOverrideName), _headError);
-        saved.Validate(); return saved;
+        saved.Validate();
+        return saved;
     }
 
     private void BindHeadTrackingPersistence(FalloutReferenceInstance? referenceState = null)
@@ -82,7 +83,8 @@ internal partial class RuntimeNativeNpc
         _headTargets!.Restore(saved.Targets);
         if (_headOverrideName is { } name) Skeleton.FloatExtraData.Restore(_headPart!.TargetNode, name, saved.OverrideValue!.Value);
         if (saved.Pose is { } pose) _headPose!.Restore(pose);
-        _headError = saved.Error; _headRestore = null;
+        _headError = saved.Error;
+        _headRestore = null;
     }
 
     private void RetainHeadTracking()

@@ -10,7 +10,8 @@ internal static partial class QuestGraphAudit
 
         internal void Inspect(string scope, int fieldOrdinal, ReadOnlyMemory<byte> data)
         {
-            ++Bodies; Bytes += data.Length;
+            ++Bodies;
+            Bytes += data.Length;
             try
             {
                 var statements = FalloutCompiledScript.Decode(data.Span);
@@ -30,7 +31,8 @@ internal static partial class QuestGraphAudit
                         disposition = "operands-and-expressions-decoded"
                     }));
                 }
-                ++DecodedBodies; DecodedBytes += data.Length;
+                ++DecodedBodies;
+                DecodedBytes += data.Length;
             }
             catch (InvalidDataException error)
             {

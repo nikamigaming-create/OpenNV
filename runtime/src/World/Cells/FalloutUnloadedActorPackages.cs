@@ -54,7 +54,8 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
     /// <param name="counts">Leaves out routines that the asker takes no notice of.</param>
     internal FalloutPluginRecord? Due(FalloutFormKey actor, Func<FalloutPluginRecord, bool>? counts = null, bool settle = false)
     {
-        var state = world.Get(actor); var events = _actors.GetValueOrDefault(actor);
+        var state = world.Get(actor);
+        var events = _actors.GetValueOrDefault(actor);
         if (!_evaluating.Add(actor)) return null;
         try
         {
@@ -191,7 +192,8 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
                 prior.Active?.Form != pendingStart.Package || prior.Revision != pendingStart.EventRevision ||
                 prior.LastEvent != pendingStart.LastEvent || prior.LastPackage != pendingStart.LastPackage))
                 throw new InvalidDataException("Unloaded pending Sandbox start differs from its consumed lifecycle.");
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             pendingStart.RestoreEvents(records, state, events);
             return;
         }
@@ -202,7 +204,8 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
                 prior.Active?.Form != motionFailure.Package || prior.Revision != motionFailure.EventRevision ||
                 prior.LastEvent != motionFailure.LastEvent || prior.LastPackage != motionFailure.LastPackage))
                 throw new InvalidDataException("Unloaded Sandbox motion differs from its stopped lifecycle.");
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             motionFailure.RestoreEvents(records, state, events);
             return;
         }
@@ -214,13 +217,15 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
                 prior.LastEvent != sandbox.LastEvent || prior.LastPackage != sandbox.LastPackage))
                 throw new InvalidDataException("Unloaded Sandbox differs from its stopped lifecycle.");
             // The resident owner restores the exact history into fresh events.
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             return;
         }
         if (state.DeferredPackageContinuation is { } deferred)
         {
             deferred.BindNative(records, state, events);
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             return;
         }
         // What was begun out of sight and could not be written down in full is begun again from where they stand. Their old way led
@@ -240,7 +245,8 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
         if (_actors.TryGetValue(actor, out var previous))
         {
             if (previous.Error is { } failure) throw new NotSupportedException(failure);
-            active = previous.Active; done = previous.Done;
+            active = previous.Active;
+            done = previous.Done;
         }
         else
         {
@@ -304,6 +310,9 @@ internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack re
         catch (Exception error) when (_unseen && FalloutReferenceWorld.RoutineFault(error))
         { FalloutPackageParts.Report(package.Form, $"what is left of its {kind} script for {actor}: {error.Message}"); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FileNotFoundException)
-        { state.ScriptError ??= $"Package {kind} {package.Form}: {error.Message}"; throw; }
+        {
+            state.ScriptError ??= $"Package {kind} {package.Form}: {error.Message}";
+            throw;
+        }
     }
 }

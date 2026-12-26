@@ -53,15 +53,19 @@ internal sealed partial class NativePluginExecutionDomain
 
     private static byte[] Payload(Action<BinaryWriter> write)
     {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, Utf8, true);
-        write(writer); writer.Flush();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, Utf8, true);
+        write(writer);
+        writer.Flush();
         if (stream.Length > MaximumPayload) throw new InvalidDataException("Native-domain payload exceeds its budget.");
         return stream.ToArray();
     }
     private static void WriteText(BinaryWriter writer, string text)
     {
         if (text.IndexOf('\0') >= 0) throw new ArgumentException("Native-domain text contains NUL.");
-        var bytes = Utf8.GetBytes(text); writer.Write(checked((uint)bytes.Length)); writer.Write(bytes);
+        var bytes = Utf8.GetBytes(text);
+        writer.Write(checked((uint)bytes.Length));
+        writer.Write(bytes);
     }
     private static BinaryReader Reader(byte[] bytes) => new(new MemoryStream(bytes, false), Utf8, false);
     private static string ReadText(BinaryReader reader)

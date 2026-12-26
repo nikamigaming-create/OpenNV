@@ -16,7 +16,8 @@ internal static class OwnedScriptedTopicSelectionProbe
         var expected = new FalloutFormKey("Fallout3.esm", 0x854f7);
         var info = topic.Infos.Single(value => value.Record.FormKey == expected);
         var sourceHash = SHA256.HashData(info.Record.ReadData());
-        var quests = new FalloutQuestState(records); quests.EnterStage(quest.FormKey, 20);
+        var quests = new FalloutQuestState(records);
+        quests.EnterStage(quest.FormKey, 20);
         var slots = FalloutScriptLocals.Read(FalloutScriptLocals.AttachedScript(records, quest)!);
         var index = slots["bullyConv"];
         var identity = FalloutDialogueSpeaker.Read(records, FalloutDialogueTopic.RequiredForm(caller, "NAME"));
@@ -36,7 +37,8 @@ internal static class OwnedScriptedTopicSelectionProbe
         scripts.ExecuteResult(info, caller.FormKey, false);
         if (quests.Variable(quest.FormKey, index) != 1)
             throw new InvalidDataException("Original immediate end block did not execute at dialogue generation.");
-        var cold = new FalloutQuestState(records); cold.Restore(quests.Capture());
+        var cold = new FalloutQuestState(records);
+        cold.Restore(quests.Capture());
         if (cold.Variable(quest.FormKey, index) != 1 || !sourceHash.SequenceEqual(SHA256.HashData(info.Record.ReadData())))
             throw new InvalidDataException("Immediate source result lost its cold quest value or changed source bytes.");
         Console.WriteLine($"OPENNV_OWNED_IMMEDIATE_DIALOGUE_PASS info={expected} speaker={caller.FormKey} " +
@@ -56,14 +58,17 @@ internal static class OwnedScriptedTopicSelectionProbe
         var identity = FalloutDialogueSpeaker.Read(records, FalloutDialogueTopic.RequiredForm(actor, "NAME"));
         var topic = FalloutDialogueTopic.Read(records, topicId);
         var quest = FalloutDialogueTopic.Find(records, "QUST", questId);
-        var package = packageIdentity == "none" ? (FalloutFormKey?)null : Parse(packageIdentity); var expected = Parse(expectedIdentity);
+        var package = packageIdentity == "none" ? (FalloutFormKey?)null : Parse(packageIdentity);
+        var expected = Parse(expectedIdentity);
         if (package is { } packageKey && records.GetEffective(packageKey).Signature != "PACK" || records.GetEffective(expected).Signature != "INFO")
             throw new InvalidDataException("Selected package/response fixture has a wrong source type.");
         var sourceRecords = new[] { actor, topic.Topic, quest, records.GetEffective(expected) }.AsEnumerable();
         if (package is { } ownedPackage) sourceRecords = sourceRecords.Append(records.GetEffective(ownedPackage));
         var hashes = sourceRecords
             .ToDictionary(record => record.FormKey, record => SHA256.HashData(record.ReadData()));
-        var quests = new FalloutQuestState(records); quests.SetRunning(quest.FormKey, true); quests.EnterStage(quest.FormKey, stage);
+        var quests = new FalloutQuestState(records);
+        quests.SetRunning(quest.FormKey, true);
+        quests.EnterStage(quest.FormKey, stage);
         var globals = FalloutGlobalState.Read(records);
         var inventory = new FalloutInventoryCommands(records, world, new FalloutPlayerInventory(), () => 1, globals);
         var queries = new FalloutActorQueries();
@@ -87,7 +92,9 @@ internal static class OwnedScriptedTopicSelectionProbe
             return selected;
         }
         var selected = Select(quests);
-        var cold = new FalloutQuestState(records); cold.Restore(quests.Capture()); Select(cold);
+        var cold = new FalloutQuestState(records);
+        cold.Restore(quests.Capture());
+        Select(cold);
         foreach (var (key, hash) in hashes)
             if (!hash.SequenceEqual(SHA256.HashData(records.GetEffective(key).ReadData())))
                 throw new InvalidDataException("Scripted selection changed owned source bytes.");

@@ -49,7 +49,8 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
     /// <summary>A companion stands on another map from now on. Returns its number there.</summary>
     internal int Follow(string from, int serial, string to, int tile, int elevation)
     {
-        var source = Load(from); var level = Load(to);
+        var source = Load(from);
+        var level = Load(to);
         var move = new ClassicResidentMove(source.Path, source.Sha256, serial, source.Objects.TopLevelObjects.Single(row => row.Serial == serial).Pid,
             checked(level.Objects.TotalTopLevelObjects + level.Objects.NestedObjects + 1), tile, elevation);
         Publish(new(level.Path, level.Sha256, "", "", [], [], "") { Move = move }, Arrive(level, move));
@@ -59,18 +60,27 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
     /// <summary>People met on the road join the map they are met on. Returns their numbers there.</summary>
     internal int[] Meet(string map, ClassicRoadBody[] bodies)
     {
-        var level = Load(map); var creation = new Creation(catalog, level, null); var births = new List<ClassicResidentBirth>(); var inventory = new List<ClassicIntInventoryEntry>();
+        var level = Load(map);
+        var creation = new Creation(catalog, level, null);
+        var births = new List<ClassicResidentBirth>();
+        var inventory = new List<ClassicIntInventoryEntry>();
         ClassicIntObjectCreationRequest Request(int pid, int tile, int elevation, int script) => new("", "road", 0, new(pid, tile, elevation, script));
         foreach (var body in bodies)
         {
-            var request = Request(body.Pid, body.Tile, body.Elevation, body.Script); var handle = creation.Create(request); int? held = null; var items = new List<ClassicResidentBirth>();
+            var request = Request(body.Pid, body.Tile, body.Elevation, body.Script);
+            var handle = creation.Create(request);
+            int? held = null;
+            var items = new List<ClassicResidentBirth>();
             foreach (var (pid, quantity, worn) in body.Items)
             {
-                var asked = Request(pid, -1, 0, -1); var item = creation.Create(asked);
+                var asked = Request(pid, -1, 0, -1);
+                var item = creation.Create(asked);
                 if (worn && held is null && quantity == 1 && creation.Armed(pid)) held = item;
-                items.Add(new(item, asked, -1, 0, 0, null, creation.DescribeItem(item))); inventory.Add(new(handle, item, quantity));
+                items.Add(new(item, asked, -1, 0, 0, null, creation.DescribeItem(item)));
+                inventory.Add(new(handle, item, quantity));
             }
-            births.Add(new(handle, request, body.Tile, body.Elevation, body.Rotation, held, null)); births.AddRange(items);
+            births.Add(new(handle, request, body.Tile, body.Elevation, body.Rotation, held, null));
+            births.AddRange(items);
         }
         var expanded = creation.Expand([.. births], [.. inventory], out var identity);
         Publish(new(level.Path, level.Sha256, "", "", [.. births], [.. inventory], identity) { Road = true }, expanded);
@@ -385,7 +395,10 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
 
         public ClassicIntItemInstance? DescribeItem(int handle) => _born.Contains(handle) ? null : items.DescribeItem(handle);
         public void Wield(int actor, int item, IReadOnlyList<ClassicIntInventoryEntry> inventory) => throw new InvalidOperationException("The item ledger arms new residents.");
-        public void Face(int actor, int rotation) { if (_born.Contains(actor)) Bodies.Face(actor, rotation); }
+        public void Face(int actor, int rotation)
+        {
+            if (_born.Contains(actor)) Bodies.Face(actor, rotation);
+        }
         public int Place(int actor, int tile, int elevation, IReadOnlyDictionary<int, ClassicIntWorldObject> objects) =>
             _born.Contains(actor) ? Bodies.Place(actor, tile, elevation, objects) : tile;
 

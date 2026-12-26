@@ -25,8 +25,13 @@ internal partial class RuntimeNativeOpeningStageDriver
         try
         {
             var sound = NativeOwnedSoundPlayback.CreateMenu(FalloutSoundRecordReader.Read(_pluginStack, heard), _pluginStack, RuntimeLiveContentSource.Current!, _ingestibleSoundRandom);
-            AddChild(sound); sound.Finished += sound.QueueFree; sound.Play();
+            AddChild(sound);
+            sound.Finished += sound.QueueFree;
+            sound.Play();
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException) { GD.PushError($"OPENNV_DRINK_SOUND_UNBOUND sound={heard} {error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
+        {
+            GD.PushError($"OPENNV_DRINK_SOUND_UNBOUND sound={heard} {error.Message}");
+        }
     }
 }

@@ -18,7 +18,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw new InvalidOperationException("This note has not been collected.");
         var source = RuntimeLiveContentSource.Current!;
         var prepared = new Queue<AudioStreamPlayer>();
-        Node? owner = null; FalloutDialogueInfo? told = null;
+        Node? owner = null;
+        FalloutDialogueInfo? told = null;
         // Whoever speaks on a recording is not here, so what the recording sets going is the listener's doing.
         void Result(bool begin)
         {
@@ -73,11 +74,18 @@ internal partial class RuntimeNativeOpeningStageDriver
                     owner.QueueFree();
                     if (_pipBoyNoteOwner == owner) _pipBoyNoteOwner = null;
                     try { Result(false); }
-                    catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { GD.PushError($"OPENNV_RECORDING_RESULT_FAIL note={note.Record.FormKey} reason={error.Message}"); }
+                    catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException)
+                    {
+                        GD.PushError($"OPENNV_RECORDING_RESULT_FAIL note={note.Record.FormKey} reason={error.Message}");
+                    }
                     return;
                 }
                 next.ProcessMode = ProcessModeEnum.Always;
-                next.Finished += () => { next.QueueFree(); PlayNext(); };
+                next.Finished += () =>
+                {
+                    next.QueueFree();
+                    PlayNext();
+                };
                 next.Play();
             }
             Result(true);

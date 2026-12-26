@@ -87,7 +87,8 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
             result.WorldObjects.ScriptOverrides || result.State.ValueStack.Count != 0 ||
             result.WorldObjects.Objects[dude] != world.Objects[dude])
             throw new NotSupportedException($"Campaign entry reached unbound world effects: {path}:map entry.");
-        state = result.State; world = result.WorldObjects;
+        state = result.State;
+        world = result.WorldObjects;
         // Preserve existing source/result save identities: module opcodes
         // were previously decoded without inclusion in event counts.
         var executed = result.ExecutedInstructions - result.ModuleInitializationInstructions;
@@ -143,12 +144,19 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
     /// <summary>The variables a section declares, in their order, with the values they start with.</summary>
     internal static (string Name, int Start)[] Declared(byte[] bytes, string section)
     {
-        var result = new List<(string, int)>(); var active = false; var found = false;
+        var result = new List<(string, int)>();
+        var active = false;
+        var found = false;
         foreach (var line in Encoding.Latin1.GetString(bytes).Replace("\r", "", StringComparison.Ordinal).Split('\n'))
         {
             var text = line.Split("//", 2)[0].Trim();
             if (text.Length == 0 || text.StartsWith(';')) continue;
-            if (text.EndsWith(':')) { active = text[..^1] == section; found |= active; continue; }
+            if (text.EndsWith(':'))
+            {
+                active = text[..^1] == section;
+                found |= active;
+                continue;
+            }
             if (!active) continue;
             var match = Regex.Match(text, @"^([A-Za-z_][A-Za-z_0-9]*)\s*:=\s*(-?\d+)\s*;?\s*$", RegexOptions.CultureInvariant);
             if (!match.Success) throw new InvalidDataException("Unsupported GAM variable declaration: " + text);
@@ -175,7 +183,9 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         {
             var definition = _definitions.Read(request.Source.Pid);
             if (request.Source.ScriptId != -1 || definition.Script != -1) Scripted?.Invoke(request.Source.Pid);
-            var handle = checked(_requests.Count + 1); _requests.Add(handle, request); return handle;
+            var handle = checked(_requests.Count + 1);
+            _requests.Add(handle, request);
+            return handle;
         }
         public ClassicIntItemInstance? DescribeItem(int handle)
         {
@@ -186,13 +196,18 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
             for (var index = 0; index < item.InstanceValues.Count; index++) data[4 + index] = item.InstanceValues[index];
             var flags = item.Flags & 0xb0001818;
             foreach (var flag in new uint[] { 0x8000, 0x10000, 0x20000, 0x40000, 0x80000, 0x4000 })
-                if ((item.Flags & flag) != 0) { flags |= flag; break; }
+                if ((item.Flags & flag) != 0)
+                {
+                    flags |= flag;
+                    break;
+                }
             return new(item.Pid, -1, flags, definition.Subtype, data, definition.Ammo?.PackSize ?? 0);
         }
         internal ClassicInitialItem Item(int handle, int quantity, ClassicIntItemInstance? instance = null)
         {
             if (quantity <= 0) throw new InvalidDataException("Created source item has invalid quantity.");
-            var request = _requests[handle]; var creation = request.Source;
+            var request = _requests[handle];
+            var creation = request.Source;
             var prototype = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, creation.Pid);
             var bytes = catalog.Read(prototype.LogicalPath!, out _);
             var definition = _definitions.Read(creation.Pid);
@@ -206,7 +221,8 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
             };
             if (instance is not null)
                 values = values.Select((_, index) => instance.Data[4 + index]).ToArray();
-            var serial = -handle; var origin = new ClassicItemOrigin(level.Path, level.Sha256, serial, creation.Pid);
+            var serial = -handle;
+            var origin = new ClassicItemOrigin(level.Path, level.Sha256, serial, creation.Pid);
             var placed = new Fallout1NativeMapObject(serial, request.InstructionOffset, "source-INT-created", -handle,
                 instance is null ? creation.Tile : -1, 0, 0, 0, 0, prototype.Fid!.Value, instance?.Flags ?? BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20)),
                 creation.Elevation, creation.Pid, uint.MaxValue, 0, 0, values, 0, prototype, [], quantity,

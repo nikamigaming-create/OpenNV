@@ -55,7 +55,8 @@ internal sealed record FalloutWeaponPresentation(FalloutFormKey Form, FalloutNpc
     internal string ResolveEmbeddedProjectileNode(IEnumerable<string> sourceNodes)
     {
         // The node the weapon names, else any place shots leave from, else the hand on the side the name speaks of.
-        var nodes = sourceNodes.ToArray(); var left = EmbeddedNodeName?.Contains("LHand", StringComparison.OrdinalIgnoreCase) == true;
+        var nodes = sourceNodes.ToArray();
+        var left = EmbeddedNodeName?.Contains("LHand", StringComparison.OrdinalIgnoreCase) == true;
         return nodes.FirstOrDefault(name => name.Equals(EmbeddedNodeName, StringComparison.Ordinal)) ??
             nodes.FirstOrDefault(name => name.Equals(EmbeddedNodeName, StringComparison.OrdinalIgnoreCase)) ??
             nodes.FirstOrDefault(name => name.StartsWith("ProjectileNode", StringComparison.OrdinalIgnoreCase)) ??

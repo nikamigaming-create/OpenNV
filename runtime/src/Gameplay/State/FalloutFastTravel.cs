@@ -46,7 +46,8 @@ internal sealed class FalloutFastTravel
     /// <summary>Whether a land lets anybody travel away from it by the map.</summary>
     internal static bool AllowedFrom(FalloutPluginStack records, FalloutFormKey world)
     {
-        var source = records.GetEffective(world); if (source.Signature != "WRLD") throw new InvalidDataException("Fast travel does not start in a land.");
+        var source = records.GetEffective(world);
+        if (source.Signature != "WRLD") throw new InvalidDataException("Fast travel does not start in a land.");
         return source.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is not { Length: > 0 } flags || (flags.Span[0] & 2) == 0;
     }
 

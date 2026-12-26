@@ -15,9 +15,16 @@ internal partial class RuntimeNativePlayer
     internal string AimAt(int count)
     {
         if (!VatsMenuActive || _vatsPreparing) return $"active={VatsMenuActive} preparing={_vatsPreparing} error={_vatsError} reason={_vatsLastReason}";
-        var targets = VatsTargets(); if (targets.Where(target => target.Visible).MaxBy(target => target.Chance) is not { } best) return $"nobody to aim at among {targets.Count}";
-        var queued = 0; string? stopped = null;
-        for (; queued < count; queued++) try { QueueVatsTarget(best); } catch (InvalidOperationException error) { stopped = error.Message; break; }
+        var targets = VatsTargets();
+        if (targets.Where(target => target.Visible).MaxBy(target => target.Chance) is not { } best) return $"nobody to aim at among {targets.Count}";
+        var queued = 0;
+        string? stopped = null;
+        for (; queued < count; queued++) try { QueueVatsTarget(best); }
+            catch (InvalidOperationException error)
+            {
+                stopped = error.Message;
+                break;
+            }
         if (queued > 0) BeginVatsExecution();
         return $"{best.ActorName}/{best.PartName} chance={best.Chance:f0} cost={best.ActionPointCost:f0} of {targets.Count} queued={queued} {stopped}";
     }
@@ -37,7 +44,8 @@ internal partial class RuntimeNativePlayer
     private float CloseChance(FalloutWeaponPresentation weapon, FalloutProjectile? thrown, float distance, float skill)
     {
         float Setting(string name) => _presentationRecords!.NumericSettings.Float(name);
-        var arms = CrippledArms(_vatsVitals!.State); float chance;
+        var arms = CrippledArms(_vatsVitals!.State);
+        float chance;
         if (thrown is null)
         {
             if (distance > Setting("fVATSMeleeMaxDistance")) return 0;
@@ -46,10 +54,13 @@ internal partial class RuntimeNativePlayer
         }
         else
         {
-            var nearest = Setting("fVATSGrenadeRangeMin"); var speed = PerkValue(FalloutPerkPoint.ThrowSpeed, thrown.Speed, weapon.Form);
+            var nearest = Setting("fVATSGrenadeRangeMin");
+            var speed = PerkValue(FalloutPerkPoint.ThrowSpeed, thrown.Speed, weapon.Form);
             var pull = thrown.Gravity * _configuration.Simulation.GravityMetersPerSecondSquared / UnitsToMeters;
-            var farthest = pull > 0 ? speed * speed / pull : thrown.Range; if (distance > farthest) return 0;
-            var reach = farthest * Setting(weapon.WeaponAnimationType == 13 ? "fVATSThrownWeaponRangeMult" : "fVATSGrenadeRangeMult"); var share = Setting("fVATSGrenadeSkillFactor");
+            var farthest = pull > 0 ? speed * speed / pull : thrown.Range;
+            if (distance > farthest) return 0;
+            var reach = farthest * Setting(weapon.WeaponAnimationType == 13 ? "fVATSThrownWeaponRangeMult" : "fVATSGrenadeRangeMult");
+            var share = Setting("fVATSGrenadeSkillFactor");
             chance = Setting("fVATSGrenadeChanceMult") * (1 - share + share * Math.Clamp(skill, 0, 100) / 100) * Math.Clamp(1 - Math.Max(0, distance - nearest) / Math.Max(1, reach - nearest), 0, 1);
             if (arms.Left || arms.Right) chance *= _presentationRecords!.IsStandaloneFallout3 ? .5f : Setting("fVATSCrippledArmThrowingPenalty");
         }
@@ -60,10 +71,21 @@ internal partial class RuntimeNativePlayer
     private bool? CloseIn(FalloutVatsSession.Attack attack, FalloutWeaponPresentation weapon, float delta)
     {
         if (!_vatsActors.TryGetValue(attack.Target.Reference, out var actor)) return false;
-        var (distance, reach) = MeleeDistance(weapon, actor.Combat); if (distance <= reach * .9f) { _lungeSeconds = 0; return true; }
-        if ((_lungeSeconds += delta) > 1.6f) { _lungeSeconds = 0; return distance <= reach; }
+        var (distance, reach) = MeleeDistance(weapon, actor.Combat);
+        if (distance <= reach * .9f)
+        {
+            _lungeSeconds = 0;
+            return true;
+        }
+        if ((_lungeSeconds += delta) > 1.6f)
+        {
+            _lungeSeconds = 0;
+            return distance <= reach;
+        }
         // As fast as the farthest leap takes half a second.
-        var toward = actor.Node.GlobalPosition - GlobalPosition; toward.Y = 0; if (toward.LengthSquared() < .0001f) return distance <= reach;
+        var toward = actor.Node.GlobalPosition - GlobalPosition;
+        toward.Y = 0;
+        if (toward.LengthSquared() < .0001f) return distance <= reach;
         var step = toward.Normalized() * Math.Min(Math.Max(.05f, distance - reach * .8f), _presentationRecords!.NumericSettings.Float("fVATSMeleeMaxDistance") * UnitsToMeters * 2 * delta);
         using var stopped = MoveAndCollide(step);
         if (stopped is not null) using (MoveAndCollide(stopped.GetRemainder().Slide(stopped.GetNormal()))) { }
@@ -82,9 +104,12 @@ internal partial class RuntimeNativePlayer
     /// <summary>Which way to throw so that it comes down where it should. Where that is too far, as far as it goes.</summary>
     internal static Vector3 ThrowDirection(Vector3 from, Vector3 to, float speed, float gravity)
     {
-        var offset = to - from; var flat = new Vector3(offset.X, 0, offset.Z); var distance = flat.Length();
+        var offset = to - from;
+        var flat = new Vector3(offset.X, 0, offset.Z);
+        var distance = flat.Length();
         if (gravity <= 0 || distance < .01f || speed <= 0) return offset.Normalized();
-        var square = speed * speed; var root = square * square - gravity * (gravity * distance * distance + 2 * offset.Y * square);
+        var square = speed * speed;
+        var root = square * square - gravity * (gravity * distance * distance + 2 * offset.Y * square);
         var rise = root < 0 ? 1 : (square - MathF.Sqrt(root)) / (gravity * distance);
         return (flat / distance + Vector3.Up * rise).Normalized();
     }

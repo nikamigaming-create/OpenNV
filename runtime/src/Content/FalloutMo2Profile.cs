@@ -66,6 +66,10 @@ internal sealed record FalloutMo2Profile(string[] Roots, string[] Plugins, strin
             if (LocalSettings is not null) _ = FalloutInstallationSettings.Read(source);
             return source;
         }
-        catch { source.Dispose(); throw; }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
     }
 }

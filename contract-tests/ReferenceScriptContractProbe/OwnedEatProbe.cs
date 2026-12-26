@@ -16,7 +16,8 @@ internal static class OwnedEatProbe
         var package = records.GetEffective(new("FalloutNV.esm", 0x16a9b0));
         var source = FalloutEatPackage.Read(package);
         var scope = source.Scope(world, actor);
-        var cell = FalloutCellSceneReader.Read(records, scope.Cell); world.LoadCell(cell);
+        var cell = FalloutCellSceneReader.Read(records, scope.Cell);
+        world.LoadCell(cell);
         var chair = source.Location.Form ?? throw new InvalidDataException("Owned Eat lost its reference location.");
         var progress = new FalloutActorEatPackageProgress(scope.Cell, chair, true);
         source.Validate(records, world, actor, progress);

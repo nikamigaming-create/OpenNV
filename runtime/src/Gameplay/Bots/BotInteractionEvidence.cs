@@ -81,7 +81,11 @@ internal sealed class BotInteractionEvidence
     internal void End(string reference, BotInteractionSnapshot after, bool successful)
     {
         if (!_pending.TryGetValue(reference, out var pending)) return;
-        if (!successful) { _pending.Remove(reference); return; }
+        if (!successful)
+        {
+            _pending.Remove(reference);
+            return;
+        }
         var before = pending.BlockBefore ?? throw new InvalidOperationException("Activation observation has no current block.");
         var newOutcome = NewTargetOutcome(before, after);
         var newRequest = after.RequestedOutcome is not null &&
@@ -105,7 +109,11 @@ internal sealed class BotInteractionEvidence
     internal void Finish(string reference, bool successful)
     {
         if (!_pending.TryGetValue(reference, out var pending)) return;
-        if (!successful || pending.BlockBefore is not null) { _pending.Remove(reference); return; }
+        if (!successful || pending.BlockBefore is not null)
+        {
+            _pending.Remove(reference);
+            return;
+        }
         if (pending.Result) Complete(reference, pending.ResultPortalOutcome, pending.ResultPortalOrdinal);
         else _pending[reference] = pending with { Dispatched = true };
     }

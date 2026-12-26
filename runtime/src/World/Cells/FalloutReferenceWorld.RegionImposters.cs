@@ -86,7 +86,11 @@ internal sealed partial class FalloutReferenceWorld
             }
             return entry;
         }
-        catch { entry.Dispose(); throw; }
+        catch
+        {
+            entry.Dispose();
+            throw;
+        }
     }
 
     internal sealed class RegionCellEntry : IDisposable

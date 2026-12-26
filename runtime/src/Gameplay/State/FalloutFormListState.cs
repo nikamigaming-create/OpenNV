@@ -51,8 +51,11 @@ internal sealed class FalloutFormListState(FalloutPluginStack records) : IFallou
     /// <summary>What the helper commands add stands behind everything else and lasts only until the game is left; their scripts say it again.</summary>
     internal void Append(FalloutFormKey list, FalloutFormKey form)
     {
-        RequireMember(form); var state = Get(list); if (state.Current.Contains(form)) return;
-        state.Behind.Add(form); Publish(state);
+        RequireMember(form);
+        var state = Get(list);
+        if (state.Current.Contains(form)) return;
+        state.Behind.Add(form);
+        Publish(state);
     }
 
     private void Publish(ListState state)

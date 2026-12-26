@@ -65,14 +65,19 @@ internal sealed class ClassicAuthoredScenery : IDisposable
             {
                 prototype = (model, ClassicSceneryPlacement.Bounds(model));
             }
-            catch { model.Free(); throw; }
+            catch
+            {
+                model.Free();
+                throw;
+            }
             _models.Add(binding.Model, prototype);
         }
         var result = new Node3D();
         try
         {
             // These models were measured with the map's columns running the other way.
-            var assembly = new Node3D { RotationDegrees = new(0, -binding.YawDegrees, 0), Scale = new(-1, 1, 1) }; result.AddChild(assembly);
+            var assembly = new Node3D { RotationDegrees = new(0, -binding.YawDegrees, 0), Scale = new(-1, 1, 1) };
+            result.AddChild(assembly);
             var instance = ClassicDonorPresentation.CanShareStatic(prototype.Root)
                 ? ClassicDonorPresentation.CloneStatic(prototype.Root) : (Node3D)prototype.Root.Duplicate();
             assembly.AddChild(instance);
@@ -143,11 +148,16 @@ internal sealed class ClassicAuthoredScenery : IDisposable
                 }
                 Apply(instance);
             }
-            result.SetMeta("source_art", artPath); result.SetMeta("authored_model", binding.Model);
+            result.SetMeta("source_art", artPath);
+            result.SetMeta("authored_model", binding.Model);
             result.SetMeta("presentation", binding.UseSourcePalette ? "first-party-geometry-live-source-paint" : "first-party-geometry-owned-surface");
             return result;
         }
-        catch { result.Free(); throw; }
+        catch
+        {
+            result.Free();
+            throw;
+        }
     }
 
     /// <summary>One of our own models as Godot has imported it, which is how the finished game carries it.</summary>
@@ -156,7 +166,11 @@ internal sealed class ClassicAuthoredScenery : IDisposable
         if (!ResourceLoader.Exists(path, nameof(PackedScene))) throw new FileNotFoundException("Our own model is absent or not imported: " + path);
         var scene = NativeHold.Keep(ResourceLoader.Load<PackedScene>(path) ?? throw new InvalidDataException("Our own model could not load: " + path));
         var root = scene.Instantiate();
-        if (root is not Node3D model) { root?.Free(); throw new InvalidDataException("Our own model needs a 3D root: " + path); }
+        if (root is not Node3D model)
+        {
+            root?.Free();
+            throw new InvalidDataException("Our own model needs a 3D root: " + path);
+        }
         ClassicDonorPresentation.OwnSides(model);
         return model;
     }
@@ -228,7 +242,9 @@ internal sealed class ClassicAuthoredScenery : IDisposable
     public void Dispose()
     {
         foreach (var model in _models.Values) model.Root.Free();
-        _linearVertexMaterials.Clear(); _finishes.Clear();
-        _models.Clear(); _materials.Clear();
+        _linearVertexMaterials.Clear();
+        _finishes.Clear();
+        _models.Clear();
+        _materials.Clear();
     }
 }

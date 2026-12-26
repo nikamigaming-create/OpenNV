@@ -32,7 +32,11 @@ internal static class ReferenceIdentityQueryContracts
         // A kind of thing is no one either.
         Query(world, "GetIsReference CreatureLoot", false, 0x904u);
         {
-            try { Query(world, "GetIsReference UncompiledMarker", false, 0x904u); throw new InvalidDataException("Reference query accepted a missing calling/compiled reference."); }
+            try
+            {
+                Query(world, "GetIsReference UncompiledMarker", false, 0x904u);
+                throw new InvalidDataException("Reference query accepted a missing calling/compiled reference.");
+            }
             catch (Exception error) when (error is NotSupportedException ||
                 error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.") { }
         }

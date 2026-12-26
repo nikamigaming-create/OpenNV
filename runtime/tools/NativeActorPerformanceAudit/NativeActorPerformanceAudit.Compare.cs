@@ -30,7 +30,8 @@ public partial class NativeActorPerformanceAudit
                         (materialB is not ShaderMaterial shaderB || shaderA.Shader?.Code != shaderB.Shader?.Code) ||
                         materialA is not ShaderMaterial && materialB is ShaderMaterial)
                         throw new InvalidDataException("Worker-built actor shader source differs from the scene thread's.");
-                    var aa = meshA.SurfaceGetArrays(i); var ab = meshB.SurfaceGetArrays(i);
+                    var aa = meshA.SurfaceGetArrays(i);
+                    var ab = meshB.SurfaceGetArrays(i);
                     if (!aa[(int)Mesh.ArrayType.Vertex].AsVector3Array().SequenceEqual(ab[(int)Mesh.ArrayType.Vertex].AsVector3Array()) ||
                         !aa[(int)Mesh.ArrayType.Index].AsInt32Array().SequenceEqual(ab[(int)Mesh.ArrayType.Index].AsInt32Array()) ||
                         !aa[(int)Mesh.ArrayType.Bones].AsInt32Array().SequenceEqual(ab[(int)Mesh.ArrayType.Bones].AsInt32Array()) ||

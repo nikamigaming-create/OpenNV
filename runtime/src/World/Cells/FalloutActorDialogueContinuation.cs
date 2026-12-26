@@ -29,7 +29,12 @@ internal sealed record FalloutActorDialogueContinuation(FalloutActorPackageAssig
             if (point is not { Length: 3 } || point.Any(value => !float.IsFinite(value)))
                 throw new InvalidDataException("Saved dialogue position is invalid.");
         }
-        Point(WaitPosition); if (TargetPosition is not null) { Point(TargetPosition); Point(TargetFloor!); }
+        Point(WaitPosition);
+        if (TargetPosition is not null)
+        {
+            Point(TargetPosition);
+            Point(TargetFloor!);
+        }
         Blink?.Validate();
     }
 

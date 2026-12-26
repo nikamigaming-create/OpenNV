@@ -23,7 +23,8 @@ internal static class OwnedFarewellProbe
         var timer = FalloutDialogueTopic.Find(records, "QUST", "VGenericTimer").FormKey;
         var door = FalloutDialogueTopic.Find(records, "REFR", "GSDocMitchellHouseIntDoorREF").FormKey;
         var hardcore = FalloutDialogueTopic.Find(records, "REFR", "VCG01CasualHardcoreMessageREF").FormKey;
-        quests.SetRunning(opening, true); quests.EnterStage(opening, 115);
+        quests.SetRunning(opening, true);
+        quests.EnterStage(opening, 115);
         // This fixture begins after the couch objective's ordinary script
         // completion and the exit objective published by the stand-up stage.
         quests.ApplyObjective(opening, 40, false, true);
@@ -41,10 +42,13 @@ internal static class OwnedFarewellProbe
                     world.PlayerNotes.AddMembership(effect.Target!.Value);
                     break;
                 case FalloutReferenceEffectKind.AddItem when effect.Target == player:
-                    inventory.Add(records, effect.Argument!.Value, effect.Value, 1, effect.Enable, globals); break;
+                    inventory.Add(records, effect.Argument!.Value, effect.Value, 1, effect.Enable, globals);
+                    break;
                 case FalloutReferenceEffectKind.EquipItem when effect.Target == player:
-                    inventory.Equip(records, effect.Argument!.Value); break;
-                case FalloutReferenceEffectKind.PipBoyReset: pipBoy.Reset(); break;
+                    inventory.Equip(records, effect.Argument!.Value);
+                    break;
+                case FalloutReferenceEffectKind.PipBoyReset: pipBoy.Reset();
+                break;
                 case FalloutReferenceEffectKind.ScriptActivate:
                     if (!effect.Enable) throw new InvalidDataException("Fixture expects script activation admission.");
                     var result = scripts!.Activate(effect.Target!.Value, effect.Argument!.Value);
@@ -56,11 +60,16 @@ internal static class OwnedFarewellProbe
                         owner.Signature == "QUST" ? null : owner.FormKey);
                     break;
                 case FalloutReferenceEffectKind.PlayerControls:
-                    controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls); break;
-                case FalloutReferenceEffectKind.Hardcore: questScripts.Session.Hardcore = effect.Enable; break;
-                case FalloutReferenceEffectKind.AutoDisplayObjectives: questScripts.Session.AutoDisplayObjectives = effect.Enable; break;
-                case FalloutReferenceEffectKind.Achievement: questScripts.Session.AddAchievement(effect.Value); break;
-                case FalloutReferenceEffectKind.SetStage: stages!.Enter(effect.Target!.Value, effect.Stage); break;
+                    controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls);
+                    break;
+                case FalloutReferenceEffectKind.Hardcore: questScripts.Session.Hardcore = effect.Enable;
+                break;
+                case FalloutReferenceEffectKind.AutoDisplayObjectives: questScripts.Session.AutoDisplayObjectives = effect.Enable;
+                break;
+                case FalloutReferenceEffectKind.Achievement: questScripts.Session.AddAchievement(effect.Value);
+                break;
+                case FalloutReferenceEffectKind.SetStage: stages!.Enter(effect.Target!.Value, effect.Stage);
+                break;
                 case FalloutReferenceEffectKind.ReferenceEnable: break; // World state was already published; no presentation is attached.
                 default: throw new NotSupportedException($"Farewell fixture effect {effect.Kind} is unbound.");
             }
@@ -75,7 +84,10 @@ internal static class OwnedFarewellProbe
             throw new NotSupportedException($"Farewell condition {condition.Function}/{condition.RunOn}"));
         var infos = new HashSet<FalloutFormKey>();
         var conversation = new FalloutConversation(records, quests, context.Evaluate, (info, begin) =>
-        { infos.Add(info.Record.FormKey); scripts.ExecuteResult(info, speaker.FormKey, begin); }, questScripts.SaidInfos);
+        {
+            infos.Add(info.Record.FormKey);
+            scripts.ExecuteResult(info, speaker.FormKey, begin);
+        }, questScripts.SaidInfos);
         conversation.Start(baseNpc, FalloutDialogueTopic.Find(records, "DIAL", "GREETING").FormKey);
         for (var index = 0; index < 80 && conversation.Phase != "closed"; ++index)
         {
@@ -102,8 +114,10 @@ internal static class OwnedFarewellProbe
             throw new InvalidDataException("Original post-farewell quest timer did not complete: " + state.Error);
         }
         var scriptSnapshot = System.Text.Json.JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(System.Text.Json.JsonSerializer.Serialize(questScripts.Capture()))!;
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
-        using var coldWorld = new FalloutReferenceWorld(records); coldWorld.Restore(world.Capture());
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(quests.Capture());
+        using var coldWorld = new FalloutReferenceWorld(records);
+        coldWorld.Restore(world.Capture());
         coldWorld.PlayerNotes.Restore(world.PlayerNotes.Capture());
         if (!coldWorld.PlayerNotes.Notes.SequenceEqual(world.PlayerNotes.Notes))
             throw new InvalidDataException("Cold controlled note membership changed.");

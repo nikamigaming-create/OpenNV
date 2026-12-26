@@ -15,9 +15,17 @@ internal static class FalloutNvseNumericExpression
 
         internal Operand(Func<FalloutScriptValue> evaluate,
             Func<(Func<FalloutScriptValue> Read, Action<FalloutScriptValue> Write)>? target = null)
-        { _evaluate = evaluate; Target = target; _constant = default; }
+        {
+            _evaluate = evaluate;
+            Target = target;
+            _constant = default;
+        }
         internal Operand(FalloutScriptValue constant)
-        { _constant = constant; _evaluate = null; Target = null; }
+        {
+            _constant = constant;
+            _evaluate = null;
+            Target = null;
+        }
         /// <summary>A whole number written out, or worked out of nothing but such numbers.</summary>
         internal bool Whole { get; init; }
         internal FalloutScriptValue Value() => _evaluate is null ? _constant : _evaluate();

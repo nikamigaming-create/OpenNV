@@ -15,7 +15,11 @@ internal static class ScriptValueProbe
             name => values.TryGetValue(name, out var value)
                 ? value
                 : throw new InvalidDataException($"Unbound typed value {name}."),
-            (name, value) => { values[name] = value; writes.Add(name); },
+            (name, value) =>
+            {
+                values[name] = value;
+                writes.Add(name);
+            },
             id => id == 0x14 ? "PlayerRef" : $"Unnamed:{id:x6}");
 
         Require(FalloutNvseNumericExpression.EvaluateValue(
@@ -33,7 +37,11 @@ internal static class ScriptValueProbe
 
         var sideEffects = 0;
         FalloutScriptFunction? Function(string name) => name.Equals("Touch", StringComparison.OrdinalIgnoreCase)
-            ? FalloutScriptFunction.Typed([], _ => { ++sideEffects; return (FalloutScriptValue)"touched"; })
+            ? FalloutScriptFunction.Typed([], _ =>
+            {
+                ++sideEffects;
+                return (FalloutScriptValue)"touched";
+            })
             : null;
         Require(FalloutNvseNumericExpression.EvaluateValue(
                 FalloutGameModeProgram.Tokens("\"\" && Touch"), context, Function).Number == 0 &&

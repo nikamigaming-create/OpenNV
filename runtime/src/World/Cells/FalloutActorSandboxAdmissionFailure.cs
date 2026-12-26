@@ -189,7 +189,8 @@ internal sealed record FalloutActorSandboxAdmissionFailure(FalloutFormKey Packag
 
     internal FalloutActorSandboxAdmissionFailure Relocate(FalloutReferencePlacement placement)
     {
-        Validate(); placement.Validate();
+        Validate();
+        placement.Validate();
         return Copy() with { SourcePlacement = placement.Copy() };
     }
 

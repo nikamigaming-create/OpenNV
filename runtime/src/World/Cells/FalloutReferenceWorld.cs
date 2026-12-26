@@ -127,7 +127,8 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
             snapshot.Engagement?.Validate();
             if (snapshot.Engagement?.Target == snapshot.Reference)
                 throw new InvalidDataException("Saved actor combat target cannot be the actor itself.");
-            snapshot.AggroWarning?.Validate(); snapshot.Investigation?.Validate();
+            snapshot.AggroWarning?.Validate();
+            snapshot.Investigation?.Validate();
             if (snapshot.Investigation is { } heard && (snapshot.Engagement is not null || snapshot.AggroWarning is not null || heard.Maker == snapshot.Reference))
                 throw new InvalidDataException("Actor cannot look for a noise during a fight or a warning.");
             snapshot.ProjectileLaunch?.Validate();
@@ -297,19 +298,34 @@ internal sealed partial class FalloutReferenceInstance
     internal bool Enabled
     {
         get => _enabled;
-        set { if (_enabled == value) return; _enabled = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_enabled == value) return;
+            _enabled = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     private FalloutReferenceEnableRequest? _enableRequest;
     internal FalloutReferenceEnableRequest? EnableRequest
     {
         get => _enableRequest;
-        set { if (_enableRequest == value) return; _enableRequest = value; _stateChanged?.Invoke(this, false); }
+        set
+        {
+            if (_enableRequest == value) return;
+            _enableRequest = value;
+            _stateChanged?.Invoke(this, false);
+        }
     }
     private float _opacity = 1;
     internal float Opacity
     {
         get => _opacity;
-        set { if (_opacity == value) return; _opacity = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_opacity == value) return;
+            _opacity = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool NoFade { get; set; }
     internal bool Destroyed { get; set; }
@@ -320,12 +336,22 @@ internal sealed partial class FalloutReferenceInstance
     internal bool Deleted
     {
         get => _deleted;
-        set { if (_deleted == value) return; _deleted = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_deleted == value) return;
+            _deleted = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool Taken
     {
         get => _taken;
-        set { if (_taken == value) return; _taken = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_taken == value) return;
+            _taken = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool DoorOpen { get; set; }
     internal FalloutActorProjectileLaunch? ProjectileLaunch { get; set; }
@@ -335,7 +361,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActivationRelaySnapshot? ActivationRelay
     {
         get => _activationRelay;
-        set { if (_activationRelay == value) return; _activationRelay = value; _stateChanged?.Invoke(this, false); }
+        set
+        {
+            if (_activationRelay == value) return;
+            _activationRelay = value;
+            _stateChanged?.Invoke(this, false);
+        }
     }
     internal bool Unlocked { get; set; }
     internal FalloutReferenceLockState? LockState { get; set; }
@@ -489,7 +520,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutInvestigation? Investigation { get; set; }
     internal Action? StopLooking { get; set; }
     /// <summary>Whoever went to look for a noise lets it be and goes back to what they did.</summary>
-    internal void EndInvestigation() { if (Investigation is null) return; Investigation = null; StopLooking?.Invoke(); }
+    internal void EndInvestigation()
+    {
+        if (Investigation is null) return;
+        Investigation = null;
+        StopLooking?.Invoke();
+    }
     internal Action? StopCombat { get; set; }
     internal Func<FalloutActorEngagement?>? CaptureEngagement { get; set; }
     internal FalloutActorCorpseEquipment? CorpseEquipment { get; set; }
@@ -563,7 +599,8 @@ internal sealed partial class FalloutReferenceInstance
         if (Script?.Record.FormKey == script?.Record.FormKey) return;
         if (Variables.Values.Any(value => value != 0) || ScriptError is not null)
             throw new InvalidDataException("Cannot replace an actor script after its execution has started.");
-        Script = script; Variables.Clear();
+        Script = script;
+        Variables.Clear();
         foreach (var index in script?.Locals.Values.Distinct() ?? []) Variables.Add(index, 0);
     }
 
@@ -805,7 +842,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             var instance = Get(reference.FormKey);
             if (here.Remove(instance)) continue;
             _placementSourceReferences.TryAdd(reference.FormKey, reference);
-            if (instance.DeletePending && !IsResident(instance.Reference)) { instance.Deleted = true; instance.DeletePending = false; }
+            if (instance.DeletePending && !IsResident(instance.Reference))
+            {
+                instance.Deleted = true;
+                instance.DeletePending = false;
+            }
             Admit(instance.Reference);
         }
         return residents;
@@ -838,7 +879,9 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
 
     private void Strike(FalloutReferenceInstance instance)
     {
-        _instances.Remove(instance.Reference); _radioCarriers.Remove(instance); _movable.Remove(instance);
+        _instances.Remove(instance.Reference);
+        _radioCarriers.Remove(instance);
+        _movable.Remove(instance);
         if (instance.EnableParent is { } parent) _enableChildren[parent.Reference].Remove(instance);
         if (_actorInstances.Remove(instance)) _actorsByBase[instance.Base].Remove(instance);
     }
@@ -1215,7 +1258,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                         .Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Saved package motion differs from the winning package.");
                     if (motion.Patrol is { } patrol) FalloutPatrolRoute.Read(records, package, snapshot.Reference).Validate(patrol);
-                    if (motion.Escort is { } escort) { _ = FalloutEscortPackage.Read(package); escort.Validate(); }
+                    if (motion.Escort is { } escort)
+                    {
+                        _ = FalloutEscortPackage.Read(package);
+                        escort.Validate();
+                    }
                     if (motion.Sandbox is not null)
                         FalloutSandboxPackage.Read(package).RequireRetainedStart(records, instance);
                     if (motion.EditorTravel is { } editorTravel)
@@ -1305,7 +1352,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 if (records.GetEffective(instance.Base).Signature is not ("CREA" or "NPC_"))
                     throw new InvalidDataException("Automatic idle state belongs to a non-actor reference.");
-                instance.AmbientIdle = new(); instance.AmbientIdle.Restore(ambient, records);
+                instance.AmbientIdle = new();
+                instance.AmbientIdle.Restore(ambient, records);
             }
             if (snapshot.Animation is { } animation) instance.Animation.Restore(animation);
             if (snapshot.CreatureScriptIdle is { } scriptIdle)
@@ -1382,7 +1430,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                     throw new InvalidDataException("Saved aggro warning has no source radius behavior.");
                 instance.AggroWarning = warning;
             }
-            if (snapshot.Investigation is { } heard) { _ = validated.Actor(snapshot.Reference); instance.Investigation = heard; }
+            if (snapshot.Investigation is { } heard)
+            {
+                _ = validated.Actor(snapshot.Reference);
+                instance.Investigation = heard;
+            }
             if (snapshot.CorpseEquipment is { } equipment)
             {
                 equipment.ValidateSource(records, instance.Inventory?.Contents ??
@@ -1406,7 +1458,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             if (snapshot.HeadTracking is { } headTracking)
             {
                 FalloutActorHeadTrackingSource.Validate(records, snapshot.Reference, headTracking);
-                instance.HeadTracking = headTracking.Copy(); instance.HeadTrackingRequired = true;
+                instance.HeadTracking = headTracking.Copy();
+                instance.HeadTrackingRequired = true;
             }
             if (instance.EnableRequest is not null && instance.EnableParent is not null)
                 throw new InvalidDataException("Saved child reference has an independent enable request.");

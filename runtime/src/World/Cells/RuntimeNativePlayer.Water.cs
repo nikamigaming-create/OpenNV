@@ -37,7 +37,8 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
-            _inWater = null; Activity.SetSwimming(false);
+            _inWater = null;
+            Activity.SetSwimming(false);
             if (_waterError != error.Message) GD.PushError($"OPENNV_PLAYER_WATER_UNBOUND {error.Message}");
             _waterError = error.Message;
         }
@@ -49,7 +50,10 @@ internal partial class RuntimeNativePlayer
         if (!_waterRads.TryGetValue(water.Kind, out var rads))
         {
             try { rads = FalloutWaterDrink.Of(_presentationRecords!, water.Kind).Rads; }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException) { GD.PushError($"OPENNV_WATER_DRINK_UNBOUND water={water.Kind} {error.Message}"); }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            {
+                GD.PushError($"OPENNV_WATER_DRINK_UNBOUND water={water.Kind} {error.Message}");
+            }
             _waterRads.Add(water.Kind, rads);
         }
         return rads <= 0 ? 0 : FalloutRadiationAround.Water(_presentationRecords!.NumericSettings, rads, Activity.Swimming);

@@ -121,7 +121,10 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
     private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
     internal bool Contains(int serial) => _entries.TryGetValue(Key(player.MapPath, serial), out var entry) && !entry.Retired && !Destroyed(player.MapPath, serial);
     internal void Retire(int serial)
-    { var key = Key(player.MapPath, serial); if (_entries.TryGetValue(key, out var entry)) _entries[key] = entry with { Retired = true }; }
+    {
+        var key = Key(player.MapPath, serial);
+        if (_entries.TryGetValue(key, out var entry)) _entries[key] = entry with { Retired = true };
+    }
     internal int Trait(int serial, int trait, int fallback) => Trait(player.MapPath, serial, trait, fallback);
     internal int Trait(string map, int serial, int trait, int fallback) => _traits.TryGetValue((map, serial + 1, 1, trait), out var value) ? value.Amount : fallback;
 
@@ -211,7 +214,11 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         if (!_entries.TryGetValue(Key(player.MapPath, serial), out var entry))
             throw new NotSupportedException("This actor has no source script.");
         var actor = entry.Source;
-        if (called) { Dispatch(serial, 11, sourceObject: int.MaxValue); return; }
+        if (called)
+        {
+            Dispatch(serial, 11, sourceObject: int.MaxValue);
+            return;
+        }
         if (player.Moving || !player.ActorMotion.Visible(actor) || actor.Elevation != player.Elevation ||
             !player.Combat.IsLivingTarget(serial) || ClassicHexGrid.Distance(player.Tile, player.ActorMotion.Tile(player.MapPath, actor)) > 1)
             throw new InvalidOperationException("Walk up to the speaker first.");
@@ -269,7 +276,8 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         }
         foreach (var row in _traits.Where(row => row.Key.Map == from && row.Key.Handle == serial + 1).ToArray())
             _traits[(to, arrived + 1, row.Key.Type, row.Key.Trait)] = row.Value with { ObjectHandle = arrived + 1 };
-        var old = player.Residents.Load(from); var was = old.Objects.TopLevelObjects.Single(row => row.Serial == serial);
+        var old = player.Residents.Load(from);
+        var was = old.Objects.TopLevelObjects.Single(row => row.Serial == serial);
         _placements[(from, serial)] = new(from, old.Sha256, serial, was.Pid, false, Tile(from, was), was.Elevation, true);
         _placements[(to, arrived)] = new(to, player.Residents.Load(to).Sha256, arrived, was.Pid, true, tile, elevation);
         player.ActorMotion.Forget(to, arrived);
@@ -305,7 +313,11 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
         {
             var facing = changes.Last(row => row.ObjectHandle == int.MaxValue && row.Trait == 10).Amount;
             var others = PrepareTraits(changes.Where(row => row.ObjectHandle != int.MaxValue || row.Trait != 10).ToArray(), map, born);
-            return () => { others(); player.Face(facing); };
+            return () =>
+            {
+                others();
+                player.Face(facing);
+            };
         }
         // Whoever is walking keeps looking where they go.
         changes = changes.Where(row => row.Trait != 10 || row.Amount is < 0 or >= 6 || map != player.MapPath || !player.ActorMotion.Moving(row.ObjectHandle - 1)).ToArray();

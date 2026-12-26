@@ -82,8 +82,12 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             if (changed.Contains(27)) ReleaseGrab();
             if (changed.Any(index => index is 4 or 6 or 7))
             {
-                _reloadPressed = false; _weaponTriggerHeld = false; _pendingShotCount = 0;
-                _holdHandled = false; _aiming = false; CancelWeaponAction();
+                _reloadPressed = false;
+                _weaponTriggerHeld = false;
+                _pendingShotCount = 0;
+                _holdHandled = false;
+                _aiming = false;
+                CancelWeaponAction();
             }
         };
         AddChild(adapter);
@@ -233,7 +237,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             Velocity = Vector3.Zero;
             _previousKnockbackVertical = 0;
             _aiming = false;
-            _reloadPressed = false; _holdHandled = false; CancelWeaponAction();
+            _reloadPressed = false;
+            _holdHandled = false;
+            CancelWeaponAction();
             if (_firstPersonPixels is not null) _firstPersonPixels.Visible = false;
         }
     }
@@ -395,9 +401,21 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (VatsInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
-        if (InventoryHotkeyInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
-        if (PipBoyButtonInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
+        if (VatsInput(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (InventoryHotkeyInput(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (PipBoyButtonInput(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_xr is not null) return;
         var input = _configuration.Player.DesktopInput;
         if (_inputControls is not null && !_modalInput && _movementEnabled && _furniturePhase == 0 &&
@@ -407,20 +425,30 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (GrabInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
+        if (GrabInput(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_inputControls is null && !_modalInput && _movementEnabled && _furniturePhase == 0 && _sourceCamera is null &&
             inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Q or Key.H } wheel)
         {
             OpenCombatWheel?.Invoke(wheel.PhysicalKeycode == Key.H);
-            GetViewport().SetInputAsHandled(); return;
+            GetViewport().SetInputAsHandled();
+            return;
         }
-        if (PresentationInput(inputEvent)) { GetViewport().SetInputAsHandled(); return; }
+        if (PresentationInput(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!_modalInput && _furniturePhase == 0 && GetMeta("opennv_source_pipboy_enabled", false).AsBool() &&
             inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 or Key.F2 or Key.F3 } pageKey &&
             !SourceOwnsKey(pageKey))
         {
             OpenPipBoyPage?.Invoke((OpenNV.Runtime.Gameplay.State.FalloutPipBoyPage)(pageKey.PhysicalKeycode - Key.F1));
-            GetViewport().SetInputAsHandled(); return;
+            GetViewport().SetInputAsHandled();
+            return;
         }
         if (!_modalInput && _furniturePhase == 0 && inputEvent.IsActionPressed(input.Save.Action))
         {
@@ -440,7 +468,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         if (!_modalInput && _furniturePhase == 0 && (_inputControls is not null ? inputEvent.IsActionPressed(RuntimeNativeInputControls.Action(15), allowEcho: false) :
             inputEvent is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.T } waitKey && !SourceOwnsKey(waitKey)))
         {
-            OpenWait?.Invoke(); GetViewport().SetInputAsHandled(); return;
+            OpenWait?.Invoke();
+            GetViewport().SetInputAsHandled();
+            return;
         }
         // A modal owns Cancel itself. Consuming it here while modal blocks
         // later unhandled-input owners, including the source recipe menu.
@@ -460,7 +490,9 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         {
             if (!_activationEnabled)
             {
-                RejectActivation(); GetViewport().SetInputAsHandled(); return;
+                RejectActivation();
+                GetViewport().SetInputAsHandled();
+                return;
             }
             if (_furniturePhase != 0)
             {
@@ -508,7 +540,11 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.PlayerPhysics);
         // Left standing while the camera flies, and until the ground here is loaded again, however long that takes: without it there is only a fall.
         _leftStanding = Presentation.FreeFlight.Active || _leftStanding && CanOccupyPosition?.Invoke(GlobalPosition) == false;
-        if (_leftStanding) { Velocity = Vector3.Zero; return; }
+        if (_leftStanding)
+        {
+            Velocity = Vector3.Zero;
+            return;
+        }
         PublishXrPointer();
         AdvancePipBoyButton(delta);
         AdvanceGrab();
@@ -516,13 +552,20 @@ internal partial class RuntimeNativePlayer : CharacterBody3D
         if (!GetTree().Paused) AdvanceWeaponRecharge(delta);
         if (!GetTree().Paused && AdvanceFatigueKnockout(delta))
         {
-            Velocity = Vector3.Zero; Running = false; Activity.SetMovement(false, Activity.Sneaking);
+            Velocity = Vector3.Zero;
+            Running = false;
+            Activity.SetMovement(false, Activity.Sneaking);
             return;
         }
         AdvanceWater(delta);
         AdvanceCrouch((float)delta);
         AdvanceExplosionExposure(delta);
-        if (_furniturePhase != 0) { _ = AdvanceHitKnockback(delta); AdvanceFurniture(delta); return; }
+        if (_furniturePhase != 0)
+        {
+            _ = AdvanceHitKnockback(delta);
+            AdvanceFurniture(delta);
+            return;
+        }
         var input = _configuration.Player.DesktopInput;
         var alive = IsDefeated?.Invoke() != true;
         var movement = alive && _movementEnabled && !_modalInput && !VatsExecuting

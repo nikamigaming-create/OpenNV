@@ -51,19 +51,23 @@ internal sealed class ClassicPlayerAnimation
         try { _ = read($"art/critters/{prefix}{weapons[weapon]}a.frm"); }
         catch (FileNotFoundException) when (weapon != 0)
         {
-            var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst")).Replace("\r", "", StringComparison.Ordinal).Split('\n'); var fields = entries[index].Split(',');
+            var entries = System.Text.Encoding.ASCII.GetString(read("art/critters/critters.lst")).Replace("\r", "", StringComparison.Ordinal).Split('\n');
+            var fields = entries[index].Split(',');
             if (fields.Length < 2 || !int.TryParse(fields[1], out var other) || other < 0 || other >= entries.Length || other == index) throw;
             prefix = entries[other].Split(',')[0].Trim();
         }
-        IdlePath = $"art/critters/{prefix}{weapons[weapon]}a.frm"; WalkPath = $"art/critters/{prefix}{weapons[weapon]}b.frm";
+        IdlePath = $"art/critters/{prefix}{weapons[weapon]}a.frm";
+        WalkPath = $"art/critters/{prefix}{weapons[weapon]}b.frm";
         Fallout1NativeFrmFrame[][] Load(string path)
         {
-            var bytes = read(path); var header = Fallout1NativeFrmReader.ReadFirstFrame(bytes);
+            var bytes = read(path);
+            var header = Fallout1NativeFrmReader.ReadFirstFrame(bytes);
             if (header.StoredFps == 0) throw new InvalidDataException("Player animation requires an authored frame rate.");
             return Enumerable.Range(0, 6).Select(rotation => Enumerable.Range(0, header.FramesPerDirection)
                 .Select(index => Fallout1NativeFrmReader.ReadFrame(bytes, rotation, index)).ToArray()).ToArray();
         }
-        _idle = Load(IdlePath); _walk = Load(WalkPath);
+        _idle = Load(IdlePath);
+        _walk = Load(WalkPath);
         foreach (var frames in _walk)
             if (frames.Sum(frame => Math.Abs((int)frame.FrameX)) == 0) throw new InvalidDataException("Walk art has no source displacement.");
     }
@@ -73,14 +77,30 @@ internal sealed class ClassicPlayerAnimation
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (player.Combat.PlayerActionPose is { } action)
         {
-            _action = action; _moving = false; _seconds = 0;
-            FrameIndex = action.Frame; Rotation = action.Rotation;
+            _action = action;
+            _moving = false;
+            _seconds = 0;
+            FrameIndex = action.Frame;
+            Rotation = action.Rotation;
             _actionFrame = Fallout1NativeFrmReader.ReadFrame(_read(action.Path), Rotation, FrameIndex);
             return;
         }
-        if (_action is not null) { _action = null; _actionFrame = null; FrameIndex = 0; _seconds = 0; }
-        if (_moving != player.Moving) { _moving = player.Moving; _walkCycles = 0; FrameIndex = 0; _seconds = 0; }
-        Rotation = player.Rotation; _seconds += seconds;
+        if (_action is not null)
+        {
+            _action = null;
+            _actionFrame = null;
+            FrameIndex = 0;
+            _seconds = 0;
+        }
+        if (_moving != player.Moving)
+        {
+            _moving = player.Moving;
+            _walkCycles = 0;
+            FrameIndex = 0;
+            _seconds = 0;
+        }
+        Rotation = player.Rotation;
+        _seconds += seconds;
         while (_seconds >= 1.0 / Frame.StoredFps)
         {
             _seconds -= 1.0 / Frame.StoredFps;
@@ -94,7 +114,13 @@ internal sealed class ClassicPlayerAnimation
                 player.Advance(Math.Abs((int)Frame.FrameX) / pixelsPerHex);
                 Rotation = player.Rotation;
             }
-            if (_moving != player.Moving) { _moving = player.Moving; _walkCycles = 0; FrameIndex = 0; _seconds = 0; }
+            if (_moving != player.Moving)
+            {
+                _moving = player.Moving;
+                _walkCycles = 0;
+                FrameIndex = 0;
+                _seconds = 0;
+            }
             else
             {
                 FrameIndex = (FrameIndex + 1) % Frame.FramesPerDirection;

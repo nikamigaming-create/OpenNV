@@ -18,7 +18,8 @@ internal static class DefaultActivationContracts
             var sourceHash = SHA256.HashData(File.ReadAllBytes(path));
             using var records = FalloutPluginStack.Load(directory, ["Activation.esm"]);
             var cell = FalloutCellSceneReader.Read(records, Key(0x800));
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
             var effects = new List<FalloutReferenceScriptEffect>();
             var rejectDefault = false;
             FalloutReferenceScripts Scripts(FalloutReferenceWorld owner) => new(records, owner, new(records), new((_, _) => false, effect =>
@@ -34,7 +35,8 @@ internal static class DefaultActivationContracts
                 world.Get(Key(0x900)).Read(1) == 1 && world.Get(Key(0x900)).Read(2) == 0,
                 "Fixture did not reach its unsupported operation after the real source prefix.");
             var stopped = JsonSerializer.Serialize(world.Get(Key(0x900)).Capture());
-            var begins = 0; var ends = 0;
+            var begins = 0;
+            var ends = 0;
             var results = scripts.DispatchFrame(Key(0x900), [new("GameMode"), new("OnActivate", Key(0x14))], 1,
                 () => begins++, () => ends++);
             Require(results.Single(result => result.Event == "OnActivate") is { Error: null, Blocks: 0, RecoveredError: null } &&
@@ -50,7 +52,8 @@ internal static class DefaultActivationContracts
                 "Default failure hid or replaced the historical source error.");
             rejectDefault = false;
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!); cold.LoadCell(cell);
+            cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
+            cold.LoadCell(cell);
             var coldScripts = Scripts(cold);
             Require(coldScripts.CanAdmitIndependentDefaultActivation(Key(0x900)) && coldScripts.CanAdmitActivation(Key(0x900)) && coldScripts.Activate(Key(0x900), Key(0x14)).Error is null &&
                 effects.Count == 3 && JsonSerializer.Serialize(cold.Get(Key(0x900)).Capture()) == stopped,
@@ -114,11 +117,16 @@ internal static class DefaultActivationContracts
 
     private static byte[] Fixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         var references = Enumerable.Range(0, 8).Select(index => Record("REFR", (uint)(0x900 + index),
             Field("NAME", BitConverter.GetBytes((uint)(1 + index))), Field("DATA", new byte[24]))).SelectMany(value => value).ToArray();
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x800); UInt(group, 12, 6); references.CopyTo(group, 24);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, 0x800);
+        UInt(group, 12, 6);
+        references.CopyTo(group, 24);
         const string failed = "set prefix to prefix + 1\nMissingOperation\nset suffix to suffix + 1";
         return Join(Record("TES4", 0, Field("HEDR", header)),
             Enumerable.Range(0, 8).Select(index => Record("ACTI", (uint)(1 + index), Field("EDID", Text("ActivationBase" + index)),
@@ -137,18 +145,23 @@ internal static class DefaultActivationContracts
 
     private static byte[] Script(uint id, string? source)
     {
-        var header = new byte[20]; UInt(header, 12, 2);
+        var header = new byte[20];
+        UInt(header, 12, 2);
         return Record("SCPT", id, Field("SCHR", header), Local(1, "prefix"), Local(2, "suffix"),
             Field("SCRO", BitConverter.GetBytes(0x14u)), id == 0x57 ? Field("SCRO", BitConverter.GetBytes(0x90u)) : [],
             source is null ? [] : Field("SCTX", Text(source)));
     }
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; UInt(data, 0, index);
+        var data = new byte[24];
+        UInt(data, 0, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static FalloutFormKey Key(uint id) => new("Activation.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -160,12 +173,20 @@ internal static class DefaultActivationContracts
     private static void UInt(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var payload = Join(fields); var result = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        UInt(result, 4, (uint)payload.Length); UInt(result, 12, id); payload.CopyTo(result, 24); return result;
+        var payload = Join(fields);
+        var result = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        UInt(result, 4, (uint)payload.Length);
+        UInt(result, 12, id);
+        payload.CopyTo(result, 24);
+        return result;
     }
 }

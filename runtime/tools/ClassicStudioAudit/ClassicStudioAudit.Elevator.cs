@@ -74,13 +74,16 @@ public sealed partial class ClassicStudioAudit
             if (first)
             {
                 Capture("vault-open-eye");
-                key(Key.V); await settle(); first = false;
+                key(Key.V);
+                await settle();
+                first = false;
             }
             GD.Print($"OPENNV_LIFT_APPROACH door={door} player={session.Tile} walkable={session.Walkable.Contains(source.Tile)}");
         }
         var center = Fo1HexMath.Center(site.Tile);
         world.Camera.Focus = center;
-        world.Camera.InspectOrbit(0, 1.34f); await settle();
+        world.Camera.InspectOrbit(0, 1.34f);
+        await settle();
         Press(world.Camera.UnprojectPosition(center));
         await Await(() => session.Spatial.Elevator is not null && GetTree().Paused, "trigger");
         var lift = session.Spatial.Elevator!;

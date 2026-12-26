@@ -33,14 +33,22 @@ internal sealed partial class ClassicWallPaint : Decal
         // The name says which way the wall runs, or else the slope at which the lettering stands level does.
         _alongX = name.StartsWith("gx", StringComparison.OrdinalIgnoreCase) ||
             !name.StartsWith("gy", StringComparison.OrdinalIgnoreCase) && Tall(-.25f) <= Tall(.75f);
-        AlbedoMix = .96f; NormalFade = .35f; UpperFade = .02f; LowerFade = .02f; Settle(null);
+        AlbedoMix = .96f;
+        NormalFade = .35f;
+        UpperFade = .02f;
+        LowerFade = .02f;
+        Settle(null);
     }
 
     private float Tall(float slope)
     {
         float top = float.PositiveInfinity, low = float.NegativeInfinity;
         for (var y = 0; y < _frame.Height; y++) for (var x = 0; x < _frame.Width; x++)
-            if (_frame.PaletteIndexes[y * _frame.Width + x] != 0) { top = Math.Min(top, y - slope * x); low = Math.Max(low, y - slope * x); }
+            if (_frame.PaletteIndexes[y * _frame.Width + x] != 0)
+            {
+                top = Math.Min(top, y - slope * x);
+                low = Math.Max(low, y - slope * x);
+            }
         return low - top;
     }
 
@@ -56,7 +64,9 @@ internal sealed partial class ClassicWallPaint : Decal
             var ground = _alongX ? Down * plane - UpX * along : Down * along - UpX * plane;
             return new(along, (ground - v) / _pixels);
         }
-        var home = _alongX ? _anchor.Z : _anchor.X; var plane = 0f; var found = false;
+        var home = _alongX ? _anchor.Z : _anchor.X;
+        var plane = 0f;
+        var found = false;
         if (walls is not null)
         {
             var middle = On(0, _frame.Width / 2f, _frame.Height / 2f).X + (_alongX ? _anchor.X : _anchor.Z);
@@ -64,10 +74,14 @@ internal sealed partial class ClassicWallPaint : Decal
         }
         Vector2 low = Vector2.Inf, high = -Vector2.Inf;
         foreach (var corner in new[] { On(plane, 0, 0), On(plane, _frame.Width, 0), On(plane, 0, _frame.Height), On(plane, _frame.Width, _frame.Height) })
-        { low = low.Min(corner); high = high.Max(corner); }
+        {
+            low = low.Min(corner);
+            high = high.Max(corner);
+        }
         int wide = Math.Max(1, (int)MathF.Ceiling((high.X - low.X) * Grain)), tall = Math.Max(1, (int)MathF.Ceiling((high.Y - low.Y) * Grain));
         // Strokes a pixel or two wide keep their weight, broad fills lose their speckle.
-        var cloth = new ClassicPictureCloth(_picture, _frame, null, .72f); var spray = new FastNoiseLite { Seed = _frame.Width * 31 + _frame.Height, Frequency = .11f, FractalOctaves = 3 };
+        var cloth = new ClassicPictureCloth(_picture, _frame, null, .72f);
+        var spray = new FastNoiseLite { Seed = _frame.Width * 31 + _frame.Height, Frequency = .11f, FractalOctaves = 3 };
         using var sheet = Image.CreateEmpty(wide, tall, false, Image.Format.Rgba8);
         for (var row = 0; row < tall; row++)
             for (var column = 0; column < wide; column++)
@@ -77,12 +91,16 @@ internal sealed partial class ClassicWallPaint : Decal
                 float ground = _alongX ? Down * plane - UpX * along : Down * along - UpX * plane;
                 float px = (_alongX ? AcrossX * along + AcrossZ * plane : AcrossZ * along + AcrossX * plane) - u0, py = ground - up * _pixels - v0;
                 // Spray breaks up a little at its edge and lets the wall through where it is thin.
-                var grit = spray.GetNoise2D(column, row); var paint = cloth.At(px, py, grit * .1f);
+                var grit = spray.GetNoise2D(column, row);
+                var paint = cloth.At(px, py, grit * .1f);
                 if (paint.A > .004f) sheet.SetPixel(column, row, paint with { A = paint.A * Math.Clamp(.94f + grit * .35f, .55f, 1) });
             }
-        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); TextureAlbedo = NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
+        sheet.FixAlphaEdges();
+        sheet.GenerateMipmaps();
+        TextureAlbedo = NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
         // A decal looks down its own Y. The visible faces look towards +Z and towards -X.
-        var center = (low + high) / 2; Size = new(high.X - low.X, found ? Depth : Rough, high.Y - low.Y);
+        var center = (low + high) / 2;
+        Size = new(high.X - low.X, found ? Depth : Rough, high.Y - low.Y);
         // Rock has no flat face. The paint reaches in and out until it meets one.
         NormalFade = found ? .35f : .06f;
         // The picture's X runs right as it is seen: towards +X on one wall, towards +Z on the other. Its Z runs down the wall.

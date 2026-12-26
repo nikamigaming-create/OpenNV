@@ -59,7 +59,11 @@ internal sealed partial class RuntimeNativeActorCombat
             _enemyShotEffects = new(_records, _content, _skeleton.UnitsToMetres, _mover, _mask, _enemyShotSounds);
         }
         if (!_enemyShotEffects.IsInsideTree()) _actor.AddChild(_enemyShotEffects);
-        try { _enemyShotEffects.PrepareShell(weapon); _casingPresentationError = null; }
+        try
+        {
+            _enemyShotEffects.PrepareShell(weapon);
+            _casingPresentationError = null;
+        }
         catch (Exception error)
         {
             _casingPresentationError = error.Message;
@@ -172,7 +176,10 @@ internal sealed partial class RuntimeNativeActorCombat
                 int? impactMaterial = null;
                 if (hasImpact)
                 {
-                    try { impactMaterial = playerHit || actorTarget ? 6 : FalloutImpact.MaterialIndex(NativeNifCollisionBuilder.HitMaterial(collision)); }
+                    try
+                    {
+                        impactMaterial = playerHit || actorTarget ? 6 : FalloutImpact.MaterialIndex(NativeNifCollisionBuilder.HitMaterial(collision));
+                    }
                     catch (Exception error) when (error is NotSupportedException or InvalidDataException)
                     {
                         if (_impactMaterialError != error.Message)
@@ -259,7 +266,11 @@ internal sealed partial class RuntimeNativeActorCombat
             pellets.Add(new { index = pellet, contacts, direction = new[] { pelletDirection.X, pelletDirection.Y, pelletDirection.Z } });
             if (_enemyShot.Projectile.Type == 4)
             {
-                try { _enemyShotEffects.Beam(_enemyShot.Projectile, from, visualEnd); _beamPresentationError = null; }
+                try
+                {
+                    _enemyShotEffects.Beam(_enemyShot.Projectile, from, visualEnd);
+                    _beamPresentationError = null;
+                }
                 catch (Exception error)
                 {
                     _beamPresentationError = error.Message;
@@ -269,7 +280,10 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         if (!weapon.IsThrownWeapon && !weapon.IsMine && _enemyObject?.HasSocket("ShellCasingNode") == true && _casingPresentationError is null && weapon.ShellModel is not null && GetViewport().GetCamera3D() is { } camera)
         {
-            try { _enemyShotEffects.EjectCasing((_enemyObject ?? throw new NotSupportedException("Embedded weapon casing socket is unbound.")).Socket(_skeleton, "ShellCasingNode"), camera.GlobalPosition); }
+            try
+            {
+                _enemyShotEffects.EjectCasing((_enemyObject ?? throw new NotSupportedException("Embedded weapon casing socket is unbound.")).Socket(_skeleton, "ShellCasingNode"), camera.GlobalPosition);
+            }
             catch (Exception error)
             {
                 _casingPresentationError = error.Message;

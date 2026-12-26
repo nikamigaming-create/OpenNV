@@ -105,8 +105,10 @@ internal sealed partial class RuntimeNativeActorCombat
         _routeFailures = Math.Min(4, _routeFailures + 1);
         _routeClock = .5 * _routeFailures;
         _routeDoor = null;
-        _pursuitPath = []; _pursuitCursor = 0;
-        _routeStall = 0; _waypointDistance = float.PositiveInfinity;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
+        _routeStall = 0;
+        _waypointDistance = float.PositiveInfinity;
         InvalidatePackageRouteReceipt();
         return true;
     }
@@ -155,7 +157,12 @@ internal sealed partial class RuntimeNativeActorCombat
             procedure.Error ??= door.Error ?? "Route door collision lost its resident source binding.";
         if (procedure.Portal)
         {
-            if (procedure.Error is not null) { _routeError = procedure.Error; _pursuitPath = []; return true; }
+            if (procedure.Error is not null)
+            {
+                _routeError = procedure.Error;
+                _pursuitPath = [];
+                return true;
+            }
             if (_pursuitCursor < _pursuitPath.Length && _routeStall >= .75)
             {
                 if (!RetireStalledApproach(procedure))
@@ -176,7 +183,12 @@ internal sealed partial class RuntimeNativeActorCombat
             ResetDoorNavigation();
             return false; // A fresh capsule route must still prove clearance.
         }
-        if (procedure.Error is not null) { _routeError = procedure.Error; _pursuitPath = []; return true; }
+        if (procedure.Error is not null)
+        {
+            _routeError = procedure.Error;
+            _pursuitPath = [];
+            return true;
+        }
         if (!procedure.Requested && !door.Pending && !door.Moving && ReachOrdinaryDoor(procedure) is { } collider)
         {
             door = _context.RouteDoor(_state.Reference, collider, true);
@@ -210,7 +222,8 @@ internal sealed partial class RuntimeNativeActorCombat
             // Repeat the physical contact at the actual controller position.
             // The saved search contact alone never authorizes a remote action.
             var contact = NativeCapsuleNavigation.FirstCorridorContact(_mover!, _actor.GlobalPosition, [procedure.Contact.Desired]);
-            var offset = procedure.Contact.Desired - _actor.GlobalPosition; offset.Y = 0;
+            var offset = procedure.Contact.Desired - _actor.GlobalPosition;
+            offset.Y = 0;
             if (contact is null || contact.Collider != procedure.Contact.Collider &&
                 _context.CollisionReference?.Invoke(contact.Collider) != procedure.Reference || offset.Length() > _radius * 3)
             {

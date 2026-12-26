@@ -47,7 +47,12 @@ internal sealed record FalloutLevelUpPerkSource(FalloutFormKey Form, string Sour
                 throw new InvalidDataException("Perk effect is unterminated or overlaps another effect.");
             var group = fields[(index + 1)..end];
             // One shipped perk has an entry with nothing written in it; it only takes up a number.
-            if (group.Length == 0) { effects.Add(new(header[0], header[1], header[2], effects.Count, null, null, null)); index = end; continue; }
+            if (group.Length == 0)
+            {
+                effects.Add(new(header[0], header[1], header[2], effects.Count, null, null, null));
+                index = end;
+                continue;
+            }
             var payloads = group.Where(field => field.Signature == "DATA").ToArray();
             if (payloads.Length != 1) throw new InvalidDataException("Perk effect has missing or duplicate data.");
             var payload = payloads[0].Data.Span;

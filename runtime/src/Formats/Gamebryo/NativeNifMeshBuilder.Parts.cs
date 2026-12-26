@@ -43,20 +43,34 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private bool Part(string part, int block, Action build)
         {
-            try { build(); return true; }
-            catch (Exception error) when (IsPartRefusal(error)) { Refuse(part, block, error); return false; }
+            try
+            {
+                build();
+                return true;
+            }
+            catch (Exception error) when (IsPartRefusal(error))
+            {
+                Refuse(part, block, error);
+                return false;
+            }
         }
 
         private T? Part<T>(string part, int block, Func<T?> build) where T : class
         {
             try { return build(); }
-            catch (Exception error) when (IsPartRefusal(error)) { Refuse(part, block, error); return null; }
+            catch (Exception error) when (IsPartRefusal(error))
+            {
+                Refuse(part, block, error);
+                return null;
+            }
         }
 
         /// <summary>Builds one branch. If it cannot be built, everything it had registered goes with it and its siblings stay.</summary>
         internal Node3D? BuildBranch(int block)
         {
-            var sequences = _directControllerSequences.Count; var managers = _controllerManagers.Count; var skins = _embeddedSkins.Count;
+            var sequences = _directControllerSequences.Count;
+            var managers = _controllerManagers.Count;
+            var skins = _embeddedSkins.Count;
             try { return Build(block); }
             catch (Exception error) when (IsPartRefusal(error))
             {
@@ -82,7 +96,11 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 !root.Children.Contains(geometry.Block.Index) || !root.Children.Contains(instance.Bones[0]) || geometry.Data < 0 ||
                 _source.ReadObject(instance.Data) is not FalloutNifSkinData data ||
                 _source.ReadObject(instance.SkinPartition) is not FalloutNifSkinPartition partition) return false;
-            try { _ = FalloutNifOneBoneSkin.Validate(instance, data, partition, _source.ReadMeshData(geometry.Data).Vertices.Length); return true; }
+            try
+            {
+                _ = FalloutNifOneBoneSkin.Validate(instance, data, partition, _source.ReadMeshData(geometry.Data).Vertices.Length);
+                return true;
+            }
             catch (NotSupportedException) { return false; }
         }
 
@@ -95,7 +113,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 ref var kept = ref effect ? ref _absentEffect : ref _absentSurface;
                 if (kept is not null && GodotObject.IsInstanceValid(kept)) return kept;
-                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8)); picture.Image.Fill(effect ? new Color(0, 0, 0, 0) : new Color(.47f, .45f, .42f));
+                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8));
+                picture.Image.Fill(effect ? new Color(0, 0, 0, 0) : new Color(.47f, .45f, .42f));
                 return kept = NativeShare.Share(ImageTexture.CreateFromImage(picture.Image));
             }
         }
@@ -103,7 +122,11 @@ internal static partial class RuntimeNativeNifMeshBuilder
         private Texture2D? TextureOr(string logicalPath, bool normal, Func<Texture2D?> otherwise, bool holes = false)
         {
             try { return LoadTexture(logicalPath, normal, holes); }
-            catch (Exception error) when (IsPartRefusal(error)) { Refuse("texture", -1, error); return otherwise(); }
+            catch (Exception error) when (IsPartRefusal(error))
+            {
+                Refuse("texture", -1, error);
+                return otherwise();
+            }
         }
 
         /// <summary>What a surface wears when its own look has no owner: its picture, plainly lit.</summary>
@@ -113,7 +136,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var picture = properties.OfType<FalloutNifShaderProperty>().Select(value => value.TextureSet).Where(set => set >= 0)
                 .Select(set => _source.ReadObject(set)).OfType<FalloutNifShaderTextureSet>().Select(set => set.Textures.FirstOrDefault())
                 .Concat(properties.OfType<FalloutNifNoLightingProperty>().Select(value => value.FileName)).FirstOrDefault(path => !string.IsNullOrEmpty(path));
-            var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault(); var bright = properties.OfType<FalloutNifNoLightingProperty>().Any();
+            var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault();
+            var bright = properties.OfType<FalloutNifNoLightingProperty>().Any();
             var result = NativeHold.Keep(new StandardMaterial3D
             {
                 AlbedoTexture = picture is null ? Absent(bright) : TextureOr(picture, false, () => Absent(bright)),

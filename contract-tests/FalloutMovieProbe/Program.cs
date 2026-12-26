@@ -17,7 +17,11 @@ Require(flags.Count == 2 && flags[0].Interruptible && flags[0].MuteWorldAudio &&
 Require(flags[1].Interruptible && !flags[1].MuteWorldAudio && flags[1].PauseMusic, "partial flags");
 foreach (var invalid in new[] { "PlayBink unquoted.bik", "PlayBink \"x.bik\" 1 1 1 1 1", "PlayBink \"x.bik\" variable" })
 {
-    try { FalloutMovieCommand.FromScript(invalid); throw new InvalidOperationException("Accepted unsupported command: " + invalid); }
+    try
+    {
+        FalloutMovieCommand.FromScript(invalid);
+        throw new InvalidOperationException("Accepted unsupported command: " + invalid);
+    }
     catch (NotSupportedException) { }
 }
 Console.WriteLine("OPENNV_MOVIE_COMMAND_OK defaults=true quotedPaths=true sourceOrder=true unsupportedArgumentsRejected=true");

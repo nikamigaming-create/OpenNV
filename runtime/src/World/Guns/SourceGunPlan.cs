@@ -21,7 +21,8 @@ internal sealed record SourceGunPlan(GunMotion Motion, GunMovement Movement, IRe
     private static SourceGunPlan? Read(FalloutWeaponPresentation weapon, RuntimeLiveContentSource content, float units)
     {
         if (GunMovement.For(weapon, content, units) is not { Movement: { } movement } read) return null;
-        var path = weapon.FindReload(content.ActorAnimations, GunMovement.FirstPerson, weapon.ReloadGroup)!; var file = content.TryRead(path, null, out var bytes, out _) ? FalloutNifFile.Read(bytes) : throw new FileNotFoundException(path);
+        var path = weapon.FindReload(content.ActorAnimations, GunMovement.FirstPerson, weapon.ReloadGroup)!;
+        var file = content.TryRead(path, null, out var bytes, out _) ? FalloutNifFile.Read(bytes) : throw new FileNotFoundException(path);
         var sequence = file.ReadControllerSequence(file.Roots[0]);
         var keys = sequence.TextKeys < 0 ? [] : (file.ReadObject(sequence.TextKeys) as FalloutNifTextKeyExtraData ?? throw new InvalidDataException("A loading movement's text keys have no owner.")).Keys
             .SelectMany(key => key.Value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(text => (key.Time, Text: text.Trim()))).Where(key => key.Text.StartsWith("Sound:", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -31,8 +32,13 @@ internal sealed record SourceGunPlan(GunMotion Motion, GunMovement Movement, IRe
     /// <summary>Each sound goes with the part of the movement it is nearest to. A single one for the whole movement is heard when the gun is loaded.</summary>
     internal static IReadOnlyDictionary<GunEvent, string[]> Parts(GunMovement movement, IReadOnlyList<(float Time, string Text)> keys)
     {
-        var parts = new List<(GunEvent What, float Time)> { (GunEvent.Insert, movement.Near) }; if (movement.Out is { } gone) parts.Add((GunEvent.Eject, gone));
-        if (movement.Work is not null) { parts.Add((GunEvent.Pull, movement.From)); parts.Add((GunEvent.Close, movement.Back)); }
+        var parts = new List<(GunEvent What, float Time)> { (GunEvent.Insert, movement.Near) };
+        if (movement.Out is { } gone) parts.Add((GunEvent.Eject, gone));
+        if (movement.Work is not null)
+        {
+            parts.Add((GunEvent.Pull, movement.From));
+            parts.Add((GunEvent.Close, movement.Back));
+        }
         return keys.GroupBy(key => keys.Count == 1 ? GunEvent.Insert : parts.MinBy(part => MathF.Abs(part.Time - key.Time)).What).ToDictionary(group => group.Key, group => group.Select(key => key.Text).ToArray());
     }
 
@@ -54,20 +60,32 @@ internal sealed class SourceGunSupply(FalloutPlayerInventory bag, FalloutWeaponH
     public bool Spare => Held && Kind is { } kind && Free(kind) > 0;
     public bool Switching => Held && _wanted is { } wanted && wanted != Loaded && Free(wanted) > 0;
     public bool Pay() => true;
-    public void Return(int keep) { if (Held && Rounds > keep && Loaded is { } kind) bag.SetWeaponMagazine(weapon.Form, Instance, new(kind, keep)); }
+    public void Return(int keep)
+    {
+        if (Held && Rounds > keep && Loaded is { } kind) bag.SetWeaponMagazine(weapon.Form, Instance, new(kind, keep));
+    }
 
     public int Load(int most)
     {
         if (!Spare || Kind is not { } kind || Rounds > 0 && kind != Loaded) return 0;
-        var more = Math.Min(most, Math.Min(Capacity - Rounds, Free(kind))); if (more <= 0) return 0;
-        bag.SetWeaponMagazine(weapon.Form, Instance, new(kind, Rounds + more)); if (kind == _wanted) _wanted = null; return more;
+        var more = Math.Min(most, Math.Min(Capacity - Rounds, Free(kind)));
+        if (more <= 0) return 0;
+        bag.SetWeaponMagazine(weapon.Form, Instance, new(kind, Rounds + more));
+        if (kind == _wanted) _wanted = null;
+        return more;
     }
 
     public string? Next()
     {
-        if (!Held) return null; var kinds = weapon.Ammunition.Distinct().ToArray(); var now = Array.IndexOf(kinds, Kind ?? default);
+        if (!Held) return null;
+        var kinds = weapon.Ammunition.Distinct().ToArray();
+        var now = Array.IndexOf(kinds, Kind ?? default);
         for (var step = 1; step < kinds.Length; step++)
-            if (kinds[(now + step + kinds.Length) % kinds.Length] is var kind && kind != Kind && (kind == Loaded || Free(kind) > 0)) { _wanted = kind == Loaded ? null : kind; return name(kind); }
+            if (kinds[(now + step + kinds.Length) % kinds.Length] is var kind && kind != Kind && (kind == Loaded || Free(kind) > 0))
+            {
+                _wanted = kind == Loaded ? null : kind;
+                return name(kind);
+            }
         return null;
     }
 }

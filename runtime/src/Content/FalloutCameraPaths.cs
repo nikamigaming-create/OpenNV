@@ -25,7 +25,8 @@ internal sealed record FalloutCameraShot(FalloutFormKey Form, string Model, Fall
     internal static FalloutCameraShot Read(FalloutPluginRecord record)
     {
         if (record.Signature != "CAMS") throw new InvalidDataException("A camera shot is not a CAMS record.");
-        var fields = record.ReadSubrecords().ToArray(); var data = fields.Single(field => field.Signature == "DATA").Data.Span;
+        var fields = record.ReadSubrecords().ToArray();
+        var data = fields.Single(field => field.Signature == "DATA").Data.Span;
         // Older shots end before the last number.
         if (data.Length is not (36 or 40)) throw new InvalidDataException($"{record.FormKey} has an unknown camera shot layout.");
         uint Word(ReadOnlySpan<byte> from, int at) => BinaryPrimitives.ReadUInt32LittleEndian(from[(at * 4)..]);
@@ -51,7 +52,8 @@ internal sealed class FalloutCameraPaths
 
     private FalloutCameraPaths(FalloutPluginStack records)
     {
-        var shots = new Dictionary<FalloutFormKey, FalloutCameraShot>(); var paths = new List<Path>();
+        var shots = new Dictionary<FalloutFormKey, FalloutCameraShot>();
+        var paths = new List<Path>();
         foreach (var record in records.EffectiveRecords("CAMS")) if (Kept(record, () => FalloutCameraShot.Read(record)) is { } shot) shots[record.FormKey] = shot;
         foreach (var record in records.EffectiveRecords("CPTH")) if (Kept(record, () => Read(record, shots)) is { } path) paths.Add(path);
         Roots = Order([.. paths.Where(path => path.Parent is null)]);
@@ -61,12 +63,17 @@ internal sealed class FalloutCameraPaths
     private static T? Kept<T>(FalloutPluginRecord record, Func<T> read) where T : class
     {
         try { return read(); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Console.WriteLine($"OPENNV_CAMERA_PATH_UNREAD record={record.FormKey} {error.Message}"); return null; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            Console.WriteLine($"OPENNV_CAMERA_PATH_UNREAD record={record.FormKey} {error.Message}");
+            return null;
+        }
     }
 
     private static Path Read(FalloutPluginRecord record, Dictionary<FalloutFormKey, FalloutCameraShot> shots)
     {
-        var fields = record.ReadSubrecords().ToArray(); var family = fields.FirstOrDefault(field => field.Signature == "ANAM").Data;
+        var fields = record.ReadSubrecords().ToArray();
+        var family = fields.FirstOrDefault(field => field.Signature == "ANAM").Data;
         FalloutFormKey? Form(int at) => family.Length < at + 4 ? null : record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(family.Span[at..]));
         return new(record, Form(0), Form(4), FalloutCondition.Read(record), [.. fields.Where(field => field.Signature == "SNAM")
             .Select(field => record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span))).Where(form => form is { } key && shots.ContainsKey(key)).Select(form => shots[form!.Value])]);
@@ -75,12 +82,21 @@ internal sealed class FalloutCameraPaths
     // Each names the one before it. Those whose predecessor is nowhere to be found come after all the others.
     private static Path[] Order(Path[] siblings)
     {
-        var result = new List<Path>(); var left = siblings.ToList();
+        var result = new List<Path>();
+        var left = siblings.ToList();
         while (left.Count > 0)
         {
             var next = left.Where(path => path.Previous is null || result.Any(earlier => earlier.Record.FormKey == path.Previous)).ToArray();
-            if (next.Length == 0) { result.AddRange(left); break; }
-            foreach (var path in next) { result.Insert(path.Previous is null ? 0 : result.FindIndex(earlier => earlier.Record.FormKey == path.Previous) + 1, path); left.Remove(path); }
+            if (next.Length == 0)
+            {
+                result.AddRange(left);
+                break;
+            }
+            foreach (var path in next)
+            {
+                result.Insert(path.Previous is null ? 0 : result.FindIndex(earlier => earlier.Record.FormKey == path.Previous) + 1, path);
+                left.Remove(path);
+            }
         }
         return [.. result];
     }
@@ -132,18 +148,38 @@ internal sealed class FalloutCameraPlayback(IReadOnlyList<FalloutCameraShot> sho
     internal float PlayerShare => Current is { } shot && !Waits ? shot.PlayerShare : 1;
 
     /// <summary>Leaves out a shot that has no room. False when none is left.</summary>
-    internal bool Skip() { ++_at; _shown = 0; Waits = false; return !(_over = _at >= shots.Count); }
+    internal bool Skip()
+    {
+        ++_at;
+        _shown = 0;
+        Waits = false;
+        return !(_over = _at >= shots.Count);
+    }
 
     /// <summary>Goes on by the watcher's seconds. True when another shot begins or the last one ends.</summary>
     internal bool Advance(float seconds, FalloutCameraMoment reached, bool over)
     {
         if (Current is not { } shot) return false;
-        _shown += seconds; _total += seconds;
-        if (_total >= limit) { _over = true; return true; }
-        var last = _at == shots.Count - 1; var shortest = shot.MinimumSeconds > 0 ? shot.MinimumSeconds : over ? shot.MaximumSeconds > 0 ? Math.Min(shot.MaximumSeconds, Glance) : Glance : 0;
+        _shown += seconds;
+        _total += seconds;
+        if (_total >= limit)
+        {
+            _over = true;
+            return true;
+        }
+        var last = _at == shots.Count - 1;
+        var shortest = shot.MinimumSeconds > 0 ? shot.MinimumSeconds : over ? shot.MaximumSeconds > 0 ? Math.Min(shot.MaximumSeconds, Glance) : Glance : 0;
         var longest = shot.MaximumSeconds > 0 && _shown >= Math.Max(shot.MaximumSeconds, shot.MinimumSeconds);
         var due = over || !last && shots[_at + 1].Moment is var next && (next == FalloutCameraMoment.Zoom ? longest : next <= reached && (next != shot.Moment || longest));
-        if (due && _shown >= shortest) { ++_at; _shown = 0; Waits = false; if (_at >= shots.Count) _over = true; return true; }
-        Waits = longest && !over; return false;
+        if (due && _shown >= shortest)
+        {
+            ++_at;
+            _shown = 0;
+            Waits = false;
+            if (_at >= shots.Count) _over = true;
+            return true;
+        }
+        Waits = longest && !over;
+        return false;
     }
 }

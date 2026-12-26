@@ -96,7 +96,8 @@ public partial class NativeXrPlayerAudit : Node3D
                 var originalMeshes = device.Root.FindChildren("*", nameof(MeshInstance3D), true, false).Count;
                 using (var wrist = new NativeXrWristPresentation(surface))
                 {
-                    wrist.Advance(.2, true); wrist.Publish(headPose);
+                    wrist.Advance(.2, true);
+                    wrist.Publish(headPose);
                     var enlarged = surface.Geometry(surface.ScreenName).GlobalTransform;
                     var facing = enlarged * NativeXrWristPresentation.ScreenFrame(surface.ScreenVertices, surface.ScreenUvs);
                     var attachment = surface.Root.GetChildren().OfType<BoneAttachment3D>().Single();
@@ -126,7 +127,8 @@ public partial class NativeXrPlayerAudit : Node3D
                     for (var step = 0; step <= 144; step++)
                     {
                         var reader = new Transform3D(headPose.Basis, cuff + new Basis(axis, step * Mathf.Pi / 36) * readerOffset);
-                        wrist.Advance(1.0 / 90, true); wrist.Publish(reader);
+                        wrist.Advance(1.0 / 90, true);
+                        wrist.Publish(reader);
                         if ((wrist.PresentationTransform * wrist.CuffCenter).DistanceTo(wrist.CuffCenter) > .0001f ||
                             (wrist.PresentationTransform.Basis * wrist.CuffAxis).Normalized().Dot(wrist.CuffAxis) < .9999f)
                             throw new InvalidOperationException("Moving wrist focus left its anatomical socket.");
@@ -134,7 +136,8 @@ public partial class NativeXrPlayerAudit : Node3D
                     var previousRoll = wrist.PresentationTransform.Basis.Orthonormalized();
                     for (var step = 0; step < 15; step++)
                     {
-                        wrist.Advance(1.0 / 90, false); wrist.Publish(headPose);
+                        wrist.Advance(1.0 / 90, false);
+                        wrist.Publish(headPose);
                         var roll = wrist.PresentationTransform.Basis.Orthonormalized();
                         var angle = previousRoll.GetRotationQuaternion().AngleTo(roll.GetRotationQuaternion());
                         if (angle > Mathf.Pi / (90 * .16f) + .001f)
@@ -188,14 +191,19 @@ public partial class NativeXrPlayerAudit : Node3D
                 GD.Print("OPENNV_NATIVE_XR_PLAYER_AUDIT_PASS skeletons=1 deviceOwners=1 poses=27 trackingLoss=retained visual-acceptance=separate");
             }
             finally { actor.Free(); }
-            var menuHead = new Camera3D(); AddChild(menuHead);
-            var canvas = new NativeXrCanvas(menuHead); AddChild(canvas);
+            var menuHead = new Camera3D();
+            AddChild(menuHead);
+            var canvas = new NativeXrCanvas(menuHead);
+            AddChild(canvas);
             try
             {
                 foreach (var ownerFirst in new[] { false, true })
                 {
-                    var owner = new Node3D(); AddChild(owner);
-                    var layer = new CanvasLayer(); owner.AddChild(layer); canvas.Admit(layer);
+                    var owner = new Node3D();
+                    AddChild(owner);
+                    var layer = new CanvasLayer();
+                    owner.AddChild(layer);
+                    canvas.Admit(layer);
                     if (owner.GetSignalConnectionList(Node.SignalName.TreeExiting).Count != 1)
                         throw new InvalidOperationException("XR canvas did not attach exactly one lifetime callback.");
                     if (ownerFirst) owner.Free();
@@ -211,11 +219,20 @@ public partial class NativeXrPlayerAudit : Node3D
                 }
                 GD.Print("OPENNV_XR_CANVAS_LIFETIME_PASS ownerFirst=true layerFirst=true");
             }
-            finally { canvas.Free(); menuHead.Free(); }
-            GC.Collect(); GC.WaitForPendingFinalizers();
+            finally
+            {
+                canvas.Free();
+                menuHead.Free();
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

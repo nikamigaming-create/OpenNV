@@ -38,7 +38,14 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
     internal Node3D Body => _anchor;
     internal bool CanBeSetOff => _source.Projectile.ExplosionSource is not null && State.Error is null && _state.Live && State.Phase is FalloutMinePhase.Armed or FalloutMinePhase.Countdown;
     /// <summary>A hit makes it go off at once.</summary>
-    internal void SetOff() { try { if (CanBeSetOff) Detonate(); } catch (Exception error) { Fail(error.Message); } }
+    internal void SetOff()
+    {
+        try
+        {
+            if (CanBeSetOff) Detonate();
+        }
+        catch (Exception error) { Fail(error.Message); }
+    }
 
     internal static RuntimeNativePlacedMine? Find(Node node)
     {
@@ -84,13 +91,23 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         Func<float> playerTriggerChance, Action<string> failure)
     {
         Name = "SourceProximityMine";
-        _root = root; _world = world; _state = state; _source = source; _records = records;
-        _units = units; _mask = mask; _context = context; _exterior = exterior;
-        _playerExplosives = playerExplosives; _playerTriggerChance = playerTriggerChance; _failure = failure;
+        _root = root;
+        _world = world;
+        _state = state;
+        _source = source;
+        _records = records;
+        _units = units;
+        _mask = mask;
+        _context = context;
+        _exterior = exterior;
+        _playerExplosives = playerExplosives;
+        _playerTriggerChance = playerTriggerChance;
+        _failure = failure;
         var bodies = root.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().ToArray();
         if (bodies.Length > 1) throw new NotSupportedException("Mine has multiple source dynamic bodies without a unique projectile spatial owner.");
         _anchor = bodies.Length == 1 ? bodies[0] : root;
-        _lightOn = Light("##LightOn"); _lightOff = Light("##LightOff");
+        _lightOn = Light("##LightOn");
+        _lightOff = Light("##LightOff");
         _sounds = new(records, content, root, units, _state.SoundRandom, _state.AnimationSoundEvents);
         AddChild(_sounds);
         if (source.Projectile.CountdownSound is { } countdown) _sounds.PrepareSound(countdown);
@@ -103,7 +120,8 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
 
     public override void _EnterTree()
     {
-        _root.SetMeta(OwnerMeta, this); AddToGroup(RuntimeNativePlayer.AimableGroup);
+        _root.SetMeta(OwnerMeta, this);
+        AddToGroup(RuntimeNativePlayer.AimableGroup);
     }
     public override void _ExitTree() => _root.RemoveMeta(OwnerMeta);
     public override void _Ready() => PublishLight(State.LightOn);
@@ -123,7 +141,11 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
             if (State.Phase == FalloutMinePhase.Armed && _source.Projectile is { IsRemoteMine: false, IsProximityMine: true }) DetectActor();
             if (State.Phase != FalloutMinePhase.Countdown) return;
             _state.Mine = State.Advance(delta);
-            if (State.RemainingSeconds == 0) { Detonate(); return; }
+            if (State.RemainingSeconds == 0)
+            {
+                Detonate();
+                return;
+            }
             var blink = State.BlinkSeconds - delta;
             if (blink <= 0)
             {

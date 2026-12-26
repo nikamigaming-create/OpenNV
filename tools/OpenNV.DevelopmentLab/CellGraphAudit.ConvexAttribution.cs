@@ -13,7 +13,8 @@ internal static partial class CellGraphAudit
     // infer native validity or substitute this inspection for BuildConvexList.
     private static object[] ConvexListDeclarationContext(FalloutNifFile source, FalloutNifConvexListShape root)
     {
-        var rows = new List<object>(); var active = new HashSet<int>();
+        var rows = new List<object>();
+        var active = new HashSet<int>();
         Walk(root.Block.Index, [], []);
         return rows.ToArray();
 

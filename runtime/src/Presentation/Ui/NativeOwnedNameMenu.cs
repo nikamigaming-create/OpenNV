@@ -29,7 +29,9 @@ internal partial class NativeOwnedNameMenu : Control
         Name = "TextEditMenu";
         var document = FalloutMenuXml.Read("menus/dialog/texteditmenu.xml");
         XElement Id(int id) => document.Descendants().Single(element => element.Element("id")?.Value.Trim() == id.ToString());
-        _prompt = Id(2); _input = Id(0); _accept = Id(1);
+        _prompt = Id(2);
+        _input = Id(0);
+        _accept = Id(1);
         _panel = _prompt.Parent ?? throw new InvalidDataException("TextEditMenu prompt has no panel.");
         _textBox = FalloutMenuXml.Read("menus/prefabs/" + _accept.Element("include")!.Attribute("src")!.Value);
         _globals = FalloutMenuXml.Read("menus/globals.xml").Elements().Single();
@@ -75,7 +77,11 @@ internal partial class NativeOwnedNameMenu : Control
         void Submit()
         {
             var value = _entry.Text.Trim();
-            if (value.Length == 0 || value.Any(char.IsControl)) { _entry.GrabFocus(); return; }
+            if (value.Length == 0 || value.Any(char.IsControl))
+            {
+                _entry.GrabFocus();
+                return;
+            }
             accepted(value);
         }
         _button.Pressed += Submit;

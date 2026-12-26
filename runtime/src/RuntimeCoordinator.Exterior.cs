@@ -125,8 +125,10 @@ public partial class RuntimeCoordinator
         if (_nativeStreamRoot is not null && _nativeStreamRoot != _nativeCurrentCellRoot)
         {
             RetireNativeGridPreparation();
-            _nativeStreamRoot = null; _nativeGridFailed = null;
-            _nativeLandLastUse.Clear(); _nativeRecentModelSets.Clear();
+            _nativeStreamRoot = null;
+            _nativeGridFailed = null;
+            _nativeLandLastUse.Clear();
+            _nativeRecentModelSets.Clear();
         }
         if (_nativePlayer is not { } player || _nativeActiveCell?.Cell.Worldspace is not { } world ||
             _nativeDoorLoading || GetTree().Paused) return;
@@ -135,7 +137,8 @@ public partial class RuntimeCoordinator
         var units = _configuration.World.GameUnitsToMeters;
         // The world is loaded around whoever looks at it: the player, or the camera that flew off.
         var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
-        var flying = Presentation.FreeFlight.Active; var speed = flying ? Presentation.FreeFlight.Speed : player.Velocity;
+        var flying = Presentation.FreeFlight.Active;
+        var speed = flying ? Presentation.FreeFlight.Speed : player.Velocity;
         var coordinates = NativeCellAt(position);
         // The camera may fly out over the edge of a small land. There is nothing to load there; what is loaded stays.
         if (flying && _nativeGridRead is null && _nativeGridUploads is null && coordinates != _nativeActiveCell.Cell.Coordinates &&
@@ -171,8 +174,17 @@ public partial class RuntimeCoordinator
                     while (remaining-- > 0 && NativePublicationBudget.TryBegin(false, out var operationStarted) && uploads.TryDequeue(out var upload))
                     {
                         var faulted = true;
-                        try { if (!upload.Upload()) uploads.Enqueue(upload); faulted = false; }
-                        finally { var cost = NativePublicationBudget.Complete(operationStarted); _nativeGridUploadTiming.RecordStep(upload.Source, cost, faulted); NoteUploadCost(upload.Source, cost); }
+                        try
+                        {
+                            if (!upload.Upload()) uploads.Enqueue(upload);
+                            faulted = false;
+                        }
+                        finally
+                        {
+                            var cost = NativePublicationBudget.Complete(operationStarted);
+                            _nativeGridUploadTiming.RecordStep(upload.Source, cost, faulted);
+                            NoteUploadCost(upload.Source, cost);
+                        }
                     }
                     // Retrying an incomplete upload alone is not forward progress.
                     if (uploads.Count < initialCount) _nativeGridProgressMilliseconds = Time.GetTicksMsec();
@@ -201,7 +213,8 @@ public partial class RuntimeCoordinator
                 .Select(land => land.Source.ActiveCell).ToHashSet();
             var residentModels = _nativeNifPrototypes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var content = RuntimeLiveContentSource.Current!;
-            _nativeGridReadCancellation = new(); _nativeGridAskedAt = Time.GetTicksMsec();
+            _nativeGridReadCancellation = new();
+            _nativeGridAskedAt = Time.GetTicksMsec();
             var cancellation = _nativeGridReadCancellation.Token;
             _nativeGridRead = Task.Run(async () =>
             {
@@ -227,7 +240,8 @@ public partial class RuntimeCoordinator
         }
         catch (Exception error)
         {
-            _nativeGridError = error.Message; _nativeGridFailed = _nativeGridTarget ?? coordinates;
+            _nativeGridError = error.Message;
+            _nativeGridFailed = _nativeGridTarget ?? coordinates;
             RetireNativeGridPreparation();
             GD.PushError($"OPENNV_EXTERIOR_STREAM_FAIL cell={coordinates}: {error.Message}");
         }
@@ -239,11 +253,16 @@ public partial class RuntimeCoordinator
         foreach (var preparation in _nativeLandPreparations) preparation.Dispose();
         _nativeLandPreparations.Clear();
         _retiredGridReads.RemoveAll(task => task.IsCompleted);
-        if (_nativeGridBuilds is { } builds) { _retiredGridReads.Add(builds.Discard()); _nativeGridBuilds = null; }
+        if (_nativeGridBuilds is { } builds)
+        {
+            _retiredGridReads.Add(builds.Discard());
+            _nativeGridBuilds = null;
+        }
         foreach (var geometry in _nativeGridCreatureModels.Values) geometry.Dispose();
         _nativeGridCreatureModels.Clear();
         _nativeGridReadCancellation?.Cancel();
-        _nativeGridReadCancellation?.Dispose(); _nativeGridReadCancellation = null;
+        _nativeGridReadCancellation?.Dispose();
+        _nativeGridReadCancellation = null;
         if (_nativeGridRead is { } abandoned)
         {
             _retiredGridReads.Add(abandoned.ContinueWith(task =>
@@ -257,10 +276,13 @@ public partial class RuntimeCoordinator
     // Goes for other land, and keeps whatever stands ready: most of it is wanted there as well.
     private void Retarget()
     {
-        var ready = _nativeGridCreatureModels.ToArray(); _nativeGridCreatureModels.Clear();
+        var ready = _nativeGridCreatureModels.ToArray();
+        _nativeGridCreatureModels.Clear();
         CancelNativeGridRead();
         foreach (var (key, geometry) in ready) _nativeGridCreatureModels.Add(key, geometry);
-        _nativeGridUploads = null; _nativeGridPending = null; _nativeGridTarget = null;
+        _nativeGridUploads = null;
+        _nativeGridPending = null;
+        _nativeGridTarget = null;
     }
 
     private bool Carried(FalloutFormKey key) =>
@@ -274,8 +296,16 @@ public partial class RuntimeCoordinator
             _nativeGridModels.Remove(key);
             FreeNativeScenery(node);
         }
-        foreach (var (key, actor) in _nativeGridNpcModels.Where(row => !wanted.Contains(row.Key)).ToArray()) { _nativeGridNpcModels.Remove(key); actor.Free(); }
-        foreach (var (key, geometry) in _nativeGridCreatureModels.Where(row => !wanted.Contains(row.Key)).ToArray()) { _nativeGridCreatureModels.Remove(key); geometry.Dispose(); }
+        foreach (var (key, actor) in _nativeGridNpcModels.Where(row => !wanted.Contains(row.Key)).ToArray())
+        {
+            _nativeGridNpcModels.Remove(key);
+            actor.Free();
+        }
+        foreach (var (key, geometry) in _nativeGridCreatureModels.Where(row => !wanted.Contains(row.Key)).ToArray())
+        {
+            _nativeGridCreatureModels.Remove(key);
+            geometry.Dispose();
+        }
     }
 
     private void RetireNativeGridPreparation()
@@ -291,7 +321,9 @@ public partial class RuntimeCoordinator
         foreach (var actor in _nativeGridNpcModels.Values.Where(GodotObject.IsInstanceValid)) actor.Free();
         _nativeGridNpcModels.Clear();
         AdmitNativeArrivals();
-        _nativeGridUploads = null; _nativeGridPending = null; _nativeGridTarget = null;
+        _nativeGridUploads = null;
+        _nativeGridPending = null;
+        _nativeGridTarget = null;
     }
 
     public override void _ExitTree()
@@ -311,13 +343,16 @@ public partial class RuntimeCoordinator
         {
             if (_options.ContainsKey("live-harness") && retired % 16 == 0)
                 GD.Print($"OPENNV_NATIVE_SESSION_RETIRE phase=prototype index={retired} source={path}");
-            prototype.Scene.Root.Free(); retired++;
+            prototype.Scene.Root.Free();
+            retired++;
         }
         GD.Print($"OPENNV_NATIVE_SESSION_RETIRE phase=prototypes-freed count={retired}");
         _nativeNifPrototypes.Clear();
         _nativePrototypeRetirements.Drain(prototype => prototype.Scene.Root.Free());
-        _nativePrewarmedInitialCellRoot?.Free(); _nativePrewarmedInitialCellRoot = null;
-        _nativeReferences?.Dispose(); _nativePluginStack?.Dispose();
+        _nativePrewarmedInitialCellRoot?.Free();
+        _nativePrewarmedInitialCellRoot = null;
+        _nativeReferences?.Dispose();
+        _nativePluginStack?.Dispose();
         _nativeIndexCancellation.Dispose();
         GD.Print("OPENNV_NATIVE_SESSION_RETIRE phase=session-source-views-disposed immutableData=owned-content-lifetime");
     }
@@ -328,7 +363,9 @@ public partial class RuntimeCoordinator
         SettleNativeRoutines(prepared.Grid.Scene, prepared.Grid.Cells);
         var grid = prepared.Grid with { Scene = _nativeReferences!.ComposeResidency(prepared.Grid.Scene, _configuration.World.GameUnitsToMeters, prepared.Grid.Cells) };
         var root = _nativeCurrentCellRoot!;
-        _nativeGridPending = grid; _nativeGridUploads = new(); _nativeGridStagedAt = Time.GetTicksMsec();
+        _nativeGridPending = grid;
+        _nativeGridUploads = new();
+        _nativeGridStagedAt = Time.GetTicksMsec();
         _nativeGridProgressMilliseconds = Time.GetTicksMsec();
         var oldLand = root.Landscapes.Select(land => land.Source.ActiveCell).ToHashSet();
         foreach (var cell in grid.Cells.Where(cell => !oldLand.Contains(cell.FormKey)))
@@ -341,8 +378,11 @@ public partial class RuntimeCoordinator
             {
                 while (!preparation.Advance()) if (!NativePublicationBudget.Room) return false;
                 var land = preparation.Take();
-                preparation.Dispose(); _nativeLandPreparations.Remove(preparation);
-                root.AddLandscape(land); GamebryoReferenceEnableRuntime.Apply(land, false); _nativeGridStagedLand.Add(land);
+                preparation.Dispose();
+                _nativeLandPreparations.Remove(preparation);
+                root.AddLandscape(land);
+                GamebryoReferenceEnableRuntime.Apply(land, false);
+                _nativeGridStagedLand.Add(land);
                 return true;
             }
             ));
@@ -359,11 +399,17 @@ public partial class RuntimeCoordinator
         foreach (var reference in missing.Where(reference => !Carried(reference.FormKey))
             .OrderBy(reference => new Vector2(reference.Position[0] - eye.X, reference.Position[1] + eye.Z).LengthSquared()))
         {
-            var key = reference.FormKey; var signature = grid.Scene.BaseObjects[reference.Base].Signature; var begun = false;
+            var key = reference.FormKey;
+            var signature = grid.Scene.BaseObjects[reference.Base].Signature;
+            var begun = false;
             _nativeGridBases[key.ToString()] = signature;
             _nativeGridUploads.Enqueue((key.ToString(), () =>
             {
-                if (!begun) { BeginBuild(builds, grid.Scene, reference); begun = true; }
+                if (!begun)
+                {
+                    BeginBuild(builds, grid.Scene, reference);
+                    begun = true;
+                }
                 if (!builds.Made(key).IsCompleted) return false;
                 try { StageNativeReference(builds, grid.Scene, reference, prepared.Models); }
                 catch (Exception error) when (SourceFault(error))
@@ -384,9 +430,18 @@ public partial class RuntimeCoordinator
         IReadOnlyDictionary<string, PreparedModel> models)
     {
         var key = reference.FormKey;
-        if (builds.People.Take(key) is { } person) { _nativeGridNpcModels.Add(key, person); return; }
-        if (builds.Creatures.Take(key) is { } creature) { _nativeGridCreatureModels.Add(key, creature); return; }
-        var copy = builds.Scenery.Take(key); var staged = new Node3D();
+        if (builds.People.Take(key) is { } person)
+        {
+            _nativeGridNpcModels.Add(key, person);
+            return;
+        }
+        if (builds.Creatures.Take(key) is { } creature)
+        {
+            _nativeGridCreatureModels.Add(key, creature);
+            return;
+        }
+        var copy = builds.Scenery.Take(key);
+        var staged = new Node3D();
         try
         {
             PlaceNativeReference(staged, scene, reference, observe: false, preparedStaticRoot: copy,
@@ -395,11 +450,16 @@ public partial class RuntimeCoordinator
             if (placed.Length > 1) throw new InvalidDataException("A source reference must have one presentation root.");
             foreach (var node in placed)
             {
-                staged.RemoveChild(node); _nativeGridModels.Add(key, node);
+                staged.RemoveChild(node);
+                _nativeGridModels.Add(key, node);
                 if (node == copy) copy = null;
             }
         }
-        finally { staged.Free(); FreeUnplaced(copy); }
+        finally
+        {
+            staged.Free();
+            FreeUnplaced(copy);
+        }
     }
 
     private void CommitNativeExteriorGrid()
@@ -415,7 +475,8 @@ public partial class RuntimeCoordinator
             phases.Add(phase, Stopwatch.GetElapsedTime(phaseStarted, now).TotalMilliseconds);
             phaseStarted = now;
         }
-        var root = _nativeCurrentCellRoot!; var grid = _nativeGridPending!;
+        var root = _nativeCurrentCellRoot!;
+        var grid = _nativeGridPending!;
         var previous = _nativeActiveCell!.Cell.FormKey;
         var retained = grid.Cells.Select(cell => cell.FormKey).ToHashSet();
         ++_nativeGridGeneration;
@@ -432,7 +493,11 @@ public partial class RuntimeCoordinator
             regionEntry.Commit();
             _nativeOpeningStageDriver?.EnterWorldCell(grid.Scene.Cell.FormKey);
         }
-        catch { _nativeSkyLighting.Restore(skyBefore); throw; }
+        catch
+        {
+            _nativeSkyLighting.Restore(skyBefore);
+            throw;
+        }
         EnterNativeImposterCell(_nativeReferencePresentation!, root, grid.Scene, [position.X, -position.Z, position.Y]);
         Mark("world-and-weather");
         var center = grid.Scene.Cell.Coordinates!.Value;
@@ -468,7 +533,8 @@ public partial class RuntimeCoordinator
             .OrderBy(land => _nativeLandLastUse.GetValueOrDefault(land.Source.ActiveCell))
             .Take(Math.Max(0, terrain.Length - Math.Max(96, retained.Count * 2))))
         {
-            _nativeLandLastUse.Remove(land.Source.ActiveCell); land.QueueFree();
+            _nativeLandLastUse.Remove(land.Source.ActiveCell);
+            land.QueueFree();
         }
         Mark("terrain-residency");
         _nativeReferenceEvents!.SetResidency(grid.Scene, root);
@@ -477,11 +543,18 @@ public partial class RuntimeCoordinator
         ObserveNativeResidentReferences(grid.Scene);
         Mark("runtime-observation");
         foreach (var actor in _nativeReferencePresentation.Actors) actor.UpdateResidentScene(grid.Scene);
-        PublishNativeExteriorCells(root, grid); StandInNativeCells(grid.Scene, grid.Cells);
-        _nativeWalkableGrid.Clear(); foreach (var cell in grid.Cells) _nativeWalkableGrid.Add(cell.Coordinates!.Value);
-        _nativeGridUploads = null; _nativeGridPending = null; _nativeGridBuilds = null; _nativeGridStagedLand.Clear();
-        _nativeGridFailed = null; _nativeGridTarget = null;
-        _nativeGridReadCancellation?.Dispose(); _nativeGridReadCancellation = null;
+        PublishNativeExteriorCells(root, grid);
+        StandInNativeCells(grid.Scene, grid.Cells);
+        _nativeWalkableGrid.Clear();
+        foreach (var cell in grid.Cells) _nativeWalkableGrid.Add(cell.Coordinates!.Value);
+        _nativeGridUploads = null;
+        _nativeGridPending = null;
+        _nativeGridBuilds = null;
+        _nativeGridStagedLand.Clear();
+        _nativeGridFailed = null;
+        _nativeGridTarget = null;
+        _nativeGridReadCancellation?.Dispose();
+        _nativeGridReadCancellation = null;
         Mark("actor-residency");
         var models = grid.Scene.References.Select(reference => grid.Scene.BaseObjects[reference.Base])
             .Where(value => value.ModelPath is not null).Select(value => value.ModelPath!).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -494,7 +567,8 @@ public partial class RuntimeCoordinator
         GD.Print($"OPENNV_EXTERIOR_STREAM_READY previous={previous} active={grid.Scene.Cell.FormKey} cells={grid.Cells.Count} overlap=retained commitMs={_nativeGridCommitMilliseconds:F3} " +
             $"phases={string.Join(',', phases.OrderByDescending(row => row.Value).Take(9).Select(row => $"{row.Key}:{row.Value:F0}"))} " +
             $"seconds={(Time.GetTicksMsec() - _nativeGridStagedAt) / 1000.0:F1} read={(_nativeGridStagedAt - _nativeGridAskedAt) / 1000.0:F1} cost={string.Join(',', _nativeUploadCosts.OrderByDescending(row => row.Value.Milliseconds).Take(6).Select(row => $"{row.Key}:{row.Value.Steps}x{row.Value.Milliseconds:F0}ms/{row.Value.Longest:F0}"))}");
-        _nativeUploadCosts.Clear(); _nativeGridBases.Clear();
+        _nativeUploadCosts.Clear();
+        _nativeGridBases.Clear();
     }
 
     private void AdvanceNativePrototypeRetirement()
@@ -504,7 +578,8 @@ public partial class RuntimeCoordinator
         if (_nativePrototypeRetirements.Count == 0 || _nativePrototypeRetirementFrame == frame || _retiredGridReads.Exists(read => !read.IsCompleted) ||
             !NativePublicationBudget.TryBegin(false, out var started)) return;
         _nativePrototypeRetirementFrame = frame;
-        var source = _nativePrototypeRetirements.NextSource!; var faulted = true;
+        var source = _nativePrototypeRetirements.NextSource!;
+        var faulted = true;
         try
         {
             _nativePrototypeRetirements.RetireNext(prototype => prototype.Scene.Root.Free());

@@ -24,8 +24,10 @@ internal static class RuntimeNativeSpeedTree
     /// <summary>Which of a tree's few shapes stands at a place. Each place always holds the same one.</summary>
     internal static int SeedOf(FalloutPluginStack records, FalloutFormKey tree, FalloutFormKey reference)
     {
-        var record = records.GetEffective(tree); if (record.Signature != "TREE") throw new InvalidDataException($"{tree} is not a tree.");
-        var seeds = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "SNAM").Data; var count = seeds.Length / 4;
+        var record = records.GetEffective(tree);
+        if (record.Signature != "TREE") throw new InvalidDataException($"{tree} is not a tree.");
+        var seeds = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "SNAM").Data;
+        var count = seeds.Length / 4;
         return count == 0 ? 0 : BinaryPrimitives.ReadInt32LittleEndian(seeds.Span[((int)(reference.ObjectId % (uint)count) * 4)..]);
     }
 
@@ -55,10 +57,12 @@ internal static class RuntimeNativeSpeedTree
         var grown = Known(records, content, tree, reference, model, units);
         var root = new Node3D { Name = $"Reference_{reference}" };
         var standing = new MeshInstance3D { Name = "Tree", Mesh = grown.Shape };
-        root.AddChild(standing); NativeExteriorDetailBlend.Mark(standing, NativeExteriorDetailBlend.NearOnly);
+        root.AddChild(standing);
+        NativeExteriorDetailBlend.Mark(standing, NativeExteriorDetailBlend.NearOnly);
         if (grown.Obstacles.Count != 0)
         {
-            var body = new StaticBody3D { Name = "Trunk", CollisionLayer = collisionLayer, CollisionMask = 0 }; var size = Scale * units;
+            var body = new StaticBody3D { Name = "Trunk", CollisionLayer = collisionLayer, CollisionMask = 0 };
+            var size = Scale * units;
             foreach (var part in grown.Obstacles)
                 body.AddChild(new CollisionShape3D
                 {
@@ -77,7 +81,8 @@ internal static class RuntimeNativeSpeedTree
     private static Grown Grow(FalloutPluginRecord record, RuntimeLiveContentSource content, string model, int seed, float units)
     {
         var fields = record.ReadSubrecords().ToArray();
-        var icon = fields.FirstOrDefault(field => field.Signature == "ICON").Data; var look = fields.FirstOrDefault(field => field.Signature == "CNAM").Data;
+        var icon = fields.FirstOrDefault(field => field.Signature == "ICON").Data;
+        var look = fields.FirstOrDefault(field => field.Signature == "CNAM").Data;
         float Look(int index, float otherwise) => look.Length >= (index + 1) * 4 && BinaryPrimitives.ReadSingleLittleEndian(look.Span[(index * 4)..]) is var value && float.IsFinite(value) ? value : otherwise;
         float branchDim = Math.Clamp(Look(3, 0), 0, 1), leafDim = Math.Clamp(Look(4, 0), 0, 1), rock = Look(6, 1), rustle = Look(7, 1);
         var picture = icon.Length > 1 ? "textures\\trees\\leaves\\" + System.Text.Encoding.Latin1.GetString(icon.Span[..^1]).TrimStart('\\', '/') : null;
@@ -88,12 +93,23 @@ internal static class RuntimeNativeSpeedTree
     private static int[] Boughs(IReadOnlyList<int> triangles, int most)
     {
         if (triangles.Count <= most * 3) return [.. triangles];
-        var lead = Enumerable.Range(0, triangles.Max() + 1).ToArray(); int Lead(int at) { while (lead[at] != at) at = lead[at] = lead[lead[at]]; return at; }
-        for (var at = 0; at + 2 < triangles.Count; at += 3) { int a = Lead(triangles[at]), b = Lead(triangles[at + 1]), c = Lead(triangles[at + 2]); lead[b] = a; lead[Lead(c)] = Lead(a); }
+        var lead = Enumerable.Range(0, triangles.Max() + 1).ToArray();
+        int Lead(int at)
+        {
+            while (lead[at] != at) at = lead[at] = lead[lead[at]];
+            return at;
+        }
+        for (var at = 0; at + 2 < triangles.Count; at += 3)
+        {
+            int a = Lead(triangles[at]), b = Lead(triangles[at + 1]), c = Lead(triangles[at + 2]);
+            lead[b] = a;
+            lead[Lead(c)] = Lead(a);
+        }
         var kept = new List<int>();
         foreach (var bough in Enumerable.Range(0, triangles.Count / 3).GroupBy(at => Lead(triangles[at * 3])).OrderByDescending(group => group.Count()))
         {
-            if (kept.Count != 0 && kept.Count / 3 + bough.Count() > most) break; foreach (var at in bough) kept.AddRange([triangles[at * 3], triangles[at * 3 + 1], triangles[at * 3 + 2]]);
+            if (kept.Count != 0 && kept.Count / 3 + bough.Count() > most) break;
+            foreach (var at in bough) kept.AddRange([triangles[at * 3], triangles[at * 3 + 1], triangles[at * 3 + 2]]);
         }
         return [.. kept];
     }
@@ -110,56 +126,85 @@ internal static class RuntimeNativeSpeedTree
     private static Grown Make(string name, RuntimeLiveContentSource content, string model, string? picture, float branchDim, float leafDim, float rock, float rustle, int seed, float units, bool plain)
     {
         if (!content.TryRead(model, null, out var payload, out _)) throw new FileNotFoundException($"Tree {model} is missing.", model);
-        var file = FalloutSpeedTreeFile.Read(payload); var growth = new FalloutSpeedTreeGrowth(file, seed == 0 ? file.Seed : seed);
+        var file = FalloutSpeedTreeFile.Read(payload);
+        var growth = new FalloutSpeedTreeGrowth(file, seed == 0 ? file.Seed : seed);
         ShaderMaterial Material(bool leaves, string path)
         {
             if (!content.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException($"Tree picture {path} is missing.", path);
             var shader = NativeShaderPrograms.For(plain ? Plain(leaves) : Code(leaves));
             var material = NativeHold.Keep(new ShaderMaterial { Shader = shader, ResourceName = ResourceIdentity });
             material.SetShaderParameter("picture", NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path, holes: leaves));
-            if (leaves) { material.SetShaderParameter("rock", Math.Clamp(rock, 0, 8)); material.SetShaderParameter("rustle", Math.Clamp(rustle, 0, 8)); }
+            if (leaves)
+            {
+                material.SetShaderParameter("rock", Math.Clamp(rock, 0, 8));
+                material.SetShaderParameter("rustle", Math.Clamp(rustle, 0, 8));
+            }
             return material;
         }
         var bark = Material(false, "textures\\trees\\branches\\" + FileName(file.Bark) + ".dds");
         var leaf = file.Leaves.Count == 0 || picture is null ? null : Material(true, picture);
-        var size = Scale * units; var middle = (growth.Low + growth.High) / 2; var half = MathF.Max(.001f, (growth.High - growth.Low).Length() / 2);
+        var size = Scale * units;
+        var middle = (growth.Low + growth.High) / 2;
+        var half = MathF.Max(.001f, (growth.High - growth.Low).Length() / 2);
         ArrayMesh Build()
         {
             var mesh = NativeHold.Keep(new ArrayMesh());
             if (growth.Points.Count != 0)
             {
-                using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+                using var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
                 arrays[(int)Mesh.ArrayType.Vertex] = growth.Points.Select(point => Scene(point) * size).ToArray();
                 arrays[(int)Mesh.ArrayType.Normal] = growth.Normals.Select(Scene).ToArray();
                 arrays[(int)Mesh.ArrayType.TexUV] = growth.Texture.Select(at => new Vector2(at.X, at.Y)).ToArray();
-                arrays[(int)Mesh.ArrayType.Color] = growth.Points.Select(point => { var lit = 1 - branchDim * (1 - Math.Clamp((point - middle).Length() / half, 0, 1)); return new Color(lit, lit, lit); }).ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = growth.Points.Select(point =>
+                {
+                    var lit = 1 - branchDim * (1 - Math.Clamp((point - middle).Length() / half, 0, 1));
+                    return new Color(lit, lit, lit);
+                }).ToArray();
                 arrays[(int)Mesh.ArrayType.Index] = growth.Triangles.ToArray();
                 // Leaves hide the twigs of a bush. A tree is seen by them.
                 using var coarser = size * (growth.High.Z - growth.Low.Z) < TallestBush && growth.Leaves.Count != 0 ? NativeUnseenDetail.OfTwigs(arrays) : NativeUnseenDetail.Of(arrays);
-                mesh.AddTriangles(arrays, coarser: coarser); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
+                mesh.AddTriangles(arrays, coarser: coarser);
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, bark);
             }
             if (leaf is not null && growth.Leaves.Count != 0)
             {
                 var places = growth.Leaves;
-                var points = new Vector3[places.Count * 4]; var normals = new Vector3[points.Length]; var uv = new Vector2[points.Length]; var corners = new Vector2[points.Length];
-                var colours = new Color[points.Length]; var triangles = new int[places.Count * 6];
+                var points = new Vector3[places.Count * 4];
+                var normals = new Vector3[points.Length];
+                var uv = new Vector2[points.Length];
+                var corners = new Vector2[points.Length];
+                var colours = new Color[points.Length];
+                var triangles = new int[places.Count * 6];
                 for (var index = 0; index < places.Count; index++)
                 {
-                    var place = places[index]; var card = file.Leaves[place.Leaf]; var lit = 1 - leafDim * (1 - place.Shade);
+                    var place = places[index];
+                    var card = file.Leaves[place.Leaf];
+                    var lit = 1 - leafDim * (1 - place.Shade);
                     var tint = new Color(Math.Clamp(card.Tint[0], 0, 1) * lit, Math.Clamp(card.Tint[1], 0, 1) * lit, Math.Clamp(card.Tint[2], 0, 1) * lit, place.Chance);
                     for (var corner = 0; corner < 4; corner++)
                     {
-                        var at = index * 4 + corner; float right = corner is 0 or 3 ? 1 : 0, up = corner is 0 or 1 ? 1 : 0;
-                        points[at] = Scene(place.Point) * size; normals[at] = Scene(place.Outward); colours[at] = tint;
+                        var at = index * 4 + corner;
+                        float right = corner is 0 or 3 ? 1 : 0, up = corner is 0 or 1 ? 1 : 0;
+                        points[at] = Scene(place.Point) * size;
+                        normals[at] = Scene(place.Outward);
+                        colours[at] = tint;
                         corners[at] = new Vector2((right - card.PivotX) * card.Width, (up - card.PivotY) * card.Height) * size;
                         uv[at] = new Vector2(card.Corners[corner * 2], 1 - card.Corners[corner * 2 + 1]);
                     }
-                    int first = index * 4, t = index * 6; (triangles[t], triangles[t + 1], triangles[t + 2], triangles[t + 3], triangles[t + 4], triangles[t + 5]) = (first, first + 2, first + 1, first, first + 3, first + 2);
+                    int first = index * 4, t = index * 6;
+                    (triangles[t], triangles[t + 1], triangles[t + 2], triangles[t + 3], triangles[t + 4], triangles[t + 5]) = (first, first + 2, first + 1, first, first + 3, first + 2);
                 }
-                using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = points; arrays[(int)Mesh.ArrayType.Normal] = normals; arrays[(int)Mesh.ArrayType.TexUV] = uv; arrays[(int)Mesh.ArrayType.TexUV2] = corners;
-                arrays[(int)Mesh.ArrayType.Color] = colours; arrays[(int)Mesh.ArrayType.Index] = triangles;
-                mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, leaf);
+                using var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = points;
+                arrays[(int)Mesh.ArrayType.Normal] = normals;
+                arrays[(int)Mesh.ArrayType.TexUV] = uv;
+                arrays[(int)Mesh.ArrayType.TexUV2] = corners;
+                arrays[(int)Mesh.ArrayType.Color] = colours;
+                arrays[(int)Mesh.ArrayType.Index] = triangles;
+                mesh.AddTriangles(arrays);
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, leaf);
                 // The cards stand out beyond the points they hang on.
                 var reach = file.Leaves.Max(card => MathF.Max(card.Width, card.Height)) * size;
                 mesh.CustomAabb = new Aabb(Scene(growth.Low) * size, Vector3.Zero).Expand(Scene(growth.High) * size).Grow(reach);
@@ -167,7 +212,8 @@ internal static class RuntimeNativeSpeedTree
             return mesh;
         }
         // A few larger leaves keep the sun away as well as all of them.
-        const int every = 4; const float larger = 1.7f;
+        const int every = 4;
+        const float larger = 1.7f;
         Vector3[] shade = [.. Boughs(growth.Triangles, 60).Select(point => Scene(growth.Points[point]) * size),
             .. growth.Leaves.Where((_, index) => index % every == 0).SelectMany((place, number) =>
                 LeafShade(Scene(place.Point) * size, file.Leaves[place.Leaf].Width * size * larger, file.Leaves[place.Leaf].Height * size * larger, number))];
@@ -176,7 +222,12 @@ internal static class RuntimeNativeSpeedTree
     }
 
     private static Vector3 Scene(System.Numerics.Vector3 value) => new(value.X, value.Z, -value.Y);
-    private static string FileName(string path) { path = path[(path.LastIndexOfAny(['\\', '/']) + 1)..]; var dot = path.LastIndexOf('.'); return dot < 0 ? path : path[..dot]; }
+    private static string FileName(string path)
+    {
+        path = path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
+        var dot = path.LastIndexOf('.');
+        return dot < 0 ? path : path[..dot];
+    }
 
     private static string Plain(bool leaves) => $$"""
         shader_type spatial;

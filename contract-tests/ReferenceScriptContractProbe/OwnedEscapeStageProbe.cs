@@ -62,7 +62,10 @@ internal static class OwnedEscapeStageProbe
             var admitted = new List<IReadOnlyList<FalloutPluginSubrecord>>();
             var predicates = new List<FalloutCondition>();
             IEnumerable<bool> Inspect(FalloutPluginRecord _, IReadOnlyList<FalloutPluginSubrecord> entry, string source)
-            { admitted.Add(entry); yield return true; }
+            {
+                admitted.Add(entry);
+                yield return true;
+            }
             var stages = new FalloutQuestStages(records, quests, Inspect, condition =>
             {
                 predicates.Add(condition);

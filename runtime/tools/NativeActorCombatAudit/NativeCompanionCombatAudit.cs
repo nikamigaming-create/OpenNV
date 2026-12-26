@@ -17,10 +17,15 @@ public partial class NativeActorCombatAudit
         world.MoveTo(key, records.RuntimeFormKey(Convert.ToUInt32(destinationHex, 16)));
         var actorCell = world.ComposeResidency(FalloutCellSceneReader.Read(records, world.Placement(key).Cell), .0142875f);
         var targetCell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(records.GetEffective(targetKey))!.Value);
-        world.LoadCell(actorCell); world.LoadCell(targetCell);
-        world.InitializeActorTemplates(key, 1, globals); world.InitializeActorTemplates(targetKey, 1, globals);
-        var state = world.Get(key); state.Enabled = true; world.SetPlayerTeammate(key, true);
-        var targetState = world.Get(targetKey); targetState.Enabled = true;
+        world.LoadCell(actorCell);
+        world.LoadCell(targetCell);
+        world.InitializeActorTemplates(key, 1, globals);
+        world.InitializeActorTemplates(targetKey, 1, globals);
+        var state = world.Get(key);
+        state.Enabled = true;
+        world.SetPlayerTeammate(key, true);
+        var targetState = world.Get(targetKey);
+        targetState.Enabled = true;
         if (emptyMagazine)
         {
             // A separate resume fixture starts with an exhausted source magazine.
@@ -35,17 +40,24 @@ public partial class NativeActorCombatAudit
         var actor = RuntimeNativeCreature.Create(records, content, actorCell.References.Single(value => value.FormKey == key), state, .0142875f);
         actor.ConfigureAi(records, new(records), world);
         var target = RuntimeNativeCreature.Create(records, content, targetCell.References.Single(value => value.FormKey == targetKey), targetState, .0142875f);
-        actor.Position = new(0, .05f, 0); target.Position = new(0, .05f, -7);
-        AddChild(actor); AddChild(target);
-        actor.SetPhysicsProcess(false); target.SetPhysicsProcess(false);
-        var player = new RuntimeNativePlayer(); AddChild(player);
+        actor.Position = new(0, .05f, 0);
+        target.Position = new(0, .05f, -7);
+        AddChild(actor);
+        AddChild(target);
+        actor.SetPhysicsProcess(false);
+        target.SetPhysicsProcess(false);
+        var player = new RuntimeNativePlayer();
+        AddChild(player);
         player.Configure(RuntimeConfiguration.Load(), new(Basis.Identity, new(5, .05f, 0)));
         player.CollisionLayer = 1; // This fixture's query mask is explicitly 1|2.
-        player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
+        player.SetProcessUnhandledInput(false);
         var floor = new StaticBody3D { Position = new(0, -.05f, -5) };
         var floorShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new(40, .1f, 40) } };
         floorShape.SetMeta("opennv_havok_material", 0u); // Explicit stone material for this synthetic floor.
-        floor.AddChild(floorShape); AddChild(floor);
+        floor.AddChild(floorShape);
+        AddChild(floor);
         var context = new NativeActorCombatContext(() => player, () => new(1, 200, 200, 70, 70, 0, 100),
             (_, _) => throw new InvalidOperationException("Companion fixture hit its player."), (_, to) => [to],
             _ => true, () => 1, globals, .4f, 9.81f);
@@ -89,6 +101,12 @@ public partial class NativeActorCombatAudit
                 $"sourceWeapon=true sourceContacts=true assistance={!emptyMagazine} emptyMagazineResume={emptyMagazine} " +
                 "combatEnded=true friendlyLineRefused=true fixture=synthetic-floor ordinaryGameplay=separate");
         }
-        finally { actor.Free(); target.Free(); player.Free(); floor.Free(); }
+        finally
+        {
+            actor.Free();
+            target.Free();
+            player.Free();
+            floor.Free();
+        }
     }
 }

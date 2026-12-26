@@ -22,7 +22,8 @@ internal static class FalloutLoadingScreenType
         if (Integer(0) != 3) throw new NotSupportedException("Loading type requires an unbound XP, objective or statistics owner.");
         if (Float(20) != 0 || bytes[44..64].IndexOfAnyExcept((byte)0) >= 0)
             throw new NotSupportedException("Loading tip orientation or unknown DATA-1 fields are unbound.");
-        var font = Integer(24); var alignment = Integer(40);
+        var font = Integer(24);
+        var alignment = Integer(40);
         var colors = new[] { Float(28), Float(32), Float(36) };
         if (font is < 1 or > 7 || alignment is not (1 or 2 or 4) || Integer(12) == 0 || Integer(16) == 0 ||
             colors.Any(value => !float.IsFinite(value) || value < 0 || value > 255))

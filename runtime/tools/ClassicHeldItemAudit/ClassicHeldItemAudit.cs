@@ -82,10 +82,16 @@ public sealed partial class ClassicHeldItemAudit : Node
             using IFalloutClassicOwnedSource classic = Fo2NativeOwnedSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(classic, "fallout-2");
             using var source = RuntimeLiveContentSource.Open(args[1], RuntimeLiveContentSource.FalloutNewVegasGame);
-            using var library = new ClassicOwnedWorldAssets(args[1]); using var humans = new ClassicOwnedHumanoids(source, library.OwnWeapon);
+            using var library = new ClassicOwnedWorldAssets(args[1]);
+            using var humans = new ClassicOwnedHumanoids(source, library.OwnWeapon);
             var recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-humanoids-v1.json"))!;
             var count = 0;
-            if (OS.GetEnvironment("OPENNV_DONOR_REVIEW") == "1") { InspectDonors(recipe, source); GetTree().Quit(); return; }
+            if (OS.GetEnvironment("OPENNV_DONOR_REVIEW") == "1")
+            {
+                InspectDonors(recipe, source);
+                GetTree().Quit();
+                return;
+            }
             var definitions = new ClassicItemDefinitions(catalog);
             foreach (var held in recipe.HeldItems!)
                 if (definitions.Read(held.Pid).Weapon?.Animation != held.WeaponAnimation)
@@ -101,7 +107,8 @@ public sealed partial class ClassicHeldItemAudit : Node
                     var body = humans.Create(art, _ => new Node3D(), choice) ?? throw new InvalidDataException("Source humanoid was not admitted.");
                     try
                     {
-                        AddChild(body); body.BindHeldItem(source, held, library.OwnWeapon);
+                        AddChild(body);
+                        body.BindHeldItem(source, held, library.OwnWeapon);
                         var socket = body.Actor.Skeleton.Node.GetChildren().OfType<BoneAttachment3D>()
                             .Single(row => row.Name == "ClassicHeldItemSocket");
                         if (socket.BoneIdx != body.Actor.Skeleton.BoneIndex(held.Socket) || socket.GetChildCount() != 1)
@@ -125,8 +132,10 @@ public sealed partial class ClassicHeldItemAudit : Node
                         if (bodySockets.Any(name => !body.Actor.Skeleton.TryBoneIndex(name, out _)))
                             throw new InvalidDataException("A secondary attachment has no anatomical socket.");
                         Transform3D[] Pose() => Enumerable.Range(0, skeleton.GetBoneCount()).Select(skeleton.GetBonePose).ToArray();
-                        body.Publish(true, .1, Vector3.Forward); var first = Pose();
-                        body.Publish(true, .6, Vector3.Right); var second = Pose();
+                        body.Publish(true, .1, Vector3.Forward);
+                        var first = Pose();
+                        body.Publish(true, .6, Vector3.Right);
+                        var second = Pose();
                         if (first.Zip(second).All(pair => pair.First.IsEqualApprox(pair.Second)))
                             throw new InvalidDataException("Held pose suppressed every locomotion channel.");
                         body.Publish(false, 0, Vector3.Right);
@@ -167,15 +176,23 @@ public sealed partial class ClassicHeldItemAudit : Node
                 foreach (var (carried, full) in new[] { (item, true), ([item[0] with { Flags = 0 }], false), ([item[0] with { Pid = 999 }], false) })
                 {
                     var body = humans.Create(bareArt, _ => new Node3D(), placed: bystander with { Inventory = carried }) ?? throw new InvalidDataException("Missing resident body.");
-                    try { if (body.HasMeta("classic_held_item") != full) throw new InvalidDataException($"Empty-handed art and item {held.Pid} disagree."); }
+                    try
+                    {
+                        if (body.HasMeta("classic_held_item") != full) throw new InvalidDataException($"Empty-handed art and item {held.Pid} disagree.");
+                    }
                     finally { body.Free(); }
                 }
             }
-            GC.Collect(); GC.WaitForPendingFinalizers();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             GD.Print($"OPENNV_CLASSIC_HELD_ITEM_AUDIT_PASS components={count} residentFaces={faceCount} sourceTargets=true socket=true motion=true gameplay=false");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

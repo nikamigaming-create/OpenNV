@@ -15,23 +15,39 @@ internal sealed partial class FalloutReferenceWorld
     {
         var state = Get(actor);
         if (IsResident(actor) || !Roused(state) || !_lastLooked.TryGetValue(actor, out var since)) return;
-        var now = UnseenNow; var packages = UnloadedPackages!; var seconds = packages.Seconds(Math.Max(0, now - since));
-        var patience = FalloutSearchPatience.Read(records); var here = WhereLeft(actor); double late;
+        var now = UnseenNow;
+        var packages = UnloadedPackages!;
+        var seconds = packages.Seconds(Math.Max(0, now - since));
+        var patience = FalloutSearchPatience.Read(records);
+        var here = WhereLeft(actor);
+        double late;
         if (state.Engagement is { } fight)
         {
-            var search = fight.Search ?? new(Found: true); var units = packages.UnitsToMetres;
+            var search = fight.Search ?? new(Found: true);
+            var units = packages.UnitsToMetres;
             var (next, over) = (search with { Ordered = search.Ordered || state.PlayerTeammate }).Misses(seconds,
                 fight.Position ?? [here.Position[0] * units, here.Position[2] * units, -here.Position[1] * units], resident: false, patience, HitRoll);
-            if (!over) { state.Engagement = fight with { Search = next with { Ordered = search.Ordered } }; return; }
+            if (!over)
+            {
+                state.Engagement = fight with { Search = next with { Ordered = search.Ordered } };
+                return;
+            }
             late = next.UnseenSeconds - next.Patience;
         }
         else
         {
             var (next, over) = state.Investigation!.Advance(seconds, there: false, patience);
-            if (!over) { state.Investigation = next; return; }
+            if (!over)
+            {
+                state.Investigation = next;
+                return;
+            }
             late = Math.Max(next.OnTheWay - patience.Away, next.Looking - patience.NeverSeen);
         }
-        LeaveOff(actor); state.Placement = OnLand(here).Copy(); state.Engagement = null; state.Investigation = null;
+        LeaveOff(actor);
+        state.Placement = OnLand(here).Copy();
+        state.Engagement = null;
+        state.Investigation = null;
         // What was left of the time already belongs to whatever they do next.
         _lastLooked[actor] = now - Math.Clamp(packages.Hours(late), 0, Math.Max(0, now - since));
     }

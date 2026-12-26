@@ -55,7 +55,11 @@ internal sealed class HarnessWindow : Form
     internal HarnessWindow(HarnessConfiguration configuration, bool background = false)
     {
         _configuration = configuration;
-        if (background) { Opacity = 0; ShowInTaskbar = false; }
+        if (background)
+        {
+            Opacity = 0;
+            ShowInTaskbar = false;
+        }
         Text = "OpenNV — LIVE RETAIL / GODOT DRIVE CONSOLE";
         BackColor = Color.FromArgb(18, 23, 31);
         ForeColor = Color.FromArgb(224, 231, 240);
@@ -86,7 +90,10 @@ internal sealed class HarnessWindow : Form
             var button = Button(label, () => { });
             button.MouseDown += (_, _) => UserKey(key, true);
             button.MouseUp += (_, _) => UserKey(key, false);
-            button.MouseCaptureChanged += (_, _) => { if (!button.Capture) UserKey(key, false); };
+            button.MouseCaptureChanged += (_, _) =>
+            {
+                if (!button.Capture) UserKey(key, false);
+            };
             controls.Controls.Add(button);
         }
         controls.Controls.Add(Button("Jump", () => UserTap("Space")));
@@ -120,7 +127,14 @@ internal sealed class HarnessWindow : Form
         layout.Controls.Add(commandRow, 0, 6);
         layout.SetColumnSpan(commandRow, 2);
         Controls.Add(layout);
-        _command.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; RunTextCommand(); } };
+        _command.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            RunTextCommand();
+        }
+        };
         KeyDown += OnKeyDown;
         KeyUp += OnKeyUp;
         Deactivate += (_, _) => ReleaseUserKeys();
@@ -132,7 +146,14 @@ internal sealed class HarnessWindow : Form
             if (background) Hide();
             else Activate();
         };
-        FormClosing += (_, _) => { Stop("system"); _shutdown.Cancel(); _timer.Stop(); foreach (var watcher in _watchers) watcher.Dispose(); _recording?.Stop().GetAwaiter().GetResult(); };
+        FormClosing += (_, _) =>
+        {
+            Stop("system");
+            _shutdown.Cancel();
+            _timer.Stop();
+            foreach (var watcher in _watchers) watcher.Dispose();
+            _recording?.Stop().GetAwaiter().GetResult();
+        };
     }
 
     private void Start()
@@ -201,12 +222,24 @@ internal sealed class HarnessWindow : Form
         ObserveRetailLog();
     }
 
-    private void RefreshViews() { if (IsHandleCreated) { _retail.RefreshWindow(); _openNv.RefreshWindow(); } }
+    private void RefreshViews()
+    {
+        if (IsHandleCreated)
+    {
+        _retail.RefreshWindow();
+        _openNv.RefreshWindow();
+    }
+    }
     private string SelectedTarget => _target.SelectedItem!.ToString()!.ToLowerInvariant();
 
     private void RunTextCommand()
     {
-        try { using var json = JsonDocument.Parse(_command.Text); Execute(json.RootElement, "user"); _command.Clear(); }
+        try
+        {
+            using var json = JsonDocument.Parse(_command.Text);
+            Execute(json.RootElement, "user");
+            _command.Clear();
+        }
         catch (Exception exception) { Log("user", SelectedTarget, "error", exception.Message); }
     }
 
@@ -228,7 +261,10 @@ internal sealed class HarnessWindow : Form
         else if (!_userHeld.Remove(key, out target!)) return;
         RunUser(new { op = "key", target, key, pressed });
     }
-    private void ReleaseUserKeys() { foreach (var key in _userHeld.Keys.ToArray()) UserKey(key, false); }
+    private void ReleaseUserKeys()
+    {
+        foreach (var key in _userHeld.Keys.ToArray()) UserKey(key, false);
+    }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -259,8 +295,18 @@ internal sealed class HarnessWindow : Form
         if (operation == "display")
         {
             var visible = command.GetProperty("visible").GetBoolean();
-            if (visible) { Opacity = 1; ShowInTaskbar = true; Show(); }
-            else { Stop(driver); Hide(); ShowInTaskbar = false; }
+            if (visible)
+            {
+                Opacity = 1;
+                ShowInTaskbar = true;
+                Show();
+            }
+            else
+            {
+                Stop(driver);
+                Hide();
+                ShowInTaskbar = false;
+            }
             Signal();
             return new { visible = Visible };
         }
@@ -303,8 +349,16 @@ internal sealed class HarnessWindow : Form
             return _recording.Status;
         }
         if (operation == "issue") return LogIssue(command, driver);
-        if (operation == "close") { BeginInvoke(Close); return new { closing = true }; }
-        if (operation == "stop") { Stop(driver); return Snapshot(); }
+        if (operation == "close")
+        {
+            BeginInvoke(Close);
+            return new { closing = true };
+        }
+        if (operation == "stop")
+        {
+            Stop(driver);
+            return Snapshot();
+        }
         if (driver == "agent" && Environment.TickCount64 < _humanUntil)
             throw new InvalidOperationException("User is driving; agent input is paused until the user releases controls.");
         if (driver == "user") _humanUntil = Environment.TickCount64 + 1500;
@@ -577,7 +631,11 @@ internal sealed class HarnessWindow : Form
         if (_events.Count > 100) _events.RemoveAt(0);
         File.AppendAllText(Path.Combine(_configuration.Directory, "events.jsonl"), JsonSerializer.Serialize(entry, Program.Json) + "\n");
         _console.AppendText($"{DateTime.Now:HH:mm:ss.fff} {driver,-6} {target,-7} {kind,-8} {message}\n");
-        if (_console.TextLength > 100000) { _console.Select(0, 30000); _console.SelectedText = ""; }
+        if (_console.TextLength > 100000)
+        {
+            _console.Select(0, 30000);
+            _console.SelectedText = "";
+        }
         _console.SelectionStart = _console.TextLength;
         _console.ScrollToCaret();
         Signal(false);
@@ -639,7 +697,8 @@ internal sealed class HarnessWindow : Form
                 return $"engine {fps} FPS · {view.CompositorStatus}";
             if (_drawSamples.TryGetValue(target, out var samples) && samples.Count > 1)
             {
-                var first = samples.Peek(); var last = samples.Last();
+                var first = samples.Peek();
+                var last = samples.Last();
                 var seconds = (last.At - first.At) / (double)Stopwatch.Frequency;
                 if (seconds >= .5) return $"engine {(last.Draw - first.Draw) / seconds:0.0} draws/s · {view.CompositorStatus}";
             }
@@ -810,8 +869,16 @@ internal sealed class HarnessWindow : Form
         while (!_shutdown.IsCancellationRequested)
         {
             var pipe = new NamedPipeServerStream(Program.PipeName(_configuration.Session), PipeDirection.InOut, 8, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            try { await pipe.WaitForConnectionAsync(_shutdown.Token); _ = HandleClient(pipe); }
-            catch (OperationCanceledException) { pipe.Dispose(); break; }
+            try
+            {
+                await pipe.WaitForConnectionAsync(_shutdown.Token);
+                _ = HandleClient(pipe);
+            }
+            catch (OperationCanceledException)
+            {
+                pipe.Dispose();
+                break;
+            }
         }
     }
 
@@ -840,12 +907,24 @@ internal sealed class HarnessWindow : Form
                     command = JsonSerializer.SerializeToElement(new { op = "state" }, Program.Json);
                 }
                 var response = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-                Post(() => { try { response.SetResult(new { ok = true, result = Execute(command, "agent") }); } catch (Exception exception) { response.SetResult(new { ok = false, error = exception.Message }); } });
+                Post(() =>
+                {
+                    try
+                    {
+                        response.SetResult(new { ok = true, result = Execute(command, "agent") });
+                    } catch (Exception exception)
+                    {
+                        response.SetResult(new { ok = false, error = exception.Message });
+                    }
+                });
                 await writer.WriteLineAsync(JsonSerializer.Serialize(await response.Task, Program.Json));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                try { await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = exception.Message }, Program.Json)); } catch (IOException) { }
+                try
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = exception.Message }, Program.Json));
+                } catch (IOException) { }
             }
         }
     }

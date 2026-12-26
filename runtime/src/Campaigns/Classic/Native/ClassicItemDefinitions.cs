@@ -56,7 +56,8 @@ internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
         var bytes = source.Read(prototype.LogicalPath, out _);
         _icons ??= Fallout1NativeLists.Read(source.Read("art/inven/inven.lst", out _));
         result = Decode(bytes, pid, _messages, _icons);
-        _definitions.Add(pid, result); return result;
+        _definitions.Add(pid, result);
+        return result;
     }
 
     internal static ClassicItemDefinition Decode(byte[] bytes, int pid, IReadOnlyDictionary<int, string> messages, IReadOnlyList<string> icons)
@@ -68,7 +69,9 @@ internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
         }
         int[] Words(int offset, int count) => Enumerable.Range(0, count).Select(index => Word(offset + index * 4)).ToArray();
         if (bytes.Length < 57 || Word(0) != pid || (uint)pid >> 24 != 0) throw new InvalidDataException("Item PRO identity/common header is invalid.");
-        var subtype = Word(32); var fid = unchecked((uint)Word(52)); var message = Word(4);
+        var subtype = Word(32);
+        var fid = unchecked((uint)Word(52));
+        var message = Word(4);
         string? icon = null;
         if (fid != uint.MaxValue)
         {

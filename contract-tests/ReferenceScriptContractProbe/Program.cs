@@ -236,7 +236,10 @@ if (args is ["--owned-find-food-population", var foodRoot])
             }
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
-        { unresolvedFoodBases.Add(baseKey); unresolvedSources.Add(new { actor = baseKey.ToString(), item = (string?)null, reason = error.Message }); }
+        {
+            unresolvedFoodBases.Add(baseKey);
+            unresolvedSources.Add(new { actor = baseKey.ToString(), item = (string?)null, reason = error.Message });
+        }
     }
     var declaration = FalloutScriptPackage.Read(records.GetEffective(new FalloutFormKey("FalloutNV.esm", 0x1651b1)));
     if (declaration.LocationType != 2 || declaration.LocationRadius < 0 || actorReference.Position.Length != 3 ||
@@ -369,7 +372,11 @@ if (args is ["--owned-creature-sound-inheritance", var creatureSoundRoot])
     if (declaration.Creature != creature || declaration.Sound != new FalloutFormKey("FalloutNV.esm", 0x14d3f9) || declaration.Chance != 5)
         throw new InvalidDataException("Owned creature sound did not resolve the source CSCR candidate and chance.");
     var draws = 0;
-    var selection = declaration.Select(bound => { draws++; return bound - 1; });
+    var selection = declaration.Select(bound =>
+    {
+        draws++;
+        return bound - 1;
+    });
     if (draws != 1 || selection.Kind != FalloutCreatureAnimationSounds.SelectionKind.ChanceMiss)
         throw new InvalidDataException("Owned inherited sound did not retain its shared chance gate.");
     Console.WriteLine("OPENNV_OWNED_CREATURE_SOUND_INHERITANCE_PASS source=true templateCandidate=true chance=true actualAudioAndRetail=unverified");
@@ -392,7 +399,8 @@ if (args is ["--owned-npc-topic-cache", var topicCacheRoot])
             throw new InvalidDataException("Owned NPC topic cache lost reuse or source INFO count.");
         for (var index = 0; index < direct.Infos.Count; index++)
         {
-            var first = direct.Infos[index]; var second = retained.Infos[index];
+            var first = direct.Infos[index];
+            var second = retained.Infos[index];
             if (first.Record.FormKey != second.Record.FormKey || first.Quest != second.Quest ||
                 first.Flags != second.Flags || first.Flags2 != second.Flags2 || first.Type != second.Type ||
                 first.BeginScript != second.BeginScript || first.EndScript != second.EndScript ||
@@ -1012,7 +1020,8 @@ if (args.Length >= 8 && args[0] == "--audit-owned-terminal")
 }
 if (args is ["--attack-variant-contracts"])
 {
-    AnimationResourceContracts.Run(); AttackVariantContracts.Run();
+    AnimationResourceContracts.Run();
+    AttackVariantContracts.Run();
     return;
 }
 if (args is ["--stopped-pose-contracts"])
@@ -1667,7 +1676,8 @@ try
         var result = ObserveActivation();
         Require(result.All(value => value.Error is null) && observations.SequenceEqual(new[] { "begin:0:0", "end:1:0", "begin:1:10", "end:2:10" }) &&
             instance.Read(2) == 20, "Activation observation included another source event or changed source block order.");
-        observations.Clear(); instance.Write(3, 1);
+        observations.Clear();
+        instance.Write(3, 1);
         result = ObserveActivation();
         Require(result.Any(value => value.Error is not null) && observations.SequenceEqual(new[] { "begin:2:20", "end:3:20", "begin:3:10" }),
             "Failed activation block produced a successful end observation or lost its retained prefix.");
@@ -1701,7 +1711,8 @@ try
     var secondCell = FalloutCellSceneReader.Read(records, Key(0x801));
     using (var queryWorld = new FalloutReferenceWorld(records))
     {
-        queryWorld.LoadCell(firstCell); queryWorld.LoadCell(secondCell);
+        queryWorld.LoadCell(firstCell);
+        queryWorld.LoadCell(secondCell);
         Require(queryWorld.InSameCell(Key(0x900), Key(0x901), null, .5f) &&
             !queryWorld.InSameCell(Key(0x900), Key(0x902), null, .5f), "Actor cell queries incorrectly required a player placement.");
         var clockGlobals = new OpenNV.Runtime.Gameplay.State.FalloutGlobalState(
@@ -1716,7 +1727,8 @@ try
         Require(queryWorld.Get(Key(0x900)).Read(1) == 13 && queryWorld.Get(Key(0x900)).Read(2) == 12.5,
             "Source distance or time query ignored three-dimensional game units or fractional clock time.");
         queryWorld.SetPlacement(Key(0x900), new(Key(0x800), [3, 4, 0], [0, 0, 0]));
-        clockGlobals.Set(Key(0x38), 6.75f); Query();
+        clockGlobals.Set(Key(0x38), 6.75f);
+        Query();
         Require(queryWorld.Get(Key(0x900)).Read(1) == 12 && queryWorld.Get(Key(0x900)).Read(2) == 6.75,
             "Script spatial/clock query retained stale state.");
         queryWorld.Get(Key(0x900)).CaptureEngagement = () => new(Key(0x14), Position: [1.5f, 6, -2]);
@@ -1728,7 +1740,8 @@ try
     }
     using var world = new FalloutReferenceWorld(records);
     ScriptRecoveryContracts.Verify(records);
-    world.LoadCell(firstCell); var first = firstCell.References.Select(reference => world.Get(reference.FormKey)).ToArray();
+    world.LoadCell(firstCell);
+    var first = firstCell.References.Select(reference => world.Get(reference.FormKey)).ToArray();
     var peer = world.LoadCell(secondCell).Single();
     Require(world.InstanceCount == 3 && firstCell.BaseObjects.Values.All(value => value.ModelPath is null), "Model-less reference lifetime failed.");
     Require(ReferenceEquals(first[0].Script, first[1].Script) && ReferenceEquals(first[0].Script, peer.Script), "Script definitions are not reused.");
@@ -1747,7 +1760,8 @@ try
     first[0].Write(2, 1.0000000000000002);
     for (var iteration = 0; iteration < 30; ++iteration)
     {
-        scripts.UnloadCell(Key(0x800)); world.UnloadCell(Key(0x800));
+        scripts.UnloadCell(Key(0x800));
+        world.UnloadCell(Key(0x800));
         Reject(() => scripts.Dispatch(Key(0x900), "GameMode"));
         world.LoadCell(firstCell);
     }
@@ -1783,7 +1797,8 @@ try
     var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(saved)!;
     using var restored = new FalloutReferenceWorld(records);
     restored.Restore(snapshots);
-    restored.LoadCell(firstCell); restored.LoadCell(secondCell);
+    restored.LoadCell(firstCell);
+    restored.LoadCell(secondCell);
     Require(JsonSerializer.Serialize(restored.Capture()) == saved, "Cold state changed local Float64 bits or fault identity.");
     Require(restored.Get(Key(0x900)).SoundRandom.NextBounded(1000) == soundRandom.NextBounded(1000),
         "Cold restoration changed the next sound variation choice.");
@@ -1824,7 +1839,10 @@ try
     faultWorld.LoadCell(FalloutCellSceneReader.Read(records, Key(0x801)));
     var faultCalls = 0;
     var retrying = new FalloutReferenceScripts(records, faultWorld, new(records), new((_, _) => false, _ =>
-    { ++faultCalls; if (!capabilityAvailable) throw new NotSupportedException("Missing runtime capability"); }));
+    {
+        ++faultCalls;
+        if (!capabilityAvailable) throw new NotSupportedException("Missing runtime capability");
+    }));
     var sourceFailure = retrying.Activate(Key(0x902), Key(0x14)).Error;
     Require(sourceFailure is not null, "Unsupported scripted activation did not fail closed.");
     var consumedFaultState = JsonSerializer.Serialize(faultWorld.Get(Key(0x902)).Capture());
@@ -1864,7 +1882,8 @@ try
     Require(!world.SetEnabled(Key(0x905), false) && world.IsEnabled(Key(0x905)), "A child independently overrode its enable parent.");
     using (var family = new FalloutReferenceWorld(records))
     {
-        var reference = Key(0x904); _ = family.Get(reference);
+        var reference = Key(0x904);
+        _ = family.Get(reference);
         Require(family.WithDependants(reference).SequenceEqual([reference]), "Somebody nobody has met yet hangs on another.");
         _ = family.IsEnabled(Key(0x906));
         Require(family.WithDependants(reference).ToHashSet().SetEquals([reference, Key(0x905), Key(0x906)]) && family.WithDependants(Key(0x906)).SequenceEqual([Key(0x906)]),
@@ -1875,7 +1894,8 @@ try
         var reference = Key(0x904);
         var times = new FalloutReferenceFadeSettings(2, 4);
         var instance = fades.Get(reference);
-        var changes = new List<FalloutFormKey>(); fades.PresentationChanged += changes.Add;
+        var changes = new List<FalloutFormKey>();
+        fades.PresentationChanged += changes.Add;
         for (var frame = 0; frame < 100; ++frame)
             fades.AdvanceEnableChanges(.01, times, _ => throw new InvalidOperationException("Idle reference requested fade geometry."));
         Require(changes.Count == 0 && fades.PendingEnableWorkCount == 0,
@@ -1921,7 +1941,9 @@ try
         Require(changes.SequenceEqual([reference, reference, reference]),
             "Direct destruction/pickup/deletion changes bypassed presentation invalidation.");
         changes.Clear();
-        instance.Enabled = true; instance.Taken = true; instance.Deleted = true;
+        instance.Enabled = true;
+        instance.Taken = true;
+        instance.Deleted = true;
         Require(changes.Count == 0, "Unchanged assignments invalidated presentation.");
         Console.WriteLine("OPENNV_REFERENCE_FADE_CONTRACT_PASS queued=true rates=true stepCeiling=true collisionLifetime=true reversal=true coldPending=true absentNode=true");
     }
@@ -1941,7 +1963,8 @@ try
     var orphan = results.Capture();
     Require(orphan.Caller is null && orphan.Button == 1 && results.Take(Key(0x902)) == -1,
         "A native-style queued callback invented a new caller after prior consumption.");
-    var orphanCold = new FalloutMessageResults(); orphanCold.Restore(orphan);
+    var orphanCold = new FalloutMessageResults();
+    orphanCold.Restore(orphan);
     Require(orphanCold.Capture() == orphan, "Cold shared button state rejected a source callback without an unconsumed caller.");
     var legacyCold = new FalloutMessageResults();
     legacyCold.Restore(new(7, Key(0x900), -1));
@@ -2119,7 +2142,10 @@ if (args is [var ownedRoot])
 }
 
 static FalloutFormKey Key(uint id) => new("Base.esm", id);
-static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+static void Require(bool condition, string message)
+{
+    if (!condition) throw new InvalidDataException(message);
+}
 static void Reject(Action action)
 {
     try { action(); }
@@ -2141,7 +2167,8 @@ static byte[] Script(int increment)
 }
 static byte[] Local(uint index, string name, byte flags = 0, byte padding = 0)
 {
-    var data = Enumerable.Repeat(padding, 24).ToArray(); BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+    var data = Enumerable.Repeat(padding, 24).ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(data, index);
     data[16] = flags;
     return Field("SLSD", data).Concat(Field("SCVR", Text(name))).ToArray();
 }
@@ -2149,8 +2176,11 @@ static byte[] Reference(uint id, string name, uint baseId = 0x700) => Record("RE
     Field("NAME", BitConverter.GetBytes(baseId)), Field("DATA", new byte[24]));
 static byte[] EnableChild(uint id, uint parent, byte flags)
 {
-    var data = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(data, parent);
-    data[4] = flags; data[5] = 0xdb; data[6] = 0x18; // Observed nonzero unused bytes must not become flags.
+    var data = new byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(data, parent);
+    data[4] = flags;
+    data[5] = 0xdb;
+    data[6] = 0x18; // Observed nonzero unused bytes must not become flags.
     return Record("REFR", id, Field("NAME", BitConverter.GetBytes(0x702u)), Field("DATA", new byte[24]), Field("XESP", data));
 }
 static void PrimitiveContracts(FalloutPluginStack records)
@@ -2162,30 +2192,39 @@ static void PrimitiveContracts(FalloutPluginStack records)
 static byte[] Cell(uint id, params byte[][] references)
 {
     var body = references.SelectMany(bytes => bytes).ToArray();
-    var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+    var group = new byte[24 + body.Length];
+    Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), id);
-    BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); body.CopyTo(group, 24);
+    BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+    body.CopyTo(group, 24);
     return Record("CELL", id, Field("DATA", [1])).Concat(group).ToArray();
 }
 static byte[] Header(string? master = null)
 {
-    var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+    var data = new byte[12];
+    BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
     return master is null ? Record("TES4", 0, Field("HEDR", data)) :
         Record("TES4", 0, Field("HEDR", data), Field("MAST", Text(master)), Field("DATA", new byte[8]));
 }
 static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
 static byte[] Field(string signature, byte[] data)
 {
-    var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+    var bytes = new byte[6 + data.Length];
+    Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+    data.CopyTo(bytes, 6);
+    return bytes;
 }
 static byte[] Record(string signature, uint id, params byte[][] fields)
 {
     var data = fields.SelectMany(bytes => bytes).ToArray();
-    var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+    var bytes = new byte[24 + data.Length];
+    Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+    data.CopyTo(bytes, 24);
+    return bytes;
 }
 static byte[] Explosion(uint id, uint flags, float damage, float radius, float force = 0)
 {

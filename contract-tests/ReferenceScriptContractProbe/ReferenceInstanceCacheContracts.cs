@@ -56,11 +56,17 @@ internal static class ReferenceInstanceCacheContracts
         Require(fixture.World.ResidentSnapshot().Count == 3 && ReferenceEquals(first, fixture.World.Get(fixture.Caller)),
             "Reloading did not restore actual live references to the current snapshot.");
         other.Dispose();
-        try { _ = other.Get(fixture.Caller); throw new InvalidDataException("Disposed world returned cached live state."); }
+        try
+        {
+            _ = other.Get(fixture.Caller);
+            throw new InvalidDataException("Disposed world returned cached live state.");
+        }
         catch (ObjectDisposedException) { }
         Console.WriteLine("OPENNV_REFERENCE_INSTANCE_CACHE_PASS liveIdentity=true independentWorlds=true liveState=true warmedAllocations=0 disposedHitsRefused=true");
     }
 
     private static void Require(bool condition, string message)
-    { if (!condition) throw new InvalidDataException(message); }
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

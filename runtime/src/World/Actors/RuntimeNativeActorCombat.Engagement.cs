@@ -129,7 +129,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_state.Engagement is not { } state) return null;
         if (!Dead && (Error ?? _engagementError ?? _assistanceError) is { } failure)
             throw new NotSupportedException($"Living actor combat continuation remains unowned: {failure}");
-        var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var p = _actor.GlobalPosition;
+        var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
         return _state.Engagement = state with
         {
             Position = [p.X, p.Y, p.Z],
@@ -148,9 +149,13 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_world.IgnoresFriendlyHits(_state.Reference) &&
             (attacker == _records.RuntimeFormKey(0x14) && _state.PlayerTeammate || _world.ActorRelation(_state.Reference, attacker) >= 2)) return;
         if (Forgives(attacker)) return;
-        _state.AggroWarning = null; _state.Investigation = null; _struckBy = attacker;
+        _state.AggroWarning = null;
+        _state.Investigation = null;
+        _struckBy = attacker;
         _state.Engagement ??= new(attacker);
-        Activity.RecordAttack(); Activity.SetAlerted(true); Activity.SetCombat(true);
+        Activity.RecordAttack();
+        Activity.SetAlerted(true);
+        Activity.SetCombat(true);
         NotifyAssistance(attacker, attacked: true);
     }
 
@@ -158,7 +163,8 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool Forgives(FalloutFormKey attacker)
     {
         if (EngagedWith(attacker)) return false;
-        var player = _records.RuntimeFormKey(0x14); var teammate = attacker == player || _world.Get(attacker).PlayerTeammate;
+        var player = _records.RuntimeFormKey(0x14);
+        var teammate = attacker == player || _world.Get(attacker).PlayerTeammate;
         var relation = _state.PlayerTeammate && teammate ? 2 : _world.ActorRelation(_state.Reference, attacker);
         var fighting = _state.Engagement is not null || (attacker == player ? _world.PlayerInCombat() : _world.IsInCombat(attacker));
         return _world.FriendlyHits.Forgives(_state.Reference, attacker, relation, fighting);
@@ -207,10 +213,13 @@ internal sealed partial class RuntimeNativeActorCombat
         if (!float.IsFinite(radius) || radius <= 0 || _actor.GlobalPosition.DistanceTo(origin) > radius ||
             !attacked && !CanSeePoint(opponent?.BodyTargetPoint() ?? player!.CombatTargetPoint, opponent)) return false;
         // Whoever does not see the attacker runs to the one who is attacked.
-        _state.AggroWarning = null; _state.Investigation = null;
+        _state.AggroWarning = null;
+        _state.Investigation = null;
         _state.Engagement = new(attacker, Search: new(Believed: Place(origin)));
         _assistsReceived++;
-        Activity.RecordAttack(); Activity.SetAlerted(true); Activity.SetCombat(true);
+        Activity.RecordAttack();
+        Activity.SetAlerted(true);
+        Activity.SetCombat(true);
         _assistanceError = null;
         return true;
     }
@@ -220,8 +229,16 @@ internal sealed partial class RuntimeNativeActorCombat
 
     public override void _PhysicsProcess(double delta)
     {
-        try { AdvanceCombatPhysics(delta); AdvanceRetiringPackageAnimationLayers(delta); }
-        finally { FinishHitKnockbackPhysics(delta); AdvanceLootedBody(delta); }
+        try
+        {
+            AdvanceCombatPhysics(delta);
+            AdvanceRetiringPackageAnimationLayers(delta);
+        }
+        finally
+        {
+            FinishHitKnockbackPhysics(delta);
+            AdvanceLootedBody(delta);
+        }
     }
 
     private void AdvanceCombatPhysics(double delta)
@@ -245,7 +262,11 @@ internal sealed partial class RuntimeNativeActorCombat
             }
         }
         ShowCriticalStage();
-        if (Dead) { RestoreDeath(); return; }
+        if (Dead)
+        {
+            RestoreDeath();
+            return;
+        }
         if (_context is null || !EffectiveEnabled || _state.Unconscious && _state.FatigueKnockout is null) return;
         RefreshProcessEquipment();
         var player = _context.Player();
@@ -283,27 +304,43 @@ internal sealed partial class RuntimeNativeActorCombat
             if (AdvanceProperty(player, delta)) return;
             if (_state.Engagement is null && !TryCompanionCombat())
             {
-                _detectionClock -= delta; _shaken = Math.Max(0, _shaken - delta); _passing = Math.Max(0, _passing - delta);
+                _detectionClock -= delta;
+                _shaken = Math.Max(0, _shaken - delta);
+                _passing = Math.Max(0, _passing - delta);
                 if (_detectionClock <= 0)
                 {
                     _detectionClock = .2; // broad-phase scheduling; source rules own eligibility
                     _threat = CurrentThreat();
                     if (_state.PlayerTeammate || _threat.Confidence == 0 || _threat.Aggression == 0 || _shaken > 0 || _passing > 0 ||
-                        !PackageAllowsUnprovokedCombat()) { ClearRadiusWarning(); _state.EndInvestigation(); }
+                        !PackageAllowsUnprovokedCombat())
+                    {
+                        ClearRadiusWarning();
+                        _state.EndInvestigation();
+                    }
                     else if (!TryAcquireThreat(player)) Listen(player);
                 }
                 if (_state.Engagement is null)
                 {
                     AdvanceRadiusWarning(player, delta);
                     if (_state.AggroWarning is not null) _state.Investigation = null;
-                    if (_state.Engagement is null) { AdvanceInvestigation(player, delta); return; }
+                    if (_state.Engagement is null)
+                    {
+                        AdvanceInvestigation(player, delta);
+                        return;
+                    }
                 }
                 NotifyAssistance(_state.Engagement!.Target);
             }
-            _state.AggroWarning = null; _state.Investigation = null;
-            if (!ResolveTarget(player)) { if (_state.Engagement is not null) AdvanceAbsence(delta); return; }
+            _state.AggroWarning = null;
+            _state.Investigation = null;
+            if (!ResolveTarget(player))
+            {
+                if (_state.Engagement is not null) AdvanceAbsence(delta);
+                return;
+            }
             if (LeavesThroughDoor() || AdvanceSearch(player, delta)) return;
-            StopPackageMotion(); _enemyObject?.Root.Show();
+            StopPackageMotion();
+            _enemyObject?.Root.Show();
             _threat = CurrentThreat();
             _detectRange = ThreatRadius(_threat);
             if (!float.IsFinite(_detectRange) || _detectRange <= 0) throw new InvalidDataException("Actor threat radius is invalid.");
@@ -355,7 +392,8 @@ internal sealed partial class RuntimeNativeActorCombat
         // Models remain prepared after an engagement ends. Each new
         // engagement binds the actor's existing stream without drawing from it.
         _state.Engagement = FalloutAttackAnimationSelection.BindRandomOwner(_state.Engagement!, _state.AttackRandom.State);
-        Activity.SetAlerted(true); Activity.SetCombat(true);
+        Activity.SetAlerted(true);
+        Activity.SetCombat(true);
         Activity.SetWeaponDrawn(_enemyWeapon is not null);
     }
 
@@ -453,9 +491,12 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_state.CaptureCorpseEquipment == CaptureCorpseEquipment) _state.CaptureCorpseEquipment = null;
             if (_state.CaptureCorpseEquipmentForFiniteWait == CaptureCorpseEquipmentForFiniteWait) _state.CaptureCorpseEquipmentForFiniteWait = null;
             DisposeRouteSearch();
-            _stepQueries?.Dispose(); _stepQueries = null;
-            _movementEdge?.Dispose(); _movementEdge = null;
-            _eatObjects?.Dispose(); _eatObjects = null;
+            _stepQueries?.Dispose();
+            _stepQueries = null;
+            _movementEdge?.Dispose();
+            _movementEdge = null;
+            _eatObjects?.Dispose();
+            _eatObjects = null;
         }
     }
 

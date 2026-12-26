@@ -37,7 +37,11 @@ internal sealed class FalloutReferenceInventory
         if (current != selected)
         {
             // What a script fixed in somebody's hand is their first choice as long as it is any use. Out of rounds it is let go.
-            if (current is { } previous && Contents.Item(previous)!.UnequipLocked) { _ = Contents.Unequip(records, previous, force: true); current = null; }
+            if (current is { } previous && Contents.Item(previous)!.UnequipLocked)
+            {
+                _ = Contents.Unequip(records, previous, force: true);
+                current = null;
+            }
             if (selected is { } chosen) Contents.Equip(records, chosen);
             else if (current is { } old) _ = Contents.Unequip(records, old);
         }
@@ -180,7 +184,11 @@ internal sealed partial class FalloutReferenceWorld
             var count = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
             // A merchant's stock is written below nothing where it is filled up again; the number is how many.
             count = Math.Abs(count);
-            if (count == 0) { if (index + 1 < fields.Length && fields[index + 1].Signature == "COED") ++index; continue; }
+            if (count == 0)
+            {
+                if (index + 1 < fields.Length && fields[index + 1].Signature == "COED") ++index;
+                continue;
+            }
             FalloutItemVariant? extra = null;
             if (index + 1 < fields.Length && fields[index + 1].Signature == "COED")
             {
@@ -197,7 +205,11 @@ internal sealed partial class FalloutReferenceWorld
                     type == "FACT" ? unchecked((int)argument) : null);
             }
             // One box was given a piece of scenery to hold. It cannot be carried, so it is not in there.
-            if (records.GetEffective(item).Signature is var kind && kind != "LVLI" && !IsInventoryItem(kind)) { Console.WriteLine($"OPENNV_INVENTORY_SKIPPED owner={owner.FormKey} item={item} kind={kind}"); continue; }
+            if (records.GetEffective(item).Signature is var kind && kind != "LVLI" && !IsInventoryItem(kind))
+            {
+                Console.WriteLine($"OPENNV_INVENTORY_SKIPPED owner={owner.FormKey} item={item} kind={kind}");
+                continue;
+            }
             declarations.Add((item, count, extra));
         }
         // The source loader prepends CNTO occurrences, including duplicates.
@@ -260,7 +272,11 @@ internal sealed partial class FalloutReferenceWorld
         inventory.Contents.Equip(records, item, noUnequip);
         if (inventory.Contents.Revision == revision) return;
         inventory.Unequipped.Remove(item);
-        if (reference != records.RuntimeFormKey(0x14)) { Get(reference).Happen("OnActorEquip", item: item); Worn(reference, item); }
+        if (reference != records.RuntimeFormKey(0x14))
+        {
+            Get(reference).Happen("OnActorEquip", item: item);
+            Worn(reference, item);
+        }
         if (records.GetEffective(InventoryBase(reference)).Signature == "NPC_") InvalidateActorAppearance(reference);
     }
 
@@ -325,7 +341,11 @@ internal sealed partial class FalloutReferenceWorld
             foreach (var item in FalloutActorArmorSelection.Select(candidates))
             {
                 inventory.Contents.Equip(records, item);
-                if (reference != records.RuntimeFormKey(0x14)) { Get(reference).Happen("OnActorEquip", item: item); Worn(reference, item); }
+                if (reference != records.RuntimeFormKey(0x14))
+                {
+                    Get(reference).Happen("OnActorEquip", item: item);
+                    Worn(reference, item);
+                }
             }
             inventory.InitialArmorResolved = true;
         }

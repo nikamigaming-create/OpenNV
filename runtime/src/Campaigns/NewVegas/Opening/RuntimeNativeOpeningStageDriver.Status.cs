@@ -16,7 +16,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         get
         {
-            var world = _scripts.References!; var result = new List<FalloutStanding>();
+            var world = _scripts.References!;
+            var result = new List<FalloutStanding>();
             var found = FalloutWorldMap.SourceMarkers(_pluginStack).Where(marker => marker.Marker.Reputation is not null && world.MapMarkerState(marker.Marker).CanTravel)
                 .Select(marker => marker.Marker.Reputation!.Value).ToHashSet();
             foreach (var record in _pluginStack.EffectiveRecords("REPU"))
@@ -26,7 +27,10 @@ internal partial class RuntimeNativeOpeningStageDriver
                     if (found.Contains(people) || world.Reputation(people, 0) != 0 || world.Reputation(people, 1) != 0)
                         result.Add(FalloutStanding.Read(_pluginStack, people, world.ReputationTier(people, 1), world.ReputationTier(people, 0)));
                 }
-                catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { Unanswered($"standing {record.FormKey}", error); }
+                catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException)
+                {
+                    Unanswered($"standing {record.FormKey}", error);
+                }
             return [.. result.OrderBy(standing => standing.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
     }
@@ -44,7 +48,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         {
             if (slot == FalloutDefaultObject.DoctorsBag && _pluginStack.IsStandaloneFallout3) continue;
             if (FalloutDefaultObjects.Read(_pluginStack, slot) is not { } form || _inventory.Item(form) is not { Count: > 0 } || !_ingestibles.TreatsLimbs(form)) continue;
-            CommitAidUse(form, _ingestibles.PrepareLimb(form, part)); return null;
+            CommitAidUse(form, _ingestibles.PrepareLimb(form, part));
+            return null;
         }
         return "Nothing you carry can treat this.";
     }

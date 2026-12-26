@@ -28,7 +28,8 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     {
         if (!float.IsFinite(turnDegreesPerSecond) || turnDegreesPerSecond <= 0)
             throw new InvalidDataException("Creature dialogue turn speed must be positive.");
-        _conversationTarget = target; _conversationTurnSpeed = Mathf.DegToRad(turnDegreesPerSecond);
+        _conversationTarget = target;
+        _conversationTurnSpeed = Mathf.DegToRad(turnDegreesPerSecond);
         _conversationScale = GlobalBasis.Scale;
     }
 
@@ -37,7 +38,8 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     private void AdvanceConversationFacing(float delta)
     {
         if (_conversationTarget is null) return;
-        var direction = _conversationTarget() - GlobalPosition; direction.Y = 0;
+        var direction = _conversationTarget() - GlobalPosition;
+        direction.Y = 0;
         if (direction.LengthSquared() < .000001f) return;
         var current = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         var target = Basis.LookingAt(direction.Normalized(), Vector3.Up).GetRotationQuaternion();
@@ -121,8 +123,10 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
                 var restored = new NativeActorCombatAnimation(actor._clock.Resource, content, actor.Skeleton, null, true);
                 if (!restored.Hash.Equals(actor._clock.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Retained creature base differs from its winning animation.");
-                actor._animation = restored.Animation; idle = restored.Path;
-                animation = restored.Animation.Source; sequence = restored.Animation.Sequence;
+                actor._animation = restored.Animation;
+                idle = restored.Path;
+                animation = restored.Animation.Source;
+                sequence = restored.Animation.Sequence;
             }
             else actor._animation = new(animation, sequence, actor.Skeleton, link => actor.BindAttachment(animation, link, attachments),
                 externalObjectTargets: sourceTargets);
@@ -143,7 +147,11 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
             actor.SetMeta("opennv_selected_animation", idle);
             return actor;
         }
-        catch { actor.Free(); throw; }
+        catch
+        {
+            actor.Free();
+            throw;
+        }
 
     }
 
@@ -151,7 +159,10 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreatureAnimation);
         if ((AmbientIdleActive || EatIdleActive || MarkerIdleActive) && (Combat?.Dead == true || Combat?.OwnsPose == true || _creatureEatRetiring))
-        { ObserveAmbientInterruption(delta); return; }
+        {
+            ObserveAmbientInterruption(delta);
+            return;
+        }
         if (HasDetachedPendingSandboxStart || Combat?.Dead == true || Combat?.OwnsPose == true) return;
         if (Error is not null) return;
         if (_aiState?.ScriptError is not null) return;

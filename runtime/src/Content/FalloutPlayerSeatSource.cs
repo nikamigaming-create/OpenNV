@@ -19,7 +19,12 @@ internal static class FalloutPlayerSeatSource
         if (!float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime) throw new NotSupportedException("Player furniture source clock is unsupported.");
         var root = sequence.ControlledBlocks.SingleOrDefault(link => link.NodeName == sequence.TargetName && link.ControllerType == "NiTransformController");
         string? camera = null;
-        if (state == 1) { eyes = true; var seen = FalloutActorIdleSource.Resolve(records, tree.Select(Answer)); if (seen.Form != idle.Form) camera = seen.AnimationPath; }
+        if (state == 1)
+        {
+            eyes = true;
+            var seen = FalloutActorIdleSource.Resolve(records, tree.Select(Answer));
+            if (seen.Form != idle.Form) camera = seen.AnimationPath;
+        }
         return new(idle, nif, sequence, root, camera);
 
         float Answer(FalloutCondition condition) => condition.Function switch
@@ -32,6 +37,10 @@ internal static class FalloutPlayerSeatSource
             392 => eyes ? 1 : 0,
             _ => person(condition) ?? Unknown(condition),
         };
-        float Unknown(FalloutCondition condition) { told($"condition {condition.Function} of {condition.Owner.FormKey} is not answered"); return 0; }
+        float Unknown(FalloutCondition condition)
+        {
+            told($"condition {condition.Function} of {condition.Owner.FormKey} is not answered");
+            return 0;
+        }
     }
 }

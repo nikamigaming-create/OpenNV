@@ -15,12 +15,22 @@ internal static class ClassicScriptLanguageProbe
     internal static void Run(ClassicIntExpressionContext context)
     {
         context = context with { DudeObject = Dude, SelfObject = Actor, InventoryContract = null, Equipment = new Pack(), Traits = new Dictionary<(int, int, int), int>() };
-        Frames(context); Operators(context); Items(context); World(context); Rules(context); Geometry(); Personalities(); Calendar(); Words(context);
+        Frames(context);
+        Operators(context);
+        Items(context);
+        World(context);
+        Rules(context);
+        Geometry();
+        Personalities();
+        Calendar();
+        Words(context);
         Console.WriteLine("OPENNV_CLASSIC_SCRIPT_LANGUAGE_PASS frames=true while=true items=true currency=true destroyed=true facing=true sight=true calendar=true rules=true placement=true personalities=true words=true reactions=true");
     }
 
     private static void Require(bool condition, string message)
-    { if (!condition) throw new InvalidOperationException(message); }
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
 
     private static void Frames(ClassicIntExpressionContext context)
     {

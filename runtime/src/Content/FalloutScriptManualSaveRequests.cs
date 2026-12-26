@@ -41,7 +41,10 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
         private bool _finished;
 
         internal Invocation(FalloutScriptManualSaveRequests owner, Entered entered)
-        { _owner = owner; _entered = entered; }
+        {
+            _owner = owner;
+            _entered = entered;
+        }
 
         internal void Complete() => Finish(null);
         internal void Stop(Exception failure) => Finish(failure.Message);
@@ -147,7 +150,11 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
                 invocation.Stop(error);
                 throw;
             }
-            if (!advanced) { invocation.Complete(); yield break; }
+            if (!advanced)
+            {
+                invocation.Complete();
+                yield break;
+            }
             yield return enumerator.Current;
         }
     }
@@ -210,13 +217,22 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
         ArgumentNullException.ThrowIfNull(normalSaveBlocker);
         if (!Pending) return false;
         if (CurrentPhase <= _receipt!.RequestedPhase || _entered.Count != 0 || _unclosedRequests.Count != 0)
-        { DeferredBy = "source-script-execution"; return false; }
+        {
+            DeferredBy = "source-script-execution";
+            return false;
+        }
         string? blocker;
         try { blocker = normalSaveBlocker(); }
         catch (Exception error) when (RetainableFailure(error))
-        { Fail(error.Message); return false; }
+        {
+            Fail(error.Message);
+            return false;
+        }
         if (blocker is not null)
-        { DeferredBy = blocker; return false; }
+        {
+            DeferredBy = blocker;
+            return false;
+        }
         _writing = true;
         try
         {

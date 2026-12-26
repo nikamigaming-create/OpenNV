@@ -92,7 +92,14 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light, NativeRayWorld rays)
     {
         AddChild(_lamps = new(stands, light));
-        Name = "ExteriorStandIns"; _records = records; _source = source; _world = world; _units = units; _rays = rays; (_stands, _emittance) = (stands, emittance); WholeHorizon = ownHorizon;
+        Name = "ExteriorStandIns";
+        _records = records;
+        _source = source;
+        _world = world;
+        _units = units;
+        _rays = rays;
+        (_stands, _emittance) = (stands, emittance);
+        WholeHorizon = ownHorizon;
         (_pictures, _reliefs, _mirrors) = (new(Bytes, first: 2048), new(Bytes, first: 2048), new(Bytes));
         _solid = Paint(_solidShader ??= NativeShare.Share(new Shader { Code = Lit("depth_draw_opaque", mixed: false) }), "Far things");
         _leaves = Paint(_leavesShader ??= NativeShare.Share(new Shader { Code = Lit("depth_draw_always", mixed: true) }), "Far leaves");
@@ -135,19 +142,23 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         foreach (var block in _blocks.Values)
             foreach (var kind in block.Where(thing => thing.Model.Shape is not null).GroupBy(thing => thing.Model))
             {
-                NativeFarThing[] things = [.. kind]; var crowd = new NativeFarCrowd(this, things, LightNow);
+                NativeFarThing[] things = [.. kind];
+                var crowd = new NativeFarCrowd(this, things, LightNow);
                 foreach (var thing in things) thing.Crowd = crowd;
                 _crowds.Add(crowd);
             }
         foreach (var thing in _things) Shade(thing);
-        _blocks.Clear(); _whole = true;
+        _blocks.Clear();
+        _whole = true;
     }
 
     /// <summary>Follows what the game does to things that nobody is near, and the light of the hour.</summary>
     internal void Follow()
     {
         if (!_whole) return;
-        Recheck(); Relight(); _lamps.Follow();
+        Recheck();
+        Relight();
+        _lamps.Follow();
         foreach (var crowd in _changed) crowd.Stand(LightNow);
         _changed.Clear();
     }
@@ -164,8 +175,16 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     {
         if (source is not { } light) return 0;
         if (_lightPlaces.TryGetValue(light, out var known)) return known;
-        try { _lights.Add((_emittance(light), OwnLight)); return _lightPlaces[light] = _lights.Count - 1; }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(light.ToString(), error); return _lightPlaces[light] = 0; }
+        try
+        {
+            _lights.Add((_emittance(light), OwnLight));
+            return _lightPlaces[light] = _lights.Count - 1;
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            Fault(light.ToString(), error);
+            return _lightPlaces[light] = 0;
+        }
     }
 
     // They change so slowly that nobody sees the steps.
@@ -173,7 +192,9 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     {
         for (var at = 1; at < _lights.Count; at++)
         {
-            var (now, color) = _lights[at]; var rgb = now!(); var next = new Vector3(rgb[0], rgb[1], rgb[2]);
+            var (now, color) = _lights[at];
+            var rgb = now!();
+            var next = new Vector3(rgb[0], rgb[1], rgb[2]);
             if ((next - color).Abs()[(int)(next - color).Abs().MaxAxisIndex()] < LightStep) continue;
             _lights[at] = (now, next);
             foreach (var thing in _things) if (thing.Light == at && thing.Crowd is { } crowd) _changed.Add(crowd);
@@ -188,15 +209,27 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             else if (_toRead.TryPeek(out var next))
             {
                 var squares = Enumerable.Range(0, Math.Min(SquaresToARead, _toRead.Count)).Select(_ => _toRead.Dequeue()).ToArray();
-                Work($"square {next}", token => { foreach (var square in squares) { token.ThrowIfCancellationRequested(); _listed.Enqueue(Read(square)); } });
+                Work($"square {next}", token =>
+                {
+                    foreach (var square in squares)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        _listed.Enqueue(Read(square));
+                    }
+                });
             }
             else return;
     }
 
     private void Work(string what, Action<CancellationToken> job)
     {
-        Interlocked.Increment(ref _working); var token = _cancellation.Token;
-        _ = FalloutContentWorkers.Run(() => { job(token); return true; }, token).ContinueWith(task =>
+        Interlocked.Increment(ref _working);
+        var token = _cancellation.Token;
+        _ = FalloutContentWorkers.Run(() =>
+        {
+            job(token);
+            return true;
+        }, token).ContinueWith(task =>
         {
             if (task.IsFaulted) Fault(what, task.Exception!.GetBaseException());
             Interlocked.Decrement(ref _working);
@@ -215,7 +248,8 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(cell.ToString(), error); }
         }
-        List<Placed> things = []; List<NativeFarLamps.Placed> lamps = [];
+        List<Placed> things = [];
+        List<NativeFarLamps.Placed> lamps = [];
         foreach (var (reference, known) in placed)
         {
             var place = new Transform3D(
@@ -233,8 +267,15 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 
     private Vector3 Hangs(string model)
     {
-        try { return _source.TryRead(model, null, out var bytes, out _) ? RuntimeNativePlacedLightBuilder.RestingAttachment(FalloutNifFile.Read(bytes), _units) : Vector3.Zero; }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Fault(model, error); return Vector3.Zero; }
+        try
+        {
+            return _source.TryRead(model, null, out var bytes, out _) ? RuntimeNativePlacedLightBuilder.RestingAttachment(FalloutNifFile.Read(bytes), _units) : Vector3.Zero;
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            Fault(model, error);
+            return Vector3.Zero;
+        }
     }
 
     /// <summary>A square of the country has been read. Whatever stands in it and has not been met before is made next.</summary>
@@ -248,11 +289,16 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
         if (!_blocks.TryGetValue(at, out var block)) _blocks.Add(at, block = []);
         foreach (var placed in listed.Things)
         {
-            if (!_models.TryGetValue(placed.Kind, out var model)) { _models.Add(placed.Kind, model = placed.Model); _toMake.Enqueue(model); }
+            if (!_models.TryGetValue(placed.Kind, out var model))
+            {
+                _models.Add(placed.Kind, model = placed.Model);
+                _toMake.Enqueue(model);
+            }
             var thing = new NativeFarThing(model, placed.Reference, placed.Ordinary, placed.Place,
                 NativeExteriorDetailBlend.Beside(listed.At, placed.Place.Origin, FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits * _units), LightOf(placed.Light))
             { Stands = _stands(placed.Reference, placed.Ordinary) };
-            block.Add(thing); _things.Add(thing);
+            block.Add(thing);
+            _things.Add(thing);
         }
     }
 
@@ -275,7 +321,8 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 surface.Look.Mirror is { } mirror ? _mirrors.Take(mirror.Surroundings) : 0, Place(_pictures, surface.Look.Mirror?.Mask)));
         }
         if (parts.Count == 0) return;
-        var mesh = NativeFarMesh.Of(parts, PaintFor, grown: model.Path.Contains(@"\landscape\", StringComparison.OrdinalIgnoreCase)); var (points, corners) = NativeFarMesh.Shade(parts);
+        var mesh = NativeFarMesh.Of(parts, PaintFor, grown: model.Path.Contains(@"\landscape\", StringComparison.OrdinalIgnoreCase));
+        var (points, corners) = NativeFarMesh.Shade(parts);
         NativeRayShape.Attach(mesh, points, corners);
         Hand(mesh);
 
@@ -292,7 +339,11 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     private void Shade(NativeFarThing thing)
     {
         if (!NativeRayScene.Supported || thing.Model.Solid is not { } solid || thing.Extent < LeastShade || thing.Stands == thing.Shade is not null) return;
-        if (thing.Shade is { } standing) { _rays.Leave(standing); thing.Shade = null; }
+        if (thing.Shade is { } standing)
+        {
+            _rays.Leave(standing);
+            thing.Shade = null;
+        }
         else thing.Shade = _rays.Stand(solid, thing.Place, NativeRayScene.Standing);
     }
 
@@ -301,7 +352,8 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
     {
         for (var turn = Math.Min(ThingsToACheck, _things.Count); turn > 0; turn--)
         {
-            var thing = _things[_checked++ % _things.Count]; var stands = _stands(thing.Reference, thing.Ordinary);
+            var thing = _things[_checked++ % _things.Count];
+            var stands = _stands(thing.Reference, thing.Ordinary);
             if (stands == thing.Stands) continue;
             thing.Stands = stands;
             if (thing.Crowd is { } crowd) _changed.Add(crowd);
@@ -420,10 +472,24 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
 
     private void Fault(string what, Exception error)
     {
-        Interlocked.Increment(ref _faults); lock (_left) { if (_left.ContainsKey(what)) return; _left[what] = error.Message; }
+        Interlocked.Increment(ref _faults);
+        lock (_left)
+        {
+            if (_left.ContainsKey(what)) return;
+            _left[what] = error.Message;
+        }
         GD.PushError($"OPENNV_STAND_IN_DIVERGENCE source={what}: {error.Message}");
     }
 
     internal void Stop() => _cancellation.Cancel();
-    public override void _Notification(int what) { if (what == NotificationPredelete) { Stop(); _pictures?.Dispose(); _reliefs?.Dispose(); _mirrors?.Dispose(); } }
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete)
+        {
+            Stop();
+            _pictures?.Dispose();
+            _reliefs?.Dispose();
+            _mirrors?.Dispose();
+        }
+    }
 }

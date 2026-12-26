@@ -61,7 +61,8 @@ internal sealed class FalloutExteriorLod
         foreach (var parent in Blocks)
         {
             // Where the finer tiles leave a quarter out, the coarser one stays. Nothing is made up for the hole.
-            var half = parent.Level / 2; var children = new List<FalloutLodBlock>();
+            var half = parent.Level / 2;
+            var children = new List<FalloutLodBlock>();
             foreach (var (x, y) in new[] { (0, 0), (half, 0), (0, half), (half, half) })
                 if (byPlace.TryGetValue((half, parent.X + x, parent.Y + y), out var child)) children.Add(child);
             if (children.Count == 4) _children.Add(parent, [.. children]);
@@ -97,21 +98,29 @@ internal sealed class FalloutExteriorLod
     /// </summary>
     internal (IReadOnlyList<FalloutLodBlock> Tiles, bool Whole) Cover(IReadOnlyList<FalloutLodBlock> wanted, Func<FalloutLodBlock, bool> loaded)
     {
-        var asked = wanted.ToHashSet(); var tiles = new List<FalloutLodBlock>(); var whole = wanted.Count != 0;
+        var asked = wanted.ToHashSet();
+        var tiles = new List<FalloutLodBlock>();
+        var whole = wanted.Count != 0;
         foreach (var root in _roots) whole &= Visit(root, false);
         return (tiles, whole);
         bool Visit(FalloutLodBlock block, bool inside)
         {
             inside |= asked.Contains(block);
-            if (inside && loaded(block)) { tiles.Add(block); return true; }
-            var finer = tiles.Count; var held = !inside;
+            if (inside && loaded(block))
+            {
+                tiles.Add(block);
+                return true;
+            }
+            var finer = tiles.Count;
+            var held = !inside;
             if (_children.TryGetValue(block, out var children))
             {
                 held = true;
                 foreach (var child in children) held &= Visit(child, inside);
             }
             if (held || !loaded(block)) return held;
-            tiles.RemoveRange(finer, tiles.Count - finer); tiles.Add(block);
+            tiles.RemoveRange(finer, tiles.Count - finer);
+            tiles.Add(block);
             return true;
         }
     }

@@ -32,7 +32,12 @@ internal sealed partial class ClassicConversationScreen : Control
     internal Action<string>? Ask
     {
         get => _ask;
-        set { _ask = value; _question = ""; QueueRedraw(); }
+        set
+        {
+            _ask = value;
+            _question = "";
+            QueueRedraw();
+        }
     }
 
     public override void _Process(double delta)
@@ -187,7 +192,10 @@ internal sealed partial class ClassicConversationScreen : Control
         {
             foreach (var hit in _hits)
                 if (hit.Bounds.HasPoint(move.Position) && _highlight != hit.Index)
-                { _highlight = hit.Index; QueueRedraw(); }
+                {
+                    _highlight = hit.Index;
+                    QueueRedraw();
+                }
         }
         if (input is not InputEventMouseButton { Pressed: true } button) return;
         AcceptEvent();
@@ -199,9 +207,17 @@ internal sealed partial class ClassicConversationScreen : Control
         }
         else if (button.ButtonIndex == MouseButton.Left)
         {
-            if (header) { if (_words.Length > 8) Page(_offset + 8 < _words.Length ? 1 : -_words.Length); else _replay?.Invoke(); return; }
+            if (header)
+            {
+                if (_words.Length > 8) Page(_offset + 8 < _words.Length ? 1 : -_words.Length); else _replay?.Invoke();
+                return;
+            }
             foreach (var hit in _hits)
-                if (hit.Bounds.HasPoint(button.Position)) { _select?.Invoke(hit.Index); return; }
+                if (hit.Bounds.HasPoint(button.Position))
+                {
+                    _select?.Invoke(hit.Index);
+                    return;
+                }
         }
     }
 
@@ -210,7 +226,11 @@ internal sealed partial class ClassicConversationScreen : Control
         if (!_running || input is not InputEventKey { Pressed: true, Echo: false } key) return;
         var code = key.Keycode == Key.None ? key.PhysicalKeycode : key.Keycode;
         GetViewport().SetInputAsHandled();
-        if (code == Key.Tab) { Review(); return; }
+        if (code == Key.Tab)
+        {
+            Review();
+            return;
+        }
         if (_beforeReview is not null)
         {
             if (code is Key.Up or Key.Pageup) Page(-1);
@@ -221,12 +241,24 @@ internal sealed partial class ClassicConversationScreen : Control
         if (_ask is not null && Write(key, code)) return;
         switch (code)
         {
-            case Key.Up: Move(-1); break;
-            case Key.Down: Move(1); break;
-            case Key.Pageup: Page(-1); break;
-            case Key.Pagedown: Page(1); break;
-            case Key.R: _replay?.Invoke(); break;
-            case Key.Enter or Key.KpEnter or Key.Space: _select?.Invoke(_highlight); break;
+            case Key.Up:
+                Move(-1);
+                break;
+            case Key.Down:
+                Move(1);
+                break;
+            case Key.Pageup:
+                Page(-1);
+                break;
+            case Key.Pagedown:
+                Page(1);
+                break;
+            case Key.R:
+                _replay?.Invoke();
+                break;
+            case Key.Enter or Key.KpEnter or Key.Space:
+                _select?.Invoke(_highlight);
+                break;
             case >= Key.Key1 and <= Key.Key9:
                 var index = (int)code - (int)Key.Key1;
                 if (index < _answers.Length) _select?.Invoke(index);

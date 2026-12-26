@@ -74,25 +74,43 @@ internal sealed class ReactiveCampaignBot
     internal void Start()
     {
         if (Active) throw new InvalidOperationException("Campaign input already has an owner.");
-        _attemptedGoals.Clear(); _failedActivations.Clear(); _choices.Clear(); _dialogueChoices.Clear(); _recipeAttempts.Clear();
-        _recipeMenu = null; _quantityElapsed = 0;
-        _binding = null; _goal = null; _pendingChoice = _choiceBefore = _scene = _savedScene = _saveScene = null;
+        _attemptedGoals.Clear();
+        _failedActivations.Clear();
+        _choices.Clear();
+        _dialogueChoices.Clear();
+        _recipeAttempts.Clear();
+        _recipeMenu = null;
+        _quantityElapsed = 0;
+        _binding = null;
+        _goal = null;
+        _pendingChoice = _choiceBefore = _scene = _savedScene = _saveScene = null;
         _sample = _progress = _savedProgress = _saveProgress = -1;
-        _saving = false; _saveBefore = 0; _idle = _stale = 0;
+        _saving = false;
+        _saveBefore = 0;
+        _idle = _stale = 0;
         _goalAttempts = _choiceAttempts = _verifiedSegments = _writtenCheckpoints = 0;
-        _portalGraphInspected = false; _sourceIssues = [];
-        Error = FailureKind = null; Phase = "observing"; Active = true;
+        _portalGraphInspected = false;
+        _sourceIssues = [];
+        Error = FailureKind = null;
+        Phase = "observing";
+        Active = true;
     }
 
     internal void Stop()
     {
-        Active = false; Phase = "stopped";
-        _goal = null; _pendingChoice = _choiceBefore = null; _saving = false;
+        Active = false;
+        Phase = "stopped";
+        _goal = null;
+        _pendingChoice = _choiceBefore = null;
+        _saving = false;
     }
 
     internal BotCampaignCommand Fail(string kind, string error, bool protect = true)
     {
-        Active = false; Phase = "blocked"; FailureKind = kind; Error = error;
+        Active = false;
+        Phase = "blocked";
+        FailureKind = kind;
+        Error = error;
         return new(protect ? BotCampaignCommandKind.Pause : BotCampaignCommandKind.None);
     }
 
@@ -106,18 +124,25 @@ internal sealed class ReactiveCampaignBot
         if (observation.Error is { } fault) return Fail("engine-owner", fault, !observation.Paused && !observation.Defeated);
         if (observation.Defeated)
             return Fail("recovery-required", "Player died; only an ordinary load of a complete checkpoint may resume the campaign.", false);
-        if (observation.Loading) { Phase = "loading"; return new(BotCampaignCommandKind.None); }
+        if (observation.Loading)
+        {
+            Phase = "loading";
+            return new(BotCampaignCommandKind.None);
+        }
         if (observation.Binding is not { } binding)
         {
             if (_pendingChoice is not null && MenuIdentity(observation) != _choiceBefore)
                 _pendingChoice = _choiceBefore = null;
             if (_pendingChoice is null && observation.Choices.FirstOrDefault(choice => choice.Kind == "startup") is { } startup)
             {
-                _pendingChoice = startup.Identity; _choiceBefore = MenuIdentity(observation);
-                ++_choiceAttempts; Phase = "starting-owned-game";
+                _pendingChoice = startup.Identity;
+                _choiceBefore = MenuIdentity(observation);
+                ++_choiceAttempts;
+                Phase = "starting-owned-game";
                 return new(BotCampaignCommandKind.Choice, Path: startup.Path);
             }
-            _idle += seconds; Phase = "awaiting-owned-game";
+            _idle += seconds;
+            Phase = "awaiting-owned-game";
             return _idle > ProgressLimitSeconds
                 ? Fail("observation-loss", "The campaign has no admitted source/build/player input binding.")
                 : new(BotCampaignCommandKind.None);
@@ -133,7 +158,8 @@ internal sealed class ReactiveCampaignBot
             _stale += seconds;
             return _stale > 2 ? Fail("observation-loss", "Campaign observations stopped advancing.") : new(BotCampaignCommandKind.None);
         }
-        _sample = observation.Sample; _stale = 0;
+        _sample = observation.Sample;
+        _stale = 0;
         if (observation.Choices.Any(choice => IsRecipeQuantity(choice.Kind)))
         {
             if (_recipeMenu is null || observation.Choices.Any(choice => choice.Menu != _recipeMenu || !IsRecipeQuantity(choice.Kind)))
@@ -142,12 +168,21 @@ internal sealed class ReactiveCampaignBot
             if (_quantityElapsed > ProgressLimitSeconds)
                 return Fail("bot-policy", "Recipe quantity input exceeded its execution bound.", false);
         }
-        if (_scene != observation.Scene) { _scene = observation.Scene; _idle = 0; }
-        if (_progress < 0) { _savedProgress = observation.Progress; _savedScene = observation.Scene; }
+        if (_scene != observation.Scene)
+        {
+            _scene = observation.Scene;
+            _idle = 0;
+        }
+        if (_progress < 0)
+        {
+            _savedProgress = observation.Progress;
+            _savedScene = observation.Scene;
+        }
         if (_progress != observation.Progress)
         {
             if (_progress >= 0) ++_verifiedSegments;
-            _progress = observation.Progress; _idle = 0;
+            _progress = observation.Progress;
+            _idle = 0;
         }
         if (_goal is not null && skill.Error is { } skillError)
         {
@@ -172,7 +207,10 @@ internal sealed class ReactiveCampaignBot
             // kills it. Let its already-fired impact settle before replacing
             // the skill, so another source goal cannot erase the receipt.
             if (skill.Phase == "combat-awaiting-shot")
-            { Phase = "executing-skill"; return new(BotCampaignCommandKind.None); }
+            {
+                Phase = "executing-skill";
+                return new(BotCampaignCommandKind.None);
+            }
             var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress))
                 .OrderByDescending(value => value.Priority).FirstOrDefault();
             var currentAction = _goal is null ? null : observation.Goals.FirstOrDefault(value =>
@@ -186,15 +224,21 @@ internal sealed class ReactiveCampaignBot
             {
                 if (string.IsNullOrWhiteSpace(highestGoal.Reference) || highestGoal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
                     return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
-                _goal = highestGoal; _attemptedGoals[highestGoal.Identity] = observation.Progress; ++_goalAttempts;
+                _goal = highestGoal;
+                _attemptedGoals[highestGoal.Identity] = observation.Progress;
+                ++_goalAttempts;
                 Phase = "starting-source-goal";
                 var preemptDistance = GoalDistance(highestGoal.Mode);
                 return new(BotCampaignCommandKind.Reference, highestGoal.Reference, highestGoal.Mode, Distance: preemptDistance);
             }
-            Phase = "executing-skill"; return new(BotCampaignCommandKind.None);
+            Phase = "executing-skill";
+            return new(BotCampaignCommandKind.None);
         }
         if (observation.Paused && observation.Choices.Count == 0 && !observation.ModalInput)
-        { Phase = "paused"; return new(BotCampaignCommandKind.None); }
+        {
+            Phase = "paused";
+            return new(BotCampaignCommandKind.None);
+        }
         if (observation.SpeechActive || skill.Phase == "following-at-distance") _idle = 0;
         _idle += seconds;
         if (_idle > ProgressLimitSeconds)
@@ -207,25 +251,35 @@ internal sealed class ReactiveCampaignBot
                 // input pulse, consuming it without starting a save. Let that
                 // menu proceed; no receipt means no checkpoint is credited.
                 if (observation.Choices.Count == 0)
-                { Phase = "awaiting-save-input"; return new(BotCampaignCommandKind.None); }
+                {
+                    Phase = "awaiting-save-input";
+                    return new(BotCampaignCommandKind.None);
+                }
                 _saving = false;
             }
             else
             {
                 if (saved.Disposition == "pending")
-                { Phase = "awaiting-complete-checkpoint"; return new(BotCampaignCommandKind.None); }
+                {
+                    Phase = "awaiting-complete-checkpoint";
+                    return new(BotCampaignCommandKind.None);
+                }
                 if (saved.Disposition == "failed" && saved.Error is "speech" or "actor-procedure-initialization")
                 {
                     // No checkpoint was committed: wait for fresh admission.
                     // A package can begin between the previous observation
                     // and the save input, just as speech can begin there.
-                    _saving = false; Phase = "awaiting-save-admission";
+                    _saving = false;
+                    Phase = "awaiting-save-admission";
                     return new(BotCampaignCommandKind.None);
                 }
                 if (saved.Disposition != "completed" || string.IsNullOrWhiteSpace(saved.Slot) || saved.Error is not null)
                     return Fail("engine-owner", "Complete checkpoint was not written: " + (saved.Error ?? saved.Disposition));
-                _savedProgress = _saveProgress; _savedScene = _saveScene;
-                ++_writtenCheckpoints; _saving = false; _idle = 0;
+                _savedProgress = _saveProgress;
+                _savedScene = _saveScene;
+                ++_writtenCheckpoints;
+                _saving = false;
+                _idle = 0;
             }
         }
         var menu = MenuIdentity(observation);
@@ -233,8 +287,13 @@ internal sealed class ReactiveCampaignBot
             _dialogueChoices.Clear();
         if (_pendingChoice is not null)
         {
-            if (menu == _choiceBefore) { Phase = "awaiting-menu-result"; return new(BotCampaignCommandKind.None); }
-            _pendingChoice = _choiceBefore = null; _idle = 0;
+            if (menu == _choiceBefore)
+            {
+                Phase = "awaiting-menu-result";
+                return new(BotCampaignCommandKind.None);
+            }
+            _pendingChoice = _choiceBefore = null;
+            _idle = 0;
         }
         if (observation.Choices.Count != 0)
         {
@@ -265,7 +324,9 @@ internal sealed class ReactiveCampaignBot
                     available.FirstOrDefault(value => value.Kind == "recipe-row") ?? available.FirstOrDefault(value => value.Kind == "recipe-back");
                 if (choice?.Kind is "recipe-accept" or "recipe-row")
                 {
-                    _recipeAttempts.Add(owner); _recipeMenu = owner; _quantityElapsed = 0;
+                    _recipeAttempts.Add(owner);
+                    _recipeMenu = owner;
+                    _quantityElapsed = 0;
                 }
             }
             else choice = available.OrderBy(value => value.Goodbye || EndsTutorial(value.Text)).FirstOrDefault();
@@ -273,17 +334,29 @@ internal sealed class ReactiveCampaignBot
                 return Fail("bot-policy", "All currently offered source menu choices were attempted without new observable state.");
             if (choice.Kind == "dialogue") _dialogueChoices.Add((observation.Progress, choice.Identity));
             else _choices.Add(menu + "\n" + choice.Identity);
-            _pendingChoice = choice.Identity; _choiceBefore = menu; ++_choiceAttempts;
+            _pendingChoice = choice.Identity;
+            _choiceBefore = menu;
+            ++_choiceAttempts;
             Phase = "choosing-" + choice.Kind;
             return new(BotCampaignCommandKind.Choice, Path: choice.Path);
         }
-        if (observation.ModalInput) { Phase = "awaiting-source-modal"; return new(BotCampaignCommandKind.None); }
-        if (skill.Active) { Phase = "executing-skill"; return new(BotCampaignCommandKind.None); }
+        if (observation.ModalInput)
+        {
+            Phase = "awaiting-source-modal";
+            return new(BotCampaignCommandKind.None);
+        }
+        if (skill.Active)
+        {
+            Phase = "executing-skill";
+            return new(BotCampaignCommandKind.None);
+        }
         if (observation.CanSave && _savedProgress >= 0 &&
             (observation.Progress != _savedProgress || observation.Scene != _savedScene))
         {
-            _saving = true; _saveBefore = observation.Save?.Generation ?? 0;
-            _saveProgress = observation.Progress; _saveScene = observation.Scene;
+            _saving = true;
+            _saveBefore = observation.Save?.Generation ?? 0;
+            _saveProgress = observation.Progress;
+            _saveScene = observation.Scene;
             Phase = "requesting-complete-checkpoint";
             return new(BotCampaignCommandKind.Save);
         }
@@ -298,7 +371,9 @@ internal sealed class ReactiveCampaignBot
         if (goal.Error is { } goalError) return Fail("engine-owner", goalError);
         if (string.IsNullOrWhiteSpace(goal.Reference) || goal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
             return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
-        _goal = goal; _attemptedGoals[goal.Identity] = observation.Progress; ++_goalAttempts;
+        _goal = goal;
+        _attemptedGoals[goal.Identity] = observation.Progress;
+        ++_goalAttempts;
         Phase = "starting-source-goal";
         var distance = GoalDistance(goal.Mode);
         return new(BotCampaignCommandKind.Reference, goal.Reference, goal.Mode, Distance: distance);

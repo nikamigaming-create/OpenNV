@@ -175,7 +175,8 @@ internal sealed partial class RuntimeNifParticleSystem
     {
         if (_particleIndices.Count != 0) throw new InvalidOperationException("Completed particle reset has live identity capabilities.");
         foreach (var source in _spawnOwners.Values) _active[source.Name] = source.Active;
-        _collisionWork.Clear(); _nextParticleIdentity = _stepOrdinal = 0;
+        _collisionWork.Clear();
+        _nextParticleIdentity = _stepOrdinal = 0;
         PrimaryBirthCount = SpawnBirthCount = SpawnAttempts = SpawnCapacityRefusals = EmitterCapacityRefusals = 0;
         LifecycleEventsWithoutSink = 0;
     }

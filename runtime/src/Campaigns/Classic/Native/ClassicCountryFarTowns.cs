@@ -15,7 +15,9 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
 {
     private sealed class Town
     {
-        internal required Node3D Drawn; internal required ShaderMaterial Surface; internal float Shown = 1;
+        internal required Node3D Drawn;
+        internal required ShaderMaterial Surface;
+        internal float Shown = 1;
     }
     private const float Seconds = 1.2f;
     private readonly Dictionary<ClassicCountryPlace, Town> _towns = [];
@@ -59,34 +61,56 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
 
     internal void Configure(ClassicCountryMap map, ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
     {
-        Name = "FarTowns"; var towns = map.Places.Where(place => !place.Under && !place.AtSea).ToArray(); var made = new Form?[towns.Length];
-        var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst")); var policy = ClassicWorldPreview.ReadPolicy();
+        Name = "FarTowns";
+        var towns = map.Places.Where(place => !place.Under && !place.AtSea).ToArray();
+        var made = new Form?[towns.Length];
+        var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
+        var policy = ClassicWorldPreview.ReadPolicy();
         var paved = names.Select((name, id) => id != 1 && assets.GroundBinding(name) is { Wild: false }).ToArray();
         // The pictures of the walls go through the renderer, which has to keep answering meanwhile.
         var work = Task.Run(() => Parallel.For(0, towns.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, () => new ClassicArtCache(path => catalog.Read(path, out _)), (index, _, own) =>
         {
             try { made[index] = Shape(catalog, own, names, paved, towns[index], policy); }
-            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException) { Console.WriteLine($"OPENNV_CLASSIC_FAR_FORM_MISSING {towns[index].Name}: {error.Message}"); }
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+            {
+                Console.WriteLine($"OPENNV_CLASSIC_FAR_FORM_MISSING {towns[index].Name}: {error.Message}");
+            }
             return own;
         }, _ => { }));
-        while (!work.IsCompleted) RenderingServer.ForceSync(); work.GetAwaiter().GetResult();
+        while (!work.IsCompleted) RenderingServer.ForceSync();
+        work.GetAwaiter().GetResult();
         for (var index = 0; index < towns.Length; index++)
         {
             if (made[index] is not { At.Length: > 0 } shape) continue;
-            using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = shape.At; arrays[(int)Mesh.ArrayType.Normal] = shape.Out; arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint; arrays[(int)Mesh.ArrayType.Color] = shape.Sand; arrays[(int)Mesh.ArrayType.Index] = shape.Order;
-            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value }); surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet))); mesh.SurfaceSetMaterial(0, surface); shape.Sheet.Dispose();
-            var place = towns[index]; var ground = ClassicCountryMap.Ground(place.At); Corners += shape.At.Length;
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = shape.At;
+            arrays[(int)Mesh.ArrayType.Normal] = shape.Out;
+            arrays[(int)Mesh.ArrayType.TexUV] = shape.Paint;
+            arrays[(int)Mesh.ArrayType.Color] = shape.Sand;
+            arrays[(int)Mesh.ArrayType.Index] = shape.Order;
+            var mesh = NativeHold.Keep(new ArrayMesh());
+            mesh.AddTriangles(arrays);
+            var surface = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value });
+            surface.SetShaderParameter("sheet", NativeHold.Keep(ImageTexture.CreateFromImage(shape.Sheet)));
+            mesh.SurfaceSetMaterial(0, surface);
+            shape.Sheet.Dispose();
+            var place = towns[index];
+            var ground = ClassicCountryMap.Ground(place.At);
+            Corners += shape.At.Length;
             var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer };
-            AddChild(drawn); Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
-            if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer)); _towns.Add(place, new() { Drawn = drawn, Surface = surface });
+            AddChild(drawn);
+            Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
+            if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer));
+            _towns.Add(place, new() { Drawn = drawn, Surface = surface });
         }
     }
 
     // The same things as on the roofs of the whole town, so they need no dissolving: one simply takes the place of the other.
     private static void Furnish(Node3D town, Roof[] roofs, ClassicRooftops rooftops)
     {
-        var dwellers = 0; var things = new List<(ArrayMesh Shape, Transform3D[] Places)>();
+        var dwellers = 0;
+        var things = new List<(ArrayMesh Shape, Transform3D[] Places)>();
         foreach (var roof in roofs) things.AddRange(rooftops.Furnish(roof.Squares.Keys, roof.Height, index => roof.Squares[index], ref dwellers));
         foreach (var kind in things.GroupBy(row => row.Shape)) town.AddChild(ClassicRooftops.Stand(kind.Key, [.. kind.SelectMany(row => row.Places)]));
     }
@@ -100,46 +124,89 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         internal int Take(Image picture)
         {
             int wide = picture.GetWidth() + 2 * Rim, tall = picture.GetHeight() + 2 * Rim;
-            if (_x + wide > Width) { _x = 0; _y += _row; _row = 0; }
-            _pictures.Add((picture, new(_x + Rim, _y + Rim))); _x += wide; _row = Math.Max(_row, tall); return _pictures.Count - 1;
+            if (_x + wide > Width)
+            {
+                _x = 0;
+                _y += _row;
+                _row = 0;
+            }
+            _pictures.Add((picture, new(_x + Rim, _y + Rim)));
+            _x += wide;
+            _row = Math.Max(_row, tall);
+            return _pictures.Count - 1;
         }
-        internal Vector2 Spot(int picture, Vector2 at) { var (image, corner) = _pictures[picture]; return new Vector2(corner.X + at.X * image.GetWidth(), corner.Y + at.Y * image.GetHeight()); }
+        internal Vector2 Spot(int picture, Vector2 at)
+        {
+            var (image, corner) = _pictures[picture];
+            return new Vector2(corner.X + at.X * image.GetWidth(), corner.Y + at.Y * image.GetHeight());
+        }
         internal Image Close(out Vector2 size)
         {
-            var tall = 64; while (tall < _y + _row) tall *= 2; var sheet = Image.CreateEmpty(Width, tall, false, Image.Format.Rgba8); size = new(Width, tall);
+            var tall = 64;
+            while (tall < _y + _row) tall *= 2;
+            var sheet = Image.CreateEmpty(Width, tall, false, Image.Format.Rgba8);
+            size = new(Width, tall);
             foreach (var (picture, at) in _pictures)
             {
-                int w = picture.GetWidth(), h = picture.GetHeight(); var whole = new Rect2I(0, 0, w, h);
+                int w = picture.GetWidth(), h = picture.GetHeight();
+                var whole = new Rect2I(0, 0, w, h);
                 for (var rim = Rim; rim > 0; rim--) foreach (var step in new Vector2I[] { new(-rim, -rim), new(rim, -rim), new(-rim, rim), new(rim, rim), new(0, -rim), new(0, rim), new(-rim, 0), new(rim, 0) }) sheet.BlitRect(picture, whole, at + step);
-                sheet.BlitRect(picture, whole, at); picture.Dispose();
+                sheet.BlitRect(picture, whole, at);
+                picture.Dispose();
             }
-            sheet.GenerateMipmaps(); return NativeHold.Keep(sheet);
+            sheet.GenerateMipmaps();
+            return NativeHold.Keep(sheet);
         }
     }
 
     private static Form Shape(ClassicMapCatalog catalog, ClassicArtCache art, IReadOnlyList<string> names, bool[] paved, ClassicCountryPlace place, ClassicBlockoutPolicy policy)
     {
-        var level = catalog.Load(place.Ways[0].MapPath); var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation; var tiles = level.Map.Elevations[elevation]; var landmark = ClassicLandmark.Of(level.Map.Name, elevation);
-        List<Vector3> at = [], away = []; List<Vector2> paint = []; List<Color> sand = []; List<int> order = []; List<Roof> covers = []; var sheet = new Sheet();
+        var level = catalog.Load(place.Ways[0].MapPath);
+        var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation;
+        var tiles = level.Map.Elevations[elevation];
+        var landmark = ClassicLandmark.Of(level.Map.Name, elevation);
+        List<Vector3> at = [], away = [];
+        List<Vector2> paint = [];
+        List<Color> sand = [];
+        List<int> order = [];
+        List<Roof> covers = [];
+        var sheet = new Sheet();
         void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 pa, Vector2 pb, Vector2 pc, Vector2 pd)
         {
-            var first = at.Count; at.AddRange([a, b, c, d]); away.AddRange([normal, normal, normal, normal]); paint.AddRange([pa, pb, pc, pd]); sand.AddRange([Colors.Black, Colors.Black, Colors.Black, Colors.Black]);
+            var first = at.Count;
+            at.AddRange([a, b, c, d]);
+            away.AddRange([normal, normal, normal, normal]);
+            paint.AddRange([pa, pb, pc, pd]);
+            sand.AddRange([Colors.Black, Colors.Black, Colors.Black, Colors.Black]);
             order.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }
         // The walls, set up as the whole town sets them up.
-        var pictures = new Dictionary<string, int>(); var walls = new ClassicDrawnWall(policy, (source, _) => source);
+        var pictures = new Dictionary<string, int>();
+        var walls = new ClassicDrawnWall(policy, (source, _) => source);
         foreach (var row in level.Objects.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && (row.Flags & 1) == 0 && row.Prototype.ObjectType == 3))
         {
-            string path; try { path = Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid); } catch (Exception error) when (error is IOException or InvalidDataException) { continue; }
+            string path;
+            try
+            {
+                path = Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            {
+                continue;
+            }
             // What only blackens the inside of a wall is never seen, and a wire fence is nothing but air from here.
-            var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..]; if (name.StartsWith("black", StringComparison.OrdinalIgnoreCase) || ClassicWireFence.Is(path)) continue;
-            var (texture, frame) = art.Frame(path, row.Rotation); if (frame.PaletteIndexes.All(index => index == 0)) continue;
+            var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
+            if (name.StartsWith("black", StringComparison.OrdinalIgnoreCase) || ClassicWireFence.Is(path)) continue;
+            var (texture, frame) = art.Frame(path, row.Rotation);
+            if (frame.PaletteIndexes.All(index => index == 0)) continue;
             _ = walls.Add($"{path}:{row.Rotation}:0", frame, texture, Fo1HexMath.Center(row.Tile), static _ => { });
         }
         foreach (var panel in walls.Sketch())
         {
             if (!pictures.TryGetValue(panel.Key, out var picture)) pictures.Add(panel.Key, picture = sheet.Take(Small(panel.Picture, panel.Ragged)));
-            Vector2 pa = sheet.Spot(picture, panel.From), pc = sheet.Spot(picture, panel.To), pb = new(pc.X, pa.Y), pd = new(pa.X, pc.Y); var out_ = panel.Half.Normalized(); var ahead = (panel.B - panel.A).Normalized();
+            Vector2 pa = sheet.Spot(picture, panel.From), pc = sheet.Spot(picture, panel.To), pb = new(pc.X, pa.Y), pd = new(pa.X, pc.Y);
+            var out_ = panel.Half.Normalized();
+            var ahead = (panel.B - panel.A).Normalized();
             foreach (var side in new[] { 1, -1 }) Face(panel.A + panel.Half * side, panel.B + panel.Half * side, panel.C + panel.Half * side, panel.D + panel.Half * side, out_ * side, pa, pb, pc, pd);
             if (panel.Ragged) continue;
             // The top of a wall and its two ends are as dark as its own upper edge.
@@ -148,16 +215,20 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             Face(panel.A - panel.Half, panel.A + panel.Half, panel.D + panel.Half, panel.D - panel.Half, -ahead, rim, rim, rim, rim);
             Face(panel.B - panel.Half, panel.B + panel.Half, panel.C + panel.Half, panel.C - panel.Half, ahead, rim, rim, rim, rim);
         }
-        Floors(); Roofs(); var drawn = sheet.Close(out var size);
+        Floors();
+        Roofs();
+        var drawn = sheet.Close(out var size);
         return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], landmark);
 
         // The streets, yards and floors somebody laid. Everything else is the land itself.
         void Floors()
         {
-            const float x = .867f, z = 1.001f, above = .09f; var laid = new Dictionary<int, int>();
+            const float x = .867f, z = 1.001f, above = .09f;
+            var laid = new Dictionary<int, int>();
             for (var index = 0; index < tiles.Length; index++)
             {
-                var id = (int)(tiles[index] & 0xfff); if (id >= paved.Length || !paved[id]) continue;
+                var id = (int)(tiles[index] & 0xfff);
+                if (id >= paved.Length || !paved[id]) continue;
                 if (!laid.TryGetValue(id, out var picture)) laid.Add(id, picture = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
                 if (picture < 0) continue;
                 var middle = Fo1HexMath.FloorPatchCenter(index) + Vector3.Up * above;
@@ -176,45 +247,68 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         // Every roof lies on the walls below it, with a rim as thick as a roof.
         void Roofs()
         {
-            var roofs = new Dictionary<int, int>(); var tops = new Dictionary<int, int>();
+            var roofs = new Dictionary<int, int>();
+            var tops = new Dictionary<int, int>();
             for (var index = 0; index < tiles.Length; index++)
             {
-                var id = (int)((tiles[index] >> 16) & 0xfff); if (id == 1 || id >= names.Count || landmark?.Covers(names[id]) == true) continue;
+                var id = (int)((tiles[index] >> 16) & 0xfff);
+                if (id == 1 || id >= names.Count || landmark?.Covers(names[id]) == true) continue;
                 if (!tops.TryGetValue(id, out var top)) tops.Add(id, top = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
                 if (top >= 0) roofs.Add(index, top);
             }
-            var left = roofs.Keys.ToHashSet(); const float x = .866f, z = 1, thick = .32f;
+            var left = roofs.Keys.ToHashSet();
+            const float x = .866f, z = 1, thick = .32f;
             while (left.Count != 0)
             {
-                var start = left.First(); left.Remove(start); var building = new List<int> { start };
+                var start = left.First();
+                left.Remove(start);
+                var building = new List<int> { start };
                 for (var next = 0; next < building.Count; next++)
                     foreach (var beside in Beside(building[next])) if (left.Remove(beside)) building.Add(beside);
-                var low = new Vector2(float.MaxValue, float.MaxValue); var high = -low;
-                foreach (var square in building) { var middle = Fo1HexMath.FloorPatchCenter(square); low = low.Min(new Vector2(middle.X - 1.5f, middle.Z - 1.5f)); high = high.Max(new Vector2(middle.X + 1.5f, middle.Z + 1.5f)); }
+                var low = new Vector2(float.MaxValue, float.MaxValue);
+                var high = -low;
+                foreach (var square in building)
+                {
+                    var middle = Fo1HexMath.FloorPatchCenter(square);
+                    low = low.Min(new Vector2(middle.X - 1.5f, middle.Z - 1.5f));
+                    high = high.Max(new Vector2(middle.X + 1.5f, middle.Z + 1.5f));
+                }
                 var under = walls.Tops.Where(top => (top.From + top.To) / 2 is var middle && middle.X > low.X && middle.Y > low.Y && middle.X < high.X && middle.Y < high.Y).Select(top => top.Height).Order().ToArray();
                 var height = Math.Clamp(under.Length == 0 ? policy.RoofHeight : under[under.Length * 3 / 4], 2, 6);
                 covers.Add(new(building.ToDictionary(square => square, square => "art/tiles/" + names[(int)((tiles[square] >> 16) & 0xfff)]), height + thick));
                 foreach (var square in building)
                 {
-                    var middle = Fo1HexMath.FloorPatchCenter(square) + Vector3.Up * (height + thick); var top = roofs[square];
+                    var middle = Fo1HexMath.FloorPatchCenter(square) + Vector3.Up * (height + thick);
+                    var top = roofs[square];
                     Vector3 a = middle + new Vector3(-x, 0, -z), b = middle + new Vector3(x, 0, -z), c = middle + new Vector3(x, 0, z), d = middle + new Vector3(-x, 0, z), down = Vector3.Down * thick;
                     Vector2 pa = sheet.Spot(top, new(.03f, .03f)), pb = sheet.Spot(top, new(.97f, .03f)), pc = sheet.Spot(top, new(.97f, .97f)), pd = sheet.Spot(top, new(.03f, .97f)), rim = sheet.Spot(top, new(.5f, .5f));
                     Face(a, b, c, d, Vector3.Up, pa, pb, pc, pd);
                     foreach (var (from, to, normal) in new[] { (a, b, Vector3.Forward), (b, c, Vector3.Right), (c, d, Vector3.Back), (d, a, Vector3.Left) })
                     {
-                        var past = Fo1HexMath.FloorPatchCenter(square) + normal * (normal.X == 0 ? 2 : 1.732f); if (building.Any(other => other != square && Fo1HexMath.FloorPatchCenter(other).DistanceSquaredTo(past) < .2f)) continue;
+                        var past = Fo1HexMath.FloorPatchCenter(square) + normal * (normal.X == 0 ? 2 : 1.732f);
+                        if (building.Any(other => other != square && Fo1HexMath.FloorPatchCenter(other).DistanceSquaredTo(past) < .2f)) continue;
                         Face(from, to, to + down, from + down, normal, rim, rim, rim, rim);
                     }
                 }
             }
-            static IEnumerable<int> Beside(int square) { if (square % 100 > 0) yield return square - 1; if (square % 100 < 99) yield return square + 1; if (square >= 100) yield return square - 100; if (square < 9900) yield return square + 100; }
+            static IEnumerable<int> Beside(int square)
+            {
+                if (square % 100 > 0) yield return square - 1;
+                if (square % 100 < 99) yield return square + 1;
+                if (square >= 100) yield return square - 100;
+                if (square < 9900) yield return square + 100;
+            }
         }
 
         // A tile is painted as a slanted lozenge; laid flat it is an upright rectangle.
         Image? Straight(string path)
         {
-            var (texture, frame) = art.Frame(path); if (frame.Width < 40 || frame.Height < 20 || frame.PaletteIndexes.Count(index => index != 0) < 60) return null;
-            using var picture = texture.GetImage(); const int side = 20; var flat = Image.CreateEmpty(side, side, false, Image.Format.Rgba8); var last = Colors.Gray;
+            var (texture, frame) = art.Frame(path);
+            if (frame.Width < 40 || frame.Height < 20 || frame.PaletteIndexes.Count(index => index != 0) < 60) return null;
+            using var picture = texture.GetImage();
+            const int side = 20;
+            var flat = Image.CreateEmpty(side, side, false, Image.Format.Rgba8);
+            var last = Colors.Gray;
             for (var down = 0; down < side; down++)
                 for (var along = 0; along < side; along++)
                 {
@@ -230,13 +324,27 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     // Half the size it is painted in. What is not painted takes the colour beside it, and stays open only where the wall is broken.
     private static Image Small(Color[,] picture, bool ragged)
     {
-        int width = picture.GetLength(0), height = picture.GetLength(1); var spread = (Color[,])picture.Clone(); ClassicOutline.Spread(spread); int w = Math.Max(2, (width + 1) / 2), h = Math.Max(2, (height + 1) / 2); var bytes = new byte[w * h * 4];
+        int width = picture.GetLength(0), height = picture.GetLength(1);
+        var spread = (Color[,])picture.Clone();
+        ClassicOutline.Spread(spread);
+        int w = Math.Max(2, (width + 1) / 2), h = Math.Max(2, (height + 1) / 2);
+        var bytes = new byte[w * h * 4];
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
             {
-                var sum = Colors.Transparent; var solid = 0;
-                for (var part = 0; part < 4; part++) { int px = Math.Min(width - 1, x * width / w + (part & 1)), py = Math.Min(height - 1, y * height / h + (part >> 1)); sum += spread[px, py] with { A = 0 }; if (picture[px, py].A != 0) solid++; }
-                var at = (y * w + x) * 4; bytes[at] = (byte)(sum.R * 63.7f); bytes[at + 1] = (byte)(sum.G * 63.7f); bytes[at + 2] = (byte)(sum.B * 63.7f); bytes[at + 3] = (byte)(ragged ? solid * 255 / 4 : 255);
+                var sum = Colors.Transparent;
+                var solid = 0;
+                for (var part = 0; part < 4; part++)
+                {
+                    int px = Math.Min(width - 1, x * width / w + (part & 1)), py = Math.Min(height - 1, y * height / h + (part >> 1));
+                    sum += spread[px, py] with { A = 0 };
+                    if (picture[px, py].A != 0) solid++;
+                }
+                var at = (y * w + x) * 4;
+                bytes[at] = (byte)(sum.R * 63.7f);
+                bytes[at + 1] = (byte)(sum.G * 63.7f);
+                bytes[at + 2] = (byte)(sum.B * 63.7f);
+                bytes[at + 3] = (byte)(ragged ? solid * 255 / 4 : 255);
             }
         return NativeHold.Keep(Image.CreateFromData(w, h, false, Image.Format.Rgba8, bytes));
     }
@@ -249,8 +357,11 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     {
         foreach (var (place, town) in _towns)
         {
-            var wanted = whole(place) ? 0 : 1; if (town.Shown == wanted) continue;
-            town.Shown = Mathf.MoveToward(town.Shown, wanted, seconds / Seconds); town.Surface.SetShaderParameter("shown", town.Shown); town.Drawn.Visible = town.Shown > 0;
+            var wanted = whole(place) ? 0 : 1;
+            if (town.Shown == wanted) continue;
+            town.Shown = Mathf.MoveToward(town.Shown, wanted, seconds / Seconds);
+            town.Surface.SetShaderParameter("shown", town.Shown);
+            town.Drawn.Visible = town.Shown > 0;
         }
     }
 }

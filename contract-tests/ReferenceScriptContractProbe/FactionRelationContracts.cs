@@ -174,7 +174,8 @@ internal static class FactionRelationContracts
         Require(FalloutActorThreat.Relation(records, active, to,
             (faction, _) => faction == Key(0x14) ? throw new InvalidOperationException("Removed membership was queried.") : faction == Key(0x12) ? 1u : 3u) == 3,
             "Removed rank participated or active rank magnitude replaced reaction priority.");
-        active[Key(0x12)] = 127; active[Key(0x13)] = 0;
+        active[Key(0x12)] = 127;
+        active[Key(0x13)] = 0;
         Require(FalloutActorThreat.Relation(records, active, to,
             (faction, _) => faction == Key(0x12) ? 1u : 3u) == 3,
             "A higher active membership rank replaced the stronger combat relation.");
@@ -223,7 +224,9 @@ internal static class FactionRelationContracts
         var overrides = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
         var relations = JsonSerializer.Deserialize<FalloutFactionRelationSnapshot[]>(JsonSerializer.Serialize(world.CaptureFactionRelations()))!;
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(references); cold.RestoreActorOverrides(overrides); cold.RestoreFactionRelations(relations);
+        cold.Restore(references);
+        cold.RestoreActorOverrides(overrides);
+        cold.RestoreFactionRelations(relations);
         Require(cold.ActorRelation(Key(0x94), Key(0x95)) == 2 && cold.ActorRelation(Key(0x95), Key(0x94)) == 3 &&
             FalloutActorThreat.Relation(records, shared, shared, cold.FactionCombatReaction) == 3 &&
             cold.ActorFactions(Key(0x94))[Key(0x14)] == -1 &&
@@ -245,31 +248,56 @@ internal static class FactionRelationContracts
     private static byte[] Reference(string signature, uint id, uint form) => Record(signature, id, Field("NAME", U32(form)), Field("DATA", new byte[24]));
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
-    private static byte[] QuestHeader() { var bytes = new byte[20]; bytes[16] = 1; return bytes; }
+    private static byte[] QuestHeader()
+    {
+        var bytes = new byte[20];
+        bytes[16] = 1;
+        return bytes;
+    }
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(records);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] SameCellCondition(uint target)
     {
-        var bytes = new byte[28]; BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 32); U32(target).CopyTo(bytes, 12); return bytes;
+        var bytes = new byte[28];
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 32);
+        U32(target).CopyTo(bytes, 12);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

@@ -53,7 +53,11 @@ internal sealed record FalloutDialogueSpeaker(FalloutFormKey Actor, FalloutFormK
     {
         var record = records.GetEffective(actor);
         if (record.Signature == "NPC_") return true;
-        if (record.Signature == "TACT") { _ = Read(records, actor); return true; }
+        if (record.Signature == "TACT")
+        {
+            _ = Read(records, actor);
+            return true;
+        }
         if (record.Signature != "CREA") return false;
         var owner = FalloutActorTemplateOwner.Resolve(records, record, 128, selection);
         var data = owner.ReadSubrecords().Single(field => field.Signature == "ACBS").Data;

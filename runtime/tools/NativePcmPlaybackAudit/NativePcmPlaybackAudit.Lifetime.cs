@@ -28,7 +28,11 @@ public partial class NativePcmPlaybackAudit
         internal void Unexpected(string operation) => Error = "Native lifetime fixture unexpectedly invoked " + operation + ".";
         internal void Release(nint context)
         {
-            if (context != Context) { Error = "Native lifetime release changed its opaque source context."; return; }
+            if (context != Context)
+            {
+                Error = "Native lifetime release changed its opaque source context.";
+                return;
+            }
             Interlocked.Increment(ref Releases);
             Dispose();
         }
@@ -43,15 +47,18 @@ public partial class NativePcmPlaybackAudit
     private static NativeStreamLifetimeFixture? _nativeStreamLifetimeFixture;
     private static readonly LifetimeMixCallback LifetimeMix = (_, _, _, _) =>
     {
-        _nativeStreamLifetimeFixture?.Unexpected("mix"); return 0;
+        _nativeStreamLifetimeFixture?.Unexpected("mix");
+        return 0;
     };
     private static readonly LifetimeQueryCallback LifetimeQuery = (_, _, _) =>
     {
-        _nativeStreamLifetimeFixture?.Unexpected("query"); return 0;
+        _nativeStreamLifetimeFixture?.Unexpected("query");
+        return 0;
     };
     private static readonly LifetimeAllocateCallback LifetimeAllocate = _ =>
     {
-        _nativeStreamLifetimeFixture?.Unexpected("playback allocation"); return 0;
+        _nativeStreamLifetimeFixture?.Unexpected("playback allocation");
+        return 0;
     };
     private static readonly LifetimeReleaseCallback LifetimeFree = context => _nativeStreamLifetimeFixture?.Release(context);
 
@@ -103,7 +110,10 @@ public partial class NativePcmPlaybackAudit
             }
             finally
             {
-                try { if (id != 0 && !constructionReleased) release(id); }
+                try
+                {
+                    if (id != 0 && !constructionReleased) release(id);
+                }
                 finally { _nativeStreamLifetimeFixture = null; }
             }
         }

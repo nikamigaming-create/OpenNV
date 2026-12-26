@@ -35,7 +35,11 @@ internal static class HackingContracts
         var original = bytes.ToArray();
         var bonusCalls = 0;
         var request = new FalloutHackingRequest(0x800, 0, 50, 0, 3, 3);
-        Require(request.WordLength == 4 && request.RequestedWords(value => { ++bonusCalls; return value; }) == 3 &&
+        Require(request.WordLength == 4 && request.RequestedWords(value =>
+        {
+            ++bonusCalls;
+            return value;
+        }) == 3 &&
             bonusCalls == 1, "Hacking generation bonus was skipped or repeated.");
         for (uint difficulty = 0; difficulty < 5; ++difficulty)
         {
@@ -59,7 +63,11 @@ internal static class HackingContracts
             FalloutHackingRules.Likeness("ABC"u8, "ABCDE"u8) == 3,
             "Hacking likeness folded case or compared unordered characters.");
         var calls = new List<uint>();
-        uint Random(uint bound) { calls.Add(bound); return bound == 2 ? 1u : 0u; }
+        uint Random(uint bound)
+        {
+            calls.Add(bound);
+            return bound == 2 ? 1u : 0u;
+        }
         var generated = FalloutHackingCandidates.Generate(dictionary, request, value => value,
             new(Random, () => 0, 100, CancellationToken.None));
         Require(calls.SequenceEqual(Enumerable.Repeat(2u, 16).Append(3u)) &&
@@ -97,7 +105,8 @@ internal static class HackingContracts
             owner.RemainingAttempts == 4 && owner.UsedBonuses.Contains(Position("()")), "Reset lost retained maximum or used span.");
         Require(owner.Bonus(Position("()"), display.Length).Selection == FalloutHackingSelection.Denied && queued.Count == 0,
             "Consumed bracket awarded again or took a random draw.");
-        queued.Enqueue((3, 0)); queued.Enqueue((3, 1));
+        queued.Enqueue((3, 0));
+        queued.Enqueue((3, 1));
         var dud = owner.Bonus(Position("[]"), display.Length);
         Require(dud.Selection == FalloutHackingSelection.DudRemoved && dud.RemovedPosition == 5 &&
             owner.Words.Count == 2 && owner.Words[1].Position == 10 &&
@@ -127,7 +136,8 @@ internal static class HackingContracts
             "Repeated wrong-word attempts did not retain their failure boundary.");
         Reject(() => locked.Guess(0));
         var cancelled = new FalloutHackingTransaction(generated, [0, 5, 10], display, Random, Alphabetic);
-        cancelled.Cancel(); Reject(() => cancelled.Guess(0));
+        cancelled.Cancel();
+        Reject(() => cancelled.Guess(0));
         Require(cancelled.Stage == FalloutHackingStage.Cancelled, "Cancellation admitted later input.");
         Reject(() => FalloutHackingDictionary.ReadSpaceDelimited("ABC\0D"u8));
         Reject(() => FalloutHackingDictionary.ReadSpaceDelimited("ABC\r\nDEF"u8));

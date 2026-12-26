@@ -19,8 +19,10 @@ internal static class NativeDdsTexture
     private static Texture2D? Outline(byte[] payload)
     {
         if (!Blind || payload.Length < 8192 || !payload.AsSpan(0, 4).SequenceEqual("DDS "u8)) return null;
-        using var speck = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8)); var texture = NativeHold.Keep(ImageTexture.CreateFromImage(speck.Image));
-        texture.SetSizeOverride(new(BitConverter.ToInt32(payload, 16), BitConverter.ToInt32(payload, 12))); return texture;
+        using var speck = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8));
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(speck.Image));
+        texture.SetSizeOverride(new(BitConverter.ToInt32(payload, 16), BitConverter.ToInt32(payload, 12)));
+        return texture;
     }
 
     internal static Texture2D Load(byte[] payload, string source, bool normal = false)
@@ -49,7 +51,11 @@ internal static class NativeDdsTexture
     {
         var observer = LoadObserver;
         var started = observer is null ? 0 : Stopwatch.GetTimestamp();
-        if (Outline(payload) is { } outline) { uploadedBytes = 64; return outline; }
+        if (Outline(payload) is { } outline)
+        {
+            uploadedBytes = 64;
+            return outline;
+        }
         if (FalloutDdsMipChain.ReadPartial(payload) is { } partial)
         {
             var partialTexture = NativePartialMipTexture.Create(payload, partial);
@@ -57,7 +63,8 @@ internal static class NativeDdsTexture
             observer?.Invoke(source, normal, payload.Length, true, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             return partialTexture;
         }
-        var image = new Image(); using var passing = new PassingPicture(image);
+        var image = new Image();
+        using var passing = new PassingPicture(image);
         var error = image.LoadDdsFromBuffer(holes ? FalloutLeafPicture.Keep(payload) : payload);
         if (error != Error.Ok || image.IsEmpty()) throw new InvalidDataException($"Owned DDS decoding failed: {source}, {error}.");
         if (normal && image.GetFormat() == Image.Format.L8)

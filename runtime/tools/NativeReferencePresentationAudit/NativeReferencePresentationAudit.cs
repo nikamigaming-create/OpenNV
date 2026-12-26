@@ -35,25 +35,30 @@ public partial class NativeReferencePresentationAudit : Node3D
             if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException("Owned model is absent.", path);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             prototype = new(bytes, units);
-            root = new Node3D(); AddChild(root);
+            root = new Node3D();
+            AddChild(root);
             var materializations = 0;
             var projection = new RuntimeNativeReferencePresentation(world, cards, reference =>
             {
                 materializations++;
                 var transform = new Transform3D(new Basis(Vector3.Up, -reference.RotationRadians[2]),
                     GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-                var node = prototype.InstantiatePlaced(transform); root.AddChild(node); return node;
+                var node = prototype.InstantiatePlaced(transform);
+                root.AddChild(node);
+                return node;
             });
             root.AddChild(projection);
             var scene = cell with { References = cards };
             var events = new RuntimeNativeReferenceEvents();
             events.Configure(records, world, new(records), scene, root, new((_, _) => false, _ => { }),
                 _ => Transform3D.Identity, units, 1);
-            root.AddChild(events); events.SetProcess(false);
+            root.AddChild(events);
+            events.SetProcess(false);
             var first = projection.Resolve(cards[0].FormKey)!;
             // An unplaced resource clone is the mutation control, not a second
             // gameplay reference with invented source identity or placement.
-            var second = prototype.Instantiate(); root.AddChild(second);
+            var second = prototype.Instantiate();
+            root.AddChild(second);
             static MeshInstance3D Target(Node3D node) => node.FindChildren("*", "", true, false).OfType<MeshInstance3D>()
                 .Single(mesh => mesh.GetMeta("opennv_nif_source_name", "").AsString() == "PipBoyCard01:0");
             if (events.AimedPresentation(Target(first)) != first || events.AimedPresentation(Target(second)) is not null)
@@ -81,18 +86,24 @@ public partial class NativeReferencePresentationAudit : Node3D
             projection.Apply(new(FalloutReferenceEffectKind.ReferenceEnable, cards[0].FormKey, cards[0].FormKey, Enable: true));
             projection.Advance(0);
             if (!first.Visible || !second.Visible || materializations != 1) throw new InvalidOperationException("Enabling a reference rebuilt it or changed the control instance.");
-            var changes = 0; void Changed(FalloutFormKey _) => ++changes; world.PresentationChanged += Changed;
+            var changes = 0;
+            void Changed(FalloutFormKey _) => ++changes;
+            world.PresentationChanged += Changed;
             for (var frame = 0; frame < 120; ++frame) projection.Advance(1d / 144);
             if (!first.Visible || changes != 0 || world.PendingEnableWorkCount != 0)
                 throw new InvalidOperationException("Unchanged presentation generated visibility work.");
             world.PresentationChanged -= Changed;
             var state = world.Get(cards[0].FormKey);
-            state.Taken = true; projection.Advance(0);
+            state.Taken = true;
+            projection.Advance(0);
             if (first.Visible) throw new InvalidOperationException("Pickup failed to invalidate native visibility.");
-            state.Taken = false; projection.Advance(0);
-            state.Enabled = false; projection.Advance(0);
+            state.Taken = false;
+            projection.Advance(0);
+            state.Enabled = false;
+            projection.Advance(0);
             if (first.Visible) throw new InvalidOperationException("Direct destruction disable failed to invalidate native visibility.");
-            state.Enabled = true; projection.Advance(0);
+            state.Enabled = true;
+            projection.Advance(0);
             if (!first.Visible) throw new InvalidOperationException("Direct enable failed to restore native visibility.");
             world.SetEnabled(cards[0].FormKey, false, true);
             projection.Advance(.1);
@@ -132,25 +143,42 @@ public partial class NativeReferencePresentationAudit : Node3D
             if (projection.WarmNodeCount != 0 || projection.HasPrepared(cards[0].FormKey) || GodotObject.IsInstanceValid(first))
                 throw new InvalidOperationException("Expired warm 3D was not evicted.");
             var failedMaterializations = 0;
-            projection.SetResidency(cards, _ => { failedMaterializations++; return null; });
+            projection.SetResidency(cards, _ =>
+            {
+                failedMaterializations++;
+                return null;
+            });
             for (var attempt = 0; attempt < 120; attempt++)
                 if (projection.Resolve(cards[0].FormKey) is not null)
                     throw new InvalidOperationException("Missing source geometry acquired a proxy presentation.");
             if (failedMaterializations != 1)
                 throw new InvalidOperationException("Missing source geometry was retried on every query.");
-            projection.SetResidency(cards, _ => { failedMaterializations++; return null; });
+            projection.SetResidency(cards, _ =>
+            {
+                failedMaterializations++;
+                return null;
+            });
             _ = projection.Resolve(cards[0].FormKey);
             if (failedMaterializations != 2)
                 throw new InvalidOperationException("A changed residency retained an obsolete materialization failure.");
-            var registered = prototype.Instantiate(); root.AddChild(registered);
+            var registered = prototype.Instantiate();
+            root.AddChild(registered);
             projection.Register(cards[0].FormKey, registered);
             if (projection.Resolve(cards[0].FormKey) != registered || failedMaterializations != 2)
                 throw new InvalidOperationException("Explicit source publication did not replace its earlier negative resolution.");
             GD.Print("OPENNV_NATIVE_REFERENCE_PRESENTATION_AUDIT_PASS sharedModel=true instanceTexture=true ownedDds=true enable=true disable=true noRebuild=true fadeOpacity=true reversal=true warmBoundary=true indexedEvents=true lateMaterialization=true inactiveContactsRejected=true boundedEviction=true pixels=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { root?.Free(); prototype?.Scene.Root.Free(); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            root?.Free();
+            prototype?.Scene.Root.Free();
+        }
     }
 
     private void AuditExteriorIndex(string ownedRoot, bool includeStatics)
@@ -183,7 +211,9 @@ public partial class NativeReferencePresentationAudit : Node3D
             var transform = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-            var node = prototype.InstantiatePlaced(transform); root.AddChild(node); return node;
+            var node = prototype.InstantiatePlaced(transform);
+            root.AddChild(node);
+            return node;
         }
         var projection = new RuntimeNativeReferencePresentation(world, first.Scene.References, Materialize);
         root.AddChild(projection);
@@ -198,9 +228,15 @@ public partial class NativeReferencePresentationAudit : Node3D
                     first.Scene.BaseObjects[reference.Base].Signature == "STAT" &&
                     first.Scene.BaseObjects[reference.Base].ModelPath is not null).Take(32))
                 {
-                    try { if (projection.Resolve(reference.FormKey) is not null) selected++; }
+                    try
+                    {
+                        if (projection.Resolve(reference.FormKey) is not null) selected++;
+                    }
                     catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
-                    { failures++; GD.Print($"OPENNV_EXTERIOR_RESIDENCY_SOURCE_FAILURE reference={reference.FormKey} error={error.Message}"); }
+                    {
+                        failures++;
+                        GD.Print($"OPENNV_EXTERIOR_RESIDENCY_SOURCE_FAILURE reference={reference.FormKey} error={error.Message}");
+                    }
                 }
                 CompareTraversalStrategies(root);
             }
@@ -233,27 +269,40 @@ public partial class NativeReferencePresentationAudit : Node3D
                 for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
             }
             Push(root);
-            while (pending.TryPop(out var node)) { result.Add(node); Push(node); }
+            while (pending.TryPop(out var node))
+            {
+                result.Add(node);
+                Push(node);
+            }
             return result;
         }
         var baseline = OpenNV.Runtime.SceneGraph.NodeTraversal.Descendants<Node>(root).ToArray();
         if (!baseline.SequenceEqual(Snapshot(root))) throw new InvalidDataException("Indexed traversal changed the source tree order.");
         var syntheticRoot = new Node();
-        var first = new Node(); var removed = new Node(); var added = new Node();
+        var first = new Node();
+        var removed = new Node();
+        var added = new Node();
         syntheticRoot.AddChild(new Node(), false, Node.InternalMode.Front);
-        syntheticRoot.AddChild(first); syntheticRoot.AddChild(removed);
-        var grandchild = new Node(); first.AddChild(grandchild);
+        syntheticRoot.AddChild(first);
+        syntheticRoot.AddChild(removed);
+        var grandchild = new Node();
+        first.AddChild(grandchild);
         try
         {
             if (!OpenNV.Runtime.SceneGraph.NodeTraversal.Descendants<Node>(syntheticRoot, first).SequenceEqual([removed]))
                 throw new InvalidDataException("Traversal included an internal child or an excluded subtree.");
             using var walk = OpenNV.Runtime.SceneGraph.NodeTraversal.Descendants<Node>(syntheticRoot).GetEnumerator();
             if (!walk.MoveNext() || walk.Current != first) throw new InvalidDataException("Traversal did not start in child order.");
-            syntheticRoot.RemoveChild(removed); syntheticRoot.AddChild(added);
+            syntheticRoot.RemoveChild(removed);
+            syntheticRoot.AddChild(added);
             if (!walk.MoveNext() || walk.Current != grandchild || !walk.MoveNext() || walk.Current != removed || walk.MoveNext())
                 throw new InvalidDataException("Traversal did not preserve its pending child snapshot across mutation.");
         }
-        finally { removed.Free(); syntheticRoot.Free(); }
+        finally
+        {
+            removed.Free();
+            syntheticRoot.Free();
+        }
         const int iterations = 20;
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         for (var i = 0; i < iterations; i++) _ = Snapshot(root);

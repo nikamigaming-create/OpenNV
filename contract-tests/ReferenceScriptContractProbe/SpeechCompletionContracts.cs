@@ -35,11 +35,13 @@ internal static partial class SpeechCompletionContracts
 
     private static void OutputContracts(string directory)
     {
-        var game = Path.Combine(directory, "owned-game"); var mod = Path.Combine(directory, "owned-mod");
+        var game = Path.Combine(directory, "owned-game");
+        var mod = Path.Combine(directory, "owned-mod");
         var dependency = Path.Combine(directory, "owned-dependency");
         foreach (var input in new[] { game, mod, dependency })
             Reject(() => OwnedSpeechCompletionProbe.OutputPath(Path.Combine(input, "audit.json"), game, mod, [dependency]));
-        var existing = Path.Combine(directory, "existing.json"); File.WriteAllText(existing, "retained private result");
+        var existing = Path.Combine(directory, "existing.json");
+        File.WriteAllText(existing, "retained private result");
         Reject(() => OwnedSpeechCompletionProbe.OutputPath(existing, game, mod, [dependency]));
         Reject(() => OwnedSpeechCompletionProbe.OutputPath(Path.Combine(directory, "result.txt"), game, mod, [dependency]));
         var fresh = Path.Combine(directory, "fresh.json");
@@ -57,8 +59,10 @@ internal static partial class SpeechCompletionContracts
         var actor = world.Retained(Key(0x900));
         Require(scripts.Dispatch(actor.Reference, "GameMode").Error is null && actor.Read(2) == 100,
             "Resident ordinary GameMode lost its existing admission.");
-        actor.Write(1, 1); actor.Write(2, 0);
-        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x801))); world.UnloadCell(Key(0x800));
+        actor.Write(1, 1);
+        actor.Write(2, 0);
+        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x801)));
+        world.UnloadCell(Key(0x800));
         Reject(() => scripts.Dispatch(actor.Reference, "GameMode"));
         Reject(() => scripts.Activate(actor.Reference, Key(0x14)));
         Require(ReferenceEquals(actor, world.Retained(actor.Reference)) && !world.IsResident(actor.Reference),
@@ -66,13 +70,16 @@ internal static partial class SpeechCompletionContracts
         var topics = new HashSet<FalloutFormKey> { Key(0x200) };
         var receipt = new FalloutSpeechCompletionReceipt(actor.Reference, topics, Key(0x600), 1);
         topics.Add(Key(0x201));
-        var owner = new FalloutSpeechCompletionEvents(); var deliveries = 0; var settled = 0;
+        var owner = new FalloutSpeechCompletionEvents();
+        var deliveries = 0;
+        var settled = 0;
         owner.Complete(receipt, pending =>
         {
             Require(owner.Active && ReferenceEquals(owner.Dispatching, receipt) && pending.Topics.SetEquals([Key(0x200)]),
                 "Finished speech lost its immutable generation receipt while dispatching.");
             scripts.ExecuteResult(FalloutDialogueTopic.Decode(records.GetEffective(Key(0x600))), actor.Reference, false);
-            Deliver(scripts, pending, 2); ++deliveries;
+            Deliver(scripts, pending, 2);
+            ++deliveries;
         }, () =>
         {
             Require(!owner.Active && owner.Dispatching is null && actor.Read(1) == 0 && deliveries == 1,
@@ -115,8 +122,10 @@ internal static partial class SpeechCompletionContracts
             Require(absent.InstanceCount == 0, "Completion created an absent reference or presentation proxy.");
         }
         using var world = new FalloutReferenceWorld(records);
-        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800))); world.UnloadCell(Key(0x800));
-        var source = Scripts(records, world, []); var before = JsonSerializer.Serialize(world.Capture());
+        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
+        world.UnloadCell(Key(0x800));
+        var source = Scripts(records, world, []);
+        var before = JsonSerializer.Serialize(world.Capture());
         foreach (var receipt in new[]
         {
             new FalloutSpeechCompletionReceipt(Key(0x903), new HashSet<FalloutFormKey> { Key(0x200) }, Key(0x600), 1),
@@ -131,44 +140,62 @@ internal static partial class SpeechCompletionContracts
         Reject(() => new FalloutSpeechCompletionReceipt(Key(0x900), new HashSet<FalloutFormKey> { Key(0x200) }, Key(0x600), 0));
         Reject(() => new FalloutSpeechCompletionReceipt(Key(0x900), new HashSet<FalloutFormKey> { Key(0x200) }, generation: 1));
         Require(before == JsonSerializer.Serialize(world.Capture()), "Invalid speech source admission changed retained state.");
-        var actor = world.Retained(Key(0x900)); actor.Deleted = true;
-        Reject(() => source.DispatchSpeechCompletion(Receipt(actor.Reference))); actor.Deleted = false;
-        actor.DeletePending = true; Reject(() => source.DispatchSpeechCompletion(Receipt(actor.Reference))); actor.DeletePending = false;
-        var failed = new FalloutSpeechCompletionEvents(); var receiptWithoutOwner = Receipt(actor.Reference);
+        var actor = world.Retained(Key(0x900));
+        actor.Deleted = true;
+        Reject(() => source.DispatchSpeechCompletion(Receipt(actor.Reference)));
+        actor.Deleted = false;
+        actor.DeletePending = true;
+        Reject(() => source.DispatchSpeechCompletion(Receipt(actor.Reference)));
+        actor.DeletePending = false;
+        var failed = new FalloutSpeechCompletionEvents();
+        var receiptWithoutOwner = Receipt(actor.Reference);
         Reject(() => failed.Complete(receiptWithoutOwner, _ => throw new NotSupportedException("Source event owner is absent.")));
         Reject(() => failed.Complete(receiptWithoutOwner, pending => Deliver(source, pending)));
         Require(failed.Active && ReferenceEquals(failed.Dispatching, receiptWithoutOwner) && actor.Read(2) == 0,
             "Absent completion owner dropped its receipt or later replayed it.");
         foreach (var reference in new[] { Key(0x901), Key(0x902) })
             Deliver(source, Receipt(reference), 2);
-        var empty = new FalloutSpeechCompletionEvents(); empty.Mark(actor.Reference, Key(0x200));
+        var empty = new FalloutSpeechCompletionEvents();
+        empty.Mark(actor.Reference, Key(0x200));
         empty.Drain(pending => Deliver(source, pending, 2));
         Require(!empty.Active && actor.Read(2) == 11, "Empty speech lost retained topic-only source dispatch.");
     }
 
     private static void FailedSource(FalloutPluginStack records)
     {
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        world.UnloadCell(Key(0x800)); var scripts = Scripts(records, world, []);
-        var actor = world.Retained(Key(0x900)); actor.Write(1, 1);
-        var endReceipt = Receipt(actor.Reference, 0x602); var endOwner = new FalloutSpeechCompletionEvents(); var settled = 0;
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
+        world.UnloadCell(Key(0x800));
+        var scripts = Scripts(records, world, []);
+        var actor = world.Retained(Key(0x900));
+        actor.Write(1, 1);
+        var endReceipt = Receipt(actor.Reference, 0x602);
+        var endOwner = new FalloutSpeechCompletionEvents();
+        var settled = 0;
         void FinishEnd() { endOwner.Complete(endReceipt, pending =>
             {
                 scripts.ExecuteResult(FalloutDialogueTopic.Decode(records.GetEffective(Key(0x602))), actor.Reference, false);
                 Deliver(scripts, pending);
             }, () => ++settled); }
-        Reject(FinishEnd); Reject(FinishEnd);
+        Reject(FinishEnd);
+        Reject(FinishEnd);
         Require(endOwner.Active && ReferenceEquals(endOwner.Dispatching, endReceipt) && actor.Read(5) == 1 && actor.Read(1) == 1 &&
             actor.Read(2) == 0 && settled == 0, "Failed INFO end results cleared/replayed the prefix or announced settled speech.");
-        var failedActor = world.Retained(Key(0x910)); failedActor.Write(1, 1);
-        var receipt = Receipt(failedActor.Reference); var owner = new FalloutSpeechCompletionEvents();
+        var failedActor = world.Retained(Key(0x910));
+        failedActor.Write(1, 1);
+        var receipt = Receipt(failedActor.Reference);
+        var owner = new FalloutSpeechCompletionEvents();
         void FinishEvent() { owner.Complete(receipt, pending => Deliver(scripts, pending), () => ++settled); }
-        Reject(FinishEvent); Reject(FinishEvent); Reject(() => owner.Drain(_ => ++settled));
+        Reject(FinishEvent);
+        Reject(FinishEvent);
+        Reject(() => owner.Drain(_ => ++settled));
         Require(owner.Active && owner.Error is not null && ReferenceEquals(owner.Dispatching, receipt) &&
             failedActor.Read(2) == 1 && failedActor.Read(1) == 1 && failedActor.ScriptError?.StartsWith("SayToDone:") == true && settled == 0,
             "Failed completion suffix lost its consumed write, source error or generation, or replayed/announced completion.");
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(RoundTrip(world.Capture()));
-        var coldScripts = Scripts(records, cold, []); var stopped = coldScripts.DispatchSpeechCompletion(receipt);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(RoundTrip(world.Capture()));
+        var coldScripts = Scripts(records, cold, []);
+        var stopped = coldScripts.DispatchSpeechCompletion(receipt);
         Require(stopped.Blocks == 0 && stopped.Error == failedActor.ScriptError && cold.Retained(failedActor.Reference).Read(2) == 1,
             "Cold stopped source cleared its error or replayed a historical completion prefix.");
         var invalidSource = scripts.DispatchSpeechCompletion(Receipt(Key(0x920)));
@@ -216,38 +243,57 @@ internal static partial class SpeechCompletionContracts
     private static byte[] Declarations() => Join(Local(1, "talking"), Local(2, "completions"), Local(3, "caller", true), Local(4, "action", true), Local(5, "resultPrefix"));
     private static byte[] Local(uint index, string name, bool reference = false)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index); if (reference) data[16] = 1;
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        if (reference) data[16] = 1;
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var header = new byte[24]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id);
+        var data = Join(fields);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id);
         return Join(header, data);
     }
     private static byte[] Group(uint label, uint type, params byte[][] contents)
     {
-        var data = Join(contents); var header = new byte[24]; Encoding.ASCII.GetBytes("GRUP").CopyTo(header, 0);
+        var data = Join(contents);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(header, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length + 24);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), label); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), type);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), label);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), type);
         return Join(header, data);
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var header = new byte[6]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), checked((ushort)data.Length)); return Join(header, data);
+        var header = new byte[6];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), checked((ushort)data.Length));
+        return Join(header, data);
     }
     private static byte[] Text(string value) => Encoding.UTF8.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
     private static FalloutFormKey Key(uint id) => new("Speech.esm", id);
     private static FalloutReferenceSnapshot[] RoundTrip(IReadOnlyList<FalloutReferenceSnapshot> snapshots) =>
         JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(snapshots))!;
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
+        try
+        {
+            action();
+        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return;
+        }
         throw new InvalidDataException("Invalid or stopped speech completion was accepted.");
     }
 }

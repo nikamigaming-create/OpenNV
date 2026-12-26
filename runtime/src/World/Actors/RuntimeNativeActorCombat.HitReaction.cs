@@ -33,7 +33,11 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private NativeActorCombatAnimation HitClip(string path)
     {
-        if (!ReferenceEquals(_hitClipWeapon, _enemyObject)) { _hitClips.Clear(); _hitClipWeapon = _enemyObject; }
+        if (!ReferenceEquals(_hitClipWeapon, _enemyObject))
+        {
+            _hitClips.Clear();
+            _hitClipWeapon = _enemyObject;
+        }
         if (!_hitClips.TryGetValue(path, out var clip))
             _hitClips.Add(path, clip = new(path, _content, _skeleton, _enemyObject, false));
         return clip;
@@ -83,7 +87,11 @@ internal sealed partial class RuntimeNativeActorCombat
                         actual, before, _state.HitReactionRandom.State));
                     return actual;
                 }
-                catch { failedCondition = condition; throw; }
+                catch
+                {
+                    failedCondition = condition;
+                    throw;
+                }
             });
             _lastHitReaction = new
             {
@@ -101,7 +109,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _hitReactionClip = HitClip(source.AnimationPath);
             if (_hitReactionClip.Animation.Sequence.CycleType != 2)
                 throw new NotSupportedException("Hit reaction requires a finite source KF.");
-            var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+            var p = _actor.GlobalPosition;
+            var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
             _state.HitReaction = new(selected.FormKey, selected.ReadDataHash(), hit.Part,
                 new(_hitReactionClip.Path, _hitReactionClip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]);
             RetireDisplacedPursuit();
@@ -186,7 +195,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _skeleton.ResetSourceBonePoses();
             _skeleton.Node.SetBonePose(_skeleton.BoneIndex(clip.Animation.Sequence.TargetName), Transform3D.Identity);
             clip.Animation.ApplySourceTime(clip.Time(next));
-            var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+            var p = _actor.GlobalPosition;
+            var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
             _state.HitReaction = state with
             {
                 Animation = state.Animation with { ElapsedSeconds = next, StartPending = false },
@@ -197,7 +207,9 @@ internal sealed partial class RuntimeNativeActorCombat
             {
                 if (_state.KnockedDown && _state.FatigueKnockout is { Phase: not FalloutFatigueKnockoutPhase.GettingUp })
                     throw new InvalidOperationException("Hit reaction cannot complete a fatigue knockout without its source get-up owner.");
-                _state.HitReaction = null; _hitReactionClip = null; _hitReactionsCompleted++;
+                _state.HitReaction = null;
+                _hitReactionClip = null;
+                _hitReactionsCompleted++;
                 if (_state.KnockedDown)
                 {
                     _state.KnockedDown = false;

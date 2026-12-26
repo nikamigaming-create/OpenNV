@@ -14,7 +14,11 @@ internal static class ClassicArtExtrusion
         var bottom = new List<(int X, int Y)>();
         for (var x = 0; x < alignment.Width; x++)
             for (var y = alignment.Height - 1; y >= 0; y--)
-                if (alignment.PaletteIndexes[y * alignment.Width + x] != 0) { bottom.Add((x, y)); break; }
+                if (alignment.PaletteIndexes[y * alignment.Width + x] != 0)
+                {
+                    bottom.Add((x, y));
+                    break;
+                }
         if (bottom.Count < 4) throw new InvalidDataException("Source doorway has no usable contour.");
         var fit = new[] { -0.25f, 0.75f }.Select(slope =>
         {
@@ -87,15 +91,24 @@ internal static class ClassicArtExtrusion
         var mesh = NativeHold.Keep(new ArrayMesh());
         void Surface(List<Vector3> vertices, List<Vector3> normals, List<Vector2> uv, List<int> indices, Material material)
         {
-            using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-            mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+            mesh.AddTriangles(arrays);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
-        var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var uv = new List<Vector2>(); var indices = new List<int>();
+        var vertices = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uv = new List<Vector2>();
+        var indices = new List<int>();
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
         {
-            var start = vertices.Count; vertices.AddRange([a, b, c, d]); normals.AddRange([outward, outward, outward, outward]);
+            var start = vertices.Count;
+            vertices.AddRange([a, b, c, d]);
+            normals.AddRange([outward, outward, outward, outward]);
             uv.AddRange([ua, ub, uc, ud]);
             if ((c - a).Cross(b - a).Dot(outward) > 0) indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
             else indices.AddRange([start, start + 2, start + 1, start, start + 3, start + 2]);
@@ -105,7 +118,10 @@ internal static class ClassicArtExtrusion
                 Point(frame.Width - 0.5f, frame.Height - 0.5f) + extrusion * sign, Point(-0.5f, frame.Height - 0.5f) + extrusion * sign,
                 normal * sign, new(0, 0), new(1, 0), new(1, 1), new(0, 1));
         Surface(vertices, normals, uv, indices, faceMaterial);
-        vertices.Clear(); normals.Clear(); uv.Clear(); indices.Clear();
+        vertices.Clear();
+        normals.Clear();
+        uv.Clear();
+        indices.Clear();
         for (var y = 0; y < frame.Height; y++)
             for (var x = 0; x < frame.Width; x++)
             {
@@ -115,7 +131,8 @@ internal static class ClassicArtExtrusion
                 for (var side = 0; side < 4; side++)
                 {
                     if (Solid(neighbors[side].X, neighbors[side].Y)) continue;
-                    var a = Point(corners[side].X, corners[side].Y); var b = Point(corners[(side + 1) % 4].X, corners[(side + 1) % 4].Y);
+                    var a = Point(corners[side].X, corners[side].Y);
+                    var b = Point(corners[(side + 1) % 4].X, corners[(side + 1) % 4].Y);
                     var outward = (Point(neighbors[side].X, neighbors[side].Y) - Point(x, y)).Slide((b - a).Normalized()).Normalized();
                     Quad(a - extrusion, b - extrusion, b + extrusion, a + extrusion, outward, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero);
                 }

@@ -83,7 +83,10 @@ internal sealed partial class NativeGamebryoStartMenu : Control
                 Disabled = true,
                 HighlightFill = Literal(Named(_menu, "main_container"), "_fill_alpha") / 255
             };
-            button.MouseEntered += () => { if (!button.Disabled) button.GrabFocus(); };
+            button.MouseEntered += () =>
+            {
+                if (!button.Disabled) button.GrabFocus();
+            };
             button.Pressed += () => Activate(action);
             _canvas.AddChild(button);
             _buttons.Add(button);
@@ -127,7 +130,11 @@ internal sealed partial class NativeGamebryoStartMenu : Control
             RefreshEnabled();
             _canvas.Hide();
             try { _activate(action); }
-            catch { ReturnFrom(action); throw; }
+            catch
+            {
+                ReturnFrom(action);
+                throw;
+            }
         }
         else _activate(action);
     }
@@ -175,7 +182,11 @@ internal sealed partial class NativeGamebryoStartMenu : Control
     internal void ShowLoading(bool savedGame)
     {
         Session.Loading();
-        foreach (var button in _buttons) { button.Disabled = true; button.Hide(); }
+        foreach (var button in _buttons)
+        {
+            button.Disabled = true;
+            button.Hide();
+        }
         _loadStatus?.QueueFree();
         _loadStatus = new Label
         {
@@ -294,7 +305,8 @@ internal sealed partial class NativeStartMenuConfirmation : Control
         FalloutPluginStack records, Color color, string questionSetting, Action<bool> complete)
     {
         Name = "confirm_container";
-        _color = color; _complete = complete;
+        _color = color;
+        _complete = complete;
         _question = menu.Descendants().Single(element => (string?)element.Attribute("name") == "confirm_question");
         var item = menu.Descendants().Single(element => (string?)element.Attribute("name") == "lb_item_hotrect");
         _itemText = item.Descendants("text").Single(element => (string?)element.Attribute("name") == "ListItemText");
@@ -319,7 +331,10 @@ internal sealed partial class NativeStartMenuConfirmation : Control
                 HighlightFill = NativeTitleStyle.Number(menu.Descendants()
                     .Single(element => (string?)element.Attribute("name") == "confirm_container").Element("_fill_alpha")!) / 255
             };
-            button.MouseEntered += () => { if (!button.Disabled) button.GrabFocus(); };
+            button.MouseEntered += () =>
+            {
+                if (!button.Disabled) button.GrabFocus();
+            };
             button.Pressed += () => Submit(accepted);
             AddChild(button);
             return button;
@@ -336,7 +351,11 @@ internal sealed partial class NativeStartMenuConfirmation : Control
             foreach (var word in paragraph.Split(' '))
             {
                 var next = line.Length == 0 ? word : line + " " + word;
-                if (line.Length != 0 && _font.Font.Measure(next) > width) { yield return line; line = word; }
+                if (line.Length != 0 && _font.Font.Measure(next) > width)
+                {
+                    yield return line;
+                    line = word;
+                }
                 else line = next;
             }
             yield return line;
@@ -400,7 +419,9 @@ internal sealed partial class NativeBitmapMenuButton : BaseButton
 
     internal NativeBitmapMenuButton(FalloutBitmapFont font, Texture2D atlas, Color color)
     {
-        _font = font; _atlas = atlas; _color = color;
+        _font = font;
+        _atlas = atlas;
+        _color = color;
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
         FocusEntered += QueueRedraw;

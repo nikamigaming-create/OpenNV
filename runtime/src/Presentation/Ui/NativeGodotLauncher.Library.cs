@@ -99,7 +99,10 @@ internal sealed partial class NativeGodotLauncher
                 (campaign.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                  campaign.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
             _libraryRows[campaign.Id].Visible = visible;
-            if (visible) { if (isMod) mods++; else games++; }
+            if (visible)
+            {
+                if (isMod) mods++; else games++;
+            }
         }
         _gamesHeading.Visible = games != 0;
         _modsHeading.Visible = mods != 0;

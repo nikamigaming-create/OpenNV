@@ -260,7 +260,11 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
     private void Tumble(float since)
     {
         var trembles = since < -2.6f ? 0 : .035f * Mathf.Sin(since * 34) * Mathf.Min(1, since + 2.6f);
-        if (since < 0) { _doll.Rotation = new(-.12f * Mathf.SmoothStep(0, 1, (since + 1.6f) / 1.6f), 0, trembles * 1.5f); return; }
+        if (since < 0)
+        {
+            _doll.Rotation = new(-.12f * Mathf.SmoothStep(0, 1, (since + 1.6f) / 1.6f), 0, trembles * 1.5f);
+            return;
+        }
         const float fall = .75f, hangs = 2.65f;
         var over = since < fall ? hangs * since * since / (fall * fall) : hangs + .55f * MathF.Exp(-(since - fall) * .9f) * Mathf.Sin((since - fall) * 6.5f);
         _doll.Rotation = new(-.12f - over, 0, trembles * .4f + .22f * Mathf.SmoothStep(0, 1, since / fall));

@@ -22,13 +22,18 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (PresentAs(who) is not { } sent ||
             sent.Dead || sent.HeldStill || sent.Lifeless || sent._context is null || sent._propertyRest > 0 || sent._state.Engagement is not null) return false;
-        sent._claim ??= new(owner); return true;
+        sent._claim ??= new(owner);
+        return true;
     }
 
     // True while going after a thief or sending a stranger out is all they do.
     private bool AdvanceProperty(RuntimeNativePlayer? player, double delta)
     {
-        if (_state.Engagement is not null || player is not { CollisionResident: true } || (_propertyRest -= delta) > 0) { LeaveBe(); return false; }
+        if (_state.Engagement is not null || player is not { CollisionResident: true } || (_propertyRest -= delta) > 0)
+        {
+            LeaveBe();
+            return false;
+        }
         try
         {
             if (_claim is null) LookForStrangers(player, delta);
@@ -39,23 +44,40 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_claim is { } claim)
             {
                 PrepareMovement();
-                var reach = Math.Max(1.5f, _radius * 2 + .5f); var (next, outcome) = claim.Advance(delta, away, reach); _claim = next;
-                if (outcome == FalloutClaimOutcome.Follows) { GoAfter(player.GlobalPosition, reach, delta); return true; }
-                LeaveBe(); _world.ClaimEnded?.Invoke(_state.Reference, claim.Owner, outcome == FalloutClaimOutcome.Reaches);
+                var reach = Math.Max(1.5f, _radius * 2 + .5f);
+                var (next, outcome) = claim.Advance(delta, away, reach);
+                _claim = next;
+                if (outcome == FalloutClaimOutcome.Follows)
+                {
+                    GoAfter(player.GlobalPosition, reach, delta);
+                    return true;
+                }
+                LeaveBe();
+                _world.ClaimEnded?.Invoke(_state.Reference, claim.Owner, outcome == FalloutClaimOutcome.Reaches);
                 return _state.Engagement is null;
             }
             var (warning, attack) = _trespass!.Advance(delta, _records.NumericSettings.Float("fWarningTimer"), (int)_records.NumericSettings.Read("iGuardWarnings"));
-            if (attack) { TurnOnStranger(); return false; }
+            if (attack)
+            {
+                TurnOnStranger();
+                return false;
+            }
             if (warning.Warnings > _trespass.Warnings) WarnStranger(warning.Warnings);
             _trespass = warning;
-            PrepareMovement(); StopPackageMotion(); Activity.SetAlerted(true); Activity.SetMovement(false, false);
-            TurnToward(player.GlobalPosition, delta); MoveActor(Vector3.Zero, delta); Stand(PropertyClip("locomotion/mtidle", "mtidle"), delta);
+            PrepareMovement();
+            StopPackageMotion();
+            Activity.SetAlerted(true);
+            Activity.SetMovement(false, false);
+            TurnToward(player.GlobalPosition, delta);
+            MoveActor(Vector3.Zero, delta);
+            Stand(PropertyClip("locomotion/mtidle", "mtidle"), delta);
             return true;
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException)
         {
             // What cannot be told just now may be plain a little later.
-            _propertyRest = 10; LeaveBe();
+            _propertyRest = 10;
+            LeaveBe();
             if (_propertyError != error.Message) GD.PushWarning($"OPENNV_PROPERTY_UNBOUND reference={_state.Reference} {error.Message}");
             _propertyError = error.Message;
             return false;
@@ -77,7 +99,8 @@ internal sealed partial class RuntimeNativeActorCombat
             return;
         }
         if (_trespass is not null || player.ModalInput || !Notices(_records.RuntimeFormKey(0x14))) return;
-        _trespass = new(_records.RuntimeFormKey(0x14), RemainingSeconds: _records.NumericSettings.Float("fWarningTimer")); _propertySeconds = 0;
+        _trespass = new(_records.RuntimeFormKey(0x14), RemainingSeconds: _records.NumericSettings.Float("fWarningTimer"));
+        _propertySeconds = 0;
         WarnStranger(1);
     }
 
@@ -92,7 +115,8 @@ internal sealed partial class RuntimeNativeActorCombat
     // Whoever has asked often enough does not ask again, and the others whose place it is stand by them.
     private void TurnOnStranger()
     {
-        var player = _records.RuntimeFormKey(0x14); LeaveBe();
+        var player = _records.RuntimeFormKey(0x14);
+        LeaveBe();
         var held = PackagePlayerCell is { } cell ? _world.ClosedToPlayer(cell, form => _context!.Globals.Get(form)) : null;
         _world.RaiseAlarm(_state.Reference, player, null, false);
         if (held is not { } place) return;
@@ -103,18 +127,31 @@ internal sealed partial class RuntimeNativeActorCombat
     private void LeaveBe()
     {
         if (!MindsProperty) return;
-        _claim = null; _trespass = null; _propertySeconds = 0;
-        RetireUnusedPursuitSearch(); if (_routeDoor is null) { _pursuitPath = []; _pursuitCursor = 0; }
-        if (_state.Engagement is null) { Activity.SetAlerted(false); Activity.SetMovement(false, false); }
+        _claim = null;
+        _trespass = null;
+        _propertySeconds = 0;
+        RetireUnusedPursuitSearch();
+        if (_routeDoor is null)
+        {
+            _pursuitPath = [];
+            _pursuitCursor = 0;
+        }
+        if (_state.Engagement is null)
+        {
+            Activity.SetAlerted(false);
+            Activity.SetMovement(false, false);
+        }
     }
 
     private void GoAfter(Vector3 goal, float reach, double delta)
     {
-        StopPackageMotion(); Activity.SetAlerted(true);
+        StopPackageMotion();
+        Activity.SetAlerted(true);
         var gender = _actor is RuntimeNativeNpc npc && npc.Appearance.Female ? "female/" : "";
         _claimWalk ??= SelectPath(_skeletonPath[.._skeletonPath.LastIndexOf('/')], $"locomotion/{gender}mtfastforward", $"locomotion/{gender}mtforward",
             "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle");
-        var destination = PursuitTarget(goal, delta, reach); var clip = destination is null ? PropertyClip("locomotion/mtidle", "mtidle") : Clip(_claimWalk, true);
+        var destination = PursuitTarget(goal, delta, reach);
+        var clip = destination is null ? PropertyClip("locomotion/mtidle", "mtidle") : Clip(_claimWalk, true);
         TurnToward(destination ?? goal, delta, stationary: destination is null);
         Activity.SetMovement(running: destination is not null, sneaking: false);
         MoveActor(destination is null ? Vector3.Zero : clip.RootDisplacement(_propertySeconds, _propertySeconds + delta), delta, destination);

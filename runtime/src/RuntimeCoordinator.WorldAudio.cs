@@ -18,7 +18,8 @@ public partial class RuntimeCoordinator
 
     private void AddNativeWorldAudio()
     {
-        var records = _nativePluginStack!; var content = RuntimeLiveContentSource.Current!;
+        var records = _nativePluginStack!;
+        var content = RuntimeLiveContentSource.Current!;
         _nativeMusicMarkers = Task.Run(() => records.ReadSourceIndex<FalloutMusicMarkerIndex>(FalloutMusicMarkerIndex.Read));
         AddChild(_nativeWorldSounds = new(records, content, _configuration.World.GameUnitsToMeters, NativeHearing) { Name = "WorldSounds" });
         AddChild(_nativeWorldMusic = new(records, content, NativeMusicPlace, NativeMusicStanding) { Name = "WorldMusic" });
@@ -29,7 +30,8 @@ public partial class RuntimeCoordinator
     {
         if (_nativeActiveCell is not { } scene || _nativePlayer is null || _nativeDoorLoading) return null;
         if (_nativeAudioPlace is { } known && ReferenceEquals(known.Scene, scene)) return known;
-        var rooms = new List<(FalloutFormKey, FalloutReferencePrimitive, Transform3D)>(); var markers = new List<FalloutMusicMarker>();
+        var rooms = new List<(FalloutFormKey, FalloutReferencePrimitive, Transform3D)>();
+        var markers = new List<FalloutMusicMarker>();
         foreach (var reference in scene.References)
         {
             if (!_nativePluginStack!.TryGetEffective(reference.Base, out var kind) || kind.Signature is not ("ASPC" or "STAT")) continue;
@@ -37,11 +39,16 @@ public partial class RuntimeCoordinator
             try
             {
                 var record = _nativePluginStack.GetEffective(reference.FormKey);
-                if (kind.Signature == "STAT") { if (FalloutMusicMarker.Read(record) is { } marker) markers.Add(marker); }
+                if (kind.Signature == "STAT")
+                {
+                    if (FalloutMusicMarker.Read(record) is { } marker) markers.Add(marker);
+                }
                 else if (FalloutReferencePrimitive.Read(record) is { } volume) rooms.Add((reference.Base, volume, ReferenceTransform(reference)));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
-            { if (_nativeAudioRefusals.Add(error.Message)) GD.PushWarning($"OPENNV_WORLD_SOUND_DIVERGENCE reference={reference.FormKey}: {error.Message}"); }
+            {
+                if (_nativeAudioRefusals.Add(error.Message)) GD.PushWarning($"OPENNV_WORLD_SOUND_DIVERGENCE reference={reference.FormKey}: {error.Message}");
+            }
         }
         return _nativeAudioPlace = (scene, FalloutWorldMusic.RoomOf(_nativePluginStack!, scene.Cell), rooms, markers);
     }
@@ -49,7 +56,8 @@ public partial class RuntimeCoordinator
     private RuntimeNativeHearing? NativeHearing()
     {
         if (NativeAudioPlace() is not { } place || _nativeSkyLighting is not { } sky || _nativeGameTime is not { } time) return null;
-        var units = _configuration.World.GameUnitsToMeters; var at = _nativePlayer!.GlobalPosition;
+        var units = _configuration.World.GameUnitsToMeters;
+        var at = _nativePlayer!.GlobalPosition;
         // The smallest room somebody stands in is the one they hear.
         var room = place.Rooms.Where(row =>
         {
@@ -65,7 +73,8 @@ public partial class RuntimeCoordinator
     private RuntimeNativeMusicPlace? NativeMusicPlace()
     {
         if (NativeAudioPlace() is not { } place || _nativeReferences is not { } world || _nativeGameTime is not { } time) return null;
-        var at = _nativePlayer!.GlobalPosition / _configuration.World.GameUnitsToMeters; var land = place.Scene.Cell.Worldspace;
+        var at = _nativePlayer!.GlobalPosition / _configuration.World.GameUnitsToMeters;
+        var land = place.Scene.Cell.Worldspace;
         if (land is not null && _nativeMusicMarkers is { IsCompleted: false }) return null;
         IReadOnlyList<FalloutMusicMarker> markers = land is null ? place.Markers
             : _nativeMusicMarkers is { IsCompletedSuccessfully: true } read && read.Result.ByWorld.TryGetValue(land.Value, out var all) ? all : [];

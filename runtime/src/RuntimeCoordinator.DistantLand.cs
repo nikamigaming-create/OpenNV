@@ -22,7 +22,8 @@ public partial class RuntimeCoordinator
             _nativeDistantLands[world] = land;
         }
         root.AddChild(land);
-        root.DistantLand = land; land.Grass.Environment = root.Environment;
+        root.DistantLand = land;
+        land.Grass.Environment = root.Environment;
         land.SetDetailGrid(grid);
     }
 

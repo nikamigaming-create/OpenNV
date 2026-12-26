@@ -53,9 +53,12 @@ internal static class OwnedGameTimeCommandProbe
             foreach (var command in commands)
             {
                 if (command.Words.Length != 2) throw new NotSupportedException("Time component requires one original hour operand.");
-                var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals);
-                var clock = new FalloutGameTime(globals, forms, calendar); clock.Restore(saved.GameTime);
-                var quests = new FalloutQuestState(records); quests.Restore(saved.Quests);
+                var globals = FalloutGlobalState.Read(records);
+                globals.Restore(saved.Globals);
+                var clock = new FalloutGameTime(globals, forms, calendar);
+                clock.Restore(saved.GameTime);
+                var quests = new FalloutQuestState(records);
+                quests.Restore(saved.Quests);
                 using var world = new FalloutReferenceWorld(records);
                 var session = new FalloutScriptSession(world.NoActivationSound, records.QuestObjects);
                 session.Restore(saved.Scripts.Session);
@@ -77,24 +80,31 @@ internal static class OwnedGameTimeCommandProbe
                         row.Words[1].Equals(command.Words[1], StringComparison.OrdinalIgnoreCase) &&
                         row.Words[2].Equals("to", StringComparison.OrdinalIgnoreCase) &&
                         row.Words.Any(word => word.Equals("GetGameDaysPassed", StringComparison.OrdinalIgnoreCase)));
-                    var before = globals.Capture(); var beforeClock = clock.Capture();
+                    var before = globals.Capture();
+                    var beforeClock = clock.Capture();
                     Execute(query.Command);
                     if (clock.Capture() != beforeClock || before.Values.Where(value => value.Form != global.FormKey)
                         .Any(value => BitConverter.SingleToInt32Bits(value.Value) != BitConverter.SingleToInt32Bits(globals.Get(value.Form))))
                         throw new InvalidDataException("Original date query changed an unrelated clock/global.");
-                    operand = FalloutGameTime.SourceHour(globals.Get(global.FormKey)); queryOrdinal = query.Ordinal;
+                    operand = FalloutGameTime.SourceHour(globals.Get(global.FormKey));
+                    queryOrdinal = query.Ordinal;
                 }
                 var beforeHour = clock.Hour;
                 Execute(command.Command);
                 var expected = beforeHour <= operand ? operand : 24 + operand;
                 if (BitConverter.SingleToInt32Bits(clock.Hour) != BitConverter.SingleToInt32Bits(expected))
                     throw new InvalidDataException("Original hour statement did not publish its source Float32 target.");
-                var pending = globals.Capture(); var pendingClock = clock.Capture();
+                var pending = globals.Capture();
+                var pendingClock = clock.Capture();
                 var coldGlobals = FalloutGlobalState.Read(records);
                 coldGlobals.Restore(JsonSerializer.Deserialize<FalloutGlobalStateSnapshot>(JsonSerializer.Serialize(pending))!);
                 var cold = new FalloutGameTime(coldGlobals, forms, calendar);
                 cold.Restore(JsonSerializer.Deserialize<FalloutGameTimeSnapshot>(JsonSerializer.Serialize(pendingClock))!);
-                for (var frame = 0; frame < 31; ++frame) { clock.AdvanceSimulation(1f / 60); cold.AdvanceSimulation(1f / 60); }
+                for (var frame = 0; frame < 31; ++frame)
+                {
+                    clock.AdvanceSimulation(1f / 60);
+                    cold.AdvanceSimulation(1f / 60);
+                }
                 if (!globals.Capture().Values.SequenceEqual(coldGlobals.Capture().Values) || clock.Capture() != cold.Capture())
                     throw new InvalidDataException("Original pending-hour component lost its cold next-tick state.");
                 cases.Add(new

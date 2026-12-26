@@ -124,7 +124,10 @@ internal partial class RuntimeNativeNpc
         var progress = restored ?? source.Start(_aiStack!, world, actor, currentLocation);
         if (restored is null && (goal is null || goal.Post) && !completedFromLifecycle && IsInsideTree() && !world.TravelPrepared(actor, progress.Cell))
         {
-            _pendingCurrentLocationTravel = (package, initializing, goal); _aiPackage = package; state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker; return;
+            _pendingCurrentLocationTravel = (package, initializing, goal);
+            _aiPackage = package;
+            state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            return;
         }
         if (completedFromLifecycle)
         {
@@ -163,7 +166,8 @@ internal partial class RuntimeNativeNpc
         _nativeMarkerTravelProgress = progress;
         _nativeMarkerTravelDestination = null;
         _nativeMarkerTravelRestored = restored is not null;
-        _markerPortalRequested = false; _markerPortalRefusedFor = 0;
+        _markerPortalRequested = false;
+        _markerPortalRefusedFor = 0;
         _markerPortalRetirementWait = null;
         MarkerPortalTransferred = false;
         _aiPackage = package;
@@ -209,7 +213,11 @@ internal partial class RuntimeNativeNpc
                 EnterFurnitureTravelRegion(furniture);
                 return;
             }
-            if (source.Post && progress.PortalDoor is null) { EnterGuardRegion(); return; }
+            if (source.Post && progress.PortalDoor is null)
+            {
+                EnterGuardRegion();
+                return;
+            }
             if (!progress.Complete && progress.PortalDoor is null && source.ActorDestination is { } target)
             {
                 // Travel uses the current center of the other actor's radius,
@@ -303,7 +311,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             BlockSelectionCapture($"Marker Travel continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_MARKER_TRAVEL_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
@@ -387,7 +397,8 @@ internal partial class RuntimeNativeNpc
             var sampler = new FalloutNifAnimationSampler(nif, channel.Interpolator);
             var start = sampler.Sample(sequence.StartTime);
             var end = sampler.Sample(sequence.StopTime);
-            RequireTranslationOnlyRoot(start); RequireTranslationOnlyRoot(end);
+            RequireTranslationOnlyRoot(start);
+            RequireTranslationOnlyRoot(end);
             _travelRootStart = start.Translation!.Value.Y;
             _travelCycleDistance = end.Translation!.Value.Y - _travelRootStart;
             if (_travelCycleDistance <= 0 || start.Translation.Value.X != end.Translation.Value.X || start.Translation.Value.Z != end.Translation.Value.Z)
@@ -407,7 +418,11 @@ internal partial class RuntimeNativeNpc
         if (publishPose) Skeleton.Node.SetBonePose(Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
         _baseAnimationSeconds = sequence.StartTime;
         _baseElapsedSeconds = 0;
-        if (moving && continuation is null) { _travelPublishedDistance = 0; _travelPublishedSeconds = 0; }
+        if (moving && continuation is null)
+        {
+            _travelPublishedDistance = 0;
+            _travelPublishedSeconds = 0;
+        }
         BindBaseClock(nif, path, ambient: !moving, continuation, publishPose);
         _baseLocomotionMoving = moving;
         if (publishPose)

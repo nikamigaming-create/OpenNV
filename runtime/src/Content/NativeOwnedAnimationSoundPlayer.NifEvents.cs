@@ -88,8 +88,15 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
                 throw new NotSupportedException("Positional-only source sound lacks its retained finite source generation.");
             if (retain)
                 state.Attachment = NativeOwnedFiniteSoundHost.Attach(_records, _events!, generation!.Value, voice, emitter, loop,
-                    () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled); },
-                    () => { if (voice is AudioStreamPlayer3D spatialVoice) ApplyListener(spatialVoice, _spatial[spatialVoice]); }, followEmitter, sourceScene);
+                    () =>
+                    {
+                        StopVoice(voice);
+                        FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled);
+                    },
+                    () =>
+                    {
+                        if (voice is AudioStreamPlayer3D spatialVoice) ApplyListener(spatialVoice, _spatial[spatialVoice]);
+                    }, followEmitter, sourceScene);
             else if (voice is AudioStreamPlayer3D && sourceScene is not null)
             {
                 AddChild(voice);
@@ -100,12 +107,25 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
             else AddChild(voice);
             if (pcm is not null) voice.AddChild(new NativeOwnedPcmVoicePause(voice, pcm));
         }
-        catch { _spatial.Remove(voice); voice.Free(); throw; }
+        catch
+        {
+            _spatial.Remove(voice);
+            voice.Free();
+            throw;
+        }
         var reference = _spatial.ContainsKey(voice) && followEmitter ? NativeOwnedSoundVoice.Identity(_records, emitter) : null;
         state.Registration = _records.SoundVoices.Register(sound, reference, "source-animation-or-response",
             () => GodotObject.IsInstanceValid(voice) && (voice is AudioStreamPlayer3D positioned ? positioned.Playing : ((AudioStreamPlayer)voice).Playing),
-            () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.SourceStopped); },
-            () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled); },
+            () =>
+            {
+                StopVoice(voice);
+                FinishVoice(voice, FalloutAnimationSoundEnd.SourceStopped);
+            },
+            () =>
+            {
+                StopVoice(voice);
+                FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled);
+            },
             _events?.Identity, () => ReadFiniteVoice(voice, state), () => state.CompletionWait?.State,
             () => PrepareFiniteSaveDrain(voice, state),
             pcm is null ? null : () => ObservePcmVoice(voice, state).Ready);
@@ -269,7 +289,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
         foreach (var (node, voice) in _voices.ToArray())
         {
             if (voice.Attachment?.Alive == true) continue;
-            StopVoice(node); FinishVoice(node, FalloutAnimationSoundEnd.Cancelled);
+            StopVoice(node);
+            FinishVoice(node, FalloutAnimationSoundEnd.Cancelled);
         }
         if (_lostCaptureAtRetirement) _retiredCaptureDiagnostic ??= ReadCaptureDiagnostic(true);
         DisposeRetiredStreams();

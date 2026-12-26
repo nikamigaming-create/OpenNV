@@ -53,11 +53,28 @@ internal static class HelperCommandContracts
         var directory = Directory.CreateTempSubdirectory("opennv-helpers-");
         try
         {
-            var weapon = new byte[196]; weapon[0] = 3; U32(2).CopyTo(weapon, 140); BitConverter.GetBytes(5f).CopyTo(weapon, 152);
-            var worth = new byte[15]; U32(200).CopyTo(worth, 4); worth[12] = 10;
-            var creature = new byte[17]; creature[0] = 4; var flags = new byte[24]; flags[0] = 0x20; flags[8] = 1; var header = new byte[12]; BitConverter.GetBytes(1.34f).CopyTo(header, 0);
+            var weapon = new byte[196];
+            weapon[0] = 3;
+            U32(2).CopyTo(weapon, 140);
+            BitConverter.GetBytes(5f).CopyTo(weapon, 152);
+            var worth = new byte[15];
+            U32(200).CopyTo(worth, 4);
+            worth[12] = 10;
+            var creature = new byte[17];
+            creature[0] = 4;
+            var flags = new byte[24];
+            flags[0] = 0x20;
+            flags[8] = 1;
+            var header = new byte[12];
+            BitConverter.GetBytes(1.34f).CopyTo(header, 0);
             byte[] Beast(uint id) => Record("CREA", id, Field("FULL", Text("Dog")), Field("ACBS", flags), Field("DATA", creature));
-            byte[] Stands(uint id, float x, float z) { var at = new byte[24]; BitConverter.GetBytes(x).CopyTo(at, 0); BitConverter.GetBytes(z).CopyTo(at, 8); return Record("ACRE", id, Field("EDID", Text(id == One ? "One" : "Two")), Field("NAME", U32(id - One + 1)), Field("DATA", at)); }
+            byte[] Stands(uint id, float x, float z)
+            {
+                var at = new byte[24];
+                BitConverter.GetBytes(x).CopyTo(at, 0);
+                BitConverter.GetBytes(z).CopyTo(at, 8);
+                return Record("ACRE", id, Field("EDID", Text(id == One ? "One" : "Two")), Field("NAME", U32(id - One + 1)), Field("DATA", at));
+            }
             var asked = Questions.Select((question, index) => Script(First + (uint)index, $"scn Asked{index}\nref caller\nref action\nshort trace\nBegin Function {{ }}\n{question.Before}\nSetFunctionValue ({question.Asked})\nend", Forms)).ToArray();
             const string told = "scn Told\nref caller\nref action\nshort trace\nBegin Function { caller, action }\nif caller == One && action == Gun\nOne.DamageObject 50\nModExtraMiscStat \"told\" 1\nendif\nend";
             File.WriteAllBytes(Path.Combine(directory.FullName, "Hits.esm"), Join([Record("TES4", 0, Field("HEDR", header)), Record("NPC_", 7, Field("ACBS", new byte[24])), Beast(1), Beast(2),
@@ -65,17 +82,29 @@ internal static class HelperCommandContracts
                 Record("FLST", List, Field("EDID", Text("List")), Field("LNAM", U32(Gun))), Named("ENCH", Flame, "Flame"), Record("PERK", Trait, Field("EDID", Text("Trait")), Field("DATA", [1, 1, 1, 0, 1])),
                 Record("EXPL", Blast, Field("EDID", Text("Blast")), Field("DATA", new byte[52])), Named("SOUN", Bang, "Bang"), Named("IPDS", Marks, "Marks"), Named("MESG", Name, "Name"), Named("MISC", Hat, "Hat"), Orders(Follow, "Follow", 1), Orders(Stroll, "Stroll", 5), Named("WATR", Dirty, "Dirty"), Named("WATR", Clean, "Clean"), Script(Told, told, One, Gun), .. asked,
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80, Stands(One, 0, 0), Stands(Two, 4, 3), Record("PGRE", Mine, Field("EDID", Text("Mine")), Field("NAME", U32(Blast)), Field("DATA", new byte[24])))]));
-            using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]); using var world = new FalloutReferenceWorld(records);
+            using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]);
+            using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
-            var player = records.RuntimeFormKey(0x14); var things = new FalloutPlayerInventory(7); world.BindPlayerInventory(things); var events = new FalloutScriptEvents(); world.BindHandlers(events.Handlers);
+            var player = records.RuntimeFormKey(0x14);
+            var things = new FalloutPlayerInventory(7);
+            world.BindPlayerInventory(things);
+            var events = new FalloutScriptEvents();
+            world.BindHandlers(events.Handlers);
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => throw new InvalidDataException("Unexpected effect."), Events: events, PlayerLevel: () => 1,
                 CurrentPackage: who => Key(who == Key(One) ? Follow : Stroll), Inventory: new(records, world, things, () => 1)));
             var wrong = new List<string>();
             for (var index = 0; index < Questions.Length; index++)
             {
-                var (before, question, wanted) = Questions[index]; string got;
-                try { got = scripts.InvokeFunction(Key(First + (uint)index), Key(One), [], 0) is var answer && answer == wanted ? "" : answer.ToString(System.Globalization.CultureInfo.InvariantCulture); }
-                catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or InvalidOperationException) { got = error.Message; }
+                var (before, question, wanted) = Questions[index];
+                string got;
+                try
+                {
+                    got = scripts.InvokeFunction(Key(First + (uint)index), Key(One), [], 0) is var answer && answer == wanted ? "" : answer.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+                catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or InvalidOperationException)
+                {
+                    got = error.Message;
+                }
                 if (got.Length != 0) wrong.Add($"{before.Replace('\n', ';')} / {question} is {wanted} and not {got}");
             }
             Check(wrong.Count == 0, string.Join('\n', wrong));
@@ -83,7 +112,8 @@ internal static class HelperCommandContracts
             // A changed record is changed for everybody, and the file is not.
             Check(records.GetEffective(Key(Gun)).ReadSubrecords().Single(field => field.Signature == "EITM").Data.Span.SequenceEqual(U32(Flame)), "The weapon has no effect.");
             Check(FalloutRecordDisplayName.Read(records.GetEffective(Key(1))) == "Rex" && FalloutRecordDisplayName.Read(records.GetEffective(Key(2))) == "Dog", "A name was lost or given to somebody else.");
-            records.ChangeField(Key(Gun), "EITM", null); Check(records.GetEffective(Key(Gun)).ReadSubrecords().All(field => field.Signature != "EITM"), "An effect could not be taken off.");
+            records.ChangeField(Key(Gun), "EITM", null);
+            Check(records.GetEffective(Key(Gun)).ReadSubrecords().All(field => field.Signature != "EITM"), "An effect could not be taken off.");
             using (var untouched = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"])) Check(FalloutRecordDisplayName.Read(untouched.GetEffective(Key(1))) == "Dog", "The file itself was changed.");
 
             var blast = FalloutExplosion.Read(records, Key(Blast));
@@ -92,38 +122,51 @@ internal static class HelperCommandContracts
 
             // Whoever may not be used or fought with stays so in a saved game.
             Check(!world.CanActivate(Key(One)) && world.CanActivate(Key(Two)), "Somebody can be used against the script's word, or nobody can.");
-            world.StartCombat(Key(One), Key(Two)); Check(world.Get(Key(One)).Engagement is null, "Somebody fights who was told never to.");
+            world.StartCombat(Key(One), Key(Two));
+            Check(world.Get(Key(One)).Engagement is null, "Somebody fights who was told never to.");
             Check(world.ToldToWait(Key(One), Key(Follow)) && !world.ToldToWait(Key(One), Key(Stroll)) && !world.ToldToWait(Key(Two), Key(Stroll)), "A follower does not wait when told to, or somebody else does.");
             Check(world.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean) && records.WaterNow(Key(Clean)) == Key(Clean), "The bomb left no ruins, or the water is still dirty.");
             var facts = JsonSerializer.Deserialize<FalloutScriptFact[]>(JsonSerializer.Serialize(world.CaptureScriptFacts()))!;
-            using (var cold = new FalloutReferenceWorld(records)) { cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80))); cold.RestoreScriptFacts([]); cold.RestoreScriptFacts(facts); Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used.");
+            using (var cold = new FalloutReferenceWorld(records)) { cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+            cold.RestoreScriptFacts([]);
+            cold.RestoreScriptFacts(facts);
+            Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used.");
                 Check(cold.ToldToWait(Key(One), Key(Follow)) && cold.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean), "A saved game forgot who waits, the ruins or the clean water.");
-                cold.ForgetScriptFact(FalloutScriptFactKind.WaterChanged, Key(Dirty)); Check(records.WaterNow(Key(Dirty)) == Key(Dirty), "A water does not become itself again.");
+                cold.ForgetScriptFact(FalloutScriptFactKind.WaterChanged, Key(Dirty));
+                Check(records.WaterNow(Key(Dirty)) == Key(Dirty), "A water does not become itself again.");
             }
 
             // The function is told of the listed weapon and of no other, once for each blow, at the start of the next frame.
             double Times() => world.Auxiliary.GetFloat(player, "Hits.esm", "_counter:told");
-            world.NoteBlow(Key(One), player, Key(Gun), null); world.BlowLanded(Key(One), player, Key(Gun), byHand: true); world.BlowLanded(Key(One), player, Key(Hat), byHand: false);
+            world.NoteBlow(Key(One), player, Key(Gun), null);
+            world.BlowLanded(Key(One), player, Key(Gun), byHand: true);
+            world.BlowLanded(Key(One), player, Key(Hat), byHand: false);
             Check(Times() == 0 && events.Handlers.Pending == 1, "A function was told before its turn, or of another weapon.");
             events.Advance(.1, true, (script, caller, arguments, seconds) => scripts.InvokeFunction(script, caller, arguments, seconds));
             Check(events.Handlers.State.Single() is { Error: null, Executions: 1 } && Times() == 1, "A function was not told of a blow, or could not carry on with it: " + events.Handlers.State.Single().Error);
             Check(world.LastBlow(Key(One)) is { } blow && blow.Attacker == player && blow.Weapon == Key(Gun) && world.BlowInHand is null, "The last blow was forgotten, or never ended.");
-            events.Handlers.Set(records, FalloutScriptOccasion.HitWith, Key(Told), add: false); Check(events.Handlers.State.Count == 0, "A function is still told.");
+            events.Handlers.Set(records, FalloutScriptOccasion.HitWith, Key(Told), add: false);
+            Check(events.Handlers.State.Count == 0, "A function is still told.");
         }
         finally { directory.Delete(true); }
-        Names(); Words();
+        Names();
+        Words();
     }
 
     // One slot with two names is one variable.
     private static void Names()
     {
-        var slot = new byte[24]; slot[0] = 1; var bytes = Join(Record("TES4", 0, Field("HEDR", new byte[12])), Record("SCPT", 0x50, Field("SCTX", Text("short one\nshort two")),
+        var slot = new byte[24];
+        slot[0] = 1;
+        var bytes = Join(Record("TES4", 0, Field("HEDR", new byte[12])), Record("SCPT", 0x50, Field("SCTX", Text("short one\nshort two")),
             Field("SLSD", slot), Field("SCVR", Text("one")), Field("SLSD", slot), Field("SCVR", Text("two"))));
         var directory = Directory.CreateTempSubdirectory("opennv-slots-");
         try
         {
-            File.WriteAllBytes(Path.Combine(directory.FullName, "Hits.esm"), bytes); using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]);
-            var names = FalloutScriptLocals.Read(records.GetEffective(Key(0x50))); Check(names["one"] == 1 && names["two"] == 1, "Two names for one variable were refused or parted.");
+            File.WriteAllBytes(Path.Combine(directory.FullName, "Hits.esm"), bytes);
+            using var records = FalloutPluginStack.Load(directory.FullName, ["Hits.esm"]);
+            var names = FalloutScriptLocals.Read(records.GetEffective(Key(0x50)));
+            Check(names["one"] == 1 && names["two"] == 1, "Two names for one variable were refused or parted.");
         }
         finally { directory.Delete(true); }
     }

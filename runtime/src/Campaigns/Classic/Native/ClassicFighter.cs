@@ -28,8 +28,13 @@ internal sealed class ClassicFighter
 
     internal ClassicFighter(ClassicPlayerSession player, int handle)
     {
-        _player = player; Handle = handle;
-        if (handle == Player) { _stats = player.ScriptStats(); return; }
+        _player = player;
+        Handle = handle;
+        if (handle == Player)
+        {
+            _stats = player.ScriptStats();
+            return;
+        }
         Source = player.Level.Objects.TopLevelObjects.SingleOrDefault(row => row.Serial == handle - 1 && row.Prototype.ObjectType == 1)
             ?? throw new InvalidDataException("A fighter is not on this map.");
         _prototype = player.Catalog.Read(Source.Prototype.LogicalPath!, out _);

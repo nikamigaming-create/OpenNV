@@ -27,7 +27,9 @@ internal sealed partial class RuntimeNativeCreature : INativeActorPortal
             _travelProgress is { Complete: false } || _patrol is { } patrol && patrol.Package == _aiPackage?.FormKey &&
             _patrolProgress is { Complete: false }), AccompanyPortalPlaybackReady, error =>
         {
-            _aiError = error; _failedPackage = _aiPackage?.FormKey; _aiState!.ProcedureCaptureBlocker = error;
+            _aiError = error;
+            _failedPackage = _aiPackage?.FormKey;
+            _aiState!.ProcedureCaptureBlocker = error;
             GD.PushError($"OPENNV_NATIVE_CREATURE_PORTAL_DIVERGENCE actor={Appearance.Reference}: {error}");
         });
 

@@ -90,8 +90,15 @@ internal sealed record FalloutExplosion(FalloutFormKey Form, float Force, float 
     /// <summary>The blast as far as it can be carried out here, and in words what of it cannot.</summary>
     internal (FalloutExplosion Blast, string? Left) Admitted()
     {
-        try { (this with { PlacedImpactObject = null }).RequireRuntimeDamageOwner(); return (this with { PlacedImpactObject = null }, null); }
-        catch (NotSupportedException error) { return (this with { PlacedImpactObject = null, ObjectEffect = null, TouchEnchantment = null, Flags = Flags & KnownFlags }, error.Message); }
+        try
+        {
+            (this with { PlacedImpactObject = null }).RequireRuntimeDamageOwner();
+            return (this with { PlacedImpactObject = null }, null);
+        }
+        catch (NotSupportedException error)
+        {
+            return (this with { PlacedImpactObject = null, ObjectEffect = null, TouchEnchantment = null, Flags = Flags & KnownFlags }, error.Message);
+        }
     }
 
     // Health damage may run only when other source-owned explosion effects do

@@ -16,7 +16,11 @@ internal sealed partial class FalloutReferenceWorld
 {
     internal FalloutOwnMarker? OwnMarker { get; private set; }
 
-    internal void SetOwnMarker(FalloutOwnMarker? marker) { marker?.Validate(records); OwnMarker = marker; }
+    internal void SetOwnMarker(FalloutOwnMarker? marker)
+    {
+        marker?.Validate(records);
+        OwnMarker = marker;
+    }
 
     /// <summary>How far away the mark is for somebody in a land, along its two axes and in its measure. Nothing when the mark is on another map.</summary>
     internal (float X, float Y)? OwnMarkerFrom(FalloutFormKey world, float x, float y)

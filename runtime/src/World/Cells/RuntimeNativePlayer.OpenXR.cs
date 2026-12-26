@@ -59,7 +59,8 @@ internal partial class RuntimeNativePlayer
     internal void PublishXrHands(double delta)
     {
         if (_xr is null || _firstPerson is null) return;
-        var right = _xr.RightGrip; var left = _xr.LeftGrip;
+        var right = _xr.RightGrip;
+        var left = _xr.LeftGrip;
         if (_xr.BoardActive)
         {
             _ = WorkedGunNow(false);
@@ -76,9 +77,12 @@ internal partial class RuntimeNativePlayer
         {
             var head = _xr.Camera.GlobalTransform;
             _xrBodyHeading.Reset(head);
-            _firstPerson.XrLeftArm.ResetTracking(); _firstPerson.XrRightArm.ResetTracking();
-            _thirdPerson?.XrLeftArm.ResetTracking(); _thirdPerson?.XrRightArm.ResetTracking();
-            _xrLeftContact?.ResetTracking(); _xrRightContact?.ResetTracking();
+            _firstPerson.XrLeftArm.ResetTracking();
+            _firstPerson.XrRightArm.ResetTracking();
+            _thirdPerson?.XrLeftArm.ResetTracking();
+            _thirdPerson?.XrRightArm.ResetTracking();
+            _xrLeftContact?.ResetTracking();
+            _xrRightContact?.ResetTracking();
             _xrSupport?.Release();
             _xrBodyAlignmentPending = false;
             _xrBodyAlignmentRebases++;
@@ -93,8 +97,10 @@ internal partial class RuntimeNativePlayer
         _thirdPerson?.SetTrackedBodyFrame(heading, GlobalPosition);
         _thirdPerson!.PrepareTrackedBody(_xr.Camera.GlobalTransform);
         _firstPerson.AdoptTrackedTorso(_thirdPerson);
-        var leftPose = left.GlobalTransform; var rightPose = right.GlobalTransform;
-        var leftTracked = left.GetHasTrackingData(); var rightTracked = right.GetHasTrackingData();
+        var leftPose = left.GlobalTransform;
+        var rightPose = right.GlobalTransform;
+        var leftTracked = left.GetHasTrackingData();
+        var rightTracked = right.GetHasTrackingData();
         Basis? aim = _xr.RightAim.GetHasTrackingData() ? _xr.RightAim.GlobalBasis : null;
         var primary = new Transform3D(aim ?? rightPose.Basis, rightPose.Origin);
         // A hand that is loading the gun is not steadying it.
@@ -143,7 +149,8 @@ internal partial class RuntimeNativePlayer
     }
     private void BindXrContacts()
     {
-        ReleaseXrContacts(); _xrContactError = null;
+        ReleaseXrContacts();
+        _xrContactError = null;
         if (_xr is null || _firstPerson is null || _thirdPerson is null) return;
         try
         {
@@ -155,21 +162,25 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error)
         {
-            ReleaseXrContacts(); _xrContactError = error.Message;
+            ReleaseXrContacts();
+            _xrContactError = error.Message;
             GD.PushError("OPENNV_XR_CONTACT_UNBOUND " + error);
         }
     }
     private void ReleaseXrContacts()
     {
-        _xrLeftContact?.Dispose(); _xrRightContact?.Dispose();
-        _xrLeftContact = _xrRightContact = null; _xrSupport = null;
+        _xrLeftContact?.Dispose();
+        _xrRightContact?.Dispose();
+        _xrLeftContact = _xrRightContact = null;
+        _xrSupport = null;
     }
     public override void _ExitTree()
     {
         ClearHexCutaway();
         RetireSurvey();
         if (_presentationRecords is not null) _hitReferences?.RetireOutgoingWeaponTarget(_presentationRecords.RuntimeFormKey(0x14));
-        _stepQueries?.Dispose(); _stepQueries = null;
+        _stepQueries?.Dispose();
+        _stepQueries = null;
         ReleaseGrab();
         ReleaseAutoAimShapes();
         ReleaseFurnitureReservation();
@@ -178,19 +189,28 @@ internal partial class RuntimeNativePlayer
     internal void AttachXr(NativeXrRig rig)
     {
         if (_xr is not null) throw new InvalidOperationException("Player already owns an XR adapter.");
-        _camera.Current = false; _camera.QueueFree();
-        _xr = rig; rig.Attach(this); _camera = rig.Camera; rig.GunTakesTrigger = () => GunActive && _gun!.Hands.AtBelt(rig.LeftGrip.GlobalPosition);
+        _camera.Current = false;
+        _camera.QueueFree();
+        _xr = rig;
+        rig.Attach(this);
+        _camera = rig.Camera;
+        rig.GunTakesTrigger = () => GunActive && _gun!.Hands.AtBelt(rig.LeftGrip.GlobalPosition);
         ProcessMode = ProcessModeEnum.Always;
         _thirdPersonMode = false;
         ConfigureSelfCameraVisibility();
-        _xrPointer = new(); AddChild(_xrPointer);
+        _xrPointer = new();
+        AddChild(_xrPointer);
         GD.Print("OPENNV_NATIVE_XR_PLAYER_READY state=shared-native-gameplay camera=tracked-head controllers=left_hand,right_hand");
     }
     internal void XrActivate()
     {
         if (FatigueKnockoutActive) return;
         if (_modalInput || VatsExecuting || _furniturePhase != 0) return;
-        if (!_activationEnabled || ActivationObject() is not { } collider) { RejectActivation(); return; }
+        if (!_activationEnabled || ActivationObject() is not { } collider)
+        {
+            RejectActivation();
+            return;
+        }
         if (ActivateReference?.Invoke(collider) != true) RejectActivation();
     }
     internal void XrReload(bool pressed)
@@ -213,7 +233,11 @@ internal partial class RuntimeNativePlayer
         // update as the wrist device. Keep the physics-frame world pointer from
         // overwriting that controller ray while the wrist menu owns input.
         if (_xr.PointAtPipBoy is not null) return;
-        if (_xr.BoardActive) { _xrPointer!.Visible = false; return; }
+        if (_xr.BoardActive)
+        {
+            _xrPointer!.Visible = false;
+            return;
+        }
         var collider = _xr.WorldPointer ? AimedObject() : null;
         var target = collider is null ? null : ResolveXrTarget?.Invoke(collider);
         if (target?.RemotePickup != true && _xr.RightAim.GlobalPosition.DistanceTo(_aimHit) > _configuration.Player.ActivationDistanceMeters)

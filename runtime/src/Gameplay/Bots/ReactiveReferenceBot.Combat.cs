@@ -35,13 +35,22 @@ internal sealed partial class ReactiveReferenceBot
         if (combat is null)
         {
             if (_mode == "combat" || _combat?.Active == true)
-            { Fail("No authoritative combat observation adapter is available.", "engine-owner"); return true; }
+            {
+                Fail("No authoritative combat observation adapter is available.", "engine-owner");
+                return true;
+            }
             return false;
         }
         if (combat.Defeated)
-        { Fail("Player died; combat input and outcome verification stopped.", "safety-stop"); return true; }
+        {
+            Fail("Player died; combat input and outcome verification stopped.", "safety-stop");
+            return true;
+        }
         if (_mode == "combat" && combat.ExecutionFault is { } fault)
-        { Fail(fault, "engine-owner"); return true; }
+        {
+            Fail(fault, "engine-owner");
+            return true;
+        }
         if (_combat?.Active != true)
         {
             if (_mode != "combat" && !_combatTakeover) return false;
@@ -49,7 +58,8 @@ internal sealed partial class ReactiveReferenceBot
             {
                 if (_mode == "combat")
                 {
-                    ReleaseBotControls(false); _phase = "waiting-for-combat-control";
+                    ReleaseBotControls(false);
+                    _phase = "waiting-for-combat-control";
                     if (!combat.Paused && !combat.Loading && (_controlWaitSeconds += seconds) > ControlWaitLimitSeconds)
                         Fail("Modal player control did not settle within the combat admission bound.", "engine-owner");
                 }
@@ -57,27 +67,42 @@ internal sealed partial class ReactiveReferenceBot
             }
             _controlWaitSeconds = 0;
             if (combat.Binding.InputMode is not ("flat" or "simulator"))
-            { Fail("Physical headset bot control is unbound; desktop input is never injected into XR.", "input-adapter"); return true; }
+            {
+                Fail("Physical headset bot control is unbound; desktop input is never injected into XR.", "input-adapter");
+                return true;
+            }
             var target = ReactiveCombatSkill.SelectThreat(combat, _mode == "combat" ? _goalReference : null,
                 requireClearSight: _mode != "combat");
             if (_mode != "combat" && _combatRetryPosition is { } retryPosition)
             {
                 if (FlatDistance(retryPosition, observation.Position) >= 1.5f)
-                { _combatRetryPosition = null; _combatCount = 0; }
+                {
+                    _combatRetryPosition = null;
+                    _combatCount = 0;
+                }
                 else return false;
             }
             if (target is null)
             {
                 if (_mode == "combat")
-                { Fail("No eligible resident source threat targets the player or a protected actor; no victory is inferred.", "safety-stop"); return true; }
+                {
+                    Fail("No eligible resident source threat targets the player or a protected actor; no victory is inferred.", "safety-stop");
+                    return true;
+                }
                 return false;
             }
-            CancelRoute(); _path = null; _steering.Reset();
+            CancelRoute();
+            _path = null;
+            _steering.Reset();
             _input(default, false);
             _phaseBeforeCombat = _phase;
-            _combat = new(_combatSkills); _combat.Start(combat, target); _combatFeedbackPublished = false;
-            _combatSessionBinding ??= combat.Binding; _combatSessionScene ??= combat.Scene;
-            _motionPosition = observation.Position; _motionlessSeconds = _stalled = 0;
+            _combat = new(_combatSkills);
+            _combat.Start(combat, target);
+            _combatFeedbackPublished = false;
+            _combatSessionBinding ??= combat.Binding;
+            _combatSessionScene ??= combat.Scene;
+            _motionPosition = observation.Position;
+            _motionlessSeconds = _stalled = 0;
         }
         if (_mode != "combat" && _combat!.CanSuspendForSceneChange(combat))
         {
@@ -92,7 +117,8 @@ internal sealed partial class ReactiveReferenceBot
         }
         if (StopAtCombatLimit(combat)) return true;
         var step = _combat.Tick(combat, seconds);
-        _input(step.Input, false); _phase = "combat-" + _combat.Phase;
+        _input(step.Input, false);
+        _phase = "combat-" + _combat.Phase;
         if (!step.Finished) return true;
         var feedback = _combat.Feedback!;
         if (!feedback.Success && feedback.FailureKind != "cancelled")
@@ -101,7 +127,10 @@ internal sealed partial class ReactiveReferenceBot
             {
                 PublishCombatFeedback();
                 if (++_combatCount > 3)
-                { Fail("Combat takeover repeatedly failed to make progress; ordinary review is required.", "bot-policy"); return true; }
+                {
+                    Fail("Combat takeover repeatedly failed to make progress; ordinary review is required.", "bot-policy");
+                    return true;
+                }
                 _combatRetryPosition = observation.Position;
                 _combat = null;
                 if (_phaseBeforeCombat is "awaiting-interaction" or "awaiting-route-door")
@@ -140,7 +169,10 @@ internal sealed partial class ReactiveReferenceBot
                 throw new ArgumentException("Combat physics duration must be finite and positive.");
             _combatObservation = _observe(CombatObservationIdentity).Combat;
             if (_combatObservation is not { } combat)
-            { Fail("No authoritative combat physics observation adapter is available.", "engine-owner"); return; }
+            {
+                Fail("No authoritative combat physics observation adapter is available.", "engine-owner");
+                return;
+            }
             if (!CombatLimitSourceReady(combat) || combat.Sample <= _combatPhysicsSample || combat.Sample < _combatPolicySample)
                 return;
             _combatPhysicsSample = combat.Sample;

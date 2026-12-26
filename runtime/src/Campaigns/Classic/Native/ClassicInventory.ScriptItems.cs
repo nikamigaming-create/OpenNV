@@ -86,7 +86,11 @@ internal sealed partial class ClassicInventory
             ClearAbsentEquipment();
             after = State;
         }
-        finally { RestoreUnchecked(before); _expected = new HashSet<int>(); }
+        finally
+        {
+            RestoreUnchecked(before);
+            _expected = new HashSet<int>();
+        }
         return () =>
         {
             RestoreUnchecked(after);
@@ -174,15 +178,21 @@ internal sealed partial class ClassicInventory
     /// <summary>One of a stack becomes another kind of thing, such as an explosive whose timer now runs. Returns the new item's name.</summary>
     internal string Exchange(ClassicInventoryEntry entry, int pid)
     {
-        var before = State; var level = player.Level;
+        var before = State;
+        var level = player.Level;
         var definition = Definition(pid);
         var prototype = Fallout1NativeObjectGraphReader.ResolvePrototype(player.Catalog, pid);
         try
         {
-            var stacks = Touch(entry.Origin); var at = stacks.FindIndex(row => row.Id == entry.Id);
+            var stacks = Touch(entry.Origin);
+            var at = stacks.FindIndex(row => row.Id == entry.Id);
             var current = stacks[at];
             if (current.Amount == 1) stacks[at] = current with { Location = ClassicItemLocation.Removed };
-            else { stacks[at] = current with { Amount = current.Amount - 1 }; stacks.Add(current with { Id = NewId(entry.Origin), Amount = 1, Location = ClassicItemLocation.Removed }); }
+            else
+            {
+                stacks[at] = current with { Amount = current.Amount - 1 };
+                stacks.Add(current with { Id = NewId(entry.Origin), Amount = 1, Location = ClassicItemLocation.Removed });
+            }
             Set(entry.Origin, stacks);
             var origin = new ClassicItemOrigin(level.Path, level.Sha256, NextGrant, pid);
             Admit(new(origin, ClassicItemLocation.Player, 1, BinaryPrimitives.ReadUInt32BigEndian(player.Catalog.Read(prototype.LogicalPath!, out _).AsSpan(20)),
@@ -191,16 +201,23 @@ internal sealed partial class ClassicInventory
             Changed?.Invoke();
             return Initial(origin).Id;
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
     }
 
     /// <summary>Puts a new thing into the bag, for trials. Ammunition is counted in rounds and a gun comes empty.</summary>
     internal string Give(int pid, int amount)
     {
-        var definition = Definition(pid); var pack = definition.Ammo?.PackSize ?? 1; var boxes = (amount + pack - 1) / pack;
+        var definition = Definition(pid);
+        var pack = definition.Ammo?.PackSize ?? 1;
+        var boxes = (amount + pack - 1) / pack;
         int[] values = definition.Subtype switch { 3 => [0, definition.Weapon!.AmmoPid], 4 => [amount - (boxes - 1) * pack], 5 or 6 => [0], _ => [] };
         var origin = new ClassicItemOrigin(player.Level.Path, player.Level.Sha256, NextGrant, pid);
-        Admit(new(origin, ClassicItemLocation.Player, boxes, 0, values)); Changed?.Invoke();
+        Admit(new(origin, ClassicItemLocation.Player, boxes, 0, values));
+        Changed?.Invoke();
         return Carried.Single(row => row.Origin == origin).Id;
     }
 
@@ -216,7 +233,8 @@ internal sealed partial class ClassicInventory
         if (!_originals.TryAdd(Key(grant.Origin), (Build(grant), grant.Location)))
             throw new InvalidDataException("Created source item identity collided.");
         _grants.Add(grant);
-        _createdOrigins.Add(grant.Origin); Moved();
+        _createdOrigins.Add(grant.Origin);
+        Moved();
     }
 
     private Fallout1NativeMapObject Build(ClassicGrantedItem grant)
@@ -235,8 +253,14 @@ internal sealed partial class ClassicInventory
     // item identity behind.
     private void RestoreGrants(ClassicGrantedItem[] grants)
     {
-        foreach (var grant in _grants) { _originals.Remove(Key(grant.Origin)); _createdOrigins.Remove(grant.Origin); Moved(); }
-        _grants.Clear(); _bound.Clear();
+        foreach (var grant in _grants)
+        {
+            _originals.Remove(Key(grant.Origin));
+            _createdOrigins.Remove(grant.Origin);
+            Moved();
+        }
+        _grants.Clear();
+        _bound.Clear();
         foreach (var grant in grants) Admit(grant with { InstanceValues = (int[])grant.InstanceValues.Clone() });
     }
 }

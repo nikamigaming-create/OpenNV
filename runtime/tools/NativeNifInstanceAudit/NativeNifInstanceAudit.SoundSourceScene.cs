@@ -23,11 +23,14 @@ public partial class NativeNifInstanceAudit
                 root.SetMeta("opennv_reference_form_key", identity.ToString());
                 return root;
             }
-            warm = History(reference, "SourceSpaceHistory"); AddChild(warm);
+            warm = History(reference, "SourceSpaceHistory");
+            AddChild(warm);
             var view = new SubViewport { Name = "ActualSourceViewport", OwnWorld3D = true };
             warm.AddChild(view);
-            var actor = BoneEmitterActor(reference, "SourceSpaceFirst"); view.AddChild(actor);
-            var alternate = BoneEmitterActor(reference, "SourceSpaceReference"); warm.AddChild(alternate);
+            var actor = BoneEmitterActor(reference, "SourceSpaceFirst");
+            view.AddChild(actor);
+            var alternate = BoneEmitterActor(reference, "SourceSpaceReference");
+            warm.AddChild(alternate);
             alternate.Position = new(91, 17, -31);
             var sourceCamera = new Camera3D { Transform = new(new Basis(Vector3.Right, .2f), new(2, 1, -3)) };
             view.AddChild(sourceCamera);
@@ -35,7 +38,10 @@ public partial class NativeNifInstanceAudit
             var sourcePoseReady = false;
             var first = new NativeOwnedSoundSourceScene("fixture-first", actor, warm,
                 () => worldEye * sourceCamera.GlobalTransform.AffineInverse(),
-                () => { if (!sourcePoseReady) throw new NotSupportedException("Actual fixture source pose failed."); });
+                () =>
+                {
+                    if (!sourcePoseReady) throw new NotSupportedException("Actual fixture source pose failed.");
+                });
             var other = new NativeOwnedSoundSourceScene("fixture-reference", alternate, warm,
                 RequirePublishedPose: () => throw new NotSupportedException("Unused opposite POV pose failed."));
             var current = first;
@@ -67,7 +73,8 @@ public partial class NativeNifInstanceAudit
             Require(voice.GetViewport() == warm.GetViewport() && voice.GetParent() == warmOwner &&
                 voice.GlobalPosition.DistanceTo(first.Position(emitter)) < .00001f,
                 "First-person source sound remained in the isolated audio viewport or used unprojected local coordinates.");
-            current = other; worldEye = new(worldEye.Basis, worldEye.Origin + new Vector3(3, -1, 4));
+            current = other;
+            worldEye = new(worldEye.Basis, worldEye.Origin + new Vector3(3, -1, 4));
             warmOwner._Process(0);
             Require(voice.GlobalPosition.DistanceTo(first.Position(emitter)) < .00001f &&
                 voice.GlobalPosition.DistanceTo(alternate.GlobalPosition) > 1,
@@ -87,18 +94,28 @@ public partial class NativeNifInstanceAudit
             BoneEmitterReject(warmOwner.PublishSourcePose);
             Require(events.Events.Count == beforeRetiredKey && random.State == randomAfter && !warmOwner.CanCaptureSilent,
                 "Queued retired source bone drew RNG/published a generation or bypassed controlled source-owner refusal.");
-            warm.Free(); warm = null; warmOwner = null;
+            warm.Free();
+            warm = null;
+            warmOwner = null;
 
-            cold = History(reference, "ColdSourceSpaceHistory"); AddChild(cold);
-            var coldView = new SubViewport { OwnWorld3D = true }; cold.AddChild(coldView);
-            var coldActor = BoneEmitterActor(reference, "ColdSourceSpaceFirst"); coldView.AddChild(coldActor);
-            var coldOther = BoneEmitterActor(reference, "ColdSourceSpaceReference"); cold.AddChild(coldOther);
+            cold = History(reference, "ColdSourceSpaceHistory");
+            AddChild(cold);
+            var coldView = new SubViewport { OwnWorld3D = true };
+            cold.AddChild(coldView);
+            var coldActor = BoneEmitterActor(reference, "ColdSourceSpaceFirst");
+            coldView.AddChild(coldActor);
+            var coldOther = BoneEmitterActor(reference, "ColdSourceSpaceReference");
+            cold.AddChild(coldOther);
             coldOther.Position = new(91, 17, -31);
-            var coldSourceCamera = new Camera3D { Transform = sourceCameraTransform }; coldView.AddChild(coldSourceCamera);
+            var coldSourceCamera = new Camera3D { Transform = sourceCameraTransform };
+            coldView.AddChild(coldSourceCamera);
             var coldPoseReady = true;
             var coldFirst = new NativeOwnedSoundSourceScene("fixture-first", coldActor, cold,
                 () => worldEye * coldSourceCamera.GlobalTransform.AffineInverse(),
-                () => { if (!coldPoseReady) throw new NotSupportedException("Cold source pose failed after voice admission."); });
+                () =>
+                {
+                    if (!coldPoseReady) throw new NotSupportedException("Cold source pose failed after voice admission.");
+                });
             var coldReference = new NativeOwnedSoundSourceScene("fixture-reference", coldOther, cold);
             var coldCurrent = coldReference;
             NativeOwnedSoundSourceScene ColdResolve(string? id) => id switch
@@ -128,7 +145,8 @@ public partial class NativeNifInstanceAudit
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(cold);
             coldCurrent = coldFirst;
             var finiteEmitter = coldOwner.ResolveEmitter("Joint").Emitter;
-            coldOwner.DispatchSound(finite, finiteEmitter); coldOwner.PublishSourcePose();
+            coldOwner.DispatchSound(finite, finiteEmitter);
+            coldOwner.PublishSourcePose();
             var finiteVoice = (AudioStreamPlayer3D)coldOwner.ActiveNativeVoices.Single();
             Require(finiteEmitter.GetViewport() != cold.GetViewport() && finiteVoice.GetViewport() == cold.GetViewport() &&
                 finiteVoice.GetParent() is NativeOwnedFiniteSoundHost && coldOwner.HasEmitterVoices(finiteEmitter) &&
@@ -173,7 +191,9 @@ public partial class NativeNifInstanceAudit
             records.SoundVoices.Stop(finite, reference);
             if (warm is not null) NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm);
             if (cold is not null) NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(cold);
-            cold?.Free(); warm?.Free(); GetTree().Paused = paused;
+            cold?.Free();
+            warm?.Free();
+            GetTree().Paused = paused;
         }
     }
 }

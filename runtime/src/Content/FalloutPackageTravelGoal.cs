@@ -128,7 +128,11 @@ internal sealed record FalloutPackageTravelGoal(FalloutTravelPackage Movement, F
             FalloutTravelPackage.ValidateNativeNpcRoute(records, world, actor, progress);
             return;
         }
-        if (Sleep is null && Eat is null && Furniture is null) { Movement.Validate(records, world, actor, progress); return; }
+        if (Sleep is null && Eat is null && Furniture is null)
+        {
+            Movement.Validate(records, world, actor, progress);
+            return;
+        }
         if (Sleep?.Furniture == true || Eat?.Furniture == true)
             throw new InvalidDataException("Physical resting/eating retained a cell-approach route.");
         var source = Start(records, world, actor);

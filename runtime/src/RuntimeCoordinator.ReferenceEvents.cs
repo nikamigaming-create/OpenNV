@@ -39,7 +39,8 @@ public partial class RuntimeCoordinator
         if ((_nativeRoutineWait -= delta) > 0 || _nativeReferences is not { } world || _nativeActiveCell is not { } scene || _nativeCurrentCellRoot is not { } root ||
             _nativePlayer is not { } player || _nativeDoorLoading || _nativeGridPending is not null) return;
         _nativeRoutineWait = .2;
-        var units = _configuration.World.GameUnitsToMeters; var at = player.GlobalPosition / units;
+        var units = _configuration.World.GameUnitsToMeters;
+        var at = player.GlobalPosition / units;
         if (world.AdvanceRoutines(scene, scene.Cell.Worldspace is null ? null : NativeExteriorCells(root).ToArray(), [at.X, -at.Z, at.Y], (long)(_nativeRoutineClock * 1000)) is { } came)
             GD.Print($"OPENNV_ROUTINE_ARRIVES actor={came}");
     }
@@ -49,7 +50,8 @@ public partial class RuntimeCoordinator
         if (GetTree().Paused) return;
         AdvanceNativePipBoyWorld(delta);
         LampShadows.Advance(GetViewport(), delta);
-        AdvanceNativePlayerMoves(); AdvanceHighlights();
+        AdvanceNativePlayerMoves();
+        AdvanceHighlights();
         AdvanceNativeDeath();
         if (_nativeDeathPresented) return;
         AdvanceNativeExteriorStreaming(delta);

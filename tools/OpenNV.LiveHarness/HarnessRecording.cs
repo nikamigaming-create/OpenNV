@@ -177,7 +177,9 @@ internal sealed class HarnessRecording
 
         internal FrameArchive(string directory, string encoder, long begin, Action<string> failed)
         {
-            _directory = directory; _encoder = encoder; _begin = begin;
+            _directory = directory;
+            _encoder = encoder;
+            _begin = begin;
             _failed = failed;
             Directory.CreateDirectory(directory);
             _writer = Task.Run(Write);

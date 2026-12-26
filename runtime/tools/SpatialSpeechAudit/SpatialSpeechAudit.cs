@@ -51,11 +51,19 @@ public sealed partial class SpatialSpeechAudit : Node
                 throw new InvalidOperationException("Speaker casting is unstable.");
             if (studio is not null)
             {
-                while (!studio.ReadyForLines && Time.GetTicksMsec() - started < 92000 && studio.Failure is null) { await Tick(); _capture.ClearBuffer(); }
+                while (!studio.ReadyForLines && Time.GetTicksMsec() - started < 92000 && studio.Failure is null)
+                {
+                    await Tick();
+                    _capture.ClearBuffer();
+                }
                 if (!studio.ReadyForLines) throw new InvalidOperationException("Renderer unavailable: " + studio.Failure);
                 GD.Print($"OPENNV_VOICE_WARM milliseconds={Time.GetTicksMsec() - started}");
                 var skip = studio.Speak(this, voice, "Wait a moment. Please check all the boxes before you leave the room.", () => _position)!;
-                while (!skip.Ended && skip.SamplesFed == 0 && Time.GetTicksMsec() - started < 105000) { await Tick(); _capture.ClearBuffer(); }
+                while (!skip.Ended && skip.SamplesFed == 0 && Time.GetTicksMsec() - started < 105000)
+                {
+                    await Tick();
+                    _capture.ClearBuffer();
+                }
                 if (skip.Ended || skip.SamplesFed == 0) throw new InvalidOperationException("No stream to interrupt.");
                 skip.Cancel();
                 await Silence();

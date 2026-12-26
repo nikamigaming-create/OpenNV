@@ -38,7 +38,8 @@ internal sealed class FalloutPlayerAbilitySaveAdmission
         }
         var skills = state.PlayerSkillValues!;
         var effects = state.PlayerAbilityScripts!;
-        FalloutPlayerSkills.ValidateValues(skills); FalloutPlayerAbilityScripts.Validate(effects);
+        FalloutPlayerSkills.ValidateValues(skills);
+        FalloutPlayerAbilityScripts.Validate(effects);
         if (effects.Player != skills.Player || effects.PlayerWinner != skills.PlayerWinner || effects.PlayerSha256 != skills.PlayerSha256)
             throw new InvalidDataException("Saved player skills and active effects have different source authority.");
         if (state.PlayerActorValues is { } actor &&

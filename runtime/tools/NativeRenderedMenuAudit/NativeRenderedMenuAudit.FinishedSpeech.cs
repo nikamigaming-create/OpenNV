@@ -29,19 +29,23 @@ public partial class NativeRenderedMenuAudit
                 setup.ContentRoots.Skip(1).ToArray(), setup.ActivePlugins, setup.Settings);
             var content = RuntimeLiveContentSource.Current!;
             var records = recordOwner = FalloutPluginStack.Load(content.PluginSources);
-            var world = new FalloutReferenceWorld(records); worldOwners.Add(world);
+            var world = new FalloutReferenceWorld(records);
+            worldOwners.Add(world);
             var actor = FalloutDialogueTopic.Find(records, "ACHR", actorId);
             var topic = FalloutDialogueTopic.Read(records, topicId);
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
             var quests = new FalloutQuestState(records);
-            quests.SetRunning(quest, true); quests.EnterStage(quest, stage);
+            quests.SetRunning(quest, true);
+            quests.EnterStage(quest, stage);
             var cell = FalloutCellSceneReader.Read(records, world.Get(actor.FormKey).Cell);
             world.LoadCell(cell);
             FinishedSpeechEnableActor(records, world, actor.FormKey);
             var configuration = RuntimeConfiguration.Load();
             var units = configuration.World.GameUnitsToMeters;
             body = FinishedSpeechBody(records, content, world, cell, actor.FormKey, units);
-            AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             ConfigureFinishedSpeechLook(body, records, content, world);
             var instance = world.Get(actor.FormKey);
             var definition = instance.Script ?? throw new InvalidDataException("Owned native completion caller has no source script.");
@@ -162,21 +166,30 @@ public partial class NativeRenderedMenuAudit
             var detection = FinishedSpeechCopy(world.CaptureDetection()!);
             var questState = FinishedSpeechCopy(quests.Capture().ToArray());
             var saidState = said.ToArray();
-            world.UnloadCell(cell.Cell.FormKey); scripts.UnloadCell(cell.Cell.FormKey);
+            world.UnloadCell(cell.Cell.FormKey);
+            scripts.UnloadCell(cell.Cell.FormKey);
             RequireFinished(!world.IsResident(actor.FormKey) &&
                 JsonSerializer.Serialize(references) == JsonSerializer.Serialize(world.Capture()),
                 "Actual unload changed a retained source invocation.");
-            speech.Free(); speech = null; body.Free(); body = null;
+            speech.Free();
+            speech = null;
+            body.Free();
+            body = null;
             RequireFinished(instance.CaptureHeadTracking is null && instance.HeadTrackingRequired &&
                 JsonSerializer.Serialize(originalHead) == JsonSerializer.Serialize(instance.HeadTracking),
                 "Child-first native body retirement lost its exact Look targets or raw head pose.");
-            var retainedHead = instance.HeadTracking; instance.HeadTracking = null;
+            var retainedHead = instance.HeadTracking;
+            instance.HeadTracking = null;
             try { RejectFinished(() => instance.Capture(), "Consumed native Look lost its mandatory receipt without refusing capture."); }
             finally { instance.HeadTracking = retainedHead; }
 
-            var cold = new FalloutReferenceWorld(records); worldOwners.Add(cold);
-            cold.ScriptValues.Restore(scriptValues); cold.Restore(references); cold.RestoreDetection(detection);
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(questState);
+            var cold = new FalloutReferenceWorld(records);
+            worldOwners.Add(cold);
+            cold.ScriptValues.Restore(scriptValues);
+            cold.Restore(references);
+            cold.RestoreDetection(detection);
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(questState);
             var coldScripts = new FalloutReferenceScripts(records, cold, coldQuests, new((_, _) => false,
                 _ => throw new InvalidDataException("Native cold source suffix replayed a previous effect.")));
             var playerKey = records.RuntimeFormKey(0x14);
@@ -193,7 +206,8 @@ public partial class NativeRenderedMenuAudit
                 var result = coldScripts.ResumeSpeechCompletion(receipt);
                 if (result.Error is not null) throw new NotSupportedException(result.Error);
             };
-            AddChild(recovering); recovering.SetProcess(false);
+            AddChild(recovering);
+            recovering.SetProcess(false);
             recovering.RestoreFinishedState(finished);
             RequireFinished(recovering.CanCaptureFinishedFailure && recovering.Error == fault.Error &&
                 !cold.IsResident(actor.FormKey) && recovering.GetChildren().OfType<AudioStreamPlayer>().Count() == 0 &&
@@ -207,7 +221,8 @@ public partial class NativeRenderedMenuAudit
             GetTree().Paused = true;
             try
             {
-                recovering._Process(.25); RequireFinished(recovering.Error == fault.Error && completedInfos.Count == 0,
+                recovering._Process(.25);
+                RequireFinished(recovering.Error == fault.Error && completedInfos.Count == 0,
                 "Paused native restoration resumed the source failure.");
             }
             finally { GetTree().Paused = previousPause; }
@@ -242,17 +257,21 @@ public partial class NativeRenderedMenuAudit
             RequireFinished(JsonSerializer.Serialize(settled) == JsonSerializer.Serialize(recovering.CaptureFinishedState()),
                 "Duplicate completion refusal modified native settled state.");
 
-            var settledWorld = new FalloutReferenceWorld(records); worldOwners.Add(settledWorld);
+            var settledWorld = new FalloutReferenceWorld(records);
+            worldOwners.Add(settledWorld);
             settledWorld.ScriptValues.Restore(FinishedSpeechCopy(cold.ScriptValues.Capture()));
             settledWorld.Restore(FinishedSpeechCopy(cold.Capture().ToArray()));
             settledWorld.RestoreDetection(FinishedSpeechCopy(cold.CaptureDetection()!));
-            var settledQuests = new FalloutQuestState(records); settledQuests.Restore(FinishedSpeechCopy(coldQuests.Capture().ToArray()));
+            var settledQuests = new FalloutQuestState(records);
+            settledQuests.Restore(FinishedSpeechCopy(coldQuests.Capture().ToArray()));
             var settledScripts = new FalloutReferenceScripts(records, settledWorld, settledQuests,
                 new((_, _) => false, _ => throw new InvalidDataException("Settled native cold history invented source effects.")));
             settledSpeech = new RuntimeNativeSpeech();
             ConfigureFinishedSpeech(settledSpeech, records, configuration, settledWorld, settledQuests, saidState.ToHashSet(),
                 settledScripts, results, receipts, completedInfos);
-            AddChild(settledSpeech); settledSpeech.SetProcess(false); settledSpeech.RestoreFinishedState(settled);
+            AddChild(settledSpeech);
+            settledSpeech.SetProcess(false);
+            settledSpeech.RestoreFinishedState(settled);
             settledSpeech._Process(0);
             RequireFinished(JsonSerializer.Serialize(settled) == JsonSerializer.Serialize(settledSpeech.CaptureFinishedState()) &&
                 completedInfos.Count == 1 && results.Count == actualResultCount && !settledSpeech.Active,
@@ -262,7 +281,9 @@ public partial class NativeRenderedMenuAudit
             // water mark; it is not resumption of the old GameMode prefix.
             settledWorld.LoadCell(cell);
             body = FinishedSpeechBody(records, content, settledWorld, cell, actor.FormKey, units);
-            AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             ConfigureFinishedSpeechLook(body, records, content, settledWorld);
             RequireFinished(JsonSerializer.Serialize(originalHead) == JsonSerializer.Serialize(body.CaptureHeadTracking()),
                 "Cold source actor did not restore its original INFO Look cache/timer/controller or raw native pose.");
@@ -381,7 +402,12 @@ public partial class NativeRenderedMenuAudit
             // Native body/head retirement reads the actual winning records.
             // It must precede disposal of both the shared worlds and their
             // source streams, including when a proof fails halfway through.
-            try { settledSpeech?.Free(); restoredSpeech?.Free(); speech?.Free(); }
+            try
+            {
+                settledSpeech?.Free();
+                restoredSpeech?.Free();
+                speech?.Free();
+            }
             finally
             {
                 try { body?.Free(); }
@@ -441,20 +467,28 @@ public partial class NativeRenderedMenuAudit
         body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1],
             placed.RotationRadians[2]), placed.Scale), GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
         if (body.AnimationError is not null || body.AppearanceError is not null)
-        { var error = body.AnimationError ?? body.AppearanceError; body.Free(); throw new InvalidDataException(error); }
+        {
+            var error = body.AnimationError ?? body.AppearanceError;
+            body.Free();
+            throw new InvalidDataException(error);
+        }
         return body;
     }
 
     private static void FinishedSpeechEnableActor(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey actor)
     {
-        var root = actor; var enabled = true; var seen = new HashSet<FalloutFormKey>();
+        var root = actor;
+        var enabled = true;
+        var seen = new HashSet<FalloutFormKey>();
         while (world.Get(root).EnableParent is { } parent)
         {
             if (!seen.Add(root)) throw new InvalidDataException("Native speech fixture enable-parent cycle.");
-            enabled ^= parent.Opposite; root = parent.Reference;
+            enabled ^= parent.Opposite;
+            root = parent.Reference;
             if (root == records.RuntimeFormKey(0x14)) throw new NotSupportedException("Native speech fixture cannot enable the player.");
         }
-        world.SetEnabled(root, enabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+        world.SetEnabled(root, enabled);
+        world.AdvanceEnableChanges(0, new(1, 1), _ => false);
         RequireFinished(world.IsEnabled(actor), "Native speech fixture actor did not inherit its source enable state.");
     }
 
@@ -472,7 +506,10 @@ public partial class NativeRenderedMenuAudit
         // ERROR output that would falsely look like a failing native fixture.
         speech.ReportDivergence = value => GD.Print("OPENNV_NATIVE_FINISHED_SPEECH_OBSERVED " + value);
         speech.ExecuteResults = (info, speaker, begin) =>
-        { scripts.ExecuteResult(info, speaker, begin); results.Add((info.Record.FormKey, speaker, begin)); };
+        {
+            scripts.ExecuteResult(info, speaker, begin);
+            results.Add((info.Record.FormKey, speaker, begin));
+        };
         speech.SayToCompleted += receipt =>
         {
             receipts.Add(receipt);
@@ -498,7 +535,9 @@ public partial class NativeRenderedMenuAudit
 
     private static T FinishedSpeechCopy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
     private static void RequireFinished(bool value, string error)
-    { if (!value) throw new InvalidDataException(error); }
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void RejectFinished(Action action, string error)
     {
         try { action(); }

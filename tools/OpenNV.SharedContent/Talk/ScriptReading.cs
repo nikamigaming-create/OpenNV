@@ -60,33 +60,53 @@ internal sealed class ProcedureReading(ClassicIntProgram program, IReadOnlyList<
         {
             // Nothing else runs beside a script anyway, so the end of an uninterrupted stretch means nothing.
             case Begin or EndUninterrupted: break;
-            case PushNumber: _values.Push(new(Number: instruction.Operand)); break;
-            case PushFraction: _values.Push(new(Fraction: BitConverter.Int32BitsToSingle(instruction.Operand!.Value))); break;
-            case PushText: _values.Push(new(Text: TextAt(place))); break;
-            case Twice: _values.Push(_values.Peek()); break;
-            case ReadShared: _values.Push(new(Reads: "shared " + PopIndex())); break;
-            case ReadOwn: _values.Push(new(Reads: "own " + PopIndex())); break;
-            case ReadWorld: _values.Push(new(Reads: "world " + _values.Pop().Text)); break;
-            case SetShared: Set("shared " + PopIndex(), steps); break;
-            case SetOwn: Set("own " + PopIndex(), steps); break;
-            case SetWorld: Set("world " + _values.Pop().Text, steps); break;
-            case DeclareWorld: Emit(new(Do: "declare", With: [_values.Pop()]), steps); break;
-            case ProcedureNamed when _values.Peek().Text is { } name: _values.Pop(); _values.Push(new(Number: IndexOf(name))); break;
+            case PushNumber: _values.Push(new(Number: instruction.Operand));
+            break;
+            case PushFraction: _values.Push(new(Fraction: BitConverter.Int32BitsToSingle(instruction.Operand!.Value)));
+            break;
+            case PushText: _values.Push(new(Text: TextAt(place)));
+            break;
+            case Twice: _values.Push(_values.Peek());
+            break;
+            case ReadShared: _values.Push(new(Reads: "shared " + PopIndex()));
+            break;
+            case ReadOwn: _values.Push(new(Reads: "own " + PopIndex()));
+            break;
+            case ReadWorld: _values.Push(new(Reads: "world " + _values.Pop().Text));
+            break;
+            case SetShared: Set("shared " + PopIndex(), steps);
+            break;
+            case SetOwn: Set("own " + PopIndex(), steps);
+            break;
+            case SetWorld: Set("world " + _values.Pop().Text, steps);
+            break;
+            case DeclareWorld: Emit(new(Do: "declare", With: [_values.Pop()]), steps);
+            break;
+            case ProcedureNamed when _values.Peek().Text is { } name: _values.Pop();
+            _values.Push(new(Number: IndexOf(name)));
+            break;
             case ProcedureNamed: break;
-            case CheckArguments: _values.Pop(); _values.Pop(); break;
-            case Drop: DropAnswer(steps); break;
-            case Call: PushCall(); break;
+            case CheckArguments: _values.Pop();
+            _values.Pop();
+            break;
+            case Drop: DropAnswer(steps);
+            break;
+            case Call: PushCall();
+            break;
             // An empty Else is jumped over all the same.
             case Jump when PopPlace() == place + 1: break;
             case Jump: throw new NotSupportedException("The script goes on somewhere else.");
             case If: return FollowQuestion(place, to, steps);
             case While: return FollowLoop(place, steps);
-            case KeepAddress when Matches(place, ReturnOfValue): Emit(new(Answer: _values.Pop()), steps); return place + ReturnOfValue.Length - 1;
+            case KeepAddress when Matches(place, ReturnOfValue): Emit(new(Answer: _values.Pop()), steps);
+            return place + ReturnOfValue.Length - 1;
             // The address to come back to, which a call lays down before its arguments.
-            case KeepAddress: _values.Pop(); break;
+            case KeepAddress: _values.Pop();
+            break;
             // The end of the procedure, after its last answer.
             case DropToBase or DropBase or Return: break;
-            default: FollowCommand(commands.Named(instruction.Opcode), steps); break;
+            default: FollowCommand(commands.Named(instruction.Opcode), steps);
+            break;
         }
         return place;
     }

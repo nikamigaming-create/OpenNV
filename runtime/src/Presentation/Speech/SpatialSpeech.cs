@@ -91,7 +91,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
             GD.Print($"OPENNV_SPEECH_SYNTHETIC voice={voice.Id} speakerSeed={voice.Seed} characters={text.Length} pitch={voice.Pitch:F3} sourceAudio=false");
             return source;
         }
-        catch { pipe.Cancel(line); throw; }
+        catch
+        {
+            pipe.Cancel(line);
+            throw;
+        }
     }
 
     public override void _Process(double delta)
@@ -111,7 +115,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
         }
         if (_started) _follow?.Invoke(Seconds);
         if (_line is not { } line) return;
-        if (line.Failure is { } error) { Abort(error); return; }
+        if (line.Failure is { } error)
+        {
+            Abort(error);
+            return;
+        }
         var input = line.Packets.Reader;
         while (_queued < Rate * (_slowSource && !_started ? 30 : 2) && input.TryRead(out var chunk))
         {
@@ -136,7 +144,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
                     _slowSource = true;
                 if (_slowSource && _queued < 30 * Rate) return;
             }
-            if (_queued == 0) { Abort("empty-render"); return; }
+            if (_queued == 0)
+            {
+                Abort("empty-render");
+                return;
+            }
             _owned = new AudioStreamGenerator
             {
                 MixRateMode = AudioStreamGenerator.AudioStreamGeneratorMixRate.Custom,
@@ -151,7 +163,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
         {
             if (!HasStreamPlayback()) return;
             _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
-            if (_playback is null) { Abort("missing-audio-mixer"); return; }
+            if (_playback is null)
+            {
+                Abort("missing-audio-mixer");
+                return;
+            }
             _capacity = _playback.GetFramesAvailable();
             // A spatial player can be waiting for the audio server to bind
             // its stream before the first sample is ready to submit.
@@ -165,7 +181,11 @@ internal sealed partial class SpatialSpeech : AudioStreamPlayer3D
                 var sample = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(i * 2)) / 32768f;
                 stereo[i] = new(sample, sample);
             }
-            if (!_playback.PushBuffer(stereo)) { Abort("audio-buffer-rejected"); return; }
+            if (!_playback.PushBuffer(stereo))
+            {
+                Abort("audio-buffer-rejected");
+                return;
+            }
             _buffer.Dequeue();
             _queued -= stereo.Length;
             SamplesFed += stereo.Length;

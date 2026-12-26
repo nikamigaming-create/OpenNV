@@ -125,7 +125,10 @@ public partial class RuntimeCoordinator
         const float ordinary = .35f;
         try { return actor.PortalCombat is { } combat ? combat.PreparePortalArrival() : ordinary; }
         catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error))
-        { GD.PushWarning($"OPENNV_FOLLOWER_MOVEMENT_UNREAD reference={reference}: {error.Message}"); return ordinary; }
+        {
+            GD.PushWarning($"OPENNV_FOLLOWER_MOVEMENT_UNREAD reference={reference}: {error.Message}");
+            return ordinary;
+        }
     }
 
     private void PlaceTravelFollowers(Node3D root, FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells,
@@ -133,11 +136,15 @@ public partial class RuntimeCoordinator
     {
         CellNavigationGraph? graph = null;
         try { graph = CellNavigationGraph.LoadOwned(_nativePluginStack!, (cells?.Select(cell => cell.FormKey) ?? [scene.Cell.FormKey]).ToHashSet()); }
-        catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { GD.PushWarning($"OPENNV_FOLLOWER_ARRIVAL_NAVIGATION_ABSENT cell={scene.Cell.FormKey}: {error.Message}"); }
+        catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error))
+        {
+            GD.PushWarning($"OPENNV_FOLLOWER_ARRIVAL_NAVIGATION_ABSENT cell={scene.Cell.FormKey}: {error.Message}");
+        }
         var units = _configuration.World.GameUnitsToMeters;
         Vector3 Source(Vector3 point) => new Vector3(point.X, -point.Z, point.Y) / units;
         Vector3 World(Vector3 point) => new Vector3(point.X, point.Z, -point.Y) * units;
-        var origin = transform.Origin; var forward = -transform.Basis.Z;
+        var origin = transform.Origin;
+        var forward = -transform.Basis.Z;
         var reserved = new List<(Vector3 Point, float Radius)> { (origin, _nativePlayer!.CombatRadius) };
         var actors = DrawnActors(root).ToDictionary(actor => actor.Reference, actor => actor.Body);
         var around = NativeFollowerArrival.Around(forward).Select(offset => origin + offset).ToArray();
@@ -146,7 +153,9 @@ public partial class RuntimeCoordinator
             .Distinct().OrderBy(point => NativeFollowerArrival.Rank(point - origin, forward))];
         foreach (var follower in followers)
         {
-            var body = actors.GetValueOrDefault(follower.Reference); var radius = body is null ? .35f : ArrivalRadius(follower.Reference, body); Vector3? selected = null;
+            var body = actors.GetValueOrDefault(follower.Reference);
+            var radius = body is null ? .35f : ArrivalRadius(follower.Reference, body);
+            Vector3? selected = null;
             bool Free(Vector3 point, float margin) => reserved.All(item => new Vector2(point.X - item.Point.X, point.Z - item.Point.Z).Length() >= radius + item.Radius + margin);
             if (body is null) selected = spots.Where(point => Free(point, 0)).Cast<Vector3?>().FirstOrDefault();
             else
@@ -155,7 +164,10 @@ public partial class RuntimeCoordinator
                 foreach (var point in spots)
                 {
                     if (!Free(point, body.PortalBody.SafeMargin * 4) || !clearance.CanStand(point)) continue;
-                    try { if (graph is not null && graph.FindPath(Source(origin), Source(point), portal => clearance.CanStand(World(portal))).Count == 0) continue; }
+                    try
+                    {
+                        if (graph is not null && graph.FindPath(Source(origin), Source(point), portal => clearance.CanStand(World(portal))).Count == 0) continue;
+                    }
                     catch (InvalidOperationException) { continue; }
                     selected = point;
                     break;
@@ -163,7 +175,11 @@ public partial class RuntimeCoordinator
             }
             var arrival = selected ?? BehindPlayer(body?.PortalBody, origin, forward, radius);
             var stands = arrival + Vector3.Up * (body?.PortalBody.SafeMargin ?? 0) * 4;
-            if (body is not null) { body.PortalBody.GlobalPosition = stands; body.PortalBody.Velocity = Vector3.Zero; }
+            if (body is not null)
+            {
+                body.PortalBody.GlobalPosition = stands;
+                body.PortalBody.Velocity = Vector3.Zero;
+            }
             var source = Source(stands);
             _nativeReferences!.SetPlacement(follower.Reference, new(scene.Cell.FormKey, [source.X, source.Y, source.Z], (float[])entry.RotationRadians.Clone()));
             reserved.Add((arrival, radius));
@@ -175,7 +191,8 @@ public partial class RuntimeCoordinator
     // Where there is no room to stand they come out of the door on the player's heels, as far back as the wall allows.
     private Vector3 BehindPlayer(CharacterBody3D? body, Vector3 origin, Vector3 forward, float radius)
     {
-        var back = new Vector3(-forward.X, 0, -forward.Z).Normalized(); var away = radius + _nativePlayer!.CombatRadius + .1f;
+        var back = new Vector3(-forward.X, 0, -forward.Z).Normalized();
+        var away = radius + _nativePlayer!.CombatRadius + .1f;
         if (body is null || !body.IsInsideTree()) return origin + back * away;
         using var ray = NativeRays.Between(origin + Vector3.Up * .9f, origin + Vector3.Up * .9f + back * (away + radius), body.CollisionMask,
             [body.GetRid(), _nativePlayer.GetRid()]);

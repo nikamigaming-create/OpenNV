@@ -81,9 +81,14 @@ internal sealed class ClassicQuestPlan
 
     internal ClassicQuestPlan(Dictionary<string, ClassicIntProgram> programs, Dictionary<string, HashSet<string>> places, IReadOnlySet<string> present, Func<int, string?> arrival)
     {
-        void Note((char, string, int) key, Site site) { if (!_sites.TryGetValue(key, out var known)) _sites.Add(key, known = []); known.Add(site); }
+        void Note((char, string, int) key, Site site)
+        {
+            if (!_sites.TryGetValue(key, out var known)) _sites.Add(key, known = []);
+            known.Add(site);
+        }
         (_programs, _places, _present) = (programs, places, present);
-        var timers = new List<(string Owner, Site Site)>(); var bearers = new Dictionary<string, HashSet<string>>();
+        var timers = new List<(string Owner, Site Site)>();
+        var bearers = new Dictionary<string, HashSet<string>>();
         var computed = new List<(string Program, int Procedure, int Offset, Node? Pid)>();
         foreach (var (name, program) in programs)
         {
@@ -99,13 +104,18 @@ internal sealed class ClassicQuestPlan
                     if (steps[at].Opcode == 0x80b7)
                     {
                         // create_object(pid, hex, floor, script)
-                        var made = at - 1; Node? pid = null;
+                        var made = at - 1;
+                        Node? pid = null;
                         for (var part = 0; part < 4; part++)
                         {
                             pid = Parse(steps, ref made);
                             if (part == 0 && pid is { Op: 0, Constant: > 0 and var script } && arrival(script - 1) is { } brought) Note(('b', brought, 0), new(name, procedure, steps[at].Offset, 1));
                         }
-                        if (pid is { Op: 0 }) { if (!_makers.TryGetValue(pid.Constant, out var makers)) _makers.Add(pid.Constant, makers = []); makers.Add(new(name, procedure, steps[at].Offset, pid.Constant)); }
+                        if (pid is { Op: 0 })
+                        {
+                            if (!_makers.TryGetValue(pid.Constant, out var makers)) _makers.Add(pid.Constant, makers = []);
+                            makers.Add(new(name, procedure, steps[at].Offset, pid.Constant));
+                        }
                         else if (present.Contains(name)) computed.Add((name, procedure, steps[at].Offset, pid));
                     }
                     if (steps[at].Opcode == 0x80f0)
@@ -122,7 +132,8 @@ internal sealed class ClassicQuestPlan
                     }
                     if (steps[at].Opcode is not (0x80c2 or 0x80c4 or 0x80c6 or 0x8013 or 0x8015)) continue;
                     var back = at - 1;
-                    var last = Parse(steps, ref back); var first = last is null ? null : Parse(steps, ref back);
+                    var last = Parse(steps, ref back);
+                    var first = last is null ? null : Parse(steps, ref back);
                     if (first is null)
                     {
                         // Unreadable arithmetic: any number just before it may be the variable, and it may get any value.
@@ -136,8 +147,17 @@ internal sealed class ClassicQuestPlan
                     }
                     // A program's own variable is named after its value, the others before it.
                     var (index, value) = steps[at].Opcode is 0x8013 or 0x8015 ? (last!, first) : (first, last!);
-                    if (steps[at].Opcode == 0x8015 && index.Op == 0 && value.Op == 0x80bc) { var known = "x" + External(name, index.Constant); if (!bearers.TryGetValue(known, out var selves)) bearers.Add(known, selves = []); selves.Add(name); }
-                    if (index.Op != 0) { if (present.Contains(name)) Unread.Add($"variable {name}:{order[procedure].Name}@{steps[at].Offset:x}"); continue; }
+                    if (steps[at].Opcode == 0x8015 && index.Op == 0 && value.Op == 0x80bc)
+                    {
+                        var known = "x" + External(name, index.Constant);
+                        if (!bearers.TryGetValue(known, out var selves)) bearers.Add(known, selves = []);
+                        selves.Add(name);
+                    }
+                    if (index.Op != 0)
+                    {
+                        if (present.Contains(name)) Unread.Add($"variable {name}:{order[procedure].Name}@{steps[at].Offset:x}");
+                        continue;
+                    }
                     var key = steps[at].Opcode switch { 0x80c6 => ('g', "", index.Constant), 0x80c4 => ('m', "", index.Constant), 0x80c2 => ('l', name, index.Constant), 0x8015 => ('x', External(name, index.Constant), 0), _ => ('v', name, index.Constant) };
                     if (!_sites.TryGetValue(key, out var sites)) _sites.Add(key, sites = []);
                     sites.Add(new(name, procedure, steps[at].Offset, value.Op == 0 ? value.Constant : value.Op == 0x80bc ? 1 : null,
@@ -153,8 +173,17 @@ internal sealed class ClassicQuestPlan
         if (_opaque.Count > 0) Console.WriteLine($"  computed calls: {string.Join(' ', _opaque.Select(Path.GetFileNameWithoutExtension))}");
         foreach (var (name, procedure, offset, node) in computed)
         {
-            if ((node is null ? null : Values(name, procedure, node)) is not { } kinds) { _loose = true; Unread.Add($"{name}:{programs[name].ProcedureOrder[procedure].Name}@{offset:x}"); continue; }
-            foreach (var kind in kinds) { if (!_makers.TryGetValue(kind, out var makers)) _makers.Add(kind, makers = []); makers.Add(new(name, procedure, offset, kind)); }
+            if ((node is null ? null : Values(name, procedure, node)) is not { } kinds)
+            {
+                _loose = true;
+                Unread.Add($"{name}:{programs[name].ProcedureOrder[procedure].Name}@{offset:x}");
+                continue;
+            }
+            foreach (var kind in kinds)
+            {
+                if (!_makers.TryGetValue(kind, out var makers)) _makers.Add(kind, makers = []);
+                makers.Add(new(name, procedure, offset, kind));
+            }
         }
     }
 
@@ -169,11 +198,14 @@ internal sealed class ClassicQuestPlan
         if (node.Op == 0x8100) return [];
         if (node.Op == 0x8032 && node.Parts[0].Op == 0)
         {
-            var steps = _programs[name].ProcedureOrder[procedure].Instructions; HashSet<int> found = []; var stored = false;
+            var steps = _programs[name].ProcedureOrder[procedure].Instructions;
+            HashSet<int> found = [];
+            var stored = false;
             for (var at = 1; at < steps.Count; at++)
             {
                 if (steps[at].Opcode != 0x8031 || steps[at - 1].Operand != node.Parts[0].Constant) continue;
-                var back = at - 2; stored = true;
+                var back = at - 2;
+                stored = true;
                 if ((Parse(steps, ref back) is { } value ? Values(name, procedure, value, depth + 1) : null) is not { } kinds) return null;
                 found.UnionWith(kinds);
             }
@@ -233,7 +265,8 @@ internal sealed class ClassicQuestPlan
         var steps = _programs[name].ProcedureOrder[procedure].Instructions;
         var needs = new List<ClassicNeed[]>();
         // A reply is for wits of at least so much, or with a minus sign of at most so much.
-        var here = 0; while (here < steps.Count && steps[here].Offset != offset) here++;
+        var here = 0;
+        while (here < steps.Count && steps[here].Offset != offset) here++;
         if (here + 2 < steps.Count && steps[here].Operand is not null && steps[here + 2].Opcode == 0x8121)
         {
             var before = here - 1;
@@ -246,7 +279,11 @@ internal sealed class ClassicQuestPlan
             var back = at - 1;
             if (Parse(steps, ref back) is not { } condition || back < 0 || steps[back].Operand is not { } otherwise) continue;
             condition = Resolve(steps, at, condition);
-            if (offset < otherwise) { needs.AddRange(Collect(name, condition, true)); continue; }
+            if (offset < otherwise)
+            {
+                needs.AddRange(Collect(name, condition, true));
+                continue;
+            }
             // Past the first branch: only inside the other one if that branch jumps beyond here.
             var target = 0;
             for (var next = at; next < steps.Count && steps[next].Offset < otherwise; next++)
@@ -385,7 +422,9 @@ internal sealed class ClassicQuestPlan
     // A procedure nothing in its own program ever asks for.
     private bool Orphan(Site site)
     {
-        var order = _programs[site.Program].ProcedureOrder; var seen = new HashSet<int>(); var wave = new Stack<int>([site.Procedure]);
+        var order = _programs[site.Program].ProcedureOrder;
+        var seen = new HashSet<int>();
+        var wave = new Stack<int>([site.Procedure]);
         while (wave.TryPop(out var at))
         {
             if (at <= 1 || order[at].Name.EndsWith("_p_proc", StringComparison.OrdinalIgnoreCase)) return false;
@@ -406,9 +445,17 @@ internal sealed class ClassicQuestPlan
         {
             if (!best.TryAdd(at.Procedure, at.Needs)) continue;
             var callers = _callers[site.Program][at.Procedure];
-            if (Begins(site.Program, at.Procedure)) { root = at.Needs; break; }
+            if (Begins(site.Program, at.Procedure))
+            {
+                root = at.Needs;
+                break;
+            }
             foreach (var (from, offset) in callers)
-                if (!best.ContainsKey(from)) { var needs = at.Needs.Union(Open(from, offset)).ToList(); wave.Enqueue((from, needs), needs.Count * 16 + best.Count); }
+                if (!best.ContainsKey(from))
+                {
+                    var needs = at.Needs.Union(Open(from, offset)).ToList();
+                    wave.Enqueue((from, needs), needs.Count * 16 + best.Count);
+                }
         }
         return root ?? [ClassicNeed.Impossible];
     }
@@ -418,9 +465,11 @@ internal sealed class ClassicQuestPlan
     /// <summary>The assignments worth making next, and where. A ready one has nothing known in its way.</summary>
     internal List<Step> Next(int variable, int wanted, Func<ClassicNeed, bool?> met, int depth = 5)
     {
-        var steps = new List<Step>(); var seen = new HashSet<ClassicNeed>();
+        var steps = new List<Step>();
+        var seen = new HashSet<ClassicNeed>();
         // Nearest first, so a long tail of small talk never crowds out a campaign fact.
-        var wave = new Queue<(ClassicNeed Goal, int Level)>(); wave.Enqueue((new('g', "", variable, 0x8036, wanted, true), 0));
+        var wave = new Queue<(ClassicNeed Goal, int Level)>();
+        wave.Enqueue((new('g', "", variable, 0x8036, wanted, true), 0));
         while (wave.TryDequeue(out var next)) Expand(next.Goal, next.Level);
         return steps;
 
@@ -463,7 +512,8 @@ internal sealed class ClassicQuestPlan
         internal (string Program, string Event) Root = ("", "");
         internal bool Begins;
     }
-    private sealed record Offer(Aim Of, double Price, Site? Site, Aim[] Parts) { internal int Waiting = Parts.Length; internal double Sum = Price; }
+    private sealed record Offer(Aim Of, double Price, Site? Site, Aim[] Parts) { internal int Waiting = Parts.Length;
+    internal double Sum = Price; }
     private const double Never = 1e6;
 
     /// <summary>
@@ -474,23 +524,37 @@ internal sealed class ClassicQuestPlan
     {
         const int Reach = 7, Memory = 2;
         var answers = new Dictionary<ClassicNeed, bool?>();
-        bool? Met(ClassicNeed need) { if (!answers.TryGetValue(need, out var answer)) answers.Add(need, answer = ask(need)); return answer; }
+        bool? Met(ClassicNeed need)
+        {
+            if (!answers.TryGetValue(need, out var answer)) answers.Add(need, answer = ask(need));
+            return answer;
+        }
         bool Free(ClassicNeed need) => Met(need) == true || need.Kind == 'i' && !need.Holds;
-        var needs = new Dictionary<ClassicNeed, Aim>(); var runs = new Dictionary<(string, int), Aim>();
+        var needs = new Dictionary<ClassicNeed, Aim>();
+        var runs = new Dictionary<(string, int), Aim>();
         var wave = new Queue<(Aim Aim, string Program, int Procedure, int Level)>();
         void Give(Aim aim, double price, Site? site, params IEnumerable<Aim> parts)
         {
-            var offer = new Offer(aim, price, site, [.. parts]); aim.Offers.Add(offer);
+            var offer = new Offer(aim, price, site, [.. parts]);
+            aim.Offers.Add(offer);
             foreach (var part in offer.Parts) part.Users.Add(offer);
         }
         Aim Need(ClassicNeed need, int level)
         {
-            if (!needs.TryGetValue(need, out var aim)) { needs.Add(need, aim = new(need)); wave.Enqueue((aim, "", -1, level)); }
+            if (!needs.TryGetValue(need, out var aim))
+            {
+                needs.Add(need, aim = new(need));
+                wave.Enqueue((aim, "", -1, level));
+            }
             return aim;
         }
         Aim Run(string program, int procedure, int level)
         {
-            if (!runs.TryGetValue((program, procedure), out var aim)) { runs.Add((program, procedure), aim = new(null) { Name = $"{Path.GetFileNameWithoutExtension(program)}.{_programs[program].ProcedureOrder[procedure].Name}", Root = (program, _programs[program].ProcedureOrder[procedure].Name) }); wave.Enqueue((aim, program, procedure, level)); }
+            if (!runs.TryGetValue((program, procedure), out var aim))
+            {
+                runs.Add((program, procedure), aim = new(null) { Name = $"{Path.GetFileNameWithoutExtension(program)}.{_programs[program].ProcedureOrder[procedure].Name}", Root = (program, _programs[program].ProcedureOrder[procedure].Name) });
+                wave.Enqueue((aim, program, procedure, level));
+            }
             return aim;
         }
         // What an instruction inside a procedure still asks for: that the procedure runs, and one need of each unmet condition.
@@ -503,7 +567,11 @@ internal sealed class ClassicQuestPlan
                 if (gate is [{ Kind: 'h', Holds: true } here] && !Standing.Contains(program) && _sites.ContainsKey(('b', program, 0)) && new ClassicNeed('b', program, here.Amount + 1, 0x8036, 1, true) is var brought && !Free(brought))
                     yield return Need(brought, level);
                 if (gate.Any(Free)) continue;
-                if (gate.Length == 1) { yield return Need(gate[0], level); continue; }
+                if (gate.Length == 1)
+                {
+                    yield return Need(gate[0], level);
+                    continue;
+                }
                 var any = new Aim(null);
                 foreach (var need in gate) Give(any, 0, null, Need(need, level));
                 yield return any;
@@ -529,7 +597,11 @@ internal sealed class ClassicQuestPlan
         IEnumerable<Aim> Before(string program, string name, int level)
         {
             // The dead tell nothing.
-            if (name.Equals("talk_p_proc", StringComparison.OrdinalIgnoreCase) && Met(new('n', program, 0, 0x8036, 1, true)) == false) { yield return Need(ClassicNeed.Impossible, level); yield break; }
+            if (name.Equals("talk_p_proc", StringComparison.OrdinalIgnoreCase) && Met(new('n', program, 0, 0x8036, 1, true)) == false)
+            {
+                yield return Need(ClassicNeed.Impossible, level);
+                yield break;
+            }
             if (Bearers.TryGetValue(program, out var bearers) && name.ToLowerInvariant() is "use_p_proc" or "use_obj_on_p_proc" or "timed_event_p_proc")
             {
                 var carry = bearers.Select(pid => new ClassicNeed('i', "", pid, 0x8036, 1, true)).ToArray();
@@ -546,21 +618,49 @@ internal sealed class ClassicQuestPlan
             if (at.Aim.Need is not { } need)
             {
                 var callers = _callers[at.Program][at.Procedure];
-                if (Begins(at.Program, at.Procedure)) { at.Aim.Begins = true; Give(at.Aim, Named(at.Program, at.Procedure) ? 0 : 30, null, Before(at.Program, _programs[at.Program].ProcedureOrder[at.Procedure].Name, at.Level)); }
+                if (Begins(at.Program, at.Procedure))
+                {
+                    at.Aim.Begins = true;
+                    Give(at.Aim, Named(at.Program, at.Procedure) ? 0 : 30, null, Before(at.Program, _programs[at.Program].ProcedureOrder[at.Procedure].Name, at.Level));
+                }
                 else foreach (var (from, offset) in callers) Give(at.Aim, .02, null, Inside(at.Program, from, offset, at.Level));
                 continue;
             }
             if (need.Kind == 'i' && ItemPlaces.TryGetValue(need.Index, out var shelves) && (bare is null || shelves.Any(map => !bare(need.Index, map)))) Give(at.Aim, 1 + (tired?.Invoke(need) ?? 0), null);
             // Practice raises a skill. A trait takes another character.
-            if (need.Ability) { Give(at.Aim, need.Kind == 's' ? 1.5 : 9, null); continue; }
+            if (need.Ability)
+            {
+                Give(at.Aim, need.Kind == 's' ? 1.5 : 9, null);
+                continue;
+            }
             if (need.Kind == '!') continue;
-            if (need.Going) { Give(at.Aim, .3, null); continue; }
-            if (need.Kind == 'a') { if (new ClassicNeed('a', "", need.Index, 0x8034, 0, true).Equals(need) || need.Met(1)) Give(at.Aim, 3, null); continue; }
-            if (need.Arrival) { if (Met(need) is null) Give(at.Aim, .1, null); continue; }
+            if (need.Going)
+            {
+                Give(at.Aim, .3, null);
+                continue;
+            }
+            if (need.Kind == 'a')
+            {
+                if (new ClassicNeed('a', "", need.Index, 0x8034, 0, true).Equals(need) || need.Met(1)) Give(at.Aim, 3, null);
+                continue;
+            }
+            if (need.Arrival)
+            {
+                if (Met(need) is null) Give(at.Aim, .1, null);
+                continue;
+            }
             // Nobody has remembered anything yet when a world is new.
-            if (!need.Shared && need.Met(0) && Met(need) is null) { Give(at.Aim, .2, null); continue; }
+            if (!need.Shared && need.Met(0) && Met(need) is null)
+            {
+                Give(at.Aim, .2, null);
+                continue;
+            }
             // What somebody merely remembers is left to the conversation once it is far enough from the goal.
-            if (at.Level >= Reach || !need.Shared && at.Level > Memory) { if (!need.Shared) Give(at.Aim, .5, null); continue; }
+            if (at.Level >= Reach || !need.Shared && at.Level > Memory)
+            {
+                if (!need.Shared) Give(at.Aim, .5, null);
+                continue;
+            }
             foreach (var site in (need.Kind == 'i' ? _makers.GetValueOrDefault(need.Index) : _sites.GetValueOrDefault((need.Kind, need.Kind == 'm' ? "" : need.Scope, need.Kind == 'b' ? 0 : need.Index)) is var own && need.Kind == 'p' ? [.. own ?? [], .. _sites.GetValueOrDefault(('p', "*", 0)) ?? []] : own) ?? [])
             {
                 if (!_present.Contains(site.Program) || need.Kind != 'i' && !site.Meets(need)) continue;
@@ -579,7 +679,11 @@ internal sealed class ClassicQuestPlan
         {
             if (offer.Of.Best is not null) continue;
             (offer.Of.Best, offer.Of.Cost) = (offer, cost);
-            foreach (var user in offer.Of.Users) { user.Sum += cost; if (--user.Waiting == 0) ready.Enqueue(user, user.Sum); }
+            foreach (var user in offer.Of.Users)
+            {
+                user.Sum += cost;
+                if (--user.Waiting == 0) ready.Enqueue(user, user.Sum);
+            }
         }
         if (goal.Best is null)
         {
@@ -605,12 +709,15 @@ internal sealed class ClassicQuestPlan
                 foreach (var part in offer.Parts.Where(part => part.Best is null).Take(3)) Lacking(part, level + (aim.Need is null ? 0 : 1), told);
             }
         }
-        var open = new List<Step>(); var way = new List<Site>(); var seen = new HashSet<Aim>();
+        var open = new List<Step>();
+        var way = new List<Site>();
+        var seen = new HashSet<Aim>();
         // Lists what the best way does; true when something it needs from elsewhere is still missing.
         bool Walk(Aim aim, int level)
         {
             if (!seen.Add(aim)) return aim.Need?.Shared == true;
-            var offer = aim.Best!; var blocked = false;
+            var offer = aim.Best!;
+            var blocked = false;
             if (offer.Site is not null) way.Add(offer.Site);
             foreach (var part in offer.Parts) blocked |= Walk(part, level + (aim.Need is null ? 0 : 1));
             if (aim.Need is not { } need) return blocked;
@@ -681,9 +788,14 @@ internal sealed class ClassicQuestPlan
             for (var at = 0; at < waiting.Count; at++)
             {
                 var row = waiting[at];
-                if (!open[at]) { later.Add(row); continue; }
+                if (!open[at])
+                {
+                    later.Add(row);
+                    continue;
+                }
                 if (!reach.TryGetValue(row.Key, out var values)) reach.Add(row.Key, values = Start(row.Key.Kind, row.Key.Scope, row.Key.Index));
-                values.Add(row.Site.Value); grown = true;
+                values.Add(row.Site.Value);
+                grown = true;
             }
             waiting = later;
         }
@@ -698,8 +810,16 @@ internal sealed class ClassicQuestPlan
     {
         if (!_callers.TryGetValue(program, out var callers)) return null;
         int Closed(int procedure, int offset) => Gates(program, procedure, offset).Count(needs => needs.All(need => met(need) == false)) * 12;
-        var result = Enumerable.Repeat(int.MaxValue, callers.Length).ToArray(); var wave = new PriorityQueue<int, int>();
-        void Reach(int procedure, int cost) { if (cost < result[procedure]) { result[procedure] = cost; wave.Enqueue(procedure, cost); } }
+        var result = Enumerable.Repeat(int.MaxValue, callers.Length).ToArray();
+        var wave = new PriorityQueue<int, int>();
+        void Reach(int procedure, int cost)
+        {
+            if (cost < result[procedure])
+        {
+            result[procedure] = cost;
+            wave.Enqueue(procedure, cost);
+        }
+        }
         foreach (var site in goals.Where(row => row.Program == program)) Reach(site.Procedure, Closed(site.Procedure, site.Offset));
         if (wave.Count == 0) return null;
         while (wave.TryDequeue(out var at, out var cost))

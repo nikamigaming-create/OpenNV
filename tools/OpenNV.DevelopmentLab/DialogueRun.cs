@@ -5,20 +5,24 @@ internal static class DialogueRun
 {
     internal static void Run(FalloutPluginStack records)
     {
-        var lines = 0; var silent = 0; var refused = new Dictionary<string, List<string>>();
+        var lines = 0;
+        var silent = 0;
+        var refused = new Dictionary<string, List<string>>();
         foreach (var record in records.EffectiveRecords("INFO"))
         {
             ++lines;
             try
             {
-                var info = FalloutDialogueTopic.Decode(record); var radio = (FalloutDialogueCategory)info.Type == FalloutDialogueCategory.Radio;
+                var info = FalloutDialogueTopic.Decode(record);
+                var radio = (FalloutDialogueCategory)info.Type == FalloutDialogueCategory.Radio;
                 if (info.Responses.Count == 0) ++silent;
                 FalloutDialogueTopic.RequireFlags(info, randomSelection: true, npcConversation: info.NextSpeaker != 0, immediateResults: true, radio: radio);
                 _ = info.Asked;
             }
             catch (Exception error)
             {
-                var reason = error.Message.Replace(record.FormKey.ToString(), "*"); if (!refused.TryGetValue(reason, out var named)) refused[reason] = named = [];
+                var reason = error.Message.Replace(record.FormKey.ToString(), "*");
+                if (!refused.TryGetValue(reason, out var named)) refused[reason] = named = [];
                 named.Add(record.FormKey.ToString());
             }
         }

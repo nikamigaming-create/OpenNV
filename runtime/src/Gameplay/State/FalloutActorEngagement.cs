@@ -14,7 +14,8 @@ internal sealed record FalloutActorEngagement(FalloutFormKey Target, string Acti
 
     internal void Validate()
     {
-        PathTurn?.Validate(); Search?.Validate();
+        PathTurn?.Validate();
+        Search?.Validate();
         if (PathTurn is not null && Action is not ("pursue" or "flee"))
             throw new InvalidDataException("Saved actor path turn has no movement action.");
         if (Target.ObjectId == 0 || string.IsNullOrWhiteSpace(Target.OwnerPlugin) ||

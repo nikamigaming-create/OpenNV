@@ -73,7 +73,8 @@ public partial class NativePcmPlaybackAudit
                 .GetField("_streams", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(coldOwner)!;
             streams.Add(sound.LogicalPath, PauseWav(samples.Data, samples.MixRate, samples.Stereo, sound.LogicalPath));
             coldEvents.Restore(saved, records);
-            coldActor.AddChild(coldOwner); coldOwner.RequirePcmRestored();
+            coldActor.AddChild(coldOwner);
+            coldOwner.RequirePcmRestored();
             var coldPlayer = (AudioStreamPlayer)coldOwner.ActiveNativeVoices.Single();
             var coldPcm = PausePcm(coldOwner, coldPlayer);
             await ToSignal(GetTree().CreateTimer(.1), SceneTreeTimer.SignalName.Timeout);
@@ -85,7 +86,8 @@ public partial class NativePcmPlaybackAudit
                 AudioServer.Lock();
                 try
                 {
-                    player.ProcessMode = ProcessModeEnum.Always; coldPlayer.ProcessMode = ProcessModeEnum.Always;
+                    player.ProcessMode = ProcessModeEnum.Always;
+                    coldPlayer.ProcessMode = ProcessModeEnum.Always;
                     var expected = warmPlayback.MixAudio(1.137f, 257);
                     var actual = coldPlayback.MixAudio(1.137f, 257);
                     if (expected.Length != 257 || !expected.SequenceEqual(actual) || pcm.Capture() != coldPcm.Capture() ||
@@ -94,7 +96,8 @@ public partial class NativePcmPlaybackAudit
                 }
                 finally
                 {
-                    player.ProcessMode = ProcessModeEnum.Inherit; coldPlayer.ProcessMode = ProcessModeEnum.Inherit;
+                    player.ProcessMode = ProcessModeEnum.Inherit;
+                    coldPlayer.ProcessMode = ProcessModeEnum.Inherit;
                     AudioServer.Unlock();
                 }
             }
@@ -112,7 +115,8 @@ public partial class NativePcmPlaybackAudit
             PauseTrack(owner, livePlayer, actor, new(FalloutSoundLoopMode.None, 0, 0), finite.FormKey, liveGeneration, null);
             PausePlay(owner, livePlayer);
             await ToSignal(GetTree().CreateTimer(.05), SceneTreeTimer.SignalName.Timeout);
-            handoffActor.AddChild(handoff); handoff.RequirePcmRestored();
+            handoffActor.AddChild(handoff);
+            handoff.RequirePcmRestored();
             if (handoff.ActiveNativeVoices.Count != 0 || !livePlayer.Playing || !player.Playing ||
                 events.Events.Single(entry => entry.Generation == liveGeneration).End != FalloutAnimationSoundEnd.Active)
                 throw new InvalidDataException("Live audio handoff duplicated or stopped a source voice.");
@@ -156,7 +160,8 @@ public partial class NativePcmPlaybackAudit
             if (IsInstanceValid(coldActor)) coldActor!.Free();
             if (IsInstanceValid(actor)) actor!.Free();
             records?.Dispose();
-            File.Delete(plugin); Directory.Delete(directory);
+            File.Delete(plugin);
+            Directory.Delete(directory);
             await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             ProcessMode = previousMode;
@@ -202,19 +207,27 @@ public partial class NativePcmPlaybackAudit
         static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
         static byte[] Field(string signature, byte[] payload)
         {
-            var bytes = new byte[6 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+            var bytes = new byte[6 + payload.Length];
+            Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)payload.Length));
-            payload.CopyTo(bytes, 6); return bytes;
+            payload.CopyTo(bytes, 6);
+            return bytes;
         }
         static byte[] Record(string signature, uint id, params byte[][] fields)
         {
-            var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+            var payload = Join(fields);
+            var bytes = new byte[24 + payload.Length];
+            Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), checked((uint)payload.Length));
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); payload.CopyTo(bytes, 24); return bytes;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+            payload.CopyTo(bytes, 24);
+            return bytes;
         }
         static byte[] Sound(uint id, bool loop)
         {
-            var data = new byte[36]; data[0] = 1; data[1] = 2;
+            var data = new byte[36];
+            data[0] = 1;
+            data[1] = 2;
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), (uint)(FalloutSoundFlags.TwoDimensional | (loop ? FalloutSoundFlags.Loop : 0)));
             for (var index = 0; index < 5; index++) BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(12 + index * 2), 100);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(22), 100);

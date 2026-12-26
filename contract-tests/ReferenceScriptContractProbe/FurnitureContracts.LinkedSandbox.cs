@@ -10,15 +10,18 @@ internal static partial class FurnitureContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var package = new byte[12]; package[4] = 12;
+            var package = new byte[12];
+            package[4] = 12;
             var location = Join(BitConverter.GetBytes(6), new byte[4], BitConverter.GetBytes(256));
             byte[] Reference(string type, uint id, uint basis, uint? linked = null) => Record(type, id,
                 Field("NAME", BitConverter.GetBytes(basis)), Field("DATA", new float[] { 5, 6, 7, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray()),
                 linked is { } target ? Field("XLKR", BitConverter.GetBytes(target)) : []);
             var body = Join(Reference("ACHR", 0x900, 0x700, 0x905), Reference("ACHR", 0x90a, 0x700), Reference("REFR", 0x905, 0x3b));
-            var group = new byte[24 + body.Length]; System.Text.Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + body.Length];
+            System.Text.Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
             body.CopyTo(group, 24);
             File.WriteAllBytes(Path.Combine(directory, "LinkedSandbox.esm"), Join(Header(),
                 Record("NPC_", 0x700, Field("ACBS", new byte[24])), Record("STAT", 0x3b),

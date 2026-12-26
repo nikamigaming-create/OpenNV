@@ -68,7 +68,11 @@ internal sealed partial class ClassicCombatEncounter
 
     private void SetBody(int handle, int hitPoints, int results, int pose)
     {
-        if (handle == PlayerHandle) { _bodies[("", -1)] = new("", -1, Math.Max(1, hitPoints), results, pose); return; }
+        if (handle == PlayerHandle)
+        {
+            _bodies[("", -1)] = new("", -1, Math.Max(1, hitPoints), results, pose);
+            return;
+        }
         _bodies[(_player.MapPath, handle - 1)] = new(_player.MapPath, handle - 1, hitPoints, hitPoints == 0 ? results | ClassicHitFlags.Dead : results & ~ClassicHitFlags.Dead, pose);
     }
 
@@ -96,7 +100,8 @@ internal sealed partial class ClassicCombatEncounter
 
     private void Defeat()
     {
-        _strike = null; Phase = ClassicCombatPhase.Defeated;
+        _strike = null;
+        Phase = ClassicCombatPhase.Defeated;
         ActionChanged?.Invoke("You have died. Return to the menu to start or load a game.");
     }
 
@@ -132,7 +137,8 @@ internal sealed partial class ClassicCombatEncounter
         if (Phase is not (ClassicCombatPhase.Exploration or ClassicCombatPhase.PlayerTurn)) return Phase == ClassicCombatPhase.Defeated ? "You have died." : "Wait for your turn.";
         if (_player.Moving) throw new InvalidOperationException("Finish the current hex before attacking.");
         if (!IsLivingTarget(serial)) throw new InvalidOperationException("There is nobody left to attack there.");
-        var me = Fighter(PlayerHandle); var target = Fighter(serial + 1);
+        var me = Fighter(PlayerHandle);
+        var target = Fighter(serial + 1);
         var options = me.Options(me.Held).ToArray();
         if (options.Length == 0) return "Your injured arms cannot use that.";
         var option = options.FirstOrDefault(row => row.Secondary == UseSecondary) ?? options[0];
@@ -184,12 +190,24 @@ internal sealed partial class ClassicCombatEncounter
     {
         while (_requests.TryPeek(out var request))
         {
-            if (Phase is ClassicCombatPhase.Unknown or ClassicCombatPhase.Defeated) { _requests.Clear(); return; }
-            if (!Able(request.Attacker) || !Able(request.Target) || request.Attacker == request.Target) { _requests.Dequeue(); continue; }
+            if (Phase is ClassicCombatPhase.Unknown or ClassicCombatPhase.Defeated)
+            {
+                _requests.Clear();
+                return;
+            }
+            if (!Able(request.Attacker) || !Able(request.Target) || request.Attacker == request.Target)
+            {
+                _requests.Dequeue();
+                continue;
+            }
             if (Active == false)
             {
                 if (_player.Doors.Conversation is not null) return;
-                if (_player.Moving) { _player.Stop(); return; }
+                if (_player.Moving)
+                {
+                    _player.Stop();
+                    return;
+                }
                 _requests.Dequeue();
                 Begin(request.Attacker, request.Target);
                 BeginTurn();
@@ -220,7 +238,10 @@ internal sealed partial class ClassicCombatEncounter
 
     private void Begin(int attacker, int target)
     {
-        _order.Clear(); _strike = null; _turn = 0; _round = _lastDeed = 1;
+        _order.Clear();
+        _strike = null;
+        _turn = 0;
+        _round = _lastDeed = 1;
         _player.ActorMotion.HaltAll();
         _order.Add(new(attacker, 0, target, true));
         _order.Add(new(target, 0, attacker, true));
@@ -245,7 +266,11 @@ internal sealed partial class ClassicCombatEncounter
     {
         _strike = null;
         if (Phase == ClassicCombatPhase.Defeated) return;
-        if (!Continues()) { Finish(); return; }
+        if (!Continues())
+        {
+            Finish();
+            return;
+        }
         _turn++;
         if (_turn >= _order.Count) NextRound();
         if (Active == true && Phase != ClassicCombatPhase.Defeated) BeginTurn();
@@ -253,9 +278,14 @@ internal sealed partial class ClassicCombatEncounter
 
     private void NextRound()
     {
-        _round++; _turn = 0;
+        _round++;
+        _turn = 0;
         // Enemies who can neither reach nor hit anyone lose interest.
-        if (_round - _lastDeed > IdleRounds) { Finish(); return; }
+        if (_round - _lastDeed > IdleRounds)
+        {
+            Finish();
+            return;
+        }
         _player.Doors.CompleteCombatRound();
         _order.RemoveAll(row => row.Handle != PlayerHandle && !Fighter(row.Handle).Living);
         // Everyone near enough to care gets a chance to take a side.
@@ -267,7 +297,8 @@ internal sealed partial class ClassicCombatEncounter
         while (_requests.TryDequeue(out var request)) if (Able(request.Attacker) && Able(request.Target)) Provoke(request.Attacker, request.Target);
         var sequence = _order.ToDictionary(row => row.Handle, row => (Fighter(row.Handle).Stat(13) + 2 * Fighter(row.Handle).Perk(6), Fighter(row.Handle).Stat(6)));
         var sorted = _order.OrderByDescending(row => sequence[row.Handle].Item1).ThenByDescending(row => sequence[row.Handle].Item2).ToArray();
-        _order.Clear(); _order.AddRange(sorted);
+        _order.Clear();
+        _order.AddRange(sorted);
     }
 
     /// <summary>Whoever is attacking this character's side within its sight.</summary>
@@ -293,18 +324,25 @@ internal sealed partial class ClassicCombatEncounter
     private void Finish()
     {
         _player.AwardCombatExperience(_pendingExperience);
-        _pendingExperience = 0; _strike = null; _order.Clear(); _turn = 0; _round = 0;
+        _pendingExperience = 0;
+        _strike = null;
+        _order.Clear();
+        _turn = 0;
+        _round = 0;
         // Nobody stays down once the fighting stops.
         foreach (var (key, body) in _bodies.ToArray())
             if (body.HitPoints > 0) _bodies[key] = body with { Results = body.Results & ~(ClassicHitFlags.KnockedDown | ClassicHitFlags.KnockedOut | ClassicHitFlags.LoseTurn), Pose = 0 };
         Phase = ClassicCombatPhase.Exploration;
         PlayerActionPoints = _player.Stats.ActionPoints;
-        CommittedExit?.Invoke(); WorldChanged?.Invoke();
+        CommittedExit?.Invoke();
+        WorldChanged?.Invoke();
         ActionChanged?.Invoke("Combat ended.");
     }
 
     internal void RequireScriptedEnd()
-    { if (_strike is not null) throw new NotSupportedException("A script ends combat while an attack is still being played."); }
+    {
+        if (_strike is not null) throw new NotSupportedException("A script ends combat while an attack is still being played.");
+    }
     internal void EndByScript() => Finish();
 
     // Turns.
@@ -314,11 +352,20 @@ internal sealed partial class ClassicCombatEncounter
         {
             var member = _order[_turn];
             var fighter = Fighter(member.Handle);
-            if (!fighter.Living) { if (!Advanceable()) return; continue; }
+            if (!fighter.Living)
+            {
+                if (!Advanceable()) return;
+                continue;
+            }
             var results = fighter.Results;
             if ((results & ClassicHitFlags.KnockedOut) != 0)
             {
-                if (member.OutFor > 1) { _order[_turn] = member with { OutFor = member.OutFor - 1, ActionPoints = 0 }; if (!Advanceable()) return; continue; }
+                if (member.OutFor > 1)
+                {
+                    _order[_turn] = member with { OutFor = member.OutFor - 1, ActionPoints = 0 };
+                    if (!Advanceable()) return;
+                    continue;
+                }
                 results = results & ~ClassicHitFlags.KnockedOut | ClassicHitFlags.KnockedDown;
             }
             var points = fighter.Stat(8);
@@ -326,21 +373,35 @@ internal sealed partial class ClassicCombatEncounter
             if ((results & ClassicHitFlags.KnockedDown) != 0) points = Math.Max(0, points - 3);
             results &= ~(ClassicHitFlags.KnockedDown | ClassicHitFlags.LoseTurn);
             if (results != fighter.Results) SetBody(member.Handle, fighter.HitPoints, results, 0);
-            if (idle) { _order[_turn] = member with { ActionPoints = 0 }; if (!Advanceable()) return; continue; }
+            if (idle)
+            {
+                _order[_turn] = member with { ActionPoints = 0 };
+                if (!Advanceable()) return;
+                continue;
+            }
             _order[_turn] = member with { ActionPoints = points, OutFor = 0 };
             if (fighter.IsPlayer)
             {
-                PlayerActionPoints = points; Phase = ClassicCombatPhase.PlayerTurn;
+                PlayerActionPoints = points;
+                Phase = ClassicCombatPhase.PlayerTurn;
                 ActionChanged?.Invoke($"Your turn. {points} action points.");
                 return;
             }
             Phase = ClassicCombatPhase.ActorTurn;
-            if (Notify(member.Handle, 13, 4) || !Fighter(member.Handle).Living || !_order[_turn].Fighting) { if (!Advanceable()) return; continue; }
+            if (Notify(member.Handle, 13, 4) || !Fighter(member.Handle).Living || !_order[_turn].Fighting)
+            {
+                if (!Advanceable()) return;
+                continue;
+            }
             return;
         }
         bool Advanceable()
         {
-            if (!Continues()) { Finish(); return false; }
+            if (!Continues())
+            {
+                Finish();
+                return false;
+            }
             if (++_turn >= _order.Count) NextRound();
             return Active == true;
         }
@@ -351,7 +412,10 @@ internal sealed partial class ClassicCombatEncounter
     {
         if (handle == PlayerHandle || !_player.Actors.Contains(handle - 1)) return false;
         try { return _player.Actors.Dispatch(handle - 1, action, parameter, source, hitPoints: hitPoints); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException) { return false; }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)
+        {
+            return false;
+        }
     }
 
     internal void AdvanceAction(double seconds)
@@ -388,7 +452,8 @@ internal sealed partial class ClassicCombatEncounter
             if (option.Type == ClassicAttackOption.Throw)
                 _player.Inventory.Move(item, option.Blast > 0 ? ClassicItemLocation.Removed : ClassicItemLocation.Ground(_player.MapPath, Math.Max(0, strike.LandingTile), attacker.Elevation));
         }
-        _strike = strike; Phase = ClassicCombatPhase.AttackPending;
+        _strike = strike;
+        Phase = ClassicCombatPhase.AttackPending;
     }
 
     private void Face(int handle, int rotation)
@@ -404,7 +469,10 @@ internal sealed partial class ClassicCombatEncounter
         {
             var body = Fighter(wound.Handle);
             if (!body.Living) continue;
-            if (wound.Damage == 0 && wound.Flags == 0 && wound.HitPoints != 0) { if (wound.Handle == strike.Target && !strike.Hit) report.Add($"{Name(strike.Attacker)} missed{(strike.Attacker == PlayerHandle ? "" : " " + Name(wound.Handle))}."); }
+            if (wound.Damage == 0 && wound.Flags == 0 && wound.HitPoints != 0)
+            {
+                if (wound.Handle == strike.Target && !strike.Hit) report.Add($"{Name(strike.Attacker)} missed{(strike.Attacker == PlayerHandle ? "" : " " + Name(wound.Handle))}.");
+            }
             else report.Add($"{(body.IsPlayer ? "You were" : body.Name + " was")} hit for {wound.Damage}{(strike.Critical && wound.Handle == strike.Target ? " critical" : "")} damage{(wound.HitPoints == 0 && !body.IsPlayer ? " and died" : "")}.");
             var left = wound.HitPoints == 0 ? 0 : Math.Max(0, body.HitPoints - wound.Damage);
             if (!body.IsPlayer)
@@ -414,7 +482,15 @@ internal sealed partial class ClassicCombatEncounter
             }
             SetBody(wound.Handle, left, body.Results | wound.Flags & ClassicHitFlags.Lasting, left == 0 || (wound.Flags & 3) != 0 ? wound.Animation : 0);
             if ((wound.Flags & ClassicHitFlags.KnockedOut) != 0) Update(wound.Handle, member => member with { OutFor = Math.Max(1, (35 - 3 * body.Stat(2) + 4) / 5) });
-            if (body.IsPlayer) { _player.SetCombatHealth(left); if (left == 0) { Defeat(); return; } }
+            if (body.IsPlayer)
+            {
+                _player.SetCombatHealth(left);
+                if (left == 0)
+                {
+                    Defeat();
+                    return;
+                }
+            }
             else if (left == 0) Bury(wound.Handle, strike.Attacker);
             else if (wound.Handle != strike.Attacker) Provoke(wound.Handle, strike.Attacker);
         }
@@ -432,7 +508,11 @@ internal sealed partial class ClassicCombatEncounter
     private void Bury(int handle, int killer)
     {
         var body = Fighter(handle);
-        if (Fighter(killer).Team == 0) { _pendingExperience = checked(_pendingExperience + body.Experience); Kills++; }
+        if (Fighter(killer).Team == 0)
+        {
+            _pendingExperience = checked(_pendingExperience + body.Experience);
+            Kills++;
+        }
         _player.Doors.RemoveActorTimers(handle - 1);
         _player.Actors.Retire(handle - 1);
         Update(handle, member => member with { Fighting = false, ActionPoints = 0 });
@@ -534,7 +614,11 @@ internal sealed partial class ClassicCombatEncounter
             if (row.Target != 0) _ = Fighter(row.Target);
             _order.Add(row);
         }
-        _turn = saved.Turn; _round = _lastDeed = saved.Round; _pendingExperience = saved.PendingExperience; Kills = saved.Kills;
-        PlayerActionPoints = saved.PlayerActionPoints; Phase = saved.Phase;
+        _turn = saved.Turn;
+        _round = _lastDeed = saved.Round;
+        _pendingExperience = saved.PendingExperience;
+        Kills = saved.Kills;
+        PlayerActionPoints = saved.PlayerActionPoints;
+        Phase = saved.Phase;
     }
 }

@@ -10,7 +10,8 @@ internal partial class RuntimeNativePlayer
     /// <summary>How far somebody is from a blow, and how far a blow reaches.</summary>
     private (float Distance, float Reach) MeleeDistance(FalloutWeaponPresentation weapon, RuntimeNativeActorCombat actor)
     {
-        var (attacker, reach) = MeleeReach(weapon); return (FalloutActorMeleeSelection.Distance(attacker, actor.PlayerMeleeGeometry), reach);
+        var (attacker, reach) = MeleeReach(weapon);
+        return (FalloutActorMeleeSelection.Distance(attacker, actor.PlayerMeleeGeometry), reach);
     }
 
     private (FalloutMeleeActorGeometry Attacker, float Reach) MeleeReach(FalloutWeaponPresentation weapon)
@@ -46,7 +47,8 @@ internal partial class RuntimeNativePlayer
             var offset = target.Position - attacker.Position;
             var angle = FalloutActorMeleeSelection.Angle(offset, facing);
             if (angle > bestAngle || !FalloutActorMeleeSelection.InCone(angle, offset.Length(), cone, UnitsToMeters, actor.Dead, deadMultiplier)) continue;
-            selected = actor; bestAngle = angle;
+            selected = actor;
+            bestAngle = angle;
         }
         // Native chooses the bearing candidate before checking player sight;
         // it does not try progressively farther targets through an occluder.

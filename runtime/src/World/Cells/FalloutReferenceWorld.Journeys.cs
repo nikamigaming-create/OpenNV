@@ -35,7 +35,11 @@ internal sealed partial class FalloutReferenceWorld
         _called.Add(actor);
     }
 
-    private void ForgetWay(FalloutFormKey actor) { Get(actor).Journey = null; _ways.Remove(actor); }
+    private void ForgetWay(FalloutFormKey actor)
+    {
+        Get(actor).Journey = null;
+        _ways.Remove(actor);
+    }
 
     private FalloutReferenceInstance[] Travellers() => [.. _actorInstances.Where(actor => actor.Journey is not null)];
 
@@ -49,23 +53,43 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>One more step for everybody who is on the road. Returns the first who came into sight.</summary>
     private FalloutFormKey? MoveTravellers(Around around)
     {
-        FalloutFormKey? came = null; var travellers = Travellers(); FindLed(travellers);
+        FalloutFormKey? came = null;
+        var travellers = Travellers();
+        FindLed(travellers);
         _strideTurn = (_strideTurn + 1) % 10;
         for (var turn = 0; turn < travellers.Length; turn++)
         {
             var actor = travellers[turn].Reference;
             try
             {
-                if (IsResident(actor)) { ForgetWay(actor); continue; }
-                var state = Get(actor); var now = UnseenNow;
+                if (IsResident(actor))
+                {
+                    ForgetWay(actor);
+                    continue;
+                }
+                var state = Get(actor);
+                var now = UnseenNow;
                 if (state.Journey is not { } journey) continue;
                 // Whoever walks on the far side of the world is moved on less often, by longer strides.
                 if (turn % 10 != _strideTurn && TravelRegion(Placement(actor).Cell) != TravelRegion(around.Scene.Cell.FormKey)) continue;
-                if (!RoutineFree(actor)) { state.Journey = journey with { Hour = now }; continue; }
-                if (UnloadedPackages!.Assigned(actor) is var (busy, over) && (busy != journey.Package || over)) { ForgetWay(actor); _called.Add(actor); continue; }
+                if (!RoutineFree(actor))
+                {
+                    state.Journey = journey with { Hour = now };
+                    continue;
+                }
+                if (UnloadedPackages!.Assigned(actor) is var (busy, over) && (busy != journey.Package || over))
+                {
+                    ForgetWay(actor);
+                    _called.Add(actor);
+                    continue;
+                }
                 if (!PortalsRead) continue;
                 var stride = Step(actor, around, false, out var spare);
-                if (stride == Stride.There) { Conclude(actor, records.GetEffective(journey.Package), now, spare, journey.Leading); if (LiveOn(actor, around, spare)) came ??= actor; }
+                if (stride == Stride.There)
+                {
+                    Conclude(actor, records.GetEffective(journey.Package), now, spare, journey.Leading);
+                    if (LiveOn(actor, around, spare)) came ??= actor;
+                }
                 else if (stride == Stride.InSight) came ??= actor;
             }
             catch (Exception error) when (RoutineFault(error)) { }
@@ -76,20 +100,27 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Has one person out of sight do whatever is due, several routines in a row if they are short. True when it brought them into sight.</summary>
     private bool LiveOn(FalloutFormKey actor, Around around, double? spare = null)
     {
-        var packages = UnloadedPackages!; var now = UnseenNow; var called = _called.Remove(actor);
+        var packages = UnloadedPackages!;
+        var now = UnseenNow;
+        var called = _called.Remove(actor);
         try
         {
             CoolDown(actor);
             for (var turn = 0; turn < RoutinesInARow; turn++)
             {
                 if (IsResident(actor) || !RoutineFree(actor) || _led.Contains(actor)) return false;
-                var state = Get(actor); var (active, done) = packages.Assigned(actor);
+                var state = Get(actor);
+                var (active, done) = packages.Assigned(actor);
                 var record = !called && !done && active is { } held && KeepsTo(actor, held) ? records.GetEffective(held) : packages.Due(actor, settle: true);
                 called = false;
                 if (state.Journey is { } former && former.Package != record?.FormKey) ForgetWay(actor);
                 if (record is null)
                 {
-                    if (active is not null && Matters(state, active, null)) { LeaveOff(actor); packages.TakeUp(actor, null); }
+                    if (active is not null && Matters(state, active, null))
+                    {
+                        LeaveOff(actor);
+                        packages.TakeUp(actor, null);
+                    }
                     return false;
                 }
                 var fresh = active != record.FormKey;
@@ -108,7 +139,11 @@ internal sealed partial class FalloutReferenceWorld
                     LeaveOff(actor);
                     if (fresh) packages.TakeUp(actor, record);
                     // The script of a new routine may have moved them or given them something else to do.
-                    if (_called.Contains(actor)) { called = _called.Remove(actor); continue; }
+                    if (_called.Contains(actor))
+                    {
+                        called = _called.Remove(actor);
+                        continue;
+                    }
                     if (!RoutineFree(actor)) return false;
                 }
                 if (stays)
@@ -122,16 +157,22 @@ internal sealed partial class FalloutReferenceWorld
                 if (state.Journey is { } journey)
                 {
                     if (TravelRegion(journey.Goal.Cell) != TravelRegion(goal!.Cell) || Apart(journey.Goal, goal) > RoutineNear / 4)
-                    { state.Journey = journey with { Goal = goal }; _ways.Remove(actor); }
+                    {
+                        state.Journey = journey with { Goal = goal };
+                        _ways.Remove(actor);
+                    }
                 }
                 else
                 {
-                    var hours = HoursUnderway(actor, record, fresh ? active : null, now, spare); atOnce = double.IsInfinity(hours) || HoursPassed is null; // with no clock nobody is ever on the road
+                    var hours = HoursUnderway(actor, record, fresh ? active : null, now, spare);
+                    atOnce = double.IsInfinity(hours) || HoursPassed is null; // with no clock nobody is ever on the road
                     state.Journey = new(record.FormKey, goal!, atOnce ? now : now - hours);
                 }
-                var leading = state.Journey.Leading; var stride = Step(actor, around, atOnce, out var left);
+                var leading = state.Journey.Leading;
+                var stride = Step(actor, around, atOnce, out var left);
                 if (stride != Stride.There) return stride == Stride.InSight;
-                Conclude(actor, record, now, left, leading); spare = left;
+                Conclude(actor, record, now, left, leading);
+                spare = left;
                 if (!ending) return false;
             }
             return false;
@@ -142,7 +183,8 @@ internal sealed partial class FalloutReferenceWorld
     // What must be seen through is not dropped for something else, unless a script says so.
     internal bool KeepsTo(FalloutFormKey actor, FalloutFormKey package)
     {
-        var state = Get(actor); var record = records.GetEffective(package);
+        var state = Get(actor);
+        var record = records.GetEffective(package);
         return FalloutPackageEnding.IsSeenThrough(record) && FalloutPackageEnding.OnArrival(records, record) &&
             (state.ScriptPackage is null || (state.ScriptPackage == package) != state.ScriptPackageOver);
     }
@@ -186,13 +228,33 @@ internal sealed partial class FalloutReferenceWorld
         var state = Get(actor);
         var here = WhereLeft(actor);
         RiseFromSeat(actor);
-        if (state.SandboxMarker is { } marker) { if (OwnsIdleMarker(marker.Marker, 0, actor)) ReleaseIdleMarker(marker.Marker, 0, actor); state.SandboxMarker = null; }
+        if (state.SandboxMarker is { } marker)
+        {
+            if (OwnsIdleMarker(marker.Marker, 0, actor)) ReleaseIdleMarker(marker.Marker, 0, actor);
+            state.SandboxMarker = null;
+        }
         if (state.PackageMotion is not null) state.Placement = here;
-        state.PackageMotion = null; state.PackageIdle = null; state.IdleRequests = null; state.DialogueContinuation = null; state.SandboxRescan = null; state.CreatureScriptIdle = null;
-        state.PackageBindingFailure = null; state.SelectionFailure = null; state.PendingPackageSelection = null; state.PendingSandboxStart = null;
-        state.SandboxAdmissionFailure = null; state.InterruptedSandboxAdmission = null; state.SandboxMotionFailure = null; state.DeferredPackageContinuation = null;
-        if (state.HeadTrackingCaptureBlocker is null) { state.HeadTracking = null; state.HeadTrackingRequired = false; }
-        state.Animation.Forget(); UnloadedPackages?.Forget(actor);
+        state.PackageMotion = null;
+        state.PackageIdle = null;
+        state.IdleRequests = null;
+        state.DialogueContinuation = null;
+        state.SandboxRescan = null;
+        state.CreatureScriptIdle = null;
+        state.PackageBindingFailure = null;
+        state.SelectionFailure = null;
+        state.PendingPackageSelection = null;
+        state.PendingSandboxStart = null;
+        state.SandboxAdmissionFailure = null;
+        state.InterruptedSandboxAdmission = null;
+        state.SandboxMotionFailure = null;
+        state.DeferredPackageContinuation = null;
+        if (state.HeadTrackingCaptureBlocker is null)
+        {
+            state.HeadTracking = null;
+            state.HeadTrackingRequired = false;
+        }
+        state.Animation.Forget();
+        UnloadedPackages?.Forget(actor);
         state.ProcedureCaptureBlocker = null;
     }
 
@@ -213,7 +275,8 @@ internal sealed partial class FalloutReferenceWorld
         if (state.Injury?.Dead == true || state.Ragdoll is not null) return lost;
         if (lost is null && PendingProcedureCapture(state) && state.DeferredPackageContinuation?.CanCapture(state) != true) lost = state.ProcedureCaptureBlocker ?? "a gesture in mid-course";
         if (lost is null) return null;
-        BeginAnew(actor); LeaveSight(actor);
+        BeginAnew(actor);
+        LeaveSight(actor);
         return lost;
     }
 
@@ -225,20 +288,31 @@ internal sealed partial class FalloutReferenceWorld
     {
         // A seat is kept for as long as the routine it belongs to lasts.
         if (Get(actor).FurnitureContinuation is { } seated && seated.Assignment.Package == record.FormKey) return null;
-        var procedure = FalloutPackageData.Read(record).Procedure; var location = FalloutPackageLocation.Read(record);
-        FalloutFormKey? place = null; var radius = location?.Radius ?? 0;
+        var procedure = FalloutPackageData.Read(record).Procedure;
+        var location = FalloutPackageLocation.Read(record);
+        FalloutFormKey? place = null;
+        var radius = location?.Radius ?? 0;
         switch (procedure)
         {
             case 1 or 7 or 2 when !leading:
                 if ((procedure == 2 ? Charge(actor, record) ?? (FalloutPackageTarget.Read(record) is { Type: 0, Form: { } led } && records.RuntimeFormId(led) == 0x14 ? records.RuntimeFormKey(0x14) : null) : Leader(actor, record)) is not { } one)
-                { if (procedure != 2) return null; break; }
-                place = one; radius = Math.Min(FalloutPackageTarget.Read(record).CountOrDistance, (int)RoutineNear); break;
-            case 15 when location is null: place = FalloutPackageTarget.Read(record).Form; break;
+                {
+                    if (procedure != 2) return null;
+                    break;
+                }
+                place = one;
+                radius = Math.Min(FalloutPackageTarget.Read(record).CountOrDistance, (int)RoutineNear);
+                break;
+            case 15 when location is null:
+                place = FalloutPackageTarget.Read(record).Form;
+                break;
             case 0 when !FalloutFindPackage.SeeksFurniture(records, record):
                 try { place = FindTarget(actor, record.FormKey); }
                 catch (Exception error) when (RoutineFault(error)) { ending = false; } // they look around where they were told to
                 break;
-            case 8 when location is null: place = UsedThing(actor, record); break;
+            case 8 when location is null:
+                place = UsedThing(actor, record);
+                break;
             case 13 when ending: return UnseenBeat(actor, record) is { } beat ? Standing(beat.Circular ? beat.Points[0].Reference : beat.Points[^1].Reference) : null;
         }
         if (place is null)
@@ -250,16 +324,22 @@ internal sealed partial class FalloutReferenceWorld
             place = PackagePlace(actor, location.Type, location.Form);
         }
         if (place is not { } target || target == actor) return null;
-        if (Standing(target, alive: procedure is 1 or 2 or 7 or 15) is not { } goal) { ending = false; return null; } // nothing to go to: they wait for it
+        if (Standing(target, alive: procedure is 1 or 2 or 7 or 15) is not { } goal)
+        {
+            ending = false;
+            return null;
+        } // nothing to go to: they wait for it
         // Nobody stands in another's shoes: each takes a spot of their own around it.
-        var angle = actor.ObjectId * 2.399963f; var reach = Math.Clamp(radius * .5f, 56, 320) * (.5f + actor.ObjectId % 7 / 14f);
+        var angle = actor.ObjectId * 2.399963f;
+        var reach = Math.Clamp(radius * .5f, 56, 320) * (.5f + actor.ObjectId % 7 / 14f);
         return goal with { Position = [goal.Position[0] + MathF.Cos(angle) * reach, goal.Position[1] + MathF.Sin(angle) * reach, goal.Position[2]] };
     }
 
     private FalloutReferencePlacement? Standing(FalloutFormKey one, bool alive = false)
     {
         if (records.RuntimeFormId(one) == 0x14) return LivePlayer?.Invoke()?.Copy();
-        var person = records.GetEffective(one).Signature != "REFR"; var state = Get(one);
+        var person = records.GetEffective(one).Signature != "REFR";
+        var state = Get(one);
         return state.Deleted || person && (!IsEnabled(one) || alive && state.Injury?.Dead == true) ? null : PlacementOf(one);
     }
 
@@ -303,12 +383,17 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Moves one traveller along to where they are by now. What is left of the time once they are there is told in hours.</summary>
     private Stride Step(FalloutFormKey actor, Around around, bool atOnce, out double spare)
     {
-        var state = Get(actor); var journey = state.Journey!; var now = UnseenNow; var record = records.GetEffective(journey.Package); spare = 0;
+        var state = Get(actor);
+        var journey = state.Journey!;
+        var now = UnseenNow;
+        var record = records.GetEffective(journey.Package);
+        spare = 0;
         var charge = journey.Leading ? Charge(actor, record) : null;
         if (!atOnce && !_ways.ContainsKey(actor) && PlanWay(actor, record, journey) is { } planned) _ways.Add(actor, planned);
         if (!atOnce && _ways.TryGetValue(actor, out var way))
         {
-            var speed = UnloadedPackages!.Speed(actor, FalloutPackageEnding.Runs(record)); var (leg, along) = (way.Leg, way.Along);
+            var speed = UnloadedPackages!.Speed(actor, FalloutPackageEnding.Runs(record));
+            var (leg, along) = (way.Leg, way.Along);
             var left = way.Walk(Math.Max(0, now - journey.Hour) * speed);
             var at = OnLand(way.Here);
             if (around.Player is { } player && Within(around, at))
@@ -316,14 +401,20 @@ internal sealed partial class FalloutReferenceWorld
                 if (Entrance(actor, way, around, player) is not { } entrance)
                 {
                     // They would appear out of nothing in full view: they wait for a better moment.
-                    way.Return(leg, along); state.Journey = journey with { Hour = now }; return Stride.Walking;
+                    way.Return(leg, along);
+                    state.Journey = journey with { Hour = now };
+                    return Stride.Walking;
                 }
-                ForgetWay(actor); Put(actor, entrance, around); if (charge is { } beside && !IsResident(beside)) Put(beside, Aside(entrance), around);
+                ForgetWay(actor);
+                Put(actor, entrance, around);
+                if (charge is { } beside && !IsResident(beside)) Put(beside, Aside(entrance), around);
                 return Stride.InSight;
             }
             if (left is null)
             {
-                state.Journey = journey with { Hour = now }; Put(actor, at, around); if (charge is { } led && !IsResident(led)) Put(led, Aside(at), around);
+                state.Journey = journey with { Hour = now };
+                Put(actor, at, around);
+                if (charge is { } led && !IsResident(led)) Put(led, Aside(at), around);
                 return Stride.Walking;
             }
             spare = speed > 0 ? left.Value / speed : 0;
@@ -333,12 +424,20 @@ internal sealed partial class FalloutReferenceWorld
             // The other end of the land has no door to come through: such a one is only ever set down where nobody looks.
             if (around.Player is { } player && Within(around, journey.Goal))
             {
-                if (From(journey.Goal, player) <= RoutineUnseen) { state.Journey = journey with { Hour = now }; return Stride.Walking; }
-                ForgetWay(actor); Put(actor, journey.Goal, around); return Stride.InSight;
+                if (From(journey.Goal, player) <= RoutineUnseen)
+                {
+                    state.Journey = journey with { Hour = now };
+                    return Stride.Walking;
+                }
+                ForgetWay(actor);
+                Put(actor, journey.Goal, around);
+                return Stride.InSight;
             }
             spare = atOnce ? double.PositiveInfinity : Math.Max(0, now - journey.Hour);
         }
-        ForgetWay(actor); Put(actor, journey.Goal, around); if (charge is { } companion && !IsResident(companion)) Put(companion, Aside(journey.Goal), around);
+        ForgetWay(actor);
+        Put(actor, journey.Goal, around);
+        if (charge is { } companion && !IsResident(companion)) Put(companion, Aside(journey.Goal), around);
         return Stride.There;
     }
 
@@ -355,7 +454,8 @@ internal sealed partial class FalloutReferenceWorld
         if (way.Current.Arrival is { } door && Within(around, door)) return door;
         for (var along = way.Along - 256; !interior && along > 0; along -= 256)
         {
-            var at = OnLand(way.Current.At(along)); if (!Within(around, at)) break;
+            var at = OnLand(way.Current.At(along));
+            if (!Within(around, at)) break;
             if (From(at, player) > RoutineUnseen) return at;
         }
         return null;
@@ -367,7 +467,10 @@ internal sealed partial class FalloutReferenceWorld
     /// </summary>
     private FalloutUnseenWay? PlanWay(FalloutFormKey actor, FalloutPluginRecord record, FalloutActorJourney journey)
     {
-        var legs = new List<FalloutUnseenLeg>(); var here = Placement(actor); FalloutReferencePlacement? arrival = null; var goal = journey.Goal;
+        var legs = new List<FalloutUnseenLeg>();
+        var here = Placement(actor);
+        FalloutReferencePlacement? arrival = null;
+        var goal = journey.Goal;
         FalloutUnseenLeg Leg(float[] to, float turn) => new(here.Cell, Path(here.Cell, here.Position, to), turn, arrival);
         var beat = FalloutPackageData.Read(record).Procedure == 13 && FalloutPackageEnding.OnArrival(records, record) ? UnseenBeat(actor, record) : null;
         if (beat is not null) goal = Placement(beat.Points[0].Reference);
@@ -387,7 +490,8 @@ internal sealed partial class FalloutReferenceWorld
         legs.Add(Leg(goal.Position, goal.RotationRadians[2]));
         if (beat is not null && beat.Points.Count > 1)
         {
-            var points = beat.Points.Select(point => point.Position); if (beat.Circular) points = points.Append(beat.Points[0].Position);
+            var points = beat.Points.Select(point => point.Position);
+            if (beat.Circular) points = points.Append(beat.Points[0].Position);
             legs.Add(new(goal.Cell, [.. points], journey.Goal.RotationRadians[2], null));
         }
         return new(legs);
@@ -396,7 +500,10 @@ internal sealed partial class FalloutReferenceWorld
     private IReadOnlyList<float[]> Path(FalloutFormKey cell, float[] from, float[] to)
     {
         if (_travelNavigation.TryGetValue(TravelRegion(cell), out var map) && FalloutUnseenLeg.Apart(from, to) < 4 * 4096)
-            try { return [from, .. map.FindPath(new(from[0], from[1], from[2]), new Vector3(to[0], to[1], to[2])).Select(point => new[] { point.X, point.Y, point.Z }), to]; }
+            try
+            {
+                return [from, .. map.FindPath(new(from[0], from[1], from[2]), new Vector3(to[0], to[1], to[2])).Select(point => new[] { point.X, point.Y, point.Z }), to];
+            }
             catch (Exception error) when (RoutineFault(error)) { }
         return [from, to];
     }
@@ -413,23 +520,30 @@ internal sealed partial class FalloutReferenceWorld
     // Around the player the place is told that somebody came or went; elsewhere nothing has to be put together anew.
     private void Put(FalloutFormKey actor, FalloutReferencePlacement at, Around around)
     {
-        var state = Get(actor); at = OnLand(at);
+        var state = Get(actor);
+        at = OnLand(at);
         if (Within(around, at) || Within(around, Placement(actor)))
         {
-            var journey = state.Journey; var way = _ways.GetValueOrDefault(actor);
+            var journey = state.Journey;
+            var way = _ways.GetValueOrDefault(actor);
             if (Occupied(state)) LeaveOff(actor);
             SetPlacement(actor, Within(around, at) ? RoutineStand(actor, at) : at);
-            state.Journey = journey; if (way is not null) _ways[actor] = way;
+            state.Journey = journey;
+            if (way is not null) _ways[actor] = way;
             return;
         }
         if (_led.Contains(actor) && Occupied(state)) LeaveOff(actor);
-        at.Validate(); state.Placement = at.Copy(); state.RegionCellAttached = false;
+        at.Validate();
+        state.Placement = at.Copy();
+        state.RegionCellAttached = false;
     }
 
     // They are there. Whoever fetches somebody first now leads them on; everyone else does what they came for.
     private void Conclude(FalloutFormKey actor, FalloutPluginRecord record, double now, double spare, bool led)
     {
-        var state = Get(actor); var package = FalloutScriptPackage.Read(record); var ends = FalloutPackageEnding.OnArrival(records, record);
+        var state = Get(actor);
+        var package = FalloutScriptPackage.Read(record);
+        var ends = FalloutPackageEnding.OnArrival(records, record);
         switch (package.Procedure)
         {
             case 2 when ends && !led && Charge(actor, record) is { } charge && !IsResident(charge) && Apart(PlacementOf(charge), Placement(actor)) < RoutineNear / 2 &&
@@ -437,19 +551,25 @@ internal sealed partial class FalloutReferenceWorld
                 var last = true;
                 if (UnseenGoal(actor, record, leading: true, ref last) is { } destination && RoutineFree(charge) && !_led.Contains(charge))
                 {
-                    LeaveOff(charge); ForgetWay(charge); _led.Add(charge);
+                    LeaveOff(charge);
+                    ForgetWay(charge);
+                    _led.Add(charge);
                     state.Journey = new(record.FormKey, destination, double.IsFinite(spare) ? now - spare : now - 24 * 365, Leading: true);
                     return;
                 }
                 break;
-            case 0 when ends: TakeFound(actor, record, UnloadedPackages!.Level, UnloadedPackages.Globals); break;
+            case 0 when ends:
+                TakeFound(actor, record, UnloadedPackages!.Level, UnloadedPackages.Globals);
+                break;
             case 8 when ends && UsedThing(actor, record) is { } thing:
                 if (UnloadedPackages!.Use?.Invoke(actor, thing) != true) FalloutPackageParts.Report(record.FormKey, "using a thing with nobody there to see it");
                 break;
             case 13 when ends:
                 foreach (var point in UnseenBeat(actor, record)?.Points ?? []) if (point.Arrival is { } reached) UnloadedPackages!.Reach(actor, reached);
                 break;
-            case 15 when ends: FalloutPackageParts.Report(record.FormKey, "a talk that nobody was there to hear"); break;
+            case 15 when ends:
+                FalloutPackageParts.Report(record.FormKey, "a talk that nobody was there to hear");
+                break;
         }
         _ = RequirePackageDoorActions(actor, package, "PLDT");
         if (ends) UnloadedPackages!.Finish(actor);

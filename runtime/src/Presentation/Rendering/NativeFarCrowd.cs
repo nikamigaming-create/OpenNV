@@ -15,7 +15,9 @@ internal sealed class NativeFarCrowd
 
     internal NativeFarCrowd(Node3D country, IReadOnlyList<NativeFarThing> things, Func<int, Vector3> light)
     {
-        _things = things; _places = new float[things.Count * Numbers]; var model = things[0].Model;
+        _things = things;
+        _places = new float[things.Count * Numbers];
+        var model = things[0].Model;
         _crowd = NativeHold.Keep(new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -42,7 +44,8 @@ internal sealed class NativeFarCrowd
         foreach (var thing in _things)
         {
             if (!thing.Stands) continue;
-            var to = _places.AsSpan(Count++ * Numbers, Numbers); var (place, color) = (thing.Place, light(thing.Light));
+            var to = _places.AsSpan(Count++ * Numbers, Numbers);
+            var (place, color) = (thing.Place, light(thing.Light));
             for (var row = 0; row < 3; row++)
             {
                 (to[row * 4], to[row * 4 + 1], to[row * 4 + 2]) = (place.Basis.X[row], place.Basis.Y[row], place.Basis.Z[row]);
@@ -51,7 +54,8 @@ internal sealed class NativeFarCrowd
             (to[12], to[13], to[14], to[15]) = (thing.Beside, color.X, color.Y, color.Z);
         }
         RenderingServer.MultimeshSetBuffer(_crowd.GetRid(), _places);
-        _crowd.VisibleInstanceCount = Count; _node.Visible = Count != 0;
+        _crowd.VisibleInstanceCount = Count;
+        _node.Visible = Count != 0;
     }
 
     private static Aabb Bounds(IReadOnlyList<NativeFarThing> things)

@@ -33,20 +33,31 @@ public partial class NativeAuthoredRagdollAudit
         int fell = 0, refused = 0, absent = 0;
         foreach (var (path, (actor, count)) in bodies.OrderBy(row => row.Key, StringComparer.OrdinalIgnoreCase))
         {
-            if (!content.TryRead(path, null, out var bytes, out _)) { absent++; GD.Print($"OPENNV_BODY_ABSENT {path} actors={count}"); continue; }
-            var body = new Node3D(); AddChild(body);
+            if (!content.TryRead(path, null, out var bytes, out _))
+            {
+                absent++;
+                GD.Print($"OPENNV_BODY_ABSENT {path} actors={count}");
+                continue;
+            }
+            var body = new Node3D();
+            AddChild(body);
             try
             {
-                var skeleton = RuntimeNativeNifMeshBuilder.BuildActorSkeleton(bytes, .0142875f); body.AddChild(skeleton.Node);
+                var skeleton = RuntimeNativeNifMeshBuilder.BuildActorSkeleton(bytes, .0142875f);
+                body.AddChild(skeleton.Node);
                 var parts = actor.Signature == "CREA" && actor.ReadSubrecords().Any(field => field.Signature == "PNAM")
                     ? FalloutBodyPartData.Read(records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "PNAM"))).Parts
                     : FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d))).Parts;
                 var rig = RuntimeNativeActorRagdoll.Prepare(body, skeleton, new Fallen(actor.FormKey), content, path, 2, 3, parts);
                 rig.Activate();
-                Require(rig.Active, "The body did not start to fall."); fell++;
+                Require(rig.Active, "The body did not start to fall.");
+                fell++;
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or FileNotFoundException)
-            { refused++; GD.Print($"OPENNV_BODY_REFUSED {path} actors={count} first={actor.FormKey} {error.Message}"); }
+            {
+                refused++;
+                GD.Print($"OPENNV_BODY_REFUSED {path} actors={count} first={actor.FormKey} {error.Message}");
+            }
             finally { body.Free(); }
         }
         GD.Print($"OPENNV_EVERY_BODY kinds={bodies.Count} fell={fell} refused={refused} absent={absent}");

@@ -53,7 +53,14 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
     /// <summary>Lets go of a talk that cannot go on, so that the next one can begin.</summary>
     internal void Abandon()
     {
-        Phase = "closed"; Error = null; Info = null; Outcome = null; Choices = []; ResponseIndex = 0; _again = []; _ending = false;
+        Phase = "closed";
+        Error = null;
+        Info = null;
+        Outcome = null;
+        Choices = [];
+        ResponseIndex = 0;
+        _again = [];
+        _ending = false;
     }
 
     internal void CompleteResponse()
@@ -65,7 +72,12 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
             Phase = "results";
             if ((Info.Flags & 8) == 0) results(Info, false);
             foreach (var topic in Info.AddedTopics) _added.Add(topic);
-            if (_ending) { Phase = "closed"; Choices = []; return; }
+            if (_ending)
+            {
+                Phase = "closed";
+                Choices = [];
+                return;
+            }
             foreach (var follow in Info.FollowUps)
             {
                 var next = FalloutDialogueTopic.Decode(records.GetEffective(follow));
@@ -74,7 +86,12 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 Begin(FalloutDialogueTopic.Said(next));
                 return;
             }
-            if ((Info.Flags & 1) != 0) { Phase = "closed"; Choices = []; return; }
+            if ((Info.Flags & 1) != 0)
+            {
+                Phase = "closed";
+                Choices = [];
+                return;
+            }
             // Explicit link order is authored in TCLT. PNAM priority orders the
             // discovered default list, not the author's explicit choice list.
             IEnumerable<FalloutFormKey> topics = Info.Choices.Count != 0 ? Info.Choices : _again.Any(topic => Select(topic) is not null) ? _again : FalloutDialogueTopic.DefaultTopics(records).Concat(_added)
@@ -89,7 +106,9 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 choices.Add(new(topic, next.Record.FormKey, Odds?.Invoke(next) is { } odds ? odds + " " + text : text, Heard.Contains(next.Record.FormKey)));
             }
             // With nothing left to ask, not even a goodbye, the talk is over.
-            _again = []; Choices = choices; Phase = choices.Count == 0 ? "closed" : "choices";
+            _again = [];
+            Choices = choices;
+            Phase = choices.Count == 0 ? "closed" : "choices";
         });
     }
 
@@ -109,7 +128,8 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 if (!works)
                 {
                     // Nobody is asked the same thing twice. Everybody's refusals stand together in one topic of their own.
-                    _said.Add(info.Record.FormKey); _ending = false;
+                    _said.Add(info.Record.FormKey);
+                    _ending = false;
                     _again = Choices.Select(choice => choice.Topic).Where(other => other != topic).ToArray();
                     info = Select(_refusals ??= FalloutDialogueTopic.Find(records, "DIAL", "SpeechChallengeFailure").FormKey) ??
                         throw new NotSupportedException($"Nobody has a line for {_speaker} not being persuaded.");
@@ -117,13 +137,18 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
                 outcome = Verdict?.Invoke(works);
             }
             Chosen?.Invoke(info);
-            Begin(info); Outcome = outcome;
+            Begin(info);
+            Outcome = outcome;
         });
     }
 
     private void Begin(FalloutDialogueInfo info)
     {
-        Info = info; Outcome = null; Choices = []; ResponseIndex = 0; Phase = "results";
+        Info = info;
+        Outcome = null;
+        Choices = [];
+        ResponseIndex = 0;
+        Phase = "results";
         if (info.IsLimited) _said.Add(info.Record.FormKey);
         results(info, true);
         if ((info.Flags & 8) != 0) results(info, false);
@@ -146,7 +171,12 @@ internal sealed class FalloutConversation(FalloutPluginStack records, FalloutQue
         if (_mutating || Error is not null) throw new InvalidOperationException("Conversation cannot repeat or recursively execute a failed transition.");
         _mutating = true;
         try { action(); }
-        catch (Exception error) { Error = error.Message; Phase = "failed"; throw; }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            Phase = "failed";
+            throw;
+        }
         finally { _mutating = false; }
     }
 }

@@ -17,7 +17,8 @@ internal sealed record FalloutActorSelectionFailure(FalloutFormKey Candidate, st
                 !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved failed AI selection is invalid.");
         FalloutActorFurnitureContinuation.ValidatePose(Pose);
-        Retirement.Validate(); Blink?.Validate();
+        Retirement.Validate();
+        Blink?.Validate();
     }
 
     internal void Validate(FalloutPluginStack records, FalloutReferenceInstance actor)

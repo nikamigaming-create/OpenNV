@@ -46,7 +46,8 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
             for (var y = 0; y < count.Y; y++)
                 for (var z = 0; z < count.Z; z++)
                 {
-                    var middle = Middle(x, y, z); var inside = true;
+                    var middle = Middle(x, y, z);
+                    var inside = true;
                     for (var view = 0; view < views.Count && inside; view++)
                     {
                         var found = 0;
@@ -69,24 +70,35 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
                 for (var z = 0; z < count.Z; z++)
                 {
                     if (!kept[At(x, y, z)]) continue;
-                    var spot = Pixel(view, Middle(x, y, z)); int px = (int)MathF.Floor(spot.X), py = (int)MathF.Floor(spot.Y);
+                    var spot = Pixel(view, Middle(x, y, z));
+                    int px = (int)MathF.Floor(spot.X), py = (int)MathF.Floor(spot.Y);
                     for (var v = Math.Max(0, py - tall); v <= Math.Min(view.Height - 1, py + tall); v++)
                         for (var u = Math.Max(0, px - wide); u <= Math.Min(view.Width - 1, px + wide); u++) painted[v * view.Width + u] = true;
                 }
         int drawn = 0, filled = 0;
         for (var index = 0; index < painted.Length; index++)
-            if (view.Mask[index]) { drawn++; if (painted[index]) filled++; }
+            if (view.Mask[index])
+            {
+                drawn++;
+                if (painted[index]) filled++;
+            }
         return drawn == 0 ? 0 : filled / (float)drawn;
     }
 
     internal bool Close(ArrayMesh mesh, bool[] kept, IReadOnlyList<ClassicSolidView> views, Material material)
     {
         bool Kept(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < count.X && y < count.Y && z < count.Z && kept[At(x, y, z)];
-        var numbers = new Dictionary<int, int>(); var points = new List<Vector3>(); var quads = new List<int>();
+        var numbers = new Dictionary<int, int>();
+        var points = new List<Vector3>();
+        var quads = new List<int>();
         int Number(int x, int y, int z)
         {
             var key = (x * (count.Y + 1) + y) * (count.Z + 1) + z;
-            if (!numbers.TryGetValue(key, out var number)) { numbers.Add(key, number = points.Count); points.Add(corner + new Vector3(x, y, z) * _cell); }
+            if (!numbers.TryGetValue(key, out var number))
+            {
+                numbers.Add(key, number = points.Count);
+                points.Add(corner + new Vector3(x, y, z) * _cell);
+            }
             return number;
         }
         for (var x = 0; x < count.X; x++)
@@ -104,14 +116,21 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
                 }
         if (quads.Count == 0) return false;
         // The steps of the cut settle into the smoothest surface that stays within half a cell of them.
-        var start = points.ToArray(); var now = points.ToArray(); var sums = new Vector3[now.Length]; var shares = new int[now.Length];
+        var start = points.ToArray();
+        var now = points.ToArray();
+        var sums = new Vector3[now.Length];
+        var shares = new int[now.Length];
         for (var pass = 0; pass < 8; pass++)
         {
-            Array.Clear(sums); Array.Clear(shares);
+            Array.Clear(sums);
+            Array.Clear(shares);
             for (var at = 0; at < quads.Count; at++)
             {
                 int one = quads[at], two = quads[at % 4 == 3 ? at - 3 : at + 1];
-                sums[one] += now[two]; sums[two] += now[one]; shares[one]++; shares[two]++;
+                sums[one] += now[two];
+                sums[two] += now[one];
+                shares[one]++;
+                shares[two]++;
             }
             for (var index = 0; index < now.Length; index++)
             {
@@ -128,21 +147,29 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
         }
         for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
         // What each picture can see: the cell nearest to its eye at every spot.
-        var bin = Math.Max(1.5f, _across.Length() * Math.Max(_cell.X, _cell.Z) * .8f); var slack = _cell.Length() * 2;
-        var toward = views.Select(Toward).ToArray(); var nearest = views.Select(_ => new Dictionary<(int, int), float>()).ToArray();
+        var bin = Math.Max(1.5f, _across.Length() * Math.Max(_cell.X, _cell.Z) * .8f);
+        var slack = _cell.Length() * 2;
+        var toward = views.Select(Toward).ToArray();
+        var nearest = views.Select(_ => new Dictionary<(int, int), float>()).ToArray();
         (int, int) Bin(Vector2 pixel) => ((int)MathF.Floor(pixel.X / bin), (int)MathF.Floor(pixel.Y / bin));
         for (var view = 0; view < views.Count; view++)
             foreach (var point in now)
             {
-                var spot = Bin(Pixel(views[view], point)); var depth = point.Dot(toward[view]);
+                var spot = Bin(Pixel(views[view], point));
+                var depth = point.Dot(toward[view]);
                 if (!nearest[view].TryGetValue(spot, out var other) || depth > other) nearest[view][spot] = depth;
             }
-        var places = new List<Vector3>(); var lit = new List<Vector3>(); var picture = new List<Vector2>(); var order = new List<int>(); var used = new Dictionary<(int, int), int>();
+        var places = new List<Vector3>();
+        var lit = new List<Vector3>();
+        var picture = new List<Vector2>();
+        var order = new List<int>();
+        var used = new Dictionary<(int, int), int>();
         for (var at = 0; at < quads.Count; at += 4)
         {
             var middle = (now[quads[at]] + now[quads[at + 1]] + now[quads[at + 2]] + now[quads[at + 3]]) / 4;
             var normal = (normals[quads[at]] + normals[quads[at + 1]] + normals[quads[at + 2]] + normals[quads[at + 3]]).Normalized();
-            var choice = 0; var best = float.NegativeInfinity;
+            var choice = 0;
+            var best = float.NegativeInfinity;
             for (var view = 0; view < views.Count; view++)
             {
                 var score = normal.Dot(toward[view]) - view * .02f;
@@ -152,16 +179,23 @@ internal sealed class ClassicSolid(Vector3 corner, Vector3 span, Vector3I count,
             int Corner(int number)
             {
                 if (used.TryGetValue((number, choice), out var known)) return known;
-                var view = views[choice]; var spot = Pixel(view, now[number]).Clamp(new Vector2(.5f, .5f), new Vector2(view.Width - .5f, view.Height - .5f)) / new Vector2(view.Width, view.Height);
-                used.Add((number, choice), known = places.Count); places.Add(now[number]); lit.Add(normals[number]); picture.Add(view.Sheet.Position + spot * view.Sheet.Size);
+                var view = views[choice];
+                var spot = Pixel(view, now[number]).Clamp(new Vector2(.5f, .5f), new Vector2(view.Width - .5f, view.Height - .5f)) / new Vector2(view.Width, view.Height);
+                used.Add((number, choice), known = places.Count);
+                places.Add(now[number]);
+                lit.Add(normals[number]);
+                picture.Add(view.Sheet.Position + spot * view.Sheet.Size);
                 return known;
             }
             int a = Corner(quads[at]), b = Corner(quads[at + 1]), c = Corner(quads[at + 2]), d = Corner(quads[at + 3]);
             order.AddRange([a, b, c, a, c, d]);
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = places.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = lit.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = picture.ToArray(); arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = places.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = lit.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = picture.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
         mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         return true;

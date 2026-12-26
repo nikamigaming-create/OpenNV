@@ -10,7 +10,8 @@ internal sealed partial class QuestProof
 {
     private readonly Dictionary<(string Kind, uint Form, int Index, uint Source, string When, string Text, string Needs), string> _ways = [];
     private readonly Dictionary<Line, string> _asks = new(ReferenceEqualityComparer.Instance);
-    private readonly Stack<Term?> _within = new(); private Line? _line;
+    private readonly Stack<Term?> _within = new();
+    private Line? _line;
     private Dictionary<(uint, string), uint>? _numbers;
     private readonly Dictionary<uint, Piece> _asked = [];
 
@@ -18,7 +19,11 @@ internal sealed partial class QuestProof
     {
         _line = line;
         if (line.Step == Step.If) _within.Push(line.Term);
-        else if (line.Step is Step.ElseIf or Step.Else or Step.EndIf && _within.Count > 0) { _within.Pop(); if (line.Step != Step.EndIf) _within.Push(line.Term); }
+        else if (line.Step is Step.ElseIf or Step.Else or Step.EndIf && _within.Count > 0)
+        {
+            _within.Pop();
+            if (line.Step != Step.EndIf) _within.Push(line.Term);
+        }
     }
 
     private void Way(string kind, uint form, int index, string value = "")
@@ -37,16 +42,20 @@ internal sealed partial class QuestProof
     private void Opens()
     {
         if (_by is not { When: "onactivate" } by || _line is null) return;
-        if (!_opens.TryGetValue(by.Source, out var asks)) _opens.Add(by.Source, asks = []); asks.Add(Asks(by, _line));
+        if (!_opens.TryGetValue(by.Source, out var asks)) _opens.Add(by.Source, asks = []);
+        asks.Add(Asks(by, _line));
     }
 
     // The answers of a question that its script asks may themselves wait for something, such as a spare part to answer "repair it" with.
     private readonly Dictionary<uint, HashSet<uint>> _shows = [];
     private void Shows(uint message)
     {
-        if (_by is not { } by) return; if (!_shows.TryGetValue(by.Source, out var all)) _shows.Add(by.Source, all = []); all.Add(message);
+        if (_by is not { } by) return;
+        if (!_shows.TryGetValue(by.Source, out var all)) _shows.Add(by.Source, all = []);
+        all.Add(message);
         if (_line is null) return;
-        if (!_showsOnly.TryGetValue(by.Source, out var asks)) _showsOnly.Add(by.Source, asks = []); asks.Add(Asks(by, _line));
+        if (!_showsOnly.TryGetValue(by.Source, out var asks)) _showsOnly.Add(by.Source, asks = []);
+        asks.Add(Asks(by, _line));
     }
 
     // A script reads which button was pressed only after it has put its question, and it puts that only under conditions of its own.
@@ -65,7 +74,8 @@ internal sealed partial class QuestProof
         if (way.When != "gamemode" || !_shows.TryGetValue(way.Source, out var messages)) return "";
         foreach (var need in way.Needs.Split(' ').Select(need => need.Split(',')).Where(need => need is ["var", _, _, "==", _, _] && need[1] == way.Source.ToString("x8")))
         {
-            var index = int.Parse(need[2], CultureInfo.InvariantCulture); if (!double.TryParse(need[4], CultureInfo.InvariantCulture, out var pressed) || pressed < 0) continue;
+            var index = int.Parse(need[2], CultureInfo.InvariantCulture);
+            if (!double.TryParse(need[4], CultureInfo.InvariantCulture, out var pressed) || pressed < 0) continue;
             if (!_ways.Keys.Any(other => other.Kind == "var" && other.Form == way.Source && other.Index == index && other.Source == way.Source && other.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase))) continue;
             var asked = messages.Select(message => Button(message, (int)pressed)).Where(button => button is not null).Distinct().ToArray();
             if (asked.Length == 1) return asked[0]!;
@@ -75,7 +85,9 @@ internal sealed partial class QuestProof
 
     private string? Button(uint message, int button)
     {
-        var at = -1; var conditions = new List<FalloutPluginSubrecord>(); var record = _forms[message].Record;
+        var at = -1;
+        var conditions = new List<FalloutPluginSubrecord>();
+        var record = _forms[message].Record;
         foreach (var field in record.ReadSubrecords()) if (field.Signature == "ITXT") at++; else if (field.Signature == "CTDA" && at == button) conditions.Add(field);
         return at < button ? null : string.Join(' ', Needs(record, conditions).Distinct());
     }
@@ -111,7 +123,8 @@ internal sealed partial class QuestProof
 
     private IEnumerable<string> Asked(string command, IEnumerable<uint> whom, Worth[] arguments, string sign, double value, bool either)
     {
-        IEnumerable<uint> Forms() => arguments.Length > 0 ? Each(arguments[0]).Take(4) : []; var second = arguments.Length > 1 && arguments[1].Values is [var one, ..] ? (int)one : 0;
+        IEnumerable<uint> Forms() => arguments.Length > 0 ? Each(arguments[0]).Take(4) : [];
+        var second = arguments.Length > 1 && arguments[1].Values is [var one, ..] ? (int)one : 0;
         bool yes = Fits(sign, 1, value) && !Fits(sign, 0, value), no = Fits(sign, 0, value) && !Fits(sign, 1, value);
         IEnumerable<string> True(string kind, int index = 0) => yes ? Forms().Select(form => Need(kind, form, index, "==", 1, either)) : [];
         switch (command)
@@ -146,12 +159,17 @@ internal sealed partial class QuestProof
         var before = false;
         foreach (var field in conditions)
         {
-            var condition = FalloutCondition.Read(record, field.Data.Span); var either = before || (condition.Flags & 1) != 0; before = (condition.Flags & 1) != 0;
+            var condition = FalloutCondition.Read(record, field.Data.Span);
+            var either = before || (condition.Flags & 1) != 0;
+            before = (condition.Flags & 1) != 0;
             if ((condition.Flags & 4) != 0 || !Commands.TryGetValue((ushort)(condition.Function + 0x1000), out var command)) continue;
-            var sign = (condition.Flags >> 5) switch { 0 => "==", 1 => "!=", 2 => ">", 3 => ">=", 4 => "<", _ => "<=" }; var name = command.Name.ToLowerInvariant(); double value = condition.Comparison;
+            var sign = (condition.Flags >> 5) switch { 0 => "==", 1 => "!=", 2 => ">", 3 => ">=", 4 => "<", _ => "<=" };
+            var name = command.Name.ToLowerInvariant();
+            double value = condition.Comparison;
             if (name is "getquestvariable" or "getscriptvariable")
             {
-                if (ScriptOf(Real(record, condition.Argument1)) is var script and not 0) yield return Need("var", script, (int)condition.Argument2, sign, value, either); continue;
+                if (ScriptOf(Real(record, condition.Argument1)) is var script and not 0) yield return Need("var", script, (int)condition.Argument2, sign, value, either);
+                continue;
             }
             var raw = new[] { condition.Argument1, condition.Argument2 };
             var arguments = raw.Select((one, index) => index < command.ParameterSignature.Length && command.ParameterSignature[index] is 'R' ? Worth.Of(Real(record, one)) : new Worth([one])).ToArray();
@@ -184,9 +202,12 @@ internal sealed partial class QuestProof
         var offers = _infos.ToLookup(info => info.Id, info => info.Topics);
         foreach (var (info, piece) in _forms.Where(form => form.Value.Kind == "INFO").Select(form => (form.Key, form.Value.Record)))
         {
-            var fields = piece.ReadSubrecords().ToArray(); var quest = fields.FirstOrDefault(field => field.Signature == "QSTI").Data is { IsEmpty: false } whose ? Form(piece, whose.Span) : 0; var asked = fields.Where(field => field.Signature == "CTDA").ToArray();
+            var fields = piece.ReadSubrecords().ToArray();
+            var quest = fields.FirstOrDefault(field => field.Signature == "QSTI").Data is { IsEmpty: false } whose ? Form(piece, whose.Span) : 0;
+            var asked = fields.Where(field => field.Signature == "CTDA").ToArray();
             var who = asked.Select(field => FalloutCondition.Read(piece, field.Data.Span)).Where(condition => condition.Function == 72 && condition.RunOn == 0 && condition.Comparison == 1).Select(condition => Real(piece, condition.Argument1).ToString("x8"));
-            var needs = (quest == 0 ? [] : new[] { Need("runs", quest, 0, "==", 1, false) }).Concat(Needs(piece, asked)); Console.WriteLine($"ASK\t{info:x8}\t{_topicOf[info]:x8}\t{string.Join(' ', who)}\t{string.Join(' ', needs)}\t{string.Join(' ', offers[info].SelectMany(topics => topics).Where(topic => topic != 0).Distinct().Select(topic => topic.ToString("x8")))}");
+            var needs = (quest == 0 ? [] : new[] { Need("runs", quest, 0, "==", 1, false) }).Concat(Needs(piece, asked));
+            Console.WriteLine($"ASK\t{info:x8}\t{_topicOf[info]:x8}\t{string.Join(' ', who)}\t{string.Join(' ', needs)}\t{string.Join(' ', offers[info].SelectMany(topics => topics).Where(topic => topic != 0).Distinct().Select(topic => topic.ToString("x8")))}");
         }
         foreach (var (reference, stands) in _refs.Where(pair => pair.Value.Parent != 0).OrderBy(pair => pair.Key)) Console.WriteLine($"PARENT\t{reference:x8}\t{stands.Parent:x8}\t{(stands.Opposite ? 1 : 0)}");
         foreach (var script in _ways.Keys.Where(way => way.Kind == "var").Select(way => way.Form).Distinct().Order())
@@ -205,7 +226,8 @@ internal sealed partial class QuestProof
     // What chests may hold by chance, through one list in another.
     private IEnumerable<(uint, uint)> Chanced(uint thing)
     {
-        var lists = new HashSet<uint>(); var open = new Queue<uint>([thing]);
+        var lists = new HashSet<uint>();
+        var open = new Queue<uint>([thing]);
         while (open.TryDequeue(out var inside)) foreach (var (list, held) in _holds) if (held.Contains(inside) && _forms.TryGetValue(list, out var form) && form.Kind == "LVLI" && lists.Add(list)) open.Enqueue(list);
         foreach (var (holder, held) in _holds) if (_forms.TryGetValue(holder, out var form) && form.Kind == "CONT" && held.Any(lists.Contains)) foreach (var stands in _refsOf.GetValueOrDefault(holder) ?? []) yield return (stands, thing);
     }

@@ -32,15 +32,22 @@ internal sealed partial class RuntimeLiveHarness
             case "input.replay.diagnostic.start":
                 if (_inputPlayback?.Active == true || _inputRecording is not null || _checkpointTransitioning?.Invoke() == true)
                     throw new InvalidOperationException("Input replay cannot replace an active recording, replay or checkpoint transition.");
-                var path = command.GetProperty("path").GetString()!; RequireTapePath(path);
+                var path = command.GetProperty("path").GetString()!;
+                RequireTapePath(path);
                 var tape = RecordedInputTape.Read(path);
                 var limit = command.TryGetProperty("maximumLatenessMicroseconds", out var value) ? value.GetInt64() : 250_000;
                 var playback = RecordedInputPlayback.UnjoinedDiagnostic(tape, limit);
-                _campaignBot.Stop(); _bot?.Stop(); ReleaseAll();
+                _campaignBot.Stop();
+                _bot?.Stop();
+                ReleaseAll();
                 BeginReplayDeliveryJournal(command, tape, null, request);
-                _inputPlayback = playback; _inputTapePath = path; _inputStarted = Stopwatch.GetTimestamp();
-                _inputReplayRequest = request; _replayCheckpointPrepared = false;
-                PublishState(); return true;
+                _inputPlayback = playback;
+                _inputTapePath = path;
+                _inputStarted = Stopwatch.GetTimestamp();
+                _inputReplayRequest = request;
+                _replayCheckpointPrepared = false;
+                PublishState();
+                return true;
             default: return false;
         }
     }
@@ -81,7 +88,8 @@ internal sealed partial class RuntimeLiveHarness
 
     private void FinishReplayDeliveryJournal(string? ownerFailure = null)
     {
-        var journal = _replayDeliveryJournal; _replayDeliveryJournal = null;
+        var journal = _replayDeliveryJournal;
+        _replayDeliveryJournal = null;
         if (journal is null) return;
         try
         {

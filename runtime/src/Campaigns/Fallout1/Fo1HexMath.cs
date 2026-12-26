@@ -123,7 +123,8 @@ internal static class Fo1HexMath
 
     internal static int Distance(int firstTile, int secondTile)
     {
-        _ = Coordinate(firstTile); _ = Coordinate(secondTile);
+        _ = Coordinate(firstTile);
+        _ = Coordinate(secondTile);
         return Classic.ClassicHexGrid.Distance(firstTile, secondTile);
     }
 

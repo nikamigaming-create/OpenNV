@@ -26,7 +26,11 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
     {
         if (commands.Any(row => row.Command > Forever) || movements.Any(row => row.Speed is not (null or 0) || row.Delay != -1 || row.ObjectHandle == int.MaxValue)) return true;
         if (!actorEvent) return movements.Any(row => row.PriorAnimationCommands != 0);
-        try { ClassicActorMotion.ValidateRegistration(movements, commands); return false; }
+        try
+        {
+            ClassicActorMotion.ValidateRegistration(movements, commands);
+            return false;
+        }
         catch (NotSupportedException) { return true; }
     }
 
@@ -60,9 +64,12 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
                     if (open is { Count: > 0 }) sequences.Add([.. open]);
                     open = null;
                     break;
-                case Clear: cleared.Add(command.Parameter); break;
+                case Clear:
+                    cleared.Add(command.Parameter);
+                    break;
                 case >= Forever and <= SetFrame:
-                    Add(new(command.Command, command.ObjectHandle, command.Parameter, command.Delay, command.Sound)); break;
+                    Add(new(command.Command, command.ObjectHandle, command.Parameter, command.Delay, command.Sound));
+                    break;
                 default: throw new NotSupportedException("Animation command has no native owner.");
             }
         }
@@ -73,7 +80,11 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
             foreach (var handle in cleared) Stop(handle);
             foreach (var steps in sequences)
             {
-                if (steps.Any(step => step.Kind != Sound && (Busy(step.Handle) || player.ActorMotion.Moving(step.Handle - 1)))) { BusyRequests++; continue; }
+                if (steps.Any(step => step.Kind != Sound && (Busy(step.Handle) || player.ActorMotion.Moving(step.Handle - 1))))
+                {
+                    BusyRequests++;
+                    continue;
+                }
                 _active.Add(new(player.MapPath, steps, 0, 0, []));
             }
         };
@@ -93,14 +104,30 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
         for (var index = _active.Count - 1; index >= 0; index--)
         {
             var row = _active[index];
-            if (row.Map != player.MapPath) { _active.RemoveAt(index); continue; }
+            if (row.Map != player.MapPath)
+            {
+                _active.RemoveAt(index);
+                continue;
+            }
             var running = new List<ClassicRunningStep>();
             foreach (var step in row.Running)
             {
-                if (step.Walking) { if (step.Handle == int.MaxValue ? player.Moving : player.ActorMotion.Moving(step.Handle - 1)) running.Add(step); continue; }
-                if (Object(step.Handle) is { Prototype.ObjectType: not 1 }) { if (player.Animations.Playing(step.Handle - 1)) running.Add(step); continue; }
+                if (step.Walking)
+                {
+                    if (step.Handle == int.MaxValue ? player.Moving : player.ActorMotion.Moving(step.Handle - 1)) running.Add(step);
+                    continue;
+                }
+                if (Object(step.Handle) is { Prototype.ObjectType: not 1 })
+                {
+                    if (player.Animations.Playing(step.Handle - 1)) running.Add(step);
+                    continue;
+                }
                 var elapsed = step.Elapsed + seconds;
-                if (Clip(step.Handle, step.Animation) is { } clip && elapsed < clip.Duration) { running.Add(step with { Elapsed = elapsed }); continue; }
+                if (Clip(step.Handle, step.Animation) is { } clip && elapsed < clip.Duration)
+                {
+                    running.Add(step with { Elapsed = elapsed });
+                    continue;
+                }
                 Hold(step);
             }
             row = row with { Running = [.. running], SinceStart = row.SinceStart + seconds };
@@ -119,7 +146,10 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
     }
 
     internal int MissingPoses { get; private set; }
-    private void Fail(string message) { if (!_failures.Contains(message)) _failures.Add(message); }
+    private void Fail(string message)
+    {
+        if (!_failures.Contains(message)) _failures.Add(message);
+    }
     private Fallout1NativeMapObject? Object(int handle) => handle == int.MaxValue ? null
         : player.Level.Objects.TopLevelObjects.Single(row => row.Serial == handle - 1);
 
@@ -127,7 +157,9 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
     {
         switch (step.Kind)
         {
-            case Sound: player.Sounds.Commit(player.Sounds.Prepare([step.Sound!])); return null;
+            case Sound:
+                player.Sounds.Commit(player.Sounds.Prepare([step.Sound!]));
+                return null;
             case Walk or Run or MoveToObject or RunToObject:
                 {
                     if (step.Handle == int.MaxValue)
@@ -140,19 +172,38 @@ internal sealed class ClassicSequences(ClassicPlayerSession player)
                     var target = step.Kind is Walk or Run ? step.Value : Beside(actor, step.Value);
                     if (target < 0) return null;
                     _held.Remove((player.MapPath, actor.Serial));
-                    try { player.ActorMotion.Prepare([new(step.Handle, player.ActorMotion.CurrentTile(actor), target, step.Kind is Run or RunToObject ? 1 : 0)], [])(); }
-                    catch (FileNotFoundException) { MissingPoses++; return null; }
+                    try
+                    {
+                        player.ActorMotion.Prepare([new(step.Handle, player.ActorMotion.CurrentTile(actor), target, step.Kind is Run or RunToObject ? 1 : 0)], [])();
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        MissingPoses++;
+                        return null;
+                    }
                     return new(step.Handle, 1, false, 0, true);
                 }
             case Forever or Animate or AnimateReversed or SetFrame when Object(step.Handle) is { Prototype.ObjectType: not 1 } scenery:
-                if (step.Kind == SetFrame) { player.Animations.SetFrame(scenery.Serial, step.Value); return null; }
-                if (step.Kind == Forever) { player.Animations.Repeat(scenery.Serial); return null; }
+                if (step.Kind == SetFrame)
+                {
+                    player.Animations.SetFrame(scenery.Serial, step.Value);
+                    return null;
+                }
+                if (step.Kind == Forever)
+                {
+                    player.Animations.Repeat(scenery.Serial);
+                    return null;
+                }
                 player.Animations.PlayOnce(scenery.Serial, step.Kind == AnimateReversed);
                 return new(step.Handle, step.Value, step.Kind == AnimateReversed, 0, false);
             case Animate or AnimateReversed:
                 if (step.Handle == int.MaxValue) return Clip(step.Handle, step.Value) is null ? null : new(step.Handle, step.Value, step.Kind == AnimateReversed, 0, false);
                 // The original skips a pose its art was never drawn for.
-                if (Clip(step.Handle, step.Value) is null) { MissingPoses++; return null; }
+                if (Clip(step.Handle, step.Value) is null)
+                {
+                    MissingPoses++;
+                    return null;
+                }
                 return new(step.Handle, step.Value, step.Kind == AnimateReversed, 0, false);
             default: throw new NotSupportedException($"animation request {step.Kind} has no character owner.");
         }

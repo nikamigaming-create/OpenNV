@@ -151,7 +151,8 @@ public partial class NativeLocomotionAudit
             }
             var start = player.GlobalPosition;
             var observer = GetViewport().GetCamera3D().GlobalBasis;
-            Click(start + Vector3.Right * 2, MouseButton.Right); await Tick(3);
+            Click(start + Vector3.Right * 2, MouseButton.Right);
+            await Tick(3);
             if (player.GlobalPosition.DistanceTo(start) > .01f || player.Camera.Transform != eye ||
                 (-player.GlobalBasis.Z).Dot(Vector3.Right) < .999f ||
                 !GetViewport().GetCamera3D().GlobalBasis.IsEqualApprox(observer))
@@ -161,8 +162,10 @@ public partial class NativeLocomotionAudit
             await Tick(90);
             if (player.GlobalPosition.DistanceTo(diagonal) > 0.02f)
                 throw new InvalidOperationException($"Clicked neighbour missed: {player.GlobalPosition} expected {diagonal}.");
-            Click(start); await Tick(90);
-            Click(start + Vector3.Back * 2); await Tick(90);
+            Click(start);
+            await Tick(90);
+            Click(start + Vector3.Back * 2);
+            await Tick(90);
             if (player.GlobalPosition.DistanceTo(start + Vector3.Back * 2) > .02f ||
                 player.HexBoard!.VisibleTiles is < 7 or > 19 || player.HexBoard.Floor.Columns < 150)
                 throw new InvalidOperationException($"Board survey or two-ring projection failed: {player.GlobalPosition}, visible={player.HexBoard?.VisibleTiles}.");
@@ -171,7 +174,8 @@ public partial class NativeLocomotionAudit
             await Tick(3);
             if (player.HexGridVisible || player.HexBoard.VisibleTiles != 0 || !player.HexViewActive)
                 throw new InvalidOperationException("Hiding the hex surface changed the play mode or retained drawn tiles.");
-            Click(start + Vector3.Back); await Tick(70);
+            Click(start + Vector3.Back);
+            await Tick(70);
             if (player.GlobalPosition.DistanceTo(start + Vector3.Back) > .025f)
                 throw new InvalidOperationException("Hidden board did not preserve real click movement.");
             player.TacticalCommand(TacticalAction.Grid);
@@ -189,7 +193,8 @@ public partial class NativeLocomotionAudit
                     Shape = new CapsuleShape3D { Height = .8f, Radius = .16f },
                     Position = new(0, .4f, 0)
                 });
-                scene.AddChild(actor); actors.Add(actor);
+                scene.AddChild(actor);
+                actors.Add(actor);
                 return actor;
             }
             var one = Mob(new(-.11f, .002f, -.93f));
@@ -227,7 +232,8 @@ public partial class NativeLocomotionAudit
             if (player.HexBoard.VisibleTiles is < 2 or > 7) throw new InvalidOperationException("One-ring display spilled outside legal neighbors.");
             player.GridDisplay.Resize(1);
             GD.Print($"OPENNV_HEX_COMPONENT_PASS campaign={campaign} compact={compact} full={full} columns={floor.Columns} hiddenWalk=true wall=true radius=true");
-            Click(start); await Tick(90);
+            Click(start);
+            await Tick(90);
             void Mouse(MouseButton button, Vector2 relative)
             {
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = true }, true);
@@ -256,29 +262,40 @@ public partial class NativeLocomotionAudit
             }
             if (maxX < 3f || player.GlobalPosition.DistanceTo(far) > .02f)
                 throw new InvalidOperationException($"Route did not go around wall: {player.GlobalPosition} maxX={maxX} status={player.HexBoard.Status} reason={player.HexBoard.Rejection}.");
-            Click(start); await Tick(300);
+            Click(start);
+            await Tick(300);
             if (player.GlobalPosition.DistanceTo(start) > .02f)
                 throw new InvalidOperationException($"Return trip missed: {player.GlobalPosition}.");
-            Input.ActionPress(forward); await Tick(1); Input.ActionRelease(forward); await Tick(90);
+            Input.ActionPress(forward);
+            await Tick(1);
+            Input.ActionRelease(forward);
+            await Tick(90);
             if (Math.Abs(player.GlobalPosition.Z + 1) > 0.02f || Math.Abs(player.GlobalPosition.X) > 0.01f ||
                 !player.Camera.Transform.IsEqualApprox(eye))
                 throw new InvalidOperationException($"Single press changed eye or missed first hex: {player.GlobalPosition}.");
-            Input.ActionPress(forward); await Tick(60); Input.ActionRelease(forward); await Tick(40);
+            Input.ActionPress(forward);
+            await Tick(60);
+            Input.ActionRelease(forward);
+            await Tick(40);
             if (Math.Abs(player.GlobalPosition.Z + 1) > .02f ||
                 Math.Abs(player.Velocity.Z) > 0.01f)
                 throw new InvalidOperationException($"Blocked hex did not stop at wall: {player.GlobalPosition}.");
-            player.ApplySourceCamera(eye); await Tick(1);
+            player.ApplySourceCamera(eye);
+            await Tick(1);
             if (!player.Camera.Current) throw new InvalidOperationException("Scripted camera lost ownership.");
-            player.ReleaseSourceCamera(); await Tick(1);
+            player.ReleaseSourceCamera();
+            await Tick(1);
             if (player.Camera.Current) throw new InvalidOperationException("Hex camera did not resume.");
             var beforeMenu = player.GlobalPosition;
             var boardCamera = GetViewport().GetCamera3D();
             player.SetModalInput(true);
-            Click(start); await Tick(3);
+            Click(start);
+            await Tick(3);
             if (!player.HexWorldView || player.HexViewActive || !player.ModalInput ||
                 boardCamera != GetViewport().GetCamera3D() || player.GlobalPosition.DistanceTo(beforeMenu) > .01f)
                 throw new InvalidOperationException("Modal input changed the hex projection or admitted a step.");
-            player.SetModalInput(false); await Tick(3);
+            player.SetModalInput(false);
+            await Tick(3);
             if (!player.HexViewActive || boardCamera != GetViewport().GetCamera3D() ||
                 player.GlobalPosition.DistanceTo(beforeMenu) > .01f || player.HexBoard.Remaining != 0)
                 throw new InvalidOperationException("Closing the menu lost hex control or replayed a blocked click.");
@@ -296,7 +313,8 @@ public partial class NativeLocomotionAudit
             player.GlobalPosition = new(0, start.Y, 2.65f);
             await Tick(5);
             if (!player.HexBoard!.OffGrid) throw new InvalidOperationException("Off-grid landing was snapped to a tile.");
-            Click(beforeMenu); await Tick(100);
+            Click(beforeMenu);
+            await Tick(100);
             if (player.HexBoard.OffGrid || player.GlobalPosition.DistanceTo(beforeMenu) > .03f)
                 throw new InvalidOperationException($"Return from an unsupported column failed at {player.GlobalPosition}.");
             player.GlobalPosition = new(0, start.Y, 3.5f);
@@ -341,12 +359,14 @@ public partial class NativeLocomotionAudit
             opened = true;
             if (player.HexBoard.Offered(corridor.At(new(0, 1), 0, .2f)!))
                 throw new InvalidOperationException("A partial tile against a wall was offered as a free pad.");
-            Click(new(0, 0, 1)); await Tick(35);
+            Click(new(0, 0, 1));
+            await Tick(35);
             if (player.GlobalPosition.DistanceTo(beforeMenu) > .025f)
                 throw new InvalidOperationException("A wall-clipped pad admitted a destination click.");
             player.TacticalCommand(TacticalAction.Grid);
             await Tick(3);
-            Click(new(0, 0, 1)); await Tick(35);
+            Click(new(0, 0, 1));
+            await Tick(35);
             if (player.HexGridVisible || player.GlobalPosition.DistanceTo(beforeMenu) > .025f || player.HexBoard.Remaining != 0)
                 throw new InvalidOperationException("Hiding the board admitted a wall-clipped landing.");
             player.TacticalCommand(TacticalAction.Grid);
@@ -365,10 +385,12 @@ public partial class NativeLocomotionAudit
             }
             if (inset < .02f || player.GlobalPosition.DistanceTo(new(0, start.Y, 2)) > .025f)
                 throw new InvalidOperationException($"Capsule caught the side wall at {player.GlobalPosition}, inset={inset}, reason={player.HexBoard!.Rejection}.");
-            Click(new(0, 0, 3)); await Tick(65);
+            Click(new(0, 0, 3));
+            await Tick(65);
             if (player.GlobalPosition.Z > 2.03f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException("A full-height end wall admitted a blocked click.");
-            Click(beforeMenu); await Tick(120);
+            Click(beforeMenu);
+            await Tick(120);
             if (player.GlobalPosition.DistanceTo(beforeMenu) > .025f)
                 throw new InvalidOperationException($"Side clearance failed on return at {player.GlobalPosition}.");
             player.HexAction = null;
@@ -406,12 +428,14 @@ public partial class NativeLocomotionAudit
             await Tick(12);
             // The first landing has a clear centre but its outer corner
             // at x=2.887 hangs off the x=3 edge. It cannot be a destination.
-            Click(last); await Tick(40);
+            Click(last);
+            await Tick(40);
             if (player.GlobalPosition.DistanceTo(first) > .04f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException("The board offered a stair landing with an unsupported outer corner.");
             Box(new(2.82f, 2 * tread, 1.08f), new(.36f, 4 * tread, 1.5f));
             await Tick(4);
-            Click(last); await Tick(120);
+            Click(last);
+            await Tick(120);
             if (player.GlobalPosition.DistanceTo(last) > .04f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException($"Stair click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
             var lip = new Vector2I(4, 1);
@@ -421,7 +445,8 @@ public partial class NativeLocomotionAudit
             if (player.HexBoard!.VisibleAt(lip) is not { } exposed || exposed == falseCover ||
                 Math.Abs(exposed.Center.Y - tread) > .01f)
                 throw new InvalidOperationException("A missing upper surface hid the physically supported step.");
-            Click(first); await Tick(120);
+            Click(first);
+            await Tick(120);
             if (player.GlobalPosition.DistanceTo(first) > .04f || player.HexBoard!.Remaining != 0)
                 throw new InvalidOperationException($"Return click stopped at {player.GlobalPosition}: {player.HexBoard!.Status} {player.HexBoard.Rejection}.");
             GD.Print($"OPENNV_HEX_COVER_PASS campaign={campaign} uniqueColumn=true exposedTread=true blockedRejected=true");
@@ -431,7 +456,8 @@ public partial class NativeLocomotionAudit
         finally
         {
             Input.ActionRelease(forward);
-            RemoveChild(scene); scene.Free();
+            RemoveChild(scene);
+            scene.Free();
         }
     }
 }

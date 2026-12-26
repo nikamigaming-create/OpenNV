@@ -36,7 +36,11 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
             var value = targets[0].Data.Span;
             targetKind = BinaryPrimitives.ReadInt32LittleEndian(value);
             if (targetKind is 0 or 1) target = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(value[4..]));
-            else if (targetKind != 3) { FalloutPackageParts.Report(record.FormKey, $"guarding any object of a kind {targetKind}"); targetKind = null; }
+            else if (targetKind != 3)
+            {
+                FalloutPackageParts.Report(record.FormKey, $"guarding any object of a kind {targetKind}");
+                targetKind = null;
+            }
             targetRadius = BinaryPrimitives.ReadInt32LittleEndian(value[8..]);
             if (targetRadius < 0) throw new InvalidDataException("Guard target radius is negative.");
         }
@@ -63,7 +67,9 @@ internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int 
             placement.Validate();
             var p = placement.Position;
             var m = progress.Location;
-            var dx = p[0] - m[0]; var dy = p[1] - m[1]; var dz = p[2] - m[2];
+            var dx = p[0] - m[0];
+            var dy = p[1] - m[1];
+            var dz = p[2] - m[2];
             if (placement.Cell != progress.Cell || dx * dx + dy * dy + dz * dz > (float)TargetRadius!.Value * TargetRadius.Value)
                 FalloutPackageParts.Report(Form, "guarding a reference its post is not near");
         }

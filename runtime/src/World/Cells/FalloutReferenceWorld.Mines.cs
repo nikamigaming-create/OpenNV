@@ -64,7 +64,10 @@ internal sealed partial class FalloutReferenceWorld
                 throw new InvalidOperationException("Mine changed during pickup.");
             instance.Taken = true;
             changed = true;
-        }, () => { if (changed) instance.Taken = false; });
+        }, () =>
+        {
+            if (changed) instance.Taken = false;
+        });
         player.AddWithPreparedOwner(records, weapon, 1, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
     }
 }

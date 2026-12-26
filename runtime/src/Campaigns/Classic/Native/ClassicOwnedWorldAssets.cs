@@ -71,13 +71,16 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     /// <summary>A model put together to stand by itself, around its own middle and on the ground.</summary>
     internal Node3D Placed(string model)
     {
-        var (root, live) = Assembly(model); if (live) _assemblies.Remove(model); return live ? root : ClassicDonorPresentation.CloneStatic(root);
+        var (root, live) = Assembly(model);
+        if (live) _assemblies.Remove(model);
+        return live ? root : ClassicDonorPresentation.CloneStatic(root);
     }
     private Node3D PosedBody(ClassicPosedPerson person)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
         var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(person, MatchedRecipe.Value.Poses ?? []);
-        ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
+        ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f));
+        return body;
     }
 
     private readonly string? _newVegasRoot, _fallout3Root;
@@ -96,7 +99,11 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 _sources.Add(RuntimeLiveContentSource.Open(fallout3Root, RuntimeLiveContentSource.Fallout3Game,
                     activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(fallout3Root), includeImplicitPlugins: false));
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     private RuntimeLiveContentSource Source(string logicalPath, string? game = null, string? companion = null) =>
@@ -137,7 +144,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
     private Node3D OwnCreature(string name)
     {
-        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb"); Finish(model); return model;
+        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/creatures/{name}.glb");
+        Finish(model);
+        return model;
     }
     private string? WeaponModel(Fallout1NativeMapObject placed, int weapon) => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) is { } source
         ? (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Weapon(placed, weapon)?.Model : null;
@@ -146,14 +155,20 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     {
         var (path, turn) = ClassicHeldItem.Lay(name);
         if (OwnStation(path) is not { } model) return null;
-        var held = new Node3D { Name = "OwnWeapon" }; model.Basis = turn; held.AddChild(model); return held;
+        var held = new Node3D { Name = "OwnWeapon" };
+        model.Basis = turn;
+        held.AddChild(model);
+        return held;
     }
     /// <summary>The chair, desk or other seat that belongs to one person's picture. One that starts with "=" is laid out from several models.</summary>
     internal Node3D? OwnStation(string name)
     {
         if (name.StartsWith('=')) return Placed(name);
         if (!name.StartsWith("own:", StringComparison.Ordinal)) return null;
-        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{name[4..]}.glb"); Finish(model); Portray(name[4..], model); return model;
+        var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{name[4..]}.glb");
+        Finish(model);
+        Portray(name[4..], model);
+        return model;
     }
 
     /// <summary>Gives somebody the seat that belongs to them. Without a model of ours the room itself has to have it: then this says no.</summary>
@@ -173,7 +188,9 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
             using var image = new Image();
             if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned cave texture failed to decode: " + path);
-            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image)); texture.SetMeta("owned_source", identity); return texture;
+            var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+            texture.SetMeta("owned_source", identity);
+            return texture;
         }
         var material = NativeHold.Keep(new StandardMaterial3D
         {
@@ -194,7 +211,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
             CullMode = BaseMaterial3D.CullModeEnum.Back
         });
         material.SetMeta("owned_game", source.Game);
-        _materials.Add(profile, material); return material;
+        _materials.Add(profile, material);
+        return material;
     }
 
     private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.OrdinalIgnoreCase);
@@ -210,7 +228,22 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     }
 
     /// <summary>Whether the installation has the ground, rocks and plants open country is made of.</summary>
-    internal bool HasLandscape { get { try { Source("textures/landscape/scrubdirtcanyon01.dds"); Source("meshes/landscape/trees/treejoshanv.nif"); return true; } catch (FileNotFoundException) { return false; } } }
+    internal bool HasLandscape
+    {
+        get
+        {
+            try
+            {
+                Source("textures/landscape/scrubdirtcanyon01.dds");
+                Source("meshes/landscape/trees/treejoshanv.nif");
+                return true;
+            }
+            catch (FileNotFoundException)
+            {
+                return false;
+            }
+        }
+    }
     private static Shader? _grass;
     private const string GrassProgram = """
         shader_type spatial;
@@ -248,14 +281,19 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         if (!library.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
         if (model.StartsWith("meshes/landscape/grass/", StringComparison.OrdinalIgnoreCase))
         {
-            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters; var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model); var look = NativeHold.Keep(new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram.Replace("GRASS_REACH", $"{ClassicCountryGrowth.GrassReach:f1}") } });
-            look.SetShaderParameter("blades", blades.Texture); look.SetShaderParameter("cut", blades.AlphaCutoff); blades.Mesh.SurfaceSetMaterial(0, look);
+            var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
+            var blades = Presentation.Rendering.RuntimeNativeGrassModel.Read(library, model);
+            var look = NativeHold.Keep(new ShaderMaterial { Shader = _grass ??= new Shader { Code = GrassProgram.Replace("GRASS_REACH", $"{ClassicCountryGrowth.GrassReach:f1}") } });
+            look.SetShaderParameter("blades", blades.Texture);
+            look.SetShaderParameter("cut", blades.AlphaCutoff);
+            blades.Mesh.SurfaceSetMaterial(0, look);
             return [(blades.Mesh, new(new Basis(new(units, 0, 0), new(0, 0, -units), new(0, units, 0)), Vector3.Zero))];
         }
         var built = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), RuntimeConfiguration.Load().World.GameUnitsToMeters, contentSource: library, visualDonor: true);
         try
         {
-            ClassicDonorPresentation.Prepare(built.Root); ClassicDonorPresentation.BindEnvironment(built.Root, new Vector3(0.22f, 0.23f, 0.20f), plant);
+            ClassicDonorPresentation.Prepare(built.Root);
+            ClassicDonorPresentation.BindEnvironment(built.Root, new Vector3(0.22f, 0.23f, 0.20f), plant);
             return Pieces(built.Root, model);
         }
         finally { built.Root.Free(); }
@@ -293,7 +331,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         var model = binding?.Model ?? (Regex.IsMatch(name, Recipe.StalagmitePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.StalagmiteModel :
             Regex.IsMatch(name, Recipe.RockPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? Recipe.RockModel : null);
         if (model is null) return null;
-        var made = model.StartsWith("own:", StringComparison.Ordinal); var library = made ? null : Source(model, binding?.SourceGame);
+        var made = model.StartsWith("own:", StringComparison.Ordinal);
+        var library = made ? null : Source(model, binding?.SourceGame);
         var key = (library?.Game ?? "own") + ":" + model + ":" + JsonSerializer.Serialize(new { binding?.PitchDegrees, binding?.RollDegrees, binding?.Palette, binding?.Vegetation, binding?.Dye });
         (Node3D Root, Aabb Bounds, bool Live) BuildPrototype()
         {
@@ -312,14 +351,17 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 root.AddChild(built.Root);
                 ClassicDonorPresentation.Prepare(root);
                 ClassicPropMaterials.Apply(root, source, binding?.Palette);
-                var bounds = new Aabb(); var first = true;
+                var bounds = new Aabb();
+                var first = true;
                 void Visit(Node3D node, Transform3D transform)
                 {
                     if (!node.Visible) return;
                     transform *= node.Transform;
                     if (node is MeshInstance3D { Layers: not 0, Mesh: not null } mesh)
                     {
-                        var box = transform * ClassicSceneryPlacement.MeshBounds(mesh); bounds = first ? box : bounds.Merge(box); first = false;
+                        var box = transform * ClassicSceneryPlacement.MeshBounds(mesh);
+                        bounds = first ? box : bounds.Merge(box);
+                        first = false;
                     }
                     foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, transform);
                 }
@@ -330,11 +372,20 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 ClassicDonorPresentation.BindEnvironment(root, new Vector3(0.22f, 0.23f, 0.20f), binding?.Vegetation == true, binding?.Dye is [var red, var green, var blue] ? new Vector3(red, green, blue) : null);
                 return (root, bounds, live);
             }
-            catch { root.Free(); throw; }
+            catch
+            {
+                root.Free();
+                throw;
+            }
         }
-        if (!_models.TryGetValue(key, out var prototype)) { prototype = BuildPrototype(); _models.Add(key, prototype); }
+        if (!_models.TryGetValue(key, out var prototype))
+        {
+            prototype = BuildPrototype();
+            _models.Add(key, prototype);
+        }
         var result = new Node3D();
-        var assembly = new Node3D { RotationDegrees = new(0, binding?.YawDegrees ?? 0, 0) }; result.AddChild(assembly);
+        var assembly = new Node3D { RotationDegrees = new(0, binding?.YawDegrees ?? 0, 0) };
+        result.AddChild(assembly);
         var size = prototype.Bounds.Size;
         var count = binding?.Count ?? 1;
         if (count is < 1 or > 16) throw new InvalidDataException("Source scenery assembly count is invalid.");
@@ -368,7 +419,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         {
             // Godot duplicates node properties, not a C# controller's bound
             // delegates. Animated appearances need their own live assembly.
-            var meshRoot = prototype.Live ? BuildPrototype().Root : ClassicDonorPresentation.CloneStatic(prototype.Root); assembly.AddChild(meshRoot);
+            var meshRoot = prototype.Live ? BuildPrototype().Root : ClassicDonorPresentation.CloneStatic(prototype.Root);
+            assembly.AddChild(meshRoot);
             meshRoot.Scale = fit;
             meshRoot.Position = new(-center.X * fit.X,
                 (-prototype.Bounds.Position.Y + size.Y * index) * fit.Y -
@@ -376,9 +428,11 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
                 // A rug or a mat has a thickness; its weave never lies in the floor itself.
                 (size.Y * fit.Y < .06f ? .012f : 0), -center.Z * fit.Z);
         }
-        result.SetMeta("owned_model", model); result.SetMeta("source_art", artPath);
+        result.SetMeta("owned_model", model);
+        result.SetMeta("source_art", artPath);
         if (binding?.AnimatedOverlay == true) result.SetMeta("source_animated_overlay", true);
-        result.SetMeta("owned_game", (library?.Game ?? "own")); result.SetMeta("owned_stack", (library?.StackId ?? "own"));
+        result.SetMeta("owned_game", (library?.Game ?? "own"));
+        result.SetMeta("owned_stack", (library?.StackId ?? "own"));
         result.SetMeta("source_assembly_parts", count);
         result.SetMeta("live_item_model", prototype.Live);
         result.SetMeta("physical_item_anchor", binding is { FitSourceArt: false });
@@ -392,8 +446,10 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         _humanoids?.Dispose();
         foreach (var model in _models.Values) model.Root.Free();
         foreach (var assembly in _assemblies.Values.Concat(_matched.Values)) if (GodotObject.IsInstanceValid(assembly.Root)) assembly.Root.Free();
-        _assemblies.Clear(); _matched.Clear();
-        _models.Clear(); _materials.Clear();
+        _assemblies.Clear();
+        _matched.Clear();
+        _models.Clear();
+        _materials.Clear();
         foreach (var source in _sources) source.Dispose();
         _sources.Clear();
     }

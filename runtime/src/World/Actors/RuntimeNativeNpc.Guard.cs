@@ -26,7 +26,9 @@ internal partial class RuntimeNativeNpc
             BeginMarkerTravel(package, initializing, new(new(source.Form, source.Flags, source.LocationType, source.Reference, 0), Post: true));
             return;
         }
-        _guardPackage = source; _guardProgress = progress; _aiPackage = package;
+        _guardPackage = source;
+        _guardProgress = progress;
+        _aiPackage = package;
         _travelProgress?.Cancel();
         world.Get(actor).ProcedureCaptureBlocker = retained is null
             ? "Guard approach has no first native motion observation." : null;
@@ -37,13 +39,18 @@ internal partial class RuntimeNativeNpc
     /// <summary>The last door to the post is behind them: from here on they go to it and stand there.</summary>
     private void EnterGuardRegion()
     {
-        var world = _aiWorld!; var actor = Appearance.Reference!.Value;
+        var world = _aiWorld!;
+        var actor = Appearance.Reference!.Value;
         var package = _aiPackage ?? throw new InvalidDataException("The way to a post has no retained package.");
         var source = FalloutGuardPackage.Read(package);
         Combat!.RetirePackageMotionNavigation(package.FormKey);
         if (world.Get(actor).PackageMotion is { } motion) world.Get(actor).PackageMotion = motion with { Travel = null };
-        _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null; _nativeMarkerTravelRestored = false;
-        _guardPackage = source; _guardProgress = source.Start(_aiStack!, world, actor);
+        _nativeMarkerTravel = null;
+        _nativeMarkerTravelProgress = null;
+        _nativeMarkerTravelDestination = null;
+        _nativeMarkerTravelRestored = false;
+        _guardPackage = source;
+        _guardProgress = source.Start(_aiStack!, world, actor);
         world.Get(actor).ProcedureCaptureBlocker = "Guard approach has no first native motion observation.";
         Godot.GD.Print($"OPENNV_GUARD_REACHES_REGION reference={actor} package={package.FormKey}");
     }
@@ -56,7 +63,9 @@ internal partial class RuntimeNativeNpc
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
             _guardProgress = Combat.PackageMotion?.Guard ?? _guardProgress;
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             Godot.GD.PushError($"OPENNV_NATIVE_GUARD_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
     }

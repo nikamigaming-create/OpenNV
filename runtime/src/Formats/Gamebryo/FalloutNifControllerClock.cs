@@ -15,11 +15,14 @@ internal static class FalloutNifControllerClock
     {
         if (!double.IsFinite(elapsed) || elapsed < 0) throw new InvalidDataException("Direct NIF elapsed time is invalid.");
         var scaled = elapsed * source.Frequency + source.Phase;
-        var cycle = (source.Flags >> 1) & 3; var span = (double)source.StopTime - source.StartTime; double at;
+        var cycle = (source.Flags >> 1) & 3;
+        var span = (double)source.StopTime - source.StartTime;
+        double at;
         if (cycle >= 2) at = Math.Clamp(scaled, source.StartTime, source.StopTime);
         else
         {
-            var period = cycle == 1 ? span * 2 : span; var phase = (scaled - source.StartTime) % period;
+            var period = cycle == 1 ? span * 2 : span;
+            var phase = (scaled - source.StartTime) % period;
             if (phase < 0) phase += period;
             at = source.StartTime + (phase > span ? period - phase : phase);
         }

@@ -22,11 +22,19 @@ public partial class NativeCreatureAudit : Node3D
             foreach (var hex in args.Skip(1))
             {
                 try { Exercise(stack, source, world, hex); }
-                catch (Exception error) { GD.PushError($"OPENNV_CREATURE_AUDIT_FAIL reference={hex} {error}"); failed++; }
+                catch (Exception error)
+                {
+                    GD.PushError($"OPENNV_CREATURE_AUDIT_FAIL reference={hex} {error}");
+                    failed++;
+                }
             }
             GetTree().Quit(failed == 0 ? 0 : 1);
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private void Exercise(FalloutPluginStack stack, RuntimeLiveContentSource source, FalloutReferenceWorld world, string hex)
@@ -37,7 +45,8 @@ public partial class NativeCreatureAudit : Node3D
         var reference = cell.References.Single(item => item.FormKey == key);
         world.InitializeActorTemplates(key, 1, FalloutGlobalState.Read(stack));
         var actor = RuntimeNativeCreature.Create(stack, source, reference, world.Get(key), .0142875f);
-        AddChild(actor); actor.SetProcess(false);
+        AddChild(actor);
+        actor.SetProcess(false);
         try
         {
             actor.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(
@@ -55,7 +64,8 @@ public partial class NativeCreatureAudit : Node3D
             using var restored = new FalloutReferenceWorld(stack);
             restored.Restore([snapshot]);
             var second = RuntimeNativeCreature.Create(stack, source, reference, restored.Get(key), .0142875f);
-            AddChild(second); second.SetProcess(false);
+            AddChild(second);
+            second.SetProcess(false);
             try
             {
                 if (!expected.SequenceEqual(Poses(second)))

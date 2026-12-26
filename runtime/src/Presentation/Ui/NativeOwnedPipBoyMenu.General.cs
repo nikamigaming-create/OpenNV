@@ -19,9 +19,19 @@ internal sealed partial class NativeOwnedPipBoyMenu
         if (!_records.IsStandaloneFallout3)
         {
             Bind("stats_genrep_container", "user0", _standings ? 1 : 0);
-            var label = Setting(_standings ? "sStatsGeneral" : "sReputationButton"); Text("stats_genrep_button", label);
-            Target(Tile("stats_genrep_button"), label, () => { _standings = !_standings; _offset = 0; Refresh(); });
-            if (_standings) { BuildStandings(); return; }
+            var label = Setting(_standings ? "sStatsGeneral" : "sReputationButton");
+            Text("stats_genrep_button", label);
+            Target(Tile("stats_genrep_button"), label, () =>
+            {
+                _standings = !_standings;
+                _offset = 0;
+                Refresh();
+            });
+            if (_standings)
+            {
+                BuildStandings();
+                return;
+            }
         }
         var counts = (DeedCounts ?? throw new NotSupportedException("The general page has no owner of what is counted."))();
         var rows = ListRows(Tile("stats_general_container"), "stats_list_template", [.. counts.Select(row => (row.Name, (Action)(() => { }), false))]);
@@ -32,18 +42,29 @@ internal sealed partial class NativeOwnedPipBoyMenu
             _tiles.BindText(rows[index], "user1", count?.ToString(CultureInfo.InvariantCulture) ?? "--");
         }
         var karma = (KarmaTitle ?? throw new NotSupportedException("The general page has no owner of the player's karma."))();
-        Text("stats_karma_alignment", karma.Alignment); Text("stats_karma_title", karma.Title);
+        Text("stats_karma_alignment", karma.Alignment);
+        Text("stats_karma_title", karma.Title);
         _tiles.SetFilename(Tile("stats_karma_image"), karma.Picture);
     }
 
     private void BuildStandings()
     {
         var standings = (Standings ?? throw new NotSupportedException("The reputation page has no owner."))();
-        var chosen = standings.FirstOrDefault(standing => standing.People == _people) ?? standings.FirstOrDefault(); _people = chosen?.People;
+        var chosen = standings.FirstOrDefault(standing => standing.People == _people) ?? standings.FirstOrDefault();
+        _people = chosen?.People;
         ListRows(Tile("stats_reputation_container"), "stats_list_template",
-            [.. standings.Select(standing => (standing.Name, (Action)(() => { _people = standing.People; Refresh(); }), standing == chosen))]);
-        if (chosen is null) { Hide("stats_reptitle_rect"); return; }
+            [.. standings.Select(standing => (standing.Name, (Action)(() =>
+            {
+                _people = standing.People;
+                Refresh();
+            }), standing == chosen))]);
+        if (chosen is null)
+        {
+            Hide("stats_reptitle_rect");
+            return;
+        }
         if (chosen.Picture is { } picture) _tiles.SetFilename(Tile("stats_reputation_image"), picture); else Hide("stats_reputation_image");
-        Text("stats_reputation_title", chosen.Title); Text("stats_reputation_rep_title", chosen.Description);
+        Text("stats_reputation_title", chosen.Title);
+        Text("stats_reputation_rep_title", chosen.Description);
     }
 }

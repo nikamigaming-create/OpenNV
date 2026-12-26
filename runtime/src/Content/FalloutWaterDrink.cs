@@ -21,7 +21,8 @@ internal sealed record FalloutWaterDrink(FalloutFormKey Water, FalloutFormKey? E
 
     private static FalloutFormKey? Link(FalloutPluginStack records, FalloutFormKey form, string field)
     {
-        var record = records.GetEffective(form); var data = record.ReadSubrecords().LastOrDefault(row => row.Signature == field).Data;
+        var record = records.GetEffective(form);
+        var data = record.ReadSubrecords().LastOrDefault(row => row.Signature == field).Data;
         return data.Length == 4 ? record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data.Span)) : null;
     }
 }

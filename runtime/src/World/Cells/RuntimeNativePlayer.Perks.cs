@@ -44,7 +44,8 @@ internal sealed partial class RuntimeNativePlayer
     /// <summary>Turns the player's eyes to a spot.</summary>
     internal void LookToward(Vector3 spot)
     {
-        var way = spot - _camera.GlobalPosition; if (way.LengthSquared() < .0001f) return;
+        var way = spot - _camera.GlobalPosition;
+        if (way.LengthSquared() < .0001f) return;
         Rotation = new(0, MathF.Atan2(-way.X, -way.Z), 0);
         _pitchRadians = Math.Clamp(MathF.Atan2(way.Y, new Vector2(way.X, way.Z).Length()), -_configuration.Player.VerticalLookLimitRadians, _configuration.Player.VerticalLookLimitRadians);
         if (_xr is null) _camera.Rotation = new(_pitchRadians, 0, 0);

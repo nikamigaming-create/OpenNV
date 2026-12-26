@@ -42,12 +42,20 @@ internal sealed partial class NativeOwnedPipBoy
     private void CancelSourcePointer()
     {
         try { NativeMenuPointerInput.CancelLeft(_canvas); }
-        catch (Exception error) { _sourcePointerFailure ??= error.ToString(); throw; }
+        catch (Exception error)
+        {
+            _sourcePointerFailure ??= error.ToString();
+            throw;
+        }
     }
 
     private void DeliverSourcePointer(InputEvent input)
     {
         try { _canvas.PushInput(input, true); }
-        catch (Exception error) { _sourcePointerFailure ??= error.ToString(); throw; }
+        catch (Exception error)
+        {
+            _sourcePointerFailure ??= error.ToString();
+            throw;
+        }
     }
 }

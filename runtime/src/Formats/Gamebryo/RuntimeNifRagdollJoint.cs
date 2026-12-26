@@ -12,14 +12,20 @@ internal sealed partial class RuntimeNifRagdollJoint : Node
 
     internal void Configure(FalloutNifRagdollConstraint source, PhysicsBody3D first, PhysicsBody3D second, float unitsToMetres)
     {
-        Name = $"NifRagdollJoint{source.Header.Block.Index}"; _source = source; _first = first; _second = second; _units = unitsToMetres;
+        Name = $"NifRagdollJoint{source.Header.Block.Index}";
+        _source = source;
+        _first = first;
+        _second = second;
+        _units = unitsToMetres;
         SetMeta("opennv_nif_constraint", source.Header.Block.Index);
     }
 
     private Transform3D Frame(PhysicsBody3D body, FalloutNifVector3 twist, FalloutNifVector3 plane, FalloutNifVector3 pivot)
     {
         static Vector3 Convert(FalloutNifVector3 value) => GamebryoCoordinate.ConvertVector(new(value.X, value.Y, value.Z));
-        var x = Convert(twist).Normalized(); var y = Convert(plane); y = (y - x * x.Dot(y)).Normalized();
+        var x = Convert(twist).Normalized();
+        var y = Convert(plane);
+        y = (y - x * x.Dot(y)).Normalized();
         return new(new Basis(x, y, x.Cross(y)), Convert(pivot) * (7 * _units * body.GlobalBasis.Scale.X));
     }
 
@@ -46,6 +52,7 @@ internal sealed partial class RuntimeNifRagdollJoint : Node
     public override void _ExitTree()
     {
         if (_joint.IsValid) PhysicsServer3D.FreeRid(_joint);
-        _joint = default; RequestReady();
+        _joint = default;
+        RequestReady();
     }
 }

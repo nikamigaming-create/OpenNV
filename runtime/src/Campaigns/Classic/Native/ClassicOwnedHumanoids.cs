@@ -105,7 +105,11 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
             if (placed is not null) body.SetMeta("classic_inventory", JsonSerializer.Serialize(placed.Inventory));
             return body;
         }
-        catch { body.Free(); throw; }
+        catch
+        {
+            body.Free();
+            throw;
+        }
     }
 
     private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(ClassicPerson? person) => person?.Sculpted is { } name && _sculpted is { } load

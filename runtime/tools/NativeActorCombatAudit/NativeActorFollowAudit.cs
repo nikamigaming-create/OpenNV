@@ -26,16 +26,23 @@ public partial class NativeActorCombatAudit
         // Explicit component fixture. No checkpoint or ordinary-gameplay state
         // is changed; source packages, clips and the native collision owner run
         // against a synthetic floor and a stationary target.
-        var state = world.Get(key); state.Enabled = true;
+        var state = world.Get(key);
+        state.Enabled = true;
         var parent = state;
         while (parent.EnableParent is { } link)
         {
-            parent = world.Get(link.Reference); parent.Enabled = !link.Opposite;
+            parent = world.Get(link.Reference);
+            parent.Enabled = !link.Opposite;
         }
         var actor = RuntimeNativeCreature.Create(records, content, placed, state, .0142875f);
-        actor.Position = new(0, 2, 0); AddChild(actor); actor.SetPhysicsProcess(false);
-        var player = new RuntimeNativePlayer { Position = new(0, 0, -12) }; AddChild(player);
-        player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+        actor.Position = new(0, 2, 0);
+        AddChild(actor);
+        actor.SetPhysicsProcess(false);
+        var player = new RuntimeNativePlayer { Position = new(0, 0, -12) };
+        AddChild(player);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
+        player.SetProcessUnhandledInput(false);
         player.CollisionLayer = 2;
         player.AddChild(new CollisionShape3D
         {
@@ -43,8 +50,10 @@ public partial class NativeActorCombatAudit
             Shape = new CapsuleShape3D { Height = 1.8f, Radius = .32f }
         });
         var floor = new StaticBody3D { Position = new(0, -.05f, -6) };
-        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(40, .1f, 40) } }); AddChild(floor);
-        var obstacles = new Node3D(); AddChild(obstacles);
+        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(40, .1f, 40) } });
+        AddChild(floor);
+        var obstacles = new Node3D();
+        AddChild(obstacles);
         void Box(Vector3 position, Vector3 size)
         {
             var body = new StaticBody3D { Position = position };
@@ -97,14 +106,18 @@ public partial class NativeActorCombatAudit
             if (actor.GlobalPosition.DistanceTo(settled) > .15f)
                 throw new InvalidOperationException($"Follow failed to stop at its authored distance: {settled} -> {actor.GlobalPosition}.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var coldWorld = new FalloutReferenceWorld(records); coldWorld.Restore(saved); coldWorld.LoadCell(cell);
+            using var coldWorld = new FalloutReferenceWorld(records);
+            coldWorld.Restore(saved);
+            coldWorld.LoadCell(cell);
             var cold = RuntimeNativeCreature.Create(records, content, placed, coldWorld.Get(key), .0142875f);
-            AddChild(cold); cold.SetPhysicsProcess(false);
+            AddChild(cold);
+            cold.SetPhysicsProcess(false);
             try
             {
                 cold.Combat = RuntimeNativeActorCombat.Attach(cold, cold.Skeleton, cold.Appearance.SkeletonPath,
                     coldWorld, coldWorld.Get(key), records, content, 2, 3, context);
-                cold.Combat.SetPhysicsProcess(false); cold.Combat.RestorePackageMotion();
+                cold.Combat.SetPhysicsProcess(false);
+                cold.Combat.RestorePackageMotion();
                 if (cold.GlobalPosition.DistanceTo(actor.GlobalPosition) > .0001f)
                     throw new InvalidOperationException("Cold follow lost its observed position.");
                 var retained = coldWorld.Get(key).PackageMotion!;
@@ -124,7 +137,8 @@ public partial class NativeActorCombatAudit
                 throw new InvalidOperationException($"Source actor could not follow back across the same obstructions: {actor.GlobalPosition}.");
             // An unavailable source corridor must hold still and remain
             // retryable, rather than turn into direct steering through a wall.
-            noRoute = true; player.Position = new(0, 0, 12);
+            noRoute = true;
+            player.Position = new(0, 0, 12);
             for (var frame = 0; frame < 180; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -150,6 +164,12 @@ public partial class NativeActorCombatAudit
                 $"movement={origin.DistanceTo(actor.GlobalPosition):R} health={world.Health(key).Base:R} coldPose=true coldClock=true " +
                 "raisedIdle=true curb=true wallDetour=true return=true unavailableIdle=true retry=true fixture=synthetic-floor-and-obstacles ordinaryRecruitment=unverified");
         }
-        finally { actor.Free(); player.Free(); floor.Free(); obstacles.Free(); }
+        finally
+        {
+            actor.Free();
+            player.Free();
+            floor.Free();
+            obstacles.Free();
+        }
     }
 }

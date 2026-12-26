@@ -75,11 +75,17 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
         Func<string?, NativeOwnedSoundSourceScene>? sourceScenes = null, bool sourcePoseBoundary = false)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0) throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
-        _records = records; _content = content; _actor = actor; _unitsToMetres = unitsToMetres; _random = random; _events = events;
+        _records = records;
+        _content = content;
+        _actor = actor;
+        _unitsToMetres = unitsToMetres;
+        _random = random;
+        _events = events;
         _creatureSoundSource = creatureSoundSource;
         if (sourcePoseBoundary && sourceScenes is null)
             throw new ArgumentException("Deferred source sound requires its actual source-scene owner.", nameof(sourceScenes));
-        _sourceScenes = sourceScenes; _sourcePoseBoundary = sourcePoseBoundary;
+        _sourceScenes = sourceScenes;
+        _sourcePoseBoundary = sourcePoseBoundary;
         _referenceLoopOwner = referenceLoopOwner;
         _nativeOwner = actor.GetInstanceId();
         if (_events is not null)
@@ -150,7 +156,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
                 var loop = FalloutSoundLoop.Read(selected.Source);
                 if (loop.Mode != FalloutSoundLoopMode.None)
                 {
-                    pcm = new(stream, loop); stream = pcm.Stream;
+                    pcm = new(stream, loop);
+                    stream = pcm.Stream;
                 }
                 var voice = CreateOutput(stream, selected);
                 TrackVoice(voice, emitter, loop, selected.Source.FormKey, completed, generation, followEmitter, pcm);

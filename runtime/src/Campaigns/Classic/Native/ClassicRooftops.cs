@@ -53,11 +53,14 @@ internal sealed class ClassicRooftops(ClassicOwnedWorldAssets assets)
     internal IEnumerable<(ArrayMesh Shape, Transform3D[] Places)> Furnish(IReadOnlyCollection<int> squares, float height, Func<int, string> path, ref int dwellers)
     {
         if (squares.Count < 9 || Kind(path(squares.Min())) is not { } kind) return [];
-        var roof = squares.ToHashSet(); var taken = new List<(Vector3 At, float Half)>(); var things = new List<Thing>();
+        var roof = squares.ToHashSet();
+        var taken = new List<(Vector3 At, float Half)>();
+        var things = new List<Thing>();
         // Whoever walks along the edge has room, and nothing looks over it.
         bool Fits(Vector3 at, float half)
         {
-            const float path = .7f; var reach = half + path;
+            const float path = .7f;
+            var reach = half + path;
             return taken.All(other => other.At.DistanceTo(at) > other.Half + half + .4f) && Corners(at, reach).All(corner => roof.Contains(ClassicHexGrid.FloorIndex(Fo1HexMath.NearestTile(corner))));
         }
         float Dice(int square, int number) => ClassicCountryMap.Hash(square, number, 977);
@@ -69,14 +72,18 @@ internal sealed class ClassicRooftops(ClassicOwnedWorldAssets assets)
         }
         for (var piece = 0; piece < Kinds[kind].Length; piece++)
         {
-            var (name, each, most) = Kinds[kind][piece]; if (Model(name) is not { } model) continue;
+            var (name, each, most) = Kinds[kind][piece];
+            if (Model(name) is not { } model) continue;
             var left = Math.Min(most, (int)(squares.Count / each + Dice(order[0], 40 + piece)));
             foreach (var square in order)
             {
                 if (left == 0) break;
-                var at = Fo1HexMath.FloorPatchCenter(square) + new Vector3(Dice(square, 60 + piece) - .5f, 0, Dice(square, 80 + piece) - .5f); if (!Fits(at, model.Half)) continue;
+                var at = Fo1HexMath.FloorPatchCenter(square) + new Vector3(Dice(square, 60 + piece) - .5f, 0, Dice(square, 80 + piece) - .5f);
+                if (!Fits(at, model.Half)) continue;
                 // Square with the house, as builders set them.
-                things.Add(new(name, at, MathF.PI / 2 * MathF.Floor(4 * Dice(square, 20 + piece)))); taken.Add((at, model.Half)); left--;
+                things.Add(new(name, at, MathF.PI / 2 * MathF.Floor(4 * Dice(square, 20 + piece))));
+                taken.Add((at, model.Half));
+                left--;
             }
         }
         return [.. things.GroupBy(thing => thing.Model).Where(row => Model(row.Key) is not null).Select(row => (Model(row.Key)!.Shape, row.Select(thing =>
@@ -92,7 +99,11 @@ internal sealed class ClassicRooftops(ClassicOwnedWorldAssets assets)
     {
         if (_models.TryGetValue(name, out var known)) return known;
         try { return _models[name] = new(assets.Parts($"meshes/{name}.nif", plant: false)); }
-        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException) { Console.WriteLine($"OPENNV_CLASSIC_ROOFTOP_MISSING {name}: {error.Message}"); return _models[name] = null; }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+        {
+            Console.WriteLine($"OPENNV_CLASSIC_ROOFTOP_MISSING {name}: {error.Message}");
+            return _models[name] = null;
+        }
     }
 
     /// <summary>All things of one kind on one roof, or on all roofs of a town.</summary>

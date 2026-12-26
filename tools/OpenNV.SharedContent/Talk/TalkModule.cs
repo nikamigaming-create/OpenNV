@@ -22,11 +22,16 @@ internal sealed class TalkModule : IContentModule
             var part = job.Begin(this, name);
             switch (name)
             {
-                case Commands: part.Document(name, Book(job, part), SharedOrigin.Authored); break;
-                case State: part.Document(name, new CampaignWriter(job, part).State(), SharedOrigin.Local); break;
-                case Quests: part.Document(name, new CampaignWriter(job, part).Quests(), SharedOrigin.Local); break;
-                case Travel: part.Document(name, new CampaignWriter(job, part).Travel(), SharedOrigin.Local); break;
-                case Scripts: WriteScripts(job, part); break;
+                case Commands: part.Document(name, Book(job, part), SharedOrigin.Authored);
+                break;
+                case State: part.Document(name, new CampaignWriter(job, part).State(), SharedOrigin.Local);
+                break;
+                case Quests: part.Document(name, new CampaignWriter(job, part).Quests(), SharedOrigin.Local);
+                break;
+                case Travel: part.Document(name, new CampaignWriter(job, part).Travel(), SharedOrigin.Local);
+                break;
+                case Scripts: WriteScripts(job, part);
+                break;
                 default: throw new ArgumentException($"The module has no part {name}.");
             }
             part.Finish();

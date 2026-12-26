@@ -94,7 +94,8 @@ internal sealed partial class FalloutPlayerInventory
         copy._scriptContainer = _scriptContainer;
         copy._scriptBaseCount = _scriptBaseCount;
         copy._scriptContainerIsActor = _scriptContainerIsActor;
-        copy._playerProcessEquipment = _playerProcessEquipment; copy._playerAmmoLists = _playerAmmoLists;
+        copy._playerProcessEquipment = _playerProcessEquipment;
+        copy._playerAmmoLists = _playerAmmoLists;
         return copy;
     }
 
@@ -103,8 +104,10 @@ internal sealed partial class FalloutPlayerInventory
         RequireNoChangeInProgress();
         var validated = new FalloutPlayerInventory();
         validated.Restore(snapshot.Inventory, snapshot.EquippedRuntimeFormIds.ToArray(), snapshot.InventoryRandomState);
-        _items.Clear(); foreach (var pair in validated._items) _items.Add(pair.Key, pair.Value);
-        _equipped.Clear(); _equipped.UnionWith(validated._equipped);
+        _items.Clear();
+        foreach (var pair in validated._items) _items.Add(pair.Key, pair.Value);
+        _equipped.Clear();
+        _equipped.UnionWith(validated._equipped);
         _random = validated._random;
         _scriptOrder = CopyScriptOrder(validated._scriptOrder);
         _scriptInitializations = validated._scriptInitializations.ToArray();

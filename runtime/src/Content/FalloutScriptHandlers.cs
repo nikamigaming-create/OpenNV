@@ -71,7 +71,8 @@ internal sealed class FalloutScriptHandlers
         if (told.Length == 0) return;
         if (_row.Count == LongestRow)
         {
-            var lost = _row.Dequeue().What; Console.WriteLine($"OPENNV_SCRIPT_EVENT_LOST occasion={lost.Occasion} first={lost.First} second={lost.Second}");
+            var lost = _row.Dequeue().What;
+            Console.WriteLine($"OPENNV_SCRIPT_EVENT_LOST occasion={lost.Occasion} first={lost.First} second={lost.Second}");
         }
         _row.Enqueue((what, told));
     }
@@ -84,18 +85,27 @@ internal sealed class FalloutScriptHandlers
             var (what, told) = _row.Dequeue();
             try
             {
-                using var around = what.While?.Invoke(); var caller = what.Stand is { } stand ? stand() : what.Caller;
+                using var around = what.While?.Invoke();
+                var caller = what.Stand is { } stand ? stand() : what.Caller;
                 foreach (var handler in told)
                 {
                     if (handler.Error is not null || !_handlers.Contains(handler)) continue;
-                    try { _ = invoke(handler.Script, caller, [.. what.Arguments.Take(handler.Parameters)], seconds); ++handler.Executions; }
+                    try
+                    {
+                        _ = invoke(handler.Script, caller, [.. what.Arguments.Take(handler.Parameters)], seconds);
+                        ++handler.Executions;
+                    }
                     catch (Exception error) when (Expected(error))
                     {
-                        handler.Error = error.Message; Console.WriteLine($"OPENNV_SCRIPT_EVENT_FAILED occasion={what.Occasion} script={handler.Script} reason={error.Message}");
+                        handler.Error = error.Message;
+                        Console.WriteLine($"OPENNV_SCRIPT_EVENT_FAILED occasion={what.Occasion} script={handler.Script} reason={error.Message}");
                     }
                 }
             }
-            catch (Exception error) when (Expected(error)) { Console.WriteLine($"OPENNV_SCRIPT_EVENT_UNBOUND occasion={what.Occasion} caller={what.Caller} reason={error.Message}"); }
+            catch (Exception error) when (Expected(error))
+            {
+                Console.WriteLine($"OPENNV_SCRIPT_EVENT_UNBOUND occasion={what.Occasion} caller={what.Caller} reason={error.Message}");
+            }
         }
     }
 

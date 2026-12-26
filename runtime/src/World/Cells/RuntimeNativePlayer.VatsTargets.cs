@@ -42,7 +42,8 @@ internal partial class RuntimeNativePlayer
 
     private (FalloutFormKey Reference, float Away)[] NearbyVatsThings(float maximum)
     {
-        DiscoverVatsThings(); var camera = _xr?.Camera ?? _camera;
+        DiscoverVatsThings();
+        var camera = _xr?.Camera ?? _camera;
         return [.. _vatsThings.Values.Select(thing => (Thing: thing, Away: GlobalPosition.DistanceTo(thing.Node.GlobalPosition)))
             .Where(entry => entry.Away / UnitsToMeters <= maximum && ThingSeen(entry.Thing, camera) > 0).Select(entry => (entry.Thing.Reference, entry.Away))];
     }
@@ -54,16 +55,21 @@ internal partial class RuntimeNativePlayer
         NativeVatsVisibilitySamples? samples = null;
         try
         {
-            samples = new(this, _xr?.Camera ?? _camera); _vatsVisibility = samples;
+            samples = new(this, _xr?.Camera ?? _camera);
+            _vatsVisibility = samples;
             var targets = await MeasureVatsTargets(samples, session, generation);
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive) return;
-            _vatsTargets = targets; _vatsPreparing = false; _vatsMenu!.Refresh();
+            _vatsTargets = targets;
+            _vatsPreparing = false;
+            _vatsMenu!.Refresh();
         }
         catch (Exception error)
         {
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive) return;
-            _vatsError = error.Message; _vatsPreparing = false;
-            RetireVats("visibility-failed"); GD.PushError("OPENNV_NATIVE_VATS_VISIBILITY_DIVERGENCE: " + error.Message);
+            _vatsError = error.Message;
+            _vatsPreparing = false;
+            RetireVats("visibility-failed");
+            GD.PushError("OPENNV_NATIVE_VATS_VISIBILITY_DIVERGENCE: " + error.Message);
         }
         finally
         {
@@ -95,7 +101,8 @@ internal partial class RuntimeNativePlayer
         var world = _hitReferences!;
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("VATS owned content source is absent.");
         // A handful of pellets is aimed like one bullet: the spread of the gun is that of the whole handful.
-        FalloutWeaponShot? shot = null; var whole = AimsAtAll(weapon);
+        FalloutWeaponShot? shot = null;
+        var whole = AimsAtAll(weapon);
         if (!IsMeleeWeapon(weapon))
         {
             var ammunition = _weaponHandling!.Ammunition(weapon);
@@ -125,9 +132,17 @@ internal partial class RuntimeNativePlayer
         foreach (var candidate in candidates)
         {
             var actor = candidate.Actor;
-            if (!ActorAvailable(actor)) { _vatsPreparationSkipped += candidate.Parts.Count; continue; }
+            if (!ActorAvailable(actor))
+            {
+                _vatsPreparationSkipped += candidate.Parts.Count;
+                continue;
+            }
             var distance = GlobalPosition.DistanceTo(actor.Node.GlobalPosition) / UnitsToMeters;
-            if (distance > maximumDistance) { _vatsPreparationSkipped += candidate.Parts.Count; continue; }
+            if (distance > maximumDistance)
+            {
+                _vatsPreparationSkipped += candidate.Parts.Count;
+                continue;
+            }
             var bound = actor.Node switch
             {
                 RuntimeNativeNpc npc => npc.CurrentWorldBound(content),
@@ -141,8 +156,16 @@ internal partial class RuntimeNativePlayer
             {
                 RequireCurrent();
                 // Whoever holds nothing has nothing to be shot out of the hands.
-                if (part.Type == 14 && actor.Combat.AnimationWeapon is null) { ++_vatsPreparationSkipped; continue; }
-                if (!TryVatsPoint(actor.Reference, part.Type, out _, out var visible)) { ++_vatsPreparationSkipped; continue; }
+                if (part.Type == 14 && actor.Combat.AnimationWeapon is null)
+                {
+                    ++_vatsPreparationSkipped;
+                    continue;
+                }
+                if (!TryVatsPoint(actor.Reference, part.Type, out _, out var visible))
+                {
+                    ++_vatsPreparationSkipped;
+                    continue;
+                }
                 var fraction = await samples.MeasureAsync(actor.Node, part.Type);
                 // An awaited old sampler may finish after cancel/reopen. Check
                 // its actual owner before writing the replacement's telemetry.
@@ -211,7 +234,8 @@ internal partial class RuntimeNativePlayer
         if (_vatsThings.TryGetValue(reference, out var thing))
         {
             if (!ThingAvailable(thing)) return false;
-            point = ThingBounds(thing.Node).GetCenter(); return point.IsFinite();
+            point = ThingBounds(thing.Node).GetCenter();
+            return point.IsFinite();
         }
         if (!_vatsActors.TryGetValue(reference, out var actor) || !ActorAvailable(actor)) return false;
         var part = _hitReferences!.BodyParts(reference).Parts.SingleOrDefault(part => part.Type == partType);

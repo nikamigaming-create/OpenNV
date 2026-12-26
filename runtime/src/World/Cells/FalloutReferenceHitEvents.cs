@@ -31,7 +31,8 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
         var revision = checked(_revision + 1);
         if (!_pending.TryGetValue(reference, out var marks)) _pending.Add(reference, marks = []);
         marks[new(attacker, weapon, kind)] = revision;
-        _revision = revision; Marked?.Invoke(reference, new(attacker, weapon, kind));
+        _revision = revision;
+        Marked?.Invoke(reference, new(attacker, weapon, kind));
     }
 
     internal FalloutReferenceHitEventBatch SnapshotPending(FalloutFormKey reference)
@@ -64,11 +65,18 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
     private long _effectsRead;
     private FalloutFormKey[] Effects(FalloutFormKey weapon)
     {
-        if (_effectsRead != records.ChangeRevision) { _weaponEffects.Clear(); _effectsRead = records.ChangeRevision; }
+        if (_effectsRead != records.ChangeRevision)
+        {
+            _weaponEffects.Clear();
+            _effectsRead = records.ChangeRevision;
+        }
         if (_weaponEffects.TryGetValue(weapon, out var known)) return known;
         FalloutFormKey[] effects = [];
         try { effects = [.. FalloutWeaponTouchEffects.Read(records, weapon)?.Effects.Select(effect => effect.Form) ?? []]; }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { Console.WriteLine($"OPENNV_WEAPON_EFFECT_UNREAD weapon={weapon} reason={error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            Console.WriteLine($"OPENNV_WEAPON_EFFECT_UNREAD weapon={weapon} reason={error.Message}");
+        }
         _weaponEffects.Add(weapon, effects);
         return effects;
     }
@@ -82,7 +90,12 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
         if (marks.Count == 0) _pending.Remove(batch.Reference);
     }
 
-    internal void Clear() { var epoch = checked(_epoch + 1); _pending.Clear(); _epoch = epoch; }
+    internal void Clear()
+    {
+        var epoch = checked(_epoch + 1);
+        _pending.Clear();
+        _epoch = epoch;
+    }
 
     internal static void RequireReference(FalloutPluginStack records, FalloutFormKey reference)
     {

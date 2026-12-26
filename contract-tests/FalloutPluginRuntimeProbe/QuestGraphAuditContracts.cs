@@ -10,11 +10,14 @@ internal static partial class QuestGraphAuditContracts
         // state reads/writes and effects remain absent during inspection.
         ScriptInspectionContracts.Run();
         var directory = Path.Combine(Path.GetTempPath(), "opennv-quest-denominator-" + Guid.NewGuid().ToString("N"));
-        var input = Path.Combine(directory, "inputs"); Directory.CreateDirectory(input);
+        var input = Path.Combine(directory, "inputs");
+        Directory.CreateDirectory(input);
         try
         {
-            var source = Path.Combine(input, "Source.esm"); var winner = Path.Combine(input, "Winner.esp");
-            File.WriteAllBytes(source, SourceFixture()); File.WriteAllBytes(winner, WinnerFixture());
+            var source = Path.Combine(input, "Source.esm");
+            var winner = Path.Combine(input, "Winner.esp");
+            File.WriteAllBytes(source, SourceFixture());
+            File.WriteAllBytes(winner, WinnerFixture());
             var beforeSource = SHA256.HashData(File.ReadAllBytes(source));
             var beforeWinner = SHA256.HashData(File.ReadAllBytes(winner));
             using (var records = FalloutPluginStack.Load(input, ["Source.esm", "Winner.esp"]))
@@ -85,7 +88,8 @@ internal static partial class QuestGraphAuditContracts
             Require(beforeSource.SequenceEqual(SHA256.HashData(File.ReadAllBytes(source))) &&
                 beforeWinner.SequenceEqual(SHA256.HashData(File.ReadAllBytes(winner))), "Source inventory changed an original input.");
 
-            var controlRoot = Path.Combine(directory, "control-inputs"); Directory.CreateDirectory(controlRoot);
+            var controlRoot = Path.Combine(directory, "control-inputs");
+            Directory.CreateDirectory(controlRoot);
             File.WriteAllBytes(Path.Combine(controlRoot, "Source.esm"), Join(Header(), Record("INFO", 0x200, 0,
                 Field("SCHR", ScriptHeader()), Field("SCTX", Text("return")))));
             using (var records = FalloutPluginStack.Load(controlRoot, ["Source.esm"]))
@@ -99,7 +103,8 @@ internal static partial class QuestGraphAuditContracts
                     !report.RootElement.GetProperty("readiness").GetProperty("auditedLanePassed").GetBoolean(),
                     "Source parse success was confused with structural failure or actual execution readiness.");
             }
-            var failedRoot = Path.Combine(directory, "failed-inputs"); Directory.CreateDirectory(failedRoot);
+            var failedRoot = Path.Combine(directory, "failed-inputs");
+            Directory.CreateDirectory(failedRoot);
             File.WriteAllBytes(Path.Combine(failedRoot, "Source.esm"), Join(Header(), Record("FUTR", 0x300,
                 FalloutPluginRecord.CompressedFlag, new byte[] { 0, 0, 0, 0 })));
             using (var records = FalloutPluginStack.Load(failedRoot, ["Source.esm"]))
@@ -126,8 +131,15 @@ internal static partial class QuestGraphAuditContracts
     }
 
     private static List<JsonElement> ReadRows(string directory, string name) => File.ReadLines(Path.Combine(directory, name))
-        .Select(line => { using var value = JsonDocument.Parse(line); return value.RootElement.Clone(); }).ToList();
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+        .Select(line =>
+        {
+            using var value = JsonDocument.Parse(line);
+            return value.RootElement.Clone();
+        }).ToList();
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action, string expected)
     {
         try { action(); }

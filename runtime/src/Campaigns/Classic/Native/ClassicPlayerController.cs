@@ -40,9 +40,14 @@ internal sealed partial class ClassicPlayerController : Node3D
     internal void Configure(IFalloutClassicOwnedSource source, ClassicWorldPreview world, ClassicPlayerSession player,
         string savePath, string? appearanceRoot, bool firstPerson = false, bool trackedView = false)
     {
-        Name = "ClassicPlayerController"; _world = world; Player = player; _savePath = savePath;
-        _art = new(path => source.Read(path, out _)); _animation = new(path => source.Read(path, out _), player.Choice.Character.Female, player.Choice.Campaign, player.Inventory);
-        _position = new Node3D { Name = "ClassicPlayerPosition" }; AddChild(_position);
+        Name = "ClassicPlayerController";
+        _world = world;
+        Player = player;
+        _savePath = savePath;
+        _art = new(path => source.Read(path, out _));
+        _animation = new(path => source.Read(path, out _), player.Choice.Character.Female, player.Choice.Campaign, player.Inventory);
+        _position = new Node3D { Name = "ClassicPlayerPosition" };
+        AddChild(_position);
         _sprite = new Sprite3D
         {
             Name = "ClassicOriginalPlayerArt",
@@ -58,7 +63,12 @@ internal sealed partial class ClassicPlayerController : Node3D
         try
         {
             _body = world.PlayerAnalog(_animation.IdlePath, player.Choice, player.Inventory.Held);
-            if (_body is not null) { ClassicGroundContact.Follow(_body); _position.AddChild(_body); world.RegisterPair(_sprite, _body); }
+            if (_body is not null)
+            {
+                ClassicGroundContact.Follow(_body);
+                _position.AddChild(_body);
+                world.RegisterPair(_sprite, _body);
+            }
             else if (player.Choice.Appearance is not null) throw new NotSupportedException("Custom player body has no source-art family binding.");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
@@ -92,11 +102,20 @@ internal sealed partial class ClassicPlayerController : Node3D
             })
         };
         AddChild(_selection);
-        var layer = new CanvasLayer { Layer = 5 }; AddChild(layer); Hud = new ClassicPlayerHud(); layer.AddChild(Hud); Hud.Configure(_art, player, world);
+        var layer = new CanvasLayer { Layer = 5 };
+        AddChild(layer);
+        Hud = new ClassicPlayerHud();
+        layer.AddChild(Hud);
+        Hud.Configure(_art, player, world);
         layer.AddChild(StackPicker);
-        Hud.FocusRequested += Focus; Hud.MenuRequested += Menu; player.Arrived += Arrived;
-        Hud.InventoryRequested += () => OpenInventory(); Hud.PipBoyRequested += PipBoy;
-        player.Inventory.Changed += RefreshItems; player.Inventory.EquipmentChanged += RefreshEquipment; RefreshItems();
+        Hud.FocusRequested += Focus;
+        Hud.MenuRequested += Menu;
+        player.Arrived += Arrived;
+        Hud.InventoryRequested += () => OpenInventory();
+        Hud.PipBoyRequested += PipBoy;
+        player.Inventory.Changed += RefreshItems;
+        player.Inventory.EquipmentChanged += RefreshEquipment;
+        RefreshItems();
         player.Doors.FrameChanged += RefreshDoor;
         player.Actors.VisibilityChanged += RefreshVisibility;
         foreach (var serial in player.Doors.Serials) RefreshDoor(serial);
@@ -211,15 +230,25 @@ internal sealed partial class ClassicPlayerController : Node3D
     private void Leave(Action left)
     {
         if (_departure is not null) return;
-        if (_trackedView || _world.Camera.FirstPerson) { left(); return; }
-        void Gone() { _departure = null; _position.Visible = true; left(); }
+        if (_trackedView || _world.Camera.FirstPerson)
+        {
+            left();
+            return;
+        }
+        void Gone()
+        {
+            _departure = null;
+            _position.Visible = true;
+            left();
+        }
         var departure = new ClassicDeparture();
         Node3D[] Drawn(int pid) => [.. _world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_pid") && node.GetMeta("source_pid").AsInt32() == pid)];
         if (Player.Progress.Driving && Drawn(ClassicPlayerSession.CarBody) is { Length: > 0 } car &&
             Player.Level.Objects.TopLevelObjects.FirstOrDefault(row => row.Pid == ClassicPlayerSession.CarBody && row.Elevation == Player.Elevation && (row.Flags & 1) == 0) is { } placed)
         {
             // The car's front, as it stands in the original picture.
-            var heading = new Vector3(.5f, 0, .866f).Rotated(Vector3.Up, -placed.Rotation * Mathf.Pi / 3); var from = car.First(node => node is not Sprite3D).Position;
+            var heading = new Vector3(.5f, 0, .866f).Rotated(Vector3.Up, -placed.Rotation * Mathf.Pi / 3);
+            var from = car.First(node => node is not Sprite3D).Position;
             var (turn, reach) = ClassicDeparture.Way(Player, from, heading, 22);
             _position.Visible = _selection.Visible = _hover.Visible = false;
             departure.Configure([.. car, .. Drawn(ClassicPlayerSession.CarTrunk)], from, heading, turn, reach, 2.6f, (_, at, _) => _world.Camera.FocusHex(at), Gone);
@@ -232,10 +261,12 @@ internal sealed partial class ClassicPlayerController : Node3D
             departure.Configure([_position], _position.Position, facing, 0, 2.6f, 1.1f, (share, _, _) =>
             {
                 // The turn of the whole is already in the direction walked.
-                _position.Basis = Basis.Identity; _body?.Publish(true, share * 1.5 % 1, facing);
+                _position.Basis = Basis.Identity;
+                _body?.Publish(true, share * 1.5 % 1, facing);
             }, Gone);
         }
-        _departure = departure; AddChild(departure);
+        _departure = departure;
+        AddChild(departure);
     }
 
     private void OpenWorldMap()
@@ -270,16 +301,37 @@ internal sealed partial class ClassicPlayerController : Node3D
             if (use.Target.Serial is { } serial) Apply(serial, use.Skill, use.Item);
             return;
         }
-        if (_pendingLoot is { } host) { _pendingLoot = null; Loot(host); return; }
-        if (_menuRequested) { _menuRequested = false; MenuRequested?.Invoke(); return; }
+        if (_pendingLoot is { } host)
+        {
+            _pendingLoot = null;
+            Loot(host);
+            return;
+        }
+        if (_menuRequested)
+        {
+            _menuRequested = false;
+            MenuRequested?.Invoke();
+            return;
+        }
         try
         {
-            if (Player.ExitAtPlayer(out var worldMap) is { } exit) { Leave(() => ExitRequested?.Invoke(exit)); return; }
-            if (worldMap) { if (!StepOutside()) OpenWorldMap(); return; }
+            if (Player.ExitAtPlayer(out var worldMap) is { } exit)
+            {
+                Leave(() => ExitRequested?.Invoke(exit));
+                return;
+            }
+            if (worldMap)
+            {
+                if (!StepOutside()) OpenWorldMap();
+                return;
+            }
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or
             FileNotFoundException or NotSupportedException or FormatException or OverflowException)
-        { Hud.Message(error.Message); _world.ReportPresentationFailure(error.Message); }
+        {
+            Hud.Message(error.Message);
+            _world.ReportPresentationFailure(error.Message);
+        }
         if (_saveRequested) Save();
     }
 
@@ -315,21 +367,36 @@ internal sealed partial class ClassicPlayerController : Node3D
     private void RefreshEquipment()
     {
         if (_sprite is null) return;
-        _footfalls = null; _walkSoundError = false;
-        if (_body is not null) { _position.RemoveChild(_body); _body.QueueFree(); _body = null; }
+        _footfalls = null;
+        _walkSoundError = false;
+        if (_body is not null)
+        {
+            _position.RemoveChild(_body);
+            _body.QueueFree();
+            _body = null;
+        }
         _world.RemovePair(_sprite);
         try
         {
             _animation = new(path => _art.Read(path), Player.Choice.Character.Female, Player.Choice.Campaign, Player.Inventory);
             _animation.Tick(Player, 0);
             _body = _world.PlayerAnalog(_animation.IdlePath, Player.Choice, Player.Inventory.Held);
-            if (_body is not null) { ClassicGroundContact.Follow(_body); _position.AddChild(_body); _world.RegisterPair(_sprite, _body); }
+            if (_body is not null)
+            {
+                ClassicGroundContact.Follow(_body);
+                _position.AddChild(_body);
+                _world.RegisterPair(_sprite, _body);
+            }
             else _world.ReportPresentationFailure($"Player equipment has no 3D binding: {_animation.IdlePath}; pid={Player.Inventory.Held?.Object.Pid}");
         }
         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
-        { _world.ReportPresentationFailure("Player equipment: " + error.Message); Hud.Message(error.Message); }
+        {
+            _world.ReportPresentationFailure("Player equipment: " + error.Message);
+            Hud.Message(error.Message);
+        }
         if (_trackedView) BindTrackedArms();
-        _world.PlayerModelMissing(_body is null); Publish();
+        _world.PlayerModelMissing(_body is null);
+        Publish();
     }
 
     private void OpenInventory(int? host = null, string? containerId = null)
@@ -340,12 +407,25 @@ internal sealed partial class ClassicPlayerController : Node3D
             else if (!Player.Combat.Pay(4)) throw new InvalidOperationException("Opening the inventory takes 4 action points on your turn.");
             if (host is { } serial) Player.Inventory.CheckAccess(serial);
             if (containerId is not null && !Player.Inventory.Open(containerId)) return;
-            var layer = new CanvasLayer { Layer = 8, ProcessMode = ProcessModeEnum.Always }; AddChild(layer);
-            var screen = new ClassicInventoryScreen(); layer.AddChild(screen);
-            try { screen.Configure(_art, Player, _world, host, containerId); screen.TreeExiting += layer.QueueFree; }
-            catch { layer.QueueFree(); throw; }
+            var layer = new CanvasLayer { Layer = 8, ProcessMode = ProcessModeEnum.Always };
+            AddChild(layer);
+            var screen = new ClassicInventoryScreen();
+            layer.AddChild(screen);
+            try
+            {
+                screen.Configure(_art, Player, _world, host, containerId);
+                screen.TreeExiting += layer.QueueFree;
+            }
+            catch
+            {
+                layer.QueueFree();
+                throw;
+            }
         }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException) { Hud.Message(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
+        {
+            Hud.Message(error.Message);
+        }
     }
 
     private void Loot(ClassicWorldPick target)
@@ -353,7 +433,11 @@ internal sealed partial class ClassicPlayerController : Node3D
         try
         {
             Player.Combat.RequireExploration();
-            if (target.Serial is { } actor && Player.Combat.IsLivingTarget(actor)) { Talk(actor); return; }
+            if (target.Serial is { } actor && Player.Combat.IsLivingTarget(actor))
+            {
+                Talk(actor);
+                return;
+            }
             if (target.Serial is { } door && ClassicDoorWorld.IsDoor(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == door)))
             {
                 Player.Doors.Use(door);
@@ -369,12 +453,19 @@ internal sealed partial class ClassicPlayerController : Node3D
             if (target.ItemId is { } id)
             {
                 var item = Player.Inventory.GroundItems.Single(row => row.Id == id);
-                if (item.Definition.Subtype == 1) { OpenInventory(containerId: id); return; }
+                if (item.Definition.Subtype == 1)
+                {
+                    OpenInventory(containerId: id);
+                    return;
+                }
                 if (Player.Inventory.TakeGround(id)) Hud.Message($"Taken: {item.Definition.Name}\n{item.Amount}"); else PublishMessages();
             }
             else OpenInventory(target.Serial);
         }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { Hud.Message(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
+        {
+            Hud.Message(error.Message);
+        }
     }
 
     private bool ChooseLootStack(ClassicWorldPick target)
@@ -436,25 +527,60 @@ internal sealed partial class ClassicPlayerController : Node3D
     {
         var tile = target.ItemId is { } id ? Player.Inventory.GroundItems.Single(row => row.Id == id).Location.Tile!.Value :
             Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial));
-        if (!Player.Moving && ClassicHexGrid.Distance(Player.Tile, tile) <= 1) { Loot(target); return; }
+        if (!Player.Moving && ClassicHexGrid.Distance(Player.Tile, tile) <= 1)
+        {
+            Loot(target);
+            return;
+        }
         var from = Player.Moving ? Player.NextTile : Player.Tile;
         var paths = ClassicHexGrid.Neighbors(tile).Append(tile).Where(Player.Walkable.Contains)
             .Select(tile => (Tile: tile, Path: ClassicHexGrid.Path(from, tile, Player.Walkable)))
             .Where(row => row.Path.Length > 0 || row.Tile == from).OrderBy(row => row.Path.Length).ToArray();
-        if (paths.Length == 0) { Hud.Message("That object cannot be reached."); return; }
-        _pendingLoot = target; Player.RequestMove(paths[0].Tile);
-        if (!Player.Moving) { _pendingLoot = null; Loot(target); }
+        if (paths.Length == 0)
+        {
+            Hud.Message("That object cannot be reached.");
+            return;
+        }
+        _pendingLoot = target;
+        Player.RequestMove(paths[0].Tile);
+        if (!Player.Moving)
+        {
+            _pendingLoot = null;
+            Loot(target);
+        }
     }
     private void Menu()
     {
-        if (Player.Moving) { _menuRequested = true; Player.Stop(); return; }
+        if (Player.Moving)
+        {
+            _menuRequested = true;
+            Player.Stop();
+            return;
+        }
         MenuRequested?.Invoke();
     }
     internal void Save()
     {
-        if (Player.Moving) { _pendingLoot = null; _saveRequested = true; Player.Stop(); Hud.Message("Stopping at next hex to save."); return; }
-        try { Player.Save(_savePath); _saveRequested = false; Hud.Message("Game saved.\n" + Player.Choice.Character.Name); }
-        catch (Exception error) { _saveRequested = false; Hud.Message("Save failed. " + error.Message); GD.PushError($"OPENNV_CLASSIC_SAVE_FAILED {error}"); }
+        if (Player.Moving)
+        {
+            _pendingLoot = null;
+            _saveRequested = true;
+            Player.Stop();
+            Hud.Message("Stopping at next hex to save.");
+            return;
+        }
+        try
+        {
+            Player.Save(_savePath);
+            _saveRequested = false;
+            Hud.Message("Game saved.\n" + Player.Choice.Character.Name);
+        }
+        catch (Exception error)
+        {
+            _saveRequested = false;
+            Hud.Message("Save failed. " + error.Message);
+            GD.PushError($"OPENNV_CLASSIC_SAVE_FAILED {error}");
+        }
     }
 
     // Somebody flying about sees the player standing there.
@@ -463,8 +589,16 @@ internal sealed partial class ClassicPlayerController : Node3D
     {
         if (Player is not null) _world.PresentCreated(Player, _art);
         if (Player is null || _departure is not null) return;
-        if (_country is not null) { Wander(delta); return; }
-        if (Presentation.FreeFlight.Active != _watched) { _watched = Presentation.FreeFlight.Active; _position.Visible = _watched || !_world.Camera.FirstPerson; }
+        if (_country is not null)
+        {
+            Wander(delta);
+            return;
+        }
+        if (Presentation.FreeFlight.Active != _watched)
+        {
+            _watched = Presentation.FreeFlight.Active;
+            _position.Visible = _watched || !_world.Camera.FirstPerson;
+        }
         if (_world.Camera.FirstPerson && !_watched && !Player.Moving && !_menuRequested && !_saveRequested && _pendingLoot is null)
         {
             var input = new Vector3(
@@ -501,7 +635,11 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     internal bool WalkRelative(Vector3 input, float? heading = null)
     {
-        if (_country is not null) { _push = input.Rotated(Vector3.Up, heading ?? _world.Camera.Rotation.Y); return true; }
+        if (_country is not null)
+        {
+            _push = input.Rotated(Vector3.Up, heading ?? _world.Camera.Rotation.Y);
+            return true;
+        }
         if (Player.Moving || _menuRequested || _saveRequested || _pendingLoot is not null || input == Vector3.Zero)
             return false;
         var direction = input.Rotated(Vector3.Up, heading ?? _world.Camera.Rotation.Y);
@@ -540,7 +678,8 @@ internal sealed partial class ClassicPlayerController : Node3D
     {
         if (_country is not null) return;
         if (Player.ExitTile != true) _inner = Player.Tile;
-        var start = Fo1HexMath.Center(Player.Tile); var end = Fo1HexMath.Center(Player.NextTile);
+        var start = Fo1HexMath.Center(Player.Tile);
+        var end = Fo1HexMath.Center(Player.NextTile);
         var fromFloor = _world.Relief.Foot(start);
         var toFloor = _world.Relief.Foot(end);
         _position.Position = fromFloor.Lerp(toFloor, (float)Player.StepFraction) + Vector3.Up * 0.02f;
@@ -561,7 +700,12 @@ internal sealed partial class ClassicPlayerController : Node3D
         {
             // A pose the body has no clip for is shaped from the original pictures of it.
             var drawn = !bodily;
-            if (drawn && _pose is null) { _pose = _world.DrawnActor(); _pose.Layers = ClassicWorldPreview.ModelLayer; _position.AddChild(_pose); }
+            if (drawn && _pose is null)
+            {
+                _pose = _world.DrawnActor();
+                _pose.Layers = ClassicWorldPreview.ModelLayer;
+                _position.AddChild(_pose);
+            }
             if (_pose is not null) _pose.Visible = drawn;
             if (drawn) _pose!.Show(_animation.CurrentPath, _animation.FrameIndex, !_animation.Acting, facing);
             // Orient source sprites in screen space even when the user orbits
@@ -619,8 +763,15 @@ internal sealed partial class ClassicPlayerController : Node3D
             }
             if (examine && picked?.Serial is { } door && ClassicDoorWorld.IsDoor(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == door)))
             {
-                try { Player.Doors.Examine(door); PublishMessages(); }
-                catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException) { Hud.Message(error.Message); }
+                try
+                {
+                    Player.Doors.Examine(door);
+                    PublishMessages();
+                }
+                catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
+                {
+                    Hud.Message(error.Message);
+                }
             }
             else if (examine && picked?.Serial is { } scenery && Player.Animations.Interactive(scenery, true))
             {
@@ -631,7 +782,11 @@ internal sealed partial class ClassicPlayerController : Node3D
             {
                 if (examine || !ChooseLootStack(picked)) Interact(picked);
             }
-            else if (tile >= 0) { _pendingLoot = null; Player.RequestMove(tile); }
+            else if (tile >= 0)
+            {
+                _pendingLoot = null;
+                Player.RequestMove(tile);
+            }
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
         { Hud.Message(error.Message); }
@@ -643,7 +798,10 @@ internal sealed partial class ClassicPlayerController : Node3D
         if (_country is not null && input is InputEventMouse)
         {
             if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } spot && !_world.Camera.FirstPerson)
-            { CountryClick(_world.Camera.ProjectRayOrigin(spot.Position), _world.Camera.ProjectRayNormal(spot.Position)); GetViewport().SetInputAsHandled(); }
+            {
+                CountryClick(_world.Camera.ProjectRayOrigin(spot.Position), _world.Camera.ProjectRayNormal(spot.Position));
+                GetViewport().SetInputAsHandled();
+            }
             return;
         }
         if (input is InputEventMouseMotion motion)
@@ -666,11 +824,21 @@ internal sealed partial class ClassicPlayerController : Node3D
         if (_talk is not null) return true;
         // A scene keeps the player's hands off everything but the menu.
         if (Player.Progress.InterfaceDisabled && command is not (Key.Escape or Key.Home or Key.F1 or Key.V or Key.F6)) return true;
-        if (StackPicker.Visible) { StackPicker.DismissStack(); return true; }
+        if (StackPicker.Visible)
+        {
+            StackPicker.DismissStack();
+            return true;
+        }
         switch (command)
         {
-            case Key.M when _country is not null: _goal = null; _speed = 0; OpenWorldMap(); break;
-            case Key.Space when _country is not null: _goal = null; break;
+            case Key.M when _country is not null:
+                _goal = null;
+                _speed = 0;
+                OpenWorldMap();
+                break;
+            case Key.Space when _country is not null:
+                _goal = null;
+                break;
             case Key.Space:
                 _pendingLoot = null;
                 if (Player.Combat.Active == true)
@@ -681,8 +849,12 @@ internal sealed partial class ClassicPlayerController : Node3D
                 }
                 else Player.Stop();
                 break;
-            case Key.F5: Save(); break;
-            case Key.Home: Focus(); break;
+            case Key.F5:
+                Save();
+                break;
+            case Key.Home:
+                Focus();
+                break;
             case Key.V or Key.F6 when !_trackedView:
                 if (_world.Camera.FirstPerson)
                 {
@@ -698,7 +870,12 @@ internal sealed partial class ClassicPlayerController : Node3D
                     _selection.Visible = false;
                     _hover.Visible = false;
                     _world.Camera.CullMask = _world.EyeMask;
-                    if (_country is not null) { _world.Camera.EnterFirstPerson(_feet, _facing); Hud.Message("WASD walks. Shift runs. Right drag looks. V switches to hex."); break; }
+                    if (_country is not null)
+                    {
+                        _world.Camera.EnterFirstPerson(_feet, _facing);
+                        Hud.Message("WASD walks. Shift runs. Right drag looks. V switches to hex.");
+                        break;
+                    }
                     var neighbor = Fo1HexMath.TileInDirection(Player.Tile, Player.Rotation);
                     var facing = neighbor < 0 ? Vector3.Forward : Fo1HexMath.Center(neighbor) - Fo1HexMath.Center(Player.Tile);
                     _world.Camera.EnterFirstPerson(PlayerPosition, facing);
@@ -706,13 +883,27 @@ internal sealed partial class ClassicPlayerController : Node3D
                 }
                 Publish();
                 break;
-            case Key.C: Hud.ShowCharacter(); break;
-            case Key.I: OpenInventory(); break;
-            case Key.K: ChooseSkill(); break;
-            case Key.U: ChooseItem(); break;
-            case Key.P: PipBoy(); break;
-            case Key.L: Improve(); break;
-            case Key.Z: Rest(); break;
+            case Key.C:
+                Hud.ShowCharacter();
+                break;
+            case Key.I:
+                OpenInventory();
+                break;
+            case Key.K:
+                ChooseSkill();
+                break;
+            case Key.U:
+                ChooseItem();
+                break;
+            case Key.P:
+                PipBoy();
+                break;
+            case Key.L:
+                Improve();
+                break;
+            case Key.Z:
+                Rest();
+                break;
             case Key.B:
                 if (Player.Combat.Phase is ClassicCombatPhase.AttackPending or ClassicCombatPhase.ActorTurn) Hud.Message("Wait for your turn.");
                 else Player.Inventory.SwitchHand();
@@ -732,16 +923,36 @@ internal sealed partial class ClassicPlayerController : Node3D
                     if (!Player.Combat.Pay(2)) throw new InvalidOperationException("Reloading takes 2 action points on your turn.");
                     Hud.Message($"Reloaded {Player.Inventory.Reload(held.Id)} rounds.");
                 }
-                catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException) { Hud.Message(error.Message); }
+                catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException)
+                {
+                    Hud.Message(error.Message);
+                }
                 break;
-            case Key.Escape when _applying is not null: _applying = null; Hud.Message("Never mind."); break;
-            case Key.Escape: Menu(); break;
-            case Key.F1: _world.Caption.Visible = !_world.Caption.Visible; break;
+            case Key.Escape when _applying is not null:
+                _applying = null;
+                Hud.Message("Never mind.");
+                break;
+            case Key.Escape:
+                Menu();
+                break;
+            case Key.F1:
+                _world.Caption.Visible = !_world.Caption.Visible;
+                break;
             default: return false;
         }
         return true;
     }
 
     public override void _ExitTree()
-    { if (Player is not null) { Player.Arrived -= Arrived; Player.Inventory.Changed -= RefreshItems; Player.Inventory.EquipmentChanged -= RefreshEquipment; Player.Doors.FrameChanged -= RefreshDoor; Player.Actors.VisibilityChanged -= RefreshVisibility; Player.Combat.ActionChanged -= CombatActionChanged; } }
+    {
+        if (Player is not null)
+        {
+            Player.Arrived -= Arrived;
+            Player.Inventory.Changed -= RefreshItems;
+            Player.Inventory.EquipmentChanged -= RefreshEquipment;
+            Player.Doors.FrameChanged -= RefreshDoor;
+            Player.Actors.VisibilityChanged -= RefreshVisibility;
+            Player.Combat.ActionChanged -= CombatActionChanged;
+        }
+    }
 }

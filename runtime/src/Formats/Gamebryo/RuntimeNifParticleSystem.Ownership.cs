@@ -28,7 +28,11 @@ internal sealed partial class RuntimeNifParticleSystem
             SetMeta("opennv_particle_owner", "direct-nif-instance-simulation");
             _configured = true;
         }
-        catch { AbortConfiguration(); throw; }
+        catch
+        {
+            AbortConfiguration();
+            throw;
+        }
     }
 
     private void AbortConfiguration()
@@ -36,11 +40,32 @@ internal sealed partial class RuntimeNifParticleSystem
         // Only generated owners belong here; material, source and siblings remain external.
         ReleaseParticleDraw(freeVisual: true);
         _turbulence = null;
-        _active.Clear(); _rates.Clear(); _speeds.Clear(); _lifespans.Clear(); _gravityStrengths.Clear(); _remainders.Clear();
-        _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _particleIndices.Clear(); _stepTransforms.Clear();
-        _particles = []; _drawBuffer = []; _drawOrder = []; _modifiers = []; _drawModifiers = []; _activeDrawModifiers = []; _colliderPoses = [];
-        _source = null!; _data = null!; _nodes = null!;
-        _sourceFile = null; _configured = false;
+        _active.Clear();
+        _rates.Clear();
+        _speeds.Clear();
+        _lifespans.Clear();
+        _gravityStrengths.Clear();
+        _remainders.Clear();
+        _meshes.Clear();
+        _particleMeshSources.Clear();
+        _emissionError = null;
+        _colliders.Clear();
+        _keyColors.Clear();
+        _spawnOwners.Clear();
+        _particleIndices.Clear();
+        _stepTransforms.Clear();
+        _particles = [];
+        _drawBuffer = [];
+        _drawOrder = [];
+        _modifiers = [];
+        _drawModifiers = [];
+        _activeDrawModifiers = [];
+        _colliderPoses = [];
+        _source = null!;
+        _data = null!;
+        _nodes = null!;
+        _sourceFile = null;
+        _configured = false;
     }
 
     private void RequireConfigured()
@@ -71,13 +96,20 @@ internal sealed partial class RuntimeNifParticleSystem
             visual.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             AddChild(visual);
             if (visual.GetParent() != this) throw new InvalidOperationException("Particle draw was not attached to its lifetime owner.");
-            _particleQuad = quad; _draw = draw; _visual = visual;
+            _particleQuad = quad;
+            _draw = draw;
+            _visual = visual;
         }
         catch
         {
-            if (visual is not null) { visual.Multimesh = null; visual.Free(); }
+            if (visual is not null)
+            {
+                visual.Multimesh = null;
+                visual.Free();
+            }
             draw?.Dispose();
-            quad.Material = null; quad.Dispose();
+            quad.Material = null;
+            quad.Dispose();
             throw;
         }
     }
@@ -90,8 +122,14 @@ internal sealed partial class RuntimeNifParticleSystem
             if (freeVisual) _visual.Free();
         }
         _draw?.Dispose();
-        if (_particleQuad is not null) { _particleQuad.Material = null; _particleQuad.Dispose(); }
-        _draw = null!; _visual = null!; _particleQuad = null;
+        if (_particleQuad is not null)
+        {
+            _particleQuad.Material = null;
+            _particleQuad.Dispose();
+        }
+        _draw = null!;
+        _visual = null!;
+        _particleQuad = null;
     }
 
     public override void _Notification(int what)
@@ -118,11 +156,29 @@ internal sealed partial class RuntimeNifParticleSystem
             // rather than ExitTree, closes this object's native capability.
             ReleaseParticleDraw(freeVisual: false);
             _turbulence = null;
-            _collisionWork.Clear(); _particleIndices.Clear();
-            _active.Clear(); _rates.Clear(); _speeds.Clear(); _lifespans.Clear(); _gravityStrengths.Clear(); _remainders.Clear();
-            _meshes.Clear(); _particleMeshSources.Clear(); _emissionError = null; _colliders.Clear(); _keyColors.Clear(); _spawnOwners.Clear(); _stepTransforms.Clear();
-            _particles = []; _drawBuffer = []; _drawOrder = []; _modifiers = []; _colliderPoses = [];
-            _nodes = null!; LifecycleEvent = null; _configured = false;
+            _collisionWork.Clear();
+            _particleIndices.Clear();
+            _active.Clear();
+            _rates.Clear();
+            _speeds.Clear();
+            _lifespans.Clear();
+            _gravityStrengths.Clear();
+            _remainders.Clear();
+            _meshes.Clear();
+            _particleMeshSources.Clear();
+            _emissionError = null;
+            _colliders.Clear();
+            _keyColors.Clear();
+            _spawnOwners.Clear();
+            _stepTransforms.Clear();
+            _particles = [];
+            _drawBuffer = [];
+            _drawOrder = [];
+            _modifiers = [];
+            _colliderPoses = [];
+            _nodes = null!;
+            LifecycleEvent = null;
+            _configured = false;
             _sourceFile = null;
         }
         if (callbackFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(callbackFailure).Throw();

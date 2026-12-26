@@ -16,7 +16,9 @@ internal sealed partial class RuntimeNativeActorCombat
         get
         {
             if (_goreEffects is not null) return _goreEffects;
-            _goreEffects = new(_records, _content, _skeleton.UnitsToMetres, null, _mask); _actor.AddChild(_goreEffects); return _goreEffects;
+            _goreEffects = new(_records, _content, _skeleton.UnitsToMetres, null, _mask);
+            _actor.AddChild(_goreEffects);
+            return _goreEffects;
         }
     }
 
@@ -32,13 +34,15 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         try
         {
-            var point = PlaceOf(part); EmitGore(part.Explode, point);
+            var point = PlaceOf(part);
+            EmitGore(part.Explode, point);
             if (part.Explode.ImpactSet is { } set && FalloutImpact.Resolve(_records, set, checked((int)_world.HealthSource(_state.Reference).ImpactMaterial)) is { } impact)
                 GoreEffects.Impact(impact, point, Vector3.Up, Vector3.Down, decal: false);
         }
         catch (Exception error)
         {
-            _goreError = error.Message; GD.PushError($"OPENNV_BURST_EFFECT_UNBOUND reference={_state.Reference} part={part.Type} {error.Message}");
+            _goreError = error.Message;
+            GD.PushError($"OPENNV_BURST_EFFECT_UNBOUND reference={_state.Reference} part={part.Type} {error.Message}");
         }
     }
 

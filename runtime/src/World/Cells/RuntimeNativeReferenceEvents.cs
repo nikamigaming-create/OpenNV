@@ -117,10 +117,14 @@ internal partial class RuntimeNativeReferenceEvents : Node
         _world = world;
         _quests = quests;
         _host = host with { Sitting = host.Sitting ?? GetSitting };
-        _scripts = new(records, world, quests, _host); _scripts.AnswerConditions(); world.BindHandlers(_host.Events?.Handlers);
+        _scripts = new(records, world, quests, _host);
+        _scripts.AnswerConditions();
+        world.BindHandlers(_host.Events?.Handlers);
         _continueInventoryGameMode = () => IsProcessing() && !GetTree().Paused;
         _continueInventoryMenuEvents = () => IsProcessing() && GetTree().Paused;
-        _transform = transform; _unitsToMeters = unitsToMeters; _collisionMask = collisionMask;
+        _transform = transform;
+        _unitsToMeters = unitsToMeters;
+        _collisionMask = collisionMask;
         SetResidency(cell, root);
         ActivateHitCallbacks();
         AddChild(new RuntimeNativeInventoryEventDriver(this));
@@ -191,7 +195,11 @@ internal partial class RuntimeNativeReferenceEvents : Node
     private void Unbind(FalloutFormKey key)
     {
         if (!_bindings.Remove(key, out var old)) return;
-        if (old.Trigger is { } trigger) { GamebryoReferenceEnableRuntime.Apply(trigger, false); trigger.QueueFree(); }
+        if (old.Trigger is { } trigger)
+        {
+            GamebryoReferenceEnableRuntime.Apply(trigger, false);
+            trigger.QueueFree();
+        }
     }
 
     /// <summary>Ties a reference to its body, if it has one. The new binding, or nothing for whoever had one and keeps their OnLoad, contacts and clocks.</summary>
@@ -345,16 +353,26 @@ internal partial class RuntimeNativeReferenceEvents : Node
     internal void DefaultActivate(FalloutFormKey reference, FalloutFormKey? actionReference = null)
     {
         var actor = actionReference ?? _records.RuntimeFormKey(0x14);
-        if (!_bindings.TryGetValue(reference, out var binding)) { DefaultActivateElsewhere(reference, actor); return; }
+        if (!_bindings.TryGetValue(reference, out var binding))
+        {
+            DefaultActivateElsewhere(reference, actor);
+            return;
+        }
         if (binding.Instance.Destroyed || binding.Instance.DeletePending) return;
         if (!_world.AllowsActivation(reference, actor)) return;
         if (actor != _records.RuntimeFormKey(0x14) && binding.Signature != "ACTI")
         {
             // Only a door does anything for somebody else than the player. The rest opens windows on the screen.
-            if (binding.Signature != "DOOR") { GD.Print($"OPENNV_ACTIVATED_BY_OTHER reference={reference} kind={binding.Signature} actor={actor} effect=none"); return; }
+            if (binding.Signature != "DOOR")
+            {
+                GD.Print($"OPENNV_ACTIVATED_BY_OTHER reference={reference} kind={binding.Signature} actor={actor} effect=none");
+                return;
+            }
             if (binding.Reference.Teleport is null)
             {
-                SwingByScript(reference, actor, binding.Node); _world.ArmActivationChildren(reference, actor); QueueActivationRelays(0);
+                SwingByScript(reference, actor, binding.Node);
+                _world.ArmActivationChildren(reference, actor);
+                QueueActivationRelays(0);
                 return;
             }
             RequireNpcDoor(binding, actor, portal: true);
@@ -397,9 +415,17 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     internal void ScriptActivate(FalloutFormKey reference, FalloutFormKey actor, bool runOnActivate)
     {
-        if (!_bindings.TryGetValue(reference, out var binding)) { ActivateElsewhere(reference, actor, runOnActivate); return; }
+        if (!_bindings.TryGetValue(reference, out var binding))
+        {
+            ActivateElsewhere(reference, actor, runOnActivate);
+            return;
+        }
         if (binding.Instance.DeletePending || !_world.AllowsActivation(reference, actor)) return;
-        if (!runOnActivate) { DefaultActivate(reference, actor); return; }
+        if (!runOnActivate)
+        {
+            DefaultActivate(reference, actor);
+            return;
+        }
         if (binding.PendingActivation is not null) return; // told twice before it could answer once
         Activate(binding, actor);
     }
@@ -504,7 +530,15 @@ internal partial class RuntimeNativeReferenceEvents : Node
         foreach (var binding in _bindings.Values.ToArray())
         {
             if (binding.Instance.Script is null || !_world.IsResident(binding.Reference.FormKey) || !_world.IsEnabled(binding.Reference.FormKey)) continue;
-            bool watches; try { watches = _scripts.WatchesMenus(binding.Instance); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { continue; }
+            bool watches;
+            try
+            {
+                watches = _scripts.WatchesMenus(binding.Instance);
+            }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException)
+            {
+                continue;
+            }
             if (watches) Report(binding, _scripts.DispatchFrame(binding.Reference.FormKey, [new("MenuMode")], delta));
         }
     }
@@ -564,8 +598,16 @@ internal partial class RuntimeNativeReferenceEvents : Node
             binding.PendingPlayerInput = false;
         }
         // A thing that is switched off learns that its place is there just the same: the ballast of the sunken bomber waits for this to switch itself on.
-        if (!binding.Attached && !enabled && !binding.Loaded && binding.Signature is not ("NPC_" or "CREA")) { binding.Attached = true; events.Add(new("OnLoad")); }
-        if (!binding.Loaded && enabled && (binding.Node is not null || binding.Trigger is not null)) { events.Add(new("OnLoad")); binding.Loaded = true; }
+        if (!binding.Attached && !enabled && !binding.Loaded && binding.Signature is not ("NPC_" or "CREA"))
+        {
+            binding.Attached = true;
+            events.Add(new("OnLoad"));
+        }
+        if (!binding.Loaded && enabled && (binding.Node is not null || binding.Trigger is not null))
+        {
+            events.Add(new("OnLoad"));
+            binding.Loaded = true;
+        }
         if (binding.Instance.Injury is { DeathEventPending: true } injury &&
             _world.AdvanceDeathEvent(binding.Reference.FormKey, delta,
                 FalloutGameSettingFloats.Read(_records, "fDyingTimer"),
@@ -587,7 +629,10 @@ internal partial class RuntimeNativeReferenceEvents : Node
             results = playerInput ? DispatchPlayerInputFrame(binding, events, delta)
                 : _scripts.DispatchFrame(binding.Reference.FormKey, events, delta);
         }
-        finally { if (relay is not null) _dispatchingActivationRelays.Remove(binding.Reference.FormKey); }
+        finally
+        {
+            if (relay is not null) _dispatchingActivationRelays.Remove(binding.Reference.FormKey);
+        }
         if (relay is not null) _world.ConsumeActivationRelay(relay);
         if (playerInput) ObservePlayerActivationFinished?.Invoke(binding.Reference.FormKey,
             results.Single(result => result.Event.Equals("OnActivate", StringComparison.OrdinalIgnoreCase)).Error is null);
@@ -642,7 +687,8 @@ internal partial class RuntimeNativeReferenceEvents : Node
         foreach (var reference in _world.HitEvents.PendingReferences)
         {
             if (!_world.IsResident(reference)) continue;
-            var batch = _world.HitEvents.SnapshotPending(reference); if (batch.Count == 0) continue;
+            var batch = _world.HitEvents.SnapshotPending(reference);
+            if (batch.Count == 0) continue;
             foreach (var result in _scripts.DispatchFrame(reference, batch.Events, 0))
                 if (result.Error is { } error) ReportDivergence($"OPENNV_NATIVE_REFERENCE_EVENT_DIVERGENCE reference={reference}: {error}");
             _world.HitEvents.Consume(batch);

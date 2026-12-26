@@ -35,8 +35,11 @@ internal static class ClassicPremadeReader
         var result = new List<ClassicPremade>();
         foreach (var id in new[] { "combat", "stealth", "diplomat" })
         {
-            var gcdPath = $"premade/{id}.gcd"; var portraitPath = $"art/intrface/{id}.frm";
-            var gcd = read(gcdPath); var bio = read($"premade/{id}.bio"); var portrait = read(portraitPath);
+            var gcdPath = $"premade/{id}.gcd";
+            var portraitPath = $"art/intrface/{id}.frm";
+            var gcd = read(gcdPath);
+            var bio = read($"premade/{id}.bio");
+            var portrait = read(portraitPath);
             var biography = Text(bio).TrimEnd('\0').Trim();
             if (string.IsNullOrWhiteSpace(biography)) throw new InvalidDataException($"Character biography is empty: {id}.");
             result.Add(new(id, Read(campaign, gcd), biography, gcdPath, Hash(gcd), Hash(bio), portraitPath, Hash(portrait)));
@@ -50,12 +53,14 @@ internal static class ClassicPremadeReader
         if (data.Length != 428 + shift * 4) throw new InvalidDataException("Classic premade GCD extent is invalid for this campaign.");
         var words = new int[data.Length / 4];
         for (var index = 0; index < words.Length; index++) words[index] = BinaryPrimitives.ReadInt32BigEndian(data[(index * 4)..]);
-        var name = data.Slice(368 + shift * 4, 32); var end = name.IndexOf((byte)0);
+        var name = data.Slice(368 + shift * 4, 32);
+        var end = name.IndexOf((byte)0);
         if (end <= 0 || words[35] is not (0 or 1) || words[103 + shift] != -1 || words[106 + shift] != 0)
             throw new InvalidDataException("Classic premade GCD name, sex or creation slots are invalid.");
         var result = new ClassicCharacterProfile(Text(name[..end]), words[34], words[35] == 1,
             words[1..8], words[(100 + shift)..(103 + shift)], words[(104 + shift)..(106 + shift)].Where(value => value != -1).ToArray(), words[71..89]);
-        result.Validate(); return result;
+        result.Validate();
+        return result;
     }
 
     internal static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

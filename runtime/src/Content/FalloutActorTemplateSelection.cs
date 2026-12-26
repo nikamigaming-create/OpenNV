@@ -28,8 +28,11 @@ internal sealed class FalloutActorTemplateSelection
         int? listLevel = null, bool? calculateAllLevels = null)
     {
         if (level is < 1 or > ushort.MaxValue || listLevel is < 1 or > ushort.MaxValue) throw new ArgumentOutOfRangeException(nameof(level));
-        Level = level; _random = new(seed); _global = global;
-        _listLevel = listLevel; _calculateAllLevels = calculateAllLevels;
+        Level = level;
+        _random = new(seed);
+        _global = global;
+        _listLevel = listLevel;
+        _calculateAllLevels = calculateAllLevels;
     }
 
     internal FalloutActorTemplateSelection(FalloutActorTemplateSnapshot snapshot)

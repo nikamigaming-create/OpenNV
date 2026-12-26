@@ -22,26 +22,35 @@ internal static class ClassicVaultSuit
             .Select(row => file.ReadObject(row.TextureSet)).OfType<FalloutNifShaderTextureSet>().Select(set => Regex.Match(set.Textures[0].Replace('\\', '/'), @"armor/vaultsuit/outfit101([fm])\.dds$", RegexOptions.IgnoreCase))
             .FirstOrDefault(match => match.Success);
         if (suit is null) return source;
-        var female = suit.Groups[1].Value is "f" or "F"; var letter = female ? "f" : "m";
+        var female = suit.Groups[1].Value is "f" or "F";
+        var letter = female ? "f" : "m";
         if (Sewn(content, letter + ".dds", female, true) is not { } cloth || Sewn(content, letter + "_n.dds", female, false) is not { } relief) return source;
-        var numbered = (ShaderMaterial)shader.Duplicate(); numbered.ResourceName = source.ResourceName;
-        numbered.SetShaderParameter("base_map", cloth); numbered.SetShaderParameter("normal_map", relief); return NativeHold.Keep(numbered);
+        var numbered = (ShaderMaterial)shader.Duplicate();
+        numbered.ResourceName = source.ResourceName;
+        numbered.SetShaderParameter("base_map", cloth);
+        numbered.SetShaderParameter("normal_map", relief);
+        return NativeHold.Keep(numbered);
     }
 
     private static Texture2D? Sewn(RuntimeLiveContentSource content, string ending, bool female, bool collar)
     {
         var made = Made.GetOrCreateValue(content);
         if (made.TryGetValue(ending, out var known) && (known is null || GodotObject.IsInstanceValid(known))) return known;
-        using var one = Read(content, "11" + ending); using var three = Read(content, "3" + ending);
+        using var one = Read(content, "11" + ending);
+        using var three = Read(content, "3" + ending);
         if (one is null || three is null) return made[ending] = null;
         // On the back the 3 stands eight texels further over on the narrower cut.
-        var over = female ? 8 : 0; var result = (Image)one.Duplicate();
+        var over = female ? 8 : 0;
+        var result = (Image)one.Duplicate();
         Lay(three, new(180, 146, 146, 122), new(180, 146), false);
         Lay(one, new(205, 146, 48, 122), new(195, 146), false);
         Lay(three, new(216 + over, 146, 66, 122), new(243, 146), false);
         // The collar folds over, so its number is sewn upside down.
         if (collar) Lay(three, new(70 + over, 20, 17, 27), new(72, 20), true);
-        result.GenerateMipmaps(); var texture = NativeHold.Keep(ImageTexture.CreateFromImage(result)); result.Dispose(); return made[ending] = texture;
+        result.GenerateMipmaps();
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(result));
+        result.Dispose();
+        return made[ending] = texture;
 
         void Lay(Image from, Rect2I patch, Vector2I at, bool turned)
         {
@@ -63,7 +72,13 @@ internal static class ClassicVaultSuit
         if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsCompressed() && image.Decompress() != Error.Ok || image.IsEmpty())
             throw new InvalidDataException("The owned vault suit number cannot be read.");
         // Some of its relief maps are drawn at half the size.
-        if (image.GetSize() != new Vector2I(1024, 1024)) { image.ClearMipmaps(); image.Resize(1024, 1024); }
-        image.ClearMipmaps(); image.Convert(Image.Format.Rgba8); return image;
+        if (image.GetSize() != new Vector2I(1024, 1024))
+        {
+            image.ClearMipmaps();
+            image.Resize(1024, 1024);
+        }
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgba8);
+        return image;
     }
 }

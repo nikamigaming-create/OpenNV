@@ -5,7 +5,8 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckExtendedDetour()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var body = new StaticBody3D { Position = position };
@@ -22,7 +23,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < 15; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                player.Velocity = Vector3.Down; player.MoveAndSlide();
+                player.Velocity = Vector3.Down;
+                player.MoveAndSlide();
             }
             var start = player.GlobalPosition;
             var target = new Vector3(0, 0, -1);
@@ -33,7 +35,11 @@ public partial class NativeLocomotionAudit
             IReadOnlyList<Vector3>? route = null;
             foreach (var result in NativeCapsuleNavigation.Search(player, start, target, .4f, .9f,
                 _ => true, 1200, minimumSearchRadius: 14))
-                if (result is not null) { route = result; break; }
+                if (result is not null)
+                {
+                    route = result;
+                    break;
+                }
             if (route is null || !route.Any(point => Math.Abs(point.X) > 10.8f) || player.GlobalPosition != start)
                 throw new InvalidDataException("Extended search did not plan an unwarped route around the long wall.");
             foreach (var waypoint in route)
@@ -42,9 +48,15 @@ public partial class NativeLocomotionAudit
                 for (var frame = 0; frame < 900; frame++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                    var delta = waypoint - player.GlobalPosition; delta.Y = 0;
-                    if (delta.Length() < .12f) { arrived = true; break; }
-                    player.Velocity = delta.Normalized() * 3 + Vector3.Down; player.MoveAndSlide();
+                    var delta = waypoint - player.GlobalPosition;
+                    delta.Y = 0;
+                    if (delta.Length() < .12f)
+                    {
+                        arrived = true;
+                        break;
+                    }
+                    player.Velocity = delta.Normalized() * 3 + Vector3.Down;
+                    player.MoveAndSlide();
                 }
                 if (!arrived) throw new InvalidDataException("Native player could not execute the extended detour.");
             }
@@ -52,6 +64,10 @@ public partial class NativeLocomotionAudit
                 throw new InvalidDataException("Extended detour did not physically reach its target.");
             GD.Print("OPENNV_NATIVE_EXTENDED_DETOUR_PASS boundedSearchRefused=true wideGridNodes=1200 nativeMovement=true capsuleWallIntact=true");
         }
-        finally { scene.QueueFree(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+        finally
+        {
+            scene.QueueFree();
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
     }
 }

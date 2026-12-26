@@ -30,7 +30,9 @@ internal partial class RuntimeNativeNpc
         return new(Appearance.SkeletonPath, Skeleton.Source.Sha256,
             Enumerable.Range(0, node.GetBoneCount()).Select(index =>
             {
-                var p = node.GetBonePosePosition(index); var q = node.GetBonePoseRotation(index); var s = node.GetBonePoseScale(index);
+                var p = node.GetBonePosePosition(index);
+                var q = node.GetBonePoseRotation(index);
+                var s = node.GetBonePoseScale(index);
                 return new FalloutActorResidualBonePose(index, node.GetBoneName(index).ToString(),
                     [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W], [s.X, s.Y, s.Z]);
             }).ToArray());
@@ -43,7 +45,9 @@ internal partial class RuntimeNativeNpc
                 (Skeleton.Node.GetBoneName(index).ToString(), FalloutNifTransformComponents.None)).ToArray());
         foreach (var bone in pose.Bones)
         {
-            var p = bone.Position!; var q = bone.Rotation!; var s = bone.Scale!;
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var s = bone.Scale!;
             Skeleton.Node.SetBonePosePosition(bone.Index, new(p[0], p[1], p[2]));
             Skeleton.Node.SetBonePoseRotation(bone.Index, new(q[0], q[1], q[2], q[3]));
             Skeleton.Node.SetBonePoseScale(bone.Index, new(s[0], s[1], s[2]));
@@ -152,9 +156,16 @@ internal partial class RuntimeNativeNpc
             _currentIdleRequest!.EaseOut();
             _outgoingIdles.Add(new(_currentIdleRequest, _animation, _idlePlayback!, _idleData!, _idleRevision,
                 _animationObjects.ToArray(), _idleObjectBindings, fade, outgoing.TransitionOther));
-            _animationObjects.Clear(); _idleObjectBindings = [];
-            _animation = null; _idlePlayback = null; _idleData = null; _idleForm = null; _idleOwner = null;
-            _currentIdleRequest = null; _idleAnimationResource = null; _idleAnimationSha256 = null;
+            _animationObjects.Clear();
+            _idleObjectBindings = [];
+            _animation = null;
+            _idlePlayback = null;
+            _idleData = null;
+            _idleForm = null;
+            _idleOwner = null;
+            _currentIdleRequest = null;
+            _idleAnimationResource = null;
+            _idleAnimationSha256 = null;
         }
         if (saved.Current is { State: 2, Procedure: not null } procedure)
         {
@@ -174,13 +185,17 @@ internal partial class RuntimeNativeNpc
                 var incoming = FalloutIdleGroupTextKeys.Read(_animation!.Sequence.Name, _animation.TextKeys).Blend;
                 if (current.SequenceState == 3)
                 {
-                    _currentIdleEaseOut = new(incoming, saved.Settings); _currentIdleEaseOut.Restore(phase); _currentIdleRequest!.EaseOut();
+                    _currentIdleEaseOut = new(incoming, saved.Settings);
+                    _currentIdleEaseOut.Restore(phase);
+                    _currentIdleRequest!.EaseOut();
                 }
                 else
                 {
                     var previous = ReadIdleTransitionMetadata(current.TransitionOther ??
                         throw new InvalidDataException("Incoming ease lost its outgoing source."));
-                    _idleEaseIn = new(previous, saved.Settings, incoming); _idleEaseIn.Restore(phase); _currentIdleRequest!.EaseIn();
+                    _idleEaseIn = new(previous, saved.Settings, incoming);
+                    _idleEaseIn.Restore(phase);
+                    _currentIdleRequest!.EaseIn();
                 }
             }
             if (current.SnapshotBlend is { } snapshot) RestoreIdleSnapshot(snapshot);

@@ -61,10 +61,12 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void AdvanceHelper(double seconds)
     {
         if (_helper is not { } helper) return;
-        var world = _scripts.References!; var left = helper.Seconds - seconds;
+        var world = _scripts.References!;
+        var left = helper.Seconds - seconds;
         if (left <= 0 || world.IsDead(helper.Foe) && left < 10)
         {
-            _helper = null; world.SetEnabled(helper.Helper, false, true);
+            _helper = null;
+            world.SetEnabled(helper.Helper, false, true);
             return;
         }
         if (!world.IsDead(helper.Foe) && world.Get(helper.Helper).Engagement is null && !world.IsDead(helper.Helper)) world.StartCombat(helper.Helper, helper.Foe);
@@ -100,14 +102,22 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         var skill = FalloutSkillBook.Skill(_pluginStack, form) ?? throw new NotSupportedException($"Book {form} teaches nothing.");
         if (_inventory.Item(form) is not { Count: > 0 }) throw new InvalidOperationException("The book to be read is not carried.");
-        if (IsInCombat(PlayerKey)) { SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, "sCanNotReadBook")); return; }
+        if (IsInCombat(PlayerKey))
+        {
+            SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, "sCanNotReadBook"));
+            return;
+        }
         var points = (int)_scripts.References!.Perks.Apply(FalloutPerkPoint.BookPoints, FalloutSkillBook.Points(_pluginStack), PlayerKey);
-        var before = _playerSkills.ReadSkillBase(skill); var after = Math.Min(100, before + points);
-        _playerSkills.WriteSkillBase(skill, after); _inventory.Remove(form, 1, silent: true);
+        var before = _playerSkills.ReadSkillBase(skill);
+        var after = Math.Min(100, before + points);
+        _playerSkills.WriteSkillBase(skill, after);
+        _inventory.Remove(form, 1, silent: true);
         var row = _skillCatalog.FirstOrDefault(row => FalloutPlayerSkills.SkillActorValue(FalloutPlayerSkills.SkillName(_pluginStack, row)) == skill);
         var name = row is null ? skill.ToString() : FalloutRecordDisplayName.ReadOrMissing(_pluginStack, _pluginStack.GetEffective(_pluginStack.RuntimeFormKey(row.RuntimeFormId)));
         SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, "sSkillIncreasedNum").Replace("%s", name, StringComparison.Ordinal).Replace("%d", ((int)(after - before)).ToString(), StringComparison.Ordinal));
-        Tally("Books Read"); Achieve(new(FalloutDeedKind.Use, What: form)); Achieve(new(FalloutDeedKind.UseAny, What: form));
+        Tally("Books Read");
+        Achieve(new(FalloutDeedKind.Use, What: form));
+        Achieve(new(FalloutDeedKind.UseAny, What: form));
         GD.Print($"OPENNV_BOOK_READ form={form} skill={skill} {before:R}->{after:R}");
     }
 }

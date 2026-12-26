@@ -43,7 +43,9 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
             if (!float.IsFinite(definition.Near) || definition.Near <= 0 || !float.IsFinite(definition.Far) || definition.Far <= definition.Near ||
                 !float.IsFinite(definition.LightRadiusMultiple) || definition.LightRadiusMultiple <= 0)
                 throw new InvalidDataException("Rendered source menu view is invalid.");
-            Name = "OwnedNifMenuSurface"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Ignore;
+            Name = "OwnedNifMenuSurface";
+            ProcessMode = ProcessModeEnum.Always;
+            MouseFilter = MouseFilterEnum.Ignore;
             _definition = definition;
             View = new() { Name = "OwnedMenuView", OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(View);
@@ -57,7 +59,8 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
                 var pose = new Node3D { Name = "SourceMenuPose", Transform = declaration.Transform };
                 ModelsRoot.AddChild(pose);
                 var model = RuntimeNativeNifMeshBuilder.Build(declaration.Source, 1).Root;
-                pose.AddChild(model); _models.Add((declaration, pose, model, FalloutNifBounds.ReadStatic(declaration.Source)));
+                pose.AddChild(model);
+                _models.Add((declaration, pose, model, FalloutNifBounds.ReadStatic(declaration.Source)));
                 foreach (var mesh in model.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.HasMeta("opennv_nif_source_name")))
                 {
                     var sourceName = mesh.GetMeta("opennv_nif_source_name").AsString();
@@ -83,7 +86,11 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
             };
             AddChild(_pixels);
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     internal RuntimeNifControllerPlayer Animation => _models.SelectMany(model => model.Model.FindChildren("*", "", true, false))
@@ -99,12 +106,15 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
     internal void SetExtent(Vector2 extent)
     {
         if (!IsInsideTree() || extent.X <= 0 || extent.Y <= 0) return;
-        Size = extent; View.Size = new(Math.Max(1, (int)extent.X), Math.Max(1, (int)extent.Y)); _pixels.Size = extent;
+        Size = extent;
+        View.Size = new(Math.Max(1, (int)extent.X), Math.Max(1, (int)extent.Y));
+        _pixels.Size = extent;
         var horizontal = _definition.HorizontalSlope(extent.X / extent.Y);
         if (!float.IsFinite(horizontal) || horizontal <= 0) throw new InvalidDataException("Rendered source menu slope is invalid.");
         Camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         Camera.Fov = MathF.Atan(horizontal * extent.Y / extent.X) * 360 / MathF.PI;
-        Camera.Near = _definition.Near; Camera.Far = _definition.Far;
+        Camera.Near = _definition.Near;
+        Camera.Far = _definition.Far;
         RefreshLighting();
         SetMeta("opennv_menu_projection", new Vector2(horizontal, horizontal * extent.Y / extent.X));
     }
@@ -147,7 +157,8 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
                 for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
                     if (mesh.GetActiveMaterial(surface) is ShaderMaterial material && material.ResourceName == NativeNifLightingMaterial.ResourceIdentity)
                         NativeNifPointLighting.Bind(material, lights, 1, storeEncoded: true);
-            model.SetMeta("opennv_menu_light_radius", radius); model.SetMeta("opennv_menu_authored_light_count", sourceLights.Length);
+            model.SetMeta("opennv_menu_light_radius", radius);
+            model.SetMeta("opennv_menu_authored_light_count", sourceLights.Length);
         }
     }
 
@@ -164,7 +175,8 @@ internal sealed partial class NativeOwnedNifMenuSurface : Control
         if (!_textures.TryGetValue(path, out var texture)) _textures.Add(path, texture = NativeOwnedMediaLoader.LoadTexture(path));
         if (mesh.GetActiveMaterial(0) is not ShaderMaterial material || material.ResourceName != NativeNifLightingMaterial.ResourceIdentity)
             throw new NotSupportedException($"Owned menu dynamic material is unbound: {mesh.Name}.");
-        material.SetShaderParameter("base_map", texture); material.SetShaderParameter("use_base_map", true);
+        material.SetShaderParameter("base_map", texture);
+        material.SetShaderParameter("use_base_map", true);
         mesh.SetMeta("opennv_menu_texture", path);
     }
 

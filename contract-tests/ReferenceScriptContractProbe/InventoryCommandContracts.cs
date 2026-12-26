@@ -21,11 +21,14 @@ internal static partial class InventoryCommandContracts
         {
             byte[] ScriptHeader(uint references)
             {
-                var value = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(value.AsSpan(4), references);
+                var value = new byte[20];
+                BinaryPrimitives.WriteUInt32LittleEndian(value.AsSpan(4), references);
                 return value;
             }
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-            var questItem = Item("MISC", 4, "QuestItem", 8); BinaryPrimitives.WriteUInt32LittleEndian(questItem.AsSpan(8), 0x400);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var questItem = Item("MISC", 4, "QuestItem", 8);
+            BinaryPrimitives.WriteUInt32LittleEndian(questItem.AsSpan(8), 0x400);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Items.esm"), Join(
                 Record("TES4", 0, Field("HEDR", header)), Item("WEAP", 1, "Gun", 15), Item("MISC", 2, "Loot", 8),
                 Record("SCPT", 0x200, Field("SCHR", ScriptHeader(1)), Field("SCDA", []), Field("SCTX", Text("scn PickupScript\nbegin OnAdd player\nreturn\nend")), Field("SCRO", BitConverter.GetBytes(0x14u))),
@@ -99,9 +102,14 @@ internal static partial class InventoryCommandContracts
             Require(JsonSerializer.Serialize(tradePlayer.Capture()) == equippedBefore,
                 "Partial selected removal lost an unbound worn instance.");
             var atomic = new FalloutPlayerInventory(1234);
-            var atomicBefore = JsonSerializer.Serialize(atomic.Capture()); var external = 0;
+            var atomicBefore = JsonSerializer.Serialize(atomic.Capture());
+            var external = 0;
             Reject(() => atomic.AddWithPreparedOwner(records, Key(2), 2, 1, false,
-                new(() => { external = 1; throw new InvalidDataException("Prepared owner refused commit."); }, () => external = 0)));
+                new(() =>
+                {
+                    external = 1;
+                    throw new InvalidDataException("Prepared owner refused commit.");
+                }, () => external = 0)));
             Require(external == 0 && JsonSerializer.Serialize(atomic.Capture()) == atomicBefore &&
                 atomic.Notifications.Capture().LastOrdinal == 0, "Failed addition did not restore inventory, owner and HUD.");
             Reject(() => atomic.AddWithPreparedOwner(records, Key(2), 2, 1, false,
@@ -125,7 +133,8 @@ internal static partial class InventoryCommandContracts
                 surviving[0] is { Count: 2, Condition: .3f } && surviving[0].Owner == Key(0x100) &&
                 selected.Notifications.Capture().LastOrdinal == 1,
                 "Selected removal changed the wrong condition or ownership variant.");
-            var selectedCold = new FalloutPlayerInventory(); var selectedSave = selected.Capture();
+            var selectedCold = new FalloutPlayerInventory();
+            var selectedSave = selected.Capture();
             selectedCold.Restore(selectedSave.Inventory, selectedSave.EquippedRuntimeFormIds.ToArray(), selectedSave.InventoryRandomState);
             Require(JsonSerializer.Serialize(selectedCold.Capture()) == JsonSerializer.Serialize(selectedSave),
                 "Selected variant removal did not survive cold inventory restore.");
@@ -145,7 +154,8 @@ internal static partial class InventoryCommandContracts
             Reject(() => commands.Execute(new(FalloutInventoryCommandKind.Add, Key(0x14), Item: Key(12))));
             Require(beforeLeveled == JsonSerializer.Serialize(inventory.Capture()),
                 "Refused selected item from a leveled list changed inventory or random state.");
-            var maker = new FalloutPlayerInventory(3); maker.Add(records, Key(2), 1, 1, true);
+            var maker = new FalloutPlayerInventory(3);
+            maker.Add(records, Key(2), 1, 1, true);
             var craft = new FalloutRecipe(records.GetEffective(Key(0x600)), "Synthetic", "Synthetic", -1, 0, null, null, [],
                 [new(Key(2), 1)], [new(Key(12), 1)]);
             maker.Craft(records, craft, 1, null);
@@ -166,7 +176,8 @@ internal static partial class InventoryCommandContracts
             Script("player.EquipItem OtherGun 0 1");
             Require(commands.EquippedObject(Key(0x14), 5) == Key(1), "A conflicting equip displaced locked gear.");
             var saved = JsonSerializer.Deserialize<FalloutOpeningInventoryGrant>(JsonSerializer.Serialize(inventory.Capture()))!;
-            var cold = new FalloutPlayerInventory(); cold.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
+            var cold = new FalloutPlayerInventory();
+            cold.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
             using (var coldPlayerWorld = new FalloutReferenceWorld(records))
             {
                 coldPlayerWorld.BindPlayerInventory(cold);
@@ -227,8 +238,10 @@ internal static partial class InventoryCommandContracts
                 "Retain ownership did not preserve transferred instance ownership.");
             var actor = world.Inventory(Key(0x900), 1);
             var contents = actor.Contents;
-            actor.Contents.Remove(Key(2), 2, true); actor.Contents.Add(records, Key(1), 1, 1, true);
-            actor.Contents.Equip(records, Key(1), true); actor.Unequipped.Add(Key(5));
+            actor.Contents.Remove(Key(2), 2, true);
+            actor.Contents.Add(records, Key(1), 1, 1, true);
+            actor.Contents.Equip(records, Key(1), true);
+            actor.Unequipped.Add(Key(5));
             var revision = world.ActorAppearanceRevision(Key(0x900));
             Script("Actor.ResetInventory");
             Require(ReferenceEquals(contents, actor.Contents) && actor.Contents.Items is [{ Count: 3, FormKey: var key }] && key == Key(2) &&
@@ -239,9 +252,11 @@ internal static partial class InventoryCommandContracts
             Require(JsonSerializer.Serialize(restored.Inventory(Key(0x900), 1).Capture()) == JsonSerializer.Serialize(actor.Capture()),
                 "Cold reference restore changed rebuilt inventory or its random continuation.");
             CountCommands(records, world, inventory, quest);
-            var overflow = new FalloutPlayerInventory(456); overflow.Add(records, Key(2), int.MaxValue, 1, true);
+            var overflow = new FalloutPlayerInventory(456);
+            overflow.Add(records, Key(2), int.MaxValue, 1, true);
             inventory.Add(records, Key(2), 1, 1, true);
-            before = JsonSerializer.Serialize(inventory.Capture()); var targetBefore = JsonSerializer.Serialize(overflow.Capture());
+            before = JsonSerializer.Serialize(inventory.Capture());
+            var targetBefore = JsonSerializer.Serialize(overflow.Capture());
             Reject(() => inventory.RemoveAll(records, true, overflow, false, false));
             Require(before == JsonSerializer.Serialize(inventory.Capture()) && targetBefore == JsonSerializer.Serialize(overflow.Capture()),
                 "Failed whole-container transfer published a partial transaction.");
@@ -281,7 +296,8 @@ internal static partial class InventoryCommandContracts
             playerBefore == JsonSerializer.Serialize(player.Capture()) && retirementCalls == 0,
             "Actor/creature count commands lost extra data, replaced their owner or changed player state.");
         actor.InitialArmorResolved = true;
-        contents.Add(records, Key(5), 1, 1, true); contents.Equip(records, Key(5), true);
+        contents.Add(records, Key(5), 1, 1, true);
+        contents.Equip(records, Key(5), true);
         var appearance = world.ActorAppearanceRevision(Key(0x900));
         Script("Actor.RemoveItem Suit 1");
         Require(contents.Item(Key(5)) is null && !contents.Equipped.Contains(5u) &&
@@ -291,7 +307,8 @@ internal static partial class InventoryCommandContracts
         Script("Actor.RemoveItem Suit 1\nChest.RemoveItem Loot 2147483647 1");
         Require(world.ActorAppearanceRevision(Key(0x900)) == appearance && world.Inventory(Key(0x901), 1).Contents.Item(Key(2)) is null,
             "Absent removal created a revision or over-count removal did not clamp to retained contents.");
-        contents.Add(records, Key(1), 2, 1, true); contents.Equip(records, Key(1), true);
+        contents.Add(records, Key(1), 2, 1, true);
+        contents.Equip(records, Key(1), true);
         Script("Actor.RemoveItem Gun 1 1");
         Require(contents.Item(Key(1)) is { Count: 1, UnequipLocked: true } && contents.Equipped.Contains(1u) && retirementCalls == 0,
             "Partial weapon removal retired its remaining equipped stack.");
@@ -302,15 +319,21 @@ internal static partial class InventoryCommandContracts
         Reject(() => Script("Actor.RemoveItem Gun 1 1"));
         Require(before == JsonSerializer.Serialize(world.Capture()) && retirementCalls == 2,
             "Rejected native weapon retirement published an inventory prefix.");
-        Script("Actor.AddItem Loot 0 1"); Script("Actor.RemoveItem Loot 0 1"); Script("Activator.AddItem Loot 1");
+        Script("Actor.AddItem Loot 0 1");
+        Script("Actor.RemoveItem Loot 0 1");
+        Script("Activator.AddItem Loot 1");
         Require(before == JsonSerializer.Serialize(world.Capture()), "Nothing given or taken, or given to what holds nothing, changed an inventory.");
         // Merchants give away a share of what they have, which seldom is a whole number: half a thing is none.
-        Script("Actor.AddItem Loot .5 1"); Script("Actor.RemoveItem Loot .9 1");
+        Script("Actor.AddItem Loot .5 1");
+        Script("Actor.RemoveItem Loot .9 1");
         Require(before == JsonSerializer.Serialize(world.Capture()), "Part of a thing was given or taken.");
         var held = contents.Item(Key(2))?.Count ?? 0;
-        Script("Actor.AddItem Loot 2.9 1"); Require(contents.Item(Key(2))?.Count == held + 2, "A share of things was not rounded down when given.");
-        Script("Actor.RemoveItem Loot 1.5 1"); Require(contents.Item(Key(2))?.Count == held + 1, "A share of things was not rounded down when taken.");
-        Script("Actor.RemoveItem Loot 1 1"); Require((contents.Item(Key(2))?.Count ?? 0) == held, "What was given could not be taken back.");
+        Script("Actor.AddItem Loot 2.9 1");
+        Require(contents.Item(Key(2))?.Count == held + 2, "A share of things was not rounded down when given.");
+        Script("Actor.RemoveItem Loot 1.5 1");
+        Require(contents.Item(Key(2))?.Count == held + 1, "A share of things was not rounded down when taken.");
+        Script("Actor.RemoveItem Loot 1 1");
+        Require((contents.Item(Key(2))?.Count ?? 0) == held, "What was given could not be taken back.");
         before = JsonSerializer.Serialize(world.Capture());
         Reject(() => commands.Execute(new(FalloutInventoryCommandKind.Remove, Key(0x900), Item: Key(2), Count: -1)));
         Require(before == JsonSerializer.Serialize(world.Capture()), "Rejected count or target arguments changed reference state.");
@@ -334,11 +357,17 @@ internal static partial class InventoryCommandContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Items.esm", id);
-    private static void Require(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Require(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or OverflowException) { return; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or OverflowException)
+        {
+            return;
+        }
         throw new InvalidDataException("Invalid inventory operation was accepted.");
     }
     private static byte[] Item(string type, uint id, string name, int length)
@@ -357,32 +386,48 @@ internal static partial class InventoryCommandContracts
     }
     private static byte[] LeveledEntry(uint id)
     {
-        var entry = new byte[12]; BinaryPrimitives.WriteUInt16LittleEndian(entry, 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(entry.AsSpan(4), id); BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(8), 1);
+        var entry = new byte[12];
+        BinaryPrimitives.WriteUInt16LittleEndian(entry, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry.AsSpan(4), id);
+        BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(8), 1);
         return entry;
     }
     private static byte[] Armor(uint id, string name, int slot, bool hidden = false)
     {
-        var biped = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(biped, 1u << slot); biped[4] = hidden ? (byte)0x40 : (byte)0;
+        var biped = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(biped, 1u << slot);
+        biped[4] = hidden ? (byte)0x40 : (byte)0;
         return Record("ARMO", id, Field("EDID", Text(name)), Field("DATA", new byte[12]), Field("BMDT", biped));
     }
     private static byte[] Reference(string type, uint id, uint form, string name) => Record(type, id,
         Field("NAME", BitConverter.GetBytes(form)), Field("DATA", new byte[24]), Field("EDID", Text(name)));
     private static byte[] Group(uint cell, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length);
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();

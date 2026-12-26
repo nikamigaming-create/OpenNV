@@ -480,7 +480,8 @@ internal static class FalloutCellSceneReader
     {
         if (value.AsSpan().Trim().Trim('\\').Trim('/').IsEmpty) return null;
         if (!value.Contains(':')) return NormalizeModelPath(value, record.Signature);
-        Console.WriteLine($"OPENNV_MODEL_PATH_UNUSABLE record={record.FormKey} path={value.Trim()}"); return null;
+        Console.WriteLine($"OPENNV_MODEL_PATH_UNUSABLE record={record.FormKey} path={value.Trim()}");
+        return null;
     }
 
     internal static string NormalizeModelPath(string value, string signature)

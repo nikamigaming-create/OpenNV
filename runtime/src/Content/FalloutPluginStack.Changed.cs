@@ -18,17 +18,25 @@ internal sealed partial class FalloutPluginStack
     internal void ChangeField(FalloutFormKey key, string signature, byte[]? data)
     {
         if (signature.Length != 4 || data is { Length: > ushort.MaxValue }) throw new InvalidDataException("A changed field has no valid name or length.");
-        var record = GetEffective(key); if (IsPlaced(key)) throw new NotSupportedException("What was put into the world in play has no record to change.");
-        using var made = new MemoryStream(); var written = data is null;
+        var record = GetEffective(key);
+        if (IsPlaced(key)) throw new NotSupportedException("What was put into the world in play has no record to change.");
+        using var made = new MemoryStream();
+        var written = data is null;
         foreach (var field in record.ReadSubrecords())
         {
             if (field.Signature == signature)
             {
-                if (!written) Write(signature, data); written = true; continue;
+                if (!written) Write(signature, data);
+                written = true;
+                continue;
             }
             Write(field.Signature, field.Data.Span);
             // Behind the name, where every kind of record may have it.
-            if (!written && field.Signature == "EDID" && !record.ReadSubrecords().Any(other => other.Signature == signature)) { Write(signature, data); written = true; }
+            if (!written && field.Signature == "EDID" && !record.ReadSubrecords().Any(other => other.Signature == signature))
+            {
+                Write(signature, data);
+                written = true;
+            }
         }
         if (!written) Write(signature, data);
         var bytes = made.ToArray();
@@ -43,10 +51,14 @@ internal sealed partial class FalloutPluginStack
             // A field too long for its own length has the length in a field before it.
             if (value.Length > ushort.MaxValue)
             {
-                made.Write("XXXX\x04\0"u8); BinaryPrimitives.WriteInt32LittleEndian(length, value.Length); made.Write(length);
+                made.Write("XXXX\x04\0"u8);
+                BinaryPrimitives.WriteInt32LittleEndian(length, value.Length);
+                made.Write(length);
             }
-            made.Write(Encoding.ASCII.GetBytes(name)); BinaryPrimitives.WriteUInt16LittleEndian(length, value.Length > ushort.MaxValue ? (ushort)0 : (ushort)value.Length);
-            made.Write(length[..2]); made.Write(value);
+            made.Write(Encoding.ASCII.GetBytes(name));
+            BinaryPrimitives.WriteUInt16LittleEndian(length, value.Length > ushort.MaxValue ? (ushort)0 : (ushort)value.Length);
+            made.Write(length[..2]);
+            made.Write(value);
         }
     }
 

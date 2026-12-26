@@ -8,13 +8,18 @@ internal static class MeleeContracts
 {
     internal static void Run()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "opennv-melee-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+        var directory = Path.Combine(Path.GetTempPath(), "opennv-melee-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
         try
         {
             uint next = 0x800;
             byte[] Setting(string name, float value) => Record("GMST", next++, Field("EDID", Encoding.ASCII.GetBytes(name + '\0')), Field("DATA", BitConverter.GetBytes(value)));
-            var simple = new byte[64]; BinaryPrimitives.WriteSingleLittleEndian(simple.AsSpan(32), 3); BinaryPrimitives.WriteSingleLittleEndian(simple.AsSpan(44), 1);
-            var decisions = new byte[92]; decisions[36] = 30; decisions[52] = 25;
+            var simple = new byte[64];
+            BinaryPrimitives.WriteSingleLittleEndian(simple.AsSpan(32), 3);
+            BinaryPrimitives.WriteSingleLittleEndian(simple.AsSpan(44), 1);
+            var decisions = new byte[92];
+            decisions[36] = 30;
+            decisions[52] = 25;
             File.WriteAllBytes(Path.Combine(directory, "Melee.esm"), [.. Record("TES4", 0, Field("HEDR", [.. BitConverter.GetBytes(1.34f), .. new byte[8]])),
                 .. Setting("fDamagePowerAttackStandBonus", 3), .. Setting("fDamagePowerAttackForwardBonus", 2), .. Setting("fDamagePowerAttackBackBonus", 1.5f), .. Setting("fDamagePowerAttackSideBonus", 1.25f),
                 .. Setting("fBlockSkillBase", 5), .. Setting("fBlockSkillMult", .3f), .. Setting("fBlockAmountWeaponMult", 1), .. Setting("fBlockAmountHandToHandMult", .5f), .. Setting("fBlockMax", .2f),
@@ -43,14 +48,26 @@ internal static class MeleeContracts
 
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature, result); BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature, result);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
 
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        byte[] data = [.. fields.SelectMany(field => field)]; var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature, result);
-        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(4), data.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        byte[] data = [.. fields.SelectMany(field => field)];
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature, result);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(4), data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

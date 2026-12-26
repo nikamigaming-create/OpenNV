@@ -61,7 +61,8 @@ internal partial class RuntimeNativeDroppedItems
                     Margin = clearance
                 };
                 if (space.IntersectShape(query, 1).Count == 0) continue;
-                blocked = true; break;
+                blocked = true;
+                break;
             }
             if (blocked) continue;
             root.Transform = pose;

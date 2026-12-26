@@ -84,7 +84,8 @@ internal sealed partial class NativeGround : Node3D
 
     private async Task<Read[]> ReadAll()
     {
-        var read = new ConcurrentBag<Read>(); var cancellation = _cancellation.Token;
+        var read = new ConcurrentBag<Read>();
+        var cancellation = _cancellation.Token;
         var squares = _painter.Extent.Select(cell => (X: First(cell.X), Y: First(cell.Y))).Distinct();
         await Parallel.ForEachAsync(squares, new ParallelOptions { MaxDegreeOfParallelism = FalloutContentWorkers.Concurrency, CancellationToken = cancellation },
             async (west, token) =>
@@ -117,7 +118,9 @@ internal sealed partial class NativeGround : Node3D
         foreach (var (west, paint, look, solid) in squares)
         {
             look.SetShaderParameter("ground_pictures", _pictures.Stack!);
-            var side = FalloutGroundPaint.Spans * _spacing; var corner = Corner(west); float low = paint.Lowest * _units, high = paint.Highest * _units;
+            var side = FalloutGroundPaint.Spans * _spacing;
+            var corner = Corner(west);
+            float low = paint.Lowest * _units, high = paint.Highest * _units;
             var mesh = new MeshInstance3D
             {
                 // Whatever lights the world looks for a mesh as soon as this enters it.
@@ -174,7 +177,8 @@ internal sealed partial class NativeGround : Node3D
     // For each quadrant: the places in the stack of colour and relief, one pair after another. Less than nothing where there is none.
     private ImageTexture Names(FalloutGroundPaint paint)
     {
-        const int width = FalloutGroundPaint.Quadrants * TexelsPerQuadrant; var names = new Half[width * FalloutGroundPaint.Quadrants * 4];
+        const int width = FalloutGroundPaint.Quadrants * TexelsPerQuadrant;
+        var names = new Half[width * FalloutGroundPaint.Quadrants * 4];
         Array.Fill(names, (Half)(-1));
         for (var layer = 0; layer < paint.Textures.Length; layer++)
         {
@@ -198,12 +202,15 @@ internal sealed partial class NativeGround : Node3D
     // Counted in points of the land, eastward and northward. The shader lifts them to where they belong.
     private static ArrayMesh Grid(int step)
     {
-        var side = FalloutGroundPaint.Spans / step + 1; var points = new Vector3[side * side];
+        var side = FalloutGroundPaint.Spans / step + 1;
+        var points = new Vector3[side * side];
         for (var at = 0; at < points.Length; at++) points[at] = new(at % side * step, 0, -(at / side) * step);
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         arrays[(int)Mesh.ArrayType.Index] = FalloutLandscapeTriangles.Of(side - 1);
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
         return mesh;
     }
 

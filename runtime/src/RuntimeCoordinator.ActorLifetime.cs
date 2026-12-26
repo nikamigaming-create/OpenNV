@@ -78,7 +78,10 @@ public partial class RuntimeCoordinator
             {
                 try { retire(); }
                 // What stopped the building of this body is told already; what it could not put away on top of that is only noted.
-                catch (Exception error) when (World.Cells.FalloutReferenceWorld.RoutineFault(error)) { GD.Print($"OPENNV_ACTOR_CONSTRUCTION_UNKEPT {error.Message}"); }
+                catch (Exception error) when (World.Cells.FalloutReferenceWorld.RoutineFault(error))
+                {
+                    GD.Print($"OPENNV_ACTOR_CONSTRUCTION_UNKEPT {error.Message}");
+                }
                 catch (Exception error) { GD.PushError($"OPENNV_ACTOR_CONSTRUCTION_RETIRE_FAILED {error}"); }
             }
             foreach (var combat in actor.FindChildren("*", "", true, false).OfType<RuntimeNativeActorCombat>())
@@ -90,7 +93,10 @@ public partial class RuntimeCoordinator
         }
         finally
         {
-            try { if (GodotObject.IsInstanceValid(actor)) actor.Free(); }
+            try
+            {
+                if (GodotObject.IsInstanceValid(actor)) actor.Free();
+            }
             finally
             {
                 // Only an actual still-live previous presentation can recover

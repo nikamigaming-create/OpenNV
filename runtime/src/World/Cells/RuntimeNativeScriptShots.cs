@@ -98,10 +98,12 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
 
     private void Shoot(Burst burst)
     {
-        burst.Left--; burst.Wait += burst.Pause;
+        burst.Left--;
+        burst.Wait += burst.Pause;
         var (from, way) = burst.Aim();
         if (!from.IsFinite() || !way.IsFinite() || way.LengthSquared() < .0001f) throw new InvalidDataException("A script's shot has no direction.");
-        var shot = burst.Armed.Shot; var each = new FalloutWeaponDamage((float)shot.BaseDamage / shot.Projectiles * FalloutAmmoEffect.DamageScale(shot.AmmoEffects), burst.Armed.Limbs, 100, 1, shot.AmmoEffects);
+        var shot = burst.Armed.Shot;
+        var each = new FalloutWeaponDamage((float)shot.BaseDamage / shot.Projectiles * FalloutAmmoEffect.DamageScale(shot.AmmoEffects), burst.Armed.Limbs, 100, 1, shot.AmmoEffects);
         for (var pellet = 0; pellet < shot.Projectiles; pellet++)
         {
             var direction = FalloutWeaponSpread.DeviateLaunch(way.Normalized(), burst.Sure is null ? Mathf.DegToRad(shot.MinimumSpread) : 0, () => _spread.NextSingle());
@@ -118,7 +120,8 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
             }
         }
         if (burst.Armed.Weapon.Sounds.TryGetValue("shoot", out var sound)) burst.Armed.Effects.Sound(sound, from);
-        var at = from / units; world.Noises.Make(burst.Shooter, at.X, -at.Z, at.Y, world.Loudness(burst.Armed.Weapon.Form), false);
+        var at = from / units;
+        world.Noises.Make(burst.Shooter, at.X, -at.Z, at.Y, world.Loudness(burst.Armed.Weapon.Form), false);
     }
 
     private void Ray(Burst burst, Vector3 from, Vector3 direction, FalloutWeaponDamage damage)
@@ -138,11 +141,13 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
     // What a shot that cannot miss goes on to hit: the mark itself if it stands anywhere on the way, else whatever comes first.
     private Godot.Collections.Dictionary Through(PhysicsRayQueryParameters3D query, Godot.Collections.Dictionary first, FalloutFormKey mark)
     {
-        var hit = first; var passed = NativeHold.Keep(new Godot.Collections.Array<Rid>(query.Exclude));
+        var hit = first;
+        var passed = NativeHold.Keep(new Godot.Collections.Array<Rid>(query.Exclude));
         for (var turn = 0; turn < 16 && hit.Count != 0; turn++)
         {
             if (Struck(hit["collider"].AsGodotObject() as Node) == mark) return hit;
-            passed.Add(hit["rid"].AsRid()); query.Exclude = passed;
+            passed.Add(hit["rid"].AsRid());
+            query.Exclude = passed;
             hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         }
         return first;
@@ -177,11 +182,18 @@ internal sealed partial class RuntimeNativeScriptShots(FalloutPluginStack record
 
     private void Strike(Burst burst, Node? collider, Godot.Collections.Dictionary collision, Vector3 point, Vector3 normal, Vector3 direction, FalloutWeaponDamage damage)
     {
-        var shot = burst.Armed.Shot; var player = context.Player(); FalloutActorHit? struck = null; var flesh = false;
+        var shot = burst.Armed.Shot;
+        var player = context.Player();
+        FalloutActorHit? struck = null;
+        var flesh = false;
         world.Impact(shot.Projectile.Form, burst.Shooter, shot.Weapon, collider is null ? null : context.CollisionReference?.Invoke(collider.GetInstanceId()), point);
         if (burst.Harmless)
         {
-            if (Struck(collider) is { } touched) { flesh = touched == records.RuntimeFormKey(0x14) || FalloutReferenceHitEvents.IsActor(records, touched); Touch(burst, touched); }
+            if (Struck(collider) is { } touched)
+            {
+                flesh = touched == records.RuntimeFormKey(0x14) || FalloutReferenceHitEvents.IsActor(records, touched);
+                Touch(burst, touched);
+            }
         }
         else if (collider is not null && RuntimeNativeDestructible.Find(collider) is { } destructible) destructible.Hit(damage.Amount, burst.Shooter);
         if (burst.Harmless) { }

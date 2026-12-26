@@ -40,7 +40,9 @@ internal static partial class FalloutExecutableStringTable
                 row[60] != 0x6a || row[61] != 0 || row[62] != 0x8d || row[63] != 0x4d || row[64] != row[31] ||
                 row[65] != 0xe8 || row[70] != 0x50 || row[71] != 0xe8 ||
                 !row.Slice(76, 3).SequenceEqual(new byte[] { 0x83, 0xc4, 0x18 })) continue;
-            var format = literal(U32(row, 25)); var icon = literal(U32(row, 56)); var seconds = scalar(U32(row, 46));
+            var format = literal(U32(row, 25));
+            var icon = literal(U32(row, 56));
+            var seconds = scalar(U32(row, 46));
             if (format != "%s %s." || icon is null || !icon.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ||
                 !float.IsFinite(seconds) || seconds <= 0)
                 throw new NotSupportedException("Owned equipment notice format/icon/lifetime is unbound.");

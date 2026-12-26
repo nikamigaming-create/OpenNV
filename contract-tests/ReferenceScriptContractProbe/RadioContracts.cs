@@ -14,9 +14,12 @@ internal static class RadioContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-            var scriptHeader = new byte[20]; scriptHeader[16] = 1;
-            var slot = new byte[24]; slot[0] = 1;
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var scriptHeader = new byte[20];
+            scriptHeader[16] = 1;
+            var slot = new byte[24];
+            slot[0] = 1;
             var bytes = Join(Record("TES4", 0, 0, Field("HEDR", header)),
                 Record("SCPT", 1010, 0, Field("SCHR", scriptHeader),
                     Field("SCTX", Encoding.ASCII.GetBytes("scn Reception\nbegin GameMode\nTTW_EnableRadioFix 1\nend\n\0"))),
@@ -37,7 +40,8 @@ internal static class RadioContracts
                 Group(701, 1, Cell(806, false)),
                 Group(700, 1, Cell(804, false), Group(804, 6, Reference(902, 10, 0, Radio(2)),
                     Reference(906, 10, 0, Radio(4), Field("DATA", Position(4200))), Door(913, 912)), Cell(805, false)));
-            var path = Path.Combine(directory, "Radio.esm"); File.WriteAllBytes(path, bytes);
+            var path = Path.Combine(directory, "Radio.esm");
+            File.WriteAllBytes(path, bytes);
             SourceIndexContracts.Verify(directory, "Radio.esm", (owner, token) => owner.ReadRadioStationIndex(token),
                 index => JsonSerializer.Serialize(new { stations = index.Stations.Values, errors = index.Errors.Select(pair => new { reference = pair.Key, error = pair.Value }) }));
             SourceIndexContracts.VerifyFailure(directory, Join(bytes, Record("REFR", 999, 0, Field("NAME", [1]))),
@@ -45,7 +49,8 @@ internal static class RadioContracts
             using (var records = FalloutPluginStack.Load(directory, ["Radio.esm"]))
             using (var world = new FalloutReferenceWorld(records))
             {
-                var queue = new FalloutHudNotifications(); var signals = 0;
+                var queue = new FalloutHudNotifications();
+                var signals = 0;
                 var radio = new FalloutRadioStations(records, world, queue) { SignalDiscovered = () => signals++ };
                 var player = new FalloutReferencePlacement(Key(800), [0, 0, 0], [0, 0, 0]);
                 radio.Refresh(player, force: true);
@@ -78,7 +83,8 @@ internal static class RadioContracts
                 world.SetEnabled(Key(909), true);
                 radio.Refresh(player);
                 Require(!Available(909), "Queued enable mutated applied radio availability early.");
-                world.AdvanceEnableChanges(0, new(1, 1), _ => false); radio.Refresh(player);
+                world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+                radio.Refresh(player);
                 Require(Available(909), "Applied enable did not refresh radio reception.");
                 var retained = JsonSerializer.Deserialize<FalloutRadioStationsSnapshot>(JsonSerializer.Serialize(radio.Capture()))!;
                 using (var independent = new FalloutReferenceWorld(records))
@@ -86,15 +92,18 @@ internal static class RadioContracts
                     var freshRadio = new FalloutRadioStations(records, independent, new());
                     Require(freshRadio.Capture().Discovered.Count == 0 && freshRadio.Reception.Count == 0,
                         "Shared source station declarations acquired another owner's discovery/reception.");
-                    freshRadio.Restore(retained); freshRadio.Refresh(player);
+                    freshRadio.Restore(retained);
+                    freshRadio.Refresh(player);
                     Require(freshRadio.Capture().Discovered.SequenceEqual(retained.Discovered),
                         "Fresh-world radio restoration changed retained discoveries.");
                 }
                 var cold = new FalloutRadioStations(records, world, new()) { SignalDiscovered = () => throw new InvalidDataException("Cold discovery replay.") };
-                cold.Restore(retained); cold.Refresh(player);
+                cold.Restore(retained);
+                cold.Refresh(player);
                 Require(cold.Capture().Discovered.SequenceEqual(retained.Discovered), "Cold refresh lost discovery history.");
                 var fresh = new FalloutRadioStations(records, world, new());
-                Reject(() => fresh.Restore(new([Key(900), Key(900)]))); Reject(() => fresh.Restore(new([Key(905)])));
+                Reject(() => fresh.Restore(new([Key(900), Key(900)])));
+                Reject(() => fresh.Restore(new([Key(905)])));
                 Require(fresh.Capture().Discovered.Count == 0, "Failed radio restore partially mutated discovery.");
                 Reject(() => FalloutRadioStation.Read(records, records.GetEffective(Key(905))));
                 Declaration();
@@ -181,23 +190,38 @@ internal static class RadioContracts
     private sealed class RadioLease(Action stop) : IDisposable
     {
         private Action? _stop = stop;
-        public void Dispose() { var callback = _stop; _stop = null; callback?.Invoke(); }
+        public void Dispose()
+        {
+            var callback = _stop;
+            _stop = null;
+            callback?.Invoke();
+        }
     }
 
     private static void Declaration()
     {
         RadioHudDeclarationContracts.Run();
-        var code = new byte[180]; code[20] = 0x68; BitConverter.GetBytes(1u).CopyTo(code, 21);
-        code[60] = 0xb9; BitConverter.GetBytes(2u).CopyTo(code, 61); code[65] = 0xe8;
-        code[80] = 0xd9; code[81] = 0x05; BitConverter.GetBytes(3u).CopyTo(code, 82);
-        code[90] = 0x68; BitConverter.GetBytes(4u).CopyTo(code, 91);
+        var code = new byte[180];
+        code[20] = 0x68;
+        BitConverter.GetBytes(1u).CopyTo(code, 21);
+        code[60] = 0xb9;
+        BitConverter.GetBytes(2u).CopyTo(code, 61);
+        code[65] = 0xe8;
+        code[80] = 0xd9;
+        code[81] = 0x05;
+        BitConverter.GetBytes(3u).CopyTo(code, 82);
+        code[90] = 0x68;
+        BitConverter.GetBytes(4u).CopyTo(code, 91);
         string? Literal(uint key) => key == 1 ? "UISourceSignal" : key == 4 ? "source/icon.dds" : null;
         var declaration = FalloutExecutableStringTable.ReadRadioHudDeclaration(code, Literal, new Dictionary<uint, string> { [2] = "sRadioStationDiscovered" }, _ => 3.25f);
         Require(declaration == new FalloutRadioHudDeclaration("source/icon.dds", 3.25f, "UISourceSignal"), "Radio HUD lost owned declarations.");
         Reject(() => FalloutExecutableStringTable.ReadRadioHudDeclaration(code, Literal, new Dictionary<uint, string> { [2] = "sRadioStationDiscovered" }, _ => float.NaN));
     }
     private static FalloutFormKey Key(uint id) => new("Radio.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
@@ -205,12 +229,24 @@ internal static class RadioContracts
     }
     private static byte[] Radio(uint range, float radius = 0, uint position = 0)
     {
-        var data = new byte[16]; BinaryPrimitives.WriteSingleLittleEndian(data, radius);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), range); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), position);
+        var data = new byte[16];
+        BinaryPrimitives.WriteSingleLittleEndian(data, radius);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), range);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), position);
         return Field("XRDO", data);
     }
-    private static byte[] Position(float x) { var data = new byte[24]; BinaryPrimitives.WriteSingleLittleEndian(data, x); return data; }
-    private static byte[] Door(uint id, uint target) { var data = new byte[32]; BinaryPrimitives.WriteUInt32LittleEndian(data, target); return Reference(id, 20, 0, Field("XTEL", data)); }
+    private static byte[] Position(float x)
+    {
+        var data = new byte[24];
+        BinaryPrimitives.WriteSingleLittleEndian(data, x);
+        return data;
+    }
+    private static byte[] Door(uint id, uint target)
+    {
+        var data = new byte[32];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, target);
+        return Reference(id, 20, 0, Field("XTEL", data));
+    }
     private static byte[] Reference(uint id, uint source, uint flags, params byte[][] fields) => Record("REFR", id, flags,
         [Field("NAME", BitConverter.GetBytes(source)), fields.SingleOrDefault(value => Encoding.ASCII.GetString(value, 0, 4) == "DATA") ?? Field("DATA", new byte[24]),
             .. fields.Where(value => Encoding.ASCII.GetString(value, 0, 4) != "DATA")]);
@@ -219,19 +255,32 @@ internal static class RadioContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(value => value).ToArray();
     private static byte[] Group(uint label, int type, params byte[][] fields)
     {
-        var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), label);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(fields);
+        var bytes = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), label);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length);
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, uint flags, params byte[][] fields)
     {
-        var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)payload.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(fields);
+        var bytes = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)payload.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
 }

@@ -16,26 +16,53 @@ internal static class ActorDamageContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; Float(header, 0, 1.34f);
-            var stats = new byte[17]; BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
-            var acbs = new byte[24]; acbs[8] = 1;
-            var scaledAcbs = new byte[24]; UInt(scaledAcbs, 0, 0x80);
+            var header = new byte[12];
+            Float(header, 0, 1.34f);
+            var stats = new byte[17];
+            BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
+            var acbs = new byte[24];
+            acbs[8] = 1;
+            var scaledAcbs = new byte[24];
+            UInt(scaledAcbs, 0, 0x80);
             BinaryPrimitives.WriteUInt16LittleEndian(scaledAcbs.AsSpan(8), 750);
             BinaryPrimitives.WriteUInt16LittleEndian(scaledAcbs.AsSpan(10), 10);
             BinaryPrimitives.WriteUInt16LittleEndian(scaledAcbs.AsSpan(12), 40);
-            var entry = new byte[12]; entry[0] = 1; UInt(entry, 4, 3); entry[8] = 2;
-            var projectile = new byte[84]; projectile[2] = 2; Float(projectile, 8, 400); Float(projectile, 12, 1000);
+            var entry = new byte[12];
+            entry[0] = 1;
+            UInt(entry, 4, 3);
+            entry[8] = 2;
+            var projectile = new byte[84];
+            projectile[2] = 2;
+            Float(projectile, 8, 400);
+            Float(projectile, 12, 1000);
             var references = Join(Reference(0x91), Reference(0x92, 1.25f),
                 Record("PGRE", 0x94, Field("NAME", BitConverter.GetBytes(0x24u)), Field("DATA", new byte[24])),
                 Record("REFR", 0x95, Field("NAME", BitConverter.GetBytes(3u)), Field("DATA", new byte[24])),
                 Record("ACHR", 0x93, Field("NAME", BitConverter.GetBytes(0x12u)), Field("DATA", new byte[24])));
-            var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-            UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x80); UInt(group, 12, 6); references.CopyTo(group, 24);
+            var group = new byte[24 + references.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            UInt(group, 4, (uint)group.Length);
+            UInt(group, 8, 0x80);
+            UInt(group, 12, 6);
+            references.CopyTo(group, 24);
             var decal = new byte[36];
-            Float(decal, 0, 12); Float(decal, 4, 20); Float(decal, 8, 8); Float(decal, 12, 30); Float(decal, 16, 50);
-            Float(decal, 20, 100); decal[29] = 0xca; decal[32] = 170; decal[34] = 4;
-            var impactData = new byte[24]; Float(impactData, 0, .08f);
-            byte[] Dataset(uint id, int extent) { var data = new byte[extent]; UInt(data, 24, 0x77); return Record("IPDS", id, Field("DATA", data)); }
+            Float(decal, 0, 12);
+            Float(decal, 4, 20);
+            Float(decal, 8, 8);
+            Float(decal, 12, 30);
+            Float(decal, 16, 50);
+            Float(decal, 20, 100);
+            decal[29] = 0xca;
+            decal[32] = 170;
+            decal[34] = 4;
+            var impactData = new byte[24];
+            Float(impactData, 0, .08f);
+            byte[] Dataset(uint id, int extent)
+            {
+                var data = new byte[extent];
+                UInt(data, 24, 0x77);
+                return Record("IPDS", id, Field("DATA", data));
+            }
             File.WriteAllBytes(Path.Combine(directory, "Test.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Record("CREA", 1, Field("EDID", Text("SourceCreature")), Field("ACBS", acbs), Field("DATA", stats),
                     Field("PNAM", BitConverter.GetBytes(2u)), Field("INAM", BitConverter.GetBytes(4u)), Field("NAM4", BitConverter.GetBytes(6u))),
@@ -86,9 +113,11 @@ internal static class ActorDamageContracts
             finally { FalloutPluginRecord.ReadObserver = previousReadObserver; }
             Check(FalloutImpact.Resolve(records, Key(0x73), 11) is null, "An absent late material selected a legacy impact.");
             Reject(() => FalloutImpact.Resolve(records, Key(0x76), 6));
-            var invalidDecal = (byte[])decal.Clone(); Float(invalidDecal, 16, -1);
+            var invalidDecal = (byte[])decal.Clone();
+            Float(invalidDecal, 16, -1);
             Reject(() => FalloutImpactDecal.Decode(invalidDecal, "source.dds", null));
-            invalidDecal = (byte[])decal.Clone(); Float(invalidDecal, 4, 1);
+            invalidDecal = (byte[])decal.Clone();
+            Float(invalidDecal, 4, 1);
             Check(FalloutImpactDecal.Decode(invalidDecal, "source.dds", null) is { MinimumWidth: 1 } turned && turned.MaximumWidth > 1, "A decal with its widths the wrong way round lost its size.");
             Check(FalloutActorHealthSource.Read(records, Key(0x10)).Health == 40.5f &&
                 FalloutActorHealthSource.Read(records, Key(0x11)).Health == 75 &&
@@ -106,7 +135,8 @@ internal static class ActorDamageContracts
                 FalloutActorHealthSource.Read(records, Key(6), new(100, 1)).Health == 2000,
                 "Scaled creature health lost truncation, min/max clamps or the retained selection level.");
             Check(FalloutActorLevel.Resolve(scaledAcbs, 15) == 11, "Scaled level rounded instead of truncating.");
-            var fractionalLevel = new byte[24]; UInt(fractionalLevel, 0, 0x80);
+            var fractionalLevel = new byte[24];
+            UInt(fractionalLevel, 0, 0x80);
             BinaryPrimitives.WriteUInt16LittleEndian(fractionalLevel.AsSpan(8), 10);
             Check(FalloutActorLevel.Resolve(fractionalLevel, 200) == 1,
                 "Scaled level rounded the product before truncating the stored Float32 multiplier.");
@@ -210,16 +240,22 @@ internal static class ActorDamageContracts
             Check(world.Health(Key(0x92)) == healthBeforeScript, "Script restoration lost the authoritative health pool.");
             using (var scripted = new FalloutReferenceWorld(records))
             {
-                scripted.LoadCell(cell); var who = Key(0x92);
+                scripted.LoadCell(cell);
+                var who = Key(0x92);
                 float Limb(FalloutReferenceWorld of) => of.ActorValue(who, "PerceptionCondition");
                 void Tell(string operation, double value) => scripted.ChangeActorValue(who, "PerceptionCondition", operation, value);
-                Tell("modav", -40); Check(Math.Abs(Limb(scripted) - 60) < .001f, "A script could not weaken a limb for good.");
-                Tell("damageav", 10); Check(Math.Abs(Limb(scripted) - 50) < .001f, "A weakened limb did not feel a wound.");
-                Tell("restoreav", 100); Check(Math.Abs(Limb(scripted) - 60) < .001f, "Healing a wound gave back what a script had taken for good.");
-                Tell("setav", 0); Check(Limb(scripted) == 0 && Limb(world) == 100, "A limb was not set to nothing, or somebody else's was.");
+                Tell("modav", -40);
+                Check(Math.Abs(Limb(scripted) - 60) < .001f, "A script could not weaken a limb for good.");
+                Tell("damageav", 10);
+                Check(Math.Abs(Limb(scripted) - 50) < .001f, "A weakened limb did not feel a wound.");
+                Tell("restoreav", 100);
+                Check(Math.Abs(Limb(scripted) - 60) < .001f, "Healing a wound gave back what a script had taken for good.");
+                Tell("setav", 0);
+                Check(Limb(scripted) == 0 && Limb(world) == 100, "A limb was not set to nothing, or somebody else's was.");
                 scripted.ChangeActorValue(who, "DamageResist", "modav", 85);
                 using var reloaded = new FalloutReferenceWorld(records);
-                reloaded.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(scripted.Capture()))!); reloaded.LoadCell(cell);
+                reloaded.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(scripted.Capture()))!);
+                reloaded.LoadCell(cell);
                 Check(Limb(reloaded) == 0 && reloaded.ActorValue(who, "DamageResist", FalloutActorValueRead.Permanent) == 85, "A saved game forgot what a script had made of a limb or a resistance.");
             }
             var first = world.DamageActor(Key(0x91), Key(0x92), 0, 10, 1.5f, 1);
@@ -240,7 +276,8 @@ internal static class ActorDamageContracts
             var player = new FalloutPlayerInventory();
             world.Inventory(Key(0x91), 1).Contents.TransferTo(player, Key(3), 1);
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            world.SeverLimb(Key(0x91), 1); world.SeverLimb(Key(0x91), 1);
+            world.SeverLimb(Key(0x91), 1);
+            world.SeverLimb(Key(0x91), 1);
             Check(world.Get(Key(0x91)).Injury!.SeveredParts!.SequenceEqual(new byte[] { 1 }), "Severed source limb duplicated.");
             using var coldSever = new FalloutReferenceWorld(records);
             coldSever.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
@@ -249,7 +286,9 @@ internal static class ActorDamageContracts
             using var invalidSever = new FalloutReferenceWorld(records);
             Reject(() => invalidSever.Restore(saved.Select(value => value.Reference == Key(0x92) ?
                 value with { Injury = value.Injury! with { SeveredParts = [1] } } : value).ToArray()));
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
             Check(DeathConditions(cold).Evaluate(deathCondition) == 1 &&
                 DeathConditions(cold).Evaluate(deathCondition with { Reference = 0x92 }) == 0,
                 "Dialogue death changed after cold reference restoration.");
@@ -266,9 +305,11 @@ internal static class ActorDamageContracts
                 "Corpse hit resurrected health, lost limb damage or granted death loot twice after reload.");
             Reject(() => cold.DamageActor(Key(0x91), Key(0x92), 14, 1, 1, 1));
             var corrupt = saved.Select(value => value.Reference == Key(0x91) ? value with { Injury = value.Injury! with { Dead = false } } : value).ToArray();
-            using var rejected = new FalloutReferenceWorld(records); Reject(() => rejected.Restore(corrupt));
+            using var rejected = new FalloutReferenceWorld(records);
+            Reject(() => rejected.Restore(corrupt));
             var body = new FalloutRagdollBodyState(7, [1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3, 4], [0, 0, 0], [0, 0, 0], true);
-            var pose = new FalloutActorRagdollState(new string('a', 64), [body]); pose.Validate();
+            var pose = new FalloutActorRagdollState(new string('a', 64), [body]);
+            pose.Validate();
             Reject(() => (pose with { Bodies = [body, body] }).Validate());
             Reject(() => (pose with { Bodies = [body with { Transform = new float[12] }] }).Validate());
             Reject(() => (pose with { Bodies = [body with { LinearVelocity = [float.NaN, 0, 0] }] }).Validate());
@@ -290,23 +331,35 @@ internal static class ActorDamageContracts
 
     private static byte[] Npc(uint id, int health, byte endurance, ushort level, uint flags)
     {
-        var data = new byte[11]; BinaryPrimitives.WriteInt32LittleEndian(data, health); data[6] = endurance;
-        var acbs = new byte[24]; UInt(acbs, 0, flags); BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), level);
+        var data = new byte[11];
+        BinaryPrimitives.WriteInt32LittleEndian(data, health);
+        data[6] = endurance;
+        var acbs = new byte[24];
+        UInt(acbs, 0, flags);
+        BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), level);
         return Record("NPC_", id, Field("ACBS", acbs), Field("DATA", data), Field("NAM4", BitConverter.GetBytes(6u)));
     }
     private static byte[] Setting(uint id, string name, float value) =>
         Record("GMST", id, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
     private static byte[] Armor(uint id, short rating, float threshold, bool newVegas)
     {
-        var data = new byte[newVegas ? 12 : 4]; BinaryPrimitives.WriteInt16LittleEndian(data, rating);
+        var data = new byte[newVegas ? 12 : 4];
+        BinaryPrimitives.WriteInt16LittleEndian(data, rating);
         if (newVegas) Float(data, 4, threshold);
         return Record("ARMO", id, Field("DNAM", data));
     }
 
     private static byte[] Part(byte type, float multiplier, string node)
     {
-        var data = new byte[84]; Float(data, 0, multiplier); data[4] = 1; data[5] = type; data[6] = 25; data[7] = type == 1 ? (byte)25 : byte.MaxValue;
-        Float(data, 24, 1); Float(data, 40, 1); Float(data, 80, 1);
+        var data = new byte[84];
+        Float(data, 0, multiplier);
+        data[4] = 1;
+        data[5] = type;
+        data[6] = 25;
+        data[7] = type == 1 ? (byte)25 : byte.MaxValue;
+        Float(data, 24, 1);
+        Float(data, 40, 1);
+        Float(data, 80, 1);
         return Join(Field("BPNN", Text(node)), Field("BPNT", Text(node)), Field("BPND", data),
             Field("NAM1", Text(type == 1 ? "Gore/source-head.nif" : "")), Field("NAM4", Text(node)));
     }
@@ -318,13 +371,21 @@ internal static class ActorDamageContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static void ExerciseMeleeBounds()
     {
@@ -341,7 +402,8 @@ internal static class ActorDamageContracts
         Check(Math.Abs(FalloutActorMeleeBounds.MaximumY(center, dimensions, 1, .02f) - attacker * 2) < .000001f &&
             FalloutActorMeleeBounds.MaximumY(new(0, -20, 2), dimensions, .5f, .02f) < 0,
             "Melee maximum-Y lost source center, actor scale or signed bound semantics.");
-        var baseScale = .5f; var referenceScale = 2f;
+        var baseScale = .5f;
+        var referenceScale = 2f;
         var scaledReach = FalloutActorMeleeBounds.NaturalReach(8, baseScale * referenceScale, .02f);
         Check(Math.Abs(scaledReach - .16f) < .000001f &&
             Math.Abs(FalloutActorMeleeBounds.NaturalReach(8, baseScale * 3, .02f) - .24f) < .000001f,
@@ -385,7 +447,10 @@ internal static class ActorDamageContracts
         Reject(() => FalloutActorMeleeBounds.MaximumY(center, new(4, float.NaN, 2), .5f, .02f));
     }
 
-    private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void RequirePose(FalloutActorRagdollState actual, FalloutActorRagdollState expected) =>
         Check(JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected), "Cold reference restoration lost its death pose.");
     private static void Reject(Action action)

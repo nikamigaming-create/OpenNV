@@ -26,7 +26,10 @@ internal sealed class FalloutSoundPaths(FalloutPluginStack records)
         ArgumentNullException.ThrowIfNull(file);
         if (file.Contains('\0')) throw new InvalidDataException("Sound source paths cannot contain zero bytes.");
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        try { _ = Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetByteCount(file); } // AllowSystemFallback: strict owned text encoding.
+        try
+        {
+            _ = Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetByteCount(file);
+        } // AllowSystemFallback: strict owned text encoding.
         catch (EncoderFallbackException error) // AllowSystemFallback: strict encoding failure.
         {
             throw new NotSupportedException("Sound source path cannot be represented by the owned text encoding.", error);

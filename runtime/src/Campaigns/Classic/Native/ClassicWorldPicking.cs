@@ -18,7 +18,9 @@ internal static class ClassicWorldPicking
         var eligible = player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && player.Combat.IsLivingTarget(row.Serial))
             .Select(row => row.Serial).ToHashSet();
-        var nearest = float.PositiveInfinity; Node3D? selectedRoot = null; int? selected = null;
+        var nearest = float.PositiveInfinity;
+        Node3D? selectedRoot = null;
+        int? selected = null;
         foreach (var root in world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial") && node.IsVisibleInTree()))
         {
             var serial = root.GetMeta("source_serial").AsInt32();
@@ -26,9 +28,16 @@ internal static class ClassicWorldPicking
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).Prepend(root).OfType<MeshInstance3D>())
             {
                 if (Hit(mesh, seen, origin, direction, nearest, posed: true) is not { } distance) continue;
-                nearest = distance; selected = serial; selectedRoot = root;
+                nearest = distance;
+                selected = serial;
+                selectedRoot = root;
             }
-            if (Painted(root, world, seen, origin, direction, nearest) is { } painted) { nearest = painted; selected = serial; selectedRoot = root; }
+            if (Painted(root, world, seen, origin, direction, nearest) is { } painted)
+            {
+                nearest = painted;
+                selected = serial;
+                selectedRoot = root;
+            }
         }
         if (selected is null) return null;
         foreach (var mesh in world.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -51,7 +60,9 @@ internal static class ClassicWorldPicking
             row.Elevation == player.Elevation && (row.Flags & 1) == 0 && !player.Inventory.Taken(player.MapPath, row.Serial))
             .Select(row => row.Serial).ToHashSet();
         var ground = player.Inventory.GroundItems.Select(row => row.Id).ToHashSet();
-        var nearest = float.PositiveInfinity; ClassicWorldPick? selected = null; Node3D? selectedRoot = null;
+        var nearest = float.PositiveInfinity;
+        ClassicWorldPick? selected = null;
+        Node3D? selectedRoot = null;
         foreach (var root in world.GetChildren().OfType<Node3D>().Where(node => node.HasMeta("source_serial")))
         {
             var serial = root.GetMeta("source_serial").AsInt32();
@@ -60,9 +71,16 @@ internal static class ClassicWorldPicking
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).Prepend(root).OfType<MeshInstance3D>())
             {
                 if (Hit(mesh, seen, origin, direction, nearest) is not { } distance) continue;
-                nearest = distance; selected = new(itemId is null ? serial : null, itemId); selectedRoot = root;
+                nearest = distance;
+                selected = new(itemId is null ? serial : null, itemId);
+                selectedRoot = root;
             }
-            if (Painted(root, world, seen, origin, direction, nearest) is { } painted) { nearest = painted; selected = new(itemId is null ? serial : null, itemId); selectedRoot = root; }
+            if (Painted(root, world, seen, origin, direction, nearest) is { } painted)
+            {
+                nearest = painted;
+                selected = new(itemId is null ? serial : null, itemId);
+                selectedRoot = root;
+            }
         }
         if (selected is null) return null;
         // Joined walls do not have individual source serials. Include them in
@@ -92,12 +110,14 @@ internal static class ClassicWorldPicking
             var distance = (sprite.GlobalPosition - origin).Dot(facing.Z) / slope;
             if (distance < 0 || distance >= nearest) continue;
             var from = origin + direction * distance - sprite.GlobalPosition;
-            var size = texture.GetSize(); var scale = sprite.PixelSize * sprite.GlobalBasis.Scale;
+            var size = texture.GetSize();
+            var scale = sprite.PixelSize * sprite.GlobalBasis.Scale;
             var x = Mathf.FloorToInt(from.Dot(facing.X) / scale.X - sprite.Offset.X + size.X / 2);
             var y = Mathf.FloorToInt(size.Y / 2 + sprite.Offset.Y - from.Dot(facing.Y) / scale.Y);
             if (x < 0 || y < 0 || x >= size.X || y >= size.Y) continue;
             if (Pixels.GetValue(texture, static row => row.GetImage()).GetPixel(x, y).A < .5f) continue;
-            nearest = distance; result = distance;
+            nearest = distance;
+            result = distance;
         }
         return result;
     }
@@ -107,7 +127,8 @@ internal static class ClassicWorldPicking
         if (!mesh.IsVisibleInTree() || (mesh.Layers & seen) == 0 ||
             mesh.Mesh is null || mesh.Skin is not null && !posed) return null;
         var inverse = mesh.GlobalTransform.AffineInverse();
-        var localOrigin = inverse * origin; var localDirection = inverse.Basis * direction;
+        var localOrigin = inverse * origin;
+        var localDirection = inverse.Basis * direction;
         if (posed && Enumerable.Range(0, mesh.GetBlendShapeCount()).Any(index => Math.Abs(mesh.GetBlendShapeValue(index)) > .00001f))
             throw new NotSupportedException("Actor/occluder picking requires its active blend-shape geometry.");
         using var posedMesh = posed && mesh.Skin is not null ? mesh.BakeMeshFromCurrentSkeletonPose() : null;
@@ -119,30 +140,40 @@ internal static class ClassicWorldPicking
         var faces = geometry.GetFaces();
         for (var index = 0; index + 2 < faces.Length; index += 3)
         {
-            var edge1 = faces[index + 1] - faces[index]; var edge2 = faces[index + 2] - faces[index];
-            var p = localDirection.Cross(edge2); var determinant = edge1.Dot(p);
+            var edge1 = faces[index + 1] - faces[index];
+            var edge2 = faces[index + 2] - faces[index];
+            var p = localDirection.Cross(edge2);
+            var determinant = edge1.Dot(p);
             if (Math.Abs(determinant) < 0.0000001f) continue;
-            var t = localOrigin - faces[index]; var u = t.Dot(p) / determinant;
+            var t = localOrigin - faces[index];
+            var u = t.Dot(p) / determinant;
             if (u < 0 || u > 1) continue;
-            var q = t.Cross(edge1); var v = localDirection.Dot(q) / determinant;
+            var q = t.Cross(edge1);
+            var v = localDirection.Dot(q) / determinant;
             if (v < 0 || u + v > 1) continue;
             var distance = edge2.Dot(q) / determinant;
             if (distance < 0 || distance >= nearest) continue;
-            nearest = distance; result = distance;
+            nearest = distance;
+            result = distance;
         }
         return result;
     }
 
     private static bool Intersects(Aabb bounds, Vector3 origin, Vector3 direction, float limit)
     {
-        var near = 0f; var far = limit;
+        var near = 0f;
+        var far = limit;
         for (var axis = 0; axis < 3; axis++)
         {
             if (Math.Abs(direction[axis]) < 0.0000001f)
-            { if (origin[axis] < bounds.Position[axis] || origin[axis] > bounds.End[axis]) return false; continue; }
+            {
+                if (origin[axis] < bounds.Position[axis] || origin[axis] > bounds.End[axis]) return false;
+                continue;
+            }
             var first = (bounds.Position[axis] - origin[axis]) / direction[axis];
             var last = (bounds.End[axis] - origin[axis]) / direction[axis];
-            near = Math.Max(near, Math.Min(first, last)); far = Math.Min(far, Math.Max(first, last));
+            near = Math.Max(near, Math.Min(first, last));
+            far = Math.Min(far, Math.Max(first, last));
             if (near > far) return false;
         }
         return true;

@@ -8,7 +8,10 @@ internal partial class RuntimeNativeOpeningStageDriver
 {
     private FalloutConditionRuntime? _sharedConditions;
     /// <summary>Full health again, for tools that visit the whole land.</summary>
-    internal void Refresh() { if (Vitals.HitPoints < Vitals.MaximumHitPoints) _vitals.Publish(Vitals with { HitPoints = Vitals.MaximumHitPoints }); }
+    internal void Refresh()
+    {
+        if (Vitals.HitPoints < Vitals.MaximumHitPoints) _vitals.Publish(Vitals with { HitPoints = Vitals.MaximumHitPoints });
+    }
     /// <summary>Where the player stands and which way they face, in the numbers of the game.</summary>
     internal FalloutReferencePlacement? PlayerStands => SharedConditions.PlayerPlacement?.Invoke();
     private FalloutConditionRuntime SharedConditions => _sharedConditions ??= new(_pluginStack, _quests, _scripts.References)

@@ -19,9 +19,17 @@ public partial class NativeActorPerformanceAudit
         internal int Advances, Disposals;
         public IReadOnlyList<Vector3>? Current => null;
         object? System.Collections.IEnumerator.Current => Current;
-        public bool MoveNext() { Advances++; return true; }
+        public bool MoveNext()
+        {
+            Advances++;
+            return true;
+        }
         public void Reset() => throw new NotSupportedException();
-        public void Dispose() { Disposals++; atDeath(); }
+        public void Dispose()
+        {
+            Disposals++;
+            atDeath();
+        }
     }
 
     private sealed class CorpseEquipmentProof
@@ -41,7 +49,8 @@ public partial class NativeActorPerformanceAudit
         FalloutReferenceWorld world, FalloutPluginStack records, RuntimeLiveContentSource content,
         FalloutCellScene cell, FalloutFormKey attacker, NativeActorCombatContext context)
     {
-        var combat = actor.Combat!; var state = world.Get(actor.Appearance.Reference!.Value);
+        var combat = actor.Combat!;
+        var state = world.Get(actor.Appearance.Reference!.Value);
         var proof = new CorpseEquipmentProof();
         var before = state.Capture();
         var binding = before.PackageBindingFailure ??
@@ -100,9 +109,11 @@ public partial class NativeActorPerformanceAudit
             {
                 var socket = (Node3D)typeof(RuntimeNativeActorCombat).GetMethod("MuzzleNode", CorpseFixtureFlags)!.Invoke(combat, null)!;
                 var muzzle = new NativeActorMuzzle(records, content, socket, actor.Skeleton.UnitsToMetres);
-                muzzle.Prepare(shot.Projectile, encoded: false); muzzle.Flash();
+                muzzle.Prepare(shot.Projectile, encoded: false);
+                muzzle.Flash();
                 if (muzzle.CaptureReady) throw new InvalidDataException("Original source muzzle effect did not acquire its actual finite owner.");
-                CorpseField("_enemyMuzzle").SetValue(combat, muzzle); proof.MuzzleStarted = true;
+                CorpseField("_enemyMuzzle").SetValue(combat, muzzle);
+                proof.MuzzleStarted = true;
             }
         }
         return proof;
@@ -130,7 +141,8 @@ public partial class NativeActorPerformanceAudit
         fixture.AddChild(model);
         var controllers = model.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().ToArray();
         var state = world.Get(door.FormKey);
-        var motion = RuntimeNativeDoorMotion.Attach(model, state, controllers, () => { }); motion.SetProcess(false);
+        var motion = RuntimeNativeDoorMotion.Attach(model, state, controllers, () => { });
+        motion.SetProcess(false);
         foreach (var controller in controllers) controller.SetProcess(false);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -143,7 +155,10 @@ public partial class NativeActorPerformanceAudit
             var from = to + shape.GlobalBasis.Z.Normalized() * radius * 4;
             var candidate = NativeCapsuleNavigation.FirstCorridorContact(actor, from, [to]);
             if (candidate is not null && GodotObject.InstanceFromId(candidate.Collider) is Node collider && model.IsAncestorOf(collider))
-            { contact = candidate with { Reference = door.FormKey }; break; }
+            {
+                contact = candidate with { Reference = door.FormKey };
+                break;
+            }
         }
         if (contact is null) throw new InvalidDataException("Original route-door model produced no actual complete-capsule source contact.");
         motion.SetOpen(!state.DoorOpen);
@@ -166,7 +181,8 @@ public partial class NativeActorPerformanceAudit
     private async Task RequireOwnedCorpseEquipmentAdmission(RuntimeNativeNpc actor, FalloutReferenceWorld world,
         FalloutPluginStack records, CorpseEquipmentProof proof)
     {
-        var combat = actor.Combat!; var state = world.Get(actor.Appearance.Reference!.Value);
+        var combat = actor.Combat!;
+        var state = world.Get(actor.Appearance.Reference!.Value);
         if (proof.Search.Disposals != 1 || proof.Search.Advances != 0 || proof.EndEvents != 0 ||
             CorpseField("_routeSearch").GetValue(combat) is not null || CorpseField("_routeDoor").GetValue(combat) is not null ||
             !Equals(CorpseField("_routeError").GetValue(combat), "retained-corpse-route-component-refusal") ||
@@ -186,12 +202,14 @@ public partial class NativeActorPerformanceAudit
         try { state.Capture(); } catch (NotSupportedException) { rejected = true; }
         if (!rejected) throw new InvalidDataException("Pending native hit continuation was admitted.");
         CorpseField("_pendingHitscanImpacts").SetValue(combat, 0);
-        var timer = Stopwatch.StartNew(); var previous = timer.Elapsed.TotalSeconds;
+        var timer = Stopwatch.StartNew();
+        var previous = timer.Elapsed.TotalSeconds;
         while (!state.CorpseEquipmentCaptureReady && timer.Elapsed.TotalSeconds < 10)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var next = timer.Elapsed.TotalSeconds;
-            combat._PhysicsProcess(next - previous); previous = next;
+            combat._PhysicsProcess(next - previous);
+            previous = next;
         }
         if (!state.CorpseEquipmentCaptureReady || !combat.StoppedAiPoseCaptureReady ||
             proof.SoundGenerations.Any(generation => state.AnimationSoundEvents.Events.Single(entry => entry.Generation == generation)

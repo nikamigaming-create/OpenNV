@@ -61,7 +61,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (OpenNV.Runtime.Content.Definitions.FalloutActorValueNames.TryParse(name, out var id) && (int)id is 12 or 54 or 73 or 74 or 75)
         {
             (operation, value) = FalloutActorValueCommands.Directed(operation, value);
-            var change = (float)FalloutActorValueCommands.Argument(operation, value); var points = (int)id == 12;
+            var change = (float)FalloutActorValueCommands.Argument(operation, value);
+            var points = (int)id == 12;
             var now = (int)id switch { 12 => Vitals.ExactActionPoints, 54 => Vitals.RadiationRads, _ => (float)_ingestibles.Need((int)id) };
             // Of radiation, hunger, thirst and tiredness harm is having more, and being made better is having less.
             var next = FalloutActorValueCommands.Operation(operation) switch
@@ -74,7 +75,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             if ((int)id == 54) _vitals.Publish(Vitals with { RadiationRads = Math.Max(0, next) });
             else if (points)
             {
-                next = Math.Clamp(next, 0, Vitals.MaximumActionPoints); var shown = (int)MathF.Ceiling(next);
+                next = Math.Clamp(next, 0, Vitals.MaximumActionPoints);
+                var shown = (int)MathF.Ceiling(next);
                 _vitals.Publish(Vitals with { ActionPoints = shown, ActionPointFraction = shown - next });
             }
             else _ingestibles.SetNeed((int)id, Math.Max(0, next));

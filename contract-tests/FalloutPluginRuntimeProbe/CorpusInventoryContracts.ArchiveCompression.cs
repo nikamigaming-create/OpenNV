@@ -19,7 +19,8 @@ internal static partial class CorpusInventoryContracts
         nonfinal[2] &= 0xfe;
         var normal = Encoding.UTF8.GetBytes("ordinary compressed corpus sibling");
         var checksumAbsent = CorpusCompressedFrame(normal)[..^4];
-        var badAdler = genuineEmpty.ToArray(); badAdler[^1] ^= 1;
+        var badAdler = genuineEmpty.ToArray();
+        badAdler[^1] ^= 1;
         (string Name, byte[] Stored, bool Refused, byte[] Expected, FalloutBsaMemberEncoding? Encoding)[] members =
         [
             // Preserve the original absent-zero member as an explicit typed
@@ -226,13 +227,25 @@ internal static partial class CorpusInventoryContracts
         var names = members.SelectMany(member => Encoding.ASCII.GetBytes(member.Name + "\0")).ToArray();
         var dataOffset = checked((uint)(52 + 1 + folder.Length + members.Length * 16 + names.Length));
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write((uint)members.Length); writer.Write((uint)folder.Length); writer.Write((uint)names.Length); writer.Write(2u);
-        writer.Write(0ul); writer.Write((uint)members.Length); writer.Write((uint)(52 + names.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write((uint)members.Length);
+        writer.Write((uint)folder.Length);
+        writer.Write((uint)names.Length);
+        writer.Write(2u);
+        writer.Write(0ul);
+        writer.Write((uint)members.Length);
+        writer.Write((uint)(52 + names.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
         foreach (var member in members)
         {
-            writer.Write(0ul); writer.Write((uint)member.Stored.Length | 0x40000000u); writer.Write(dataOffset);
+            writer.Write(0ul);
+            writer.Write((uint)member.Stored.Length | 0x40000000u);
+            writer.Write(dataOffset);
             dataOffset = checked(dataOffset + (uint)member.Stored.Length);
         }
         writer.Write(names);

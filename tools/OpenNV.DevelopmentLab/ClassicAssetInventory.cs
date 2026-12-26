@@ -43,11 +43,13 @@ internal static class ClassicAssetInventory
     internal static int Run(string[] args)
     {
         if (args.Length != 6) throw new ArgumentException("classic-assets requires both classic roots, both donor Data roots, runtime and private output directories.");
-        var runtime = Path.GetFullPath(args[4]); var output = Path.GetFullPath(args[5]);
+        var runtime = Path.GetFullPath(args[4]);
+        var output = Path.GetFullPath(args[5]);
         foreach (var input in args[..4].Append(runtime))
             if (output.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(input)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("The private inventory output must be outside all source installations and runtime inputs.");
-        Directory.CreateDirectory(output); Directory.CreateDirectory(Path.Combine(output, "references"));
+        Directory.CreateDirectory(output);
+        Directory.CreateDirectory(Path.Combine(output, "references"));
         var authored = Recipe<ClassicAuthoredSceneryRecipe>(runtime, "classic-authored-scenery-v1.json");
         var owned = Recipe<ClassicWorldAssetRecipe>(runtime, "classic-world-assets-v1.json");
         var creatures = Recipe<ClassicCreatureRecipe>(runtime, "classic-creatures-v1.json");
@@ -58,7 +60,9 @@ internal static class ClassicAssetInventory
             meshesAndAnimations = source.ResourcePathsUnder("meshes").Select(Canonical).Order().ToArray(),
             textures = source.ResourcePathsUnder("textures").Select(Canonical).Order().ToArray() }).ToArray();
         File.WriteAllText(Path.Combine(output, "donor-catalog.json"), JsonSerializer.Serialize(donorCatalog, Json));
-        var all = new List<Asset>(); var campaigns = new List<object>(); var failures = new List<object>();
+        var all = new List<Asset>();
+        var campaigns = new List<object>();
+        var failures = new List<object>();
         using var placements = new StreamWriter(Path.Combine(output, "placements.jsonl"), false);
         foreach (var (campaign, root) in new[] { ("fallout-1", args[0]), ("fallout-2", args[1]) })
         {
@@ -69,12 +73,14 @@ internal static class ClassicAssetInventory
             var palette = catalog.Read("color.pal", out _);
             Asset Row(string path)
             {
-                path = Canonical(path); var parts = path.Split('/');
+                path = Canonical(path);
+                var parts = path.Split('/');
                 var category = parts.Length > 2 ? parts[1] : "unknown";
                 var filename = Path.GetFileNameWithoutExtension(path);
                 var key = category == "critters" && filename.Length > 2 ? "art/critters/" + filename[..^2] : path;
                 if (!assets.TryGetValue(key, out var row)) assets.Add(key, row = new(campaign, key, category));
-                row.Files.Add(path); return row;
+                row.Files.Add(path);
+                return row;
             }
             string Art(uint fid, int frame = 0) => ((fid >> 24) & 15) == 1
                 ? art.Critter(fid, frame).Path : Fallout1NativePrototypeReader.ResolveArt(catalog, fid);
@@ -90,11 +96,14 @@ internal static class ClassicAssetInventory
                         var extension = Path.GetExtension(path);
                         var direction = extension[^1] is >= '0' and <= '5' ? extension[^1] - '0' : 0;
                         var frame = Fallout1NativeFrmReader.ReadFirstFrame(catalog.Read(path, out _), direction);
-                        row.Width = frame.Width; row.Height = frame.Height; row.FramesPerDirection = frame.FramesPerDirection;
+                        row.Width = frame.Width;
+                        row.Height = frame.Height;
+                        row.FramesPerDirection = frame.FramesPerDirection;
                         row.HasVisibleReference = frame.PaletteIndexes.Any(value => value != 0);
                         var reference = "references/" + campaign + "-" + Convert.ToHexString(
                             System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(row.Key))).ToLowerInvariant() + ".png";
-                        ClassicInventoryPng.Write(Path.Combine(output, reference), frame, palette); row.Reference = reference;
+                        ClassicInventoryPng.Write(Path.Combine(output, reference), frame, palette);
+                        row.Reference = reference;
                     }
                     catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException)
                     { row.Errors.Add(path + ": " + error.Message); }
@@ -114,26 +123,35 @@ internal static class ClassicAssetInventory
                         var prototype = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, type << 24 | index);
                         prototypeCount++;
                         if (prototype.Fid is not { } fid) continue;
-                        var row = Row(Art(fid)); row.Prototypes.Add(prototype.Pid.ToString("x8")); row.ObjectTypes.Add(type);
+                        var row = Row(Art(fid));
+                        row.Prototypes.Add(prototype.Pid.ToString("x8"));
+                        row.ObjectTypes.Add(type);
                         if (prototype.Subtype is { } subtype) row.Subtypes.Add(subtype);
                     }
                     catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException)
                     { failures.Add(new { campaign, source = $"proto/{directory}/{names[index - 1]}", error = error.Message }); }
             }
-            var decodedMaps = 0; var elevations = 0; var objects = 0; var nested = 0;
+            var decodedMaps = 0;
+            var elevations = 0;
+            var objects = 0;
+            var nested = 0;
             var visibleFrames = new Dictionary<(string Path, int Direction, int Frame), bool>();
             foreach (var mapPath in catalog.Maps)
             {
                 try
                 {
-                    var level = catalog.Load(mapPath); decodedMaps++; elevations += level.Map.Elevations.Count;
+                    var level = catalog.Load(mapPath);
+                    decodedMaps++;
+                    elevations += level.Map.Elevations.Count;
                     void Visit(Fallout1NativeMapObject placed, int? parent)
                     {
                         if (parent is null) objects++; else nested++;
                         try
                         {
-                            var path = Art(placed.Fid, placed.Frame); var row = Row(path);
-                            row.Prototypes.Add(placed.Pid.ToString("x8")); row.ObjectTypes.Add(placed.Prototype.ObjectType);
+                            var path = Art(placed.Fid, placed.Frame);
+                            var row = Row(path);
+                            row.Prototypes.Add(placed.Pid.ToString("x8"));
+                            row.ObjectTypes.Add(placed.Prototype.ObjectType);
                             if (placed.Prototype.Subtype is { } subtype) row.Subtypes.Add(subtype);
                             var location = mapPath + " / " + catalog.ElevationName(mapPath, placed.Elevation);
                             row.Maps[location] = row.Maps.GetValueOrDefault(location) + 1;
@@ -156,7 +174,11 @@ internal static class ClassicAssetInventory
                                     if (visible) row.VisiblePlacements++;
                                 }
                             }
-                            else { row.InventoryEntries++; row.InventoryQuantity += placed.Quantity; }
+                            else
+                            {
+                                row.InventoryEntries++;
+                                row.InventoryQuantity += placed.Quantity;
+                            }
                             placements.WriteLine(JsonSerializer.Serialize(new { campaign, map = mapPath, asset = row.Key,
                                 placed.Serial, parent, placed.Pid, placed.Fid, placed.Tile, placed.Elevation, placed.Rotation,
                                 placed.PixelX, placed.PixelY, placed.Frame, placed.Flags, placed.ScriptId, placed.Quantity }, Json));
@@ -173,7 +195,8 @@ internal static class ClassicAssetInventory
                             {
                                 if (group.Key == 1) continue;
                                 if (group.Key >= tileNames.Count) throw new InvalidDataException("MAP tile index exceeds the source list.");
-                                var row = Row("art/tiles/" + tileNames[group.Key]); var indices = group.ToArray();
+                                var row = Row("art/tiles/" + tileNames[group.Key]);
+                                var indices = group.ToArray();
                                 if (roof) row.RoofTiles += indices.Length; else row.FloorTiles += indices.Length;
                                 row.Maps[mapPath + " / " + catalog.ElevationName(mapPath, elevation)] =
                                     row.Maps.GetValueOrDefault(mapPath + " / " + catalog.ElevationName(mapPath, elevation)) + indices.Length;
@@ -192,19 +215,30 @@ internal static class ClassicAssetInventory
                 var creature = creatures.Bindings.FirstOrDefault(binding => row.Key == "art/critters/" + binding.ArtBase);
                 var prop = owned.Props?.FirstOrDefault(binding => Match(binding.ArtPattern));
                 if (row.Category == "intrface" || row.Category == "skilldex" || row.Category == "inven")
-                { row.Route = "original-ui-art"; row.RequiredWork = "Keep intentional classic interface/portrait art; this is not world geometry."; }
+                {
+                    row.Route = "original-ui-art";
+                    row.RequiredWork = "Keep intentional classic interface/portrait art; this is not world geometry.";
+                }
                 else if (row.Category == "tiles")
-                { row.Route = "source-surface"; row.RequiredWork = "Source floor/roof surface; relief, roof geometry and visual acceptance remain open."; }
+                {
+                    row.Route = "source-surface";
+                    row.RequiredWork = "Source floor/roof surface; relief, roof geometry and visual acceptance remain open.";
+                }
                 else if (!row.HasVisibleReference && row.FramesPerDirection == 1 && row.VisiblePlacements == 0)
-                { row.Route = "nonvisual-reference"; row.RequiredWork = "Retain source state/collision; no visible first-frame surface."; }
+                {
+                    row.Route = "nonvisual-reference";
+                    row.RequiredWork = "Retain source state/collision; no visible first-frame surface.";
+                }
                 else if (firstParty is not null && (row.Category == "scenery" || row.ObjectTypes.Contains(2)))
                 {
-                    row.Route = "authored-candidate"; row.Model = "assets/classic/" + firstParty.Model;
+                    row.Route = "authored-candidate";
+                    row.Model = "assets/classic/" + firstParty.Model;
                     if (!File.Exists(Path.Combine(runtime, row.Model))) row.Errors.Add("Declared first-party model is absent.");
                 }
                 else if (creature is not null)
                 {
-                    row.Route = "skinned-candidate"; row.Model = creature.Model;
+                    row.Route = "skinned-candidate";
+                    row.Model = creature.Model;
                     row.RequiredWork = "Source identity, body/outfit, all action states and animation transitions; idle evidence is not combat acceptance.";
                     foreach (var resource in creature.Animations.Values.Append(creature.Skeleton).Append(creature.Model))
                         if (!donors.Any(source => source.Game == creature.SourceGame && source.TryResolve(resource, null, out _)))
@@ -213,21 +247,29 @@ internal static class ClassicAssetInventory
                 else if ((row.Category == "scenery" || row.ObjectTypes.Contains(2)) &&
                     (prop is not null || Match(owned.RockPattern) || Match(owned.StalagmitePattern)))
                 {
-                    row.Route = "owned-candidate"; row.Model = prop?.Model ?? (Match(owned.RockPattern) ? owned.RockModel : owned.StalagmiteModel);
+                    row.Route = "owned-candidate";
+                    row.Model = prop?.Model ?? (Match(owned.RockPattern) ? owned.RockModel : owned.StalagmiteModel);
                     if (!donors.Any(source => (prop?.SourceGame is null || source.Game == prop.SourceGame) && source.TryResolve(row.Model, null, out _)))
                         row.Errors.Add("Declared donor model is absent from the selected libraries.");
                 }
                 else if (row.Category == "walls" && (Match(owned.CaveWallPattern) || Match(owned.VaultWallPattern) || Match(owned.VaultFramePattern)))
-                { row.Route = "procedural-candidate"; row.RequiredWork = "Source contour/door silhouette acceptance; a matching recipe is not successful geometry."; }
+                {
+                    row.Route = "procedural-candidate";
+                    row.RequiredWork = "Source contour/door silhouette acceptance; a matching recipe is not successful geometry.";
+                }
                 else if (row.Category == "scenery" && row.Subtypes.Contains(0) && Path.GetFileName(row.Key).StartsWith('v'))
-                { row.Route = "procedural-candidate"; row.RequiredWork = "Door contour, thickness, opening and animation; complex gear doors still fall back."; }
+                {
+                    row.Route = "procedural-candidate";
+                    row.RequiredWork = "Door contour, thickness, opening and animation; complex gear doors still fall back.";
+                }
             }
             all.AddRange(assets.Values);
             var summary = new { campaign, source.ProfileId, sourceMaps = catalog.Maps.Count, decodedMaps, elevations,
                 artFiles = artPaths.Length, assetFamilies = assets.Count, prototypeCount, worldObjects = objects, nestedInventoryEntries = nested,
                 routes = assets.Values.GroupBy(row => row.Route).ToDictionary(group => group.Key, group => new {
                     families = group.Count(), visiblePlacements = group.Sum(row => row.VisiblePlacements) }) };
-            campaigns.Add(summary); Console.WriteLine(JsonSerializer.Serialize(summary, Json));
+            campaigns.Add(summary);
+            Console.WriteLine(JsonSerializer.Serialize(summary, Json));
         }
         placements.Flush();
         var data = new { schema = "opennv-classic-asset-inventory/v1", generatedUtc = DateTime.UtcNow,

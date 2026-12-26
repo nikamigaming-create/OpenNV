@@ -47,12 +47,17 @@ internal sealed partial class ClassicCountryGrowth : Node3D
 
     internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets, IReadOnlyList<Vector2> boards)
     {
-        Name = "ClassicCountryGrowth"; _map = map; _planting = new(map, boards);
+        Name = "ClassicCountryGrowth";
+        _map = map;
+        _planting = new(map, boards);
         for (var index = 0; index < ClassicCountryKind.All.Length; index++)
         {
             var kind = ClassicCountryKind.All[index];
             try { _stands.Add(new(kind, Model(kind, assets), index * 17 + 3)); }
-            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException) { Missing.Add(kind.Model + ": " + error.Message); }
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
+            {
+                Missing.Add(kind.Model + ": " + error.Message);
+            }
         }
         foreach (var stand in _stands.Where(stand => !stand.Grass)) Ask(stand, Beds(stand, Vector2.Zero, new(map.Width, map.Height)));
         Finish();
@@ -66,7 +71,10 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     }
 
     /// <summary>The ground of a map is known now, and brush can grow where nobody built.</summary>
-    internal void Yard(ClassicCountryPlace place, ClassicCountryYard yard) { if (_planting.Learn(place, yard)) Replant(place.At); }
+    internal void Yard(ClassicCountryPlace place, ClassicCountryYard yard)
+    {
+        if (_planting.Learn(place, yard)) Replant(place.At);
+    }
 
     /// <summary>What a map covers has changed at a spot, so everything there and round it is planted anew.</summary>
     internal void Replant(Vector2 at)
@@ -79,11 +87,16 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     internal void Look(Vector2 at)
     {
         if (at.DistanceTo(_around) * ClassicCountryMap.Metres < 6) return;
-        _around = at; const float reach = (GrassReach + 6) / ClassicCountryMap.Metres;
+        _around = at;
+        const float reach = (GrassReach + 6) / ClassicCountryMap.Metres;
         foreach (var stand in _stands.Where(stand => stand.Grass))
         {
             var near = Beds(stand, at - Vector2.One * reach, at + Vector2.One * reach).Where(bed => at.DistanceTo(at.Clamp((Vector2)bed * stand.Wide, (Vector2)(bed + Vector2I.One) * stand.Wide)) < reach).ToHashSet();
-            foreach (var bed in stand.Beds.Keys.Where(bed => !near.Contains(bed)).ToArray()) { stand.Beds[bed].Node?.QueueFree(); stand.Beds.Remove(bed); }
+            foreach (var bed in stand.Beds.Keys.Where(bed => !near.Contains(bed)).ToArray())
+            {
+                stand.Beds[bed].Node?.QueueFree();
+                stand.Beds.Remove(bed);
+            }
             Ask(stand, near.Where(bed => !stand.Beds.ContainsKey(bed)));
         }
     }
@@ -115,7 +128,14 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     internal bool Settled => _asked.Count == 0;
 
     /// <summary>Puts up everything asked for at once, before the land is first seen.</summary>
-    internal void Finish() { while (!Settled) { PutUp(double.PositiveInfinity); if (!Settled) Thread.Sleep(1); } }
+    internal void Finish()
+    {
+        while (!Settled)
+        {
+            PutUp(double.PositiveInfinity);
+            if (!Settled) Thread.Sleep(1);
+        }
+    }
 
     public override void _Process(double delta) => PutUp(MillisecondsAFrame);
 
@@ -124,9 +144,11 @@ internal sealed partial class ClassicCountryGrowth : Node3D
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed.TotalMilliseconds < milliseconds && _planted.TryDequeue(out var planted))
         {
-            var (stand, bed, plants) = planted; if (!_asked.Remove((stand, bed))) continue;
+            var (stand, bed, plants) = planted;
+            if (!_asked.Remove((stand, bed))) continue;
             if (stand.Beds.TryGetValue(bed, out var before)) before.Node?.QueueFree();
-            var node = plants.Length == 0 ? null : Drawn(stand, plants); if (node is not null) AddChild(node);
+            var node = plants.Length == 0 ? null : Drawn(stand, plants);
+            if (node is not null) AddChild(node);
             stand.Beds[bed] = new(node, plants);
         }
     }

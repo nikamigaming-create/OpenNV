@@ -40,10 +40,16 @@ internal sealed partial class FalloutLockpickSession
         if (ManualReady || Turning || Finished) throw new InvalidOperationException("Manual picking is already configured or retired.");
         var margin = ManualMargin(width, initialPosition, length, concentric, health, breakSeconds);
         _margin = margin;
-        Width = width; Position = initialPosition; _length = length; _concentric = concentric;
+        Width = width;
+        Position = initialPosition;
+        _length = length;
+        _concentric = concentric;
         Target = MathF.Min(MathF.Max(LayoutUnit * width, _margin), width - _margin);
-        _initialHealth = PinHealth = health; _breakSeconds = breakSeconds;
-        _breakPin = breakPin; _movementSound = movementSound; _movement = movement ?? FalloutLockpickMovementState.Process;
+        _initialHealth = PinHealth = health;
+        _breakSeconds = breakSeconds;
+        _breakPin = breakPin;
+        _movementSound = movementSound;
+        _movement = movement ?? FalloutLockpickMovementState.Process;
         ManualReady = true;
     }
 
@@ -66,11 +72,16 @@ internal sealed partial class FalloutLockpickSession
             return ratio * 15;
         }
         var left = (int)(Target - _length / 2);
-        var best = Width; var selected = -1;
+        var best = Width;
+        var selected = -1;
         for (var index = 0; index < 6; ++index)
         {
             var halfWidth = (float)(2 * (Target - left)) / 2;
-            if (halfWidth > distance && halfWidth < best) { best = halfWidth; selected = index; }
+            if (halfWidth > distance && halfWidth < best)
+            {
+                best = halfWidth;
+                selected = index;
+            }
             left = checked(left - _concentric / 5);
         }
         if (selected < 0) throw new NotSupportedException("No source-generated child admits this pick position.");
@@ -80,7 +91,12 @@ internal sealed partial class FalloutLockpickSession
     internal void AdvanceManual(uint milliseconds, float delta, bool pressure)
     {
         if (!ManualReady || Finished) return;
-        if (Turning) { Advance(milliseconds); if (Finished) Won = true; return; }
+        if (Turning)
+        {
+            Advance(milliseconds);
+            if (Finished) Won = true;
+            return;
+        }
         if (!float.IsFinite(delta)) throw new InvalidDataException("Pick movement is not finite.");
         var elapsed = _stamp is { } previous ? unchecked(milliseconds - previous) : 0;
         _stamp = milliseconds;
@@ -93,7 +109,11 @@ internal sealed partial class FalloutLockpickSession
                 if (pressure) ManualPhase = 3;
                 return;
             case 3:
-                if (!pressure) { ManualPhase = 2; return; }
+                if (!pressure)
+                {
+                    ManualPhase = 2;
+                    return;
+                }
                 var permitted = PermittedAngle();
                 CylinderAngle = MathF.Min(CylinderAngle + (float)(elapsed * 90d / 1000), permitted);
                 if (CylinderAngle < permitted) return;
@@ -105,7 +125,11 @@ internal sealed partial class FalloutLockpickSession
                 else ManualPhase = 4;
                 return;
             case 4:
-                if (!pressure) { ManualPhase = 2; return; }
+                if (!pressure)
+                {
+                    ManualPhase = 2;
+                    return;
+                }
                 var seconds = (float)(elapsed / 1000d);
                 if (_breakSeconds != 0) seconds /= _breakSeconds;
                 PinHealth = MathF.Max(PinHealth - seconds, 0);
@@ -115,7 +139,10 @@ internal sealed partial class FalloutLockpickSession
                 // prepared removal cannot cause another loss on the next tick.
                 Finished = true;
                 if (_breakPin!() <= 0) return;
-                PinHealth = _initialHealth; CylinderAngle = 0; ManualPhase = 2; Finished = false;
+                PinHealth = _initialHealth;
+                CylinderAngle = 0;
+                ManualPhase = 2;
+                Finished = false;
                 return;
             default: throw new InvalidOperationException("The manual picking phase is invalid.");
         }
@@ -126,7 +153,8 @@ internal sealed partial class FalloutLockpickSession
         var raw = Position + delta;
         if (!float.IsFinite(raw) || (double)raw > int.MaxValue || raw < int.MinValue)
             throw new NotSupportedException("Pick movement exceeds admitted signed remainder storage.");
-        var oldRemainder = (int)Position % 100; var newRemainder = (int)raw % 100;
+        var oldRemainder = (int)Position % 100;
+        var newRemainder = (int)raw % 100;
         var crossing = delta > 0 && oldRemainder > newRemainder || delta < 0 && newRemainder > oldRemainder;
         var sound = crossing && _random(10) == 0;
         if (!sound) sound = delta != 0 && _movement!.PreviousDelta == 0;

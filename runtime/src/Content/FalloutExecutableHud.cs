@@ -83,7 +83,9 @@ internal static partial class FalloutExecutableStringTable
             }
             if (setters.Count != 2 || setters[4001].Target != setters[4002].Target || setters[4002].Local - setters[4001].Local != 4)
                 throw new NotSupportedException("Owned HUD safe-zone declaration is unbound.");
-            scale = 1; xInset = setters[4001].Inset; yInset = setters[4002].Inset;
+            scale = 1;
+            xInset = setters[4001].Inset;
+            yInset = setters[4002].Inset;
         }
         var traits = new Dictionary<int, int>();
         var textCode = code[textStart..bracket];
@@ -140,7 +142,8 @@ internal static partial class FalloutExecutableStringTable
             var singles = formats.Where(value => value.Count(character => character == '%') == 2).ToArray();
             var multiples = formats.Where(value => value.Count(character => character == '%') == 4).ToArray();
             if (singles.Length != 1 || multiples.Length != 1) continue;
-            var single = singles[0]; var multiple = multiples[0];
+            var single = singles[0];
+            var multiple = multiples[0];
             foreach (var resource in calls.Where(value => value.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)))
             {
                 float? duration = null;
@@ -185,7 +188,9 @@ internal static partial class FalloutExecutableStringTable
             if (formats.Count != 2) continue;
             if (!HudBytes(code, at - 3, [0x83, 0x38, 1]) ||
                 !HudBytes(code, at + 6, [0xc7, 0x45, -1, -1, -1, -1, -1, 0x7e, -1])) Refuse();
-            var multiple = at + 15; var single = multiple + 42; var joined = single + 32;
+            var multiple = at + 15;
+            var single = multiple + 42;
+            var joined = single + 32;
             if (joined > end || !HudBytes(code, multiple,
                 [0xff, 0x35, -1, -1, -1, -1, 0xff, 0x70, 4, 0xe8, -1, -1, -1, -1,
                     0x8b, 0x75, -1, 0x83, 0xc4, 4, 0x50, 0xff, 0x36, 0x8d, 0x45, -1,
@@ -197,7 +202,8 @@ internal static partial class FalloutExecutableStringTable
                 HudCallTarget(code, multiple + 9) != HudCallTarget(code, single + 3) ||
                 HudCallTarget(code, multiple + 32) != HudCallTarget(code, single + 21) ||
                 code[multiple + 16] != code[single + 28] || code[multiple + 25] != code[single + 14]) Refuse();
-            var buffer = code[multiple + 25]; var source = code[multiple + 16];
+            var buffer = code[multiple + 25];
+            var source = code[multiple + 16];
             var sourceLoads = 0;
             for (var position = Math.Max(begin, at - 128); position < at - 3; position++)
                 if (HudBytes(code, position, [0x8b, 0x45, source])) sourceLoads++;
@@ -214,7 +220,8 @@ internal static partial class FalloutExecutableStringTable
                 var seconds = BitConverter.Int32BitsToSingle(unchecked((int)U32(code, icon.At - 5)));
                 var target = HudCallTarget(code, icon.At + 8);
                 if (!float.IsFinite(seconds) || seconds <= 0 || queue is not null && queue != target) Refuse();
-                queue = target; result.Add((icon.Value, seconds, singleFormat!, multipleFormat!));
+                queue = target;
+                result.Add((icon.Value, seconds, singleFormat!, multipleFormat!));
             }
         }
         return result;
@@ -253,9 +260,20 @@ internal static partial class FalloutExecutableStringTable
 
     private static bool TryPushInteger(ReadOnlySpan<byte> code, int at, out int value, out int next)
     {
-        value = 0; next = at;
-        if (at + 2 <= code.Length && code[at] == 0x6a) { value = unchecked((sbyte)code[at + 1]); next = at + 2; return true; }
-        if (at + 5 <= code.Length && code[at] == 0x68) { value = BinaryPrimitives.ReadInt32LittleEndian(code[(at + 1)..]); next = at + 5; return true; }
+        value = 0;
+        next = at;
+        if (at + 2 <= code.Length && code[at] == 0x6a)
+        {
+            value = unchecked((sbyte)code[at + 1]);
+            next = at + 2;
+            return true;
+        }
+        if (at + 5 <= code.Length && code[at] == 0x68)
+        {
+            value = BinaryPrimitives.ReadInt32LittleEndian(code[(at + 1)..]);
+            next = at + 5;
+            return true;
+        }
         return false;
     }
 }

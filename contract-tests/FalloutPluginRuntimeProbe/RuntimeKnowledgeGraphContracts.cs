@@ -71,7 +71,11 @@ internal static class RuntimeKnowledgeGraphContracts
             catch (InvalidDataException) { changedGraphRefused = true; }
             Require(changedGraphRefused, "A modified graph was admitted by the query.");
             try { RuntimeKnowledgeGraph.Build(reference, repository, output, [], [], [], "fixture", "fixture"); }
-            catch (IOException) { Console.WriteLine("Runtime knowledge graph contracts passed."); return; }
+            catch (IOException)
+            {
+                Console.WriteLine("Runtime knowledge graph contracts passed.");
+                return;
+            }
             throw new InvalidOperationException("An existing graph was overwritten.");
         }
         finally { Directory.Delete(root, true); }

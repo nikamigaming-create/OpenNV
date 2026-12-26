@@ -59,7 +59,11 @@ internal sealed partial class FalloutPlayerInventory
                 changed |= rounds != magazine.Loaded;
                 return extra with { Magazine = magazine with { Loaded = rounds } };
             }).ToArray();
-            if (changed) { _items[item.FormKey] = item with { Variants = variants }; ++Revision; }
+            if (changed)
+            {
+                _items[item.FormKey] = item with { Variants = variants };
+                ++Revision;
+            }
         }
     }
 

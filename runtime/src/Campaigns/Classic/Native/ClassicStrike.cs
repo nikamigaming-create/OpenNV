@@ -86,7 +86,11 @@ internal sealed partial class ClassicCombatEncounter
         var ammunition = option.Melee ? null : _player.Inventory.LoadedAmmunition(option.Item);
         var threshold = target.Stat(17 + option.DamageType);
         var resistance = target.Stat(24 + option.DamageType);
-        if ((flags & ClassicHitFlags.BypassArmor) != 0 && option.DamageType != 5) { threshold = threshold * 20 / 100; resistance = resistance * 20 / 100; }
+        if ((flags & ClassicHitFlags.BypassArmor) != 0 && option.DamageType != 5)
+        {
+            threshold = threshold * 20 / 100;
+            resistance = resistance * 20 / 100;
+        }
         else
         {
             if (option.Perk == 60) threshold = threshold * 20 / 100;
@@ -110,7 +114,10 @@ internal sealed partial class ClassicCombatEncounter
         var chance = Chance(attacker, target, option, location);
         var hits = new Dictionary<int, (int Rounds, int Multiplier, int Flags)>();
         void Add(int handle, int rounds, int multiplier = 2, int flags = 0)
-        { var known = hits.GetValueOrDefault(handle, (0, 2, 0)); hits[handle] = (known.Item1 + rounds, Math.Max(known.Item2, multiplier), known.Item3 | flags); }
+        {
+            var known = hits.GetValueOrDefault(handle, (0, 2, 0));
+            hits[handle] = (known.Item1 + rounds, Math.Max(known.Item2, multiplier), known.Item3 | flags);
+        }
         var spent = option.Type switch
         {
             ClassicAttackOption.BurstFire => Math.Min(option.Burst, option.Rounds),

@@ -14,7 +14,8 @@ internal static class BlowContracts
         Fates();
         foreach (var name in new[] { "FalloutNV.esm", "Fallout3.esm" })
         {
-            var directory = Path.Combine(Path.GetTempPath(), "opennv-blow-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+            var directory = Path.Combine(Path.GetTempPath(), "opennv-blow-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
             try
             {
                 File.WriteAllBytes(Path.Combine(directory, name), Fixture());
@@ -29,7 +30,11 @@ internal static class BlowContracts
     private static void Fates()
     {
         FalloutBodyPart Of(byte type, byte flags, byte bursts = 0) => new(type, "", "", "", flags, 1, 25, 25, 0, bursts, 0, None, None, default, default, null, 1, "");
-        var arm = Of(5, 9); var head = Of(1, 9); var trunk = Of(0, 8, 100); var body = new FalloutBodyPartData(new("a", 1), [trunk, head, arm]); var lump = new FalloutBodyPartData(new("a", 2), [trunk]);
+        var arm = Of(5, 9);
+        var head = Of(1, 9);
+        var trunk = Of(0, 8, 100);
+        var body = new FalloutBodyPartData(new("a", 1), [trunk, head, arm]);
+        var lump = new FalloutBodyPartData(new("a", 2), [trunk]);
         FalloutLimbFate Fate(uint behavior, FalloutBodyPart part, float roll, FalloutBloodyMess? mess = null, bool blast = false, FalloutBodyPartData? of = null) =>
             FalloutWeaponOnHitRules.Fate(behavior, of ?? body, part, 75, 50, mess, blast, () => roll);
         Require(Fate(0, arm, .52f) == FalloutLimbFate.Bursts && Fate(0, arm, .53f) == FalloutLimbFate.ComesOff && Fate(0, arm, .749f) == FalloutLimbFate.ComesOff && Fate(0, arm, .75f) == FalloutLimbFate.Stays,
@@ -48,10 +53,14 @@ internal static class BlowContracts
 
     private static void Exercise(FalloutPluginStack records, Func<uint, FalloutFormKey> key, bool newVegas)
     {
-        var player = records.RuntimeFormKey(0x14); var roll = 0f; var values = new Dictionary<int, float> { [14] = 5 };
+        var player = records.RuntimeFormKey(0x14);
+        var roll = 0f;
+        var values = new Dictionary<int, float> { [14] = 5 };
         using var world = new FalloutReferenceWorld(records)
         { ActorEffectCondition = (_, _) => 1, HitRoll = () => roll, PlayerPerkEntries = () => [], PlayerValue = value => values.GetValueOrDefault(value), PlayerSneaking = () => true };
-        world.LoadCell(FalloutCellSceneReader.Read(records, key(0x80))); var claw = key(Claw); var man = key(Man);
+        world.LoadCell(FalloutCellSceneReader.Read(records, key(0x80)));
+        var claw = key(Claw);
+        var man = key(Man);
         FalloutAmmoEffect stronger = new(key(0x30), FalloutAmmoEffect.Damage, 1, 1.5f);
 
         // Every pellet that hits badly brings all of it, and what ammunition does to a shot it does to that as well.
@@ -60,7 +69,8 @@ internal static class BlowContracts
             "A critical was shared among pellets or left out by the ammunition.");
         var sneaking = world.Strike(pellet, player, man, key(Flamer), false, true);
         Require(!sneaking.Critical && sneaking.Amount == 12, "A weapon that never hits badly did so from hiding.");
-        var clawed = world.Strike(pellet, claw, man, null, false, false); roll = .99f;
+        var clawed = world.Strike(pellet, claw, man, null, false, false);
+        roll = .99f;
         Require(clawed.Critical && clawed.Amount == 6 + 2 * 9 && !world.Strike(pellet, claw, man, null, false, false).Critical && !world.Strike(pellet, man, claw, null, false, false).Critical,
             "Claws do not hit badly for twice their worth.");
 
@@ -68,19 +78,24 @@ internal static class BlowContracts
         if (newVegas) Require(Near(new FalloutActorDefense(100, 0).Absorb(records, 30, [stronger]), 4) && Near(new FalloutActorDefense(100, 0).Absorb(records, 30), 6), "The least that gets through armour is taken of the wrong blow.");
 
         // What a weapon does it with is withstood by the value that it names, and by nothing else.
-        values[60] = 40; Require(Near(world.Withstood(50, player, key(Laser), 1, null), 30) && world.Withstood(50, player, key(Rifle), 1, null) == 50 && world.Withstood(50, player, null, 1, null) == 50, "The player does not withstand energy, or withstands bullets.");
-        values[60] = 130; Require(world.Withstood(50, player, key(Laser), 1, null) == 0, "Whoever withstands everything was hurt.");
+        values[60] = 40;
+        Require(Near(world.Withstood(50, player, key(Laser), 1, null), 30) && world.Withstood(50, player, key(Rifle), 1, null) == 50 && world.Withstood(50, player, null, 1, null) == 50, "The player does not withstand energy, or withstands bullets.");
+        values[60] = 130;
+        Require(world.Withstood(50, player, key(Laser), 1, null) == 0, "Whoever withstands everything was hurt.");
         Require(Near(world.Withstood(50, claw, key(Laser), 1, null), 37.5f) && world.Withstood(50, man, key(Laser), 1, null) == 50, "A creature's own nature does not stand against energy.");
 
         // The harder the game, the less of the player's blows arrives and the more of those against them. What others do to each other stays the same.
-        values[60] = 40; records.Difficulty.Level = FalloutDifficultyLevel.VeryHard; var (gives, takes) = (records.Difficulty.ByPlayer, records.Difficulty.ToPlayer);
+        values[60] = 40;
+        records.Difficulty.Level = FalloutDifficultyLevel.VeryHard;
+        var (gives, takes) = (records.Difficulty.ByPlayer, records.Difficulty.ToPlayer);
         float Arrives(FalloutFormKey? from, FalloutFormKey to, uint? with = Rifle, bool blast = false) => world.Arrives(50, from, to, with is { } held ? key(held) : null, blast, 1, null);
         Require(gives < 1 && takes > 1 && Near(Arrives(player, man), 50 * gives) && Near(Arrives(player, claw, null), 50 * gives) && Near(Arrives(player, claw, Laser), 37.5f * gives) && Near(Arrives(player, man, null, true), 50 * gives),
             "A blow of the player's lands as in an ordinary game.");
         Require(Near(Arrives(claw, player, null), 50 * takes) && Near(Arrives(man, player, Laser), 30 * takes) && Near(Arrives(man, player, null, true), 50 * takes) && Near(Arrives(null, player, null, true), 50 * takes),
             "The player suffers as in an ordinary game.");
         Require(Arrives(claw, man, null) == 50 && Arrives(man, claw) == 50 && Arrives(player, player, null, true) == 50, "A blow that is not between the player and somebody else changed.");
-        records.Difficulty.Level = FalloutDifficultyLevel.Normal; Require(Arrives(player, man) == 50 && Arrives(man, player) == 50, "An ordinary game changed a blow.");
+        records.Difficulty.Level = FalloutDifficultyLevel.Normal;
+        Require(Arrives(player, man) == 50 && Arrives(man, player) == 50, "An ordinary game changed a blow.");
 
         // What there is to strike with.
         Require(Near(world.StrikingValue(man, 17), 3) && Near(world.StrikingValue(man, 56), 2.5f) && world.StrikingValue(man, 28) == 100 && Near(FalloutHitRules.Arm(records, 0), .2f) && Near(FalloutHitRules.Arm(records, 50), .6f), "Strength, fists or a hurt arm count for something else.");
@@ -88,7 +103,10 @@ internal static class BlowContracts
         // Armour.
         float Worth(float condition) => FalloutArmorDefense.ConditionShare(records, condition);
         Require(newVegas ? Worth(1) == 1 && Worth(.5f) == 1 && Near(Worth(.25f), .8f) && Near(Worth(0), .6f) : Worth(1) == 1 && Near(Worth(.5f), .6f) && Near(Worth(0), .2f), "Worn armour is worth something else in this game.");
-        var pockets = new FalloutPlayerInventory(); pockets.Add(records, key(Suit), 1, 1, true); pockets.Add(records, key(Cap), 1, 1, true); FalloutFormKey[] worn = [key(Suit), key(Cap)];
+        var pockets = new FalloutPlayerInventory();
+        pockets.Add(records, key(Suit), 1, 1, true);
+        pockets.Add(records, key(Cap), 1, 1, true);
+        FalloutFormKey[] worn = [key(Suit), key(Cap)];
         var suit = FalloutArmorWear.Struck(records, pockets, worn, 0, 8);
         Require(suit?.FormKey == key(Suit) && Near(FalloutWeaponCondition.SelectedCondition(suit), 1 - .35f * 8 / 100) &&
             Near(FalloutWeaponCondition.SelectedCondition(FalloutArmorWear.Struck(records, pockets, worn, 5, 500)!), 1 - .35f * (newVegas ? 10 : 20) / 100), "The suit does not wear by what it met, up to its own strength.");
@@ -97,10 +115,13 @@ internal static class BlowContracts
         Require(Near(FalloutWeaponCondition.SelectedCondition(world.Inventory(man, 1).Contents.Item(key(Suit))!), 1 - .35f * 8 / 100), "Somebody else's suit does not wear.");
 
         // A blast takes the body as a whole.
-        var body = world.BodyParts(man); var before = world.Health(man).Current;
-        var blast = world.DamageActor(man, claw, 0, 30, 1, 1, wholeBody: true); var limbs = world.Get(man).Injury!.LimbDamage;
+        var body = world.BodyParts(man);
+        var before = world.Health(man).Current;
+        var blast = world.DamageActor(man, claw, 0, 30, 1, 1, wholeBody: true);
+        var limbs = world.Get(man).Injury!.LimbDamage;
         Require(blast.HealthAfter == before - 30 && Near(limbs[0], 1) && Near(limbs[7], 3.6f) && Near(limbs[10], 3.6f) && !limbs.ContainsKey(1) && !limbs.ContainsKey(5), "A blast did not hurt trunk and legs by their shares alone.");
-        var hit = FalloutHitRules.PlayerSuffers(records, body, 10, 1, 1.5f); var blown = FalloutHitRules.PlayerSuffers(records, body, 30, null, 1);
+        var hit = FalloutHitRules.PlayerSuffers(records, body, 10, 1, 1.5f);
+        var blown = FalloutHitRules.PlayerSuffers(records, body, 30, null, 1);
         Require(hit.Health == 20 && hit.Limbs.Count == 1 && Near(hit.Limbs[1], 7.5f) && blown.Health == 30 && Near(blown.Limbs[7], 1.8f) && !blown.Limbs.ContainsKey(1), "The player's head or limbs bear something else.");
         var vitals = new GameplayVitals(1, 100, 100, 50, 50, 0, 200).Damage(hit.Health, hit.Limbs);
         Require(vitals.ExactHitPoints == 80 && Near(vitals.LimbDamage![1], 7.5f), "The player's losses were not kept.");
@@ -117,13 +138,41 @@ internal static class BlowContracts
     {
         uint next = 0x800;
         byte[] Setting(string name, float value) => Record("GMST", next++, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
-        byte[] Entry(uint form) { var data = new byte[8]; UInt(data, 0, form); UInt(data, 4, 1); return Field("CNTO", data); }
-        var creature = new byte[17]; creature[1] = 30; BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(4), 200); BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(8), 9); creature.AsSpan(10).Fill(5);
-        var man = new byte[11]; BinaryPrimitives.WriteInt32LittleEndian(man, 100); man.AsSpan(4).Fill(6); var skills = new byte[28]; skills.AsSpan(0, 14).Fill(15); skills.AsSpan(14).Fill(25);
-        var config = new byte[24]; config[8] = 1;
+        byte[] Entry(uint form)
+        {
+            var data = new byte[8];
+            UInt(data, 0, form);
+            UInt(data, 4, 1);
+            return Field("CNTO", data);
+        }
+        var creature = new byte[17];
+        creature[1] = 30;
+        BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(4), 200);
+        BinaryPrimitives.WriteInt16LittleEndian(creature.AsSpan(8), 9);
+        creature.AsSpan(10).Fill(5);
+        var man = new byte[11];
+        BinaryPrimitives.WriteInt32LittleEndian(man, 100);
+        man.AsSpan(4).Fill(6);
+        var skills = new byte[28];
+        skills.AsSpan(0, 14).Fill(15);
+        skills.AsSpan(14).Fill(25);
+        var config = new byte[24];
+        config[8] = 1;
         var references = Join(Record("ACRE", Claw, Field("NAME", BitConverter.GetBytes(1u)), Field("DATA", new byte[24])), Record("ACHR", Man, Field("NAME", BitConverter.GetBytes(2u)), Field("DATA", new byte[24])));
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0); UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x80); UInt(group, 12, 6); references.CopyTo(group, 24);
-        var nature = new byte[16]; UInt(nature, 0, 4); var effect = new byte[72]; UInt(effect, 0, 2); BinaryPrimitives.WriteInt32LittleEndian(effect.AsSpan(68), 60); var item = new byte[20]; UInt(item, 0, 25); BinaryPrimitives.WriteInt32LittleEndian(item.AsSpan(16), 60);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, 0x80);
+        UInt(group, 12, 6);
+        references.CopyTo(group, 24);
+        var nature = new byte[16];
+        UInt(nature, 0, 4);
+        var effect = new byte[72];
+        UInt(effect, 0, 2);
+        BinaryPrimitives.WriteInt32LittleEndian(effect.AsSpan(68), 60);
+        var item = new byte[20];
+        UInt(item, 0, 25);
+        BinaryPrimitives.WriteInt32LittleEndian(item.AsSpan(16), 60);
         return Join(Record("TES4", 0, Field("HEDR", [.. BitConverter.GetBytes(1.34f), .. new byte[8]])),
             Setting("fDamageArmConditionBase", .2f), Setting("fDamageArmConditionMult", .8f), Setting("fArmorRatingBase", .2f), Setting("fArmorRatingMax", 1), Setting("fMaxArmorRating", 85), Setting("fMinDamMultiplier", .2f),
             Setting("fDamageToArmorPercentage", .35f), Setting("fCombatPlayerLimbDamageMult", .5f), Setting("fAVDMeleeDamageStrengthOffset", 0), Setting("fAVDMeleeDamageStrengthMult", .5f), Setting("fAVDUnarmedDamageBase", .5f),
@@ -141,22 +190,39 @@ internal static class BlowContracts
 
     private static byte[] Weapon(uint id, ushort critical, float often, int resisted)
     {
-        var stats = new byte[204]; UInt(stats, 0, 5); UInt(stats, 104, 41); BinaryPrimitives.WriteInt32LittleEndian(stats.AsSpan(120), resisted); BinaryPrimitives.WriteSingleLittleEndian(stats.AsSpan(116), 1);
-        var badly = new byte[16]; BinaryPrimitives.WriteUInt16LittleEndian(badly, critical); BinaryPrimitives.WriteSingleLittleEndian(badly.AsSpan(4), often);
-        var worth = new byte[15]; BinaryPrimitives.WriteInt32LittleEndian(worth.AsSpan(4), 100);
+        var stats = new byte[204];
+        UInt(stats, 0, 5);
+        UInt(stats, 104, 41);
+        BinaryPrimitives.WriteInt32LittleEndian(stats.AsSpan(120), resisted);
+        BinaryPrimitives.WriteSingleLittleEndian(stats.AsSpan(116), 1);
+        var badly = new byte[16];
+        BinaryPrimitives.WriteUInt16LittleEndian(badly, critical);
+        BinaryPrimitives.WriteSingleLittleEndian(badly.AsSpan(4), often);
+        var worth = new byte[15];
+        BinaryPrimitives.WriteInt32LittleEndian(worth.AsSpan(4), 100);
         return Record("WEAP", id, Field("EDID", Text("Weapon" + id)), Field("MODL", Text("a.nif")), Field("DATA", worth), Field("DNAM", stats), Field("CRDT", badly));
     }
 
     private static byte[] Armor(uint id, uint slots, short resistance, float threshold)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), 100); var defense = new byte[12]; BinaryPrimitives.WriteInt16LittleEndian(defense, resistance); BinaryPrimitives.WriteSingleLittleEndian(defense.AsSpan(4), threshold);
-        var places = new byte[8]; UInt(places, 0, slots);
+        var data = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), 100);
+        var defense = new byte[12];
+        BinaryPrimitives.WriteInt16LittleEndian(defense, resistance);
+        BinaryPrimitives.WriteSingleLittleEndian(defense.AsSpan(4), threshold);
+        var places = new byte[8];
+        UInt(places, 0, slots);
         return Record("ARMO", id, Field("EDID", Text("Armor" + id)), Field("BMDT", places), Field("DATA", data), Field("DNAM", defense));
     }
 
     private static byte[] Part(byte type, float multiplier, byte value)
     {
-        var data = new byte[84]; BinaryPrimitives.WriteSingleLittleEndian(data, multiplier); data[4] = 9; data[5] = type; data[6] = 25; data[7] = value;
+        var data = new byte[84];
+        BinaryPrimitives.WriteSingleLittleEndian(data, multiplier);
+        data[4] = 9;
+        data[5] = type;
+        data[6] = 25;
+        data[7] = value;
         foreach (var at in new[] { 24, 40, 80 }) BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(at), 1);
         return Join(Field("BPNN", Text("Bone" + type)), Field("BPNT", Text("Bone" + type)), Field("BPND", data), Field("NAM1", Text("")), Field("NAM4", Text("Bone" + type)));
     }
@@ -167,12 +233,24 @@ internal static class BlowContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature, result); BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature, result);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature, result);
-        UInt(result, 4, (uint)data.Length); UInt(result, 12, id); data.CopyTo(result, 24); return result;
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature, result);
+        UInt(result, 4, (uint)data.Length);
+        UInt(result, 12, id);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

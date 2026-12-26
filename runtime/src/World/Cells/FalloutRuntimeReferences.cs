@@ -29,13 +29,16 @@ internal sealed class FalloutRuntimeReferences(FalloutPluginStack records)
         var lease = new FalloutInventoryChangeLease(() =>
         {
             if (_lastId != previous) throw new InvalidOperationException("Runtime reference allocation changed during preparation.");
-            _references.Add(entry.Id, entry); _lastId++; committed = true;
+            _references.Add(entry.Id, entry);
+            _lastId++;
+            committed = true;
         }, () =>
         {
             if (!committed) return;
             if (_lastId != previous + 1 || Require(entry.Id) != entry)
                 throw new InvalidOperationException("Published runtime reference acquired another owner before rollback.");
-            _references.Remove(entry.Id); _lastId = previous;
+            _references.Remove(entry.Id);
+            _lastId = previous;
         });
         return (FalloutSpatialReferenceId.Runtime(entry.Id), lease);
     }

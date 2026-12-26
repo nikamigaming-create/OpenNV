@@ -20,7 +20,8 @@ internal static class PlacedLightEnableContracts
             var scene = FalloutCellSceneReader.Read(records, Key(0x800));
             var other = FalloutCellSceneReader.Read(records, Key(0x801));
             using var world = new FalloutReferenceWorld(records);
-            world.LoadCell(scene); world.LoadCell(other);
+            world.LoadCell(scene);
+            world.LoadCell(other);
             var lights = scene.References.Where(reference => reference.Base == Key(0x100)).ToArray();
             Require(lights.Length == 9 && lights.Count(reference => reference.EnableParent is not null) == 8,
                 "The full reader lost source light references or XESP declarations.");
@@ -52,7 +53,9 @@ internal static class PlacedLightEnableContracts
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(world.Capture());
                 var snapshot = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(bytes)!;
                 using var cold = new FalloutReferenceWorld(records);
-                cold.Restore(snapshot); cold.LoadCell(scene); cold.LoadCell(other);
+                cold.Restore(snapshot);
+                cold.LoadCell(scene);
+                cold.LoadCell(other);
                 Check(cold, enabled);
                 var corrupt = snapshot.Select(value => value.Reference == Key(0x820)
                     ? value with { EnableRequest = new(true, false) } : value).ToArray();
@@ -76,10 +79,14 @@ internal static class PlacedLightEnableContracts
             foreach (var flags in new uint[] { 2, 4, 0x20, 0x80000000 })
                 Reject(() => FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = flags } }), "qualified point-light contract");
             // A lamp with a cone is accepted, and never passes for one that is drawn as it should be.
-            var spoken = Console.Out; using (var heard = new StringWriter())
+            var spoken = Console.Out;
+            using (var heard = new StringWriter())
             {
                 Console.SetOut(heard);
-                try { Require(FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = 0x600 } }).AnimationFlags == 0, "A cone lamp lost its plain light."); }
+                try
+                {
+                    Require(FalloutPlacedLightResolver.Resolve(first, source with { Light = source.Light! with { Flags = 0x600 } }).AnimationFlags == 0, "A cone lamp lost its plain light.");
+                }
                 finally { Console.SetOut(spoken); }
                 Require(heard.ToString().Contains("OPENNV_LIGHT_DIVERGENCE", StringComparison.Ordinal), "A cone lamp drawn all round did not say so.");
             }
@@ -101,7 +108,8 @@ internal static class PlacedLightEnableContracts
 
     private static byte[] Fixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return Join(Record("TES4", 0, 0, Field("HEDR", header)),
             Record("STAT", 0x101, 0, Field("EDID", Text("ParentBase"))),
             Record("LIGH", 0x100, 0, Field("EDID", Text("StaticPoint")), Field("DATA", Light()), Field("FNAM", BitConverter.GetBytes(1.5f))),
@@ -119,9 +127,12 @@ internal static class PlacedLightEnableContracts
 
     private static byte[] Light()
     {
-        var bytes = new byte[32]; BinaryPrimitives.WriteInt32LittleEndian(bytes, -1);
+        var bytes = new byte[32];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, -1);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 200);
-        bytes[8] = 80; bytes[9] = 120; bytes[10] = 160;
+        bytes[8] = 80;
+        bytes[9] = 120;
+        bytes[10] = 160;
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(16), 1);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(20), 90);
         return bytes;
@@ -133,7 +144,9 @@ internal static class PlacedLightEnableContracts
         if (basis == 0x100) fields.Add(Field("XRDS", BitConverter.GetBytes(-40f)));
         if (parent is { } key)
         {
-            var bytes = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, key); bytes[4] = parentFlags;
+            var bytes = new byte[8];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, key);
+            bytes[4] = parentFlags;
             fields.Add(Field("XESP", bytes));
         }
         return Record("REFR", id, flags, fields.ToArray());
@@ -144,23 +157,39 @@ internal static class PlacedLightEnableContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string signature, byte[] bytes)
     {
-        var result = new byte[6 + bytes.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length)); bytes.CopyTo(result, 6); return result;
+        var result = new byte[6 + bytes.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length));
+        bytes.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, uint flags, params byte[][] fields)
     {
-        var bytes = Join(fields); var result = new byte[24 + bytes.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)bytes.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), 15);
-        bytes.CopyTo(result, 24); return result;
+        var bytes = Join(fields);
+        var result = new byte[24 + bytes.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), 15);
+        bytes.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Group(uint id, params byte[][] records)
     {
-        var bytes = Join(records); var result = new byte[24 + bytes.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), id);
-        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), 6); bytes.CopyTo(result, 24); return result;
+        var bytes = Join(records);
+        var result = new byte[24 + bytes.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), id);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), 6);
+        bytes.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action, string message)
     {
         try { action(); }

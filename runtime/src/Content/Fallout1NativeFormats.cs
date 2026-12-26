@@ -149,7 +149,8 @@ internal static class Fallout1NativeMapReader
         Fallout1NativePlacedObject? firstObject = null;
         for (var elevation = 0; elevation <= MaximumElevation; elevation++)
         {
-            var count = ReadInt32(data, offset); offset += sizeof(int);
+            var count = ReadInt32(data, offset);
+            offset += sizeof(int);
             if (count < 0 || count > totalObjects)
                 throw new InvalidDataException("Classic MAP elevation object count is invalid.");
             if (count == 0) continue;

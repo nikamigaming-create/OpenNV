@@ -251,13 +251,27 @@ public sealed partial class PlayAudit
         }
         switch (parts[0])
         {
-            case "pause": _routeAt = now + uint.Parse(parts[1], CultureInfo.InvariantCulture); break;
-            case "save": ControlKey(25); break;
-            case "load": ControlKey(26); break;
-            case "pov": ControlKey(13); break;
-            case "switch": SwitchView(player); break;
-            case "bodies": InspectBodies(player, Number(1)); break;
-            case "use": ControlKey(5); break;
+            case "pause":
+                _routeAt = now + uint.Parse(parts[1], CultureInfo.InvariantCulture);
+                break;
+            case "save":
+                ControlKey(25);
+                break;
+            case "load":
+                ControlKey(26);
+                break;
+            case "pov":
+                ControlKey(13);
+                break;
+            case "switch":
+                SwitchView(player);
+                break;
+            case "bodies":
+                InspectBodies(player, Number(1));
+                break;
+            case "use":
+                ControlKey(5);
+                break;
             case "hold":
                 var held = Enum.Parse<Key>(parts[1], true);
                 var ms = uint.Parse(parts[2], CultureInfo.InvariantCulture);
@@ -274,11 +288,21 @@ public sealed partial class PlayAudit
                 PushPointer(new InputEventMouseMotion { Relative = motion, ScreenRelative = motion });
                 if (parts.Length == 4) _routeAt = now + Math.Clamp(uint.Parse(parts[3], CultureInfo.InvariantCulture), 16u, 30000u);
                 break;
-            case "key": KeyPress(Enum.Parse<Key>(parts[1], true)); break;
-            case "control": ControlKey(Integer(1)); break;
-            case "home": KeyPress(Key.Home); break;
-            case "pan": Gesture(MouseButton.Middle, new(Number(1), Number(2))); break;
-            case "orbit": Gesture(MouseButton.Right, new(Number(1), Number(2))); break;
+            case "key":
+                KeyPress(Enum.Parse<Key>(parts[1], true));
+                break;
+            case "control":
+                ControlKey(Integer(1));
+                break;
+            case "home":
+                KeyPress(Key.Home);
+                break;
+            case "pan":
+                Gesture(MouseButton.Middle, new(Number(1), Number(2)));
+                break;
+            case "orbit":
+                Gesture(MouseButton.Right, new(Number(1), Number(2)));
+                break;
             case "zoom":
                 for (int i = 0; i < Math.Abs(Integer(1)); i++)
                     Gesture(Integer(1) > 0 ? MouseButton.WheelDown : MouseButton.WheelUp, Vector2.Zero);
@@ -295,7 +319,9 @@ public sealed partial class PlayAudit
                 if (parts[0] == "actor") ClickAt(cursor);
                 else PushPointer(new InputEventMouseMotion { Position = cursor, GlobalPosition = cursor });
                 break;
-            case "firebody": TryAimAtBody(player, parts[1]); break;
+            case "firebody":
+                TryAimAtBody(player, parts[1]);
+                break;
             case "point" or "fireat" or "face":
                 var scene = GetViewport().GetCamera3D() ?? throw new InvalidOperationException("No world camera.");
                 var pos = new Vector3(Number(1), Number(2), Number(3));
@@ -317,7 +343,9 @@ public sealed partial class PlayAudit
                 GD.Print($"OPENNV_WALK_STACK row={choice + 1} total={fan.Choices} at={centerOfChoice}");
                 ClickAt(fan.GetGlobalTransformWithCanvas() * centerOfChoice);
                 break;
-            case "click": ClickAt(new(Number(1), Number(2))); break;
+            case "click":
+                ClickAt(new(Number(1), Number(2)));
+                break;
             case "audio":
                 foreach (var source in GetTree().Root.FindChildren("*", "AudioStreamPlayer", true, false)
                     .Concat(GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false)))

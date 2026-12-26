@@ -34,7 +34,12 @@ internal sealed class NativeAnimationResources
         lock (_gate)
         {
             _cancellation.Token.ThrowIfCancellationRequested();
-            if (_entries.TryGetValue(path, out var cached)) { cached.LastUse = ++_clock; identity = cached.Identity; return cached.Source; }
+            if (_entries.TryGetValue(path, out var cached))
+            {
+                cached.LastUse = ++_clock;
+                identity = cached.Identity;
+                return cached.Source;
+            }
         }
         if (!_source.TryRead(path, null, out var bytes, out identity)) throw new FileNotFoundException("Actor animation is absent.", path);
         var source = FalloutNifFile.Read(bytes);
@@ -42,7 +47,12 @@ internal sealed class NativeAnimationResources
         lock (_gate)
         {
             _cancellation.Token.ThrowIfCancellationRequested();
-            if (_entries.TryGetValue(path, out var cached)) { cached.LastUse = ++_clock; identity = cached.Identity; return cached.Source; }
+            if (_entries.TryGetValue(path, out var cached))
+            {
+                cached.LastUse = ++_clock;
+                identity = cached.Identity;
+                return cached.Source;
+            }
             // Conservative retained decode allowance, separate from raw BSA
             // payload caching. Live bindings retain their sources on eviction.
             var size = bytes.LongLength * 4;
@@ -51,9 +61,11 @@ internal sealed class NativeAnimationResources
                 foreach (var candidate in _entries.OrderBy(pair => pair.Value.LastUse).ToArray())
                 {
                     if (_bytes + size <= Budget) break;
-                    _entries.Remove(candidate.Key); _bytes -= candidate.Value.Bytes;
+                    _entries.Remove(candidate.Key);
+                    _bytes -= candidate.Value.Bytes;
                 }
-                _entries.Add(path, new(source, size, identity) { LastUse = ++_clock }); _bytes += size;
+                _entries.Add(path, new(source, size, identity) { LastUse = ++_clock });
+                _bytes += size;
             }
             return source;
         }
@@ -93,9 +105,18 @@ internal sealed class NativeAnimationResources
     private void Retire()
     {
         Task[] pending;
-        lock (_gate) { _cancellation.Cancel(); pending = _preparations.Values.ToArray(); }
+        lock (_gate)
+        {
+            _cancellation.Cancel();
+            pending = _preparations.Values.ToArray();
+        }
         try { Task.WhenAll(pending).GetAwaiter().GetResult(); }
         catch (Exception) { /* Consumers retain the original source failure; retirement drains every worker. */ }
-        lock (_gate) { _entries.Clear(); _preparations.Clear(); _bytes = 0; }
+        lock (_gate)
+        {
+            _entries.Clear();
+            _preparations.Clear();
+            _bytes = 0;
+        }
     }
 }

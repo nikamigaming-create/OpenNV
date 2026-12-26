@@ -66,8 +66,10 @@ internal sealed class FalloutImageSpaceState
             Array.Copy(source.RawTraits, 14, traits, 15, 18);
         }
         else source.RawTraits.CopyTo(traits, 0);
-        traits[25] = source.Cinematic.X; traits[26] = source.Cinematic.Y;
-        traits[27] = source.Cinematic.Z; traits[28] = source.Cinematic.W;
+        traits[25] = source.Cinematic.X;
+        traits[26] = source.Cinematic.Y;
+        traits[27] = source.Cinematic.Z;
+        traits[28] = source.Cinematic.W;
         var multipliers = new float[21];
         var adds = new float[21];
         var tintNumerator = new Vector3(source.Tint.X, source.Tint.Y, source.Tint.Z) * MathF.Max(0, source.Tint.W);

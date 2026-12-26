@@ -64,7 +64,8 @@ public partial class NativeNifInstanceAudit
         {
             for (var index = 0; index < environmentNames.Length; index++)
                 RenderingServer.GlobalShaderParameterSet(environmentNames[index], priorEnvironment[index]);
-            menu.Free(); world.Free();
+            menu.Free();
+            world.Free();
         }
     }
 
@@ -81,12 +82,17 @@ public partial class NativeNifInstanceAudit
                 return (mesh.Mesh.SurfaceGetMaterial(0) as ShaderMaterial)?.Shader ??
                     throw new InvalidDataException("Lighting fixture has no shader material.");
             }
-            var first = Read(128); var repeat = Read(128); var different = Read(64);
+            var first = Read(128);
+            var repeat = Read(128);
+            var different = Read(64);
             if (!ReferenceEquals(first, repeat) || first.Code == different.Code)
                 throw new InvalidDataException("Lighting shader cache lost reuse or aliased distinct source alpha thresholds.");
             GD.Print("OPENNV_LIGHTING_SHADER_CACHE_PASS sameStateReuse=true alphaThresholdDistinct=true pixels=unverified");
         }
-        finally { foreach (var scene in scenes) scene.Root.Free(); }
+        finally
+        {
+            foreach (var scene in scenes) scene.Root.Free();
+        }
     }
 
     private static void ExerciseAuthoredDecalSurfaces()
@@ -247,12 +253,21 @@ public partial class NativeNifInstanceAudit
         ushort? refractionFlags = null, int refractionTarget = 3, byte alphaThreshold = 128,
         ushort? billboardMode = null, bool billboardChildren = true)
     {
-        void Net(BinaryWriter w, int controller = -1) { w.Write(0); w.Write(0); w.Write(controller); }
+        void Net(BinaryWriter w, int controller = -1)
+        {
+            w.Write(0);
+            w.Write(0);
+            w.Write(controller);
+        }
         void Av(BinaryWriter w, params int[] properties)
         {
-            Net(w); w.Write((ushort)14); w.Write((ushort)0);
+            Net(w);
+            w.Write((ushort)14);
+            w.Write((ushort)0);
             foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) w.Write(value);
-            w.Write(properties.Length); foreach (var property in properties) w.Write(property); w.Write(-1);
+            w.Write(properties.Length);
+            foreach (var property in properties) w.Write(property);
+            w.Write(-1);
         }
         (string Type, byte[] Data)[] blocks =
         [
@@ -264,23 +279,63 @@ public partial class NativeNifInstanceAudit
                 w.Write(0);
                 if (billboardMode is { } mode) w.Write(mode);
             })),
-            ("NiTriShape", Bytes(w => { Av(w, 3, 5); w.Write(2); w.Write(-1); w.Write(0); w.Write(-1); w.Write(false); })),
+            ("NiTriShape", Bytes(w =>
+            {
+                Av(w, 3, 5);
+                w.Write(2);
+                w.Write(-1);
+                w.Write(0);
+                w.Write(-1);
+                w.Write(false);
+            })),
             ("NiTriShapeData", Bytes(w =>
             {
-                w.Write(0); w.Write((ushort)3); w.Write((byte)0); w.Write((byte)0); w.Write(true);
+                w.Write(0);
+                w.Write((ushort)3);
+                w.Write((byte)0);
+                w.Write((byte)0);
+                w.Write(true);
                 foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }) w.Write(value);
-                w.Write((byte)1); w.Write((byte)16); w.Write(true);
+                w.Write((byte)1);
+                w.Write((byte)16);
+                w.Write(true);
                 foreach (var axis in new[] { new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 1, 0) })
-                    for (var i = 0; i < 3; i++) { w.Write(axis.X); w.Write(axis.Y); w.Write(axis.Z); }
-                w.Write(0f); w.Write(0f); w.Write(0f); w.Write(2f); w.Write(false);
+                    for (var i = 0; i < 3; i++)
+                    {
+                        w.Write(axis.X);
+                        w.Write(axis.Y);
+                        w.Write(axis.Z);
+                    }
+                w.Write(0f);
+                w.Write(0f);
+                w.Write(0f);
+                w.Write(2f);
+                w.Write(false);
                 foreach (var value in new float[] { 0, 0, 1, 0, 0, 1 }) w.Write(value);
-                w.Write((ushort)0); w.Write(-1); w.Write((ushort)1); w.Write(3U); w.Write(true);
-                w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)2); w.Write((ushort)0);
+                w.Write((ushort)0);
+                w.Write(-1);
+                w.Write((ushort)1);
+                w.Write(3U);
+                w.Write(true);
+                w.Write((ushort)0);
+                w.Write((ushort)1);
+                w.Write((ushort)2);
+                w.Write((ushort)0);
             })),
             ("BSShaderPPLightingProperty", Bytes(w =>
             {
-                Net(w, refractionFlags.HasValue ? 6 : -1); w.Write((ushort)1); w.Write(1U); w.Write(flags); w.Write(flags2);
-                w.Write(1f); w.Write(3U); w.Write(4); w.Write(0f); w.Write(0); w.Write(0f); w.Write(0f);
+                Net(w, refractionFlags.HasValue ? 6 : -1);
+                w.Write((ushort)1);
+                w.Write(1U);
+                w.Write(flags);
+                w.Write(flags2);
+                w.Write(1f);
+                w.Write(3U);
+                w.Write(4);
+                w.Write(0f);
+                w.Write(0);
+                w.Write(0f);
+                w.Write(0f);
             })),
             ("BSShaderTextureSet", Bytes(w =>
             {
@@ -288,34 +343,71 @@ public partial class NativeNifInstanceAudit
                 for (var i = 0; i < 6; i++)
                 {
                     var bytes = Encoding.ASCII.GetBytes(i == 5 ? environmentMask : i == 4 ? environmentTexture : string.Empty);
-                    w.Write(bytes.Length); w.Write(bytes);
+                    w.Write(bytes.Length);
+                    w.Write(bytes);
                 }
             })),
-            ("NiAlphaProperty", Bytes(w => { Net(w); w.Write((ushort)4845); w.Write(alphaThreshold); })),
+            ("NiAlphaProperty", Bytes(w =>
+            {
+                Net(w);
+                w.Write((ushort)4845);
+                w.Write(alphaThreshold);
+            })),
         ];
         if (refractionFlags is { } clockFlags)
             blocks = blocks.Concat(new (string Type, byte[] Data)[]
             {
                 ("BSRefractionStrengthController", Bytes(w =>
                 {
-                    w.Write(-1); w.Write(clockFlags); w.Write(2f); w.Write(.25f); w.Write(0f); w.Write(1f);
-                    w.Write(refractionTarget); w.Write(7);
+                    w.Write(-1);
+                    w.Write(clockFlags);
+                    w.Write(2f);
+                    w.Write(.25f);
+                    w.Write(0f);
+                    w.Write(1f);
+                    w.Write(refractionTarget);
+                    w.Write(7);
                 })),
-                ("NiFloatInterpolator", Bytes(w => { w.Write(float.MinValue); w.Write(8); })),
-                ("NiFloatData", Bytes(w => { w.Write(2); w.Write(1U); w.Write(0f); w.Write(.1f); w.Write(1f); w.Write(.3f); })),
+                ("NiFloatInterpolator", Bytes(w =>
+                {
+                    w.Write(float.MinValue);
+                    w.Write(8);
+                })),
+                ("NiFloatData", Bytes(w =>
+                {
+                    w.Write(2);
+                    w.Write(1U);
+                    w.Write(0f);
+                    w.Write(.1f);
+                    w.Write(1f);
+                    w.Write(.3f);
+                })),
             }).ToArray();
         return Bytes(w =>
         {
             w.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            w.Write(FalloutNifFile.Version); w.Write((byte)1); w.Write(FalloutNifFile.UserVersion);
-            w.Write(blocks.Length); w.Write(34U); w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            w.Write(FalloutNifFile.Version);
+            w.Write((byte)1);
+            w.Write(FalloutNifFile.UserVersion);
+            w.Write(blocks.Length);
+            w.Write(34U);
+            w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
             w.Write((ushort)blocks.Length);
-            foreach (var block in blocks) { w.Write(block.Type.Length); w.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            foreach (var block in blocks)
+            {
+                w.Write(block.Type.Length);
+                w.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var i = 0; i < blocks.Length; i++) w.Write((ushort)i);
             foreach (var block in blocks) w.Write(block.Data.Length);
-            w.Write(1); w.Write(7); w.Write(7); w.Write("surface"u8); w.Write(0);
+            w.Write(1);
+            w.Write(7);
+            w.Write(7);
+            w.Write("surface"u8);
+            w.Write(0);
             foreach (var block in blocks) w.Write(block.Data);
-            w.Write(1); w.Write(0);
+            w.Write(1);
+            w.Write(0);
         });
     }
 }

@@ -29,8 +29,10 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void SetScriptFact(FalloutScriptFactKind kind, FalloutFormKey subject, double number, FalloutFormKey? form = null, FalloutFormKey? other = null)
     {
-        var fact = new FalloutScriptFact(kind, subject, other, number, form); RequireScriptFact(fact);
-        _scriptFacts[(kind, subject, other)] = fact; ++ScriptFactRevision;
+        var fact = new FalloutScriptFact(kind, subject, other, number, form);
+        RequireScriptFact(fact);
+        _scriptFacts[(kind, subject, other)] = fact;
+        ++ScriptFactRevision;
         TellRecords(fact, true);
     }
 
@@ -44,7 +46,8 @@ internal sealed partial class FalloutReferenceWorld
     internal void ForgetScriptFact(FalloutScriptFactKind kind, FalloutFormKey subject, FalloutFormKey? other = null)
     {
         if (!_scriptFacts.Remove((kind, subject, other), out var forgotten)) return;
-        TellRecords(forgotten, false); ++ScriptFactRevision;
+        TellRecords(forgotten, false);
+        ++ScriptFactRevision;
     }
 
     internal IReadOnlyList<FalloutScriptFact> CaptureScriptFacts() => [.. _scriptFacts.Values.OrderBy(fact => fact.Kind)
@@ -59,7 +62,8 @@ internal sealed partial class FalloutReferenceWorld
             if (!admitted.TryAdd((fact.Kind, fact.Subject, fact.Other), fact)) throw new InvalidDataException("A saved script fact repeats.");
         }
         foreach (var old in _scriptFacts.Values) TellRecords(old, false);
-        _scriptFacts.Clear(); foreach (var (key, fact) in admitted) _scriptFacts.Add(key, fact);
+        _scriptFacts.Clear();
+        foreach (var (key, fact) in admitted) _scriptFacts.Add(key, fact);
         foreach (var told in admitted.Values) TellRecords(told, true);
         ++ScriptFactRevision;
     }
@@ -74,34 +78,90 @@ internal sealed partial class FalloutReferenceWorld
         }
         switch (fact.Kind)
         {
-            case FalloutScriptFactKind.CellOwner: Is(fact.Subject, "CELL"); Is(fact.Form, "NPC_", "FACT"); break;
-            case FalloutScriptFactKind.CellImageSpace: Is(fact.Subject, "CELL"); Is(fact.Form, "IMGS"); break;
-            case FalloutScriptFactKind.CellName: Is(fact.Subject, "CELL"); Is(fact.Form, "MESG", "NPC_", "CREA", "MISC", "ACTI", "CELL"); break;
-            case FalloutScriptFactKind.CellPublic: Is(fact.Subject, "CELL"); break;
-            case FalloutScriptFactKind.InteractionDisabled: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
-            case FalloutScriptFactKind.SecuritronFace: Is(fact.Subject, "ACRE"); break;
-            case FalloutScriptFactKind.OwnerCleared: Is(fact.Subject, "REFR", "ACHR", "ACRE"); break;
-            case FalloutScriptFactKind.MerchantContainer: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "REFR"); break;
+            case FalloutScriptFactKind.CellOwner:
+                Is(fact.Subject, "CELL");
+                Is(fact.Form, "NPC_", "FACT");
+                break;
+            case FalloutScriptFactKind.CellImageSpace:
+                Is(fact.Subject, "CELL");
+                Is(fact.Form, "IMGS");
+                break;
+            case FalloutScriptFactKind.CellName:
+                Is(fact.Subject, "CELL");
+                Is(fact.Form, "MESG", "NPC_", "CREA", "MISC", "ACTI", "CELL");
+                break;
+            case FalloutScriptFactKind.CellPublic:
+                Is(fact.Subject, "CELL");
+                break;
+            case FalloutScriptFactKind.InteractionDisabled:
+                Is(fact.Subject, "REFR", "ACHR", "ACRE");
+                break;
+            case FalloutScriptFactKind.SecuritronFace:
+                Is(fact.Subject, "ACRE");
+                break;
+            case FalloutScriptFactKind.OwnerCleared:
+                Is(fact.Subject, "REFR", "ACHR", "ACRE");
+                break;
+            case FalloutScriptFactKind.MerchantContainer:
+                Is(fact.Subject, "ACHR", "ACRE");
+                Is(fact.Form, "REFR");
+                break;
             case FalloutScriptFactKind.ActorName or FalloutScriptFactKind.ActorStopped or FalloutScriptFactKind.ForceSneak or FalloutScriptFactKind.ForceFlee or
                 FalloutScriptFactKind.Eaten or FalloutScriptFactKind.PowerArmorTraining or FalloutScriptFactKind.CombatDisabled or FalloutScriptFactKind.NotEdible:
-                Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA"); break;
-            case FalloutScriptFactKind.Disposition: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "ACHR", "ACRE"); break;
-            case FalloutScriptFactKind.FactionReaction: Is(fact.Subject, "FACT"); Is(fact.Other, "FACT"); break;
-            case FalloutScriptFactKind.PlayerEnemy or FalloutScriptFactKind.MurderGrudge: Is(fact.Subject, "FACT"); break;
-            case FalloutScriptFactKind.Spell: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Other, "SPEL"); break;
-            case FalloutScriptFactKind.CaughtStealing: Is(fact.Subject, "NPC_", "CREA", "FACT", "ACHR"); break;
-            case FalloutScriptFactKind.Murders: Is(fact.Subject); break;
-            case FalloutScriptFactKind.ZoneRespawns: Is(fact.Subject, "ECZN"); break;
+                Is(fact.Subject, "ACHR", "ACRE", "NPC_", "CREA");
+                break;
+            case FalloutScriptFactKind.Disposition:
+                Is(fact.Subject, "ACHR", "ACRE");
+                Is(fact.Other, "ACHR", "ACRE");
+                break;
+            case FalloutScriptFactKind.FactionReaction:
+                Is(fact.Subject, "FACT");
+                Is(fact.Other, "FACT");
+                break;
+            case FalloutScriptFactKind.PlayerEnemy or FalloutScriptFactKind.MurderGrudge:
+                Is(fact.Subject, "FACT");
+                break;
+            case FalloutScriptFactKind.Spell:
+                Is(fact.Subject, "ACHR", "ACRE");
+                Is(fact.Other, "SPEL");
+                break;
+            case FalloutScriptFactKind.CaughtStealing:
+                Is(fact.Subject, "NPC_", "CREA", "FACT", "ACHR");
+                break;
+            case FalloutScriptFactKind.Murders:
+                Is(fact.Subject);
+                break;
+            case FalloutScriptFactKind.ZoneRespawns:
+                Is(fact.Subject, "ECZN");
+                break;
             case FalloutScriptFactKind.CriticalStage or FalloutScriptFactKind.MinorCrimes or FalloutScriptFactKind.MajorCrimes or
                 FalloutScriptFactKind.TrespassWarnings or FalloutScriptFactKind.DeathCause or FalloutScriptFactKind.CaughtPocket:
-                Is(fact.Subject, "ACHR", "ACRE"); break;
-            case FalloutScriptFactKind.VatsTarget: Is(fact.Subject, "REFR", "ACHR", "ACRE", "PGRE"); break;
-            case FalloutScriptFactKind.AshPile: Is(fact.Subject, "REFR"); Is(fact.Form, "ACHR", "ACRE"); break;
-            case FalloutScriptFactKind.NavMeshClosed: Is(fact.Subject, "NAVM"); break;
-            case FalloutScriptFactKind.ToldToWait: Is(fact.Subject, "ACHR", "ACRE"); Is(fact.Form, "PACK"); break;
-            case FalloutScriptFactKind.DistantLandInRuins: Is(fact.Subject); break;
-            case FalloutScriptFactKind.WaterChanged: Is(fact.Subject, "WATR"); Is(fact.Form, "WATR"); break;
-            default: _ = records.GetEffective(fact.Subject); break;
+                Is(fact.Subject, "ACHR", "ACRE");
+                break;
+            case FalloutScriptFactKind.VatsTarget:
+                Is(fact.Subject, "REFR", "ACHR", "ACRE", "PGRE");
+                break;
+            case FalloutScriptFactKind.AshPile:
+                Is(fact.Subject, "REFR");
+                Is(fact.Form, "ACHR", "ACRE");
+                break;
+            case FalloutScriptFactKind.NavMeshClosed:
+                Is(fact.Subject, "NAVM");
+                break;
+            case FalloutScriptFactKind.ToldToWait:
+                Is(fact.Subject, "ACHR", "ACRE");
+                Is(fact.Form, "PACK");
+                break;
+            case FalloutScriptFactKind.DistantLandInRuins:
+                Is(fact.Subject);
+                break;
+            case FalloutScriptFactKind.WaterChanged:
+                Is(fact.Subject, "WATR");
+                Is(fact.Form, "WATR");
+                break;
+            default:
+                _ = records.GetEffective(fact.Subject);
+                break;
         }
     }
 
@@ -153,9 +213,12 @@ internal sealed partial class FalloutReferenceWorld
     // Fallout 3 keeps a like or dislike between two people on top of what their record begins with.
     internal float Disposition(FalloutFormKey actor, FalloutFormKey target)
     {
-        var state = Actor(actor); var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 128, state.Templates);
-        var basis = source.ReadSubrecords().Single(field => field.Signature == "ACBS").Data; if (basis.Length != 24) throw new InvalidDataException("Actor disposition has invalid ACBS data.");
-        double value = BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[20..]); var others = ActorFactions(target);
+        var state = Actor(actor);
+        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 128, state.Templates);
+        var basis = source.ReadSubrecords().Single(field => field.Signature == "ACBS").Data;
+        if (basis.Length != 24) throw new InvalidDataException("Actor disposition has invalid ACBS data.");
+        double value = BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[20..]);
+        var others = ActorFactions(target);
         foreach (var mine in ActorFactions(actor).Where(faction => faction.Value >= 0))
             foreach (var other in others.Where(faction => faction.Value >= 0)) value += FactionReaction(mine.Key, other.Key);
         return (float)Math.Clamp(value + (ScriptFact(FalloutScriptFactKind.Disposition, actor, target)?.Number ?? 0), 0, 100);
@@ -177,7 +240,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>The level of an actor, scaled to the player where its record says so.</summary>
     internal int ActorLevel(FalloutFormKey reference)
     {
-        var state = Actor(reference); var stats = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 2, state.Templates);
+        var state = Actor(reference);
+        var stats = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 2, state.Templates);
         return FalloutActorLevel.Resolve(stats.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span, PlayerLevelFor(state));
     }
 
@@ -197,9 +261,17 @@ internal sealed partial class FalloutReferenceWorld
     internal void StopCombat(FalloutFormKey reference)
     {
         // Everyone after the player lets go; the player has no fight of their own to stop.
-        if (records.RuntimeFormId(reference) == 0x14) { StopCombatAlarmOnActor(reference); return; }
-        var actor = Actor(reference); actor.EndInvestigation(); if (actor.Engagement is null && actor.AggroWarning is null) return;
-        actor.Engagement = null; actor.AggroWarning = null; actor.StopCombat?.Invoke();
+        if (records.RuntimeFormId(reference) == 0x14)
+        {
+            StopCombatAlarmOnActor(reference);
+            return;
+        }
+        var actor = Actor(reference);
+        actor.EndInvestigation();
+        if (actor.Engagement is null && actor.AggroWarning is null) return;
+        actor.Engagement = null;
+        actor.AggroWarning = null;
+        actor.StopCombat?.Invoke();
         if (ScriptFact(FalloutScriptFactKind.ForceFlee, reference) is not null) ForgetScriptFact(FalloutScriptFactKind.ForceFlee, reference);
     }
 
@@ -210,7 +282,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <param name="counted">Whether the one wronged already holds this crime against the player.</param>
     internal void RaiseAlarm(FalloutFormKey wronged, FalloutFormKey culprit, FalloutFormKey? faction, bool assault, bool counted = false)
     {
-        var player = records.RuntimeFormKey(0x14); if (culprit == wronged) culprit = player;
+        var player = records.RuntimeFormKey(0x14);
+        if (culprit == wronged) culprit = player;
         if (faction is { } named) _ = FactionSource(named);
         var isActor = wronged != player && records.GetEffective(wronged).Signature is "ACHR" or "ACRE";
         if (isActor && !counted && culprit == player) CountCrime(wronged, assault);
@@ -235,7 +308,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Whether somebody would turn on somebody else at sight, as they feel now.</summary>
     internal bool WouldAttack(FalloutFormKey actor, FalloutFormKey target)
     {
-        var state = Actor(actor); if (state.Engagement?.Target == target) return true;
+        var state = Actor(actor);
+        if (state.Engagement?.Target == target) return true;
         return FalloutActorThreat.Read(records, state.Base, state.Templates).Initiates(ActorRelation(actor, target));
     }
 
@@ -276,7 +350,8 @@ internal sealed partial class FalloutReferenceWorld
     internal IEnumerable<FalloutFormKey> WithGrantedSpells(FalloutFormKey actor, IEnumerable<FalloutFormKey> own)
     {
         if (_scriptFacts.Count == 0) return own;
-        var facts = SpellFacts(actor).ToArray(); if (facts.Length == 0) return own;
+        var facts = SpellFacts(actor).ToArray();
+        if (facts.Length == 0) return own;
         var taken = facts.Where(fact => fact.Number == 0).Select(fact => fact.Other!.Value).ToHashSet();
         return own.Where(spell => !taken.Contains(spell)).Concat(facts.Where(fact => fact.Number != 0).Select(fact => fact.Other!.Value)
             .Where(spell => _perkAbilities.TryGetConstantModifiers(spell, out _))).Distinct();
@@ -305,7 +380,8 @@ internal sealed partial class FalloutReferenceWorld
     internal void SetItemValue(FalloutFormKey item, double value)
     {
         if (!double.IsFinite(value) || value is < 0 or > int.MaxValue) throw new InvalidDataException("An item cannot have that value.");
-        var source = records.GetEffective(item); var form = source.Signature is "REFR" or "ACHR" or "ACRE" ? Get(item).Base : source.FormKey;
+        var source = records.GetEffective(item);
+        var form = source.Signature is "REFR" or "ACHR" or "ACRE" ? Get(item).Base : source.FormKey;
         SetScriptFact(FalloutScriptFactKind.ItemValue, form, Math.Truncate(value));
     }
 
@@ -318,7 +394,9 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutReferencePlacement PlacementNow(FalloutFormKey reference)
     {
         if (Get(reference).QuerySpatialPlacement is not { } live) return Placement(reference);
-        var now = live(); now.Validate(); return now.Copy();
+        var now = live();
+        now.Validate();
+        return now.Copy();
     }
 
     internal void SetAngle(FalloutFormKey reference, int axis, double degrees)
@@ -326,7 +404,9 @@ internal sealed partial class FalloutReferenceWorld
         if (reference == records.RuntimeFormKey(0x14)) throw new NotSupportedException("The player's own heading belongs to the camera and cannot be set.");
         if (axis is < 0 or > 2 || !double.IsFinite(degrees)) throw new InvalidDataException("Reference angle axis or value is invalid.");
         if (Gone(reference)) return;
-        var placement = PlacementNow(reference); placement.RotationRadians[axis] = (float)(degrees % 360 * Math.PI / 180); SetPlacement(reference, placement);
+        var placement = PlacementNow(reference);
+        placement.RotationRadians[axis] = (float)(degrees % 360 * Math.PI / 180);
+        SetPlacement(reference, placement);
     }
 
     internal double Angle(FalloutFormKey reference, int axis, FalloutReferencePlacement? player, float unitsToMetres)
@@ -342,7 +422,11 @@ internal sealed partial class FalloutReferenceWorld
         if (difficulty is { } level)
         {
             if (!double.IsFinite(level)) throw new InvalidDataException("Levelled actor difficulty is not a number.");
-            if (level is not (0 or 1 or 2 or 3 or 4)) { Console.WriteLine($"OPENNV_LEVELED_DIFFICULTY_UNKNOWN form={form} value={level}"); difficulty = null; }
+            if (level is not (0 or 1 or 2 or 3 or 4))
+            {
+                Console.WriteLine($"OPENNV_LEVELED_DIFFICULTY_UNKNOWN form={form} value={level}");
+                difficulty = null;
+            }
         }
         if (records.GetEffective(form).Signature is not ("NPC_" or "CREA")) throw new NotSupportedException("A levelled actor to place is not NPC_ or CREA.");
         return Place(form, Beside(at, 0, 0, 0), difficulty is { } value ? (int)value : 4);

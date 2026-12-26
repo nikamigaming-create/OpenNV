@@ -27,11 +27,15 @@ internal sealed class LandGround
 
     internal LandGround(Vector2 metres, Transform3D toSquare, IEnumerable<LandPiece> ground, LandShapes shapes)
     {
-        _metres = metres; _columns = Mathf.CeilToInt((metres.X + 2 * Margin) / Step); _rows = Mathf.CeilToInt((metres.Y + 2 * Margin) / Step);
-        _heights = new float[_columns * _rows]; Array.Fill(_heights, float.NaN);
+        _metres = metres;
+        _columns = Mathf.CeilToInt((metres.X + 2 * Margin) / Step);
+        _rows = Mathf.CeilToInt((metres.Y + 2 * Margin) / Step);
+        _heights = new float[_columns * _rows];
+        Array.Fill(_heights, float.NaN);
         foreach (var piece in ground)
         {
-            var corners = shapes.Corners(piece.Mesh); var at = toSquare * piece.At;
+            var corners = shapes.Corners(piece.Mesh);
+            var at = toSquare * piece.At;
             for (var corner = 0; corner + 2 < corners.Length; corner += 3) Meet(at * corners[corner], at * corners[corner + 1], at * corners[corner + 2]);
         }
     }
@@ -44,9 +48,12 @@ internal sealed class LandGround
     /// <summary>The height of the ground between the four rays around a spot; not a number over a hole or outside of the scan.</summary>
     internal float HeightAt(float x, float z)
     {
-        float across = (x + Margin) / Step - .5f, down = (z + Margin) / Step - .5f; int column = Mathf.FloorToInt(across), row = Mathf.FloorToInt(down);
+        float across = (x + Margin) / Step - .5f, down = (z + Margin) / Step - .5f;
+        int column = Mathf.FloorToInt(across), row = Mathf.FloorToInt(down);
         if (column < 0 || row < 0 || column + 1 >= _columns || row + 1 >= _rows) return float.NaN;
-        var ray = row * _columns + column; across -= column; down -= row;
+        var ray = row * _columns + column;
+        across -= column;
+        down -= row;
         return Mathf.Lerp(Mathf.Lerp(_heights[ray], _heights[ray + 1], across), Mathf.Lerp(_heights[ray + _columns], _heights[ray + _columns + 1], across), down);
     }
 
@@ -56,14 +63,17 @@ internal sealed class LandGround
         foreach (var step in Patches(ray => Jump(ray) > 0, 2)) yield return Fault("step", step, step.Rays.Max(Jump));
         foreach (var steep in Patches(ray => Fall(ray) > Steepest * Run, LeastSteep))
         {
-            var heights = steep.Rays.Select(ray => _heights[ray]).ToArray(); yield return Fault("steep", steep, heights.Max() - heights.Min());
+            var heights = steep.Rays.Select(ray => _heights[ray]).ToArray();
+            yield return Fault("steep", steep, heights.Max() - heights.Min());
         }
     }
 
     // Every ray whose middle lies in the triangle meets it. Of several surfaces the highest counts. Upright ones are met by none.
     private void Meet(Vector3 a, Vector3 b, Vector3 c)
     {
-        Vector3 one = b - a, other = c - a; var area = one.X * other.Z - one.Z * other.X; if (Math.Abs(area) < 1e-6f) return;
+        Vector3 one = b - a, other = c - a;
+        var area = one.X * other.Z - one.Z * other.X;
+        if (Math.Abs(area) < 1e-6f) return;
         // A ray that falls on the edge between two triangles must not slip through for the sake of rounding.
         const float slack = 1e-4f;
         int left = Ray(Math.Min(a.X, Math.Min(b.X, c.X)), _columns), right = Ray(Math.Max(a.X, Math.Max(b.X, c.X)), _columns);
@@ -71,9 +81,12 @@ internal sealed class LandGround
         for (var row = top; row <= bottom; row++)
             for (var column = left; column <= right; column++)
             {
-                float x = Spot(column) - a.X, z = Spot(row) - a.Z; float u = (x * other.Z - z * other.X) / area, v = (one.X * z - one.Z * x) / area;
+                float x = Spot(column) - a.X, z = Spot(row) - a.Z;
+                float u = (x * other.Z - z * other.X) / area, v = (one.X * z - one.Z * x) / area;
                 if (u < -slack || v < -slack || u + v > 1 + slack) continue;
-                var ray = row * _columns + column; var height = a.Y + u * one.Y + v * other.Y; if (!(_heights[ray] >= height)) _heights[ray] = height;
+                var ray = row * _columns + column;
+                var height = a.Y + u * one.Y + v * other.Y;
+                if (!(_heights[ray] >= height)) _heights[ray] = height;
             }
     }
 
@@ -100,15 +113,19 @@ internal sealed class LandGround
     // Neighbouring rays of the square that a rule holds for are one patch. Smaller ones than so many rays are left out.
     private IEnumerable<Patch> Patches(Func<int, bool> holds, int least)
     {
-        int left = Ray(0, _columns), right = Ray(_metres.X, _columns), top = Ray(0, _rows), bottom = Ray(_metres.Y, _rows); var seen = new bool[_heights.Length];
+        int left = Ray(0, _columns), right = Ray(_metres.X, _columns), top = Ray(0, _rows), bottom = Ray(_metres.Y, _rows);
+        var seen = new bool[_heights.Length];
         for (var row = top; row < bottom; row++)
             for (var column = left; column < right; column++)
             {
-                var start = row * _columns + column; if (!Takes(start)) continue;
-                var rays = new List<int> { start }; var extent = new Rect2(Spot(column) - Step / 2, Spot(row) - Step / 2, Step, Step);
+                var start = row * _columns + column;
+                if (!Takes(start)) continue;
+                var rays = new List<int> { start };
+                var extent = new Rect2(Spot(column) - Step / 2, Spot(row) - Step / 2, Step, Step);
                 for (var next = 0; next < rays.Count; next++)
                 {
-                    int x = rays[next] % _columns, z = rays[next] / _columns; extent = extent.Merge(new(Spot(x) - Step / 2, Spot(z) - Step / 2, Step, Step));
+                    int x = rays[next] % _columns, z = rays[next] / _columns;
+                    extent = extent.Merge(new(Spot(x) - Step / 2, Spot(z) - Step / 2, Step, Step));
                     for (var down = Math.Max(top, z - 1); down <= Math.Min(bottom - 1, z + 1); down++)
                         for (var across = Math.Max(left, x - 1); across <= Math.Min(right - 1, x + 1); across++)
                             if (Takes(down * _columns + across)) rays.Add(down * _columns + across);
@@ -119,26 +136,36 @@ internal sealed class LandGround
         bool Takes(int ray)
         {
             if (seen[ray]) return false;
-            seen[ray] = true; return holds(ray);
+            seen[ray] = true;
+            return holds(ray);
         }
     }
 
     private LandFinding Fault(string kind, Patch patch, float metres)
     {
-        var heights = patch.Rays.Select(ray => _heights[ray]).Where(float.IsFinite).DefaultIfEmpty(0).ToArray(); float low = heights.Min(), high = heights.Max(); var middle = patch.Extent.GetCenter();
+        var heights = patch.Rays.Select(ray => _heights[ray]).Where(float.IsFinite).DefaultIfEmpty(0).ToArray();
+        float low = heights.Min(), high = heights.Max();
+        var middle = patch.Extent.GetCenter();
         return new(kind, LandThing.OpenLand, "ground", "", new(middle.X, (low + high) / 2, middle.Y), new(patch.Size.X, high - low, patch.Size.Y), metres);
     }
 
     /// <summary>A map of the square from above: pale is high, slopes are lit from the west, and holes are magenta.</summary>
     internal Image Chart(int side)
     {
-        var chart = Image.CreateEmpty(side, side, false, Image.Format.Rgb8); float low = Met().Min(), high = Math.Max(Highest, low + 1);
+        var chart = Image.CreateEmpty(side, side, false, Image.Format.Rgb8);
+        float low = Met().Min(), high = Math.Max(Highest, low + 1);
         for (var down = 0; down < side; down++)
             for (var across = 0; across < side; across++)
             {
-                float x = (across + .5f) / side * _metres.X, z = (down + .5f) / side * _metres.Y; var height = HeightAt(x, z);
-                if (float.IsNaN(height)) { chart.SetPixel(across, down, Colors.Magenta); continue; }
-                var slope = HeightAt(x + 1, z) - height; var light = .2f + .45f * (height - low) / (high - low) + (float.IsNaN(slope) ? 0 : Math.Clamp(slope * .35f, -.2f, .35f));
+                float x = (across + .5f) / side * _metres.X, z = (down + .5f) / side * _metres.Y;
+                var height = HeightAt(x, z);
+                if (float.IsNaN(height))
+                {
+                    chart.SetPixel(across, down, Colors.Magenta);
+                    continue;
+                }
+                var slope = HeightAt(x + 1, z) - height;
+                var light = .2f + .45f * (height - low) / (high - low) + (float.IsNaN(slope) ? 0 : Math.Clamp(slope * .35f, -.2f, .35f));
                 chart.SetPixel(across, down, new Color(light, light * .93f, light * .8f));
             }
         return chart;

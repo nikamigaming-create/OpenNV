@@ -112,7 +112,10 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     internal FalloutFormKey Source => _source.Form;
     /// <summary>Whether it flies or lies there and has yet to go off.</summary>
     internal bool CanBeSetOff => _active && !IsFinished && _source.Type == 2 && _source.ExplosionSource is not null;
-    internal void SetOff() { if (CanBeSetOff) Detonate(); }
+    internal void SetOff()
+    {
+        if (CanBeSetOff) Detonate();
+    }
     internal Action<Vector3>? OnDetonate { get; set; }
     /// <summary>Whether it is where it was meant to go off.</summary>
     internal Func<Vector3, bool>? Arrived { get; set; }
@@ -122,7 +125,8 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     /// <summary>Where everything thrown lies or flies that has yet to go off.</summary>
     internal static IEnumerable<Vector3> AboutToExplode(SceneTree tree)
     {
-        var nodes = tree.GetNodesInGroup(LiveCharges); using var lifetime = (Godot.Collections.Array)nodes;
+        var nodes = tree.GetNodesInGroup(LiveCharges);
+        using var lifetime = (Godot.Collections.Array)nodes;
         return [.. nodes.OfType<RuntimeNativeProjectileFlight>().Where(flight => !flight.IsFinished && !flight.IsQueuedForDeletion()).Select(flight => flight.GlobalPosition)];
     }
 
@@ -152,10 +156,17 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
         var seconds = (float)(Timed ? Math.Min(delta, Math.Max(0, _source.ExplosionAltTriggerTimer - _elapsed)) : delta);
         _elapsed += seconds;
         if (Timed && _elapsed >= _source.ExplosionAltTriggerTimer && (seconds <= 0 || _resting))
-        { Detonate(); return; }
+        {
+            Detonate();
+            return;
+        }
         if (_resting) return;
         AdvanceFlight(seconds);
-        if (!IsFinished && Arrived?.Invoke(GlobalPosition) == true) { Detonate(); return; }
+        if (!IsFinished && Arrived?.Invoke(GlobalPosition) == true)
+        {
+            Detonate();
+            return;
+        }
         if (!IsFinished && Timed && _elapsed >= _source.ExplosionAltTriggerTimer) Detonate();
     }
 
@@ -317,7 +328,11 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
             {
                 GlobalPosition = point;
                 OrientTo(direction);
-                if (Timed) { NotifyContact(contact); StopOrFinish("hit"); }
+                if (Timed)
+                {
+                    NotifyContact(contact);
+                    StopOrFinish("hit");
+                }
                 else Finish("hit", contact);
             }
             return;
@@ -332,8 +347,14 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
 
     private void StopOrFinish(string reason)
     {
-        if (!Timed) { Finish(reason); return; }
-        _resting = true; _velocity = Vector3.Zero; _status = "resting";
+        if (!Timed)
+        {
+            Finish(reason);
+            return;
+        }
+        _resting = true;
+        _velocity = Vector3.Zero;
+        _status = "resting";
     }
 
     private void Detonate()

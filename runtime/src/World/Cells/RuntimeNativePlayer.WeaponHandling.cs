@@ -107,7 +107,12 @@ internal partial class RuntimeNativePlayer
         var bindings = _configuration.Player.DesktopInput;
         if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false) || input.IsActionReleased(bindings.Reload.Action))
         {
-            if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false)) { _reloadPressed = true; _holdHandled = false; _reloadHeld = 0; }
+            if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false))
+            {
+                _reloadPressed = true;
+                _holdHandled = false;
+                _reloadHeld = 0;
+            }
             else
             {
                 _reloadPressed = false;
@@ -136,10 +141,18 @@ internal partial class RuntimeNativePlayer
         if (pressed && GunRefuses()) return;
         _weaponTriggerHeld = pressed;
         _automaticFireStopped = false;
-        if (!pressed && _heavyHeld >= 0) { _heavyHeld = -1; if (_weaponHandling?.Drawn == true) RequestWeaponFire(); return; }
+        if (!pressed && _heavyHeld >= 0)
+        {
+            _heavyHeld = -1;
+            if (_weaponHandling?.Drawn == true) RequestWeaponFire();
+            return;
+        }
         if (!pressed || InterruptIncrementalReloadForFire(_firstPerson!.Weapon!)) return;
         if (!_weaponHandling!.Drawn) RequestWeaponAction("equip");
-        else if (HoldsBlow(_firstPerson!.Weapon!)) { if (_weaponAction is null) _heavyHeld = 0; }
+        else if (HoldsBlow(_firstPerson!.Weapon!))
+        {
+            if (_weaponAction is null) _heavyHeld = 0;
+        }
         else RequestWeaponFire();
     }
 
@@ -176,19 +189,29 @@ internal partial class RuntimeNativePlayer
             _thirdPerson?.PrepareAction(group, variant);
             _weaponActionKeys = ActionTimeline(clip, weapon, attack);
             _weaponActionHitCount = attack ? _weaponActionKeys.Discharges : 0;
-            _weaponAction = group; _weaponActionClip = clip; _weaponActionSeconds = 0;
+            _weaponAction = group;
+            _weaponActionClip = clip;
+            _weaponActionSeconds = 0;
             _weaponActionShotsAtStart = _shotsFired;
             _weaponActionVariant = variant;
-            _firstPerson.SetAction(group, 0, variant); _thirdPerson?.SetAction(group, 0, variant);
-            _weaponActionStartPending = true; _weaponActionLooping = false;
+            _firstPerson.SetAction(group, 0, variant);
+            _thirdPerson?.SetAction(group, 0, variant);
+            _weaponActionStartPending = true;
+            _weaponActionLooping = false;
             if (!attack) _aiming = false;
             if (group == "equip")
             {
-                _weaponHandling!.SetDrawn(true); _firstPerson.SetDrawn(true); _thirdPerson?.SetDrawn(true);
+                _weaponHandling!.SetDrawn(true);
+                _firstPerson.SetDrawn(true);
+                _thirdPerson?.SetDrawn(true);
             }
             GD.Print($"OPENNV_WEAPON_ACTION_BEGIN weapon={weapon.Form} group={group}");
         }
-        catch (Exception error) { _weaponActionError = error.Message; GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message); }
+        catch (Exception error)
+        {
+            _weaponActionError = error.Message;
+            GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
+        }
     }
 
     internal static FalloutWeaponAnimationTimeline ActionTimeline(RuntimeNativeNifAnimation clip, FalloutWeaponPresentation weapon, bool attack)
@@ -227,7 +250,12 @@ internal partial class RuntimeNativePlayer
         }
         try { AdvanceMelee(delta); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
-        { _heavyHeld = -1; _guard = _guardHit = -1; _aiming = false; GD.PushError("OPENNV_MELEE_UNBOUND " + error.Message); }
+        {
+            _heavyHeld = -1;
+            _guard = _guardHit = -1;
+            _aiming = false;
+            GD.PushError("OPENNV_MELEE_UNBOUND " + error.Message);
+        }
         if (_weaponAction is null || _weaponActionClip is null) return;
         try
         {
@@ -284,7 +312,9 @@ internal partial class RuntimeNativePlayer
                 if (_weaponAction.StartsWith("reload", StringComparison.Ordinal) && !_weaponActionReloadMaterialized) _weaponHandling!.CompleteReload(weapon);
                 else if (_weaponAction == "unequip")
                 {
-                    _thirdPerson?.SetDrawn(false); _firstPerson.SetDrawn(false); _weaponHandling!.SetDrawn(false);
+                    _thirdPerson?.SetDrawn(false);
+                    _firstPerson.SetDrawn(false);
+                    _weaponHandling!.SetDrawn(false);
                 }
                 var continueAutomaticFire = weapon.Automatic && _weaponTriggerHeld && !_automaticFireStopped &&
                     CanContinueAutomaticFire(weapon) && _weaponAction != "unequip";
@@ -304,16 +334,25 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error)
         {
-            CancelWeaponAction(); _weaponActionError = error.Message; GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
+            CancelWeaponAction();
+            _weaponActionError = error.Message;
+            GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
         }
     }
 
     private void CancelWeaponAction()
     {
-        _incrementalReload = null; _weaponActionReloadMaterialized = false;
-        _weaponAction = null; _weaponActionClip = null; _weaponActionKeys = null; _weaponActionSeconds = 0; _weaponActionHitCount = 0;
-        _weaponActionVariant = null; _weaponActionShotsAtStart = _shotsFired;
-        _firstPerson?.SetAction(null, 0); _thirdPerson?.SetAction(null, 0);
+        _incrementalReload = null;
+        _weaponActionReloadMaterialized = false;
+        _weaponAction = null;
+        _weaponActionClip = null;
+        _weaponActionKeys = null;
+        _weaponActionSeconds = 0;
+        _weaponActionHitCount = 0;
+        _weaponActionVariant = null;
+        _weaponActionShotsAtStart = _shotsFired;
+        _firstPerson?.SetAction(null, 0);
+        _thirdPerson?.SetAction(null, 0);
     }
 
     internal void BindWeaponSoundOwner(Func<NativeOwnedAnimationSoundPlayer> owner)

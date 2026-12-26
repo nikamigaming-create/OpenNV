@@ -12,7 +12,8 @@ internal static class StoppedIndependentIdleContracts
         string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
         (float Time, string Value)[] keys = [(0, "begin"), (.1f, "StartLoop"), (.5f, "pulse"), (1.5f, "EndLoop"), (2, "end")];
         FalloutIdleAnimationPlayback Clock() => new(0, 2, 1, 2, keys, byte.MaxValue);
-        var warm = Clock(); warm.Advance(860.375);
+        var warm = Clock();
+        warm.Advance(860.375);
         var residual = new FalloutActorResidualPose("meshes/fixture/skeleton.nif", new string('b', 64),
             [new(0, "Uncovered", [1.125f, 2, 3], [0, 0, 0, 1], [1, 1, 1])]);
         var animation = new FalloutActorPackageIdleAnimation(Key(0x34), Hash(0x34),
@@ -23,18 +24,24 @@ internal static class StoppedIndependentIdleContracts
             0x123456789abcdef0, 3.25, null, new(0, null, null, null), IndependentIdle: independent);
         using var world = new FalloutReferenceWorld(records);
         var actor = world.Get(Key(0x900));
-        actor.Animation.Change("meshes/fixture/mtidle.kf", new string('c', 64)); actor.Animation.Advance(12.125);
-        actor.PackageBindingFailure = failure; actor.ProcedureCaptureBlocker = failure.Error;
+        actor.Animation.Change("meshes/fixture/mtidle.kf", new string('c', 64));
+        actor.Animation.Advance(12.125);
+        actor.PackageBindingFailure = failure;
+        actor.ProcedureCaptureBlocker = failure.Error;
         var captured = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(captured);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(captured);
         var saved = cold.Get(actor.Reference).PackageBindingFailure!;
         Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(captured) &&
             saved.IndependentIdle!.Animation.Clock == warm.Capture() && saved.AiRandomState == failure.AiRandomState &&
             cold.Get(actor.Reference).Animation.ElapsedSeconds == 12.125 && cold.PendingProcedureCaptureCount == 0,
             "Independent stopped IDLE lost its fault, loop phase, random stream or separate base clock.");
-        var resumed = Clock(); resumed.Restore(saved.IndependentIdle!.Animation.Clock);
-        var warmKeys = new List<FalloutIdleAnimationInterval>(); var coldKeys = new List<FalloutIdleAnimationInterval>();
-        warm.Advance(3.125, warmKeys.Add); resumed.Advance(3.125, coldKeys.Add);
+        var resumed = Clock();
+        resumed.Restore(saved.IndependentIdle!.Animation.Clock);
+        var warmKeys = new List<FalloutIdleAnimationInterval>();
+        var coldKeys = new List<FalloutIdleAnimationInterval>();
+        warm.Advance(3.125, warmKeys.Add);
+        resumed.Advance(3.125, coldKeys.Add);
         Require(warm.Capture() == resumed.Capture() && warmKeys.SequenceEqual(coldKeys) &&
             !coldKeys[0].IncludeFrom && resumed.CompletedRepeats > animation.Clock.CompletedRepeats,
             "Cold independent loop replayed its selected prefix or lost future text-key crossings.");
@@ -85,7 +92,8 @@ internal static class StoppedIndependentIdleContracts
             var settings = new FalloutIdleTransition.Settings(.4f, 1);
             var metadata = new FalloutIdleTransition.Metadata(0, 0, 0);
             var transition = FalloutIdleTransition.CreateSnapshot(new(0, false, false, false, false, false), metadata, null, settings);
-            transition.Advance(0); transition.Advance(1);
+            transition.Advance(0);
+            transition.Advance(1);
             var scalar = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.FloatExtraData, "Head", "Control"), 50, .63f);
             var visibility = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.Visibility, "Prop", "NiVisController"), 50, 1);
             var uv = new FalloutNifSnapshotScalar(new(FalloutNifScalarKind.TextureTransform, "Panel", "0-0-TT_TRANSLATE_U"), 50, -.75f);
@@ -96,7 +104,8 @@ internal static class StoppedIndependentIdleContracts
             var finite = new FalloutIdleAnimationPlayback(0, 2, 1, 2, keys, 0);
             finite.Advance(2);
             var fade = new FalloutIdleDeactivation(metadata, settings);
-            fade.Advance(0); fade.Advance(.125);
+            fade.Advance(0);
+            fade.Advance(.125);
             var returning = new FalloutActorStoppedIdleAnimation("script", animation with
             {
                 Idle = Key(0x31), IdleSha256 = Hash(0x31), Resource = "meshes/fixture/chair-base.kf", Clock = finite.Capture()
@@ -124,7 +133,8 @@ internal static class StoppedIndependentIdleContracts
             // the incoming blend can be longer than the old automatic clip.
             var incomingMetadata = new FalloutIdleTransition.Metadata(0, 30, 0);
             var replacementFade = new FalloutIdleDeactivation(metadata, settings, incomingMetadata);
-            replacementFade.Advance(0); replacementFade.Advance(.125);
+            replacementFade.Advance(0);
+            replacementFade.Advance(.125);
             var incomingSource = new FalloutPackageAnimationSource("meshes/fixture/mtforward.kf", new string('d', 64));
             var replacementPhase = new FalloutCreatureScriptIdlePhase(2, 3, replacementFade.Capture(), true,
                 .375f, incomingSource);
@@ -141,7 +151,8 @@ internal static class StoppedIndependentIdleContracts
             Reject(() => (replacementPhase with { SequenceState = 1, Deactivation = null }).Validate(null));
             var coldFade = new FalloutIdleDeactivation(metadata, settings);
             coldFade.Restore(restored.ScriptPhase!.Deactivation!);
-            fade.Advance(.0625); coldFade.Advance(.0625);
+            fade.Advance(.0625);
+            coldFade.Advance(.0625);
             Require(fade.Capture() == coldFade.Capture() && !coldFade.Complete,
                 "Cold finite return restarted or completed its retained partial ease-out.");
             Reject(() => (returning with { ScriptPhase = null }).Validate(records));
@@ -196,10 +207,12 @@ internal static class StoppedIndependentIdleContracts
                 "Cold replacement lost independent source clocks, accumulation, first-update ease anchor or deep pose ownership.");
             var restoredOutgoingFade = new FalloutIdleDeactivation(metadata, settings);
             restoredOutgoingFade.Restore(replacementCold.Requests!.Outgoing[0].Ease);
-            outgoingFade.Advance(.125); restoredOutgoingFade.Advance(.125);
+            outgoingFade.Advance(.125);
+            restoredOutgoingFade.Advance(.125);
             Require(outgoingFade.Capture() == restoredOutgoingFade.Capture() && outgoingFade.ElapsedSeconds == 0,
                 "Cold replacement advanced its unstarted native ease anchor by a frame.");
-            outgoingFade.Advance(.125); restoredOutgoingFade.Advance(.125);
+            outgoingFade.Advance(.125);
+            restoredOutgoingFade.Advance(.125);
             Require(outgoingFade.Capture() == restoredOutgoingFade.Capture() && outgoingFade.ElapsedSeconds == .125,
                 "Cold replacement restarted its future outgoing ease phase.");
             Reject(() => (failure with { IndependentIdle = replacement }).Validate(records, actor));
@@ -235,5 +248,8 @@ internal static class StoppedIndependentIdleContracts
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Invalid independent stopped IDLE was admitted.");
     }
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
 }

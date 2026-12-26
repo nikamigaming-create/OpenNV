@@ -125,7 +125,8 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
     // Newcomers are only ever added behind those who were there, so nobody turns into somebody else when one arrives.
     private static bool IsOnlyHolder(ClassicMapLevel level, Fallout1NativeMapObject critter)
     {
-        var index = ScriptIndex(level, critter); var natives = level.Map.LiveScripts.Count(row => row.ScriptProgramIndex == index);
+        var index = ScriptIndex(level, critter);
+        var natives = level.Map.LiveScripts.Count(row => row.ScriptProgramIndex == index);
         var newcomer = level.Residents.FirstOrDefault(row => row.ScriptIndex == index);
         return newcomer?.Object.Serial == critter.Serial ? natives == 0 : natives == 1 && level.Residents.All(row => row.Object.Serial != critter.Serial);
     }
@@ -135,7 +136,8 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
         var bytes = catalog.Read(critter.Prototype.LogicalPath ?? throw new InvalidDataException($"Critter {critter.Pid:x8} has no prototype."), out _);
         if (bytes.Length is not (412 or 416)) throw new InvalidDataException("Unknown critter prototype layout.");
         int Word(int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
-        var sex = checked(Word(48 + SexStat * 4) + Word(188 + SexStat * 4)); var kind = (ClassicKind)Word(KillTypeOffset);
+        var sex = checked(Word(48 + SexStat * 4) + Word(188 + SexStat * 4));
+        var kind = (ClassicKind)Word(KillTypeOffset);
         if (sex is not (0 or 1)) throw new InvalidDataException($"Critter {critter.Pid:x8} has an unknown sex.");
         if (!Enum.IsDefined(kind)) throw new InvalidDataException($"Critter {critter.Pid:x8} is of an unknown kind.");
         return (sex == 1, kind);
@@ -143,7 +145,8 @@ internal sealed class ClassicPeople(ClassicMapCatalog catalog)
 
     private string Picture(Fallout1NativeMapObject critter)
     {
-        var pictures = Fallout1NativeLists.Read(catalog.Read("art/critters/critters.lst", out _)); var index = (int)(critter.Fid & 0xfff);
+        var pictures = Fallout1NativeLists.Read(catalog.Read("art/critters/critters.lst", out _));
+        var index = (int)(critter.Fid & 0xfff);
         return index < pictures.Count ? pictures[index].Split(',')[0].Trim() : throw new InvalidDataException($"Critter {critter.Pid:x8} has no picture.");
     }
 

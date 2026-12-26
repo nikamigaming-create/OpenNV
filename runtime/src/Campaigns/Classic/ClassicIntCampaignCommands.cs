@@ -88,7 +88,11 @@ internal static class ClassicIntCampaignCommands
                     var modifier = run.Pop();
                     var skill = run.Pop();
                     var handle = run.Pop();
-                    if (!run.Critter(handle)) { run.Push(CriticalFailure); return true; }
+                    if (!run.Critter(handle))
+                    {
+                        run.Push(CriticalFailure);
+                        return true;
+                    }
                     if (run.Game.Skills?.TryGetValue((handle, skill), out var value) != true) throw run.Fail("missing-effective-skill-owner");
                     run.Push(Check(run, checked(value + modifier), run.Stat(handle, CriticalChance)));
                     return true;
@@ -99,7 +103,11 @@ internal static class ClassicIntCampaignCommands
                     var stat = run.Pop();
                     var handle = run.Pop();
                     // Only the seven attributes can be rolled against.
-                    if (stat is < 0 or > 6 || !run.Critter(handle)) { run.Push(CriticalFailure); return true; }
+                    if (stat is < 0 or > 6 || !run.Critter(handle))
+                    {
+                        run.Push(CriticalFailure);
+                        return true;
+                    }
                     run.Push(run.Roll(1, 10) <= run.Stat(handle, stat) + modifier ? Success : Failure);
                     return true;
                 }

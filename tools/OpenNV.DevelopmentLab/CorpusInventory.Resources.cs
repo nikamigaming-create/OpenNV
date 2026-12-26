@@ -33,7 +33,9 @@ internal static partial class CorpusInventory
                         var extent = archive.StoredExtent(member);
                         var extension = Path.GetExtension(member);
                         if (!storedTypes.TryGetValue(extension, out var layout)) storedTypes.Add(extension, layout = new());
-                        layout.Add(extent.Bytes); ++count; storedBytes += extent.Bytes;
+                        layout.Add(extent.Bytes);
+                        ++count;
+                        storedBytes += extent.Bytes;
                         WriteRow(storedRows, new { archive = path, member, containerSha256,
                             extent.Offset, storedBytes = extent.Bytes, extent.Compressed,
                             lane = "stored-extent", winningByteRead = "separate-resource-row", decoding = "uninspected" });
@@ -41,7 +43,8 @@ internal static partial class CorpusInventory
                 }
                 catch (Exception error) when (SourceFailure(error))
                 {
-                    discoveryComplete = false; archiveComplete = false;
+                    discoveryComplete = false;
+                    archiveComplete = false;
                     failures.Add("archive-member-discovery", path, error);
                 }
                 archiveMembers += count;
@@ -59,15 +62,24 @@ internal static partial class CorpusInventory
             try
             {
                 foreach (var file in layer.TopLevelFiles().Keys)
-                { candidates.Add(FalloutBsaArchive.CanonicalPath(file)); ++count; }
+                {
+                    candidates.Add(FalloutBsaArchive.CanonicalPath(file));
+                    ++count;
+                }
             }
             catch (Exception error) when (SourceFailure(error))
-            { discoveryComplete = false; rootComplete = false; failures.Add("loose-top-level-discovery", root, error); }
+            {
+                discoveryComplete = false;
+                rootComplete = false;
+                failures.Add("loose-top-level-discovery", root, error);
+            }
             string[] directories;
             try { directories = Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase).ToArray(); }
             catch (Exception error) when (SourceFailure(error))
             {
-                discoveryComplete = false; rootComplete = false; directories = [];
+                discoveryComplete = false;
+                rootComplete = false;
+                directories = [];
                 failures.Add("loose-directory-discovery", root, error);
             }
             foreach (var path in directories)
@@ -75,10 +87,17 @@ internal static partial class CorpusInventory
                 try
                 {
                     foreach (var logical in layer.ResourcePathsUnder(Path.GetFileName(path)))
-                    { candidates.Add(logical); ++count; }
+                    {
+                        candidates.Add(logical);
+                        ++count;
+                    }
                 }
                 catch (Exception error) when (SourceFailure(error))
-                { discoveryComplete = false; rootComplete = false; failures.Add("loose-subtree-discovery", path, error); }
+                {
+                    discoveryComplete = false;
+                    rootComplete = false;
+                    failures.Add("loose-subtree-discovery", path, error);
+                }
             }
             looseReports.Add(new { root, discoveredPaths = count, discoveryComplete = rootComplete,
                 remainingPathDenominator = rootComplete ? "known" : "unknown" });
@@ -113,7 +132,10 @@ internal static partial class CorpusInventory
                             throw new InvalidDataException("Ordinary archive read has no retained successful encoding: " + logical);
                         return (payload, (string?)readEncoding.Value.ToString());
                     });
-                    bytes = evidence.Bytes; sha256 = evidence.Sha256; originalFileSha256 = evidence.FileSha256; readKind = evidence.ReadKind;
+                    bytes = evidence.Bytes;
+                    sha256 = evidence.Sha256;
+                    originalFileSha256 = evidence.FileSha256;
+                    readKind = evidence.ReadKind;
                     archiveEncoding = evidence.ArchiveEncoding;
                 }
                 else
@@ -122,12 +144,19 @@ internal static partial class CorpusInventory
                     // every original byte without creating an artificial Int32 buffer limit.
                     var evidence = reuse.File(resolved);
                     extentRow = new { file = resolved, offset = 0L, storedBytes = evidence.Bytes, compressed = false };
-                    bytes = evidence.Bytes; sha256 = evidence.Sha256; originalFileSha256 = evidence.Sha256; readKind = evidence.ReadKind;
+                    bytes = evidence.Bytes;
+                    sha256 = evidence.Sha256;
+                    originalFileSha256 = evidence.Sha256;
+                    readKind = evidence.ReadKind;
                 }
-                byteOutcome = "read"; ++completed; byteCount += bytes.Value;
+                byteOutcome = "read";
+                ++completed;
+                byteCount += bytes.Value;
             }
             catch (Exception error) when (SourceFailure(error))
-            { failures.Add("winning-resource-bytes", identity ?? logical, error, new { logical, winningSource = identity, storedExtent = extentRow }); }
+            {
+                failures.Add("winning-resource-bytes", identity ?? logical, error, new { logical, winningSource = identity, storedExtent = extentRow });
+            }
             WriteRow(rows, new { logical, winningSource = identity, storedExtent = extentRow, byteOutcome, bytes, sha256, originalFileSha256, readKind, archiveEncoding,
                 decoding = "uninspected", semantics = "uninspected", runtimeAcceptance = "uninspected" });
             if (++visited % 10000 == 0) Console.Error.WriteLine($"CORPUS resources={visited}/{candidates.Count} seconds={watch.Elapsed.TotalSeconds:F1}");

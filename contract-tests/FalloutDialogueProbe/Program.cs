@@ -2,9 +2,22 @@ using System.Buffers.Binary;
 using System.Text;
 using OpenNV.Runtime.Content;
 
-if (args is ["--head-persistence-contracts"]) { HeadTrackingProbe.Run(); return; }
-if (args is ["--hud-control-token-contracts"]) { HudControlTokenProbe.Run(); return; }
-if (args is ["--owned-hud-control-tokens", var tokenRoot]) { HudControlTokenProbe.Run(); HudControlTokenProbe.Owned(tokenRoot); return; }
+if (args is ["--head-persistence-contracts"])
+{
+    HeadTrackingProbe.Run();
+    return;
+}
+if (args is ["--hud-control-token-contracts"])
+{
+    HudControlTokenProbe.Run();
+    return;
+}
+if (args is ["--owned-hud-control-tokens", var tokenRoot])
+{
+    HudControlTokenProbe.Run();
+    HudControlTokenProbe.Owned(tokenRoot);
+    return;
+}
 
 BitmapFontEncodingProbe.Run();
 if (args is ["--font-encoding-contracts"]) return;
@@ -403,13 +416,16 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 7);
-    first.CopyTo(group, 24); second.CopyTo(group, 24 + first.Length);
+    first.CopyTo(group, 24);
+    second.CopyTo(group, 24 + first.Length);
     var idleRecord = Record("IDLE", 0xa00, Field("EDID", Encoding.ASCII.GetBytes("SourceIdle\0"))
         .Concat(Field("MODL", Encoding.ASCII.GetBytes("animations/source.kf\0"))).ToArray());
     var animationObject = Record("ANIO", 0xa01, Field("DATA", BitConverter.GetBytes(0xa00u))
         .Concat(Field("MODL", Encoding.ASCII.GetBytes("objects/source.nif\0"))).ToArray());
-    var packageData = new byte[12]; packageData[4] = 6;
-    var packageLocation = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(packageLocation, 3);
+    var packageData = new byte[12];
+    packageData[4] = 6;
+    var packageLocation = new byte[12];
+    BinaryPrimitives.WriteInt32LittleEndian(packageLocation, 3);
     var packageRecord = Record("PACK", 0xb00, Field("EDID", Encoding.ASCII.GetBytes("ProbePackage\0"))
         .Concat(Field("PKDT", packageData)).Concat(Field("PLDT", packageLocation))
         .Concat(Field("IDLF", [5])).Concat(Field("IDLC", [1])).Concat(Field("IDLT", BitConverter.GetBytes(0.75f)))
@@ -418,7 +434,8 @@ try
     var stringSetting = Record("GMST", 0xc00, Field("EDID", Encoding.ASCII.GetBytes("sProbeChoice\0"))
         .Concat(Field("DATA", Encoding.ASCII.GetBytes("Plugin choice.\0"))).ToArray());
     var nightSchedule = new byte[] { 255, 255, 0, 22, 8, 0, 0, 0 };
-    var scheduleCondition = new byte[28]; BinaryPrimitives.WriteUInt16LittleEndian(scheduleCondition.AsSpan(8), 999);
+    var scheduleCondition = new byte[28];
+    BinaryPrimitives.WriteUInt16LittleEndian(scheduleCondition.AsSpan(8), 999);
     var scheduledPackage = Record("PACK", 0xb01, Field("PSDT", nightSchedule).Concat(Field("CTDA", scheduleCondition)).ToArray());
     var fallbackPackage = Record("PACK", 0xb02, Field("PSDT", [255, 255, 0, 255, 24, 0, 0, 0]));
     var scheduledActor = Record("NPC_", 0xb03, Field("ACBS", new byte[24])
@@ -436,7 +453,11 @@ try
     var clock = new OpenNV.Runtime.Gameplay.State.FalloutGameTime(clockGlobals, clockForms,
         new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
     var evaluated = 0;
-    float ScheduleCondition(FalloutCondition condition) { evaluated++; return 0; }
+    float ScheduleCondition(FalloutCondition condition)
+    {
+        evaluated++;
+        return 0;
+    }
     Require(FalloutAiPackages.Select(stack, stack.RuntimeFormKey(0xb03), ScheduleCondition, clock: clock)?.FormKey == stack.RuntimeFormKey(0xb02) && evaluated == 0,
         "Inactive schedule evaluated conditions or blocked the authored fallback package.");
     clockGlobals.Set(clockForms.Hour, 22);
@@ -475,7 +496,10 @@ try
     File.WriteAllBytes(Path.Combine(directory, "Random.esm"), randomBytes);
     using var random = FalloutPluginStack.Load(directory, ["Random.esm"]);
     var randomRejected = false;
-    try { FalloutDialogueTopic.Read(random, "SyntheticTopic").Select(new FalloutFormKey("Random.esm", 0x900), new HashSet<FalloutFormKey>(), _ => 0); }
+    try
+    {
+        FalloutDialogueTopic.Read(random, "SyntheticTopic").Select(new FalloutFormKey("Random.esm", 0x900), new HashSet<FalloutFormKey>(), _ => 0);
+    }
     catch (NotSupportedException) { randomRejected = true; }
     Require(randomRejected, "Goodbye admission also admitted unowned Random selection.");
     Require(FalloutDialogueTopic.ScriptText("set value to 3"u8) == "set value to 3" &&
@@ -545,7 +569,8 @@ try
     {
         Require(condition.Function == 70 && condition.RunOn == 1 && condition.Argument1 == 0,
             "Dialogue lost the target condition's function or arguments.");
-        contextCalls++; return 1;
+        contextCalls++;
+        return 1;
     });
     Require(targetInfo?.Responses[0].Text == "First" && contextCalls == 1,
         "The bound target condition did not select the authored INFO.");
@@ -556,7 +581,10 @@ try
     File.WriteAllBytes(unknownPath, bytes);
     using var unknown = FalloutPluginStack.Load(directory, ["Unknown.esm"]);
     var rejected = false;
-    try { FalloutDialogueTopic.Read(unknown, "SyntheticTopic").Select(new FalloutFormKey("Unknown.esm", 0x900), new HashSet<FalloutFormKey>(), _ => 0); }
+    try
+    {
+        FalloutDialogueTopic.Read(unknown, "SyntheticTopic").Select(new FalloutFormKey("Unknown.esm", 0x900), new HashSet<FalloutFormKey>(), _ => 0);
+    }
     catch (NotSupportedException) { rejected = true; }
     Require(rejected, "Unknown CTDA silently selected dialogue.");
 }
@@ -586,7 +614,9 @@ if (args is [var dataRoot])
 
 static byte[] Info(uint id, string text, uint npc, byte flags = 4)
 {
-    var response = new byte[24]; response[12] = 1; response[13] = 0xff;
+    var response = new byte[24];
+    response[12] = 1;
+    response[13] = 0xff;
     return Record("INFO", id, Field("DATA", [1, 0, flags, 0]).Concat(Field("QSTI", BitConverter.GetBytes(0x700u)))
         .Concat(Field("TRDT", response)).Concat(Field("NAM1", Encoding.ASCII.GetBytes(text + "\0")))
         .Concat(Field("CTDA", Condition(npc))).Concat(Field("NEXT", []))
@@ -594,19 +624,30 @@ static byte[] Info(uint id, string text, uint npc, byte flags = 4)
 }
 static byte[] Condition(uint npc)
 {
-    var data = new byte[28]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
-    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 72); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), npc);
+    var data = new byte[28];
+    BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 72);
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), npc);
     return data;
 }
 static byte[] Field(string signature, byte[] data)
 {
-    var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-    BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+    var result = new byte[6 + data.Length];
+    Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+    data.CopyTo(result, 6);
+    return result;
 }
 static byte[] Record(string signature, uint id, byte[] data)
 {
-    var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+    var result = new byte[24 + data.Length];
+    Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+    data.CopyTo(result, 24);
+    return result;
 }
-static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidOperationException(message);
+}

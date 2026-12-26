@@ -54,14 +54,19 @@ public partial class NativeRenderedMenuAudit
                 GamebryoCoordinate.ConvertVector(new(marker.Position[0], marker.Position[1], marker.Position[2])) * configuration.World.GameUnitsToMeters);
             RuntimeNativePlayer Create()
             {
-                var actor = new RuntimeNativePlayer(); actor.Configure(configuration, transform);
-                AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false); actor.SetProcessUnhandledInput(false);
+                var actor = new RuntimeNativePlayer();
+                actor.Configure(configuration, transform);
+                AddChild(actor);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
+                actor.SetProcessUnhandledInput(false);
                 return actor;
             }
             player = Create();
             var session = new FalloutScriptSession();
             var owner = new RuntimeNativePlayerPackage(records, player, session, world, () => marker.Cell);
-            owner.Apply(initial.Form); owner.Apply(next.Form);
+            owner.Apply(initial.Form);
+            owner.Apply(next.Form);
             if (session.PlayerPackage?.Package != next.Form || session.PlayerPackage.PendingPackage is not null ||
                 session.PlayerPackage.Idle != idle || session.PlayerPackage.Elapsed != 0)
                 throw new InvalidDataException("Infinite camera event did not settle onto its incoming assignment.");
@@ -73,8 +78,10 @@ public partial class NativeRenderedMenuAudit
                 events.Add(json.RootElement.GetProperty("observation").GetProperty("textKey").GetString()!);
                 previousObserver?.Invoke(observation);
             };
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
-            long samples = 0; var peak = 0f;
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
+            long samples = 0;
+            var peak = 0f;
             void Drain()
             {
                 var count = capture.GetFramesAvailable();
@@ -89,7 +96,11 @@ public partial class NativeRenderedMenuAudit
             if (events.Count != 1 || FalloutAnimationSound.EditorId(events[0]) != FalloutAnimationSound.EditorId(sound.Value) || voices.LastEvent is null)
                 throw new InvalidDataException("Authored camera sound did not dispatch exactly once: " + JsonSerializer.Serialize(new { events, voices.LastEvent }));
             var waitUntil = Time.GetTicksMsec() + 300;
-            while (Time.GetTicksMsec() < waitUntil) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+            while (Time.GetTicksMsec() < waitUntil)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Drain();
+            }
             Drain();
             if (peak <= .000001f || capture.GetDiscardedFrames() != 0)
                 throw new InvalidDataException("Authored camera sound produced no observed mixer output or lost samples.");
@@ -132,23 +143,29 @@ public partial class NativeRenderedMenuAudit
                 JsonSerializer.Serialize(owner.State) != liveState ||
                 player.GetChildren().OfType<NativeOwnedAnimationSoundPlayer>().Single() != voices)
                 throw new InvalidDataException("Rejected pending restore changed the live camera clock or its existing sound child.");
-            owner.Advance(12.375); restored.Advance(12.375);
+            owner.Advance(12.375);
+            restored.Advance(12.375);
             if (session.PlayerPackage != cold.PlayerPackage || coldPlayer.Camera.Transform != player.Camera.Transform || events.Count != 2)
                 throw new InvalidDataException("Cold repeated camera advancement replayed past sound keys or changed its phase.");
             const ulong restoredSoundSeed = 0xA05B3E918D72F641;
             owner.Restore(session.PlayerPackage! with { SoundRandomState = restoredSoundSeed });
             restored.Restore(cold.PlayerPackage! with { SoundRandomState = restoredSoundSeed });
-            owner.Advance(0); restored.Advance(0);
+            owner.Advance(0);
+            restored.Advance(0);
             if (session.PlayerPackage != cold.PlayerPackage || session.PlayerPackage!.SoundRandomState != restoredSoundSeed ||
                 player.GetChildren().OfType<NativeOwnedAnimationSoundPlayer>().Single() != voices || events.Count != 2)
                 throw new InvalidDataException("Live restore replaced its sound child or replayed a past key.");
             var beforeRemoval = session.Capture();
-            owner.Apply(null); restored.Apply(null); owner.Advance(60); restored.Advance(60);
+            owner.Apply(null);
+            restored.Apply(null);
+            owner.Advance(60);
+            restored.Advance(60);
             if (session.PlayerPackage is not null || cold.PlayerPackage is not null ||
                 !SHA256.HashData(idleRecord.ReadData()).AsSpan().SequenceEqual(idleHash))
                 throw new InvalidDataException("Camera removal retained its assignment or changed owned source bytes.");
             var unboundAudio = voices.Unbound.ToArray();
-            owner.Apply(initial.Form); owner.Apply(next.Form);
+            owner.Apply(initial.Form);
+            owner.Apply(next.Form);
             owner.Advance((sound.Time - sequence.StartTime) / sequence.Frequency + .02);
             using (var restartedSound = JsonDocument.Parse(JsonSerializer.Serialize(voices.LastEvent)))
                 if (restartedSound.RootElement.GetProperty("selected").GetProperty("RandomBefore").GetUInt64() != restoredSoundSeed)
@@ -159,7 +176,8 @@ public partial class NativeRenderedMenuAudit
             owner.Apply(null);
             if (player.GetChildren().OfType<NativeOwnedAnimationSoundPlayer>().Single() != voices || records.SoundVoices.ActiveVoices == 0)
                 throw new InvalidDataException("Camera removal discarded the source transient voice or duplicated its sound owner.");
-            player.Free(); player = null;
+            player.Free();
+            player = null;
             if (GodotObject.IsInstanceValid(voices) || records.SoundVoices.ActiveVoices != 0)
                 throw new InvalidDataException("Player tree exit retained its animation sound owner or voice registration.");
             GD.Print("OPENNV_NATIVE_PLAYER_PACKAGE_CAMERA_LOOP_PASS " + JsonSerializer.Serialize(new
@@ -200,7 +218,8 @@ public partial class NativeRenderedMenuAudit
         finally
         {
             NativeOwnedAnimationSoundPlayer.SoundObserver = previousObserver;
-            player?.Free(); coldPlayer?.Free();
+            player?.Free();
+            coldPlayer?.Free();
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; index--)

@@ -22,7 +22,11 @@ internal sealed class ParityFrameArchive : IDisposable
                 Path.Combine(_root, "frames.jsonl"), FileMode.CreateNew, FileAccess.Write, FileShare.Read))
             { AutoFlush = true };
         }
-        catch { _temporary.Dispose(); throw; }
+        catch
+        {
+            _temporary.Dispose();
+            throw;
+        }
     }
 
     internal void Append(

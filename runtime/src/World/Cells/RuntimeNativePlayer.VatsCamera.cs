@@ -37,11 +37,16 @@ internal partial class RuntimeNativePlayer
     {
         ++_vatsGeneration;
         _vatsCompletedCameraTransform = null;
-        _vatsVisibility?.Dispose(); _vatsVisibility = null;
-        _vatsTargets = null; _vatsTargetMeasurements.Clear();
-        _vatsPreparing = true; _vatsMeasurementStarted = false;
+        _vatsVisibility?.Dispose();
+        _vatsVisibility = null;
+        _vatsTargets = null;
+        _vatsTargetMeasurements.Clear();
+        _vatsPreparing = true;
+        _vatsMeasurementStarted = false;
         _vatsPreparationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-        _vatsPreparationCandidates = null; _vatsPreparationMeasured = 0; _vatsPreparationSkipped = 0;
+        _vatsPreparationCandidates = null;
+        _vatsPreparationMeasured = 0;
+        _vatsPreparationSkipped = 0;
         _vatsPreparationLastSamples = null;
     }
 
@@ -73,7 +78,8 @@ internal partial class RuntimeNativePlayer
             if (!actor.Skeleton.TryBoneIndex(part.Target, out var bone)) continue; // Native optional BPNT lookup contributes only actual resolved nodes.
             var point = (actor.Skeleton.Node.GlobalTransform * actor.Skeleton.Node.GetBoneGlobalPose(bone)).Origin;
             var source = new System.Numerics.Vector3(point.X, point.Y, point.Z);
-            points.Add(source); if (part.Type == 1) head = source;
+            points.Add(source);
+            if (part.Type == 1) head = source;
         }
         if (_thirdPerson is null || !IsInstanceValid(_thirdPerson.Skeleton.Node))
             throw new NotSupportedException("VATS head-distance focus requires the player's actual reference 3D.");
@@ -117,10 +123,14 @@ internal partial class RuntimeNativePlayer
         var session = _vats;
         if (session?.CurrentPhase != FalloutVatsSession.Phase.Selecting || _vatsMenu is null || _vatsSelectedActor is null) return;
         if (!(_vatsThings.TryGetValue(_vatsSelectedActor.Value, out var thing) ? ThingAvailable(thing) : _vatsActors.TryGetValue(_vatsSelectedActor.Value, out var actor) && ActorAvailable(actor)))
-        { RetireVats("selected-target-retired"); return; }
+        {
+            RetireVats("selected-target-retired");
+            return;
+        }
         if (_vatsView is { } view && (!view.Complete || !_vatsMeasurementStarted))
         {
-            var yaw = view.Yaw.Advance(delta); _pitchRadians = view.Pitch.Advance(delta);
+            var yaw = view.Yaw.Advance(delta);
+            _pitchRadians = view.Pitch.Advance(delta);
             Rotation = new(Rotation.X, yaw, Rotation.Z);
             PublishThirdPersonCamera();
             _camera.Fov = FalloutCameraProjection.FromReferenceFov(view.WorldFov.Advance(delta), _camera.Near / UnitsToMeters).VerticalFovDegrees;
@@ -163,9 +173,13 @@ internal partial class RuntimeNativePlayer
 
     private void RestoreVatsSelectionView()
     {
-        _vatsView = null; _vatsCompletedCameraTransform = null; _vatsSelectedActor = null; _vatsMeasurementStarted = false;
+        _vatsView = null;
+        _vatsCompletedCameraTransform = null;
+        _vatsSelectedActor = null;
+        _vatsMeasurementStarted = false;
         if (_vatsWorldFovBefore is { } world && IsInstanceValid(_camera)) _camera.Fov = world;
         if (_vatsFirstFovBefore is { } first && _firstPersonCamera is { } camera && IsInstanceValid(camera)) camera.Fov = first;
-        _vatsWorldFovBefore = null; _vatsFirstFovBefore = null;
+        _vatsWorldFovBefore = null;
+        _vatsFirstFovBefore = null;
     }
 }

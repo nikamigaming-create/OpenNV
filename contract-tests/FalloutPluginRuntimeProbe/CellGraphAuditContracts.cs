@@ -178,7 +178,10 @@ internal static partial class CellGraphAuditContracts
     private static void Near(Vector3 actual, Vector3 expected) => Require(actual.DistanceTo(expected) < 1e-5f,
         $"Source transform/unit fixture differs: {actual}, expected {expected}.");
     private static JsonDocument Read(string path) => JsonDocument.Parse(File.ReadAllBytes(path));
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action, string message)
     {
         try { action(); }

@@ -33,7 +33,8 @@ internal static class FalloutActorHeadTrackingSource
             throw new InvalidDataException("Saved head skeleton source changed or is missing.");
         var nif = FalloutNifFile.Read(bytes);
         var bones = new List<(int Block, string Name, int Parent)>();
-        var visited = new HashSet<int>(); var names = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<int>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
         void Walk(int block, int parent)
         {
             if (!visited.Add(block)) throw new InvalidDataException("Saved head rig has repeated source ownership.");
@@ -45,12 +46,14 @@ internal static class FalloutActorHeadTrackingSource
             var node = nif.ReadNode(block);
             if (string.IsNullOrWhiteSpace(node.Name) || !names.Add(node.Name))
                 throw new InvalidDataException("Saved head rig has an unnamed or duplicate bone.");
-            var index = bones.Count; bones.Add((block, node.Name, parent));
+            var index = bones.Count;
+            bones.Add((block, node.Name, parent));
             foreach (var child in node.Children.Where(child => child >= 0)) Walk(child, index);
         }
         foreach (var root in nif.Roots) Walk(root, -1);
         if (binding.Part is null) return;
-        var bone = binding.Bone!.Value; var parentIndex = binding.Parent!.Value;
+        var bone = binding.Bone!.Value;
+        var parentIndex = binding.Parent!.Value;
         if (bone >= bones.Count || parentIndex >= bones.Count || bones[bone] != (binding.NifBlock!.Value, binding.BoneName!, parentIndex) ||
             bones[parentIndex].Name != binding.ParentName)
             throw new InvalidDataException("Saved head bone index, parent or source block changed.");

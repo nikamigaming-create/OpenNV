@@ -18,7 +18,10 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
     internal bool? PausedAfterMessage
     {
         get => _current is null ? null : _pausedBefore;
-        set { if (_current is not null && value is { } paused) _pausedBefore = paused; }
+        set
+        {
+            if (_current is not null && value is { } paused) _pausedBefore = paused;
+        }
     }
     private string? _error;
     private readonly FalloutPlayerInventory _inventory;
@@ -107,7 +110,9 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
         if (_hud is not { } hud) return;
         // The gameplay presenter takes the same queue and current notice. Stop
         // the old consumer immediately; QueueFree alone allows another tick.
-        hud.SetProcess(false); hud.Hide(); hud.QueueFree();
+        hud.SetProcess(false);
+        hud.Hide();
+        hud.QueueFree();
         _hud = null;
     }
 
@@ -118,8 +123,10 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
             Scripts.ReturnMessagePresentation(request);
             CloseMessage();
         }
-        _activationSoundDefault?.Dispose(); _activationSoundDefault = null;
-        _vampireQueryDefault?.Dispose(); _vampireQueryDefault = null;
+        _activationSoundDefault?.Dispose();
+        _activationSoundDefault = null;
+        _vampireQueryDefault?.Dispose();
+        _vampireQueryDefault = null;
     }
 
     public override void _Process(double delta)
@@ -146,16 +153,28 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
         if (_layer is not null || GetTree().Paused)
         {
             var menus = ActiveMenus?.Invoke()?.ToList();
-            if (_layer is not null) { menus ??= []; menus.AddRange([1001, 2]); }
+            if (_layer is not null)
+            {
+                menus ??= [];
+                menus.AddRange([1001, 2]);
+            }
             // A renderer/diagnostic pause does not create a source menu. The
             // native registry distinguishes an observed empty set from an
             // absent identity provider; keep source clocks stopped in that case.
-            if (menus is { Count: 0 }) { Scripts.Menus.Publish(true); return; }
+            if (menus is { Count: 0 })
+            {
+                Scripts.Menus.Publish(true);
+                return;
+            }
             Scripts.Advance(delta, gameMode: false, menus: menus);
             if (menus is not null) MenuFrame?.Invoke(delta);
             return;
         }
-        if (Scripts.TryTakeMessage(out var restored)) { Show(restored!); return; }
+        if (Scripts.TryTakeMessage(out var restored))
+        {
+            Show(restored!);
+            return;
+        }
         Scripts.Advance(delta);
         if (Scripts.TryTakeMessage(out var message)) Show(message!);
     }
@@ -196,7 +215,8 @@ internal sealed partial class RuntimeNativeQuestScripts : Node
     internal string? AnswerFirst()
     {
         if (_layer is null || _current is not { } open || _answer is not { } answer) return null;
-        answer(0); return open.Text;
+        answer(0);
+        return open.Text;
     }
 
     private void CloseMessage()

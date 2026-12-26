@@ -53,7 +53,12 @@ internal sealed partial class NativeOwnedScriptSoundPlayer(FalloutScriptSounds o
         };
         voice.Finished += () => owner.Complete(request.Id);
         try { AddChild(voice); }
-        catch { voice.Free(); ownedStream?.Dispose(); throw; }
+        catch
+        {
+            voice.Free();
+            ownedStream?.Dispose();
+            throw;
+        }
         var released = false;
         return new(media, () =>
         {
@@ -65,7 +70,12 @@ internal sealed partial class NativeOwnedScriptSoundPlayer(FalloutScriptSounds o
         {
             if (released) return;
             released = true;
-            if (GodotObject.IsInstanceValid(voice)) { voice.Stop(); voice.Stream = null; voice.QueueFree(); }
+            if (GodotObject.IsInstanceValid(voice))
+            {
+                voice.Stop();
+                voice.Stream = null;
+                voice.QueueFree();
+            }
             ownedStream?.Dispose();
         }, routing);
     }
@@ -95,20 +105,38 @@ internal sealed partial class NativeOwnedScriptSoundPlayer(FalloutScriptSounds o
         };
         voice.Finished += () => owner.Complete(request.Id);
         voice.TreeExiting += () => owner.Complete(request.Id);
-        try { emitter.AddChild(voice); _spatial.Add(voice, selected); ApplyListener(voice, selected); }
-        catch { _spatial.Remove(voice); voice.Free(); ownedStream?.Dispose(); throw; }
+        try
+        {
+            emitter.AddChild(voice);
+            _spatial.Add(voice, selected);
+            ApplyListener(voice, selected);
+        }
+        catch
+        {
+            _spatial.Remove(voice);
+            voice.Free();
+            ownedStream?.Dispose();
+            throw;
+        }
         var released = false;
         return new(media, () =>
         {
-            ApplyListener(voice, selected); voice.Play();
+            ApplyListener(voice, selected);
+            voice.Play();
             GD.Print($"OPENNV_SCRIPT_SOUND_3D_PLAY request={request.Id} reference={request.Reference} sound={request.Source.FormKey} " +
                 $"asset={media.Source} sha256={media.Sha256} duration={media.Duration:R} routing=source-3D " +
                 $"unbound={string.Join(',', selected.Unbound)} parity=unverified");
         }, paused => voice.StreamPaused = paused, () =>
         {
             if (released) return;
-            released = true; _spatial.Remove(voice);
-            if (GodotObject.IsInstanceValid(voice)) { voice.Stop(); voice.Stream = null; voice.QueueFree(); }
+            released = true;
+            _spatial.Remove(voice);
+            if (GodotObject.IsInstanceValid(voice))
+            {
+                voice.Stop();
+                voice.Stream = null;
+                voice.QueueFree();
+            }
             ownedStream?.Dispose();
         }, "source-3D");
     }
@@ -135,7 +163,8 @@ internal sealed partial class NativeOwnedScriptSoundPlayer(FalloutScriptSounds o
 
     public override void _ExitTree()
     {
-        _binding?.Dispose(); _binding = null;
+        _binding?.Dispose();
+        _binding = null;
         foreach (var stream in _streams.Values) stream.Dispose();
         _streams.Clear();
     }

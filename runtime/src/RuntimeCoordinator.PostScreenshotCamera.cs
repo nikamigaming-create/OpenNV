@@ -38,10 +38,12 @@ public partial class RuntimeCoordinator
             ["physicsFrame"] = Engine.GetPhysicsFrames(),
             ["proxyActorCreated"] = false,
         };
-        var foot = intendedFoot; var camera = requestedCamera;
+        var foot = intendedFoot;
+        var camera = requestedCamera;
         PostScreenshotCameraCheck Finish(string reason)
         {
-            evidence["passed"] = reason == "clear"; evidence["reason"] = reason;
+            evidence["passed"] = reason == "clear";
+            evidence["reason"] = reason;
             evidence["resolvedFootMeters"] = PostScreenshotCoordinates(foot);
             evidence["resolvedCameraMeters"] = PostScreenshotCoordinates(camera);
             return new(reason == "clear", reason, foot, camera, evidence);
@@ -56,12 +58,15 @@ public partial class RuntimeCoordinator
             intendedFoot + Vector3.Up * _configuration.Proof.SpawnFloorRayStartMeters,
             intendedFoot + Vector3.Up * _configuration.Proof.SpawnFloorRayEndMeters,
             player.CollisionMask);
-        ray.CollideWithAreas = false; ray.CollideWithBodies = true; ray.HitFromInside = true;
+        ray.CollideWithAreas = false;
+        ray.CollideWithBodies = true;
+        ray.HitFromInside = true;
         evidence["floorRayFromMeters"] = PostScreenshotCoordinates(ray.From);
         evidence["floorRayToMeters"] = PostScreenshotCoordinates(ray.To);
         using var support = space.IntersectRay(ray);
         if (support.Count == 0) return Finish("native-floor-missing");
-        var point = support["position"].AsVector3(); var normal = support["normal"].AsVector3();
+        var point = support["position"].AsVector3();
+        var normal = support["normal"].AsVector3();
         evidence["floorPointMeters"] = PostScreenshotCoordinates(point);
         evidence["floorNormalRaw"] = PostScreenshotCoordinates(normal);
         evidence["floorCollider"] = PostScreenshotContact(support);
@@ -94,7 +99,8 @@ public partial class RuntimeCoordinator
         // expressed as a pure query because there is no gameplay body to move.
         using var rootRay = NativeRays.Between(foot + Vector3.Up * _configuration.Proof.PortalAlignmentToleranceMeters,
             foot - Vector3.Up * MathF.Min(body.PhysicalStepHeight, body.PhysicalRadius), player.CollisionMask);
-        rootRay.CollideWithAreas = false; rootRay.CollideWithBodies = true;
+        rootRay.CollideWithAreas = false;
+        rootRay.CollideWithBodies = true;
         using var rootSupport = space.IntersectRay(rootRay);
         if (rootSupport.Count == 0 || rootSupport["normal"].AsVector3().Dot(Vector3.Up) <
             MathF.Cos(Mathf.DegToRad(player.MaximumWalkableSlopeDegrees))) return Finish("ordinary-root-support-missing");
@@ -135,7 +141,11 @@ public partial class RuntimeCoordinator
         var node = hit.TryGetValue("collider", out var collider) ? collider.AsGodotObject() as Node : null;
         string? reference = null;
         for (var owner = node; owner is not null; owner = owner.GetParent())
-            if (owner.HasMeta("opennv_reference_form_key")) { reference = owner.GetMeta("opennv_reference_form_key").AsString(); break; }
+            if (owner.HasMeta("opennv_reference_form_key"))
+            {
+                reference = owner.GetMeta("opennv_reference_form_key").AsString();
+                break;
+            }
         return new()
         {
             ["colliderPath"] = node?.GetPath().ToString(),
@@ -163,7 +173,8 @@ public partial class RuntimeCoordinator
             {
                 var body = new StaticBody3D { Name = name, Position = position, CollisionLayer = _configuration.Player.CollisionMask };
                 body.AddChild(new CollisionShape3D { Shape = NativeHold.Keep(new BoxShape3D { Size = size }) });
-                body.RotateZ(Mathf.DegToRad(slope)); root.AddChild(body);
+                body.RotateZ(Mathf.DegToRad(slope));
+                root.AddChild(body);
             }
             Box("Floor", new(0, -.5f, 0), new(20, 1, 20));
             Box("Wall", new(3, 1.5f, 0), new(.2f, 3, 4));
@@ -223,7 +234,8 @@ public partial class RuntimeCoordinator
         catch (Exception error)
         {
             WriteReport(Path.Combine(output, "camera-contracts.json"), new { passed = false, error = error.Message, rows });
-            GD.PushError($"OPENNV_POST_SCREENSHOT_CAMERA_CONTRACT_FAIL {error}"); GetTree().Quit(1);
+            GD.PushError($"OPENNV_POST_SCREENSHOT_CAMERA_CONTRACT_FAIL {error}");
+            GetTree().Quit(1);
         }
         finally { root.Free(); }
     }

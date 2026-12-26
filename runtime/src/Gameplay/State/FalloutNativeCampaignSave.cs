@@ -303,7 +303,8 @@ internal static class FalloutNativeCampaignSave
         ArgumentNullException.ThrowIfNull(stack);
         cancellation.ThrowIfCancellationRequested();
         var fullPath = Path.GetFullPath(path);
-        FalloutNativeCampaignState? read; using (var file = File.OpenRead(fullPath)) read = JsonSerializer.Deserialize<FalloutNativeCampaignState>(file);
+        FalloutNativeCampaignState? read;
+        using (var file = File.OpenRead(fullPath)) read = JsonSerializer.Deserialize<FalloutNativeCampaignState>(file);
         var state = read ??
             throw new InvalidDataException($"Native campaign save is empty: {fullPath}");
         state = AdmitPreviousOwnerSchema(state);

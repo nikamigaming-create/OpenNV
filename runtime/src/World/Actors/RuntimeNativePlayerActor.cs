@@ -38,7 +38,10 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         if (!_first) throw new InvalidOperationException("Toddler mode changes the first-person animation palette.");
         if (Toddler == enabled) return;
         Toddler = enabled;
-        _movement = null; _movementPath = null; _movementSeconds = 0; _group = null;
+        _movement = null;
+        _movementPath = null;
+        _movementSeconds = 0;
+        _group = null;
         Advance(0, Vector3.Zero, true, false);
     }
     internal object State => new
@@ -95,7 +98,8 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         if (raised < 1)
             for (var bone = 0; bone < lowered.Length; bone++)
                 Skeleton.Node.SetBonePose(bone, lowered[bone].InterpolateWith(Skeleton.Node.GetBonePose(bone), Math.Clamp(raised, 0, 1)));
-        _group = "Pipboy"; _seconds = seconds;
+        _group = "Pipboy";
+        _seconds = seconds;
     }
 
     internal RuntimeNativePlayerActor(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutNpcAppearance appearance,
@@ -104,7 +108,9 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
     {
         Name = firstPerson ? "NativeFirstPersonBody" : "NativeThirdPersonBody";
         SetMeta("opennv_first_person_body", firstPerson);
-        _records = records; _content = content; _first = firstPerson;
+        _records = records;
+        _content = content;
+        _first = firstPerson;
         _directory = firstPerson ? "meshes/characters/_1stperson" : appearance.SkeletonPath[..appearance.SkeletonPath.LastIndexOf('/')];
         appearance = FalloutWeaponBipedModels.Apply(records, appearance, weapon, formLists);
         var models = firstPerson ? appearance.Models.Where(part => part.Role is "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
@@ -116,12 +122,14 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         {
             Actor = RuntimeNativeNpc.Create(appearance with { Models = models, SkeletonPath = firstPerson ? _directory + "/skeleton.nif" : appearance.SkeletonPath }, content, units,
                 (npc, part, nif, geometry) => NativeNpcMaterial.Resolve(npc, part, nif, geometry, records, ambient, content), toddler: tailor);
-            AddChild(Actor); Actor.SetProcess(false);
+            AddChild(Actor);
+            Actor.SetProcess(false);
             var pipBoy = appearance.EquippedArmor.Any(key => (records.GetEffective(key).ReadSubrecords()
                 .Single(field => field.Signature == "BMDT").Data.Span[0] & 0x40) != 0);
             for (var index = 0; index < Actor.Parts.Count; index++)
             {
-                var part = models[index]; var source = FalloutNifFile.Read(Read(part.ModelPath!));
+                var part = models[index];
+                var source = FalloutNifFile.Read(Read(part.ModelPath!));
                 foreach (var mesh in Actor.Parts[index].Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>())
                 {
                     if (!mesh.HasMeta("opennv_nif_geometry_block")) continue;
@@ -132,7 +140,10 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
                         (part.Role == "body" || part.Role == "armor" && (part.BipedSlots & 4) != 0))
                         mesh.Visible = false;
                     if (name is "PipboyLightEffect:0")
-                    { mesh.Visible = false; _pipBoyLightEffects.Add(mesh); }
+                    {
+                        mesh.Visible = false;
+                        _pipBoyLightEffects.Add(mesh);
+                    }
                 }
             }
             if (weapon is { } form)
@@ -144,12 +155,17 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
                     !Weapon.DefaultUnarmed && !bipedModel)
                 {
                     _equippedObject = new(Weapon, Skeleton, _content);
-                    _weaponAttachment = _equippedObject.Attachment; _weaponRoot = _equippedObject.Root; _weaponRest = _weaponRoot.Transform;
+                    _weaponAttachment = _equippedObject.Attachment;
+                    _weaponRoot = _equippedObject.Root;
+                    _weaponRest = _weaponRoot.Transform;
                     _weaponNodes.AddRange(_equippedObject.Nodes);
                     if (firstPerson)
                         foreach (var part in _equippedObject.BodyAttachments)
                             foreach (var mesh in part.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
-                            { mesh.Layers = 0; mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+                            {
+                                mesh.Layers = 0;
+                                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                            }
                 }
             }
             if (tailor)
@@ -163,7 +179,11 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (Weapon?.HandGripGroup is { } grip && ClipExists(grip)) _grip = Clip(grip);
             Advance(0, Vector3.Zero, true, false);
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     private byte[] Read(string path) => _content.TryRead(path, null, out var bytes, out _) ? bytes : throw new FileNotFoundException($"Player source resource is missing: {path}", path);
@@ -189,7 +209,10 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
     internal bool ClipExists(string name)
     {
         if (!_availableClips.TryGetValue(name, out var exists))
-        { exists = _content.ActorAnimations.Find(_directory, name) is not null; _availableClips.Add(name, exists); }
+        {
+            exists = _content.ActorAnimations.Find(_directory, name) is not null;
+            _availableClips.Add(name, exists);
+        }
         return exists;
     }
     private RuntimeNativeNifAnimation Clip(string name) => ClipPath(_content.ActorAnimations.Require(_directory, name));
@@ -219,11 +242,13 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         }, externalObjectTargets: _weaponNodes.Select(node => node.GetMeta("opennv_nif_source_name", "").AsString()).ToHashSet(StringComparer.Ordinal));
         if (clip.UnboundChannels.Count != 0) throw new NotSupportedException($"Player clip {path}: " +
             string.Join("; ", clip.UnboundChannels.Select(channel => channel.Source.NodeName + "/" + channel.Reason)));
-        _clips.Add(path, clip); return clip;
+        _clips.Add(path, clip);
+        return clip;
     }
     private static float SourceTime(RuntimeNativeNifAnimation clip, double seconds)
     {
-        var sequence = clip.Sequence; var duration = sequence.StopTime - sequence.StartTime;
+        var sequence = clip.Sequence;
+        var duration = sequence.StopTime - sequence.StartTime;
         var clock = (float)(seconds * sequence.Frequency);
         return sequence.StartTime + (duration <= 0 ? 0 : sequence.CycleType == 0 ? clock % duration : Math.Min(clock, duration));
     }
@@ -249,7 +274,12 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
         try
         {
             var group = _drawn && Weapon is { } weapon ? weapon.AimGroup(_first, aiming) : _first ? "mtidle" : "locomotion/mtidle";
-            if (group != _group) { _active = Clip(group); _group = group; _seconds = 0; }
+            if (group != _group)
+            {
+                _active = Clip(group);
+                _group = group;
+                _seconds = 0;
+            }
             // Base idle and steady aim follow simulation time. The weapon's
             // animation multiplier belongs to the separate action-rate owner.
             _seconds += delta;
@@ -266,13 +296,23 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             PlaySuit?.Advance(delta, movement, grounded);
             PublishWeaponActionParent();
         }
-        catch (Exception error) { Error = error.Message; GD.PushError("OPENNV_PLAYER_ANIMATION_UNBOUND " + error); }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            GD.PushError("OPENNV_PLAYER_ANIMATION_UNBOUND " + error);
+        }
     }
 
     private void SelectMovement(double delta, Vector3 velocity, bool grounded)
     {
         var speed = new Vector2(velocity.X, velocity.Z).Length();
-        if (grounded && speed < .05f) { _movement = null; _movementPath = null; _movementSeconds = 0; return; }
+        if (grounded && speed < .05f)
+        {
+            _movement = null;
+            _movementPath = null;
+            _movementSeconds = 0;
+            return;
+        }
         var family = _drawn ? Weapon?.AnimationGroup ?? "mt" : "mt";
         var direction = MathF.Abs(velocity.Z) >= MathF.Abs(velocity.X) ? velocity.Z < 0 ? "forward" : "backward" : velocity.X < 0 ? "left" : "right";
         var prefix = !_first && family == "mt" ? $"{(Actor.Appearance.Female ? "female" : "male")}/mt" : family;
@@ -293,14 +333,23 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (ClipExists(fastPath))
             {
                 var fast = Clip(fastPath);
-                var walkSpeed = MovementSpeed(selected); var fastSpeed = MovementSpeed(fast);
+                var walkSpeed = MovementSpeed(selected);
+                var fastSpeed = MovementSpeed(fast);
                 // Source accumulation supplies gait speed. First-person clips
                 // without accumulation use the controller's run presentation.
                 if (walkSpeed == 0 || MathF.Abs(speed - fastSpeed) < MathF.Abs(speed - walkSpeed))
-                { selected = fast; requested = fastPath; }
+                {
+                    selected = fast;
+                    requested = fastPath;
+                }
             }
         }
-        if (selected != _movement) { _movement = selected; _movementPath = requested; _movementSeconds = 0; }
+        if (selected != _movement)
+        {
+            _movement = selected;
+            _movementPath = requested;
+            _movementSeconds = 0;
+        }
         var authoredSpeed = grounded ? MovementSpeed(selected) : 0;
         _movementSeconds += delta * (authoredSpeed > 0 ? speed / authoredSpeed : 1);
     }
@@ -317,6 +366,7 @@ internal sealed partial class RuntimeNativePlayerActor : Node3D
             if (sampler.Sample(sequence.StartTime).Translation is { } start && sampler.Sample(sequence.StopTime).Translation is { } end)
                 speed = new Vector2(end.X - start.X, end.Y - start.Y).Length() * Skeleton.UnitsToMetres * sequence.Frequency / (sequence.StopTime - sequence.StartTime);
         }
-        _movementSpeeds.Add(clip, speed); return speed;
+        _movementSpeeds.Add(clip, speed);
+        return speed;
     }
 }

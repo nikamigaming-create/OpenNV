@@ -48,8 +48,10 @@ internal static partial class QuestGraphAuditContracts
         }
 
         var empty = WrapFrame([3, 0], []);
-        var badAdler = empty.ToArray(); badAdler[^1] ^= 1;
-        var badAdlerNormal = WrapFrame(fixedBody, normal); badAdlerNormal[^1] ^= 1;
+        var badAdler = empty.ToArray();
+        badAdler[^1] ^= 1;
+        var badAdlerNormal = WrapFrame(fixedBody, normal);
+        badAdlerNormal[^1] ^= 1;
         var headerBody = Join([0x78, 0x9c], fixedBody);
         var windowHistory = Enumerable.Repeat((byte)0x5a, 32768).ToArray();
         var negatives = new List<(string Name, byte[] Stored)>

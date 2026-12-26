@@ -74,8 +74,10 @@ internal static partial class CellGraphAudit
                                 nif = FalloutNifFile.Read(bytes);
                             }
                             var collision = ReadPlacedCollision(nif, units);
-                            retained.CollisionShapes = collision.Shapes; retained.CollisionTriangles = collision.PackedTriangles;
-                            retained.Failures.AddRange(collision.Failures); Remember(path, new(nif, retained, collision.Triangles));
+                            retained.CollisionShapes = collision.Shapes;
+                            retained.CollisionTriangles = collision.PackedTriangles;
+                            retained.Failures.AddRange(collision.Failures);
+                            Remember(path, new(nif, retained, collision.Triangles));
                         }
                         catch (Exception error) { retained.Failures.Add(new { lane = "resource-role-model", error = error.Message }); }
                     }
@@ -85,7 +87,8 @@ internal static partial class CellGraphAudit
                     error = "The same source resource has incompatible format inspection roles." });
                 return retained;
             }
-            var row = new ResourceRow { Path = path, Kind = kind }; _resources.Add(path, row);
+            var row = new ResourceRow { Path = path, Kind = kind };
+            _resources.Add(path, row);
             row.InspectionRoles.Add(kind);
             row.Native = new { admission = "unverified", sourceReadIsNotNativeAdmission = true };
             try
@@ -93,19 +96,26 @@ internal static partial class CellGraphAudit
                 if (path.Length == 0 || path.StartsWith('/') || path.Contains(':') || path.Split('/').Any(part => part is "" or "." or ".."))
                     throw new InvalidDataException("Resource path leaves the owned logical namespace.");
                 if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException("Owned resource is missing: " + path);
-                row.Source = identity; row.Sha256 = Hash(bytes); row.Bytes = bytes.Length;
+                row.Source = identity;
+                row.Sha256 = Hash(bytes);
+                row.Bytes = bytes.Length;
                 if (kind == "texture")
                 {
-                    NativeOwnedMediaFormat.ValidateDds(bytes); _ = FalloutDdsMipChain.ReadPartial(bytes);
+                    NativeOwnedMediaFormat.ValidateDds(bytes);
+                    _ = FalloutDdsMipChain.ReadPartial(bytes);
                 }
                 else if (kind is "model" or "animation" or "lod-model")
                 {
-                    var nif = FalloutNifFile.Read(bytes); row.Stream = nif.UserVersion2; row.Blocks = nif.Blocks.Count; row.Roots = nif.Roots.Count;
+                    var nif = FalloutNifFile.Read(bytes);
+                    row.Stream = nif.UserVersion2;
+                    row.Blocks = nif.Blocks.Count;
+                    row.Roots = nif.Roots.Count;
                     row.BlockTypes = nif.Blocks.Select(block => block.TypeName).Distinct().Order(StringComparer.Ordinal).ToArray();
                     foreach (var block in nif.Blocks)
                         try
                         {
-                            var obj = nif.ReadObject(block.Index); row.DecodedBlocks++;
+                            var obj = nif.ReadObject(block.Index);
+                            row.DecodedBlocks++;
                             if (obj is FalloutNifGeometry geometry)
                             {
                                 row.Geometry++;
@@ -168,9 +178,14 @@ internal static partial class CellGraphAudit
                                 }
                             }
                         }
-                        catch (Exception error) { row.Failures.Add(new { lane = "nif-block", block = block.Index, type = block.TypeName, error = error.Message }); }
+                        catch (Exception error)
+                        {
+                            row.Failures.Add(new { lane = "nif-block", block = block.Index, type = block.TypeName, error = error.Message });
+                        }
                     var collision = kind == "model" ? ReadPlacedCollision(nif, units) : new CollisionMath([], 0, 0, []);
-                    row.CollisionShapes = collision.Shapes; row.CollisionTriangles = collision.PackedTriangles; row.Failures.AddRange(collision.Failures);
+                    row.CollisionShapes = collision.Shapes;
+                    row.CollisionTriangles = collision.PackedTriangles;
+                    row.Failures.AddRange(collision.Failures);
                     if (kind is "model" or "animation") Remember(path, new(nif, row, collision.Triangles));
                 }
                 else row.Failures.Add(new { lane = "resource-format-owner", error = "No CellGraph decoder for resource kind " + kind });
@@ -213,7 +228,8 @@ internal static partial class CellGraphAudit
             var report = Read(path, path.EndsWith(".kf", StringComparison.OrdinalIgnoreCase) ? "animation" : "model");
             if (_models.TryGetValue(path, out var retained))
             {
-                _models[path] = (retained.Model, retained.Cost, ++_use); return retained.Model;
+                _models[path] = (retained.Model, retained.Cost, ++_use);
+                return retained.Model;
             }
             // A failed header is not decoded again once per placed instance.
             if (report.Stream is null) return new(null, report, []);
@@ -223,11 +239,14 @@ internal static partial class CellGraphAudit
                     throw new InvalidDataException("Winning model changed after its original resource declaration: " + path);
                 var nif = FalloutNifFile.Read(bytes);
                 var collision = report.Kind == "animation" ? new CollisionMath([], 0, 0, []) : ReadPlacedCollision(nif, units);
-                var model = new Model(nif, report, collision.Triangles); Remember(path, model); return model;
+                var model = new Model(nif, report, collision.Triangles);
+                Remember(path, model);
+                return model;
             }
             catch (Exception error)
             {
-                report.Failures.Add(new { lane = "model-reuse-binding", error = error.Message }); return new(null, report, []);
+                report.Failures.Add(new { lane = "model-reuse-binding", error = error.Message });
+                return new(null, report, []);
             }
         }
 
@@ -238,7 +257,8 @@ internal static partial class CellGraphAudit
                 _navigation[cell] = (retained.Meshes, retained.Failures, retained.Cost, ++_use);
                 return (retained.Meshes, retained.Failures);
             }
-            var meshes = new List<FalloutNavigationMesh>(); var failures = new List<object>();
+            var meshes = new List<FalloutNavigationMesh>();
+            var failures = new List<object>();
             // The complete source graph independently inspects disabled and
             // orphan NAVM rows. This current-state projection uses the same
             // live disabled policy, indexed by exact winning CELL ancestry.
@@ -267,9 +287,12 @@ internal static partial class CellGraphAudit
             {
                 while (_navigation.Count >= RecentModelCount || _navigationCost + cost > budget)
                 {
-                    var oldest = _navigation.MinBy(pair => pair.Value.Use); _navigationCost -= oldest.Value.Cost; _navigation.Remove(oldest.Key);
+                    var oldest = _navigation.MinBy(pair => pair.Value.Use);
+                    _navigationCost -= oldest.Value.Cost;
+                    _navigation.Remove(oldest.Key);
                 }
-                _navigation.Add(cell, (result.Meshes, result.Failures, cost, ++_use)); _navigationCost += cost;
+                _navigation.Add(cell, (result.Meshes, result.Failures, cost, ++_use));
+                _navigationCost += cost;
             }
             return result;
         }
@@ -285,9 +308,12 @@ internal static partial class CellGraphAudit
             if (cost > RecentModelCost) return;
             while (_models.Count >= RecentModelCount || _cost + cost > RecentModelCost)
             {
-                var oldest = _models.MinBy(pair => pair.Value.Use); _cost -= oldest.Value.Cost; _models.Remove(oldest.Key);
+                var oldest = _models.MinBy(pair => pair.Value.Use);
+                _cost -= oldest.Value.Cost;
+                _models.Remove(oldest.Key);
             }
-            _models[path] = (model, cost, ++_use); _cost += cost;
+            _models[path] = (model, cost, ++_use);
+            _cost += cost;
         }
 
         internal void ValidateAppearance(FalloutNpcAppearance appearance)

@@ -27,11 +27,15 @@ internal sealed class ClassicAcmDecoder
         var channels = BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(8));
         var rate = BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(10));
         var layout = BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(12));
-        var level = layout & 15; var rows = layout >> 4;
+        var level = layout & 15;
+        var rows = layout >> 4;
         if (samples > int.MaxValue || channels == 0 || rate == 0 || rows == 0)
             throw new InvalidDataException("Classic ACM sample layout is invalid.");
         Header = new((int)samples, channels, rate, level, rows);
-        _source = source; _bit = 112; _remaining = Header.Samples; _columns = 1 << level;
+        _source = source;
+        _bit = 112;
+        _remaining = Header.Samples;
+        _columns = 1 << level;
         _block = new int[checked(_columns * rows)];
         _history = Enumerable.Range(0, level).Select(stage => new int[(_columns >> (stage + 1)) * 2]).ToArray();
     }
@@ -44,14 +48,26 @@ internal sealed class ClassicAcmDecoder
         {
             if (_available == 0)
             {
-                try { DecodeBlock(); Synthesize(); }
-                catch (InvalidDataException error) { _failure = error.Message; throw; }
-                _position = 0; _available = Math.Min(_block.Length, _remaining);
+                try
+                {
+                    DecodeBlock();
+                    Synthesize();
+                }
+                catch (InvalidDataException error)
+                {
+                    _failure = error.Message;
+                    throw;
+                }
+                _position = 0;
+                _available = Math.Min(_block.Length, _remaining);
             }
             var count = Math.Min(destination.Length - written, _available);
             for (var index = 0; index < count; index++)
                 destination[written + index] = unchecked((short)(_block[_position + index] >> Header.Level));
-            _position += count; _available -= count; _remaining -= count; written += count;
+            _position += count;
+            _available -= count;
+            _remaining -= count;
+            written += count;
         }
         return written;
     }
@@ -69,7 +85,8 @@ internal sealed class ClassicAcmDecoder
 
     private void DecodeBlock()
     {
-        var amplitudeCount = 1 << Bits(4); var step = Bits(16);
+        var amplitudeCount = 1 << Bits(4);
+        var step = Bits(16);
         for (var column = 0; column < _columns; column++)
         {
             var selector = Bits(5);
@@ -84,8 +101,16 @@ internal sealed class ClassicAcmDecoder
             }
             while (row < Header.Rows)
             {
-                if (selector == 0) { Emit(0); continue; }
-                if (selector <= 16) { Emit(Bits(selector) - (1 << (selector - 1))); continue; }
+                if (selector == 0)
+                {
+                    Emit(0);
+                    continue;
+                }
+                if (selector <= 16)
+                {
+                    Emit(Bits(selector) - (1 << (selector - 1)));
+                    continue;
+                }
                 if (selector is 19 or 22 or 29)
                 {
                     var radix = selector == 19 ? 3 : selector == 22 ? 5 : 11;
@@ -94,24 +119,43 @@ internal sealed class ClassicAcmDecoder
                     var limit = digits == 2 ? radix * radix : radix * radix * radix;
                     if (value >= limit) throw new InvalidDataException("Classic ACM packed symbol is invalid.");
                     for (var index = 0; index < digits && row < Header.Rows; index++)
-                    { Emit(value % radix - radix / 2); value /= radix; }
+                    {
+                        Emit(value % radix - radix / 2);
+                        value /= radix;
+                    }
                     continue;
                 }
                 var pairedZeros = selector is 17 or 20 or 23 or 26;
                 if (Bits(1) == 0)
                 {
-                    Emit(0); if (pairedZeros && row < Header.Rows) Emit(0);
+                    Emit(0);
+                    if (pairedZeros && row < Header.Rows) Emit(0);
                     continue;
                 }
-                if (pairedZeros && Bits(1) == 0) { Emit(0); continue; }
-                if (selector is 17 or 18) { Emit(Bits(1) == 0 ? -1 : 1); continue; }
+                if (pairedZeros && Bits(1) == 0)
+                {
+                    Emit(0);
+                    continue;
+                }
+                if (selector is 17 or 18)
+                {
+                    Emit(Bits(1) == 0 ? -1 : 1);
+                    continue;
+                }
                 if (selector is 23 or 24)
                 {
-                    if (Bits(1) == 0) { Emit(Bits(1) == 0 ? -1 : 1); continue; }
-                    var value = Bits(2); Emit(value < 2 ? value - 3 : value); continue;
+                    if (Bits(1) == 0)
+                    {
+                        Emit(Bits(1) == 0 ? -1 : 1);
+                        continue;
+                    }
+                    var value = Bits(2);
+                    Emit(value < 2 ? value - 3 : value);
+                    continue;
                 }
                 var width = selector is 20 or 21 ? 2 : 3;
-                var half = 1 << (width - 1); var encoded = Bits(width);
+                var half = 1 << (width - 1);
+                var encoded = Bits(width);
                 Emit(encoded < half ? encoded - half : encoded - half + 1);
             }
         }
@@ -131,14 +175,17 @@ internal sealed class ClassicAcmDecoder
                 var history = _history[stage];
                 for (var column = 0; column < stride; column++)
                 {
-                    var a = history[column * 2]; var b = history[column * 2 + 1];
+                    var a = history[column * 2];
+                    var b = history[column * 2 + 1];
                     for (var pair = 0; pair < length; pair += 2)
                     {
                         var at = offset + column + pair * stride;
-                        var x = _block[at]; var y = _block[at + stride];
+                        var x = _block[at];
+                        var y = _block[at + stride];
                         _block[at] = unchecked(a + 2 * b + x);
                         _block[at + stride] = unchecked(2 * x - b - y);
-                        a = x; b = y;
+                        a = x;
+                        b = y;
                     }
                     history[column * 2] = stage == 0 ? unchecked((short)a) : a;
                     history[column * 2 + 1] = stage == 0 ? unchecked((short)b) : b;

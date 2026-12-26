@@ -21,8 +21,10 @@ internal static class OwnedReferenceDoorProbe
         foreach (var stage in new[] { deniedStage, admittedStage })
         {
             using var world = new FalloutReferenceWorld(records);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(reference.FormKey).Cell); world.LoadCell(cell);
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest.FormKey, stage);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(reference.FormKey).Cell);
+            world.LoadCell(cell);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest.FormKey, stage);
             // Selected source-condition fixture, not stage execution or campaign movement.
             var effects = new List<FalloutReferenceScriptEffect>();
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effects.Add));

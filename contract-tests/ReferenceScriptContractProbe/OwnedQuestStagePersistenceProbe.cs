@@ -43,8 +43,11 @@ internal static class OwnedQuestStagePersistenceProbe
         var savedValues = Copy(world.ScriptValues.Capture());
         var savedOverrides = Copy(world.CaptureActorOverrides().ToArray());
         using var coldWorld = new FalloutReferenceWorld(records);
-        coldWorld.ScriptValues.Restore(savedValues); coldWorld.Restore(savedReferences); coldWorld.RestoreActorOverrides(savedOverrides);
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(savedQuests);
+        coldWorld.ScriptValues.Restore(savedValues);
+        coldWorld.Restore(savedReferences);
+        coldWorld.RestoreActorOverrides(savedOverrides);
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(savedQuests);
         var coldStages = new FalloutQuestStages(records, coldQuests,
             (_, _, _) => throw new InvalidDataException("Cold closed source receipt replayed a result body."),
             _ => throw new InvalidDataException("Cold closed source receipt reevaluated a predicate."), evaluateRunOn: true);

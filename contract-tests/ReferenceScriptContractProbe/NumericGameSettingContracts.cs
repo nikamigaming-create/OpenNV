@@ -13,7 +13,9 @@ internal static class NumericGameSettingContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2); header[16] = 1;
+            var header = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
+            header[16] = 1;
             const string source = "float sample\nstring_var settingName\nbegin GameMode\nlet settingName := \"fSample\"\n" +
                 "SetNumericGameSetting settingName 6.25\nset sample to GetNumericGameSetting settingName\nend";
             File.WriteAllBytes(Path.Combine(directory, "Settings.esm"), Join(Header(),
@@ -44,7 +46,8 @@ internal static class NumericGameSettingContracts
             var quests = new FalloutQuestState(records);
             var executor = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 _ => throw new InvalidDataException("Setting command invented a presentation effect.")));
-            var quest = records.GetEffective(Key(0x600)); var script = records.GetEffective(Key(0x601));
+            var quest = records.GetEffective(Key(0x600));
+            var script = records.GetEffective(Key(0x601));
             void Run(string body) => executor.ExecuteProgram(quest, script, FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             Run("SetNumericGameSetting fSample -2.5\nset sample to GetGS fSample");
             Require(quests.Variable(quest.FormKey, 1) == -2.5 && FalloutGameSettingFloats.Read(records, "fSample") == -2.5,
@@ -58,7 +61,8 @@ internal static class NumericGameSettingContracts
             Require(quests.Variable(quest.FormKey, 1) == -1, "Missing numeric query lost its documented result.");
             var revision = settings.Revision;
             foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.MaxValue }) Reject(() => settings.Set("fSample", invalid));
-            Reject(() => settings.Set("iSample", 2147483648)); Reject(() => settings.Set("uSample", -1));
+            Reject(() => settings.Set("iSample", 2147483648));
+            Reject(() => settings.Set("uSample", -1));
             Require(settings.Revision == revision && settings.Get("fSample") == -2.5, "Rejected storage conversion partially changed session state.");
             Require(FalloutGameSettingFloats.ReadRetained(records, "fGuarded", "DerivedActorState") == 1 && settings.Set("fGuarded", 1),
                 "An unchanged write invalidated retained derived state.");
@@ -76,7 +80,8 @@ internal static class NumericGameSettingContracts
             warm.Restore(snapshot);
             Require(settings.Get("fSample") == 6.25, "Warm script restoration reset session settings.");
             using var coldRecords = FalloutPluginStack.Load(directory, names);
-            var coldQuests = new FalloutQuestState(coldRecords); coldQuests.Restore(quests.Capture());
+            var coldQuests = new FalloutQuestState(coldRecords);
+            coldQuests.Restore(quests.Capture());
             var cold = new FalloutQuestScripts(coldRecords, coldQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0);
             cold.Restore(snapshot);
             Require(coldRecords.NumericSettings.Get("fSample") == 4 && coldRecords.NumericSettings.Get("iSample") == -3 &&
@@ -86,7 +91,11 @@ internal static class NumericGameSettingContracts
                 "Script setter modified winning source bytes.");
             Console.WriteLine("OPENNV_NUMERIC_GAME_SETTING_CONTRACT_PASS winning=true namedAliases=true pluginAndDeclarationOrder=true typed=true sourceCommands=true returns=true fallbackStrings=true warm=true coldReset=true invalidAtomic=true retainedConsumerGapVisible=true sourceReadonly=true parity=unverified");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static FalloutFormKey Key(uint id) => new("Settings.esm", id);
@@ -95,23 +104,34 @@ internal static class NumericGameSettingContracts
         Join(masters.Select(master => Join(Field("MAST", Text(master)), Field("DATA", new byte[8]))).ToArray()));
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
-        data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

@@ -24,7 +24,11 @@ public partial class NativePipBoyAudit : Node
                 await ExerciseNativePointerCancellation();
             }
         }
-        catch (Exception error) { GD.PushError(error.ToString()); exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            exitCode = 1;
+        }
         try
         {
             RuntimeLiveContentSource.Clear();
@@ -33,10 +37,15 @@ public partial class NativePipBoyAudit : Node
             // Godot's native object registry is still alive.
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            GC.Collect(); GC.WaitForPendingFinalizers();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        catch (Exception error) { GD.PushError("OPENNV_PIPBOY_AUDIT_CLEANUP_FAILED " + error); exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_PIPBOY_AUDIT_CLEANUP_FAILED " + error);
+            exitCode = 1;
+        }
         if (exitCode == 0)
             GD.Print(catalogOnly ? "OPENNV_RADIO_CATALOG_COMPLETE playback=unverified" :
                 inputOnly ? "OPENNV_NATIVE_PIPBOY_INPUT_LIFETIME_AUDIT_PASS cleanup=complete recording=off" :
@@ -107,8 +116,10 @@ public partial class NativePipBoyAudit : Node
             var items = FalloutCampaignInventoryResolver.Resolve(records, saved.Inventory.Select(item =>
                 new FalloutCampaignInventoryRequest(item.RuntimeFormId, item.EditorId, item.RecordType, item.Count)).ToArray(), null);
             inventory.Restore(items, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
-            var state = new FalloutPipBoyState(records, inventory); state.SetOpen(true);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
+            var state = new FalloutPipBoyState(records, inventory);
+            state.SetOpen(true);
             var values = saved.PlayerActorValues is { } valueSnapshot ? new FalloutPlayerActorValues(records, valueSnapshot) :
                 new FalloutPlayerActorValues(records, legacy: saved.Special);
             var globals = FalloutGlobalState.Read(records);
@@ -148,7 +159,11 @@ public partial class NativePipBoyAudit : Node
             {
                 menu.Select(page, index);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (menu.Error is { } error) { failures.Add($"{page}/{index}: {error}"); continue; }
+                if (menu.Error is { } error)
+                {
+                    failures.Add($"{page}/{index}: {error}");
+                    continue;
+                }
                 var children = menu.GetChildren();
                 var buttons = children.OfType<BaseButton>().Where(button => button.Visible).ToArray();
                 if (buttons.Any(button => button.Size.X <= 0 || button.Size.Y <= 0)) failures.Add($"{page}/{index}: empty button target");

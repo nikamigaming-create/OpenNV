@@ -29,7 +29,9 @@ internal sealed record FalloutActorPendingSandboxStart(FalloutFormKey Reference,
                 !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved pending Sandbox start is invalid.");
         FalloutActorFurnitureContinuation.ValidatePose(Pose);
-        Activity.Validate(); Blink?.Validate(); SourcePlacement?.Validate();
+        Activity.Validate();
+        Blink?.Validate();
+        SourcePlacement?.Validate();
         var seen = new HashSet<FalloutFormKey>();
         foreach (var replay in ReplayCooldowns)
             if (replay is null || !seen.Add(replay.Idle) || !FalloutActorFurnitureContinuation.ValidKey(replay.Idle) ||

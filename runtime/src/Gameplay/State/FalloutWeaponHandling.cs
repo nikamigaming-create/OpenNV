@@ -78,7 +78,8 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
     internal FalloutFormKey? NextAmmunition(FalloutWeaponPresentation weapon)
     {
         if (weapon.AmmoRegenerationSeconds > 0 || !weapon.HasAmmunitionSource || weapon.AmmoUse == 0 || !CanUse(weapon) || Ammunition(weapon) is not { } current) return null;
-        var kinds = weapon.Ammunition.Distinct().ToArray(); var at = Array.IndexOf(kinds, current);
+        var kinds = weapon.Ammunition.Distinct().ToArray();
+        var at = Array.IndexOf(kinds, current);
         for (var step = 1; step <= kinds.Length; step++)
             if (kinds[(at + step + kinds.Length) % kinds.Length] is var kind && kind != current && inventory.Item(kind) is { Count: > 0 }) return kind;
         return null;

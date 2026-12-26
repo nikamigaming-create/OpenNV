@@ -169,7 +169,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Takes a limb off a body whose build lets it come off.</summary>
     internal void Sever(FalloutFormKey reference, byte limb)
     {
-        var actor = Actor(reference); if (actor.Injury is not { Dead: true } injury || actor.CaptureRagdoll is not null) return;
+        var actor = Actor(reference);
+        if (actor.Injury is not { Dead: true } injury || actor.CaptureRagdoll is not null) return;
         if (injury.SeveredParts?.Contains(limb) == true || !BodyParts(reference).Parts.Any(part => part.Type == limb && (part.Flags & 1) != 0)) return;
         actor.Injury = injury with { SeveredParts = [.. injury.SeveredParts ?? [], limb] };
     }
@@ -177,9 +178,19 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Brings somebody back whole, where they lie. False when they were alive all along.</summary>
     internal bool Resurrect(FalloutFormKey reference)
     {
-        var actor = Actor(reference); if (actor.Injury?.Dead != true) return false;
-        actor.CaptureRagdoll = null; actor.Ragdoll = null; actor.Engagement = null; actor.AggroWarning = null; actor.Investigation = null; actor.EssentialKnockout = null;
-        actor.FatigueKnockout = null; actor.HitReaction = null; actor.HitKnockback = null; actor.KnockedDown = false; actor.CorpseEquipment = null;
+        var actor = Actor(reference);
+        if (actor.Injury?.Dead != true) return false;
+        actor.CaptureRagdoll = null;
+        actor.Ragdoll = null;
+        actor.Engagement = null;
+        actor.AggroWarning = null;
+        actor.Investigation = null;
+        actor.EssentialKnockout = null;
+        actor.FatigueKnockout = null;
+        actor.HitReaction = null;
+        actor.HitKnockback = null;
+        actor.KnockedDown = false;
+        actor.CorpseEquipment = null;
         actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
         actor.Injury = new(false, null, new Dictionary<byte, float>());
         MarkMoved(actor);
@@ -248,7 +259,8 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void BurstLimb(FalloutFormKey reference, byte type)
     {
-        var actor = Actor(reference); if (actor.Injury is not { Dead: true } injury) throw new InvalidOperationException("Only the dead burst.");
+        var actor = Actor(reference);
+        if (actor.Injury is not { Dead: true } injury) throw new InvalidOperationException("Only the dead burst.");
         if (!BodyParts(reference).Parts.Any(part => part.Type == type && (part.Flags & 8) != 0)) throw new NotSupportedException("The source body part does not burst.");
         actor.Injury = injury with { BurstParts = (injury.BurstParts ?? []).Append(type).Distinct().Order().ToArray() };
     }

@@ -168,7 +168,9 @@ public partial class RuntimeCoordinator
                             if (root.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query)).Count != 0) blocked++;
                         }
                         if (blocked >= bestBlocked) continue;
-                        bestBlocked = blocked; bestPosition = candidate; selectedAngle = degrees;
+                        bestBlocked = blocked;
+                        bestPosition = candidate;
+                        selectedAngle = degrees;
                         if (blocked == 0) break;
                     }
                     camera.GlobalPosition = bestPosition;
@@ -210,11 +212,13 @@ public partial class RuntimeCoordinator
                     var retirementError = DiscardNativeStagedSubtree(root);
                     if (retirementError is not null)
                     {
-                        row["status"] = "blocked"; row["retirementError"] = retirementError.Message;
+                        row["status"] = "blocked";
+                        row["retirementError"] = retirementError.Message;
                         GD.PushWarning($"OPENNV_NATIVE_GALLERY_RETIRE_BLOCKED error={retirementError.Message}");
                     }
                     if (_nativeActiveCell is { } active) _nativeReferences?.UnloadCell(active.Cell.FormKey);
-                    _nativeCurrentCellRoot = null; _nativeActiveCell = null;
+                    _nativeCurrentCellRoot = null;
+                    _nativeActiveCell = null;
                     foreach (var prototype in _nativeNifPrototypes.Values) prototype.Scene.Root.Free();
                     _nativeNifPrototypes.Clear();
                 }

@@ -23,10 +23,18 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_state.AggroWarning is not { } warning) return;
         var target = warning.Target == _records.RuntimeFormKey(0x14) ? player :
             CombatActors.SingleOrDefault(actor => actor._state.Reference == warning.Target)?._actor;
-        if (target is null) { ClearRadiusWarning(); return; }
+        if (target is null)
+        {
+            ClearRadiusWarning();
+            return;
+        }
         var warningDistance = _threat!.WarningDistance(_skeleton.UnitsToMetres);
         var distance = _actor.GlobalPosition.DistanceSquaredTo(target.GlobalPosition);
-        if (warningDistance <= 0 || distance > warningDistance * warningDistance) { ClearRadiusWarning(); return; }
+        if (warningDistance <= 0 || distance > warningDistance * warningDistance)
+        {
+            ClearRadiusWarning();
+            return;
+        }
         var maximum = checked((int)FalloutGameSettingIntegers.Read(_records, "iGuardWarnings"));
         var (next, attack) = warning.Advance(delta, WarningInterval, maximum);
         if (attack || distance <= warningDistance * warningDistance / 4)
@@ -43,7 +51,9 @@ internal sealed partial class RuntimeNativeActorCombat
             !warning.AnimationSha256!.Equals(_warningIdle.Hash, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Saved warning idle differs from the winning source.");
         StopPackageMotion();
-        Activity.SetAlerted(true); Activity.SetCombat(false); Activity.SetMovement(false, false);
+        Activity.SetAlerted(true);
+        Activity.SetCombat(false);
+        Activity.SetMovement(false, false);
         TurnToward(target.GlobalPosition, delta);
         MoveActor(Vector3.Zero, delta);
         _skeleton.ResetSourceBonePoses();

@@ -38,7 +38,9 @@ internal sealed partial class RuntimeNativeCreature
         source.Validate(_aiRecords!, _aiWorld!, Appearance.Reference!.Value, progress);
         var arrivedThroughPortal = progress.PortalArrival is not null;
         if (arrivedThroughPortal) progress = progress with { PortalArrival = null };
-        _travelPackage = source; _travelProgress = progress; _travelDestination = null;
+        _travelPackage = source;
+        _travelProgress = progress;
+        _travelDestination = null;
         _aiState!.ProcedureCaptureBlocker = retained is null || arrivedThroughPortal ? "Travel has started without its first native motion observation." : null;
     }
 
@@ -59,7 +61,10 @@ internal sealed partial class RuntimeNativeCreature
         {
             var current = source.Start(_aiRecords!, _aiWorld!, Appearance.Reference!.Value);
             if (current.Cell != progress.Cell || !current.Location.SequenceEqual(progress.Location))
-            { progress = current; _travelDestination = null; }
+            {
+                progress = current;
+                _travelDestination = null;
+            }
         }
         _travelProgress = progress;
         // A completed Travel retains its arrival/end continuation, not an
@@ -72,7 +77,9 @@ internal sealed partial class RuntimeNativeCreature
             progress.Complete ? 0 : radius, source.Running, delta, source.WeaponDrawn, requireArrivalHeight: true, sneaking: source.Sneaking);
         var arrived = !progress.Complete && IsOnFloor() && GlobalPosition.DistanceTo(destination) <= radius;
         if (arrived) progress = progress with { Complete = true };
-        _travelProgress = progress; Combat.SetTravelProgress(progress); _aiState!.ProcedureCaptureBlocker = null;
+        _travelProgress = progress;
+        Combat.SetTravelProgress(progress);
+        _aiState!.ProcedureCaptureBlocker = null;
         // Arrival is retained before any embedded end result or idle executes.
         // A failure keeps that consumed prefix with the reference script owner.
         if (progress.Complete && !source.EndsOnArrival)

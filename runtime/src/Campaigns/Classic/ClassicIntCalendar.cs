@@ -17,7 +17,8 @@ internal static class ClassicIntCalendar
             _ => throw new InvalidOperationException("Classic INT calendar has no campaign start date."),
         };
         var days = MonthDays.Take(month - 1).Sum() + day - 1 + (int)(tick / (contract.TicksPerSecond * 86400L));
-        year += days / 365; days %= 365;
+        year += days / 365;
+        days %= 365;
         for (month = 0; days >= MonthDays[month]; month++) days -= MonthDays[month];
         return (year, month + 1, days + 1);
     }

@@ -49,7 +49,9 @@ internal partial class RuntimeNativeNpc
         {
             var missing = FalloutNifTransformComponents.All & ~coverage[index];
             if (missing == FalloutNifTransformComponents.None) continue;
-            var p = node.GetBonePosePosition(index); var q = node.GetBonePoseRotation(index); var s = node.GetBonePoseScale(index);
+            var p = node.GetBonePosePosition(index);
+            var q = node.GetBonePoseRotation(index);
+            var s = node.GetBonePoseScale(index);
             bones.Add(new(index, node.GetBoneName(index).ToString(),
                 (missing & FalloutNifTransformComponents.Translation) == 0 ? null : [p.X, p.Y, p.Z],
                 (missing & FalloutNifTransformComponents.Rotation) == 0 ? null : [q.X, q.Y, q.Z, q.W],

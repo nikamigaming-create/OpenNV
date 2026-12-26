@@ -355,7 +355,9 @@ internal sealed partial class FalloutGameModeProgram
                         line = _loopEnds[line];
                     else loops.Push((line, _loopEnds[line], branches.Count));
                     break;
-                case "loop": line = loops.Pop().Start - 1; break;
+                case "loop":
+                    line = loops.Pop().Start - 1;
+                    break;
                 case "break" or "continue" when active:
                     var loop = loops.Pop();
                     while (branches.Count > loop.Branches) branches.Pop();
@@ -484,7 +486,8 @@ internal sealed partial class FalloutGameModeProgram
         }
         // A colon left at the end of a line says nothing.
         if (!Separators(line.AsSpan(at).TrimEnd().TrimEnd(':'))) throw new NotSupportedException("Script contains an unbound token.");
-        var tokens = new List<string>(); var quotedName = false;
+        var tokens = new List<string>();
+        var quotedName = false;
         foreach (Match match in matches)
         {
             if (NumberedName(tokens, match)) continue;
@@ -518,13 +521,26 @@ internal sealed partial class FalloutGameModeProgram
             var last = before[^1];
             if (match.Value == "." && line[match.Index - 1] == '"' && last.Length is >= 6 and <= 10 && last[0] == '"' &&
                 uint.TryParse(last.AsSpan(1, last.Length - 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var number))
-            { before[^1] = number.ToString("X8", CultureInfo.InvariantCulture) + "."; return true; }
+            {
+                before[^1] = number.ToString("X8", CultureInfo.InvariantCulture) + ".";
+                return true;
+            }
             // A name that begins with a digit is put in quotes: `"1EKeithREF".Disable`.
             if (match.Value == "." && line[match.Index - 1] == '"' && last.Length > 3 && last[0] == '"' && char.IsAsciiDigit(last[1]) && last.AsSpan(1, last.Length - 2).IndexOfAnyExcept(NameLetters) < 0)
-            { before[^1] = last[1..^1] + "."; quotedName = true; return true; }
-            if (quotedName && last[^1] == '.' && char.IsAsciiLetter(match.Value[0])) { before[^1] = last + match.Value; quotedName = false; return true; }
+            {
+                before[^1] = last[1..^1] + ".";
+                quotedName = true;
+                return true;
+            }
+            if (quotedName && last[^1] == '.' && char.IsAsciiLetter(match.Value[0]))
+            {
+                before[^1] = last + match.Value;
+                quotedName = false;
+                return true;
+            }
             if (last.Length != 9 || last[^1] != '.' || !char.IsAsciiLetter(match.Value[0])) return false;
-            before[^1] = last + match.Value; return true;
+            before[^1] = last + match.Value;
+            return true;
         }
 
         // Source command arguments permit optional commas. Quoted strings are
@@ -634,7 +650,12 @@ internal sealed partial class FalloutGameModeProgram
         var comment = false;
         foreach (var character in source)
         {
-            if (character is '\r' or '\n') { quoted = false; comment = false; continue; }
+            if (character is '\r' or '\n')
+            {
+                quoted = false;
+                comment = false;
+                continue;
+            }
             if (comment) continue;
             if (character == '"') quoted = !quoted;
             else if (!quoted && character == ';') comment = true;

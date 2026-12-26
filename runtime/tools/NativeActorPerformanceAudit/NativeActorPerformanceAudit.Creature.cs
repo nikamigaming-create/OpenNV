@@ -71,7 +71,9 @@ public partial class NativeActorPerformanceAudit
                 foreach (var path in appearance.Models)
                     if (!ReferenceEquals(NativeOwnedNifCache.Read(content, path, out _), NativeOwnedNifCache.Read(content, path, out _)))
                         throw new InvalidDataException("Creature source model was not reused.");
-                AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
+                AddChild(actor);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
                 if (state.QuerySpatialPlacement is null ||
                     world.SpatialPlacement(key, null, units).Position.Zip(sourcePlacement.Position).Any(pair => MathF.Abs(pair.First - pair.Second) > .01f))
                     throw new InvalidDataException("Live creature did not publish its actual source placement after attachment.");
@@ -124,11 +126,14 @@ public partial class NativeActorPerformanceAudit
             throw new InvalidDataException("Creature attachment index differs from the original source-tree scan.");
         const string syntheticName = "opennv-audit-duplicate-attachment-name";
         if (index.ContainsKey(syntheticName)) throw new InvalidDataException("Synthetic index identity collides with source tree.");
-        var first = new Node3D(); var second = new Node3D();
+        var first = new Node3D();
+        var second = new Node3D();
         try
         {
-            first.SetMeta("opennv_nif_source_name", syntheticName); second.SetMeta("opennv_nif_source_name", syntheticName);
-            actor.AddChild(first); actor.AddChild(second);
+            first.SetMeta("opennv_nif_source_name", syntheticName);
+            second.SetMeta("opennv_nif_source_name", syntheticName);
+            actor.AddChild(first);
+            actor.AddChild(second);
             if (!ReadIndex().TryGetValue(syntheticName, out var duplicate) || duplicate is not null)
                 throw new InvalidDataException("Ambiguous creature attachment was accepted as unique.");
             second.Free();

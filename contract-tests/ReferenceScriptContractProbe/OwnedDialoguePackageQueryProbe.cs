@@ -20,9 +20,11 @@ internal static class OwnedDialoguePackageQueryProbe
         if (packages.Length < 2) throw new InvalidDataException("Selected activation has no source package alternatives.");
         var quests = new FalloutQuestState(records);
         var quest = records.GetEffective(new("Fallout3.esm", 0x014e85)).FormKey;
-        quests.SetRunning(quest, true); quests.EnterStage(quest, 20);
+        quests.SetRunning(quest, true);
+        quests.EnterStage(quest, 20);
         FalloutFormKey? assignment = null;
-        var activations = 0; var queries = 0;
+        var activations = 0;
+        var queries = 0;
         var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
             effect =>
             {
@@ -33,7 +35,8 @@ internal static class OwnedDialoguePackageQueryProbe
             {
                 if (records.GetEffective(reference).Signature != "ACHR")
                     throw new InvalidDataException("Source activation package query lost its actor.");
-                queries++; return assignment;
+                queries++;
+                return assignment;
             }));
         void Activate()
         {
@@ -44,11 +47,14 @@ internal static class OwnedDialoguePackageQueryProbe
         Activate();
         if (activations != 1 || queries != packages.Length)
             throw new InvalidDataException("Source activation did not inspect the live package alternatives.");
-        assignment = packages[0]; activations = 0; queries = 0;
+        assignment = packages[0];
+        activations = 0;
+        queries = 0;
         Activate();
         if (activations != 0 || queries != 1)
             throw new InvalidDataException("Source activation ignored a matching assignment or lost short-circuit evaluation.");
-        quests.EnterStage(quest, 60); queries = 0;
+        quests.EnterStage(quest, 60);
+        queries = 0;
         Activate();
         if (activations != 1 || queries != 0 || !before.SequenceEqual(SHA256.HashData(script.ReadData())))
             throw new InvalidDataException("Source activation retained stale stage/assignment state or modified source bytes.");
@@ -66,7 +72,8 @@ internal static class OwnedDialoguePackageQueryProbe
         var conditions = topic.Infos.SelectMany(info => info.Conditions.Select(data => FalloutCondition.Read(info.Record, data)))
             .Where(condition => condition.Function == 161).ToArray();
         if (conditions.Length == 0) throw new InvalidDataException("Selected source topic has no current-package conditions.");
-        var quests = new FalloutQuestState(records); var player = records.RuntimeFormKey(0x14);
+        var quests = new FalloutQuestState(records);
+        var player = records.RuntimeFormKey(0x14);
         foreach (var condition in conditions)
         {
             var before = SHA256.HashData(condition.Owner.ReadData());
@@ -83,7 +90,11 @@ internal static class OwnedDialoguePackageQueryProbe
             if (expected != player && records.GetEffective(expected).Signature is not ("ACHR" or "ACRE"))
                 throw new InvalidDataException("Source current-package subject is not an actor reference.");
             FalloutFormKey? queried = null, fixturePackage = condition.FormArgument1;
-            FalloutFormKey? Query(FalloutFormKey reference) { queried = reference; return fixturePackage; }
+            FalloutFormKey? Query(FalloutFormKey reference)
+            {
+                queried = reference;
+                return fixturePackage;
+            }
             var context = new FalloutDialogueConditions(records, quests, actor.FormKey, identity,
                 runtime: _ => throw new InvalidOperationException("Source package query escaped its actor owner."), currentPackage: Query);
             if (context.Evaluate(condition) != 1 || queried != expected)

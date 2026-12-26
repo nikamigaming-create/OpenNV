@@ -109,14 +109,20 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
         if (!IsInsideTree() || Size.X <= 0 || Size.Y <= 0) return;
         View.Size = new Vector2I(Math.Max(1, (int)Size.X), Math.Max(1, (int)Size.Y));
         _image.Size = Size;
-        if (_pipBoy) { LayoutPipBoy(); return; }
+        if (_pipBoy)
+        {
+            LayoutPipBoy();
+            return;
+        }
         var projection = FalloutRenderedMenuProjection.Read(_settings, Size.X / Size.Y, characterCreation: true);
         Camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         Camera.Fov = 2 * MathF.Atan(projection.VerticalSlope) * 180 / MathF.PI;
-        Camera.Near = projection.Near; Camera.Far = projection.Far;
+        Camera.Near = projection.Near;
+        Camera.Far = projection.Far;
         // The native menu protocol uses two 1.57-radian axis rotations. Keep
         // this engine convention separate from the model's own source transform.
-        var c = MathF.Cos(1.57f); var s = MathF.Sin(1.57f);
+        var c = MathF.Cos(1.57f);
+        var s = MathF.Sin(1.57f);
         var rotation = new[] { c * c, s, -c * s, -s * c, c, s * s, s, 0f, c };
         _model.Transform = new Transform3D(GamebryoCoordinate.ConvertBasis(rotation, projection.ModelScale, "rendered menu"),
             GamebryoCoordinate.ConvertVector(new(projection.Depth, projection.VerticalOffset, projection.HorizontalOffset)));
@@ -135,8 +141,10 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
         {
             var projection = FalloutCameraProjection.FromReferenceFov(_settings.Number("Display", "fPipboy1stPersonFOV"),
                 _settings.Number("Display", "fNearDistance"));
-            Camera.Projection = Camera3D.ProjectionType.Perspective; Camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
-            Camera.Fov = projection.VerticalFovDegrees; Camera.Near = projection.NearGameUnits * _player.Skeleton.UnitsToMetres;
+            Camera.Projection = Camera3D.ProjectionType.Perspective;
+            Camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
+            Camera.Fov = projection.VerticalFovDegrees;
+            Camera.Near = projection.NearGameUnits * _player.Skeleton.UnitsToMetres;
             Camera.Far = 1000 * _player.Skeleton.UnitsToMetres;
             Camera.Transform = _player.SourceCamera;
             BindPipBoyScreenLight();
@@ -163,7 +171,8 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
         Camera.Projection = Camera3D.ProjectionType.Orthogonal;
         Camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         Camera.Size = MathF.Max(height * 1.45f, width * 1.45f / (Size.X / Size.Y));
-        Camera.Near = 0.01f; Camera.Far = Camera.Size * 12;
+        Camera.Near = 0.01f;
+        Camera.Far = Camera.Size * 12;
         Camera.GlobalPosition = center + normal * Camera.Size * 4;
         Camera.LookAt(center, up);
         BindAuthoredLights(_source, _model, Camera);
@@ -172,7 +181,8 @@ internal sealed partial class NativeOwnedRenderedDevice : Control
 
     internal void PosePipBoy(double seconds, float raised = 1, double? buttonSeconds = null)
     {
-        _player?.PosePipBoy(seconds, raised, buttonSeconds); LayoutPipBoy();
+        _player?.PosePipBoy(seconds, raised, buttonSeconds);
+        LayoutPipBoy();
     }
 
     private void BindPipBoyScreenLight()

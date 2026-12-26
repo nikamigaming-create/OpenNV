@@ -21,7 +21,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (new[] { _enemyObject, _packageWeapon }.FirstOrDefault(held => held is not null && held.Attachment.Visible && held.Root.Visible) is not { } weapon) return;
         try
         {
-            var place = weapon.Root.GlobalTransform; var position = place.Origin / _skeleton.UnitsToMetres;
+            var place = weapon.Root.GlobalTransform;
+            var position = place.Origin / _skeleton.UnitsToMetres;
             var rotation = GamebryoCoordinate.ReferenceEuler(place.Basis.Orthonormalized());
             if (!_world.LetGo(_state.Reference, weapon.Weapon.Form, new(_world.Placement(_state.Reference).Cell, [position.X, -position.Z, position.Y],
                 [rotation.X, rotation.Y, rotation.Z]), level, globals)) return;

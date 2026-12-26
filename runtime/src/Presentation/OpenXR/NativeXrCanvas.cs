@@ -54,7 +54,9 @@ internal sealed partial class NativeXrCanvas : Node3D
     private static float[] V(Vector3 value) => [value.X, value.Y, value.Z];
     internal NativeXrCanvas(Camera3D head)
     {
-        Name = "NativeXrMenus"; ProcessMode = ProcessModeEnum.Always; _head = head;
+        Name = "NativeXrMenus";
+        ProcessMode = ProcessModeEnum.Always;
+        _head = head;
         _view = new SubViewport
         {
             Name = "OriginalCanvas",
@@ -85,14 +87,18 @@ internal sealed partial class NativeXrCanvas : Node3D
             })
         };
         AddChild(_panel);
-        var cursorLayer = new CanvasLayer { Layer = 1000 }; _view.AddChild(cursorLayer);
+        var cursorLayer = new CanvasLayer { Layer = 1000 };
+        _view.AddChild(cursorLayer);
         _cursor = new ColorRect { Size = new(7, 7), Color = new(1, .7f, .2f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         cursorLayer.AddChild(_cursor);
     }
     /// <summary>The surface menus are read from while a headset is worn.</summary>
     private static NativeXrCanvas? _worn;
     public override void _EnterTree() => _worn = this;
-    public override void _ExitTree() { if (_worn == this) _worn = null; }
+    public override void _ExitTree()
+    {
+        if (_worn == this) _worn = null;
+    }
 
     /// <summary>
     /// Shows a menu that belongs to somebody: on the screen, or in a headset on the surface there from the start. Being moved there a moment
@@ -100,11 +106,21 @@ internal sealed partial class NativeXrCanvas : Node3D
     /// </summary>
     internal static void Show(Node owner, CanvasLayer layer)
     {
-        if (_worn is not { PreserveCanvasParents: false } worn || !IsInstanceValid(worn)) { owner.AddChild(layer); return; }
+        if (_worn is not { PreserveCanvasParents: false } worn || !IsInstanceValid(worn))
+        {
+            owner.AddChild(layer);
+            return;
+        }
         worn.AddModal(layer);
-        var release = Callable.From(() => { if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree(); });
+        var release = Callable.From(() =>
+        {
+            if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree();
+        });
         owner.Connect(Node.SignalName.TreeExiting, release);
-        layer.TreeExiting += () => { if (IsInstanceValid(owner) && owner.IsConnected(Node.SignalName.TreeExiting, release)) owner.Disconnect(Node.SignalName.TreeExiting, release); };
+        layer.TreeExiting += () =>
+        {
+            if (IsInstanceValid(owner) && owner.IsConnected(Node.SignalName.TreeExiting, release)) owner.Disconnect(Node.SignalName.TreeExiting, release);
+        };
     }
 
     internal void AddModal(CanvasLayer layer)
@@ -135,7 +151,10 @@ internal sealed partial class NativeXrCanvas : Node3D
         }
         var owner = layer.GetParent();
         layer.Reparent(_view, false);
-        var release = Callable.From(() => { if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree(); });
+        var release = Callable.From(() =>
+        {
+            if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree();
+        });
         owner.Connect(Node.SignalName.TreeExiting, release);
         layer.TreeExiting += () =>
         {
@@ -163,7 +182,8 @@ internal sealed partial class NativeXrCanvas : Node3D
                 ButtonIndex = MouseButton.Left,
                 Pressed = false
             };
-            InputOwner.PushInput(release, true); _pressed = false;
+            InputOwner.PushInput(release, true);
+            _pressed = false;
         }
         _modal = modal;
         _panel.Visible = visible;
@@ -179,7 +199,8 @@ internal sealed partial class NativeXrCanvas : Node3D
         if (tracked)
         {
             var inverse = _panel.GlobalTransform.AffineInverse();
-            var origin = inverse * aim.GlobalPosition; var direction = inverse.Basis * -aim.GlobalBasis.Z;
+            var origin = inverse * aim.GlobalPosition;
+            var direction = inverse.Basis * -aim.GlobalBasis.Z;
             var t = MathF.Abs(direction.Z) > .00001f ? -origin.Z / direction.Z : -1;
             var hit = origin + direction * t;
             if (t > 0 && MathF.Abs(hit.X) <= Width / 2 && MathF.Abs(hit.Y) <= Height / 2)
@@ -192,31 +213,41 @@ internal sealed partial class NativeXrCanvas : Node3D
             Relative = point - _pointer,
             ButtonMask = _pressed ? MouseButtonMask.Left : 0
         };
-        InputOwner.PushInput(motion, true); _pointer = point;
-        _cursor.Visible = point.X >= 0; _cursor.Position = point - _cursor.Size / 2;
+        InputOwner.PushInput(motion, true);
+        _pointer = point;
+        _cursor.Visible = point.X >= 0;
+        _cursor.Position = point - _cursor.Size / 2;
         if (_pressed == pressed) return;
         using var button = new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed };
-        InputOwner.PushInput(button, true); _pressed = pressed;
+        InputOwner.PushInput(button, true);
+        _pressed = pressed;
     }
 
     internal void Scroll(float axis, double delta)
     {
         var direction = _modal && _pointer.X >= 0 && float.IsFinite(axis) && MathF.Abs(axis) >= .6f ? Math.Sign(axis) : 0;
-        if (direction != _scrollDirection) { _scrollDirection = direction; _scrollDelay = 0; }
+        if (direction != _scrollDirection)
+        {
+            _scrollDirection = direction;
+            _scrollDelay = 0;
+        }
         if (direction == 0 || (_scrollDelay -= delta) > 0) return;
         // OpenNV controller adaptation; the original menu retains item order,
         // selected column, scrolling and transfer ownership.
         var wheel = direction > 0 ? MouseButton.WheelUp : MouseButton.WheelDown;
         using var press = new InputEventMouseButton { Position = _pointer, GlobalPosition = _pointer, ButtonIndex = wheel, Pressed = true };
         using var release = new InputEventMouseButton { Position = _pointer, GlobalPosition = _pointer, ButtonIndex = wheel, Pressed = false };
-        InputOwner.PushInput(press, true); InputOwner.PushInput(release, true);
-        _scrollDelay = .18; ++_scrollEvents;
+        InputOwner.PushInput(press, true);
+        InputOwner.PushInput(release, true);
+        _scrollDelay = .18;
+        ++_scrollEvents;
     }
 
     internal void Cancel()
     {
         using var press = new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true };
         using var release = new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape };
-        InputOwner.PushInput(press, true); InputOwner.PushInput(release, true);
+        InputOwner.PushInput(press, true);
+        InputOwner.PushInput(release, true);
     }
 }

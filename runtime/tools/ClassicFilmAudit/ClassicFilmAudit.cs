@@ -115,8 +115,16 @@ public sealed partial class ClassicFilmAudit : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var now = clock.Elapsed.TotalSeconds;
             if (Loudness() > Audible) heard ??= now;
-            if (!over && !pictured && now >= CreditsPictureAt) { pictured = true; await Keep(Credits, output); }
-            if (!over && !skipped && now >= CreditsSkipAt) { skipped = true; GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true); }
+            if (!over && !pictured && now >= CreditsPictureAt)
+            {
+                pictured = true;
+                await Keep(Credits, output);
+            }
+            if (!over && !skipped && now >= CreditsSkipAt)
+            {
+                skipped = true;
+                GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true);
+            }
             if (now > CreditsSkipAt + Patience) throw new InvalidOperationException("The key does not end the credits.");
         }
         if (GetTree().Paused) throw new InvalidOperationException("The game stands still after the credits.");

@@ -31,15 +31,25 @@ internal sealed class FalloutScriptMenus
 
     internal IDisposable Enter(uint menu)
     {
-        var previousMode = _gameMode; var previousCodes = _codes;
+        var previousMode = _gameMode;
+        var previousCodes = _codes;
         Publish(false, [menu, Category(menu)]);
-        return new Scope(() => { _gameMode = previousMode; _codes = previousCodes; });
+        return new Scope(() =>
+        {
+            _gameMode = previousMode;
+            _codes = previousCodes;
+        });
     }
 
     internal static uint Category(uint menu) => FalloutScriptEventProgram.MenuCategory(menu);
     private sealed class Scope(Action restore) : IDisposable
     {
         private Action? _restore = restore;
-        public void Dispose() { var restore = _restore; _restore = null; restore?.Invoke(); }
+        public void Dispose()
+        {
+            var restore = _restore;
+            _restore = null;
+            restore?.Invoke();
+        }
     }
 }

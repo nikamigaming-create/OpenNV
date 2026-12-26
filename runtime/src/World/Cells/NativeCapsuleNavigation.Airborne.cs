@@ -21,15 +21,22 @@ internal static partial class NativeCapsuleNavigation
             !float.IsFinite(verticalVelocity) || !float.IsFinite(gravity) || gravity <= 0 ||
             !float.IsFinite(delta) || delta <= 0 || maximumFrames <= 0 || !float.IsFinite(supportHeight) || supportHeight <= 0)
             throw new InvalidDataException("Airborne contact requires finite motion and a positive frame bound.");
-        var identity = body.GetInstanceId(); var rid = body.GetRid(); var world = body.GetWorld3D().GetInstanceId();
-        var ownerTransform = body.GlobalTransform; var ownerVelocity = body.Velocity; var ownerFloor = body.IsOnFloor();
+        var identity = body.GetInstanceId();
+        var rid = body.GetRid();
+        var world = body.GetWorld3D().GetInstanceId();
+        var ownerTransform = body.GlobalTransform;
+        var ownerVelocity = body.Velocity;
+        var ownerFloor = body.IsOnFloor();
         bool OwnerValid() => GodotObject.IsInstanceValid(body) && body.IsInsideTree() && !body.IsQueuedForDeletion() &&
             body.GetInstanceId() == identity && body.GetRid().Equals(rid) && body.GetWorld3D().GetInstanceId() == world &&
             body.GlobalTransform == ownerTransform && body.Velocity == ownerVelocity && body.IsOnFloor() == ownerFloor;
         Action BindRetirement(Action retired)
         {
             body.TreeExiting += retired;
-            return () => { if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired; };
+            return () =>
+            {
+                if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired;
+            };
         }
         return new NativeNavigationScheduledEnumerable<NativeAirContact?>(schedule,
             _ => AirborneContactCore(body, start, horizontalVelocity, verticalVelocity, gravity, delta, maximumFrames, supportHeight, resident).GetEnumerator(),
@@ -42,7 +49,9 @@ internal static partial class NativeCapsuleNavigation
     {
         using var parameters = new PhysicsTestMotionParameters3D { Margin = body.SafeMargin, MaxCollisions = 4 };
         using var result = new PhysicsTestMotionResult3D();
-        var position = start; var basis = body.GlobalBasis; var rid = body.GetRid();
+        var position = start;
+        var basis = body.GlobalBasis;
+        var rid = body.GetRid();
         for (var frame = 1; frame <= maximumFrames; frame++)
         {
             verticalVelocity = NativeCharacterGravity.AirVelocity(verticalVelocity, gravity, delta);
@@ -50,7 +59,8 @@ internal static partial class NativeCapsuleNavigation
             var destination = position + velocity * delta;
             if (!destination.IsFinite() || !resident(position) || !resident(destination))
                 throw new InvalidOperationException("Airborne contact left resident collision geometry.");
-            parameters.From = new(basis, position); parameters.Motion = velocity * delta;
+            parameters.From = new(basis, position);
+            parameters.Motion = velocity * delta;
             if (PhysicsServer3D.BodyTestMotion(rid, parameters, result))
             {
                 var contact = position + result.GetTravel();

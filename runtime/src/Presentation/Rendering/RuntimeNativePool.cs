@@ -25,7 +25,8 @@ internal sealed partial class RuntimeNativePool : Node3D
             if (!pool.IsVisibleInTree() || pool.GetWorld3D() != here) continue;
             foreach (var part in pool.GetChildren().OfType<MeshInstance3D>())
             {
-                var reach = part.GlobalTransform * part.GetAabb(); var level = reach.End.Y;
+                var reach = part.GlobalTransform * part.GetAabb();
+                var level = reach.End.Y;
                 if (level <= at.Y || known?.Level >= level || at.X < reach.Position.X || at.X > reach.End.X || at.Z < reach.Position.Z || at.Z > reach.End.Z) continue;
                 // From a little above the feet, which rest on the ground itself.
                 var from = at + Vector3.Up * .1f;
@@ -33,7 +34,8 @@ internal sealed partial class RuntimeNativePool : Node3D
                 {
                     using var query = NativeRays.Between(new(at.X, level, at.Z), from, solid);
                     if (who is CollisionObject3D own) query.Exclude = [own.GetRid()];
-                    using var hit = here.DirectSpaceState.IntersectRay(query); if (hit.Count != 0) continue;
+                    using var hit = here.DirectSpaceState.IntersectRay(query);
+                    if (hit.Count != 0) continue;
                 }
                 known = (level, pool.Kind);
             }

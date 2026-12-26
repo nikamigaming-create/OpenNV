@@ -156,8 +156,10 @@ internal static partial class NvseEventProbe
         var faultPrefix = quests.Variable(HitKey(0x100), 6);
         var oldEffects = world.Auxiliary.GetFloat(actor, "HitEvents.esm", "_hitCount");
         using var restored = new FalloutReferenceWorld(records);
-        restored.Restore(referenceState); restored.LoadCell(cell);
-        var restoredQuests = new FalloutQuestState(records); restoredQuests.Restore(questState);
+        restored.Restore(referenceState);
+        restored.LoadCell(cell);
+        var restoredQuests = new FalloutQuestState(records);
+        restoredQuests.Restore(questState);
         var restoredOwner = new FalloutQuestScripts(records, restoredQuests, new HashSet<FalloutFormKey>(),
             new FalloutPlayerInventory(), defaultProcessingDelay: .01f, references: restored, events: events);
         restoredOwner.Restore(scriptState);
@@ -204,7 +206,8 @@ internal static partial class NvseEventProbe
             .SetEquals([HitKey(0x510), HitKey(0x511)]),
             "Winning FLST members used runtime load indices instead of their declaring master table.");
         using var binding = world.BindHitDispatcher(actor => _ = executor.DispatchHitCallbacks(actor, .125));
-        world.BeforeActorHit(HitKey(0x510)); world.BeforeActorHit(HitKey(0x511));
+        world.BeforeActorHit(HitKey(0x510));
+        world.BeforeActorHit(HitKey(0x511));
         Require(quests.Variable(HitKey(0x100), 2) == 2, "Master-adjusted hit filters did not deliver to their actual actors.");
     }
 
@@ -254,8 +257,11 @@ internal static partial class NvseEventProbe
 
     private static byte[] HitFixture()
     {
-        var data = new byte[8]; data[0] = 1; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), .01f);
-        var actor = new byte[24]; actor[8] = 1;
+        var data = new byte[8];
+        data[0] = 1;
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), .01f);
+        var actor = new byte[24];
+        actor[8] = 1;
         const string declarations = "short initialized\nint calls\nref target\nfloat defaultNumber\nref defaultActor\n" +
             "int afterFault\nint late\narray_var filters\nint evaluations\nfloat elapsed\n";
         var forms = new uint[] { 0x14, 0x100, 0x210, 0x211, 0x212, 0x213, 0x214, 0x215, 0x216, 0x217, 0x400,
@@ -300,7 +306,8 @@ internal static partial class NvseEventProbe
             (0x512u, "Object", 0x401u, "REFR") }.SelectMany(reference =>
                 Record(reference.Item4, reference.Item1, Field("EDID", Text(reference.Item2))
                     .Concat(Field("NAME", BitConverter.GetBytes(reference.Item3))).Concat(Field("DATA", new byte[24])).ToArray())).ToArray();
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x500);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6);
