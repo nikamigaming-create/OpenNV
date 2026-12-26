@@ -6,7 +6,8 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
 /// <summary>Calls up everybody and everything a mission holds, as they stand when it begins.</summary>
 /// <param name="fist">The plain punch of whoever has learned no better one.</param>
-internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board, Content.TacticsItem fist)
+/// <param name="underSky">Whether it is open land and not a set of rooms.</param>
+internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board, Content.TacticsItem fist, bool underSky)
 {
     internal const string PlainPunch = "entities/weapons/punches/punchversion0.ent";
 
@@ -34,6 +35,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         Commands = Commands(),
         Areas = mission.File.Zones.Select(TacticsArea.Of).ToArray(),
         Feelings = new(mission.File),
+        Brightness = TacticsBrightness.Of(mission, underSky),
         Speeches = mission.File.Speeches,
         Rules = mission.Rules,
     }, new(chance));

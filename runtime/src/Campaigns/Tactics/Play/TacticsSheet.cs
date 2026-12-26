@@ -34,6 +34,10 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
     [JsonInclude]
     internal string File { get; init; } = "";
 
+    /// <summary>Whether they go down on a knee to shoot.</summary>
+    [JsonInclude]
+    internal bool TakesCover { get; init; }
+
     [JsonInclude]
     internal TacticsDuty Duty { get; init; }
 
@@ -81,6 +85,10 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
 
     /// <summary>How many times they have learned something special, or whether they were born with it.</summary>
     internal int Rank(string perk) => Numbers[perk];
+
+    // The manual says a brahmin and whatever is bigger is hit more easily.
+    private static readonly HashSet<string> Large = ["Brahmin", "Deathclaw", "RobotTank", "RobotBehemoth", "RobotLifter", "RobotPacification", "Tank", "Hummer", "Scouter", "APC", "DuneBuggy"];
+    internal bool IsLarge => Large.Contains(Race);
 
     /// <summary>Whether they are of a kind, such as a ghoul or a dog.</summary>
     internal bool Is(string kind) => Numbers[kind] != 0;

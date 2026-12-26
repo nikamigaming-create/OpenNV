@@ -10,5 +10,6 @@
     <Compile Include="..\..\runtime\src\Formats\Tactics\*.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Play\*.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Content\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\TacticsGround.cs" />
   </ItemGroup>
 </Project>

@@ -26,7 +26,13 @@ internal sealed class TacticsFight(TacticsPlay play)
         attacker.Mode is { } mode ? TacticsFightRules.ChanceToHit(attacker, target, attacker.Weapon!.Kind.Weapon!, mode, Measure(attacker, target, part)) : 0;
 
     private TacticsChance Measure(TacticsSoldier attacker, TacticsSoldier target, TacticsBodyPart part) =>
-        new(attacker.Spot.MetresTo(target.Spot), play.Sight.Shown(attacker, target), attacker.Spot.Y * Formats.Tactics.TacticsPoint.Metres - target.Spot.Y * Formats.Tactics.TacticsPoint.Metres, part);
+        new(attacker.Spot.MetresTo(target.Spot), play.Sight.Shown(attacker, target), attacker.Spot.Y * Formats.Tactics.TacticsPoint.Metres - target.Spot.Y * Formats.Tactics.TacticsPoint.Metres, part, InWay(attacker, target), play.Brightness.At(MiddleOf(target), play));
+
+    /// <summary>How many people stand in the line of fire.</summary>
+    private int InWay(TacticsSoldier attacker, TacticsSoldier target) =>
+        play.Soldiers.Count(other => other.IsHere && other != attacker && other != target && other.Body.Cuts(attacker.Eyes, MiddleOf(target)));
+
+    private static TacticsSpot MiddleOf(TacticsSoldier soldier) => soldier.Spot.Above(soldier.Bearing.Height / 2f);
 
     /// <summary>Goes on with an attack: waits for the points it takes, reloads, and strikes.</summary>
     internal void Pursue(TacticsSoldier attacker, TacticsAttack attack)
@@ -61,7 +67,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     {
         if (attacker.Weapon is not { } weapon || attacker.Mode is not { } mode) return TacticsRefusal.NoWeapon;
         if (!weapon.Kind.Weapon!.IsLoaded(weapon, mode) && Rounds(attacker, weapon) is null) return TacticsRefusal.NoAmmunition;
-        if (attacker.Spot.MetresTo(target.Spot) > mode.Metres) return TacticsRefusal.TooFar;
+        if (attacker.Spot.MetresTo(target.Spot) > TacticsFightRules.ReachOf(attacker, mode)) return TacticsRefusal.TooFar;
         return play.Sight.Shown(attacker, target) > 0 ? null : TacticsRefusal.NotSeen;
     }
 
@@ -80,6 +86,8 @@ internal sealed class TacticsFight(TacticsPlay play)
         var critical = hits > 0 && play.Dice.Hits(TacticsFightRules.CriticalChance(attacker, target, mode, chance));
         var harm = 0;
         for (var hit = 0; hit < hits; hit++) harm += Harm(attacker, target, kind, mode, loaded, critical && hit == 0);
+        // Whatever stops a part of the shots also takes some of their force.
+        harm = (int)MathF.Round(harm * (1 + chance.Shown) / 2);
         play.Tell(new TacticsAttacked(attacker.Slot, target.Slot, kind, mode, hits > 0, critical, harm));
         // Whoever attacks shows themselves.
         attacker.Sneaking = false;
@@ -87,6 +95,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         target.Sleeps = false;
         Blame(target, attacker);
         Hurt(target, harm, attacker);
+        if (critical && harm > 0 && target.IsHere) play.Wounds.Strike(target, part, attacker);
         if (kind.BlastMetres > 0) Blast(attacker, target, kind, mode, loaded);
         play.Turns.Attacked(attacker, target);
     }
@@ -114,7 +123,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     /// <summary>Everybody near what goes off is harmed, less the farther they are. Walls keep it away.</summary>
     private void Blast(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded)
     {
-        var middle = target.Spot.Above(target.Bearing.Height / 2f);
+        var middle = MiddleOf(target);
         foreach (var other in play.Soldiers.Where(soldier => soldier.IsHere && soldier != target).ToArray())
         {
             var metres = other.Spot.MetresTo(target.Spot);

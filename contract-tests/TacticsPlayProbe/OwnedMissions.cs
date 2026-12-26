@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Formats.Tactics;
@@ -28,8 +29,9 @@ internal static class OwnedMissions
         if (what == "list") List(content, names[0], names.ElementAtOrDefault(1));
         else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
         else if (what == "save") Fights.SaveAndLoad(content);
-        else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default);
+        else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default, reloads: !names.Contains("without"));
         else if (what == "second") Fights.Second(content);
+        else if (what == "places") Places(content, names[0]);
         else if (what == "odds") Odds.Tell(Begin(content, names[0]));
         else Fights.Training(content, names);
     }
@@ -59,13 +61,29 @@ internal static class OwnedMissions
         }
     }
 
+    private static void Places(TacticsContent content, string name)
+    {
+        var mission = content.Mission(PathOf(name));
+        foreach (var start in mission.Fixtures.Where(fixture => fixture.Part is TacticsStart)) Console.WriteLine($"{start.Placed.Slot} {start.Placed.Name} player {start.Placed.Player} {start.Part} {start.Placed.Stand?.Place} ahead {start.Placed.Stand?.Ahead}");
+        foreach (var player in mission.File.Players) Console.WriteLine($"player {player}");
+        foreach (var team in mission.File.Teams) Console.WriteLine($"team {team}");
+        for (var one = 0; one < mission.File.Players.Count; one++) Console.WriteLine(string.Join(" ", Enumerable.Range(0, mission.File.Players.Count).Select(other => mission.File.Alliances[mission.File.Players[one].Team, mission.File.Players[other].Team])));
+        Console.WriteLine($"light {mission.File.Map.Shine}, under the sky {new TacticsGround(mission.File.Map).UnderSky}, {mission.Actors.Count(actor => actor.Mind?.TakesCover == true)} of {mission.Actors.Count} take cover");
+        foreach (var rule in mission.Rules) Console.WriteLine($"rule {rule.Name}: {string.Join("; ", rule.Actions)}");
+        foreach (var member in content.Campaign.File.Forces.SelectMany(force => force.Members).Select(member => member.Entity).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!content.Install.Has(member)) Console.WriteLine($"missing {member}");
+            else if (member.Contains("/actors/", StringComparison.OrdinalIgnoreCase) && content.Actor(member) is { } actor) Console.WriteLine($"{Path.GetFileName(member)} {actor.Race} level {actor.Level} learned {actor.Abilities["experience"]} {actor.Mind?.Nature} {actor.Mind?.Tactic} always friend {actor.Role.AlwaysFriend} dead {actor.State.Dead} reward {actor.Reward} hit points {actor.Abilities["maxHitPoints"]} EN {actor.Abilities["endurance"]} smallGuns {actor.Abilities["smallGuns"]} cover {actor.Mind?.TakesCover} holds {actor.Hands.First?.Placed.Name} {actor.Things.Count} things");
+        }
+    }
+
     private static string Things(IEnumerable<TacticsGear> things) => string.Join(", ", things.Select(item => $"{item.Kind.Name}[{item.Kind.Tag}]x{item.Count}"));
 
     /// <param name="squad">Those who come along.</param>
     internal static TacticsPlay Begin(TacticsContent content, string name, ulong chance = 1, params IReadOnlyList<TacticsTraveller> squad)
     {
         var mission = content.Mission(PathOf(name));
-        var muster = new TacticsMuster(mission, new(mission.File.Map, TacticsGate.All(content.Install, mission.File.Entities)), content.Item(TacticsMuster.PlainPunch));
+        var muster = new TacticsMuster(mission, new(mission.File.Map, TacticsGate.All(content.Install, mission.File.Entities)), content.Item(TacticsMuster.PlainPunch), new TacticsGround(mission.File.Map).UnderSky);
         var play = muster.Begin(chance, squad);
         foreach (var missing in muster.Missing) Console.WriteLine($"  {name}: {missing}");
         return play;

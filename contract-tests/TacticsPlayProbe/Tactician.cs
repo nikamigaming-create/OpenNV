@@ -26,6 +26,17 @@ internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = nul
     // Whom nobody finds a way to is left alone for a while.
     private const double GiveUpSeconds = 60;
 
+    // From here on whoever shoots lies down for it.
+    private const float LieMetres = 10;
+    // How far somebody runs for cover, how much of them it has to hide, and how long they stay there.
+    private const int CoverUnits = 24, CoverSteps = 3;
+    private const float WorthRunning = .3f;
+    private const double SecondsInCover = 12;
+    private static readonly float[] Parts = [.15f, .4f, .65f, .9f];
+    private readonly Dictionary<int, double> _covered = [];
+    private const int MostSearches = 4;
+    private readonly Dictionary<int, int> _searches = [];
+
     private const double SecondsBetweenSaves = 15;
     // Whoever has loaded a game so often without luck goes back to the one before it.
     private const int TriesEach = 4, MostLoads = 120;
@@ -110,6 +121,8 @@ internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = nul
         _done.Clear();
         _done.UnionWith(kept.Done);
         _given.Clear();
+        _covered.Clear();
+        _searches.Clear();
         _leader = null;
         // The dice are saved as well, so it takes a moment's waiting for other luck.
         Wait(Loads * TacticsPlay.Tick);
@@ -211,11 +224,14 @@ internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = nul
         {
             var taker = squad.MinBy(soldier => soldier.Spot.MetresTo(spot))!;
             if (taker.Spot.MetresTo(spot) > reach) return false;
-            _done.Add(slot);
             play.Command.Choose([taker]);
             play.Command.Touch(slot);
             for (var patience = play.Seconds + GatherMetres * 2 + taker.Spot.MetresTo(spot); taker.Task is not null && taker.IsHere && play.Seconds < patience;) Wait(Moment);
-            if (play.Story.Screen is not null && taker.IsHere && taker.Spot.MetresTo(spot) < 3) Share(slot, squad);
+            var isThere = play.Story.Screen is not null && taker.IsHere && taker.Spot.MetresTo(spot) < 3;
+            if (isThere) Share(slot, squad);
+            // A fight may have come between. Then there is another time for it, or a key would be lost.
+            var tries = _searches[slot] = _searches.GetValueOrDefault(slot) + 1;
+            if (isThere || tries >= MostSearches) _done.Add(slot);
             play.Story.CloseScreen();
             return true;
         }
@@ -241,7 +257,7 @@ internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = nul
         var squad = Ready.OrderBy(soldier => soldier.Spot.MetresTo(target.Spot)).ToArray();
         if (squad.Length == 0) return;
         var fights = false;
-        foreach (var soldier in squad) fights |= soldier.Task is TacticsAttack || Shoot(soldier);
+        foreach (var soldier in squad) fights |= soldier.Task is TacticsAttack || IsRunningForCover(soldier) || Hide(soldier) || Shoot(soldier);
         var first = squad.FirstOrDefault(soldier => soldier.Slot == _leader) ?? squad[0];
         foreach (var other in squad.Where(soldier => soldier != first && soldier.Task is null && soldier.Spot.MetresTo(first.Spot) > TogetherMetres))
         {
@@ -269,11 +285,55 @@ internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = nul
         var best = Best(soldier);
         if (best.Chance < GoodChance) return false;
         play.Command.Choose([soldier]);
-        Kneel(soldier.Mode is { Metres: >= LongReach });
-        // Whoever is on their knees may not see over what lies between.
-        if (play.Fight.ChanceToHit(soldier, best.Enemy) < GoodChance) Kneel(false);
+        play.Command.Take(BestStance(soldier, best.Enemy));
         play.Command.Attack(best.Enemy, again: true);
         return true;
+    }
+
+    /// <summary>As low as one can get and still hit: lying down from afar, on a knee nearer by. Whoever is low may not see over what lies between.</summary>
+    private TacticsStance BestStance(TacticsSoldier soldier, TacticsSoldier enemy)
+    {
+        var now = soldier.Stance;
+        int From(TacticsStance stance)
+        {
+            soldier.Stance = stance;
+            return play.Fight.ChanceToHit(soldier, enemy);
+        }
+        var low = enemy.Spot.MetresTo(soldier.Spot) > LieMetres && !play.Turns.IsOn ? TacticsStance.Prone : TacticsStance.Crouch;
+        var standing = From(TacticsStance.Stand);
+        var best = From(low) >= standing ? low : From(TacticsStance.Crouch) >= standing ? TacticsStance.Crouch : TacticsStance.Stand;
+        soldier.Stance = now;
+        return best;
+    }
+
+    private bool IsRunningForCover(TacticsSoldier soldier) => soldier.Task is TacticsWalk && _covered.GetValueOrDefault(soldier.Slot) > play.Seconds;
+
+    /// <summary>Runs behind something near by that hides more of them from whoever could shoot at them, and from where they can still shoot.</summary>
+    private bool Hide(TacticsSoldier soldier)
+    {
+        if (play.Turns.IsOn || soldier.Task is not null || _covered.GetValueOrDefault(soldier.Slot) > play.Seconds) return false;
+        var shooters = play.Soldiers.Where(other => other.IsHere && play.AreEnemies(soldier, other) && other.Mode is { Metres: > TogetherMetres } && play.Sight.Sees(other, soldier)).ToArray();
+        if (shooters.Length == 0) return false;
+        _covered[soldier.Slot] = play.Seconds + SecondsInCover;
+        var (kneeling, here) = (TacticsBearing.Of(TacticsStance.Crouch), soldier.Foothold);
+        // How much of somebody on a knee all of them together see.
+        float Seen(TacticsSpot spot) => shooters.Sum(shooter => Parts.Count(height => play.Board.IsClear(shooter.Eyes, spot.Above(kneeling.Height * height)))) / (float)(shooters.Length * Parts.Length);
+        var open = Seen(here.Spot);
+        TacticsFoothold? best = null;
+        var least = open - WorthRunning;
+        for (var z = -CoverUnits; z <= CoverUnits; z += CoverSteps)
+            for (var x = -CoverUnits; x <= CoverUnits; x += CoverSteps)
+            {
+                if (!play.Board.TryStand(here.X + x, here.Z + z, here.Y, kneeling.Height, out var place) || play.Soldiers.Any(other => other != soldier && other.IsHere && other.Spot.MetresTo(place.Spot) < 1)) continue;
+                var seen = Seen(place.Spot);
+                // From a place that hides everything nobody can shoot either.
+                if (seen <= 0 || seen > least || !shooters.Any(shooter => play.Board.IsClear(place.Spot.Above(kneeling.EyeHeight), shooter.Eyes))) continue;
+                (best, least) = (place, seen - .01f);
+            }
+        if (best is not { } cover) return false;
+        play.Command.Choose([soldier]);
+        play.Command.MoveTo(cover.Spot, runs: true);
+        return soldier.Task is TacticsWalk;
     }
 
     /// <summary>The enemy somebody hits most easily.</summary>

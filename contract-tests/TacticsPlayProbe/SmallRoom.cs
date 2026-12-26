@@ -6,7 +6,7 @@ namespace OpenNV.TacticsPlayProbe;
 /// <summary>Two rooms with a door between them. A soldier stands in one, and a target with nothing to defend itself in the other.</summary>
 internal static class SmallRoom
 {
-    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4;
+    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
 
     internal static void Run()
     {
@@ -21,6 +21,9 @@ internal static class SmallRoom
         FightsByTurns(TacticsFightMode.Squad);
         ShootsAtWhoeverMoves();
         LearnsAndRemembers();
+        HitsLessFromAfar();
+        HidesBehindPeopleAndDarkness();
+        SuffersFromBadHits();
     }
 
     /// <summary>A fight by turns begins with the first blow, waits for the player, and gives back the points with every round.</summary>
@@ -167,6 +170,75 @@ internal static class SmallRoom
         Check.That(play.TakeHappenings() is [TacticsRefused { Why: TacticsRefusal.NoWay }], "and the soldier says so");
     }
 
+    /// <summary>The class of a weapon says from where on the distance counts.</summary>
+    private static void HitsLessFromAfar()
+    {
+        var play = Begin(locked: false);
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var mode = soldier.Mode! with { Metres = 60 };
+        int Chance(TacticsArmsMode with, float metres) => TacticsFightRules.ChanceToHit(soldier, target, soldier.Weapon!.Kind.Weapon!, with, new(metres, 1, 0, TacticsBodyPart.Torso));
+        var free = soldier.Perception * TacticsWeaponTable.MetresEachPerception("Short");
+        Check.That(Chance(mode, free) == Chance(mode, free - 2), "what the eyes are good for costs nothing");
+        Check.That(Chance(mode, free) - Chance(mode, free + 5) == 20, "and every metre beyond it four in a hundred");
+        var scoped = mode with { MetresEachPerception = TacticsWeaponTable.MetresEachPerception("Scoped") };
+        Check.That(Chance(scoped, free + 5) == Chance(mode, free), "a scope sees further");
+        var thrown = mode with { Skill = TacticsSkill.Throwing };
+        Check.That(TacticsFightRules.ReachOf(soldier, thrown) == soldier.Sheet[TacticsStat.Strength] * 3, "nobody throws further than they are strong");
+    }
+
+    private static void HidesBehindPeopleAndDarkness()
+    {
+        var play = Begin(locked: false);
+        play.Gate(Door)!.IsOpen = true;
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var open = play.Fight.ChanceToHit(soldier, target);
+        var bystander = Stand(new(Bystander, new("bystander", "", 2, "Human", "", false, 0, "Dummy", false, soldier.Sheet.Numbers)) { HitPoints = 10 }, 31, 40);
+        var crowded = Begin(locked: false, others: [bystander]);
+        crowded.Gate(Door)!.IsOpen = true;
+        Check.That(open - crowded.Fight.ChanceToHit(crowded.Soldier(Soldier)!, crowded.Soldier(Target)!) == 10, "somebody in the way costs ten in a hundred");
+        var lamp = new TacticsGleam(Chest, target.Spot.Above(10), 6, 1);
+        var dark = Begin(locked: false, brightness: new(0, []));
+        dark.Gate(Door)!.IsOpen = true;
+        var lit = Begin(locked: false, brightness: new(0, [lamp]));
+        lit.Gate(Door)!.IsOpen = true;
+        var (unseen, seen) = (dark.Fight.ChanceToHit(dark.Soldier(Soldier)!, dark.Soldier(Target)!), lit.Fight.ChanceToHit(lit.Soldier(Soldier)!, lit.Soldier(Target)!));
+        Check.That(open - unseen == 40 && seen > unseen && seen < open, $"darkness hides, and a lamp gives away: {open}, {seen}, {unseen}");
+    }
+
+    /// <summary>What bad hits leave behind hinders, goes into a saved game, and passes by itself or with a doctor.</summary>
+    private static void SuffersFromBadHits()
+    {
+        var play = Begin(locked: false);
+        play.Gate(Door)!.IsOpen = true;
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var whole = play.Fight.ChanceToHit(soldier, target);
+        soldier.Injuries = TacticsInjury.RightArm;
+        Check.That(whole - play.Fight.ChanceToHit(soldier, target) == 20, "with one arm it is harder to aim");
+        soldier.Injuries = TacticsInjury.Arms;
+        Check.That(soldier.Weapon?.Kind.Name != "gun", "without arms nobody holds a gun");
+        soldier.Injuries = TacticsInjury.Legs;
+        play.Command.Choose([soldier]);
+        play.Command.MoveTo(new(31, 1, 20), runs: false);
+        Check.That(soldier.Task is null && play.TakeHappenings().OfType<TacticsRefused>().Single().Why == TacticsRefusal.Crippled, "without legs nobody walks");
+        var kept = play.Save("", []).Write();
+        TacticsWounds.Mend(soldier);
+        play.Restore(TacticsSave.Read(kept));
+        Check.That(play.Soldier(Soldier)!.Injuries == TacticsInjury.Legs, "a saved game remembers it");
+        (soldier.Injuries, soldier.RecoversAt) = (TacticsInjury.KnockedOut | TacticsInjury.LeftArm, play.Seconds + 5);
+        Check.That(!play.Turns.MayAct(soldier), "whoever is out cold does nothing");
+        play.Advance(6);
+        Check.That(soldier.Injuries == TacticsInjury.LeftArm && play.Turns.MayAct(soldier), "they wake up, but the arm needs a doctor");
+        void Batter(TacticsPlay where)
+        {
+            for (var blow = 0; blow < 200; blow++) where.Wounds.Strike(where.Soldier(Target)!, TacticsBodyPart.LeftLeg, where.Soldier(Soldier)!);
+        }
+        Batter(play);
+        Check.That(target.Injuries == TacticsInjury.None, "a dummy has no bones to break");
+        var armed = Begin(locked: false, isArmed: true);
+        Batter(armed);
+        Check.That(armed.Soldier(Target)!.Injuries.HasFlag(TacticsInjury.LeftLeg) && !armed.Soldier(Target)!.IsDead, "a bad hit on a leg breaks it and kills nobody");
+    }
+
     private static void ShootsTheTarget()
     {
         var play = Begin(locked: false);
@@ -222,7 +294,7 @@ internal static class SmallRoom
     }
 
     /// <param name="isArmed">Whether the target is somebody who fights back.</param>
-    private static TacticsPlay Begin(bool locked, bool isArmed = false)
+    private static TacticsPlay Begin(bool locked, bool isArmed = false, TacticsSoldier[]? others = null, TacticsBrightness? brightness = null)
     {
         var gate = new TacticsGate(Door, "door", new(new(DoorFrom, 1, Wall), new(DoorTo, 11, Wall + 2)), seenThrough: false, difficulty: 0) { IsLocked = locked };
         var board = new TacticsBoard(Map(), [gate]);
@@ -236,7 +308,7 @@ internal static class SmallRoom
         var target = Stand(new(Target, new("target", "", 2, "Human", "", false, 10, isArmed ? "Aggressive" : "Dummy", false, numbers)) { HitPoints = isArmed ? 200 : new TacticsSheet("", "", 2, "", "", false, 0, "", false, numbers).MostHitPoints }, 31, 50);
         if (isArmed) (target.Hands[0], target.Ahead) = (new(13, gun) { Left = 4, Loaded = rounds }, new(0, 0, -1));
         var chest = new TacticsStore(Chest, "chest", new(50, 1, 10), lies: false) { Items = [new(12, rounds)] };
-        return new(new() { Board = board, Soldiers = [soldier, target], Stores = [chest], Feelings = new(Strangers()) }, new(7));
+        return new(new() { Board = board, Soldiers = [soldier, target, .. others ?? []], Stores = [chest], Feelings = new(Strangers()), Brightness = brightness ?? TacticsBrightness.Daylight }, new(7));
     }
 
     /// <summary>The seven numbers everybody is made of, written as a file has them.</summary>

@@ -14,6 +14,7 @@ internal sealed class TacticsRecruiter(TacticsItem fist)
         {
             // Everybody is told to hold their place who is not told anything else.
             Holds = nature == "Turret" || actor.Mind?.Tactic is null or "Hold",
+            TakesCover = actor.Mind?.TakesCover ?? false,
             File = placed.File ?? file,
             Duty = actor.Role.Recruiter ? TacticsDuty.Recruiter : actor.Role.Quartermaster ? TacticsDuty.Quartermaster : TacticsDuty.None,
             Trades = actor.Role.Trades,

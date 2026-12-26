@@ -153,6 +153,7 @@ internal sealed partial class TacticsScene : Node3D
         switch (happening)
         {
             case TacticsAttacked attack: Mark(play, attack.Target, attack.Hit ? attack.Harm.ToString() : "miss", attack.Critical ? TacticsArt.Bright : attack.Hit ? TacticsArt.Bad : TacticsArt.Pale); break;
+            case TacticsInjured injured: Mark(play, injured.Soldier, _setup.Content.Texts["combat"][injured.Injury.HasFlag(TacticsInjury.KnockedOut) ? "POPUP_knockOut" : $"POPUP_injury{injured.Part}"] ?? injured.Injury.ToString(), TacticsArt.Bright); break;
             case TacticsBlasted blast: Mark(play, blast.Target, blast.Harm.ToString(), TacticsArt.Bad); break;
             case TacticsSpoke spoke when play.Soldier(spoke.Soldier) is { } speaker && _people.IsShown(speaker): _marks.Speech(_people.PlaceOf(speaker), _setup.TextOf(spoke.Text)); break;
             case TacticsGateMoved moved when _world.Doors.TryGetValue(moved.Gate, out var door): door.Move(moved.Open, Nearest(play, door.Place)); break;
@@ -209,6 +210,7 @@ internal sealed partial class TacticsScene : Node3D
         TacticsRefusal.NoKit => "I need a kit for that",
         TacticsRefusal.NoPoints => "I have too few action points left",
         TacticsRefusal.NotNow => "not now",
+        TacticsRefusal.Crippled => "I cannot walk",
         _ => "that will not work",
     };
 

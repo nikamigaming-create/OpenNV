@@ -18,6 +18,14 @@ internal static class TacticsWeaponTable
         _ => 4,
     };
 
+    /// <summary>The files put every way of shooting into a class. Fallout 2 has the same three, and there each point of perception is worth so many fields, which are a metre wide.</summary>
+    internal static int MetresEachPerception(string rangeClass) => rangeClass switch
+    {
+        "Long" => 4,
+        "Scoped" => 5,
+        _ => 2,
+    };
+
     /// <summary>How rounds deal with armour: what share of it still counts, and how much harm they do to what is left bare.</summary>
     internal static (float Armour, float Harm) Rounds(string variant) => variant switch
     {
