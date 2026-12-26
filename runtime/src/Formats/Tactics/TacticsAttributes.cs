@@ -65,6 +65,9 @@ internal sealed class TacticsAttributes
         NotUnderstood = notUnderstood;
     }
 
+    /// <summary>Numbers that were written down elsewhere, such as in a save.</summary>
+    internal static TacticsAttributes Of(IReadOnlyDictionary<string, int> values) => new(new(values, StringComparer.Ordinal), []);
+
     internal int this[string name] => _values.GetValueOrDefault(name);
 
     internal IReadOnlyDictionary<string, int> Values => _values;

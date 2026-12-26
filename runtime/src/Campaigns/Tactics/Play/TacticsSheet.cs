@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
@@ -11,6 +12,9 @@ internal enum TacticsSkill
     Lockpick, Steal, Traps, Science, Repair, Pilot, Barter, Gambling, Outdoorsman,
 }
 
+/// <summary>What somebody does for the squad in a bunker.</summary>
+internal enum TacticsDuty { None, Recruiter, Quartermaster }
+
 /// <summary>What a blow does harm with.</summary>
 internal enum TacticsHarm { Normal, Energy, Fire, Gas, Explode, Electrical }
 
@@ -23,7 +27,19 @@ internal enum TacticsHarm { Normal, Energy, Fire, Gas, Explode, Electrical }
 internal sealed record TacticsSheet(string Name, string Tag, int Player, string Race, string Sprite, bool Female, int Experience, string Nature, bool AlwaysFriendly, TacticsAttributes Numbers)
 {
     /// <summary>Whether they stay at their post whatever comes.</summary>
+    [JsonInclude]
     internal bool Holds { get; init; }
+
+    [JsonInclude]
+    internal TacticsDuty Duty { get; init; }
+
+    /// <summary>Whether one can buy from them and sell to them.</summary>
+    [JsonInclude]
+    internal bool Trades { get; init; }
+
+    /// <summary>Whether they pay in the money of the Brotherhood and not in that of the wasteland.</summary>
+    [JsonInclude]
+    internal bool PaysInScrip { get; init; }
 
     // The game's texts give the starting value of each skill as a share and a sum of statistics. These follow the order of the skills.
     private static readonly (int Usual, int Times, TacticsStat One, TacticsStat? Other)[] Beginnings =

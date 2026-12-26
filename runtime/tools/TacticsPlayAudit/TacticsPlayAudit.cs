@@ -11,15 +11,16 @@ namespace OpenNV.Runtime.Tools;
 
 /// <summary>
 /// Plays a mission of an owned Fallout Tactics with the mouse and the keys a player has, as a list of steps says, and writes down what came of it.
-/// Arguments: install folder, mission, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
+/// Arguments: install folder, mission or saved game, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
 /// wait SECONDS; key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
+/// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
 /// leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); picture NAME.
 /// Fails when an error comes up or a step is not known.
 /// </summary>
 public sealed partial class TacticsPlayAudit : Node3D
 {
     private readonly List<double> _frames = [];
-    private TacticsScene _game = null!;
+    private TacticsTour _tour = null!;
     private string? _pictures;
     private Vector2 _mouse;
 
@@ -45,21 +46,21 @@ public sealed partial class TacticsPlayAudit : Node3D
     {
         var clock = Stopwatch.StartNew();
         var install = new TacticsInstall(installRoot);
-        var setup = TacticsSetup.Read(new TacticsContent(install), mission, TacticsSetup.CompanionsOf(mission));
-        var read = clock.ElapsedMilliseconds;
-        _game = new(setup, saveFile: null, atEyeLevel: false);
-        AddChild(_game);
-        var built = clock.ElapsedMilliseconds;
         var maker = new TacticsBodyMaker(install, newVegasRoot);
         TreeExited += maker.Dispose;
         TreeExited += install.Dispose;
-        await _game.Begin(maker, (_, _) => { });
-        GD.Print($"TACTICS_PLAY_WORLD read={read}ms built={built - read}ms people={_game.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds - built}ms");
+        var isSave = mission.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        _tour = new(new(install), maker, isSave ? mission : null, atEyeLevel: false);
+        AddChild(_tour);
+        await _tour.Begin(mission);
+        GD.Print($"TACTICS_PLAY_WORLD people={_tour.Scene?.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds} ms");
     }
+
+    private TacticsScene Game => _tour.Scene ?? throw new InvalidOperationException("The squad is in no mission.");
 
     public override void _Process(double delta)
     {
-        if (_game?.Play is not null) _frames.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000);
+        if (_tour?.Scene?.Play is not null) _frames.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000);
     }
 
     private async Task Do(string[] step)
@@ -75,7 +76,18 @@ public sealed partial class TacticsPlayAudit : Node3D
                 break;
             case "down": Press(step[1], true); break;
             case "up": Press(step[1], false); break;
-            case "answer": _game.Windows.Answer(); break;
+            case "talk":
+                Game.Play!.Command.Choose(Game.Play.Command.Members);
+                Game.Play.Command.Touch((int)Number(1));
+                break;
+            case "leave":
+                foreach (var soldier in Game.Play!.Command.Members) Game.Play.Legs.Send(soldier, Game.Play.Board.Exits.MinBy(exit => exit.MetresTo(soldier.Spot)), 0, runs: true);
+                break;
+            case "travel":
+                var goal = _tour.Journey.Open.Single(place => place.Name!.EndsWith(step[1], StringComparison.OrdinalIgnoreCase));
+                _tour.Atlas!.Go(goal);
+                break;
+            case "answer": Game.Windows.Answer(); break;
             case "point":
                 _mouse = GetViewport().GetVisibleRect().Size * new Vector2(Number(1), Number(2));
                 Input.WarpMouse(_mouse);
@@ -87,7 +99,7 @@ public sealed partial class TacticsPlayAudit : Node3D
                 Click(false);
                 break;
             case "turn": Input.ParseInputEvent(new InputEventMouseMotion { Relative = new(Number(1), Number(2)) }); break;
-            case "leader": _game.Hand.LookAt(_game.Play!.Soldier((int)Number(1))!.Spot.Metres()); break;
+            case "leader": Game.Hand.LookAt(Game.Play!.Soldier((int)Number(1))!.Spot.Metres()); break;
             case "door": UseDoor(); break;
             case "see": See(); break;
             case "picture": await Picture(step[1]); break;
@@ -106,18 +118,18 @@ public sealed partial class TacticsPlayAudit : Node3D
 
     private void UseDoor()
     {
-        var play = _game.Play!;
+        var play = Game.Play!;
         var hero = play.Command.Chosen[0];
         if (play.Board.Gates.Where(gate => !gate.IsLocked && !gate.IsOpen).MinBy(gate => gate.Box.From.MetresTo(hero.Spot)) is not { } door) throw new InvalidOperationException("There is no door to open.");
         GD.Print($"TACTICS_PLAY_DOOR {door.Slot} {door.Box.From.MetresTo(hero.Spot):f1} m away at {door.Box.From.Metres()}");
         play.Command.Touch(door.Slot);
-        _game.Hand.LookAt(door.Box.From.Metres());
+        Game.Hand.LookAt(door.Box.From.Metres());
     }
 
     private void See()
     {
-        var play = _game.Play!;
-        GD.Print($"TACTICS_PLAY_SEE {play.Seconds:f1}s window={_game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={_game.Hand.Pointed.Target} {_game.Hand.Pointed.Spot.Metres()} cut={_game.Hand.CutHeight}");
+        var play = Game.Play!;
+        GD.Print($"TACTICS_PLAY_SEE {play.Seconds:f1}s window={Game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={Game.Hand.Pointed.Target} {Game.Hand.Pointed.Spot.Metres()} cut={Game.Hand.CutHeight}");
         foreach (var soldier in play.Command.Members)
             GD.Print($"TACTICS_PLAY_SQUAD {soldier.Slot} {soldier.Sheet.Name} at {soldier.Spot.Metres()} {soldier.Stance} hp={soldier.HitPoints} ap={soldier.ActionPoints:f0} task={soldier.Task?.GetType().Name ?? "none"} chosen={play.Command.IsChosen(soldier)}");
     }

@@ -97,6 +97,21 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal float Weight => Carried.Sum(item => item.Weight);
     internal IEnumerable<TacticsGear> Carried => Pack.Concat(Hands.OfType<TacticsGear>()).Concat(Armour is null ? [] : [Armour]);
 
+    /// <summary>Puts something into the pack, onto a heap of its like if there is one.</summary>
+    internal void Stow(TacticsGear gear)
+    {
+        if (Pack.Find(gear.IsLike) is { } heap) heap.Count += gear.Count;
+        else Pack.Add(gear);
+    }
+
+    /// <summary>Dies. What they held and wore lies with the rest of their things, for whoever wants it.</summary>
+    internal void Fall()
+    {
+        (HitPoints, Task, IsMoving, Stance) = (0, null, false, TacticsStance.Prone);
+        foreach (var held in Hands.Append(Armour).OfType<TacticsGear>()) Pack.Add(held);
+        (Hands[0], Hands[1], Armour) = (null, null, null);
+    }
+
     internal void Heal(int points) => HitPoints = Math.Min(HitPoints + points, Sheet.MostHitPoints);
 
     internal void Face(TacticsSpot target)

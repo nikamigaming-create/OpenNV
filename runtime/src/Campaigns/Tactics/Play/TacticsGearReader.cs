@@ -10,13 +10,16 @@ internal sealed class TacticsGearReader
     {
         if (item is null) return null;
         var kind = KindOf(item);
-        var slot = item.Placed.Slot > 0 ? item.Placed.Slot : --_unnumbered;
+        var slot = item.Placed.Slot > 0 ? item.Placed.Slot : NextNumber();
         var gear = new TacticsGear(slot, kind) { Count = Math.Max(count, item.Count) };
         // Whoever carries a gun at the start has it loaded with what its maker meant for it.
         if (item.Use is Content.TacticsWeapon weapon && kind.Weapon is { Calibre.Length: > 0 } gun) (gear.Left, gear.Loaded) = (gun.Magazine, UsualRounds(weapon, gun));
         if (item.Use is Content.TacticsSkillAid kit) gear.Left = kit.Left ?? kit.Uses ?? 1;
         return gear;
     }
+
+    /// <summary>A number for a thing that comes from another mission.</summary>
+    internal int NextNumber() => --_unnumbered;
 
     internal List<TacticsGear> Pack(IEnumerable<Content.TacticsCarried> things) => things.Select(carried => Gear(carried.Item, carried.Count)!).ToList();
 

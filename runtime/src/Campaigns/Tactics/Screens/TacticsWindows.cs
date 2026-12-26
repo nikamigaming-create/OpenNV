@@ -8,12 +8,16 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 /// <summary>Everything that lies over the world: the squad bar, and one window at a time.</summary>
 internal sealed partial class TacticsWindows : CanvasLayer
 {
-    private const string Won = "World Map";
+    // The first leads on, the second ends the whole campaign.
+    private const string Won = "World Map", WonAll = "Win Screen";
 
     private readonly TacticsSetup _setup;
     private readonly TacticsSoundstage _sounds;
     private readonly TacticsArt _art;
     private readonly TacticsBar _bar;
+    private readonly TacticsJourney _journey;
+    // Whom one of the squad has spoken to, for the window that comes after the talk.
+    private (TacticsSoldier Member, TacticsSoldier Host)? _met;
     private TacticsPlay _play = null!;
     private Control? _window;
     private bool _filmRuns, _toldEnd;
@@ -23,9 +27,9 @@ internal sealed partial class TacticsWindows : CanvasLayer
 
     internal bool IsOpen => _window is not null || _filmRuns;
 
-    internal TacticsWindows(TacticsSetup setup, TacticsSoundstage sounds)
+    internal TacticsWindows(TacticsSetup setup, TacticsSoundstage sounds, TacticsJourney journey)
     {
-        (_setup, _sounds, Layer) = (setup, sounds, 10);
+        (_setup, _sounds, _journey, Layer) = (setup, sounds, journey, 10);
         _art = new(setup.Content.Install);
         _bar = new(_art, Ask);
         AddChild(_bar);
@@ -33,7 +37,7 @@ internal sealed partial class TacticsWindows : CanvasLayer
 
     internal void Take(TacticsPlay play)
     {
-        (_play, _toldEnd) = (play, false);
+        (_play, _toldEnd, _met) = (play, false, null);
         Close();
     }
 
@@ -49,6 +53,17 @@ internal sealed partial class TacticsWindows : CanvasLayer
         if (IsOpen) return;
         if (_play.Story.Windows.TryPeek(out var window)) Show(window);
         else if (_play.Story.End is { } end && !_toldEnd) ShowEnd(end);
+        else if (_met is { } met) Open(met.Member, met.Host);
+    }
+
+    /// <summary>Somebody who trades or keeps the recruits has been spoken to. What they have is shown once they have said their piece.</summary>
+    internal void Meet(TacticsSoldier member, TacticsSoldier host) => _met = (member, host);
+
+    private void Open(TacticsSoldier member, TacticsSoldier host)
+    {
+        _met = null;
+        if (host.Sheet.Duty == TacticsDuty.Recruiter) Open(new TacticsRoster(_play, _journey, _setup.NameOf, Close));
+        else Open(new TacticsShop(_journey.Trade(_play, member, host), member, _setup.NameOf, Close));
     }
 
     /// <summary>What the squad is told before the mission begins, if anything.</summary>
@@ -82,9 +97,21 @@ internal sealed partial class TacticsWindows : CanvasLayer
     {
         _toldEnd = true;
         var story = _play.Story;
-        var won = end == Won;
-        var told = won ? story.Debriefing.Values.Select(_setup.TextOf).Append($"Experience: {story.Experience}") : story.DeathText is { } text ? [_setup.TextOf(text)] : [];
-        Open(new TacticsPage(won ? "Mission accomplished" : "The mission has failed", string.Join("\n\n", told), null, Answer("Again", "again"), Answer("Load", "load"), Answer("Leave", "leave")));
+        var isWon = end is Won or WonAll;
+        // Nobody makes words about leaving a bunker.
+        if (end == Won && story is { Debriefing.Count: 0, Experience: 0 })
+        {
+            Ask("finish");
+            return;
+        }
+        if (isWon)
+        {
+            var done = story.Debriefing.Values.Select(_setup.TextOf).Append($"Experience: {story.Experience}");
+            Open(new TacticsPage("Mission accomplished", string.Join("\n\n", done), null, Answer("Go on", "finish")));
+            return;
+        }
+        var told = story.DeathText is { } text ? _setup.TextOf(text) : "";
+        Open(new TacticsPage("The mission has failed", told, null, Answer("Again", "again"), Answer("Load", "load"), Answer("Leave", "leave")));
     }
 
     internal void OpenMenu() => Open(new TacticsPage(_setup.Mission.File.Head.Name, "", null,

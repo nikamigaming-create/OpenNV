@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
@@ -20,6 +21,9 @@ internal sealed class TacticsGear(int slot, TacticsGearKind kind)
     internal int Mode { get; set; }
 
     internal float Weight => Kind.Weight * Count;
+
+    /// <summary>Whether the two are so much alike that they can lie on one heap. Guns and kits are not: each has something left in it.</summary>
+    internal bool IsLike(TacticsGear other) => Kind.IsHeaped && Kind.Name == other.Kind.Name && Kind.Tag == other.Kind.Tag;
 }
 
 /// <summary>What all things of one kind have in common.</summary>
@@ -27,14 +31,22 @@ internal sealed class TacticsGear(int slot, TacticsGearKind kind)
 /// <param name="Tag">The name by which locks and triggers know it. Empty when it has none.</param>
 internal sealed record TacticsGearKind(string Name, string Tag, string Entity, float Weight, int Value, string Sprite)
 {
+    /// <summary>Whether several of them are one thing with a number.</summary>
+    internal bool IsHeaped => Kit is null && Armour is null && Weapon is not { Calibre.Length: > 0 };
+
+    [JsonInclude]
     internal TacticsArms? Weapon { get; init; }
+    [JsonInclude]
     internal TacticsAmmunition? Ammunition { get; init; }
+    [JsonInclude]
     internal TacticsAttributes? Armour { get; init; }
+    [JsonInclude]
     internal TacticsRemedy? Remedy { get; init; }
     /// <summary>Rounds as they lie in a gun.</summary>
     internal static TacticsGearKind Of(TacticsAmmunition rounds) => new(rounds.Calibre, "", "Ammo", 0, 0, "") { Ammunition = rounds };
 
     /// <summary>The skill a kit is needed for.</summary>
+    [JsonInclude]
     internal TacticsSkill? Kit { get; init; }
 }
 
@@ -58,6 +70,7 @@ internal sealed record TacticsArmsMode(string Name, TacticsSkill Skill, string M
 internal sealed record TacticsArms(string Family, int Least, int Most, TacticsHarm Harm, string Calibre, int Magazine, float BlastMetres, int Strength, IReadOnlyList<TacticsArmsMode> Modes)
 {
     /// <summary>What the names of its sounds begin with. Empty when it makes none.</summary>
+    [JsonInclude]
     internal string Sound { get; init; } = "";
 
     internal bool IsLoaded(TacticsGear item, TacticsArmsMode mode) => Calibre.Length == 0 || item.Left >= mode.Rounds;

@@ -43,7 +43,7 @@ internal sealed class TacticsStory
     internal Queue<TacticsWindow> Windows { get; } = [];
 
     /// <summary>What the mission wants of the world map, the quartermaster and the recruiter once it is over.</summary>
-    internal List<string> ForCampaign { get; } = [];
+    internal List<TacticsNews> ForCampaign { get; } = [];
 
     /// <summary>What a trigger asked for and nobody can do yet.</summary>
     internal SortedSet<string> Unsupported { get; } = new(StringComparer.Ordinal);

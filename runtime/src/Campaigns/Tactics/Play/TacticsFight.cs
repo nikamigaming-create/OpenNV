@@ -113,7 +113,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         if (by is not null) Blame(target, by);
         if (!target.IsDead) return;
         if (by is not null) Credit(by, target);
-        (target.HitPoints, target.Task, target.IsMoving, target.Stance) = (0, null, false, TacticsStance.Prone);
+        target.Fall();
         play.Tell(new TacticsDied(target.Slot, by?.Slot));
     }
 

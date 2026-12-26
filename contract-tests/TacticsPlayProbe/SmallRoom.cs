@@ -102,7 +102,7 @@ internal static class SmallRoom
         Until(play, () => soldier.Task is null);
         Check.That(play.TakeHappenings().OfType<TacticsSearched>().Single().Slot == Chest, "the soldier walks up to the chest and opens it");
         var chest = play.Store(Chest)!;
-        Check.That(play.Handwork.Take(soldier, chest.Items, chest.Items[0]) && chest.Items.Count == 0 && soldier.Pack.Count == 2, "what was in it is in the pack now");
+        Check.That(play.Handwork.Take(soldier, chest.Items, chest.Items[0]) && chest.Items.Count == 0 && soldier.Pack.Single().Count == 41, "what was in it lies with its like in the pack now");
     }
 
     /// <summary>The same orders and the same dice have to lead to the same end, or nothing could be saved.</summary>

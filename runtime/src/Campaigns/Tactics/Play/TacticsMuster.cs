@@ -17,13 +17,14 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
     private const int UsualAggression = 5, UsualCommunication = 5, UsualPriority = 5;
 
     private readonly TacticsGearReader _gear = new();
+    private readonly TacticsRecruiter _recruiter = new(fist);
     private readonly List<string> _missing = [];
 
     /// <summary>What could not be set up, in words.</summary>
     internal IReadOnlyList<string> Missing => _missing;
 
     /// <param name="squad">Those who come along. The mission itself may have some more of the squad.</param>
-    internal TacticsPlay Begin(ulong chance, params IReadOnlyList<TacticsActor> squad) => new(new()
+    internal TacticsPlay Begin(ulong chance, params IReadOnlyList<TacticsTraveller> squad) => new(new()
     {
         Board = board,
         Soldiers = [.. Soldiers(), .. Arrivals(squad)],
@@ -44,7 +45,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         foreach (var actor in mission.Actors)
         {
             if (actor.Placed.Stand is not { } stand) continue;
-            var soldier = Soldier(actor, actor.Placed.Slot, actor.Placed.Player ?? 0);
+            var soldier = _recruiter.Soldier(actor, actor.Placed.Slot, actor.Placed.Player ?? 0, _gear);
             soldier.IsAway = actor.State.Absent || away.Contains(soldier.Sheet.Player);
             Place(soldier, stand);
             soldiers.Add(soldier);
@@ -53,7 +54,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
     }
 
     /// <summary>Lets those who come along stand around the place where the mission begins for the player.</summary>
-    private List<TacticsSoldier> Arrivals(IReadOnlyList<TacticsActor> squad)
+    private List<TacticsSoldier> Arrivals(IReadOnlyList<TacticsTraveller> squad)
     {
         var soldiers = new List<TacticsSoldier>();
         if (squad.Count == 0) return soldiers;
@@ -64,9 +65,9 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
             return soldiers;
         }
         var slot = mission.File.Entities.Max(entity => entity.Slot);
-        foreach (var actor in squad)
+        foreach (var traveller in squad)
         {
-            var soldier = Soldier(actor, ++slot, TacticsPlay.Human);
+            var soldier = traveller.Arrive(++slot, _gear);
             var number = soldiers.Count;
             var beside = new TacticsTriple(number % 3 * Apart * TacticsPoint.Metres, 0, number / 3 * Apart * TacticsPoint.Metres);
             var place = new TacticsTriple(stand.Place.X + beside.X, stand.Place.Y, stand.Place.Z + beside.Z);
@@ -75,40 +76,6 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         }
         return soldiers;
     }
-
-    private TacticsSoldier Soldier(TacticsActor actor, int slot, int player)
-    {
-        var placed = actor.Placed;
-        var nature = actor.Mind?.Nature ?? "";
-        var sheet = new TacticsSheet(placed.Name ?? "", placed.Tag ?? "", player, actor.Race ?? "Human", placed.Sprite ?? "", actor.Gender == TacticsGender.Female, actor.Reward ?? 0, nature, actor.Role.AlwaysFriend, actor.Abilities)
-        {
-            // Everybody is told to hold their place who is not told anything else.
-            Holds = nature == "Turret" || actor.Mind?.Tactic is null or "Hold",
-        };
-        var soldier = new TacticsSoldier(slot, sheet)
-        {
-            Stance = StanceOf(actor.State.StartHeight ?? actor.State.Posture),
-            Sentry = player == TacticsPlay.Human ? TacticsSentry.Defensive : TacticsSentry.Aggressive,
-            Sleeps = actor.Mind?.Asleep ?? false,
-            Armour = _gear.Gear(actor.Hands.Armour),
-            Fist = _gear.Gear(actor.Fists.FirstOrDefault(blow => blow is not null) ?? fist),
-            SaysInPassing = actor.SaysInPassing,
-            SaysWhenAsked = actor.SaysWhenAsked,
-        };
-        soldier.Hands[0] = _gear.Gear(actor.Hands.First);
-        soldier.Hands[1] = _gear.Gear(actor.Hands.Second);
-        soldier.Pack.AddRange(_gear.Pack(actor.Things));
-        if (actor.Now?.Health is { } health) soldier.HitPoints = Math.Min(health, sheet.MostHitPoints);
-        if (actor.State.Dead) soldier.HitPoints = 0;
-        return soldier;
-    }
-
-    private static TacticsStance StanceOf(string? posture) => posture switch
-    {
-        "Crouch" => TacticsStance.Crouch,
-        "Prone" => TacticsStance.Prone,
-        _ => TacticsStance.Stand,
-    };
 
     private void Place(TacticsSoldier soldier, TacticsStand stand)
     {

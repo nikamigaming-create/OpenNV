@@ -12,52 +12,57 @@ internal static class OwnedMissions
     internal static void Run(string folder)
     {
         using var install = new TacticsInstall(folder);
-        foreach (var name in Names) Survey(Begin(install, name), name);
-        FirstTutorial.Play(Begin(install, "tutorials/tut1"));
-        Fights.Training(install, ["tut2a", "tut2b", "tut2c"]);
-        Fights.SaveAndLoad(install);
-        Fights.First(install);
+        var content = new TacticsContent(install);
+        foreach (var name in Names) Survey(Begin(content, name), name);
+        FirstTutorial.Play(Begin(content, "tutorials/tut1"));
+        Fights.Training(content, ["tut2a", "tut2b", "tut2c"]);
+        Fights.SaveAndLoad(content);
+        Fights.First(content);
     }
 
     /// <summary>For whoever works on one of them: "list" with a mission, or "fight" with training missions.</summary>
     internal static void One(string folder, string what, string[] names)
     {
         using var install = new TacticsInstall(folder);
-        if (what == "list") List(install, names[0]);
-        else if (what == "survey") Survey(Begin(install, names[0]), names[0]);
-        else if (what == "save") Fights.SaveAndLoad(install);
-        else if (what == "first") Fights.First(install);
-        else Fights.Training(install, names);
+        var content = new TacticsContent(install);
+        if (what == "list") List(content, names[0]);
+        else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
+        else if (what == "save") Fights.SaveAndLoad(content);
+        else if (what == "first") Fights.First(content);
+        else Fights.Training(content, names);
     }
 
     /// <summary>Writes down who and what a mission holds, for whoever wants to play it by hand.</summary>
-    private static void List(TacticsInstall install, string name)
+    private static void List(TacticsContent content, string name)
     {
-        var play = Begin(install, name);
+        var play = Begin(content, name);
         foreach (var soldier in play.Soldiers.OrderBy(soldier => soldier.Sheet.Player))
             Console.WriteLine($"{soldier.Slot} player {soldier.Sheet.Player} {soldier.Sheet.Name} [{soldier.Sheet.Tag}] {soldier.Spot} {soldier.HitPoints} hit points, {soldier.Sheet.Nature}, enemy {play.Feelings.Hates(TacticsPlay.Human, soldier.Sheet.Player)}/{play.Feelings.Hates(soldier.Sheet.Player, TacticsPlay.Human)}: {Things(soldier.Carried)}");
         foreach (var store in play.Stores) Console.WriteLine($"{store.Slot} [{store.Tag}] {store.Spot} locked {store.IsLocked}: {Things(store.Items)}");
         foreach (var ladder in play.Board.Ladders)
             Console.WriteLine($"ladder {ladder}");
+        var hero = play.Squad.First(soldier => soldier.IsHere);
+        foreach (var part in play.Board.Exits.GroupBy(exit => ((int)exit.X / 20, (int)exit.Z / 20)))
+        {
+            var reached = part.Count(exit => play.Ways.Find(hero.Foothold, exit, 0, new(hero.Bearing.Height, _ => true, new([]))) is not null);
+            Console.WriteLine($"exits around {part.First()}: {part.Count()}, of which {reached} can be reached from {hero.Spot}");
+        }
         foreach (var gate in play.Board.Gates) Console.WriteLine($"door {gate.Slot} [{gate.Tag}] locked {gate.IsLocked} {gate.Difficulty} {gate.Box.From} {gate.Box.To}");
     }
 
     private static string Things(IEnumerable<TacticsGear> things) => string.Join(", ", things.Select(item => $"{item.Kind.Name}[{item.Kind.Tag}]x{item.Count}"));
 
-    internal static TacticsPlay Begin(TacticsInstall install, string name, ulong chance = 1, string[]? squad = null)
+    /// <param name="squad">Those who come along.</param>
+    internal static TacticsPlay Begin(TacticsContent content, string name, ulong chance = 1, params IReadOnlyList<TacticsTraveller> squad)
     {
-        var path = $"campaigns/missions/{name}.mis";
-        var content = TacticsMissionContent.Read(TacticsMission.Read(install.Read(path), path), name);
-        var fist = Alone(install, TacticsMuster.PlainPunch, TacticsItem.Read);
-        var muster = new TacticsMuster(content, new(content.File.Map, TacticsGate.All(install, content.File.Entities)), fist);
-        var play = muster.Begin(chance, [.. (squad ?? []).Select(file => Alone(install, file, TacticsActor.Read))]);
+        var mission = content.Mission(PathOf(name));
+        var muster = new TacticsMuster(mission, new(mission.File.Map, TacticsGate.All(content.Install, mission.File.Entities)), content.Item(TacticsMuster.PlainPunch));
+        var play = muster.Begin(chance, squad);
         foreach (var missing in muster.Missing) Console.WriteLine($"  {name}: {missing}");
         return play;
     }
 
-    /// <summary>Somebody or something from a file of its own.</summary>
-    private static T Alone<T>(TacticsInstall install, string file, Func<TacticsEntity, TacticsEntityReader, T> read) =>
-        read(TacticsEntity.ReadFile(install.Read(file), file), new(new Dictionary<int, TacticsEntity>()));
+    internal static string PathOf(string name) => $"campaigns/missions/{name}.mis";
 
     /// <summary>Says what is there, and who cannot be reached although every door would open.</summary>
     private static void Survey(TacticsPlay play, string name)
@@ -77,6 +82,14 @@ internal static class OwnedMissions
         foreach (var (one, other) in play.Squad.SelectMany(one => play.Soldiers.Where(other => play.AreEnemies(one, other)).Take(8), (one, other) => (one, other)))
             if (play.Soldiers.Count < 9) Console.WriteLine($"  {one.Sheet.Name} hits {other.Sheet.Name} at {one.Spot.MetresTo(other.Spot):0} m with {play.Fight.ChanceToHit(one, other)} %, shown {play.Sight.Shown(one, other)}");
         Console.WriteLine($"  no way to {away.Length}: {string.Join(", ", away.Select(other => $"{other.Sheet.Name} {other.Slot}"))}");
+        foreach (var stance in Enum.GetValues<TacticsStance>())
+            foreach (var opens in new[] { false, true })
+                foreach (var isCrowded in new[] { false, true })
+                {
+                    var way = new TacticsWalkerNeeds(TacticsBearing.Of(stance).Height, gate => opens || !gate.IsLocked, new(play.Soldiers.Where(other => isCrowded && other.IsHere && other.Sheet.Player != TacticsPlay.Human)));
+                    var lost = play.Soldiers.Where(other => play.Ways.Find(hero.Foothold, other.Spot, 8, way) is null).ToArray();
+                    Console.WriteLine($"  {stance}, locked doors {(opens ? "open" : "shut")}, others {(isCrowded ? "in the way" : "away")}: no way to {lost.Length}: {string.Join(", ", lost.Select(other => $"{other.Slot}"))}");
+                }
         play.Advance(60);
         while (play.Story.Windows.Count > 0) play.CloseWindow();
         play.Advance(60);
