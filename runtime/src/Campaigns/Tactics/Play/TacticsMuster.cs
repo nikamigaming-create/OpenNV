@@ -120,6 +120,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
             if (!soldier.IsDead && !soldier.IsAway) _missing.Add($"{soldier.Sheet.Name} {soldier.Slot} has no room to stand at {foothold}");
         }
         (soldier.Foothold, soldier.Spot, soldier.Home) = (foothold, foothold.Spot, foothold.Spot);
+        soldier.Before = soldier.Spot;
         soldier.Face(soldier.Spot + new TacticsSpot(stand.Ahead.X, 0, stand.Ahead.Z));
     }
 

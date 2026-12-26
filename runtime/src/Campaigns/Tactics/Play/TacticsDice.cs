@@ -5,6 +5,8 @@ internal sealed class TacticsDice(ulong state)
 {
     internal ulong State { get; private set; } = state;
 
+    internal void Restore(ulong state) => State = state;
+
     /// <summary>A whole number from one up to and including the other.</summary>
     internal int Roll(int least, int most) => least + (int)(Next() % (ulong)(most - least + 1));
 

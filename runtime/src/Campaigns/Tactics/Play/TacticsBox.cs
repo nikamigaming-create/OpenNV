@@ -9,13 +9,17 @@ internal readonly record struct TacticsBox(TacticsSpot From, TacticsSpot To)
         From.Z < other.To.Z && other.From.Z < To.Z;
 
     /// <summary>Whether a straight line from one place to another goes through the box.</summary>
-    internal bool Cuts(TacticsSpot from, TacticsSpot to)
+    internal bool Cuts(TacticsSpot from, TacticsSpot to) => Meets(from, to) is not null;
+
+    /// <summary>At which share of its way a line comes into the box. Null when it misses it.</summary>
+    internal float? Meets(TacticsSpot from, TacticsSpot to)
     {
         var way = to - from;
         var (enter, leave) = (0f, 1f);
-        return Narrow(from.X, way.X, From.X, To.X, ref enter, ref leave) &&
+        var isMet = Narrow(from.X, way.X, From.X, To.X, ref enter, ref leave) &&
             Narrow(from.Y, way.Y, From.Y, To.Y, ref enter, ref leave) &&
             Narrow(from.Z, way.Z, From.Z, To.Z, ref enter, ref leave);
+        return isMet ? enter : null;
     }
 
     /// <summary>Keeps only the part of the line that lies between two sides of the box, and says whether any is left.</summary>

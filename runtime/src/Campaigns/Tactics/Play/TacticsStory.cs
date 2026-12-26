@@ -12,7 +12,11 @@ internal enum TacticsWindowKind { Text, Speech, Debriefing, Film }
 /// <param name="Texts">The keys of its texts, or the files of its films.</param>
 /// <param name="Speaker">Who says it, if somebody does.</param>
 /// <param name="Events">What the triggers call it once it has been said.</param>
-internal sealed record TacticsWindow(TacticsWindowKind Kind, IReadOnlyList<string> Texts, int? Speaker, IReadOnlyList<string> Events);
+internal sealed record TacticsWindow(TacticsWindowKind Kind, IReadOnlyList<string> Texts, int? Speaker, IReadOnlyList<string> Events)
+{
+    /// <summary>Which of all windows of the mission it is, by which a trigger knows whether its own has been closed.</summary>
+    public int Number { get; init; }
+}
 
 /// <summary>A clock that triggers set and look at.</summary>
 internal sealed class TacticsTimer
@@ -28,6 +32,7 @@ internal sealed class TacticsStory
 {
     // What was said or done stays here with the moment it last happened, so that triggers that look now and then do not miss it.
     private readonly Dictionary<string, double> _moments = new(StringComparer.OrdinalIgnoreCase);
+    private int _lastWindow;
 
     internal Dictionary<string, string> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>These are kept from one mission to the next.</summary>
@@ -52,6 +57,47 @@ internal sealed class TacticsStory
 
     /// <summary>The screen of the interface that is open, by the game's name, and whose it is.</summary>
     internal (string Name, string With)? Screen { get; private set; }
+
+    /// <summary>Puts a window behind those that already wait to be read, and gives its number.</summary>
+    internal int Open(TacticsWindow window)
+    {
+        Windows.Enqueue(window with { Number = ++_lastWindow });
+        return _lastWindow;
+    }
+
+    internal TacticsSavedStory Save() => new()
+    {
+        Moments = _moments,
+        Variables = Variables,
+        CampaignVariables = CampaignVariables,
+        Timers = Timers.ToDictionary(timer => timer.Key, timer => new TacticsSavedTimer(timer.Value.Seconds, timer.Value.Down, timer.Value.Runs, timer.Value.Shown)),
+        Objectives = [.. Objectives.Select(objective => new TacticsSavedObjective(objective.Text, objective.Done))],
+        Debriefing = Debriefing,
+        Windows = [.. Windows],
+        LastWindow = _lastWindow,
+        ForCampaign = ForCampaign,
+        Unsupported = [.. Unsupported],
+        DeathText = DeathText,
+        Experience = Experience,
+        Reputation = Reputation,
+        ExitsOpen = ExitsOpen,
+        End = End,
+    };
+
+    /// <summary>Takes up a story again. It has to be a new one, of which nothing has been told yet.</summary>
+    internal void Restore(TacticsSavedStory saved)
+    {
+        foreach (var (what, seconds) in saved.Moments) _moments[what] = seconds;
+        foreach (var (name, value) in saved.Variables) Variables[name] = value;
+        foreach (var (name, value) in saved.CampaignVariables) CampaignVariables[name] = value;
+        foreach (var (name, timer) in saved.Timers) Timers[name] = new() { Seconds = timer.Seconds, Down = timer.Down, Runs = timer.Runs, Shown = timer.Shown };
+        Objectives.AddRange(saved.Objectives.Select(objective => new TacticsObjective(objective.Text) { Done = objective.Done }));
+        foreach (var (position, text) in saved.Debriefing) Debriefing[position] = text;
+        foreach (var window in saved.Windows) Windows.Enqueue(window);
+        ForCampaign.AddRange(saved.ForCampaign);
+        Unsupported.UnionWith(saved.Unsupported);
+        (DeathText, Experience, Reputation, ExitsOpen, End, _lastWindow) = (saved.DeathText, saved.Experience, saved.Reputation, saved.ExitsOpen, saved.End, saved.LastWindow);
+    }
 
     internal void Note(string what, double seconds) => _moments[what] = seconds;
 

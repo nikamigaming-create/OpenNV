@@ -86,31 +86,33 @@ internal sealed partial class ClassicPlayerBody : Node3D
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));
         var skeleton = resolved.SkeletonPath.Replace('\\', '/');
         var directory = skeleton[..skeleton.LastIndexOf('/')];
-        RuntimeNativeNifAnimation Load(string path, bool moving)
-        {
-            if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
-            var nif = FalloutNifFile.Read(bytes);
-            var sequence = nif.Roots.Select(nif.ReadControllerSequence).Single();
-            if (sequence.CycleType != 0 || sequence.StopTime <= sequence.StartTime) throw new InvalidDataException("Classic donor requires a complete locomotion loop.");
-            Action<FalloutNifAnimationSample>? root = moving ? sample =>
-            {
-                if (sample.Translation is null || sample.Scale is { } scale && scale != 1 ||
-                    sample.Rotation is { } rotation && (rotation.X != 0 || rotation.Y != 0 || rotation.Z != 0 || rotation.W != 1))
-                    throw new NotSupportedException("Classic donor root has unbound rotation or scale.");
-                // The complete root channel is consumed here. Source classic
-                // hex motion replaces its translation; no second walk is added.
-            }
-            : null;
-            var animation = new RuntimeNativeNifAnimation(nif, sequence, _actor.Skeleton, accumulationRoot: root);
-            if (animation.UnboundChannels.Count != 0) throw new NotSupportedException("Classic donor has unbound animation channels: " +
-                string.Join("; ", animation.UnboundChannels.Select(row => row.Reason)));
-            _actor.Skeleton.Node.SetBonePose(_actor.Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
-            SetMeta(moving ? "walk_source" : "idle_source", identity);
-            return animation;
-        }
-        _idle = Load(directory + "/" + (idle ?? "locomotion/mtidle.kf"), false);
-        _walk = Load(directory + $"/locomotion/{(resolved.Female ? "female" : "male")}/mtforward.kf", true);
+        _idle = Loop(directory + "/" + (idle ?? "locomotion/mtidle.kf"), false);
+        _walk = Loop(directory + $"/locomotion/{(resolved.Female ? "female" : "male")}/mtforward.kf", true);
         Publish(false, 0, Vector3.Forward);
+    }
+
+    private RuntimeNativeNifAnimation Loop(string path, bool moving)
+    {
+        if (!_source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
+        var nif = FalloutNifFile.Read(bytes);
+        var sequence = nif.Roots.Select(nif.ReadControllerSequence).Single();
+        if (sequence.CycleType != 0 || sequence.StopTime <= sequence.StartTime) throw new InvalidDataException("Classic donor requires a complete locomotion loop.");
+        Action<FalloutNifAnimationSample>? root = moving ? sample =>
+        {
+            if (sample.Translation is not { } gone || sample.Scale is { } scale && scale != 1 ||
+                sample.Rotation is { } rotation && (rotation.X != 0 || rotation.Y != 0 || rotation.Z != 0 || rotation.W != 1))
+                throw new NotSupportedException("Classic donor root has unbound rotation or scale.");
+            // The complete root channel is consumed here. Source classic
+            // hex motion replaces its translation; no second walk is added.
+            _gone = new(gone.X, gone.Y, gone.Z);
+        }
+        : null;
+        var animation = new RuntimeNativeNifAnimation(nif, sequence, _actor.Skeleton, accumulationRoot: root);
+        if (animation.UnboundChannels.Count != 0) throw new NotSupportedException("Classic donor has unbound animation channels: " +
+            string.Join("; ", animation.UnboundChannels.Select(row => row.Reason)));
+        _actor.Skeleton.Node.SetBonePose(_actor.Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
+        SetMeta(moving ? "walk_source" : "idle_source", identity);
+        return animation;
     }
 
     /// <summary>Time that passes for somebody whose pose is not wanted this frame.</summary>
@@ -121,18 +123,19 @@ internal sealed partial class ClassicPlayerBody : Node3D
         Unpose();
         _shape?.Restore();
         _gesturing?.Restore();
-        var animation = moving ? _walk : _idle;
+        var animation = Going(moving);
+        var held = HeldPose;
         var duration = animation.Sequence.StopTime - animation.Sequence.StartTime;
         if (moving) _idleSeconds = 0;
         else if (IsInsideTree()) _idleSeconds += talkDelta ?? GetProcessDeltaTime();
         var seconds = animation.Sequence.StartTime + (moving ? (float)(phase % 1) * duration : (float)(_idleSeconds % duration));
-        if (_heldPose is null)
+        if (held is null)
         {
             animation.ApplySourceTime(seconds);
             foreach (var (bone, pose) in _curled) _actor.Skeleton.Node.SetBonePose(bone, pose);
         }
-        else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime));
-        else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (_heldPose, _heldPose.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
+        else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (held, held.Sequence.StopTime));
+        else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (held, held.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
         Gesture(moving);
         _shape?.Apply();
         Pose();
@@ -243,10 +246,16 @@ internal sealed partial class ClassicPlayerBody : Node3D
                 grip = Clip(gripFile, gripFile.Roots.Select(gripFile.ReadControllerSequence).Single());
                 if (grip.UnboundChannels.Count != 0) throw new NotSupportedException("Held item grip has unbound source channels.");
             }
+            if (_crouch is not null)
+            {
+                var low = FalloutNifFile.Read(Read(Crouched(item.Pose)));
+                _heldLow = Clip(low, low.Roots.Select(low.ReadControllerSequence).Single());
+            }
             var socket = new BoneAttachment3D { Name = "ClassicHeldItemSocket", BoneIdx = _actor.Skeleton.BoneIndex(item.Socket) };
             _actor.Skeleton.Node.AddChild(socket);
             socket.AddChild(model);
             committed = true;
+            _sockets.Add(socket);
             _heldPose = pose;
             _heldGrip = grip;
             SetMeta("held_body_attachments", attachments.Select(part => part.BoneName.ToString()).ToArray());
@@ -294,12 +303,17 @@ internal sealed partial class ClassicPlayerBody : Node3D
             model.Transform = item.InPalm(left);
             var socket = new BoneAttachment3D { Name = name, BoneIdx = bone };
             skeleton.Node.AddChild(socket);
+            _sockets.Add(socket);
             socket.AddChild(model);
         }
         Lay("ClassicHeldItemSocket", item.Model, hand, false);
         if (item.Other is { } other) Lay("ClassicOtherHandSocket", other, skeleton.BoneIndex("Bip01 L Hand"), true);
         if (item.Covers) foreach (var part in _actor.FindChildren("*", "", true, false).OfType<Node3D>().Where(node => node.HasMeta("opennv_source_part")))
-            if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left" && item.Other is not null)) part.Visible = false;
+            if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left" && item.Other is not null))
+            {
+                part.Visible = false;
+                _covered.Add(part);
+            }
         SetMeta("held_body_attachments", System.Array.Empty<string>());
         SetMeta("held_source_targets", System.Array.Empty<string>());
         SetMeta("held_absent_source_targets", System.Array.Empty<string>());

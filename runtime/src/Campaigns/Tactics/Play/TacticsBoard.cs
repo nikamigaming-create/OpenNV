@@ -84,7 +84,7 @@ internal sealed class TacticsBoard
         return null;
     }
 
-    /// <summary>Whether nothing solid lies between two places.</summary>
+    /// <summary>Whether nothing solid lies between two places that one cannot look through.</summary>
     internal bool IsClear(TacticsSpot from, TacticsSpot to)
     {
         foreach (var gate in Gates)
@@ -92,8 +92,15 @@ internal sealed class TacticsBoard
         return !IsHidden(from, to);
     }
 
-    /// <summary>Goes along the line from column to column and looks for something that fills one at the height of the line.</summary>
-    private bool IsHidden(TacticsSpot from, TacticsSpot to)
+    private bool IsHidden(TacticsSpot from, TacticsSpot to) => Strike(from, to, looks: true) < 1;
+
+    /// <summary>
+    /// How far along the line from one place to another it meets something solid, as a share of the way. One when it meets nothing. It goes from
+    /// column to column and looks in each for something at the height of the line.
+    /// </summary>
+    /// <param name="looks">Whether it goes through windows, as eyes do.</param>
+    /// <param name="ceiling">The scenery counts only up to this height.</param>
+    internal float Strike(TacticsSpot from, TacticsSpot to, bool looks, float ceiling = float.PositiveInfinity)
     {
         var way = to - from;
         var (x, z) = ((int)MathF.Floor(from.X), (int)MathF.Floor(from.Z));
@@ -105,10 +112,8 @@ internal sealed class TacticsBoard
         for (var share = 0f; share < 1;)
         {
             var next = Math.Min(Math.Min(nextX, nextZ), 1);
-            var (one, other) = (from.Y + way.Y * share, from.Y + way.Y * next);
-            var (low, high) = (Math.Min(one, other), Math.Max(one, other));
-            foreach (var span in _solids.At(x, z))
-                if (!span.SeenThrough && span.Bottom < high && span.Top > low) return true;
+            var met = MeetIn(_solids.At(x, z), from.Y, way.Y, share, next, looks, ceiling);
+            if (met < 1) return met;
             if (nextX < nextZ)
             {
                 x += stepX;
@@ -121,6 +126,23 @@ internal sealed class TacticsBoard
             }
             share = next;
         }
-        return false;
+        return 1;
+    }
+
+    /// <summary>Where a line meets something within one column, between two shares of its way.</summary>
+    private static float MeetIn(ReadOnlySpan<TacticsSpan> column, float height, float rise, float share, float next, bool looks, float ceiling)
+    {
+        var (one, other) = (height + rise * share, height + rise * next);
+        var (low, high) = (Math.Min(one, other), Math.Max(one, other));
+        var met = 1f;
+        foreach (var span in column)
+        {
+            var top = Math.Min(span.Top, ceiling);
+            if (looks && span.SeenThrough || span.Bottom >= high || top <= low) continue;
+            // It either comes in at the side, or down or up through the top or the bottom.
+            var side = one > top ? top : one < span.Bottom ? span.Bottom : one;
+            met = Math.Min(met, side == one ? share : (side - height) / rise);
+        }
+        return met;
     }
 }

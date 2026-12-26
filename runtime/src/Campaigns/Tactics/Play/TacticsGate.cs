@@ -17,6 +17,8 @@ internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool see
     /// Null when no skill opens it: such doors wait for a key or a trigger.
     /// </summary>
     internal int? Difficulty { get; } = difficulty;
+    /// <summary>What the names of its sounds begin with. Empty when it makes none.</summary>
+    internal string Sound { get; init; } = "";
     internal bool IsOpen { get; set; }
     internal bool IsLocked { get; set; }
 
@@ -36,10 +38,12 @@ internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool see
     {
         var tag = door.Has("Tag Name") ? door.Text("Tag Name") : "";
         // Nobody can look through a door that says nothing about it, except one made of wire.
-        var wire = door.Has("Type of sounds") && door.Text("Type of sounds").Contains("Wire", StringComparison.OrdinalIgnoreCase);
+        var sound = door.Has("Type of sounds") ? door.Text("Type of sounds") : "";
+        var wire = sound.Contains("Wire", StringComparison.OrdinalIgnoreCase);
         var open = door.Has("sequenceIndex") && sprite.Sequences[door.Int("sequenceIndex")].Name.StartsWith("Opened", StringComparison.OrdinalIgnoreCase);
         return new(door.Slot, tag, BoxOf(door, sprite.Size), wire, door.Has("Chance to Unlock") ? door.Int("Chance to Unlock") : null)
         {
+            Sound = sound,
             IsOpen = open,
             IsLocked = door.Values.Switch("Is Locked"),
         };

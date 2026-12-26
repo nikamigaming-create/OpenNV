@@ -13,6 +13,8 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal TacticsFoothold Foothold { get; set; }
     /// <summary>Where they are between two footholds.</summary>
     internal TacticsSpot Spot { get; set; }
+    /// <summary>Where they were one step ago.</summary>
+    internal TacticsSpot Before { get; set; }
     /// <summary>Which way they look, along the ground, one unit long.</summary>
     internal TacticsSpot Ahead { get; set; } = new(0, 0, 1);
 

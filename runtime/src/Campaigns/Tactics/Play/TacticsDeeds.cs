@@ -13,8 +13,8 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
         if (action is TacticsAction.Wait wait) return action.Blocks ? new(play.Seconds + (wait.Seconds ?? 0), null) : null;
         if (Window(action) is { } window)
         {
-            play.Story.Windows.Enqueue(window);
-            return action.Blocks ? new(0, window) : null;
+            var number = play.Story.Open(window);
+            return action.Blocks ? new(0, number) : null;
         }
         if (!Tell(action) && !Change(action) && !Order(action)) play.Story.Unsupported.Add($"the action {action.GetType().Name}");
         return null;
@@ -40,7 +40,7 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
         {
             case TacticsAction.AddObjective { Text: { } text } add:
                 story.Objectives.Add(new(text));
-                if (add.WithWindow == true) story.Windows.Enqueue(new(TacticsWindowKind.Text, [text], null, []));
+                if (add.WithWindow == true) story.Open(new(TacticsWindowKind.Text, [text], null, []));
                 break;
             case TacticsAction.CompleteObjective done:
                 foreach (var objective in story.Objectives.Where(objective => objective.Text == done.Text)) objective.Done = true;

@@ -43,8 +43,6 @@ internal sealed class Tactician(TacticsPlay play)
         play.Advance(seconds);
         var happened = play.TakeHappenings();
         Seen.AddRange(happened);
-        foreach (var hit in happened.OfType<TacticsAttacked>()) if (Deaths.Count < 12) Deaths.Add($"{play.Seconds:0} s: {Who(hit.Target)} HIT by {Who(hit.Attacker)}, {hit.Harm}");
-        foreach (var hit in happened.OfType<TacticsBlasted>()) if (Deaths.Count < 12) Deaths.Add($"{play.Seconds:0} s: BLAST by {hit}");
         foreach (var died in happened.OfType<TacticsDied>()) Deaths.Add($"{play.Seconds:0} s: {Who(died.Soldier)} by {(died.Killer is { } by ? Who(by) : "nobody")}");
         while (play.Story.Windows.TryPeek(out var window))
         {

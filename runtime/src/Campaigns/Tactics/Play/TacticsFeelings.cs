@@ -29,6 +29,16 @@ internal sealed class TacticsFeelings
 
     internal void Remember(int player, int attacker) => _grudges.Add((player, attacker));
 
+    internal TacticsSavedFeelings Save() => new(_teams, [.. _feelings.Cast<int>()], [.. _grudges.Select(grudge => new[] { grudge.Player, grudge.Other })]);
+
+    internal void Restore(TacticsSavedFeelings saved)
+    {
+        saved.Teams.ToArray().CopyTo(_teams, 0);
+        for (var number = 0; number < saved.Between.Count; number++) _feelings[number / TacticsTeam.Most, number % TacticsTeam.Most] = saved.Between[number];
+        _grudges.Clear();
+        _grudges.UnionWith(saved.Grudges.Select(grudge => (grudge[0], grudge[1])));
+    }
+
     /// <summary>Says no when the mission has no such team.</summary>
     internal bool Set(string team, string towards, int feeling)
     {

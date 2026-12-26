@@ -31,6 +31,26 @@ internal static class Fights
         Console.WriteLine($"mission01: won {won} of {Tries}");
     }
 
+    /// <summary>A mission that is saved in the middle and loaded again goes on exactly like the one that was never left.</summary>
+    internal static void SaveAndLoad(TacticsInstall install)
+    {
+        string[] squad = ["entities/characters/demo/bos_03_smg.ent"];
+        var play = OwnedMissions.Begin(install, "core/mission01", 5, squad);
+        var tactician = new Tactician(play);
+        tactician.Fight(tactician.Nearest, () => play.Seconds > 45, patience: 60);
+        var file = play.Save("core/mission01", squad).Write();
+        var again = OwnedMissions.Begin(install, "core/mission01", 1, squad);
+        again.Restore(TacticsSave.Read(file));
+        Check.That(again.Save("core/mission01", squad).Write().AsSpan().SequenceEqual(file), "a loaded mission saves the same again");
+        foreach (var one in new[] { play, again }) one.Advance(30);
+        var (here, there) = (play.Save("core/mission01", squad).Write(), again.Save("core/mission01", squad).Write());
+        var same = here.AsSpan().CommonPrefixLength(there);
+        Check.That(same == here.Length && same == there.Length, $"a loaded mission goes on like the one it was saved from: {Around(here, same)} is not {Around(there, same)}");
+        Console.WriteLine($"mission01 saved after {TacticsSave.Read(file).Seconds:0} s in {file.Length / 1024} KB, and goes on the same after loading");
+    }
+
+    private static string Around(byte[] file, int place) => System.Text.Encoding.UTF8.GetString(file.AsSpan(Math.Max(0, place - 150)..Math.Min(file.Length, place + 50)));
+
     internal static void Training(TacticsInstall install, string[] names)
     {
         foreach (var name in names)

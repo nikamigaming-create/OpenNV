@@ -65,6 +65,9 @@ internal sealed class TacticsPlay
     internal TacticsSquad Command { get; }
     internal double Seconds { get; private set; }
 
+    /// <summary>How much has gone by of the way from the last step to the next one, from nothing to one. Whoever shows people shows them that far between the two.</summary>
+    internal float Between => (float)Math.Clamp(_owed / Tick, 0, 1);
+
     internal IReadOnlyCollection<TacticsSoldier> Soldiers => _soldiers.Values;
     internal IReadOnlyCollection<TacticsStore> Stores => _stores.Values;
     internal IReadOnlyCollection<TacticsThing> Things => _things.Values;
@@ -106,7 +109,7 @@ internal sealed class TacticsPlay
         {
             if (Story.Windows.Count > 0 || Story.End is not null)
             {
-                _owed = 0;
+                _owed = Tick;
                 return;
             }
             Step();
@@ -120,11 +123,13 @@ internal sealed class TacticsPlay
             if (timer.Runs) timer.Seconds = Math.Max(0, timer.Seconds + (timer.Down ? -Tick : Tick));
         foreach (var soldier in _soldiers.Values)
         {
+            soldier.Before = soldier.Spot;
             if (!soldier.IsHere) continue;
             TacticsFight.Rest(soldier, Tick);
             switch (soldier.Task)
             {
                 case TacticsWalk walk: Legs.Walk(soldier, walk, Tick); break;
+                case TacticsSteer steer: Legs.Steer(soldier, steer, Tick); break;
                 case TacticsFollow follow: Legs.Follow(soldier, follow); break;
                 case TacticsAttack attack: Fight.Pursue(soldier, attack); break;
                 case { } work: Handwork.Do(soldier, work); break;
@@ -134,6 +139,49 @@ internal sealed class TacticsPlay
         _script.Step();
         // Without anybody left to command there is nothing more to play.
         if (Story.End is null && !Squad.Any(soldier => !soldier.IsDead)) Story.End = "Death Screen";
+    }
+
+    /// <summary>Writes down how everything stands.</summary>
+    /// <param name="mission">The file the mission was read from, and <paramref name="squad"/> the files of those who came along.</param>
+    internal TacticsSave Save(string mission, IReadOnlyList<string> squad) => new()
+    {
+        Version = TacticsSave.CurrentVersion,
+        Mission = mission,
+        Squad = squad,
+        Chance = Dice.State,
+        Seconds = Seconds,
+        Owed = _owed,
+        Soldiers = [.. _soldiers.Values.Select(TacticsKeeper.Write)],
+        Stores = [.. _stores.Values.Select(TacticsKeeper.Write)],
+        Gates = [.. Board.Gates.Select(gate => new TacticsSavedGate(gate.Slot, gate.IsOpen, gate.IsLocked))],
+        ThingsOn = [.. _things.Values.Where(thing => thing.IsOn).Select(thing => thing.Slot)],
+        Commands = [.. _stage.Commands.Select(command => command.Value.Save(command.Key))],
+        Feelings = Feelings.Save(),
+        Story = Story.Save(),
+        Triggers = _script.Save(),
+        Spotted = [.. _minds.Spotted],
+        Choice = Command.Save(),
+    };
+
+    /// <summary>Goes on where a save was made. The mission has to have just been set up, with the same people.</summary>
+    internal void Restore(TacticsSave save)
+    {
+        var keeper = TacticsKeeper.For(this);
+        Dice.Restore(save.Chance);
+        (Seconds, _owed) = (save.Seconds, save.Owed);
+        foreach (var saved in save.Soldiers) keeper.Restore(_soldiers[saved.Slot], saved);
+        _stores.Clear();
+        foreach (var saved in save.Stores) _stores[saved.Slot] = keeper.Restore(saved);
+        foreach (var saved in save.Gates)
+            if (Gate(saved.Slot) is { } gate) (gate.IsOpen, gate.IsLocked) = (saved.IsOpen, saved.IsLocked);
+        foreach (var thing in _things.Values) thing.IsOn = save.ThingsOn.Contains(thing.Slot);
+        _stage.Commands.Clear();
+        foreach (var saved in save.Commands) _stage.Commands[saved.Player] = TacticsCommand.Of(saved);
+        Feelings.Restore(save.Feelings);
+        Story.Restore(save.Story);
+        _script.Restore(save.Triggers);
+        _minds.Spotted.UnionWith(save.Spotted);
+        Command.Restore(save.Choice);
     }
 
     /// <summary>The player has seen the window.</summary>

@@ -40,6 +40,15 @@ internal sealed class TacticsScript
         }
     }
 
+    internal IReadOnlyList<TacticsSavedTrigger> Save() => [.. _all.Select(watched => new TacticsSavedTrigger(watched.NextLook, watched.LastLook, watched.Over, watched.At, watched.Pause))];
+
+    internal void Restore(IReadOnlyList<TacticsSavedTrigger> saved)
+    {
+        if (saved.Count != _all.Length) throw new InvalidDataException("The save belongs to a mission with other triggers.");
+        foreach (var (watched, trigger) in _all.Zip(saved))
+            (watched.NextLook, watched.LastLook, watched.Over, watched.At, watched.Pause) = (trigger.NextLook, trigger.LastLook, trigger.Over, trigger.At, trigger.Pause);
+    }
+
     private void Look(Watched watched)
     {
         var since = watched.LastLook;
@@ -68,7 +77,8 @@ internal sealed class TacticsScript
 }
 
 /// <summary>What the next action of a trigger waits for: a moment, or a window that has to be closed.</summary>
-internal sealed record TacticsPauseOf(double Until, TacticsWindow? Window)
+/// <param name="Window">The number of the window.</param>
+internal sealed record TacticsPauseOf(double Until, int? Window)
 {
-    internal bool IsOver(TacticsPlay play) => play.Seconds >= Until && (Window is null || !play.Story.Windows.Contains(Window));
+    internal bool IsOver(TacticsPlay play) => play.Seconds >= Until && (Window is null || play.Story.Windows.All(window => window.Number != Window));
 }

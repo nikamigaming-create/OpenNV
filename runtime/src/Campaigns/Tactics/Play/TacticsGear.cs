@@ -31,6 +31,9 @@ internal sealed record TacticsGearKind(string Name, string Tag, string Entity, f
     internal TacticsAmmunition? Ammunition { get; init; }
     internal TacticsAttributes? Armour { get; init; }
     internal TacticsRemedy? Remedy { get; init; }
+    /// <summary>Rounds as they lie in a gun.</summary>
+    internal static TacticsGearKind Of(TacticsAmmunition rounds) => new(rounds.Calibre, "", "Ammo", 0, 0, "") { Ammunition = rounds };
+
     /// <summary>The skill a kit is needed for.</summary>
     internal TacticsSkill? Kit { get; init; }
 }
@@ -54,5 +57,8 @@ internal sealed record TacticsArmsMode(string Name, TacticsSkill Skill, string M
 /// <param name="BlastMetres">How far around the hit it does harm. Nothing for most.</param>
 internal sealed record TacticsArms(string Family, int Least, int Most, TacticsHarm Harm, string Calibre, int Magazine, float BlastMetres, int Strength, IReadOnlyList<TacticsArmsMode> Modes)
 {
+    /// <summary>What the names of its sounds begin with. Empty when it makes none.</summary>
+    internal string Sound { get; init; } = "";
+
     internal bool IsLoaded(TacticsGear item, TacticsArmsMode mode) => Calibre.Length == 0 || item.Left >= mode.Rounds;
 }

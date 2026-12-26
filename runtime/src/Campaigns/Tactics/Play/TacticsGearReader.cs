@@ -31,14 +31,14 @@ internal sealed class TacticsGearReader
         };
 
     private static TacticsGearKind UsualRounds(Content.TacticsWeapon weapon, TacticsArms gun) =>
-        new(gun.Calibre, "", "Ammo", 0, 0, "") { Ammunition = new(gun.Calibre, weapon.Variant ?? TacticsWeaponTable.UsualVariant, gun.Harm) };
+        TacticsGearKind.Of(new(gun.Calibre, weapon.Variant ?? TacticsWeaponTable.UsualVariant, gun.Harm));
 
     private static TacticsArms Arms(Content.TacticsWeapon weapon, Content.TacticsItem item)
     {
         var modes = weapon.Modes.OrderBy(mode => mode.Key).Select(mode => Mode(mode.Value)).ToArray();
         var magazine = weapon.Magazine ?? 0;
         var calibre = magazine > 0 ? weapon.Ammo ?? TacticsWeaponTable.UsualCalibre : "";
-        return new(weapon.Type ?? "Thrown", weapon.LeastDamage ?? 1, weapon.MostDamage ?? 1, HarmOf(weapon.Damage), calibre, magazine, weapon.Radius ?? 0, item.Requirements["strength"], modes);
+        return new(weapon.Type ?? "Thrown", weapon.LeastDamage ?? 1, weapon.MostDamage ?? 1, HarmOf(weapon.Damage), calibre, magazine, weapon.Radius ?? 0, item.Requirements["strength"], modes) { Sound = weapon.Sound ?? "" };
     }
 
     private static TacticsArmsMode Mode(Content.TacticsWeaponMode mode)

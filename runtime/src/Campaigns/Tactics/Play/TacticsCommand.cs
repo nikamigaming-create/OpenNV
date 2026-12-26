@@ -20,6 +20,19 @@ internal sealed class TacticsCommand
     internal TacticsVictim? Victim { get; set; }
 
     internal bool Runs => MovePriority > Hurry;
+
+    internal TacticsSavedCommand Save(int player) => new(player, Movement, Target, Retreat, MovePriority, Aggression, Communication, Victim);
+
+    internal static TacticsCommand Of(TacticsSavedCommand saved) => new()
+    {
+        Movement = saved.Movement,
+        Target = saved.Target,
+        Retreat = saved.Retreat,
+        MovePriority = saved.MovePriority,
+        Aggression = saved.Aggression,
+        Communication = saved.Communication,
+        Victim = saved.Victim,
+    };
 }
 
 /// <summary>Everybody of a player, or everybody with a tag.</summary>

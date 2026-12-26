@@ -85,6 +85,39 @@ internal sealed class TacticsLegs(TacticsPlay play)
         return false;
     }
 
+    /// <summary>Moves somebody the way the player leads them. Along a wall they slide.</summary>
+    internal void Steer(TacticsSoldier soldier, TacticsSteer steer, float seconds)
+    {
+        soldier.Ahead = steer.Ahead;
+        var metres = steer.Runs && soldier.Stance == TacticsStance.Stand ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond;
+        var step = steer.Way * (metres * seconds / TacticsPoint.Metres);
+        soldier.IsMoving = step.Flat > 0 && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
+    }
+
+    private bool TryStep(TacticsSoldier soldier, TacticsSpot step)
+    {
+        if (step.Flat == 0) return false;
+        var to = soldier.Spot + step;
+        var (x, z) = ((int)MathF.Round(to.X), (int)MathF.Round(to.Z));
+        var foothold = soldier.Foothold;
+        if (x != foothold.X || z != foothold.Z)
+        {
+            if (!play.Board.TryStand(x, z, foothold.Y, soldier.Bearing.Height, out foothold)) return false;
+            var body = TacticsBoard.Body(foothold, soldier.Bearing.Height);
+            if (play.Board.ShutGateAt(body) is not null || play.Soldiers.Any(other => IsInWay(soldier, other) && other.Body.Touches(body))) return false;
+        }
+        (soldier.Foothold, soldier.Spot) = (foothold, new(to.X, foothold.Y, to.Z));
+        return true;
+    }
+
+    /// <summary>Takes somebody up or down the ladder beside them. Says no when there is none.</summary>
+    internal bool Climb(TacticsSoldier soldier)
+    {
+        const int Beside = 3;
+        var climb = play.Ways.Climbs.Where(climb => climb.From.Spot is var foot && Math.Abs(foot.Y - soldier.Foothold.Y) <= TacticsBoard.Step && (foot - soldier.Spot).Flat <= Beside).MinBy(climb => (climb.From.Spot - soldier.Spot).Flat);
+        return climb is not null && Send(soldier, climb.To.Spot, nearEnough: 1, runs: false);
+    }
+
     internal void Follow(TacticsSoldier soldier, TacticsFollow follow)
     {
         if (play.Soldier(follow.Leader) is not { IsHere: true } leader)

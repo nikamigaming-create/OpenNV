@@ -101,7 +101,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     {
         other.Face(soldier.Spot);
         play.Tell(new TacticsTalked(soldier.Slot, other.Slot));
-        if (other.SaysWhenAsked is { } speech && play.Speak(other, speech) is { } window) play.Story.Windows.Enqueue(window);
+        if (other.SaysWhenAsked is { } speech && play.Speak(other, speech) is { } window) play.Story.Open(window);
     }
 
     private void Throw(TacticsSoldier soldier, TacticsThing thing)

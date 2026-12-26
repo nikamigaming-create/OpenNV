@@ -36,6 +36,8 @@ internal sealed class TacticsPathfinder
         _rooms = new(board, _climbs);
     }
 
+    internal IEnumerable<TacticsClimb> Climbs => _climbs.SelectMany(climbs => climbs);
+
     /// <summary>Learns which parts of the mission hang together around a place, so that nobody waits for it later.</summary>
     internal void Know(TacticsFoothold place) => _rooms.Know(place);
 

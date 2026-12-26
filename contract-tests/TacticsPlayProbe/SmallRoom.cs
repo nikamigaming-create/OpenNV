@@ -15,6 +15,45 @@ internal static class SmallRoom
         ShootsTheTarget();
         SearchesTheChest();
         GoesOnTheSameWay();
+        IsLedByHand();
+        FindsWhatIsPointedAt();
+    }
+
+    /// <summary>As somebody goes who is seen through their own eyes.</summary>
+    private static void IsLedByHand()
+    {
+        var play = Begin(locked: false);
+        var soldier = play.Soldier(Soldier)!;
+        var north = new TacticsSpot(0, 0, 1);
+        void Lead(double seconds)
+        {
+            for (var gone = 0d; gone < seconds; gone += .1)
+            {
+                play.Command.Steer(soldier, north, north, runs: true);
+                play.Advance(.1);
+            }
+        }
+        Lead(8);
+        Check.That(soldier.Spot.Z < Wall, "a shut door stops whoever is led against it");
+        play.Command.LetGo(soldier);
+        Check.That(!soldier.IsMoving && soldier.Task is null, "nobody goes on who is led no longer");
+        play.Gate(Door)!.IsOpen = true;
+        play.Legs.Send(soldier, new(31, 1, 20), 1, runs: false);
+        Until(play, () => !soldier.IsWalking);
+        Lead(5);
+        Check.That(soldier.Spot.Z > Wall + 4, "an open one lets them through");
+        Check.That(soldier.Spot.Z < Side - 1, "and the wall behind it does not");
+    }
+
+    private static void FindsWhatIsPointedAt()
+    {
+        var play = Begin(locked: false);
+        var (pointer, target) = (new TacticsPointer(play), play.Soldier(Target)!);
+        TacticsPointed Down(TacticsSpot spot) => pointer.At(spot.Above(20), spot, _ => true);
+        Check.That(Down(target.Spot) is { Target: TacticsTarget.Person, Slot: Target, Part: TacticsBodyPart.Head }, "from above one points at a head");
+        Check.That(pointer.At(target.Spot.Above(20), target.Spot.Above(-1), _ => false) is { Target: TacticsTarget.Ground } ground && Math.Abs(ground.Spot.Y - target.Foothold.Y) < .01f, "whoever is not shown is not pointed at, but the ground is");
+        var eyes = play.Soldier(Soldier)!.Eyes;
+        Check.That(pointer.At(eyes, new(31, 4, Wall + 1), other => other.Slot != Soldier) is { Target: TacticsTarget.Gate, Slot: Door }, "the door is before the eyes");
     }
 
     private static void WalksThroughTheDoor()

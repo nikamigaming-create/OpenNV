@@ -15,6 +15,8 @@ internal static class OwnedMissions
         foreach (var name in Names) Survey(Begin(install, name), name);
         FirstTutorial.Play(Begin(install, "tutorials/tut1"));
         Fights.Training(install, ["tut2a", "tut2b", "tut2c"]);
+        Fights.SaveAndLoad(install);
+        Fights.First(install);
     }
 
     /// <summary>For whoever works on one of them: "list" with a mission, or "fight" with training missions.</summary>
@@ -23,6 +25,7 @@ internal static class OwnedMissions
         using var install = new TacticsInstall(folder);
         if (what == "list") List(install, names[0]);
         else if (what == "survey") Survey(Begin(install, names[0]), names[0]);
+        else if (what == "save") Fights.SaveAndLoad(install);
         else if (what == "first") Fights.First(install);
         else Fights.Training(install, names);
     }

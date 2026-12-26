@@ -10,7 +10,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
     private const float Apart = 4;
 
     private readonly HashSet<int> _chosen = [];
-    private readonly int[][] _groups = new int[Groups][];
+    private readonly int[]?[] _groups = new int[]?[Groups];
 
     /// <summary>All members in the order of their entities. Their places in the squad bar follow it.</summary>
     internal IReadOnlyList<TacticsSoldier> Members => [.. play.Squad.Where(soldier => !soldier.IsAway).OrderBy(soldier => soldier.Slot)];
@@ -25,6 +25,15 @@ internal sealed class TacticsSquad(TacticsPlay play)
         if (!more) _chosen.Clear();
         foreach (var soldier in soldiers.Where(soldier => soldier.IsHere && soldier.Sheet.Player == TacticsPlay.Human))
             if (!_chosen.Add(soldier.Slot) && more) _chosen.Remove(soldier.Slot);
+    }
+
+    internal TacticsSavedChoice Save() => new([.. _chosen], [.. _groups]);
+
+    internal void Restore(TacticsSavedChoice saved)
+    {
+        _chosen.Clear();
+        _chosen.UnionWith(saved.Chosen);
+        for (var number = 0; number < Groups; number++) _groups[number] = saved.Groups[number];
     }
 
     internal void KeepGroup(int number) => _groups[number] = [.. _chosen];
@@ -50,6 +59,21 @@ internal sealed class TacticsSquad(TacticsPlay play)
     }
 
     internal void Attack(TacticsSoldier target, TacticsBodyPart part = TacticsBodyPart.Torso, bool again = false) => Order(new TacticsAttack(target.Slot, part, again));
+
+    /// <summary>Leads somebody by hand. They finish climbing or walking somewhere first, and drop whatever else they do as soon as they are to go.</summary>
+    internal void Steer(TacticsSoldier soldier, TacticsSpot way, TacticsSpot ahead, bool runs)
+    {
+        if (!soldier.IsHere || soldier.Task is TacticsWalk || soldier.Task is not (null or TacticsSteer) && way.Flat == 0) return;
+        if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _))
+            (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
+        soldier.Task = new TacticsSteer(way, ahead, runs);
+    }
+
+    /// <summary>The player no longer leads them by hand.</summary>
+    internal void LetGo(TacticsSoldier soldier)
+    {
+        if (soldier.Task is TacticsSteer) (soldier.Task, soldier.IsMoving) = (null, false);
+    }
 
     /// <summary>What a simple touch means: speak to a friend, attack an enemy, open a door, look into a chest or a body, throw a switch.</summary>
     internal void Touch(int slot)

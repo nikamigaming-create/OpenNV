@@ -20,6 +20,9 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
 
     private readonly HashSet<int> _spotted = [];
 
+    /// <summary>The enemies the squad has been warned of.</summary>
+    internal ISet<int> Spotted => _spotted;
+
     internal void Think(TacticsSoldier soldier)
     {
         if (soldier.IsDummy || !soldier.IsHere || play.Seconds < soldier.NextLook) return;
