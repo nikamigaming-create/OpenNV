@@ -30,7 +30,8 @@ internal sealed class TacticsCensus(TacticsPlay play)
 
     private bool IsThere(TacticsSoldier soldier, string zone, bool inside)
     {
-        if (play.Zone(zone) is { } area) return !soldier.IsAway && area.Contains(soldier.Spot) == inside;
+        // Whoever was taken out of the mission counts where they were last. The second mission is only done if its Elder has left through a zone.
+        if (play.Zone(zone) is { } area) return area.Contains(soldier.Spot) == inside;
         play.Story.Unsupported.Add($"the zone {zone}, which does not exist");
         return false;
     }

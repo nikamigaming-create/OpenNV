@@ -17,7 +17,7 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
     {
         var command = play.CommandOf(soldier.Sheet.Player);
         if (command.Victim is { } victim) Hunt(soldier, victim);
-        else if (command.Movement == TacticsMovement.Waypoints) Walk(soldier, command);
+        else if (command.Movement is TacticsMovement.Waypoints or TacticsMovement.RandomWaypoints) Walk(soldier, command);
         else if (command.Movement == TacticsMovement.Follow) Follow(soldier, command);
         else if (command.Movement == TacticsMovement.Flee) Flee(soldier, command.Retreat);
         else if (soldier.Spot.MetresTo(soldier.Home) > NearMetres) Send(soldier, soldier.Home, 0, runs: false);
@@ -52,8 +52,9 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
         else if (play.Seconds >= end)
         {
             soldier.PauseEnds = null;
-            soldier.WayEnds = post.Next.Count == 0;
-            if (!soldier.WayEnds) soldier.Post = post.Next[play.Dice.Roll(0, post.Next.Count - 1)];
+            var next = command.Movement == TacticsMovement.RandomWaypoints ? [.. route.Keys] : post.Next;
+            soldier.WayEnds = next.Count == 0;
+            if (!soldier.WayEnds) soldier.Post = next[play.Dice.Roll(0, next.Count - 1)];
         }
     }
 

@@ -1,6 +1,6 @@
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
-internal enum TacticsMovement { Stay, Waypoints, Follow, Flee }
+internal enum TacticsMovement { Stay, Waypoints, RandomWaypoints, Follow, Flee }
 
 /// <summary>What all people of one computer player have been told to do while they do not fight.</summary>
 internal sealed class TacticsCommand
