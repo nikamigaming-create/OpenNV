@@ -50,6 +50,7 @@ internal sealed record TacticsSupply(string Tag, string Entity, int Count);
 internal sealed record TacticsOffer(string Tag, string Entity, string Operation);
 
 /// <summary>A campaign: its world map, its missions and everybody and everything that joins it on the way.</summary>
+/// <param name="Squares">The squares of the map, row by row from its upper left corner.</param>
 /// <param name="GroundAt">Where in the file the grey picture of the map begins, whose shades are not understood yet.</param>
 /// <param name="First">The mission it begins with.</param>
 /// <param name="Start">Two places on the map at the beginning: that of the view and that of the squad.</param>
@@ -68,7 +69,10 @@ internal sealed record TacticsCampaign(int Columns, int Rows, int SquareSide, IR
         var (columns, rows, side) = (reader.Int(), reader.Int(), reader.Int());
         if (columns is <= 0 or > 1000 || rows is <= 0 or > 1000) throw reader.Wrong("the world map has no sensible size");
         var squares = new TacticsSquare[columns * rows];
-        for (var number = 0; number < squares.Length; number++) squares[number] = TacticsSquare.Read(reader);
+        // The file goes down each column before it goes on to the next.
+        for (var column = 0; column < columns; column++)
+            for (var row = 0; row < rows; row++)
+                squares[row * columns + column] = TacticsSquare.Read(reader);
         if (reader.Byte() != 1) throw reader.Wrong("the world map has no ground");
         var ground = reader.Position;
         SkipGround(reader);

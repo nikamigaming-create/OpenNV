@@ -3,6 +3,7 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Bodies;
 
@@ -20,6 +21,7 @@ internal sealed class TacticsBodyMaker : IDisposable
     private readonly TacticsLooks _looks = TacticsLooks.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsLooks.Path));
     private readonly TacticsLikeness _likeness = TacticsLikeness.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsLikeness.Path));
     private readonly ClassicOwnedWorldAssets? _assets;
+    private readonly TacticsInstall _install;
     private readonly TacticsThings _things;
     private readonly TacticsPainter _painter;
     private readonly TacticsHandling? _hands;
@@ -29,6 +31,7 @@ internal sealed class TacticsBodyMaker : IDisposable
     internal TacticsBodyMaker(TacticsContent content, string? newVegasRoot)
     {
         _assets = newVegasRoot is null ? null : new(newVegasRoot);
+        _install = content.Install;
         _things = new(content.Install, _looks, _assets);
         _painter = new(content.Install);
         _hands = _assets is null ? null : new(_looks, _assets);
@@ -58,6 +61,7 @@ internal sealed class TacticsBodyMaker : IDisposable
 
     private TacticsBody Make(TacticsActor actor, string sprite, TacticsWho who)
     {
+        if (!_install.Has(sprite)) return new TacticsStillBody(TacticsMotions.None, new Node3D(), TacticsThings.Absent(sprite));
         var motions = MotionsOf(sprite);
         switch (_looks.Of(sprite))
         {
@@ -92,7 +96,7 @@ internal sealed class TacticsBodyMaker : IDisposable
         return new(motions, _painter, new(sprite, TacticsColours.Of(actor.Dyes)), what, _things.BoxOf(sprite).Y, other => SpriteFile(_looks.Dressed(sprite, armour, other, who.Female).Sprite));
     }
 
-    private static string SpriteFile(string plain) => plain.StartsWith("tileset sprites/", StringComparison.Ordinal) ? plain : "sprites/" + plain;
+    private static string SpriteFile(string plain) => "sprites/" + plain;
 
     private TacticsHumanBody Person(TacticsActor actor, string sprite, TacticsWho who, TacticsMotions motions)
     {

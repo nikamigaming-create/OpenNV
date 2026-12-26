@@ -120,7 +120,8 @@ public sealed partial class ClassicCastAudit : Node3D
         var portrait = ClassicTalkingHead.Of(speaker, new Vector3(1, 1.6f, 3), _camera) ?? throw new InvalidOperationException("There is nobody to be seen.");
         _talk.Show(portrait, art.Frame("art/intrface/alltlk.frm").Texture);
         _talk.Display("", words, ["Go on.", "Goodbye."], "", _ => { }, null);
-        for (var frame = 0; frame < FramesToAttend; frame++)
+        // The portrait's camera goes after the head at a hand's pace.
+        for (var frame = 0; frame < FramesToAttend * 4; frame++)
         {
             speaker.AttendTo(portrait.Eye, .1);
             speaker.Say(1, 4);

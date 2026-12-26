@@ -10,8 +10,6 @@ internal sealed record TacticsMotion(string Name, double Seconds, IReadOnlyList<
 internal sealed class TacticsMotions
 {
     private const double PicturesPerSecond = 10;
-    // Long enough for the sprite that can do the most, and far less than its pictures.
-    private const int BytesBeforePictures = 1 << 17;
     // The signs between the pictures.
     private const int LeftFoot = -40, RightFoot = -41, BlowLands = -42, ShotLeaves = -43, MakesSound = -44, TakesUp = -45;
 
@@ -19,11 +17,8 @@ internal sealed class TacticsMotions
 
     private TacticsMotions(IReadOnlyList<TacticsMotion> all) => _all = all;
 
-    /// <summary>For a body the game has no picture of.</summary>
+    /// <summary>For somebody whose sprite the game does not have.</summary>
     internal static TacticsMotions None { get; } = new([]);
-
-    internal static TacticsMotions Of(TacticsInstall install, string sprite) =>
-        Of(TacticsSprite.ReadBeginning(new(install.ReadBeginning(sprite, BytesBeforePictures), sprite)));
 
     internal static TacticsMotions Of(TacticsSprite sprite) => new([.. sprite.Sequences.Select(Time)]);
 

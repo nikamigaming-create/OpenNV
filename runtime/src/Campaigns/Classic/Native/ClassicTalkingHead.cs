@@ -13,6 +13,8 @@ internal sealed partial class ClassicTalkingHead : SubViewport
     private const float Fov = 17.5f, Distance = 1.12f, OrdinaryFace = 1.56f;
     /// <summary>How far to the side of somebody's own direction the camera may stand to be on the listener's side.</summary>
     private const float Aside = .5f;
+    /// <summary>What is left of the day in the picture, so that the lamps shape the face and the far side sinks into the dark.</summary>
+    private const float Daylight = .24f, Shade = .12f;
     private readonly Camera3D _camera = new() { Fov = Fov, Near = .05f, Far = 200 };
     private readonly List<(VisualInstance3D Part, uint Layers)> _lit = [];
     private IClassicSpeaker _speaker = null!;
@@ -60,8 +62,18 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         }
         AddChild(_camera);
         _camera.Attributes = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurFarDistance = Distance * _size + .5f, DofBlurFarTransition = 1.5f, DofBlurAmount = .12f });
-        _camera.AddChild(Lamp(new(-.8f, .75f, -.25f), new("ffd9a8"), 2.6f));
-        _camera.AddChild(Lamp(new(.75f, .35f, -1.75f), new("86a8ff"), 1.6f));
+        _camera.AddChild(Lamp(new(-1.05f, .6f, -.75f), new("ffcb8e"), 15));
+        _camera.AddChild(Lamp(new(.75f, .35f, -1.75f), new("6f90dc"), 6));
+    }
+
+    // The air of the place itself, seen with the eye half closed.
+    private void Dim()
+    {
+        if (_camera.GetWorld3D().Environment is not { } air) return;
+        var dim = NativeHold.Keep((Godot.Environment)air.Duplicate());
+        dim.TonemapExposure *= Daylight;
+        dim.AmbientLightEnergy *= Shade;
+        _camera.Environment = dim;
     }
 
     private SpotLight3D Lamp(Vector3 at, Color colour, float energy) => new()
@@ -70,12 +82,18 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         LightColor = colour,
         LightEnergy = energy,
         LightCullMask = PortraitLayer,
+        // Seen by the portrait's camera alone.
+        Layers = PortraitLayer,
         SpotRange = 3 * _size,
         SpotAngle = 35,
         ShadowEnabled = true,
     };
 
-    public override void _Ready() => Follow(1);
+    public override void _Ready()
+    {
+        Dim();
+        Follow(1);
+    }
 
     public override void _Process(double delta)
     {

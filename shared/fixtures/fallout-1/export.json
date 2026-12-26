@@ -30,8 +30,8 @@
      "Files": [
       {
        "Path": "people/moves.json",
-       "Bytes": 3615,
-       "Sha256": "d797e010be1fcf1af25b1921132c75d12b54374ca88590cc340062ba550bf6b5",
+       "Bytes": 3633,
+       "Sha256": "eab3a428bb55c14ade75ecc0792d14a1e7d8e90bd070ec17fcdb3caf6ccdec5a",
        "Origin": "authored",
        "Schema": "opennv-shared/people.moves/v1.0"
       }

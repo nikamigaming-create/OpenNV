@@ -92,7 +92,8 @@ internal static class WrittenContent
     private static void CheckCampaign()
     {
         var campaign = TacticsCampaign.Read(new(CampaignFile(), "written campaign"));
-        Expect(campaign is { Columns: 1, Rows: 1, SquareSide: 75, First: "first.mis", Squares: [{ Forces: [30], Specials: [], Landscapes: [] }] }, "a world map of one square");
+        Expect(campaign is { Columns: 2, Rows: 3, SquareSide: 75, First: "first.mis", Squares: [{ Forces: [0], Specials: [], Landscapes: [] }, ..] }, "a world map of six squares");
+        Expect(campaign.Squares.Select(square => square.Forces[0]).SequenceEqual([0, 3, 1, 4, 2, 5]), "a file that goes down the columns, read into rows");
         Expect(campaign.Start is { View.X: 1, Squad.Y: 4 }, "where the squad begins");
         Expect(TacticsNode.Read(campaign.Missions[0]) is { Name: "a_place", File: "first.mis", Place: { X: 20, Y: 30 }, Radius: 0, NotUnderstood.Count: 0 }, "a mission on the map");
         Expect(campaign.Forces is [{ Name: "Rats", Least: 2, Most: 4, Members: [{ Entity: "rat.ent", Level: 1, Chance: 10 }], Stage: "A" }], "a force to meet");
@@ -104,10 +105,11 @@ internal static class WrittenContent
     {
         file.Write("<campaign>\019\0"u8);
         file.Write((byte)0);
-        foreach (var number in new[] { 1, 1, 75 }) file.Write(number);
-        WriteSquare(file);
+        foreach (var number in new[] { 2, 3, 75 }) file.Write(number);
+        for (var number = 0; number < 2 * 3; number++) WriteSquare(file, number);
         WriteGround(file);
-        foreach (var number in new[] { 1, 1, 0 }) file.Write(number);
+        foreach (var number in new[] { 2, 3 }) file.Write(number);
+        file.Write(new byte[2 * 3 * sizeof(int)]);
         WriteText(file, "first.mis");
         file.Write(new byte[16]);
         file.Write("varTableHeader\01\0"u8);
@@ -131,10 +133,10 @@ internal static class WrittenContent
         file.Write(new byte[132]);
     });
 
-    private static void WriteSquare(BinaryWriter file)
+    private static void WriteSquare(BinaryWriter file, int force)
     {
         file.Write("<campaign_tile>\02\0"u8);
-        foreach (var number in new[] { 1, 30, 0, 0 }) file.Write(number);
+        foreach (var number in new[] { 1, force, 0, 0 }) file.Write(number);
         file.Write((byte)1);
         file.Write("<zar>\04\0"u8);
         foreach (var side in new[] { 1, 1 }) file.Write(side);
