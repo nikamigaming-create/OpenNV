@@ -79,8 +79,9 @@ internal static class SchemaFiles
 
     private static JsonNode AddDescription(JsonSchemaExporterContext context, JsonNode schema)
     {
-        var said = (context.PropertyInfo?.AttributeProvider ?? context.TypeInfo.Type)
-            .GetCustomAttributes(typeof(DescriptionAttribute), inherit: false).OfType<DescriptionAttribute>().FirstOrDefault();
+        // What a property says of itself counts more than what its type says of all such values.
+        var said = new[] { context.PropertyInfo?.AttributeProvider, context.TypeInfo.Type }.OfType<ICustomAttributeProvider>()
+            .SelectMany(told => told.GetCustomAttributes(typeof(DescriptionAttribute), inherit: false)).OfType<DescriptionAttribute>().FirstOrDefault();
         if (said is not null && schema is JsonObject node) node.Insert(0, "description", said.Description);
         return schema;
     }

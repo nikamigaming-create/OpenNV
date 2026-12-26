@@ -139,13 +139,16 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
     }
 
     // The news are made in a world of their own, which no shot of this film looks into.
+    internal override IEnumerable<float> CutTimes =>
+        base.CutTimes.Concat(Programme.Skip(1).Select(showing => showing.From)).Concat([SetWakes, Fires, Portrait]).Order();
+
     internal override IEnumerable<TimeSpan> Rehearsal => [.. base.Rehearsal, TimeSpan.FromSeconds(NewsBegins), TimeSpan.FromSeconds(Portrait)];
 
     internal override void Show(TimeSpan at)
     {
         var seconds = (float)at.TotalSeconds;
         Cut(seconds);
-        if (seconds is > SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
+        if (seconds is >= SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
         if (seconds > DoorSeen) LeavesDoor.Lead(Camera, seconds);
         Televise(seconds);
         Report(seconds);

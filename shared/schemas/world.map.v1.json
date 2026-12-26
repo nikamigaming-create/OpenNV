@@ -1,6 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "opennv-shared/world.map/v1.0",
+ "description": "One map of the original with all its floors.",
  "type": "object",
  "properties": {
   "Schema": {
@@ -10,12 +11,14 @@
    "type": "string"
   },
   "File": {
+   "description": "Its path in the original.",
    "type": "string"
   },
   "Title": {
    "type": "string"
   },
   "Entrance": {
+   "description": "Where somebody arrives. Without a map it is this one.",
    "type": "object",
    "properties": {
     "Floor": {
@@ -45,6 +48,7 @@
   "Floors": {
    "type": "array",
    "items": {
+    "description": "One floor. Its things stand where the original has them; Seen says what they and everything around them look like.",
     "type": "object",
     "properties": {
      "Floor": {
@@ -57,6 +61,7 @@
       "type": "boolean"
      },
      "Ground": {
+      "description": "Where one can go. Walkable and Solid are lists of tiles. Nobody gets onto a solid tile, so each is a column of its whole hexagon. Solid holds the tiles of closed doors and of people too, as they are when the map is first entered.",
       "type": "object",
       "properties": {
        "Walkable": {
@@ -108,6 +113,7 @@
         "additionalProperties": false
        },
        "Squares": {
+        "description": "For each square of the floor its picture in Pictures, or 65535.",
         "type": "object",
         "properties": {
          "File": {
@@ -132,6 +138,7 @@
         "additionalProperties": false
        },
        "Roofs": {
+        "description": "The same for the roof, which only the original draws. The roofs that are built here are in Seen.",
         "type": "object",
         "properties": {
          "File": {
@@ -158,12 +165,14 @@
        "Pictures": {
         "type": "array",
         "items": {
+         "description": "One picture of the original\u0027s floors.",
          "type": "object",
          "properties": {
           "Picture": {
            "type": "string"
           },
           "Wild": {
+           "description": "Open country: where a map lies on the land, the land itself takes its place.",
            "type": "boolean"
           }
          },
@@ -187,15 +196,18 @@
      "Things": {
       "type": "array",
       "items": {
+       "description": "Something the original\u0027s map holds.",
        "type": "object",
        "properties": {
         "Id": {
          "type": "string"
         },
         "Kind": {
+         "description": "\u0022item\u0022, \u0022container\u0022, \u0022door\u0022, \u0022stairs\u0022, \u0022elevator\u0022, \u0022ladder up\u0022, \u0022ladder down\u0022, \u0022scenery\u0022, \u0022wall\u0022 or \u0022marker\u0022.",
          "type": "string"
         },
         "Prototype": {
+         "description": "The number that all things of its kind share.",
          "type": "integer"
         },
         "Picture": {
@@ -214,18 +226,22 @@
          "type": "integer"
         },
         "Hidden": {
+         "description": "It is there, but not to be seen until a program shows it.",
          "type": "boolean"
         },
         "Solid": {
+         "description": "Nobody gets onto its tile. Wide things also take the six tiles around it.",
          "type": "boolean"
         },
         "Wide": {
          "type": "boolean"
         },
         "ShotsPass": {
+         "description": "Shots fly past it.",
          "type": "boolean"
         },
         "Item": {
+         "description": "What it is, for things that can be carried.",
          "type": [
           "string",
           "null"
@@ -252,6 +268,7 @@
           "null"
          ],
          "items": {
+          "description": "Things inside a thing.",
           "type": "object",
           "properties": {
            "Item": {
@@ -266,6 +283,7 @@
              "null"
             ],
             "items": {
+             "description": "Things inside a thing.",
              "$ref": "#/properties/Floors/items/properties/Things/items/properties/Holds/items"
             },
             "default": null
@@ -299,6 +317,7 @@
      "Dwellers": {
       "type": "array",
       "items": {
+       "description": "Somebody who is on this floor when the map is first entered. The modules people and creatures say who that is.",
        "type": "object",
        "properties": {
         "Who": {
@@ -340,9 +359,11 @@
      "Seen": {
       "type": "array",
       "items": {
+       "description": "A shape and its place, a row of the scene\u0027s Places.",
        "type": "object",
        "properties": {
         "Name": {
+         "description": "What it is to us: a floor, a ceiling, a wall, a thing.",
          "type": "string"
         },
         "Shape": {
@@ -352,6 +373,7 @@
          "type": "integer"
         },
         "Thing": {
+         "description": "The placed thing it shows.",
          "type": [
           "string",
           "null"
@@ -359,6 +381,7 @@
          "default": null
         },
         "Models": {
+         "description": "What it was made of: our own models, and those of the player\u0027s New Vegas data by their path in it.",
          "type": [
           "array",
           "null"
@@ -380,6 +403,7 @@
      "Doors": {
       "type": "array",
       "items": {
+       "description": "A door. It goes through its frames one after the other when it opens and back when it closes.",
        "type": "object",
        "properties": {
         "Thing": {
@@ -392,18 +416,21 @@
          "type": "boolean"
         },
         "Frame": {
+         "description": "Which frame it stands in when the map is first entered. The first is closed and the last open.",
          "type": "integer"
         },
         "Frames": {
          "type": "integer"
         },
         "FreeFrom": {
+         "description": "The frame from which on one can get through.",
          "type": "integer"
         },
         "FramesPerSecond": {
          "type": "integer"
         },
         "Shapes": {
+         "description": "Its shape in each frame, for as many shapes as Seen shows it with. Not there if it does not move in OpenNV.",
          "type": [
           "array",
           "null"
@@ -432,15 +459,18 @@
      "Ways": {
       "type": "array",
       "items": {
+       "description": "A way out of a floor.",
        "type": "object",
        "properties": {
         "Kind": {
+         "description": "\u0022edge\u0022 is taken by stepping onto the tile, \u0022stairs\u0022, \u0022ladder\u0022 and \u0022elevator\u0022 by using them.",
          "type": "string"
         },
         "Tile": {
          "type": "integer"
         },
         "To": {
+         "description": "Where it leads. Without it, an edge opens the map of the whole land.",
          "type": [
           "object",
           "null"
@@ -479,6 +509,7 @@
          "default": null
         },
         "Line": {
+         "description": "Elevators of the same line lead to one another, each to its Stop.",
          "type": [
           "integer",
           "null"
@@ -503,6 +534,7 @@
      "Triggers": {
       "type": "array",
       "items": {
+       "description": "A program that runs when somebody comes as near to the tile as Radius tiles.",
        "type": "object",
        "properties": {
         "Tile": {
@@ -526,9 +558,11 @@
      "Lights": {
       "type": "array",
       "items": {
+       "description": "A lamp or the sun. It shines along the -Z of its turn.",
        "type": "object",
        "properties": {
         "Kind": {
+         "description": "\u0022lamp\u0022 shines to all sides, \u0022spot\u0022 into a cone, \u0022sun\u0022 everywhere alike.",
          "type": "string"
         },
         "At": {
@@ -544,18 +578,21 @@
          }
         },
         "Colour": {
+         "description": "Amounts of red, green and blue light.",
          "type": "array",
          "items": {
           "type": "number"
          }
         },
         "Energy": {
+         "description": "What the colour is multiplied by. A white surface that a sun of 1 falls on squarely is shown white.",
          "type": "number"
         },
         "Shadows": {
          "type": "boolean"
         },
         "Range": {
+         "description": "Metres to where the light ends.",
          "type": [
           "number",
           "null"
@@ -563,6 +600,7 @@
          "default": null
         },
         "Fade": {
+         "description": "At the share d of the range is left (1 - d^4)^2 x (distance in metres)^-Fade of a lamp\u0027s light.",
          "type": [
           "number",
           "null"
@@ -570,6 +608,7 @@
          "default": null
         },
         "Angle": {
+         "description": "From the middle of a spot\u0027s cone to its edge.",
          "type": [
           "number",
           "null"
@@ -577,6 +616,7 @@
          "default": null
         },
         "Thing": {
+         "description": "The placed thing that shines.",
          "type": [
           "string",
           "null"
@@ -624,11 +664,13 @@
    }
   },
   "Scene": {
+   "description": "Everything that a document shows. Things name a shape and a row of Places. A row of Places holds the ends of the three axes and then the middle, twelve numbers in all. Shapes are lists of layers; layers name pieces and surfaces, surfaces name pictures.",
    "type": "object",
    "properties": {
     "Pictures": {
      "type": "array",
      "items": {
+      "description": "One picture. Either Owned is its path inside the player\u0027s New Vegas data, or File is a copy beside the document. With neither it is what a film sees of another world, which the film\u0027s Views tell.",
       "type": "object",
       "properties": {
        "Width": {
@@ -652,6 +694,7 @@
         "default": null
        },
        "Asset": {
+        "description": "Where in runtime/assets the picture comes from, when it is one of ours.",
         "type": [
          "string",
          "null"
@@ -669,15 +712,18 @@
     "Surfaces": {
      "type": "array",
      "items": {
+      "description": "What a piece is made of. The named values are what any engine can use at once; Values holds everything its kind goes by.",
       "type": "object",
       "properties": {
        "Kind": {
         "type": "string"
        },
        "Sides": {
+        "description": "\u0022front\u0022, \u0022back\u0022 or \u0022both\u0022: which side of a triangle is drawn. Seen from the front its corners run clockwise.",
         "type": "string"
        },
        "Blend": {
+        "description": "\u0022solid\u0022, \u0022cut\u0022 for solid with holes, \u0022mix\u0022 for see-through, \u0022add\u0022 for light that is added to what lies behind, \u0022multiply\u0022.",
         "type": "string"
        },
        "Unlit": {
@@ -694,6 +740,7 @@
         "default": null
        },
        "Cut": {
+        "description": "How solid a place has to be in its picture for anything to be there.",
         "type": [
          "number",
          "null"
@@ -701,6 +748,7 @@
         "default": null
        },
        "Colour": {
+        "description": "The number of the picture that gives the colour, as Bumps gives the relief and Glow the light of its own.",
         "type": [
          "integer",
          "null"
@@ -759,6 +807,7 @@
     "Pieces": {
      "type": "array",
      "items": {
+      "description": "Triangles that are all made of one thing. Three numbers of Order are one triangle, clockwise as it is seen from its front. 32767 in Normals and 255 in Tones and Shares stand for one. Bones and Shares hold four for each corner, or eight.",
       "type": "object",
       "properties": {
        "Points": {
@@ -878,6 +927,7 @@
         "default": null
        },
        "Uvs2": {
+        "description": "What the surface asks for besides: how far the corners of a card of leaves stand off from its middle.",
         "type": [
          "object",
          "null"
@@ -1004,6 +1054,7 @@
      "items": {
       "type": "array",
       "items": {
+       "description": "A piece and what it is made of. It stands in Count places, which are rows of the scene\u0027s Places from the row Place on, within the shape. Where Tones is given, it is the first of as many rows of the scene\u0027s Tones: four numbers for each place that the surface asks for.",
        "type": "object",
        "properties": {
         "Piece": {
@@ -1099,6 +1150,7 @@
    "additionalProperties": false
   },
   "Script": {
+   "description": "The program that runs the map.",
    "type": [
     "string",
     "null"
