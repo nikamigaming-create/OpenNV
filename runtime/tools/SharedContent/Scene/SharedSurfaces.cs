@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -5,13 +6,21 @@ using Godot;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>What a piece is made of. The named values are what any engine can use at once; Values holds everything its kind goes by.</summary>
-/// <param name="Sides">"front", "back" or "both": which side of a triangle is drawn. Seen from the front its corners run clockwise.</param>
-/// <param name="Blend">"solid", "cut" for solid with holes, "mix" for see-through, "add" for light that is added to what lies behind, "multiply".</param>
-/// <param name="Cut">How solid a place has to be in its picture for anything to be there.</param>
-/// <param name="Colour">The number of the picture that gives the colour, as Bumps gives the relief and Glow the light of its own.</param>
-internal sealed record SharedSurface(string Kind, string Sides, string Blend, bool Unlit, SortedDictionary<string, object> Values, string? Name = null,
-    float? Cut = null, int? Colour = null, int? Bumps = null, int? Glow = null, float[]? Tint = null, float? Roughness = null, float? Metallic = null);
+[Description("What a piece is made of. The named values are what any engine can use at once; Values holds everything its kind goes by.")]
+internal sealed record SharedSurface(
+    string Kind,
+    [property: Description("\"front\", \"back\" or \"both\": which side of a triangle is drawn. Seen from the front its corners run clockwise.")] string Sides,
+    [property: Description("\"solid\", \"cut\" for solid with holes, \"mix\" for see-through, \"add\" for light that is added to what lies behind, \"multiply\".")] string Blend,
+    bool Unlit,
+    SortedDictionary<string, object> Values,
+    string? Name = null,
+    [property: Description("How solid a place has to be in its picture for anything to be there.")] float? Cut = null,
+    [property: Description("The number of the picture that gives the colour, as Bumps gives the relief and Glow the light of its own.")] int? Colour = null,
+    int? Bumps = null,
+    int? Glow = null,
+    float[]? Tint = null,
+    float? Roughness = null,
+    float? Metallic = null);
 
 /// <summary>One value of a surface program, and what it is where nobody sets it.</summary>
 internal readonly record struct SharedUniform(string Name, string Type, object? Usual);

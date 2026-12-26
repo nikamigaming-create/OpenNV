@@ -148,7 +148,7 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
     {
         var seconds = (float)at.TotalSeconds;
         Cut(seconds);
-        if (seconds is > SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
+        if (seconds is >= SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
         if (seconds > DoorSeen) LeavesDoor.Lead(Camera, seconds);
         Televise(seconds);
         Report(seconds);

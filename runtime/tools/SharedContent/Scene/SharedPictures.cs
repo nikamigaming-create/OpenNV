@@ -1,15 +1,18 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>
-/// One picture. Either Owned is its path inside the player's New Vegas data, or File is a copy beside the document. With neither
-/// it is what a film sees of another world, which the film's Views tell.
-/// </summary>
-/// <param name="Asset">Where in runtime/assets the picture comes from, when it is one of ours.</param>
-internal sealed record SharedPicture(int Width, int Height, string? Owned = null, string? File = null, string? Asset = null);
+[Description("One picture. Either Owned is its path inside the player's New Vegas data, or File is a copy beside the document. With neither it is what a film sees of another " +
+    "world, which the film's Views tell.")]
+internal sealed record SharedPicture(
+    int Width,
+    int Height,
+    string? Owned = null,
+    string? File = null,
+    [property: Description("Where in runtime/assets the picture comes from, when it is one of ours.")] string? Asset = null);
 
 /// <summary>Collects the pictures that surfaces are painted with, each once, and copies only those that no owned file holds.</summary>
 internal sealed class SharedPictures(SharedPart part, StageFiles stage)

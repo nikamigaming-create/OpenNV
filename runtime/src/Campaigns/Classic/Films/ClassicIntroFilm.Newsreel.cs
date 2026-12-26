@@ -143,7 +143,7 @@ internal sealed partial class ClassicIntroFilm
         _reporter.Fov = portrait ? 34 : 38;
         _reporter.Position = shakes + (portrait ? Studio + new Vector3(-.12f, 1.74f, .92f) : new Vector3(-.35f, 2.7f, 9.6f));
         _reporter.LookAt((portrait ? Studio + new Vector3(0, 1.77f, 0) : new Vector3(-.35f, 1.55f, 0)) + shakes * 2);
-        var fires = seconds is > Fires and < Fires + .5f && Mathf.PosMod(seconds * 11, 1) < .5f;
+        var fires = seconds is >= Fires and < Fires + .5f && Mathf.PosMod(seconds * 11, 1) < .5f;
         _shot.LightEnergy = fires ? 9 : 0;
         for (var number = 0; number < _soldiers.Count; number++)
         {
@@ -153,7 +153,7 @@ internal sealed partial class ClassicIntroFilm
             body.Publish(false, 0, looks);
         }
         var falls = Math.Clamp((seconds - Fires) / 1.1f, 0, 1);
-        if (falls > 0) _prisoner.Act(ShotDead, falls); else _prisoner.Act(null, 0);
+        if (seconds >= Fires) _prisoner.Act(ShotDead, falls); else _prisoner.Act(null, 0);
         _kneels.Play(seconds, 0);
         _prisoner.Position = new(-.75f, -.44f * (1 - Mathf.SmoothStep(0, .4f, falls)), .95f);
         _prisoner.Publish(false, 0, Vector3.Right);
