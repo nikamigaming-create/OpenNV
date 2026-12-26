@@ -14,7 +14,6 @@ public partial class NativeLandscapeTransportAudit
     private async Task RunManyThreadsAsync(string[] args)
     {
         if (args is [_, "left-out" or "given", _]) { await RunSurfacesAsync(args[1] == "given", int.Parse(args[2])); return; }
-        if (args is [_, "solid" or "bodiless", _]) { await RunCopiesAsync(args[1] == "bodiless", int.Parse(args[2])); return; }
         if (args is not [_, "plain" or "shared", var turns]) throw new ArgumentException("Expected plain or shared, and how many turns.");
         var shared = args[1] == "shared"; var count = int.Parse(turns);
         var texture = Upload(shared); if (shared) NativeShare.Share(texture);
@@ -36,43 +35,6 @@ public partial class NativeLandscapeTransportAudit
                 if (turn % 256 == 0) CheckLinks();
             }
         }
-    }
-
-    // What happens to walls while a country goes by: threads copy them, the game's thread stands the copies in the world and takes them out
-    // again, and a model goes, shape and all, while copies of it are still about. The copies share its shape, or get it from the game's thread.
-    private async Task RunCopiesAsync(bool bodiless, int count)
-    {
-        var made = 0;
-        for (var model = 0; model < count; model++)
-        {
-            var shape = new ConcavePolygonShape3D();
-            shape.SetFaces([Vector3.Zero, Vector3.Right, Vector3.Up, Vector3.Right, new(1, 1, 0), Vector3.Up]);
-            var wall = new StaticBody3D();
-            for (var piece = 0; piece < 6; piece++) wall.AddChild(new CollisionShape3D { Shape = bodiless ? null : shape });
-            var waiting = new System.Collections.Concurrent.ConcurrentQueue<Node>(); var standing = new List<Node>();
-            var threads = Task.WhenAll(Enumerable.Range(0, Threads).Select(_ => Task.Factory.StartNew(() =>
-            {
-                for (var turn = 0; turn < 100; turn++)
-                {
-                    var copy = wall.Duplicate();
-                    if (turn % 4 == 0) copy.Free(); else waiting.Enqueue(copy);
-                }
-            }, TaskCreationOptions.LongRunning)));
-            while (!threads.IsCompleted || !waiting.IsEmpty)
-            {
-                while (waiting.TryDequeue(out var copy))
-                {
-                    if (bodiless) foreach (var solid in copy.GetChildren().OfType<CollisionShape3D>()) solid.Shape = shape;
-                    if (++made % 3 != 0) { AddChild(copy); standing.Add(copy); } else copy.Free();
-                }
-                if (standing.Count > 200) { foreach (var copy in standing) copy.Free(); standing.Clear(); }
-                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            }
-            await threads;
-            wall.Free(); shape.Dispose();
-            foreach (var copy in standing) copy.Free();
-        }
-        GD.Print($"OPENNV_COPIES_PASS bodiless={bodiless} models={count} made={made}");
     }
 
     // Surfaces sent to the card with whatever is left out of the call left to the engine's C# layer, or given by us. Far more threads than

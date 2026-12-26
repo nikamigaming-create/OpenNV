@@ -2663,8 +2663,6 @@ internal sealed class RuntimeNativeNifPrototype
     private readonly bool _requiresFreshOwners;
     private readonly RuntimeLiveContentSource? _contentSource;
     private readonly bool _shareImmutableGeometry;
-    /// <summary>The solid shapes of the model, in the order of its tree. The tree itself is without them: see <see cref="Copy"/>.</summary>
-    private readonly Shape3D?[] _solids = [];
     internal RuntimeNativeNifScene Scene { get; }
     internal bool RequiresFreshOwners => _requiresFreshOwners;
     internal FalloutNifFile Source => _source;
@@ -2687,35 +2685,9 @@ internal sealed class RuntimeNativeNifPrototype
         _contentSource = contentSource;
         Scene = scene;
         _requiresFreshOwners = shareImmutableGeometry || Scene.Root.FindChildren("*", "", true, false).Any(node => node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or NativeNifBillboard or RuntimeNifHingeJoint or NativeNifWorldAxes);
-        if (!_requiresFreshOwners) _solids = [.. SolidsOf(Scene.Root).Select(TakeShape)];
     }
 
-    private static IEnumerable<CollisionShape3D> SolidsOf(Node3D root) =>
-        root.FindChildren("*", nameof(CollisionShape3D), true, false).Cast<CollisionShape3D>();
-
-    private static Shape3D? TakeShape(CollisionShape3D solid)
-    {
-        var shape = solid.Shape;
-        solid.Shape = null;
-        return shape;
-    }
-
-    /// <summary>A whole copy, for the game's own thread.</summary>
-    internal Node3D Instantiate(bool autoStartManagedLoops = true) => Embody(Copy(autoStartManagedLoops));
-
-    /// <summary>Gives a copy the solid shapes it shares with all others of its model.</summary>
-    private Node3D Embody(Node3D copy)
-    {
-        if (_solids.Length == 0) return copy;
-        foreach (var (solid, shape) in SolidsOf(copy).Zip(_solids)) solid.Shape = shape;
-        return copy;
-    }
-
-    /// <summary>
-    /// A copy that any thread may make, still without its solid shapes. The physics engine keeps a list in each shape of the bodies that use it,
-    /// and does not guard it. Were two threads to make or free copies of one model at the same moment, that list would be torn apart.
-    /// </summary>
-    internal Node3D Copy(bool autoStartManagedLoops = true)
+    internal Node3D Instantiate(bool autoStartManagedLoops = true)
     {
         // Godot Duplicate copies engine properties, not configured C# delegates
         // and their target objects. Reuse the decoded source, but create fresh
@@ -2735,9 +2707,6 @@ internal sealed class RuntimeNativeNifPrototype
             throw new NotSupportedException("Placed multi-root NIF ownership has not been established.");
         return PlaceOwnedRoot(Instantiate(autoStartManagedLoops), _source, placement);
     }
-
-    /// <summary>Completes a copy that was made on another thread and puts it in its place.</summary>
-    internal Node3D PlaceCopy(Node3D copy, Transform3D placement) => PlaceOwnedRoot(Embody(copy), _source, placement);
 
     // Transfer a fully assembled, independently owned tree into one placed
     // reference without duplicating its configured controller owners.

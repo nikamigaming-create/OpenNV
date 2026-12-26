@@ -82,7 +82,7 @@ public partial class RuntimeCoordinator
                 case { Signature: "CREA" }: BeginCreature(builds, reference); break;
                 case { ModelPath: { } path } thing when _nativeNifPrototypes.TryGetValue(path, out var prototype) &&
                     !FalloutNewVegasBuiltinForms.IsInternalStatic(thing.Signature, _nativePluginStack!.RuntimeFormId(thing.FormKey)):
-                    builds.Scenery.Begin(reference.FormKey, () => prototype.Copy(autoStartManagedLoops: false));
+                    builds.Scenery.Begin(reference.FormKey, () => prototype.Instantiate(autoStartManagedLoops: false));
                     break;
             }
         }
