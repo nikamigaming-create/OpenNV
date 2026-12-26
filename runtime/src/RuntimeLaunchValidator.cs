@@ -64,6 +64,7 @@ internal static class RuntimeLaunchValidator
             NativeGame.Fallout2 => "fallout-2",
             NativeGame.Fallout3 => "fallout-3",
             NativeGame.FalloutNewVegas => "fallout-new-vegas",
+            NativeGame.FalloutTactics => "fallout-tactics",
             _ => throw new NotSupportedException("The detected game has no campaign launch contract."),
         };
         if (!options.TryGetValue("campaign", out var campaign) ||
@@ -77,6 +78,8 @@ internal static class RuntimeLaunchValidator
         if (options.TryGetValue("fo1-start-presentation", out var previousPresentation) &&
             (!classic || previousPresentation != presentation))
             throw new ArgumentException("Conflicting classic presentation selections.");
+        if (installation.Game == NativeGame.FalloutTactics && presentation != "first-person")
+            throw new NotSupportedException("Fallout Tactics can so far only be walked through in first person.");
         if (!UsesOpenXr(presentation) && (presentation is not ("hex-tactical" or "first-person") || options.ContainsKey("vr")))
             throw new NotSupportedException(
                 $"{expectedCampaign} {presentation} is unavailable in the current native runtime; " +

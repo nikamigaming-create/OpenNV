@@ -20,16 +20,16 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
 
     // Flat ground south of the village, with the hills of the coast behind it.
     private static readonly Vector2 Field = new(172, 152);
-    private static readonly Vector3 Chair = new(0, 0, -1.5f), Face = new(.04f, 1.18f, -1.28f), Hearth = new(1.5f, .12f, -.4f), Pipe = new(.86f, 0, -1.15f);
+    private static readonly Vector3 Chair = new(0, 0, -1.5f), Face = new(.04f, 1.18f, -1.28f), Hearth = new(1.5f, .12f, -.4f), Pipe = new(.96f, 0, -1.6f);
     private static readonly Vector3 Melon = new(0, .08f, 0), Kit = new(0, .21f, -.05f), Herd = new(16, 0, 3), Children = new(-15, 0, 4);
     private static readonly Color Lamp = new("ffe9cf"), Dusk = new("c6d0de"), Night = new("a3b4d2");
 
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Tent, new(.62f, 1.16f, 1.95f), new(.58f, .92f, -1.3f), new(.46f, 1.12f, .95f), new(.42f, .93f, -1.3f), 29),
+        new(0, Tent, new(.62f, 1.20f, 1.95f), new(.56f, .84f, -1.3f), new(.46f, 1.14f, .95f), new(.42f, .88f, -1.3f), 31),
         new(10, Garden, Melon + new Vector3(.12f, .32f, .80f), Melon + new Vector3(.03f, .02f, 0), Melon + new Vector3(.02f, .29f, .72f), Melon + new Vector3(.01f, .02f, 0), 34, Dissolves: 1.2f),
-        new(14, Village, Herd + new Vector3(.35f, .30f, 2.15f), Herd + new Vector3(.20f, 1.0f, 0), Herd + new Vector3(.20f, .28f, 1.85f), Herd + new Vector3(.12f, 1.0f, 0), 40),
+        new(14, Village, Herd + new Vector3(.35f, .20f, 1.95f), Herd + new Vector3(.24f, .84f, 0), Herd + new Vector3(.20f, .18f, 1.65f), Herd + new Vector3(.16f, .84f, 0), 42),
         new(18.7f, Village, Children + new Vector3(.02f, 1.05f, .52f), Children + new Vector3(.03f, 1.12f, 0), Children + new Vector3(0, 1.0f, .78f), Children + new Vector3(.03f, 1.10f, 0), 36, Dissolves: 1.1f),
         new(24.6f, Tent, Face + new Vector3(.16f, -.04f, 1.02f), Face + new Vector3(.12f, .01f, 0), Face + new Vector3(.12f, -.04f, .92f), Face + new Vector3(.10f, .01f, 0), 17, Dissolves: 1.1f),
         new(KitShown, Turntable, Kit + new Vector3(.30f, .24f, .74f), Kit, Kit + new Vector3(-.10f, .20f, .60f), Kit + new Vector3(0, .02f, 0), 34),
@@ -53,7 +53,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         new("Bip01 R Forearm", new(8, 0, -6)),
         new("Bip01 R Hand", new(0, 0, -14), Stresses: new(0, 0, 9), Wanders: new(0, 0, 4)),
         new("Bip01 Neck", new(-4, 3, 0), Stresses: new(-3, 0, 0), Wanders: new(1, 2, 1)),
-        new("Bip01 Head", new(16, 2, -5), Stresses: new(-6, 2, 2), Wanders: new(2.2f, 4, 3)),
+        new("Bip01 Head", new(3, 2, -5), Stresses: new(-6, 2, 2), Wanders: new(2.2f, 4, 3)),
     ];
 
     // The sick children: one bent over with the head hanging, one who holds on to an aching arm and looks up.
@@ -62,7 +62,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         new("Bip01 Spine1", new(-10, 0, 4), Wanders: new(2, 0, 1.5f)),
         new("Bip01 Spine2", new(-10, -8, 4), Wanders: new(2, 2, 1)),
         new("Bip01 Neck", new(-8, -8, 4), Wanders: new(1, 3, 1)),
-        new("Bip01 Head", new(4, -24, 9), Wanders: new(3, 7, 4)),
+        new("Bip01 Head", new(4, -14, 7), Wanders: new(3, 7, 4)),
     ];
 
     private static readonly ClassicBearing[] Weary =
@@ -108,7 +108,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         Focus(seconds);
         foreach (var (light, energy) in _fires) light.LightEnergy = energy * Flicker(seconds + light.Position.X * 17);
         // Somebody draws the cloth aside, and it swings after the hand that does it.
-        var drawn = Mathf.SmoothStep(1.1f, 4.8f, seconds);
+        var drawn = Mathf.SmoothStep(.6f, 4.8f, seconds);
         _cloth.Position = new(Mathf.Lerp(-.05f, 1.75f, drawn), 2.12f, 1.25f);
         _cloth.Rotation = new(0, .25f * Mathf.Sin(drawn * Mathf.Pi) + .02f * Mathf.Sin(seconds * 1.7f), .08f * Mathf.Sin(drawn * Mathf.Pi));
         Speak(at, passed);
@@ -153,8 +153,8 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     {
         _turning.Rotation = new(0, .75f - .13f * (seconds - KitShown), 0);
         var awake = Mathf.SmoothStep(ScreenWakes, ScreenWakes + .5f, seconds) * (.9f + .1f * Mathf.Sin(seconds * 31));
-        _screen.SetShaderParameter("power", 2.2f * awake);
-        _screenGlow.LightEnergy = .22f * awake;
+        _screen.SetShaderParameter("power", .75f * awake);
+        _screenGlow.LightEnergy = .12f * awake;
     }
 
     // What the shot is about is sharp, and what lies behind it is not. Far away everything is.
@@ -172,7 +172,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         scene.AddChild(tent);
         // One of the two door cloths hangs close before whoever comes in.
         _cloth = tent.GetNode<Node3D>("cloth_left");
-        Stand(scene, "film_low_table", new(-.62f, 0, -.42f), .12f);
+        Stand(scene, "film_low_table", new(-.42f, 0, -.32f), .12f).Scale = Vector3.One * 1.5f;
         Stand(scene, "film_water_pipe", Pipe, -.4f);
         _elder = Person("fallout-2", "ahelder", "art/critters/nfprimaa.frm", idle: Seated);
         _elder.Position = Chair;
@@ -187,7 +187,9 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         _elder.Publish(false, 0, Vector3.Back);
         // One light stands high before her, so the hood lays its shadow over her eyes, and another low at her side finds only the mouth and a cheek.
         scene.AddChild(Beam(Face + new Vector3(-.62f, 1.7f, 1.05f), Face + Vector3.Down * .05f, Lamp, energy: 1.5f, angle: 15, haze: .05f));
-        scene.AddChild(Beam(Face + new Vector3(-.62f, -.30f, .62f), Face + new Vector3(-.02f, -.055f, .08f), Lamp, energy: 1.6f, angle: 6, haze: 0));
+        var low = Beam(Face + new Vector3(-.62f, -.22f, .62f), Face + new Vector3(-.03f, -.075f, .08f), Lamp, energy: 1.9f, angle: 4.2f, haze: 0);
+        low.SpotRange = 1.4f;
+        scene.AddChild(low);
         // The rest of the tent has only what comes through the hides: a grey wall behind her, and the pipe a little brighter.
         scene.AddChild(Beam(new(-1.5f, 2.7f, 2.4f), new(.5f, .9f, -2.4f), Dusk, energy: 1.6f, angle: 42, haze: .03f));
         scene.AddChild(Beam(new(-.1f, 2.5f, .9f), Pipe + Vector3.Up * .6f, Dusk, energy: 1.8f, angle: 13, haze: .03f));
@@ -201,8 +203,8 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     private void Wither(Node3D scene)
     {
         var garden = Stand(scene, "film_rotten_melon", Vector3.Zero, 0);
-        scene.AddChild(Beam(new(-.75f, 1.20f, .80f), Melon, new("ffdfae"), energy: 3, angle: 24, haze: .05f));
-        scene.AddChild(Beam(new(.9f, .7f, -1.1f), Melon, Night, energy: 1.2f, angle: 26, haze: .05f));
+        scene.AddChild(Beam(new(-.75f, 1.20f, .80f), Melon, new("ffdfae"), energy: 1.3f, angle: 24, haze: .05f));
+        scene.AddChild(Beam(new(.9f, .7f, -1.1f), Melon, Night, energy: .5f, angle: 26, haze: .05f));
         // One fly sits on the rind, and others like it are about.
         var fly = garden.GetNode<Node3D>("fly");
         for (var one = 0; one < Flies; one++) _flies.Add((Node3D)fly.Duplicate());
@@ -220,13 +222,13 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     {
         var sun = ClassicCountrySky.Sun();
         sun.LookAtFromPosition(new(-.70f, .45f, .62f), Vector3.Zero);
-        (sun.LightColor, sun.LightEnergy) = (new("fff4e4"), 1.5f);
+        (sun.LightColor, sun.LightEnergy) = (new("ffe6bc"), 2);
         scene.AddChild(sun);
         _calf = Stage.Assets.Animal("mabrom", Stage.Art) ?? throw new InvalidOperationException("The herd has no body.");
         _calf.Position = Land.Foot(Herd);
         _calf.Scale *= .72f;
         scene.AddChild(_calf);
-        Child(scene, face: 1223852, girl: true, seen: Children + new Vector3(.22f, 1.11f, -.08f), Bent);
+        Child(scene, face: 1223852, girl: true, seen: Children + new Vector3(.20f, 1.12f, -.06f), Bent);
         Child(scene, face: 1172743, girl: false, seen: Children + new Vector3(-.17f, 1.15f, 0), Weary);
     }
 
@@ -261,7 +263,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     private void Guard(Node3D scene)
     {
         Stand(scene, "film_temple_gate", Vector3.Zero, 0);
-        scene.AddChild(Beam(new(8, 9, 12), new(.5f, 3, 0), Dusk, energy: 4, angle: 30, haze: .02f));
+        scene.AddChild(Beam(new(8, 9, 12), new(.5f, 3, 0), new("dccfb4"), energy: 8, angle: 30, haze: .02f));
         foreach (var side in new[] { -2.38f, 2.38f })
         {
             var at = new Vector3(side, 3.75f, 2.02f);
@@ -284,9 +286,9 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     private static Godot.Environment Evening()
     {
         var air = ClassicCountrySky.Air();
-        air.Sky = ClassicFilmSky.Evening(new(High: new("0b2f96"), Low: new("4a8ccc"), Glow: new("6e5530"), Shaded: new("383f86"), Lit: new("b79ca8"), Cover: .62f), sun: new(.45f, .16f, -.85f));
-        (air.AmbientLightColor, air.AmbientLightEnergy) = (new("7f8bb0"), .42f);
-        (air.FogLightColor, air.AdjustmentSaturation) = (new("7f8fb8"), .6f);
+        air.Sky = ClassicFilmSky.Evening(new(High: new("0b2f96"), Low: new("4a8ccc"), Glow: new("6e5530"), Shaded: new("343c80"), Lit: new("8d84a4"), Cover: .66f), sun: new(.45f, .16f, -.85f));
+        (air.AmbientLightColor, air.AmbientLightEnergy) = (new("7f8bb0"), .22f);
+        (air.FogLightColor, air.AdjustmentSaturation) = (new("7f8fb8"), .7f);
         return air;
     }
 }

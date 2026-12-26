@@ -112,6 +112,25 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         }
     }
 
+    /// <summary>Somebody no record names. Who they look like hangs on their number alone.</summary>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken)
+    {
+        var dressed = _dressing.DressStranger(binding, number, taken);
+        var body = new ClassicPlayerBody { Name = "Stranger" };
+        try
+        {
+            body.Configure(_source, _records, dressed.Appearance, ours: dressed.Ours);
+            body.ConfigureShape(dressed.Shoulders, dressed.Waist);
+            body.Scale = Vector3.One * dressed.Scale;
+            return body;
+        }
+        catch
+        {
+            body.Free();
+            throw;
+        }
+    }
+
     private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(string folder, string? name) => name is not null && _sculpted is { } load
         ? skeleton => ClassicOwnSkin.Dress(load($"{folder}/{name}"), skeleton) : null;
 

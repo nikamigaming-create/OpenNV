@@ -73,7 +73,7 @@ internal sealed partial class ClassicVatHall(ClassicFilmSet set) : Node3D
         Dress(_hall, "lamp_glow", _bulbs);
         // The paint is old. The fluid is what shines here, not the railings; and the claw is bare worn iron.
         Tone(_hall, "paint_yellow", new("847c6c"));
-        var iron = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("7a7d7c"), Metallic = .2f, Roughness = .5f });
+        var iron = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("565a5a"), Metallic = .35f, Roughness = .42f });
         foreach (var part in new[] { "claw_head", "claw_1", "claw_2", "claw_3" }) Dress(Part(part), "paint_yellow", iron);
         FillVats();
         HangLamps();

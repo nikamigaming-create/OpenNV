@@ -19,7 +19,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
     private const float BehindTheBridge = 1.3f, RingAt = 2.03f, Weight = 9.8f;
     // What the hand does, and when.
     private const float HandRises = 33.95f, HandStands = 35f, HandCloses = 35.7f, HandShut = 37.7f, HandSinks = 37.8f, HandGone = 39.3f;
-    private const float HandHidden = 1.93f, HandHighest = 2.49f;
+    private const float HandHidden = 1.93f, HandHighest = 2.42f;
     private static readonly Vector3 Drop = new(5.45f, ClassicVatHall.FluidLevel, 12), Reaching = new(5.75f, 0, 11.9f);
     private static readonly string[] Fingers = ["thumb", "index", "middle", "ring", "little"];
 
@@ -34,7 +34,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
         new(24.1f, Hall, new(5.75f, 11.6f, 10.0f), new(5.85f, 2.25f, 12.7f), new(5.75f, 11.1f, 10.0f), new(5.85f, 2.25f, 12.7f), 41),
         new(29.2f, Hall, new(4.05f, 7.0f, 9.75f), new(5.38f, 6.43f, 12), new(4.2f, 7.0f, 9.95f), new(5.4f, 7.05f, 12), 42),
         new(31.62f, Hall, new(4.5f, 3.75f, 8.0f), new(5.75f, 2.5f, 12), new(4.6f, 3.6f, 8.3f), new(5.85f, 2.4f, 12), 44),
-        new(34.2f, Hall, new(5.62f, 3.20f, 10.72f), new(5.74f, 2.40f, 11.9f), new(5.66f, 3.16f, 10.80f), new(5.75f, 2.38f, 11.9f), 20),
+        new(34.2f, Hall, new(5.62f, 3.20f, 10.72f), new(5.74f, 2.35f, 11.9f), new(5.66f, 3.16f, 10.80f), new(5.75f, 2.33f, 11.9f), 19),
     ];
 
     // Hanging in the straps, the head low, and then again with everything there is against it: away from the vat, the knees drawn up.
