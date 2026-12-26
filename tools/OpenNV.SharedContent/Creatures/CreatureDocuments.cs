@@ -84,6 +84,7 @@ internal sealed record CritterKind(
     int AiPacket,
     int Team,
     [property: Description("The original's flags for critters.")] uint Flags,
+    [property: Description("Whether they deal in what they carry. They ask value * 2 * (160 + their barter) / (160 + the player's), and a quarter more or 15 percent less by how they like the player.")] bool Trades,
     [property: Description("35 stats in the original's order: strength, perception, endurance, charisma, intelligence, agility, luck, hit points, action points, armour class and so on.")] int[] Stats,
     [property: Description("What is added to each of the 18 skills.")] int[] Skills,
     string? Name = null,

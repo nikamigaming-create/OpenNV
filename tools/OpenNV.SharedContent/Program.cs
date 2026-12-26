@@ -25,7 +25,10 @@ try
             WriteLocalFaces(olderCast, to);
             return 0;
         case ["schemas"]:
-            SchemaFiles.Write(Path.Combine(Repository(), "shared", "schemas"));
+            SchemaFiles.Write(Path.Combine(OurRepository.Root, "shared", "schemas"));
+            return 0;
+        case ["fixture"]:
+            Fixture.Write(OurRepository.Root, Path.Combine(OurRepository.Root, "shared", "fixtures"));
             return 0;
         default:
             Console.Error.WriteLine("""
@@ -36,6 +39,7 @@ try
                 compare <older folder> <newer folder>
                 local-faces <older cast of T4WVR> <new local file outside this repository's Git>
                 schemas
+                fixture
                 """);
             return 2;
     }
@@ -54,7 +58,7 @@ void Export(string game, Options options)
         ? only.Split(',').Select(ExportChoice.Parse).ToArray() : [.. modules.Select(module => new ExportChoice(module.Name))];
     var unknown = choices.Select(choice => choice.Module).Except(modules.Select(module => module.Name)).ToArray();
     if (unknown.Length > 0) throw new ArgumentException($"There is no module {string.Join(", ", unknown)}.");
-    using var job = new ExportJob(request, Repository());
+    using var job = new ExportJob(request, OurRepository.Root);
     new Exporter(job, modules).Run(choices, SourceRevision());
 }
 
@@ -64,7 +68,7 @@ int Check(string folder, Options options)
     var games = File.Exists(Path.Combine(folder, ExportManifest.FileName)) ? [folder]
         : Directory.GetDirectories(folder).Where(game => File.Exists(Path.Combine(game, ExportManifest.FileName))).ToArray();
     if (games.Length == 0) throw new ArgumentException($"{folder} holds no export.");
-    var complaints = games.SelectMany(game => new ExportCheck(game, Path.Combine(Repository(), "shared"))
+    var complaints = games.SelectMany(game => new ExportCheck(game, Path.Combine(OurRepository.Root, "shared"))
         .Run(options.Has("--partial"), options.Has("--package")).Select(complaint => $"{Path.GetFileName(game)}: {complaint}")).ToArray();
     foreach (var complaint in complaints) Console.WriteLine(complaint);
     Console.WriteLine($"OPENNV_SHARED_CHECK exports={games.Length} complaints={complaints.Length}");
@@ -79,19 +83,12 @@ static void WriteLocalFaces(string olderCast, string to)
     file.Write(spelled);
 }
 
-static string Repository()
-{
-    for (var folder = new DirectoryInfo(Environment.CurrentDirectory); folder is not null; folder = folder.Parent)
-        if (File.Exists(Path.Combine(folder.FullName, "runtime", "project.godot"))) return folder.FullName;
-    throw new InvalidOperationException("Run this inside the OpenNV repository.");
-}
-
 // Uncommitted work has no revision that anybody else could look up.
 static string SourceRevision() => Git("rev-parse", "HEAD") + (Git("status", "--porcelain", "--untracked-files=no").Length > 0 ? "-changed" : "");
 
 static string Git(params string[] arguments)
 {
-    using var git = Process.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = Repository(), RedirectStandardOutput = true })
+    using var git = Process.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = OurRepository.Root, RedirectStandardOutput = true })
         ?? throw new InvalidOperationException("Git did not start.");
     var said = git.StandardOutput.ReadToEnd();
     git.WaitForExit();

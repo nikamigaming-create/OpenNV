@@ -20,6 +20,9 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
         var older = ExportManifest.ReadIfPresent(job.Folder);
         Directory.CreateDirectory(job.Folder);
         var exported = modules.Select(module => Export(module, choices, older)).OfType<ExportedModule>().ToArray();
+        // Parts that stay as they are were looked through when they were made, but their models may be gone since.
+        foreach (var part in (older?.Modules ?? []).SelectMany(module => module.Parts).Intersect(exported.SelectMany(module => module.Parts)))
+            MissingModels.Refuse(job.Repository, part.Models, job.Folder, part.Files.Where(file => file.Schema is not null).Select(file => file.Path));
         foreach (var (made, place) in _finished)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(place)!);
@@ -62,7 +65,7 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
     {
         var staging = job.StagingOf(module, name);
         var handover = JsonSerializer.Deserialize<SharedHandover>(File.ReadAllBytes(Path.Combine(staging, SharedPart.HandoverName)), SharedDocument.Spelling)!;
-        MissingModels.Refuse(job.Repository, staging, handover);
+        MissingModels.Refuse(job.Repository, handover.Models, staging, handover.Files.Where(file => file.Schema is not null).Select(file => file.Path));
         var files = handover.Files.ToList();
         if (handover.Unsupported.Length > 0) files.Add(WriteUnsupported(module, name, staging, handover.Unsupported));
         _finished.AddRange(files.Select(file => (Path.Combine(staging, file.Path), Path.Combine(job.Folder, file.Path))));

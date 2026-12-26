@@ -16,11 +16,24 @@ foreach (var name in parts)
 
 - A document is a record with `[SharedDocument("<module>.<kind>")]`. Optional values come last and default to null.
   `dotnet run ... -- schemas` writes `shared/schemas` from these records.
+- A document marked `Dense` is written without line breaks. Scripts are: with them they would be three times as long.
 - Long lists go through `part.Arrays(name, origin)`. Our own models are named with `part.Model("props/wall_pod")`.
 - Whatever else a part was made from is noted with `part.MadeFrom` or read with `part.ReadRepository`. A part made from
   owned files is `local` as a whole. What is authored gets a part of its own.
 - `part.Unsupported(identity, reason)` says what could not be exported.
-- `Version` of a module goes up when its code writes something else for the same input.
+- `Version` of a module goes up when its code writes something else for the same input. Otherwise older parts stay.
+- `dotnet run ... -- fixture` writes `shared/fixtures` anew from the authored parts. Both it and the schemas are committed
+  with the change that makes them differ; `contract-tests/SharedContentProbe` refuses anything else.
+
+| Module | Authored parts | Local parts |
+| --- | --- | --- |
+| `people` | `described`, `moves` | `looks`, one for each map |
+| `items` | `weapons` | `catalog`, `sounds` |
+| `creatures` | `models` | `catalog`, `critters` |
+| `talk` | `commands` | `state`, `quests`, `travel`, `scripts` |
+
+`Talk/commands.json` is the vocabulary of the scripts: what each command of the old games is given and does, in our words.
+A script is read back into steps by following the compiler's stack, never by running it.
 
 A module that needs the running game calls `GodotParts.Write(job, this, parts)`. That starts Godot once with
 `runtime/tools/SharedContent/SharedContent.tscn`. `SharedContentHost.Make` there gets the same `SharedPart` for each part and

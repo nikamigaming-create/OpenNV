@@ -38,6 +38,10 @@
       "description": "The original\u0027s flags for critters.",
       "type": "integer"
      },
+     "Trades": {
+      "description": "Whether they deal in what they carry. They ask value * 2 * (160 \u002B their barter) / (160 \u002B the player\u0027s), and a quarter more or 15 percent less by how they like the player.",
+      "type": "boolean"
+     },
      "Stats": {
       "description": "35 stats in the original\u0027s order: strength, perception, endurance, charisma, intelligence, agility, luck, hit points, action points, armour class and so on.",
       "type": "array",
@@ -91,6 +95,7 @@
      "AiPacket",
      "Team",
      "Flags",
+     "Trades",
      "Stats",
      "Skills"
     ],

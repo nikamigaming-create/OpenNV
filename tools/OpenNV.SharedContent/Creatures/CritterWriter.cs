@@ -25,7 +25,7 @@ internal sealed class CritterWriter(ExportJob job, SharedPart part)
         try
         {
             var kind = ClassicCritterDefinition.Read(_catalog.Read(Fallout1NativeObjectGraphReader.ResolvePrototype(_catalog, Critter | number).LogicalPath!, out _));
-            return new(id, pictures[(int)(kind.Fid & 0xfff)].Split(',')[0].Trim().ToLowerInvariant(), kind.Experience, kind.KilledAs, kind.Body, kind.AiPacket, kind.Team, kind.Flags,
+            return new(id, pictures[(int)(kind.Fid & 0xfff)].Split(',')[0].Trim().ToLowerInvariant(), kind.Experience, kind.KilledAs, kind.Body, kind.AiPacket, kind.Team, kind.Flags, kind.Trades,
                 kind.Stats, kind.Skills, words.GetValueOrDefault(kind.Message), words.GetValueOrDefault(kind.Message + 1), Talk(kind.Script), kind.DamageType);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)

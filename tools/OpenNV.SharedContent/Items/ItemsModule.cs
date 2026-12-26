@@ -9,7 +9,7 @@ internal sealed class ItemsModule : IContentModule
 
     public string Name => "items";
 
-    public int Version => 1;
+    public int Version => 2;
 
     public IReadOnlyList<string> Parts(ExportJob job) => [Weapons, Catalog, Sounds];
 

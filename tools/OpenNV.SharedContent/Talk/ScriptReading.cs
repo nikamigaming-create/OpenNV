@@ -48,7 +48,7 @@ internal sealed class ProcedureReading(ClassicIntProgram program, IReadOnlyList<
     {
         var steps = new List<ScriptStep>();
         for (var place = from; place < to; place++) place = Follow(place, to, steps);
-        if (_begun) EndStatement(steps);
+        EndStatement(steps);
         return [.. steps];
     }
 

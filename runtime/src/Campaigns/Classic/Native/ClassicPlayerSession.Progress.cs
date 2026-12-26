@@ -139,7 +139,7 @@ internal sealed partial class ClassicPlayerSession
             case 47: return 0;
             case 48: return 3;
             case 49: return Inventory.ScriptEquipment().Find(argument)?.Pid is { } pid && Inventory.Definition(pid).Weapon is { } weapon ? weapon.DamageType : 0;
-            case 50: return (Word(44) & 2) != 0 ? 1 : 0;
+            case 50: return ClassicCritterDefinition.IsMerchant(unchecked((uint)Word(44))) ? 1 : 0;
             case 51: return Word(408);
             default: return null;
         }

@@ -12,6 +12,12 @@ internal sealed record ClassicCritterDefinition(int Pid, int Message, uint Fid, 
     private const int StatCount = 35, SkillCount = 18;
     private const int Born = 48, Added = Born + StatCount * 4, Trained = Added + StatCount * 4;
     private const int LengthInFirstGame = 412, Length = 416;
+    private const uint Merchant = 2;
+
+    /// <summary>Whether they deal in what they carry.</summary>
+    internal bool Trades => IsMerchant(Flags);
+
+    internal static bool IsMerchant(uint flags) => (flags & Merchant) != 0;
 
     internal static ClassicCritterDefinition Read(byte[] bytes)
     {

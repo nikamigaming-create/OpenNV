@@ -11,6 +11,8 @@ internal sealed class CampaignWriter(ExportJob job, SharedPart part)
 
     internal CampaignState State()
     {
+        part.Unsupported($"{job.Game}/endings", "Which closing pictures are shown for which globals still stands in the game's code only.");
+        part.Unsupported($"{job.Game}/reputation", "OpenNV keeps karma and standing as globals, but has no titles or towns' opinions made of them.");
         var globals = ClassicCampaignInitialization.Declared(_catalog.Read("data/vault13.gam", out _), "GAME_GLOBAL_VARS");
         return new([.. globals.Select((variable, number) => new NumberedVariable(number, variable.Start, variable.Name))], [.. _catalog.Maps.Select(StateOf)]);
     }
