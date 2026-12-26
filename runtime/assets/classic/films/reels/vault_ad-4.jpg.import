@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8jvpsyff8hhl"
-path="res://.godot/imported/vault_ad-4.jpg-d05e0aa13919dcab4efac1f9d3022198.ctex"
+path.bptc="res://.godot/imported/vault_ad-4.jpg-d05e0aa13919dcab4efac1f9d3022198.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/classic/films/reels/vault_ad-4.jpg"
-dest_files=["res://.godot/imported/vault_ad-4.jpg-d05e0aa13919dcab4efac1f9d3022198.ctex"]
+dest_files=["res://.godot/imported/vault_ad-4.jpg-d05e0aa13919dcab4efac1f9d3022198.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

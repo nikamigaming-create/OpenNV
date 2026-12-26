@@ -127,7 +127,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         {
             < 5.7f => (_foot + new Vector3(1, 24, -10), 1.5f * Pulse(seconds - FirstBlast, 2.6f)),
             < 7.35f => (new Vector3(0, 2.6f, -3), 1.8f * Mathf.SmoothStep(DoorShock - .1f, DoorShock + .1f, seconds)),
-            < Rises => (new Vector3(.2f, 7.6f, -4), .35f + 1.6f * Mathf.SmoothStep(WindowBlows - .3f, WindowBlows, seconds)),
+            < Rises => (new Vector3(.2f, 7.6f, -4), .06f + 1.9f * Mathf.SmoothStep(WindowBlows - .3f, WindowBlows, seconds)),
             _ => (_foot + new Vector3(0, 13, -10), 2.6f * grows * (1 - Mathf.SmoothStep(LastBlast + .4f, LastBlast + 1.2f, seconds))),
         };
         _rays.Stream(Camera, source, strength);
@@ -177,10 +177,10 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
             Burn(scene, _foot + at, blaze, FirstBlast, light, Soot, SootLit);
         foreach (var (at, blaze, late) in new (Vector3, ClassicBlaze, float)[]
         {
-            (new(0, 6, -9), new(Wide: 40, Bursts: 1.1f, Cools: 6, Climbs: 7), 0),
+            (new(0, 6, -9), new(Wide: 40, Bursts: 1.1f, Cools: 2.9f, Climbs: 7, Smoulders: .30f), 0),
             (new(-14, 4, -2), new(Wide: 24, Bursts: .9f, Cools: 2.4f, Climbs: 4), .12f),
             (new(17, 5, -12), new(Wide: 26, Bursts: 1, Cools: 2.6f, Climbs: 5), .2f),
-            (new(2, 40, -10), new(Wide: 27, Bursts: 1.3f, Cools: 4, Climbs: 9), .35f),
+            (new(2, 40, -10), new(Wide: 27, Bursts: 1.3f, Cools: 3.1f, Climbs: 9, Smoulders: .24f), .35f),
         })
             Burn(scene, _foot + at, blaze, LastBlast + late, light, Soot, SootLit);
         // Dust rolls outward over the ground all round.
@@ -193,7 +193,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         _roof = Splinters(_foot + new Vector3(1, 27, -8), around: new(8, 5, 6), throws: 26, size: 1);
         Cloud(scene, _roof, FirstBlast);
         Cloud(scene, Splinters(_foot + new Vector3(0, 22, -9), around: new(10, 20, 9), throws: 52, size: 3.4f), LastBlast + .1f);
-        var embers = Embers(Land.Foot(new(-34, 0, 42)) + Vector3.Up * 3, around: new(11, 3.5f, 11), size: .09f);
+        var embers = Embers(Land.Foot(new(-34, 0, 42)) + Vector3.Up * 3, around: new(11, 3.5f, 11), size: .055f);
         (embers.Emitting, embers.Preprocess) = (false, 0);
         Cloud(scene, embers, LastBlast + 1);
     }

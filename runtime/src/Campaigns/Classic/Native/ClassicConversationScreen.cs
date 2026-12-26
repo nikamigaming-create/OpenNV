@@ -25,6 +25,19 @@ internal sealed partial class ClassicConversationScreen : Control
     internal IReadOnlySet<int> Used { get; set; } = new HashSet<int>();
     internal Action<double>? Animate { get; set; }
 
+    // The set of the originals with the hole for its screen, as it lies in their picture of the whole window.
+    private static readonly Rect2I Cabinet = new(80, 0, Width, 227), Glass = new(127, 12, 388, 202);
+    private Texture2D? _set;
+    private SubViewport? _portrait;
+
+    /// <summary>Puts a picture behind the glass of the set above the words.</summary>
+    internal void Show(SubViewport portrait, Texture2D set)
+    {
+        (_portrait, _set) = (portrait, set);
+        AddChild(portrait);
+        Resize();
+    }
+
     private const int LongestQuestion = 24;
     private string _question = "";
     private Action<string>? _ask;
@@ -122,6 +135,7 @@ internal sealed partial class ClassicConversationScreen : Control
         Size = new(Width, 220 + Math.Clamp(_words.Length, 1, 8) * _font.LineHeight);
         var scale = Math.Min(viewport.X / 640f, viewport.Y / 576f);
         Scale = new(scale, scale);
+        if (_portrait is not null) _portrait.Size = (Vector2I)((Vector2)Glass.Size * scale).Ceil();
         Position = new Vector2((viewport.X - Size.X * scale) / 2, viewport.Y - Size.Y * scale).Round();
     }
 
@@ -132,6 +146,12 @@ internal sealed partial class ClassicConversationScreen : Control
     {
         if (!_running) return;
         var y = (int)Size.Y - 190;
+        if (_portrait is not null && _set is not null)
+        {
+            var above = new Vector2I(Cabinet.Position.X, Cabinet.Size.Y);
+            DrawTextureRect(_portrait.GetTexture(), new Rect2(Glass.Position - above, Glass.Size), false);
+            DrawTextureRectRegion(_set, new Rect2(0, -Cabinet.Size.Y, Cabinet.Size), Cabinet);
+        }
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("0d1514f4"));
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("847557"), false);
         Text(_beforeReview is null ? _speaker : "Conversation   [Tab]   Back", 25, 7, 236, _cream);

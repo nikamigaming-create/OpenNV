@@ -9,7 +9,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// <param name="Cools">After how many seconds most of its light is gone. 0 makes it a cloud of dust that never burned.</param>
 /// <param name="Climbs">How many metres it rises in a second.</param>
 /// <param name="Flat">How high it is for its width.</param>
-internal readonly record struct ClassicBlaze(float Wide, float Bursts, float Cools, float Climbs = 0, float Flat = 1);
+/// <param name="Smoulders">How hot its clefts stay for good, from 0 to 1.</param>
+internal readonly record struct ClassicBlaze(float Wide, float Bursts, float Cools, float Climbs = 0, float Flat = 1, float Smoulders = 0);
 
 /// <summary>
 /// A ball of fire that billows, white at first. Its outer lobes cool to smoke while the clefts between them still burn.
@@ -98,6 +99,6 @@ internal sealed partial class ClassicFireball : MeshInstance3D
         Position = _from + Vector3.Up * (_blaze.Climbs * since);
         Scale = new Vector3(1, _blaze.Flat, 1) * _blaze.Wide * grown;
         _look.SetShaderParameter("age", since);
-        _look.SetShaderParameter("heat", _blaze.Cools > 0 ? 1 / (1 + 2.6f * since * since / (_blaze.Cools * _blaze.Cools)) : 0);
+        _look.SetShaderParameter("heat", Math.Max(_blaze.Smoulders, _blaze.Cools > 0 ? 1 / (1 + 2.6f * since * since / (_blaze.Cools * _blaze.Cools)) : 0));
     }
 }

@@ -6,20 +6,18 @@ using static OpenNV.Runtime.Campaigns.Classic.Films.ClassicFilmLight;
 namespace OpenNV.Runtime.Campaigns.Classic.Films;
 
 /// <summary>Thirteen years are over and nobody came: the last light goes down behind the ruins, and two golden words say so.</summary>
-internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry country) : ClassicCutFilm(set, Length, darkens: 1.2f)
+internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry country) : ClassicCutFilm(set, Length, darkens: .9f)
 {
-    private const float Length = 10, WordsCome = 3.4f, WordsStand = 5.6f;
+    private const float Length = 10, WordsCome = 3.8f, WordsStand = 5.8f;
     private const string Evening = "Evening";
     // A wide plain in the middle of the land.
     private static readonly Vector2 Spot = new(1089, 765);
-    private static readonly (Vector3 At, float High)[] Fires = [(new(-10, 0, -23), 3.2f), (new(13, 0, -36), 4.5f), (new(-27, 0, -52), 6)];
-    private static readonly ClassicEvening Dusk = new(High: new("161a44"), Low: new("b8643c"), Glow: new("ffb35c"), Shaded: new("453f60"), Lit: new("e6b48c"), Cover: .55f);
+    private static readonly ClassicEvening Dusk = new(High: new("070b46"), Low: new("3a2f62"), Glow: new("b8642a"), Shaded: new("2f3470"), Lit: new("8f86a8"), Cover: .72f, Blaze: 3.2f);
 
     protected override ClassicShot[] Shots { get; } =
-        [new(0, Evening, new(-3, 1.3f, 16), new(1, 13, -40), new(-1, 1.6f, 12), new(1, 15, -40), 50)];
+        [new(0, Evening, new(-2, 9, 16), new(0, 28, -60), new(2, 10, 12), new(0, 29, -60), 52)];
 
-    private readonly List<OmniLight3D> _fires = [];
-    private MeshInstance3D _words = null!;
+    private MeshInstance3D _words = null!, _shadow = null!;
 
     protected override void Build()
     {
@@ -29,64 +27,52 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
         scene.AddChild(sun);
         foreach (var (model, at, turn) in new[]
         {
-            ("ruin_street", new Vector3(0, 0, -6), .12f), ("ruin_tower_frame", new(-22, 0, -40), .3f), ("ruin_tower_art_deco", new(24, 0, -52), -.25f), ("ruin_tower_pyramid", new(62, 0, -98), .5f),
-            ("ruin_tower_glass", new(-64, 0, -90), .9f), ("ruin_low_block", new(-15, 0, -20), .1f), ("ruin_bank", new(33, 0, -30), -.5f), ("ruin_tower_art_deco", new(-30, 0, -170), 1.2f),
+            ("ruin_low_block", new Vector3(-40, 0, -48), .1f), ("ruin_bank", new(44, 0, -56), -.5f), ("ruin_tower_frame", new(-112, 0, -165), .3f), ("ruin_tower_art_deco", new(118, 0, -190), -.25f),
+            ("ruin_tower_glass", new(-110, 0, -210), .9f), ("ruin_tower_pyramid", new(140, 0, -250), .5f), ("ruin_low_block", new(-18, 0, -150), 1.4f), ("ruin_bank", new(34, 0, -190), .8f),
         })
             Stand(scene, model, Land.Foot(at), turn);
-        foreach (var (at, high) in Fires) Burn(scene, Land.Foot(at), high);
-        scene.AddChild(Motes(new(0, 3, 6), around: new(5, 3, 5)));
         Letter();
-    }
-
-    private void Burn(Node3D scene, Vector3 at, float high)
-    {
-        scene.AddChild(ClassicFilmFire.Flames(at, high));
-        scene.AddChild(Smoke(at + Vector3.Up * high * .8f, high));
-        var glow = new OmniLight3D { Position = at + Vector3.Up * high * .5f, LightColor = new("ff7a2c"), OmniRange = high * 5, ShadowEnabled = true };
-        _fires.Add(glow);
-        scene.AddChild(glow);
+        // The eye rests on the words, and everything behind them is soft.
+        Camera.Attributes = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurFarDistance = 6, DofBlurFarTransition = 24, DofBlurAmount = .16f });
     }
 
     // The words hang before the camera and are made of gold, so they shine in what light there is.
     private void Letter()
     {
         var font = NativeHold.Keep(new SystemFont { FontNames = ["Georgia", "Times New Roman"], FontWeight = 700 });
+        var spaced = NativeHold.Keep(new FontVariation { BaseFont = font, SpacingGlyph = 7 });
+        // Old gold: bright along the middle of the letters and brown where they end. The front takes the upper two fifths of the picture.
+        var shine = NativeHold.Keep(new Gradient { Offsets = [0, .08f, .20f, .34f, .40f], Colors = [new("7a4c14"), new("d9a23c"), new("ffe08a"), new("a8701e"), new("5c360c")] });
         var gold = NativeHold.Keep(new StandardMaterial3D
         {
-            AlbedoColor = new("e2a63c"),
-            Metallic = .85f,
-            Roughness = .34f,
-            EmissionEnabled = true,
-            Emission = new("8a5412"),
-            EmissionEnergyMultiplier = .55f,
+            AlbedoTexture = NativeHold.Keep(new GradientTexture2D { Gradient = shine, FillFrom = Vector2.Zero, FillTo = Vector2.Down, Width = 4, Height = 256 }),
+            Metallic = .35f,
+            Roughness = .38f,
         });
-        _words = new MeshInstance3D
-        {
-            Position = new(-.55f, .92f, -3.4f),
-            Mesh = NativeHold.Keep(new TextMesh
-            {
-                Text = "THE END",
-                Font = NativeHold.Keep(new FontVariation { BaseFont = font, SpacingGlyph = 7 }),
-                FontSize = 96,
-                PixelSize = .0034f,
-                Depth = .07f,
-                CurveStep = 1,
-                Material = gold,
-            }),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+        var shade = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("0c0806"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded });
+        _words = Words(spaced, gold, thick: .07f);
+        _words.Position = new(-.62f, .92f, -3.4f);
         Camera.AddChild(_words);
-        Camera.AddChild(new OmniLight3D { Position = new(.2f, .1f, -2.6f), LightColor = new("ffcf8a"), LightEnergy = 1.1f, OmniRange = 2.2f, ShadowEnabled = false });
+        // Their own shadow lies behind them, so they stand out from a bright sky as well.
+        _shadow = Words(spaced, shade, thick: 0);
+        _shadow.Position = new(.022f, -.026f, -.06f);
+        _words.AddChild(_shadow);
+        Camera.AddChild(new OmniLight3D { Position = new(.2f, .1f, -2.6f), LightColor = new("ffe2b4"), LightEnergy = 2.4f, OmniRange = 3.4f, ShadowEnabled = false });
+    }
+
+    private static MeshInstance3D Words(Font font, Material look, float thick)
+    {
+        var letters = new TextMesh { Text = "THE END", Font = font, FontSize = 96, PixelSize = .0056f, Depth = thick, CurveStep = 1, Material = look };
+        return new MeshInstance3D { Mesh = NativeHold.Keep(letters), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     internal override void Show(TimeSpan at)
     {
         var seconds = (float)at.TotalSeconds;
         Cut(seconds);
-        for (var fire = 0; fire < _fires.Count; fire++) _fires[fire].LightEnergy = 4 * Flicker(seconds + fire * 3.7f);
         var shown = Mathf.SmoothStep(WordsCome, WordsStand, seconds);
         _words.Visible = shown > 0;
-        _words.Transparency = 1 - shown;
+        _words.Transparency = _shadow.Transparency = 1 - shown;
         // They turn a little, and the light runs over them.
         _words.Rotation = new(0, .10f - .012f * seconds, 0);
     }
@@ -96,7 +82,7 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
         var air = ClassicCountrySky.Air();
         air.Sky = ClassicFilmSky.Evening(Dusk, sun.Basis.Z);
         (air.AmbientLightColor, air.AmbientLightEnergy) = (new("3d3a5c"), .42f);
-        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("8a5548"), 18, 700, .85f);
+        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("5e4a62"), 40, 900, .85f);
         (air.GlowIntensity, air.GlowBloom, air.GlowHdrThreshold, air.AdjustmentSaturation) = (.6f, .10f, .9f, 1);
         return air;
     }

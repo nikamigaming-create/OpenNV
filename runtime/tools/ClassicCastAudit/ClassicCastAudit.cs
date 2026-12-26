@@ -10,6 +10,7 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Photographs the people a campaign knows by name, each made the way the game makes them for the map they stand on: once from
 /// head to foot, and once close by while they speak. Whoever has no body of their own, or cannot speak, is listed.
+/// With OPENNV_CAST_TALK set they are shown on the set of the originals instead, as in a conversation seen from above.
 /// Arguments: install, campaign, New Vegas Data, private output directory, and the scripts of those to be seen, or none for everybody.
 /// </summary>
 public sealed partial class ClassicCastAudit : Node3D
@@ -81,8 +82,15 @@ public sealed partial class ClassicCastAudit : Node3D
             // Where the head is becomes known with the first look at somebody.
             speaker.AttendTo(new(0, 1.6f, 3), .1);
             await Settle();
-            // The point others look at lies where the head joins the neck.
-            Vector3 Face() => speaker.FacePosition + Vector3.Up * (body is ClassicPlayerBody ? .1f : 0);
+            if (OS.GetEnvironment("OPENNV_CAST_TALK").Length > 0)
+            {
+                await Talk(speaker, art, who.Person!.Who);
+                await Keep(file + "-talk");
+                RemoveChild(_talk);
+                _talk!.Free();
+                return speaker.SpeaksWith;
+            }
+            Vector3 Face() => ClassicTalkingHead.Face(speaker);
             // A beast is wider than a person of its height.
             var tall = body is ClassicCreatureBody beast ? beast.PresentationHeight * 1.25f : Math.Max(1.2f, Face().Y + .2f);
             Aim(new Vector3(.28f, .55f, 1).Normalized() * (tall * 2.1f) + Vector3.Up * tall * .1f, Vector3.Up * tall * .5f, FullFov);
@@ -99,6 +107,26 @@ public sealed partial class ClassicCastAudit : Node3D
             return speaker.SpeaksWith;
         }
         finally { body.Free(); }
+    }
+
+    private ClassicConversationScreen? _talk;
+
+    private async Task Talk(IClassicSpeaker speaker, ClassicArtCache art, string words)
+    {
+        _camera.LookAtFromPosition(new Vector3(6, 9, 8), Vector3.Up);
+        _talk = new ClassicConversationScreen();
+        AddChild(_talk);
+        _talk.Configure(art);
+        var portrait = ClassicTalkingHead.Of(speaker, new Vector3(1, 1.6f, 3), _camera) ?? throw new InvalidOperationException("There is nobody to be seen.");
+        _talk.Show(portrait, art.Frame("art/intrface/alltlk.frm").Texture);
+        _talk.Display("", words, ["Go on.", "Goodbye."], "", _ => { }, null);
+        for (var frame = 0; frame < FramesToAttend; frame++)
+        {
+            speaker.AttendTo(portrait.Eye, .1);
+            speaker.Say(1, 4);
+            speaker.Shape(new() { Open = .35f });
+            await Settle();
+        }
     }
 
     private void Aim(Vector3 from, Vector3 to, float fov)

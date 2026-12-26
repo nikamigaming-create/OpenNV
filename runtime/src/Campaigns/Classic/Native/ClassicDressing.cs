@@ -62,6 +62,10 @@ internal sealed class ClassicDressing(RuntimeLiveContentSource source, FalloutPl
     /// <summary>Somebody known by name as they are, whatever picture a map gives them.</summary>
     internal ClassicDressed Portray(ClassicPerson person) => Dress(new([], person.Female, person.Wears![0], person.Face!.Value, Remaining: ""), person, look: null, choice: null, held: null, rest: 0);
 
+    /// <summary>Somebody no record names, picked by their number alone.</summary>
+    internal ClassicDressed DressStranger(ClassicHumanBinding binding, int number, HashSet<uint> taken) =>
+        Dress(binding, person: null, Cast.Look(binding, number, taken: taken), choice: null, held: null, rest: 0);
+
     private ClassicDressed Dress(ClassicHumanBinding binding, ClassicPerson? person, ClassicLook? look, ClassicCharacterDraft? choice, ClassicHeldItem? held, int rest)
     {
         // A helmet that belongs to the picture would hide a known face, so the known say themselves what they have on their heads.

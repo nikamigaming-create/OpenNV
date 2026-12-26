@@ -13,28 +13,28 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
 {
     private const string Hall = "Hall";
     // What the claw does, and when.
-    private const float BridgeLeaves = 3, BridgeArrives = 13.4f, Reaches = 13.6f, Touches = 16.4f, Closes = 16.5f, Holds = 17.2f, Lifts = 17.7f, Lifted = 19.9f;
-    private const float Swings = 19.8f, Over = 23.7f, Lowers = 24.3f, Lowered = 28.8f, LetsGo = 30.75f, Opened = 31f, Climbs = 32.2f;
+    private const float BridgeLeaves = 3, BridgeArrives = 13.2f, Reaches = 13.1f, Touches = 15.3f, Closes = 15.4f, Holds = 16f, Lifts = 16.4f, Lifted = 18.4f;
+    private const float Swings = 18.3f, Over = 23.5f, Lowers = 24.3f, Lowered = 28.8f, LetsGo = 31f, Opened = 31.25f, Climbs = 32.4f;
     private const float Travels = 10.7f, AtTheRing = 6.77f, High = 8.45f, Low = 7.4f;
-    private const float RingAt = 2.03f, Weight = 9.8f;
+    private const float BehindTheBridge = 1.3f, RingAt = 2.03f, Weight = 9.8f;
     // What the hand does, and when.
-    private const float HandRises = 34.3f, HandStands = 35.4f, HandCloses = 36.1f, HandShut = 37.8f, HandSinks = 38.0f, HandGone = 39.5f;
-    private const float HandHidden = 1.93f, HandHighest = 2.53f;
+    private const float HandRises = 33.95f, HandStands = 35f, HandCloses = 35.7f, HandShut = 37.7f, HandSinks = 37.8f, HandGone = 39.3f;
+    private const float HandHidden = 1.93f, HandHighest = 2.42f;
     private static readonly Vector3 Drop = new(5.45f, ClassicVatHall.FluidLevel, 12), Reaching = new(5.75f, 0, 11.9f);
     private static readonly string[] Fingers = ["thumb", "index", "middle", "ring", "little"];
 
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Hall, new(.0f, 5.55f, .6f), new(.9f, 4.9f, 12), new(-.5f, 6.7f, 6.4f), new(2.2f, 4.8f, 12), 60),
+        new(0, Hall, new(.0f, 5.55f, .6f), new(.9f, 4.9f, 12), new(.3f, 6.6f, 7.0f), new(2.5f, 4.9f, 12), 56),
         new(5.5f, Hall, new(-.2f, 9.1f, 6.6f), new(1.7f, 3.9f, 11.9f), new(1.1f, 8.9f, 6.5f), new(2.2f, 3.9f, 11.9f), 54),
-        new(9.5f, Hall, new(1.0f, 12.9f, 8.5f), new(2.3f, 4.6f, 11.8f), new(1.7f, 12.9f, 11.3f), new(2.55f, 4.6f, 12.5f), 52),
-        new(13, Hall, new(.35f, 6.15f, 7.0f), new(2.4f, 5.5f, 12), new(.5f, 6.2f, 7.3f), new(2.5f, 6.0f, 12), 46),
-        new(20, Hall, new(1.4f, 7.3f, 6.2f), new(2.9f, 6.3f, 12), new(1.9f, 7.6f, 6.0f), new(4.6f, 5.5f, 12), 50),
-        new(24.1f, Hall, new(5.2f, 11.2f, 11.2f), new(5.62f, 2.25f, 12.2f), new(5.2f, 10.2f, 11.2f), new(5.62f, 2.25f, 12.2f), 46),
-        new(29.2f, Hall, new(4.05f, 7.0f, 9.75f), new(5.38f, 6.43f, 12), new(4.2f, 6.9f, 9.95f), new(5.4f, 6.41f, 12), 42),
-        new(31.35f, Hall, new(4.5f, 3.75f, 8.0f), new(5.75f, 2.5f, 12), new(4.6f, 3.6f, 8.3f), new(5.85f, 2.4f, 12), 44),
-        new(34.4f, Hall, new(5.62f, 2.86f, 10.62f), new(5.74f, 2.50f, 11.9f), new(5.66f, 2.84f, 10.76f), new(5.75f, 2.48f, 11.9f), 28),
+        new(9.5f, Hall, new(1.0f, 12.9f, 8.3f), new(2.6f, 4.6f, 11.8f), new(1.7f, 12.9f, 11.0f), new(2.9f, 4.6f, 12.3f), 54),
+        new(13, Hall, new(.9f, 6.15f, 6.9f), new(2.5f, 5.5f, 12), new(1.0f, 6.2f, 7.2f), new(2.6f, 6.0f, 12), 48),
+        new(20, Hall, new(1.4f, 7.3f, 6.2f), new(2.9f, 6.3f, 12), new(2.7f, 7.7f, 6.4f), new(5.2f, 5.6f, 12), 50),
+        new(24.1f, Hall, new(5.75f, 11.6f, 10.0f), new(5.85f, 2.25f, 12.7f), new(5.75f, 11.1f, 10.0f), new(5.85f, 2.25f, 12.7f), 41),
+        new(29.2f, Hall, new(4.05f, 7.0f, 9.75f), new(5.38f, 6.43f, 12), new(4.2f, 7.0f, 9.95f), new(5.4f, 7.05f, 12), 42),
+        new(31.62f, Hall, new(4.5f, 3.75f, 8.0f), new(5.75f, 2.5f, 12), new(4.6f, 3.6f, 8.3f), new(5.85f, 2.4f, 12), 44),
+        new(34.2f, Hall, new(5.62f, 3.20f, 10.72f), new(5.74f, 2.35f, 11.9f), new(5.66f, 3.16f, 10.80f), new(5.75f, 2.33f, 11.9f), 19),
     ];
 
     // Hanging in the straps, the head low, and then again with everything there is against it: away from the vat, the knees drawn up.
@@ -59,7 +59,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
     ];
 
     private readonly List<(ClassicCreatureBody Body, ClassicActing Acting, float Own)> _guards = [];
-    private readonly (float From, float Lasts, float Strength)[] _struggles = [(3.2f, .9f, .16f), (7.6f, .8f, .18f), (14.3f, 1.4f, .24f), (17.6f, 1.6f, .8f), (20.6f, 1.3f, .75f), (22.6f, 1.5f, .9f), (25.2f, 1.2f, .7f), (27.0f, 1.6f, .95f), (29.3f, 1.4f, 1)];
+    private readonly (float From, float Lasts, float Strength)[] _struggles = [(3.2f, .9f, .16f), (7.6f, .8f, .18f), (13.6f, 1.4f, .24f), (16.3f, 1.8f, .8f), (20.6f, 1.3f, .75f), (22.6f, 1.5f, .9f), (25.2f, 1.2f, .7f), (27.0f, 1.6f, .95f), (29.3f, 1.4f, 1)];
     private ClassicVatHall _hall = null!;
     private Node3D _bound = null!, _hand = null!;
     private ClassicActing _victim = null!;
@@ -78,7 +78,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
         _victim = new(Bones(_bound), Bound);
         LightFigure(scene);
         // On the wet fluid every lamp would be a white patch.
-        foreach (var light in new[] { _key, _rim, _handKey }) light.LightSpecular = .2f;
+        foreach (var light in new[] { _key, _rim, _handKey }) light.LightSpecular = .04f;
         PlaceGuards(scene);
         RaiseHand(scene);
         scene.AddChild(_splash = Splash(Drop, around: .36f, throws: 4.4f, ClassicVatFluid.Drop()));
@@ -89,6 +89,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
     {
         var seconds = (float)at.TotalSeconds;
         Cut(seconds);
+        Ride(seconds);
         _hall.Advance(seconds);
         MoveFigure(seconds, _hall.Hang(Claw(Math.Min(seconds, LetsGo))));
         if (seconds > LetsGo) _hall.Hang(Claw(seconds));
@@ -105,14 +106,29 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
             _splash.Restart();
             _spout.Restart();
         }
-        Follow(seconds < LetsGo ? _bound.GlobalPosition + Vector3.Up : Drop, seconds < LetsGo ? 1 : .3f);
-        _handKey.Visible = seconds >= Cuts[8].From;
+        var fromAbove = seconds >= Cuts[5].From && seconds < Cuts[6].From;
+        var close = seconds >= Cuts[8].From;
+        // The lamps stay with the empty claw for as long as it is seen.
+        var falling = seconds >= Cuts[7].From;
+        Follow(falling ? Drop : seconds < LetsGo ? _bound.GlobalPosition + Vector3.Up : _hall.Part("claw_head").GlobalPosition, falling || fromAbove ? .3f : 1);
+        // Seen from above everything stands black before the fluid. Behind the hand it is darker, so that the hand is what shines.
+        _hall.Live(2, fromAbove ? 1.8f : close ? .28f : 1);
+        _handKey.Visible = close;
+    }
+
+    // In the third shot the camera sits on the crane, behind its bridge.
+    private void Ride(float seconds)
+    {
+        if (seconds < Cuts[2].From || seconds >= Cuts[3].From) return;
+        var way = Way(Cuts[2].From, Cuts[3].From, seconds);
+        Camera.Position = Camera.Position with { Z = Claw(seconds).Along - BehindTheBridge };
+        Camera.LookAt(Cuts[2].Aim.Lerp(Cuts[2].LastAim, way));
     }
 
     // The hard lamp and the one behind go with whom they are meant for.
     private void Follow(Vector3 whom, float share)
     {
-        foreach (var (light, energy) in new[] { (_key, 9f), (_rim, 5f) })
+        foreach (var (light, energy) in new[] { (_key, 6f), (_rim, 4.5f) })
         {
             light.LookAt(whom);
             light.LightEnergy = energy * share;
@@ -205,7 +221,7 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
 
     private void PlaceGuards(Node3D scene)
     {
-        foreach (var (number, where, looks) in new[] { (0, new Vector3(-.12f, ClassicVatHall.Deck, 13.9f), new Vector3(1, 0, -.75f)), (1, new Vector3(.1f, ClassicVatHall.Deck, 9.0f), new Vector3(.75f, 0, 1)) })
+        foreach (var (number, where, looks) in new[] { (0, new Vector3(-.12f, ClassicVatHall.Deck, 13.9f), new Vector3(1, 0, -.75f)), (1, _hall.Jetty(5.9f), new Vector3(-.65f, 0, -1)) })
         {
             var guard = Guard(number);
             guard.Position = where;
@@ -223,9 +239,9 @@ internal sealed partial class ClassicVatFilm(ClassicFilmSet set) : ClassicCutFil
         // One hard lamp hangs over the platform. Everything else has to come from the vats.
         scene.AddChild(_key = Beam(new(4.6f, 12.2f, 8.6f), ClassicVatHall.Platform + Vector3.Up * .5f, ClassicVatHall.Lamp, energy: 7.5f, angle: 15, haze: 1.3f));
         scene.AddChild(_rim = Beam(new(1.0f, 9.4f, 16.6f), ClassicVatHall.Platform + Vector3.Up, new("c4e8d0"), energy: 5, angle: 20, haze: .3f));
-        scene.AddChild(_handKey = Beam(new(4.1f, 5.6f, 9.9f), Reaching + Vector3.Up * 2.55f, new("e6efdf"), energy: 3.2f, angle: 12, haze: .2f));
+        scene.AddChild(_handKey = Beam(new(4.1f, 5.6f, 9.9f), Reaching + Vector3.Up * 2.55f, new("eef0e6"), energy: 8, angle: 9, haze: .2f));
         var behind = Beam(new(8.3f, 4.8f, 14.4f), Reaching + Vector3.Up * 2.55f, new("dcf0d8"), energy: 5, angle: 14, haze: .2f);
-        behind.LightSpecular = .15f;
+        behind.LightSpecular = 0;
         scene.AddChild(behind);
     }
 

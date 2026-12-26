@@ -18,6 +18,9 @@ internal abstract partial class ClassicStagedFilm : Node3D
 {
     internal abstract void Show(TimeSpan at);
 
+    /// <summary>Moments that together show everything there is. They are drawn unseen before the film begins, so that nothing is left to be made ready while it runs.</summary>
+    internal virtual IEnumerable<TimeSpan> Rehearsal => [TimeSpan.Zero];
+
     /// <summary>The seconds at which one picture gives way to a wholly different one.</summary>
     internal virtual IEnumerable<float> CutTimes => [];
 
@@ -40,6 +43,7 @@ internal static class ClassicStagedFilms
     internal static ClassicStagedFilm? Open(string campaign, string film, ClassicFilmSet set) => (campaign, film) switch
     {
         ("fallout-1", "walkm" or "walkw") => new ClassicWalkFilm(set, female: film == "walkw"),
+        ("fallout-1", "intro") => new ClassicIntroFilm(set),
         ("fallout-1", "ovrintro") => new ClassicOverseerFilm(set),
         ("fallout-1", "ovrrun") => new ClassicOverrunFilm(set),
         ("fallout-1", "dipedv") => new ClassicVatFilm(set),
@@ -48,6 +52,8 @@ internal static class ClassicStagedFilms
         ("fallout-1", "boil2") => new ClassicWaterFilm(set, left: .56f),
         ("fallout-1", "boil3") => new ClassicWaterFilm(set, left: 0),
         ("fallout-1", "cathexp") when set.Country() is { } country => new ClassicCathedralFilm(set, country),
+        ("fallout-2", "intro") => new ClassicLeavingFilm(set),
+        ("fallout-2", "credits") => new ClassicCreditsFilm(set),
         ("fallout-2", "timeout") when set.Country() is { } country => new ClassicTimeFilm(set, country),
         ("fallout-2", "elder") when set.Country() is { } country => new ClassicElderFilm(set, country),
         ("fallout-2", "artimer1") => new ClassicDreamFilm(set, 18, need: 0),

@@ -83,7 +83,7 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
         try
         {
-            body.Configure(_source, _records, dressed.Appearance, dressed.Palette, idle ?? binding.Idle, dressed.Ours, person?.Glows, person?.Paint, Sculpture(person));
+            body.Configure(_source, _records, dressed.Appearance, dressed.Palette, idle ?? binding.Idle, dressed.Ours, person?.Glows, person?.Paint, Sculpture("creatures", person?.Sculpted), Sculpture("heads", person?.Head));
             // Only somebody of a map sits at their place there. In a film the scene gives them their seat.
             if (binding.Station is not null && (placed is not null || who is null))
             {
@@ -112,8 +112,27 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         }
     }
 
-    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(ClassicPerson? person) => person?.Sculpted is { } name && _sculpted is { } load
-        ? skeleton => ClassicOwnSkin.Dress(load(name), skeleton) : null;
+    /// <summary>Somebody no record names. Who they look like hangs on their number alone.</summary>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken)
+    {
+        var dressed = _dressing.DressStranger(binding, number, taken);
+        var body = new ClassicPlayerBody { Name = "Stranger" };
+        try
+        {
+            body.Configure(_source, _records, dressed.Appearance, ours: dressed.Ours);
+            body.ConfigureShape(dressed.Shoulders, dressed.Waist);
+            body.Scale = Vector3.One * dressed.Scale;
+            return body;
+        }
+        catch
+        {
+            body.Free();
+            throw;
+        }
+    }
+
+    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(string folder, string? name) => name is not null && _sculpted is { } load
+        ? skeleton => ClassicOwnSkin.Dress(load($"{folder}/{name}"), skeleton) : null;
 
     public void Dispose() => _records.Dispose();
 }

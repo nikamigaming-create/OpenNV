@@ -26,6 +26,7 @@ internal sealed record DescribedPerson(
     [property: Description("A picture that is painted on the face.")] string? Paint = null,
     [property: Description("A body pose they never quite leave.")] string? Stance = null,
     [property: Description("A model of their whole body, clothes included, that takes the place of all else.")] string? Sculpted = null,
+    [property: Description("A model of their head, with hair and headgear, that takes the place of the face described here.")] string? Head = null,
     [property: Description("How they sound, for whoever makes them a voice.")] DescribedVoice? Voice = null);
 
 internal sealed record DescribedVoice(

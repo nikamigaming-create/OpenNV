@@ -61,7 +61,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
     }
 
     internal void Configure(RuntimeLiveContentSource source, FalloutPluginStack records, FalloutNpcAppearance resolved, ClassicPropPalette[]? palette = null, string? idle = null, ClassicOwnOutfit[]? ours = null, string? glows = null, string? paint = null,
-        Func<RuntimeNativeNifSkeleton, Node3D>? sculpted = null)
+        Func<RuntimeNativeNifSkeleton, Node3D>? sculpted = null, Func<RuntimeNativeNifSkeleton, Node3D>? head = null)
     {
         _source = source;
         _appearanceRecords = records;
@@ -80,6 +80,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         AddChild(_actor);
         _actor.SetProcess(false);
         if (sculpted is not null) _actor.ReplaceBody(sculpted(_actor.Skeleton));
+        if (head is not null) _actor.ReplaceHead(head(_actor.Skeleton));
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));

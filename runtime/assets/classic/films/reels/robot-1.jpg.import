@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv7146qnx8yb6"
-path="res://.godot/imported/robot-1.jpg-707940585cc123006baf4ac0c06e8d47.ctex"
+path.bptc="res://.godot/imported/robot-1.jpg-707940585cc123006baf4ac0c06e8d47.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/classic/films/reels/robot-1.jpg"
-dest_files=["res://.godot/imported/robot-1.jpg-707940585cc123006baf4ac0c06e8d47.ctex"]
+dest_files=["res://.godot/imported/robot-1.jpg-707940585cc123006baf4ac0c06e8d47.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

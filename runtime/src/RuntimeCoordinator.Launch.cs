@@ -31,6 +31,8 @@ public partial class RuntimeCoordinator
                 LoadFallout2NativeInstall(
                     _nativeInstallation.InstallRoot,
                     RequireOption(_options, "save-path"));
+            else if (_nativeInstallation?.Game == NativeGame.FalloutTactics)
+                LoadTacticsInstall(_nativeInstallation.InstallRoot);
             else
                 LoadNativeLiveStack();
             return true;

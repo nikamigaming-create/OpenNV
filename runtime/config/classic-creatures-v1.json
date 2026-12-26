@@ -34,7 +34,7 @@
     {"ArtBase": "masphn", "SourceGame": "opennv", "Skeleton": "", "Model": "own:floater", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "magun2", "SourceGame": "opennv", "Skeleton": "", "Model": "own:drum_turret", "Animations": {}, "SourceAnimations": {}},
     {"ArtBase": "magunn", "SourceGame": "opennv", "Skeleton": "", "Model": "own:post_turret", "Animations": {}, "SourceAnimations": {}},
-    {"ArtBase": "marobe", "SourceGame": "opennv", "Skeleton": "", "Model": "own:robed_mutant", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"]}},
+    {"ArtBase": "marobe", "SourceGame": "opennv", "Skeleton": "", "Model": "own:pilgrim", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"]}},
     {"ArtBase": "madegg", "SourceGame": "opennv", "Skeleton": "", "Model": "own:claw_egg", "Animations": {}, "SourceAnimations": {}}
   ]
 }

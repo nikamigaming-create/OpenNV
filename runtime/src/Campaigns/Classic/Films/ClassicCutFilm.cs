@@ -25,6 +25,8 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
     protected Camera3D Camera { get; } = new() { Near = .04f, Far = 9000 };
     protected ClassicFilmLand Land => _land ?? throw new InvalidOperationException("The film has no land.");
 
+    internal override IEnumerable<TimeSpan> Rehearsal => Shots.Select(shot => TimeSpan.FromSeconds(shot.From));
+
     public override void _Ready()
     {
         AddChild(_surroundings);
@@ -90,6 +92,11 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
         return Stage.Assets.Humanoid(art, who: new(script, 0, known.Female, known.Female ? ClassicKind.Woman : ClassicKind.Man, known.Age == "old", known), idle: idle)
             ?? throw new InvalidOperationException($"Nobody plays {known.Who}.");
     }
+
+    /// <summary>Somebody without a name, in the clothes of one of the original's pictures. The number chooses the face.</summary>
+    protected ClassicPlayerBody Extra(string art, int number, bool female = false) =>
+        Stage.Assets.Humanoid($"art/critters/{art}aa.frm", who: new("film-extra", number, female, female ? ClassicKind.Woman : ClassicKind.Man, false, null))
+        ?? throw new InvalidOperationException($"The film has nobody to look like {art}.");
 
     /// <summary>One of the mutants with miniguns who keep the Military Base, as they stand there.</summary>
     protected ClassicCreatureBody Guard(int number)

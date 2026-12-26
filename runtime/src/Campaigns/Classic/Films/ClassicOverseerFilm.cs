@@ -24,13 +24,34 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Corridor, Face + new Vector3(.10f, -.07f, 1.02f), Face + new Vector3(.02f, -.03f, 0), Face + new Vector3(.05f, -.06f, .90f), Face + new Vector3(.01f, -.02f, 0), 28),
+        new(
+            0,
+            Corridor,
+            Face + new Vector3(.10f, -.07f, 1.02f),
+            Face + new Vector3(.02f, -.03f, 0),
+            Face + new Vector3(.05f, -.06f, .90f),
+            Face + new Vector3(.01f, -.02f, 0),
+            28),
         new(8.9f, Chip, new(.05f, .05f, .62f), new(0, -.005f, 0), new(-.03f, .03f, .54f), new(0, .0f, 0), 34),
         new(19.5f, Plant, new(.42f, 1.5f, -3.6f), new(0, 1.55f, -9), new(.1f, 1.5f, .9f), new(.1f, 1.5f, -9), 40),
-        new(26.6f, Corridor, Face + new Vector3(-.20f, -.05f, 1.12f), Face + new Vector3(-.03f, -.04f, 0), Face + new Vector3(-.08f, -.04f, .80f), Face + new Vector3(0, -.01f, 0), 28),
+        new(
+            26.6f,
+            Corridor,
+            Face + new Vector3(-.20f, -.05f, 1.12f),
+            Face + new Vector3(-.03f, -.04f, 0),
+            Face + new Vector3(-.08f, -.04f, .80f),
+            Face + new Vector3(0, -.01f, 0),
+            28),
         new(41, Note, new(-.06f, .02f, .92f), new(-.07f, .01f, 0), new(-.10f, .03f, .70f), new(-.11f, .03f, 0), 40),
         new(49, Map, new(.02f, .01f, .88f), new(.01f, .01f, 0), new(-.04f, .02f, .70f), new(-.04f, .02f, 0), 38),
-        new(54.5f, Corridor, Face + new Vector3(.06f, -.06f, .86f), Face + new Vector3(.0f, -.02f, 0), Face + new Vector3(.12f, -.07f, 1.16f), Face + new Vector3(.02f, -.05f, 0), 28),
+        new(
+            54.5f,
+            Corridor,
+            Face + new Vector3(.06f, -.06f, .86f),
+            Face + new Vector3(.0f, -.02f, 0),
+            Face + new Vector3(.12f, -.07f, 1.16f),
+            Face + new Vector3(.02f, -.05f, 0),
+            28),
         new(63, Inner, new(-.32f, 1.50f, 3.0f), Leaves + new Vector3(.05f, .20f, 0), new(-.16f, 1.52f, 2.5f), Leaves + new Vector3(.03f, .12f, 0), 44),
         new(69, Entrance, new(0, 1.42f, 9.4f), new(0, 1.72f, -10), new(0, 1.46f, 7.2f), new(0, 1.8f, -10), 48),
         new(79, Entrance, new(-.35f, 1.5f, 3.1f), new(-1.5f, 1.25f, 2), new(-.45f, 1.45f, 2.9f), new(-1.5f, 1.25f, 2), 38),
@@ -118,7 +139,12 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
     private readonly ClassicFilmVoice _voice = new();
     private readonly List<(OmniLight3D Light, ShaderMaterial Tube)> _lamps = [], _warnings = [];
     private readonly List<OmniLight3D> _embers = [];
-    private readonly CameraAttributesPractical _lens = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarDistance = 1.7f, DofBlurFarTransition = 3.5f, DofBlurAmount = .055f });
+    private readonly CameraAttributesPractical _lens = NativeHold.Keep(new CameraAttributesPractical
+    {
+        DofBlurFarDistance = 1.7f,
+        DofBlurFarTransition = 3.5f,
+        DofBlurAmount = .055f,
+    });
     private ClassicPlayerBody _overseer = null!, _engineer = null!;
     private ClassicActing _speech = null!, _work = null!;
     private ClassicWaterRoom _plant = null!;
@@ -247,7 +273,14 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         Shine(corridor, "lamp_glow").SetShaderParameter("power", 5);
         foreach (var lamp in Named(corridor, "lamp_*"))
         {
-            var light = new OmniLight3D { Position = lamp.Position * new Vector3(.86f, .98f, 1), LightColor = Tube, LightEnergy = .5f, OmniRange = 4.2f, LightVolumetricFogEnergy = .9f };
+            var light = new OmniLight3D
+            {
+                Position = lamp.Position * new Vector3(.86f, .98f, 1),
+                LightColor = Tube,
+                LightEnergy = .5f,
+                OmniRange = 4.2f,
+                LightVolumetricFogEnergy = .9f,
+            };
             scene.AddChild(light);
             if (lamp.Name == "lamp_4l") (_tired, _tiredTube) = (light, Shine(lamp, "lamp_glow"));
         }
@@ -272,7 +305,13 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         Shine(_chip, "valve_glow").SetShaderParameter("power", 3);
         Glaze(_chip, "valve_glass");
         var picture = Picture("chip_drawing");
-        var paper = NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = picture, Roughness = .9f, MetallicSpecular = .2f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic });
+        var paper = NativeHold.Keep(new StandardMaterial3D
+        {
+            AlbedoTexture = picture,
+            Roughness = .9f,
+            MetallicSpecular = .2f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        });
         var size = new Vector2(High * picture.GetWidth() / picture.GetHeight(), High);
         scene.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = size, Material = paper }), Position = new(0, 0, Behind) });
         scene.AddChild(Beam(new(-.75f, .95f, .95f), Vector3.Zero, Warm, energy: 5, angle: 26, haze: .3f));
@@ -285,7 +324,9 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         scene.AddChild(_plant = new(Stage, left: 1));
         // The water's own light is what there is to see by.
         foreach (var lamp in _plant.FindChildren("*", nameof(SpotLight3D), true, false).OfType<SpotLight3D>()) lamp.LightEnergy = 1.6f;
-        _engineer = Stage.Assets.Humanoid("art/critters/nmvaltaa.frm", who: new("film-engineer", 3, false, ClassicKind.Man, false, null)) ?? throw new InvalidOperationException("The vault has no engineer.");
+        _engineer = Stage.Assets.Humanoid(
+            "art/critters/nmvaltaa.frm",
+            who: new("film-engineer", 3, false, ClassicKind.Man, false, null)) ?? throw new InvalidOperationException("The vault has no engineer.");
         _engineer.Position = new(1.0f, 0, -3.2f);
         scene.AddChild(_engineer);
         _work = new(_engineer, Busy);
@@ -355,7 +396,12 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         foreach (var lamp in _turning) scene.AddChild(lamp);
         scene.AddChild(_dim = Beam(new(1.9f, 3.1f, 3.2f), new(.1f, 1.5f, 0), new("9fb4b0"), energy: 1.5f, angle: 34, haze: .2f));
         _bright = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, Emission = new("dcefe8") });
-        scene.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = new(6, 5), Material = _bright }), Position = new(0, 1.6f, -5), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        scene.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(6, 5), Material = _bright }),
+            Position = new(0, 1.6f, -5),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
         scene.AddChild(_behind = Beam(new(.2f, 2.4f, -4.4f), new(-.1f, 1.0f, 1.4f), new("e4f5ee"), energy: 13, angle: 30, haze: 5));
         scene.AddChild(Motes(new(0, 1.6f, 1), around: new(1, 1, .8f)));
     }
@@ -378,7 +424,14 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         // The light hangs a little off the wall, clear of the lamp's own housing.
         (OmniLight3D, ShaderMaterial) Hang(Node3D lamp, Color colour, float reach, float haze)
         {
-            var light = new OmniLight3D { Position = lamp.Position * new Vector3(.86f, 1, 1), LightColor = colour, OmniRange = reach, ShadowEnabled = true, LightVolumetricFogEnergy = haze };
+            var light = new OmniLight3D
+            {
+                Position = lamp.Position * new Vector3(.86f, 1, 1),
+                LightColor = colour,
+                OmniRange = reach,
+                ShadowEnabled = true,
+                LightVolumetricFogEnergy = haze,
+            };
             scene.AddChild(light);
             return (light, Shine(lamp, "lamp_glow"));
         }

@@ -48,8 +48,8 @@ internal sealed partial class ClassicBlastFire(float reach, float burns, float o
         }
         vec3 flame(float heat) {
             vec3 colour = mix(vec3(.10, .008, .0), vec3(.95, .17, .012), smoothstep(.08, .45, heat));
-            colour = mix(colour, vec3(1.55, .60, .075), smoothstep(.42, .80, heat));
-            return mix(colour, vec3(2.7, 1.75, .60), smoothstep(.82, 1.15, heat));
+            colour = mix(colour, vec3(1.9, .92, .08), smoothstep(.42, .80, heat));
+            return mix(colour, vec3(3.4, 2.5, .75), smoothstep(.80, 1.10, heat));
         }
         void vertex() {
             place = VERTEX;
@@ -72,11 +72,13 @@ internal sealed partial class ClassicBlastFire(float reach, float burns, float o
                 vec3 p = eye + way * at;
                 float body = shape(p);
                 if (body < 0.) {
-                    float thin = mix(1., .30, burnt) * smoothstep(3., 1.2, burnt);
+                    float thin = mix(1., .30, min(burnt, 1.)) * smoothstep(3., 1.2, burnt);
                     float kept = exp(-min(-body * 30., 3.) * stride * 11. * thin);
                     float inner = clamp(-body * 4.2, 0., 1.);
-                    float heat = (inner * .75 + .52) * (1.12 - burnt) - .28 * grain(p * 5. + own + age);
+                    float heat = (inner * .95 + .42) * (1.12 - burnt) - .46 * grain(p * 4. + own + age);
                     vec3 smoke = vec3(.030, .024, .017) + vec3(.10, .03, .006) * max(0., 1. - burnt) * inner;
+                    // Something still burns where it came from, and lights it from below.
+                    smoke += vec3(.20, .070, .014) * clamp(.35 - p.y * 1.3, 0., 1.) * smoothstep(2.2, .8, burnt) * grain(p * 4. + own);
                     colour += clear * (1. - kept) * (flame(max(heat, 0.)) * smoothstep(.05, .22, heat) + smoke);
                     clear *= kept;
                 }
