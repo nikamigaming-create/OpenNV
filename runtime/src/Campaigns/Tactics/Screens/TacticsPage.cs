@@ -11,7 +11,7 @@ internal sealed partial class TacticsPage : CenterContainer
     internal TacticsPage(string title, string text, ImageTexture? portrait, params (string Text, Action Pressed)[] answers)
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var plate = TacticsArt.Plate(18);
+        var plate = TacticsMakeshift.Plate(18);
         AddChild(plate);
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 12);
@@ -19,16 +19,16 @@ internal sealed partial class TacticsPage : CenterContainer
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", 14);
         if (portrait is not null) head.AddChild(new TextureRect { Texture = portrait, StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        head.AddChild(TacticsArt.Line(title, 22, TacticsArt.Bright));
+        head.AddChild(TacticsMakeshift.Line(title, 22, TacticsMakeshift.Bright));
         head.Visible = title.Length > 0 || portrait is not null;
         rows.AddChild(head);
         var body = new RichTextLabel { Text = text, CustomMinimumSize = new(Wide, Tall), FocusMode = FocusModeEnum.None };
         body.AddThemeFontSizeOverride("normal_font_size", 17);
-        body.AddThemeColorOverride("default_color", TacticsArt.Ink);
+        body.AddThemeColorOverride("default_color", TacticsMakeshift.Ink);
         rows.AddChild(body);
         var keys = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         keys.AddThemeConstantOverride("separation", 10);
-        foreach (var (answer, pressed) in answers) keys.AddChild(TacticsArt.Key(answer, pressed, 17));
+        foreach (var (answer, pressed) in answers) keys.AddChild(TacticsMakeshift.Key(answer, pressed, 17));
         rows.AddChild(keys);
     }
 }

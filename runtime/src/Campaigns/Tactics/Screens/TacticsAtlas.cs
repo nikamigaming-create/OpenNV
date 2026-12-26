@@ -16,8 +16,8 @@ internal sealed partial class TacticsAtlas : Control
 
     private readonly TacticsJourney _journey;
     private readonly Func<string, string> _nameOf;
-    private readonly ImageTexture _map;
-    private readonly ImageTexture? _placeMark, _squadMark;
+    private readonly Texture2D _map;
+    private readonly Texture2D? _placeMark, _squadMark;
     private TacticsNode? _target;
 
     /// <summary>The squad has come to a place and goes in.</summary>
@@ -33,7 +33,7 @@ internal sealed partial class TacticsAtlas : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var keys = new HBoxContainer { Position = new(16, 12) };
         keys.AddThemeConstantOverride("separation", 10);
-        foreach (var (text, function) in new[] { ("Save", "save"), ("Load", "load"), ("Leave", "leave") }) keys.AddChild(TacticsArt.Key(text, () => ask(function), 17));
+        foreach (var (text, function) in new[] { ("Save", "save"), ("Load", "load"), ("Leave", "leave") }) keys.AddChild(TacticsMakeshift.Key(text, () => ask(function), 17));
         AddChild(keys);
     }
 
@@ -103,10 +103,10 @@ internal sealed partial class TacticsAtlas : Control
         DrawRect(new(Vector2.Zero, Size), Colors.Black);
         DrawTextureRect(_map, new(Corner, MapSize), false);
         DrawUnseen();
-        foreach (var place in _journey.Done) DrawPlace(place, TacticsArt.Pale);
+        foreach (var place in _journey.Done) DrawPlace(place, TacticsMakeshift.Pale);
         var pointed = Pointed(GetLocalMousePosition());
-        foreach (var place in _journey.Open) DrawPlace(place, place == pointed ? TacticsArt.Bright : place.IsBunker ? TacticsArt.Good : TacticsArt.Ink);
-        DrawMark(_squadMark, OnScreen(_journey.Place), TacticsArt.Bright);
+        foreach (var place in _journey.Open) DrawPlace(place, place == pointed ? TacticsMakeshift.Bright : place.IsBunker ? TacticsMakeshift.Good : TacticsMakeshift.Ink);
+        DrawMark(_squadMark, OnScreen(_journey.Place), TacticsMakeshift.Bright);
     }
 
     /// <summary>Lays a shadow over what the squad has not seen. Neighbours in a row are one shadow.</summary>
@@ -137,7 +137,7 @@ internal sealed partial class TacticsAtlas : Control
         DrawString(font, at + new Vector2(12, 5), name, HorizontalAlignment.Left, -1, NameSize, colour);
     }
 
-    private void DrawMark(ImageTexture? mark, Vector2 at, Color colour)
+    private void DrawMark(Texture2D? mark, Vector2 at, Color colour)
     {
         if (mark is null) DrawCircle(at, 6, colour);
         else DrawTexture(mark, at - mark.GetSize() / 2);

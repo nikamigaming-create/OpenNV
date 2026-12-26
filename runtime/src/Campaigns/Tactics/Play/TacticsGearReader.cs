@@ -31,6 +31,7 @@ internal sealed class TacticsGearReader
             Armour = item.Use is Content.TacticsArmour ? item.Effect : null,
             Remedy = item.Use is Content.TacticsConsumable { Most: > 0 } chem ? new(chem.Least ?? 0, chem.Most.Value) : null,
             Kit = item.Use is Content.TacticsSkillAid { Skill: { } skill } ? SkillOf(skill) : null,
+            Uses = item.Use is Content.TacticsSkillAid aid ? aid.Uses ?? 1 : 0,
         };
 
     private static TacticsGearKind UsualRounds(Content.TacticsWeapon weapon, TacticsArms gun) =>

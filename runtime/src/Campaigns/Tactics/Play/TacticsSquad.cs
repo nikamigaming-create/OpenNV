@@ -167,9 +167,15 @@ internal sealed class TacticsSquad(TacticsPlay play)
         }
     }
 
-    internal void Watch(TacticsSentry sentry, int leastChance)
+    internal void Watch(TacticsSentry sentry)
     {
-        foreach (var soldier in Chosen) (soldier.Sentry, soldier.LeastChance) = (sentry, leastChance);
+        foreach (var soldier in Chosen) soldier.Sentry = sentry;
+    }
+
+    /// <summary>Whoever keeps watch only shoots when a hit is at least this likely.</summary>
+    internal void Require(int leastChance)
+    {
+        foreach (var soldier in Chosen) soldier.LeastChance = leastChance;
     }
 
     /// <summary>In a fight by turns: they save their points for an enemy who comes into sight.</summary>

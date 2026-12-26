@@ -16,9 +16,8 @@ internal sealed partial class TacticsTour : Node
     private readonly string? _saveFile;
     private readonly bool _atEyeLevel;
     private readonly TacticsJourney _journey;
-    private readonly TacticsArt _art;
+    private readonly TacticsDesk _desk;
     private readonly TacticsCurtain _curtain = new();
-    private readonly CanvasLayer _mapLayer = new() { Layer = 10 };
     private TacticsSavedJourney _before;
     private Image? _map;
     private bool _changes;
@@ -37,8 +36,7 @@ internal sealed partial class TacticsTour : Node
         (_content, _maker, _saveFile, _atEyeLevel) = (content, maker, saveFile, atEyeLevel);
         _journey = new(content.Campaign, new(content));
         _before = _journey.Save();
-        _art = new(content.Install);
-        AddChild(_mapLayer);
+        AddChild(_desk = new(content));
         AddChild(_curtain);
     }
 
@@ -58,7 +56,7 @@ internal sealed partial class TacticsTour : Node
         if (saved is null) _before = _journey.Save();
         var squad = saved?.Squad ?? _journey.Squad.ToArray();
         var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad));
-        var scene = new TacticsScene(setup, _journey, _atEyeLevel) { Name = "TacticsScene" };
+        var scene = new TacticsScene(setup, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
         AddChild(scene);
         scene.Asked += function => Answer(function);
         await scene.Begin(_maker, (made, all) => _curtain.Tell($"Gathering the people   {made * 10 / all * 10} %"), saved);
@@ -78,9 +76,9 @@ internal sealed partial class TacticsTour : Node
         ClearStage();
         _curtain.Tell("Unfolding the map");
         _map ??= await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
-        Atlas = new(_journey, _map, _art, key => _content.Texts["generic_mission"][key] ?? key, function => Answer(function));
+        Atlas = new(_journey, _map, _desk.Pieces.Art, key => _content.Texts["generic_mission"][key] ?? key, function => Answer(function));
         Atlas.Arrived += place => Do(() => Enter(place.File, null));
-        _mapLayer.AddChild(Atlas);
+        _desk.Frame.AddChild(Atlas);
         _curtain.Hide();
     }
 
@@ -134,19 +132,19 @@ internal sealed partial class TacticsTour : Node
     {
         if (_saveFile is null || Scene?.Play?.Story.End is not null)
         {
-            Scene?.Windows.Say("This cannot be saved");
+            Scene?.Windows.Say(_content.Texts["reason"]["log_cannotDoThat"] ?? "");
             return;
         }
         var mission = Scene is { Play: { } play } scene ? play.Save(scene.Setup.Name, scene.Setup.Squad) : null;
         new TacticsGameSave(TacticsGameSave.CurrentVersion, _before, _journey.Save(), mission).Write(_saveFile);
-        Scene?.Windows.Say("Saved");
+        Scene?.Windows.Say(_desk.Pieces.Text("log_gameSaved"));
     }
 
     private async Task Load()
     {
         if (_saveFile is null || !File.Exists(_saveFile))
         {
-            Scene?.Windows.Say("Nothing has been saved");
+            Scene?.Windows.Say(_desk.Pieces.Text("quickSave_noFile"));
             return;
         }
         var save = TacticsGameSave.Read(_saveFile);
@@ -155,6 +153,6 @@ internal sealed partial class TacticsTour : Node
         if (save.Mission is not { } mission) await ShowMap();
         else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad)) scene.GoOn(mission);
         else await Enter(mission.Mission, mission);
-        Scene?.Windows.Say("Loaded");
+        Scene?.Windows.Say(_desk.Pieces.Text("log_gameLoaded"));
     }
 }
