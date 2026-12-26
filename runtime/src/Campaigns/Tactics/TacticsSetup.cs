@@ -1,5 +1,6 @@
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
@@ -14,10 +15,11 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
     internal static IReadOnlyList<string> CompanionsOf(string mission) => mission == FirstMission ? ["entities/characters/demo/bos_03_smg.ent"] : [];
 
     /// <summary>All of this can be done away from the main thread.</summary>
-    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad)
+    /// <param name="scenery">What the tiles are in three dimensions, or null to show them as they were painted.</param>
+    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad, TacticsSceneryTable? scenery)
     {
         var mission = content.Mission(name);
-        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File), squad);
+        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File, scenery), squad);
     }
 
     /// <param name="missing">Hears what could not be set up, in words.</param>

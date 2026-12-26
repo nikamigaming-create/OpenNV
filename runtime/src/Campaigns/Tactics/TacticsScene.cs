@@ -60,7 +60,7 @@ internal sealed partial class TacticsScene : Node3D
         const ulong MillisecondsEachPicture = 60;
         _maker = maker;
         var play = NewPlay();
-        var steps = _setup.Mission.Fixtures.Select(fixture => (Action)(() => _fittings.Add(maker, fixture))).Concat(_world.Doors.Values.Select(door => (Action)(() => door.Take(maker)))).Concat(play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)))).ToArray();
+        var steps = _world.Furnish(maker).Concat(_setup.Mission.Fixtures.Select(fixture => (Action)(() => _fittings.Add(maker, fixture)))).Concat(_world.Doors.Values.Select(door => (Action)(() => door.Take(maker)))).Concat(play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)))).ToArray();
         var begun = Time.GetTicksMsec();
         for (var step = 0; step < steps.Length; step++)
         {
@@ -136,7 +136,7 @@ internal sealed partial class TacticsScene : Node3D
         // A window may have begun the mission again or loaded another.
         var play = Play;
         Hand.Advance(delta, !Windows.IsOpen);
-        _world.CutAbove(Hand.CutHeight);
+        _world.Show(Hand.IsAbove, Hand.CutHeight);
         _fittings.CutAbove(Hand.CutHeight);
         _people.Advance(delta, Hand.Camera, Hand.CutHeight);
         _marks.Advance(play, _people, Hand.IsAbove);

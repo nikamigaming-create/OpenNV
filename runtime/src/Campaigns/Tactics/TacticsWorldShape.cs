@@ -31,18 +31,19 @@ internal sealed class TacticsWorldShape
 
     internal Dictionary<Piece, TacticsSurface> Surfaces { get; } = [];
 
-    internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places)
+    /// <param name="isPainted">Whether a tile is shown by its picture. All others have a better body.</param>
+    internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places, Func<int, bool> isPainted)
     {
         var looks = tiles.ToDictionary(row => row.Key, row => LookOf(row.Value));
         foreach (var placed in map.Placements)
         {
-            if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place)) continue;
+            if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place) || !isPainted(placed.Tile)) continue;
             var look = looks[placed.Tile];
             var surface = SurfaceAt(placed, place.Sheet, look);
             if (look == TacticsLook.Card) AddCard(surface, placed, place);
             else AddBox(surface, placed, place);
         }
-        foreach (var bank in ground.Banks()) AddBank(bank, places[bank.Floor.Tile]);
+        foreach (var bank in ground.Banks().Where(bank => isPainted(bank.Floor.Tile))) AddBank(bank, places[bank.Floor.Tile]);
     }
 
     /// <summary>The game's Z axis points the other way than Godot's.</summary>

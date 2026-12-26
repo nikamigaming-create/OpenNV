@@ -17,6 +17,8 @@
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotions.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotionNames.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsCourse.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryRows.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryTable.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutDeflateExtent.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutZlibFrame.cs" />

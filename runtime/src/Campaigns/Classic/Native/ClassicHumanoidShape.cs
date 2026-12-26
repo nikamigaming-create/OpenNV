@@ -15,6 +15,9 @@ internal sealed class ClassicHumanoidShape
     // Below this share of a standing body's height over its feet somebody sits, and short legs dangle instead of bringing them down.
     private const float Seated = .6f, Standing = .85f;
 
+    /// <summary>How far somebody can differ from the body all are built on, across the shoulders and round the waist.</summary>
+    internal const float Narrowest = .8f, BroadestShoulders = 1.3f, BroadestWaist = 1.2f;
+
     private readonly Skeleton3D _node;
     private readonly Vector3[] _sizes;
     private readonly int _pelvis, _waistBone, _leftClavicle, _rightClavicle, _leftFoot, _rightFoot;
@@ -24,7 +27,7 @@ internal sealed class ClassicHumanoidShape
 
     internal ClassicHumanoidShape(RuntimeNativeNifSkeleton skeleton, float shoulders, float waist, ClassicBuild? build)
     {
-        if (shoulders is < 0.8f or > 1.3f || waist is < 0.8f or > 1.2f)
+        if (shoulders is < Narrowest or > BroadestShoulders || waist is < Narrowest or > BroadestWaist)
             throw new InvalidDataException("Classic body proportions exceed the supported source-likeness range.");
         (_node, _shoulders, _waist) = (skeleton.Node, shoulders, waist);
         _pelvis = skeleton.BoneIndex("Bip01 Pelvis");

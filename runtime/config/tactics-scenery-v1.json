@@ -1,0 +1,1743 @@
+{
+ "Schema": "opennv-tactics-scenery/v1",
+ "Stuffs": {
+  "dirt": {
+   "Picture": "textures/landscape/dirtwasteland01.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Colour": "#866f55",
+   "Relief": 0.9
+  },
+  "raised_dirt": {
+   "Picture": "textures/landscape/pebblesdirtwasteland01.dds",
+   "Metres": [
+    2.8,
+    2.8
+   ],
+   "Colour": "#836c52"
+  },
+  "grassy": {
+   "Picture": "textures/landscape/scrubwastes01.dds",
+   "Metres": [
+    3.4,
+    3.4
+   ],
+   "Colour": "#85715b"
+  },
+  "sand": {
+   "Picture": "textures/landscape/dirtwastes01.dds",
+   "Metres": [
+    3.4,
+    3.4
+   ],
+   "Colour": "#a7855b",
+   "Relief": 0.7
+  },
+  "stony": {
+   "Picture": "textures/landscape/rockspebbleswasteland01.dds",
+   "Metres": [
+    3.6,
+    3.6
+   ],
+   "Colour": "#514133"
+  },
+  "snow": {
+   "Picture": "textures/landscape/watersandnv01.dds",
+   "Metres": [
+    4.5,
+    4.5
+   ],
+   "Colour": "#e0e7f4",
+   "Relief": 0.5,
+   "Rough": 0.8
+  },
+  "mud": {
+   "Picture": "textures/landscape/crackeddirtwastes01.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ],
+   "Colour": "#786248"
+  },
+  "gravel": {
+   "Picture": "textures/landscape/rockcanyonrubbledirt01.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ],
+   "Colour": "#574c41"
+  },
+  "trench": {
+   "Picture": "textures/landscape/mudwasteland01.dds",
+   "Metres": [
+    3,
+    3
+   ],
+   "Colour": "#5e4a3d"
+  },
+  "asphalt": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Colour": "#4e4b46",
+   "Rough": 0.9
+  },
+  "pavement": {
+   "Picture": "textures/landscape/pavement.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ],
+   "Colour": "#7d7a72",
+   "Rough": 0.9
+  },
+  "slabs": {
+   "Picture": "textures/architecture/citadel/citadelsidewalkquad01.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Part": [
+    0.02,
+    0.01,
+    0.74,
+    0.49
+   ],
+   "Colour": "#cbc0ab",
+   "Laid": true,
+   "Rough": 0.9
+  },
+  "water": {
+   "Picture": "textures/landscape/watersandnv01.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Colour": "#403426",
+   "Rough": 0.2,
+   "Relief": 0.35
+  },
+  "goop": {
+   "Picture": "textures/landscape/watersandnv01.dds",
+   "Metres": [
+    1.8,
+    1.8
+   ],
+   "Colour": "#4f8a10",
+   "Rough": 0.2,
+   "Relief": 0.6,
+   "Guided": 1
+  },
+  "rock": {
+   "Picture": "textures/landscape/rockwasteland01.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ],
+   "Colour": "#6f5d4a",
+   "Relief": 1.5
+  },
+  "brick": {
+   "Picture": "textures/architecture/urban/otbrick01.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Part": [
+    0.01,
+    0.51,
+    0.49,
+    0.99
+   ],
+   "Relief": 1.3,
+   "Guided": 0.5
+  },
+  "brick_tan": {
+   "Picture": "textures/architecture/urban/otbrick01.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Part": [
+    0.51,
+    0.51,
+    0.99,
+    0.99
+   ],
+   "Relief": 1.3,
+   "Guided": 0.6
+  },
+  "blocks": {
+   "Picture": "textures/architecture/urban/bricks01.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Part": [
+    0.01,
+    0.01,
+    0.52,
+    0.24
+   ],
+   "Relief": 1.4,
+   "Guided": 0.7
+  },
+  "plaster": {
+   "Picture": "textures/architecture/urban/wall02.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ],
+   "Relief": 1.1
+  },
+  "stone_wall": {
+   "Picture": "textures/architecture/urban/stonebldg01.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ]
+  },
+  "concrete": {
+   "Picture": "textures/dungeons/vault/vconcrete01.dds",
+   "Metres": [
+    2.6,
+    2.6
+   ]
+  },
+  "boarded_concrete": {
+   "Picture": "textures/dungeons/utility/concretebasequad01.dds",
+   "Metres": [
+    3,
+    3
+   ],
+   "Part": [
+    0.02,
+    0.02,
+    0.48,
+    0.48
+   ],
+   "Relief": 1.2
+  },
+  "rubble": {
+   "Picture": "textures/architecture/urban/rubblepile03.dds",
+   "Metres": [
+    1.5,
+    1.5
+   ],
+   "Relief": 1.4,
+   "Guided": 0.7
+  },
+  "corrugated": {
+   "Picture": "textures/dungeons/industrial/metalbasecorrugated.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Relief": 1.6,
+   "Rough": 0.7,
+   "Metal": 0.25,
+   "Laid": true
+  },
+  "rusty_corrugated": {
+   "Picture": "textures/dungeons/industrial/corrugatedmetal01.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Relief": 1.5,
+   "Rough": 0.75,
+   "Metal": 0.2,
+   "Laid": true,
+   "Guided": 0.6
+  },
+  "scrap": {
+   "Picture": "textures/architecture/megaton/metalscrappanels04.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Relief": 1.3,
+   "Rough": 0.7,
+   "Metal": 0.25
+  },
+  "scrap_dark": {
+   "Picture": "textures/architecture/megaton/metalscrappanels03.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Relief": 1.3,
+   "Rough": 0.7,
+   "Metal": 0.3
+  },
+  "rusty_plate": {
+   "Picture": "textures/architecture/urban/metalworkquad02.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Part": [
+    0.01,
+    0.01,
+    0.99,
+    0.48
+   ],
+   "Rough": 0.75,
+   "Metal": 0.2,
+   "Guided": 0.7
+  },
+  "steel": {
+   "Picture": "textures/dungeons/vault/vmetal01.dds",
+   "Metres": [
+    2.4,
+    2.4
+   ],
+   "Rough": 0.5,
+   "Metal": 0.45
+  },
+  "bunker_panel": {
+   "Picture": "textures/dungeons/vault/metalplainpanels01.dds",
+   "Metres": [
+    2.4,
+    3
+   ],
+   "Part": [
+    0.42,
+    0.02,
+    0.9,
+    0.98
+   ],
+   "Rough": 0.5,
+   "Metal": 0.45,
+   "Relief": 1.2
+  },
+  "bunker_dark": {
+   "Picture": "textures/dungeons/enclave/enclavebase02quad.dds",
+   "Metres": [
+    2.4,
+    3
+   ],
+   "Part": [
+    0.52,
+    0.02,
+    0.98,
+    0.98
+   ],
+   "Rough": 0.55,
+   "Metal": 0.4
+  },
+  "ribbed": {
+   "Picture": "textures/dungeons/enclave/enclavebase03quad.dds",
+   "Metres": [
+    2.2,
+    2.2
+   ],
+   "Part": [
+    0.01,
+    0.02,
+    0.99,
+    0.46
+   ],
+   "Rough": 0.55,
+   "Metal": 0.4
+  },
+  "vault_slab": {
+   "Picture": "textures/dungeons/enclave/enclavebase05quad.dds",
+   "Metres": [
+    3,
+    3
+   ],
+   "Part": [
+    0.02,
+    0.01,
+    0.9,
+    0.99
+   ],
+   "Rough": 0.55,
+   "Metal": 0.35
+  },
+  "grate": {
+   "Picture": "textures/dungeons/vault/vfloor02.dds",
+   "Metres": [
+    1.5,
+    1.5
+   ],
+   "Relief": 1.6,
+   "Rough": 0.55,
+   "Metal": 0.5,
+   "Laid": true
+  },
+  "floor_plate": {
+   "Picture": "textures/dungeons/vault/vfloor03.dds",
+   "Metres": [
+    1.5,
+    1.5
+   ],
+   "Rough": 0.45,
+   "Metal": 0.5,
+   "Laid": true
+  },
+  "tread": {
+   "Picture": "textures/dungeons/vault/vmesh01.dds",
+   "Metres": [
+    1.5,
+    2.6
+   ],
+   "Part": [
+    0.06,
+    0.03,
+    0.55,
+    0.97
+   ],
+   "Relief": 1.4,
+   "Rough": 0.5,
+   "Metal": 0.5,
+   "Laid": true
+  },
+  "holes": {
+   "Picture": "textures/architecture/megaton/metalscrapfencing01.dds",
+   "Metres": [
+    1.5,
+    1.5
+   ],
+   "Part": [
+    0.01,
+    0.01,
+    0.49,
+    0.49
+   ],
+   "Relief": 1.4,
+   "Rough": 0.6,
+   "Metal": 0.4,
+   "Laid": true
+  },
+  "tiles": {
+   "Picture": "textures/dungeons/neoclassical/neoclassicalmaintile01.dds",
+   "Metres": [
+    2,
+    2
+   ],
+   "Rough": 0.6,
+   "Laid": true
+  },
+  "boards": {
+   "Picture": "textures/architecture/wasteland/alt_shack_texture.dds",
+   "Metres": [
+    1.5,
+    3
+   ],
+   "Part": [
+    0.01,
+    0.01,
+    0.35,
+    0.99
+   ],
+   "Relief": 1.4,
+   "Laid": true
+  },
+  "painted_boards": {
+   "Picture": "textures/architecture/urban/farmwood01.dds",
+   "Metres": [
+    2.4,
+    1.2
+   ],
+   "Part": [
+    0.01,
+    0.02,
+    0.99,
+    0.48
+   ],
+   "Relief": 1.4,
+   "Laid": true
+  },
+  "beam": {
+   "Picture": "textures/dungeons/office/offdoorwood.dds",
+   "Metres": [
+    0.7,
+    2
+   ],
+   "Part": [
+    0.42,
+    0.02,
+    0.8,
+    0.98
+   ]
+  },
+  "carpet": {
+   "Picture": "textures/dungeons/facility/facrmceiling01.dds",
+   "Metres": [
+    2,
+    2
+   ],
+   "Relief": 0.6
+  },
+  "ceiling": {
+   "Picture": "textures/dungeons/utility/concretebasequad02.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Part": [
+    0.52,
+    0.02,
+    0.98,
+    0.48
+   ],
+   "Guided": 0
+  },
+  "ceiling_beam": {
+   "Picture": "textures/dungeons/industrial/metalsupportbase01.dds",
+   "Metres": [
+    1.6,
+    1.6
+   ],
+   "Guided": 0,
+   "Rough": 0.7,
+   "Metal": 0.2
+  },
+  "cloth": {
+   "Picture": "textures/architecture/wasteland/ghtarp.dds",
+   "Metres": [
+    2.4,
+    1.2
+   ],
+   "Part": [
+    0.01,
+    0.01,
+    0.99,
+    0.49
+   ],
+   "Relief": 0.7
+  }
+ },
+ "Rooms": {
+  "Ceiling": "ceiling",
+  "Beam": "ceiling_beam",
+  "Lamp": "own:cage_lamp"
+ },
+ "Hidden": [
+  "floor_stone_black",
+  "invisible tile",
+  "qa_black",
+  "mountain_cap_",
+  "mountain_wall_stone_rockruff",
+  "floor_gravel_slope\\w*top"
+ ],
+ "Missing": [
+  {
+   "Tiles": [
+    "wood_cactus"
+   ],
+   "What": "saguaro cacti"
+  },
+  {
+   "Tiles": [
+    "flame normal"
+   ],
+   "What": "open fire"
+  },
+  {
+   "Tiles": [
+    "_guts_|bodypile|barrelguts|object_wood_body_"
+   ],
+   "What": "blood, guts and bodies"
+  },
+  {
+   "Tiles": [
+    "graffiti"
+   ],
+   "What": "graffiti"
+  },
+  {
+   "Tiles": [
+    "object_metal_\\w*pipe"
+   ],
+   "What": "pipes"
+  },
+  {
+   "Tiles": [
+    "_ladder|ladder small"
+   ],
+   "What": "ladders"
+  },
+  {
+   "Tiles": [
+    "parkfence|parkrightgate|parkleftgate"
+   ],
+   "What": "park fences and gates"
+  },
+  {
+   "Tiles": [
+    "farow"
+   ],
+   "What": "furrows of a field"
+  }
+ ],
+ "Things": [
+  {
+   "Tiles": [
+    "handrail"
+   ],
+   "Models": [
+    "meshes/architecture/megaton/megatondeckrailstraightsml.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wirefence"
+   ],
+   "Models": [
+    "meshes/clutter/clfence/clfence01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o.*",
+    "deadtree/"
+   ],
+   "Models": [
+    "meshes/landscape/trees/nvhoneymesquitewithered.nif",
+    "meshes/landscape/trees/treedead01.nif",
+    "meshes/landscape/trees/treedead02.nif",
+    "meshes/landscape/trees/treedead03.nif",
+    "meshes/landscape/trees/nvsassafrasdead01.nif"
+   ],
+   "Fit": "Height",
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_tree"
+   ],
+   "Models": [
+    "meshes/landscape/trees/treedead01.nif",
+    "meshes/landscape/trees/treedead02.nif",
+    "meshes/landscape/trees/treedead04.nif"
+   ],
+   "Fit": "Height",
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_oldtree"
+   ],
+   "Models": [
+    "meshes/landscape/trees/treedead03.nif"
+   ],
+   "Fit": "Height",
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "wood_treestump|wood_deadstump"
+   ],
+   "Models": [
+    "own:drift_stump"
+   ],
+   "Fit": "Height",
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "greenshrub|object_gravel_shrub"
+   ],
+   "Models": [
+    "meshes/landscape/plants/nvsagebrush.nif"
+   ],
+   "Loose": true,
+   "Plant": true,
+   "Scale": 0.7
+  },
+  {
+   "Tiles": [
+    "wood_smallbush|wood_desertflowers|object_wood_flowers"
+   ],
+   "Models": [
+    "meshes/landscape/plants/nvsagebrush.nif",
+    "own:twig_a",
+    "own:twig_b"
+   ],
+   "Loose": true,
+   "Plant": true,
+   "Scale": 0.8
+  },
+  {
+   "Tiles": [
+    "wood_largeshrub|wood_shrub|wood_deadshrub"
+   ],
+   "Models": [
+    "trees/wastelandshrub01#WastelandShrub01Foliage.dds#171677.spt",
+    "trees/wastelandshrub01#WastelandShrub01Foliage.dds#4711.spt"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_gravel_grass|object_wood_grass"
+   ],
+   "Models": [
+    "own:tuft_a",
+    "own:tuft_b",
+    "own:tuft_c",
+    "own:tuft_d"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_gravel_corn|object_gravel_crop"
+   ],
+   "Models": [
+    "own:stalks_a",
+    "own:stalks_b"
+   ],
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "object_stone_boulders"
+   ],
+   "Models": [
+    "own:boulders_1",
+    "own:boulders_2",
+    "own:boulders_3",
+    "own:boulders_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_rocks"
+   ],
+   "Models": [
+    "own:boulders_5",
+    "own:boulders_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_smallrubble"
+   ],
+   "Models": [
+    "own:blocks_crumbling"
+   ],
+   "Fit": "Box",
+   "Loose": false
+  },
+  {
+   "Tiles": [
+    "stone_mediumrubble|t2rubble"
+   ],
+   "Models": [
+    "meshes/architecture/urban/rubblepiles/rubblepile04brick.nif",
+    "meshes/architecture/urban/rubblepiles/rubblepile05brick.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepile|t1rub"
+   ],
+   "Models": [
+    "meshes/architecture/urban/rubblepiles/rubblepile01brick.nif",
+    "meshes/architecture/urban/rubblepiles/rubblepile02brick.nif",
+    "meshes/architecture/urban/rubblepiles/rubblepile03brick.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_44gallondrum",
+    "object_metal_barrel_"
+   ],
+   "Models": [
+    "meshes/clutter/barrel01.nif",
+    "meshes/clutter/barrel02.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "burning barrel"
+   ],
+   "Models": [
+    "meshes/clutter/barrel02firelight.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "barrelside"
+   ],
+   "Models": [
+    "own:drum_open"
+   ],
+   "Fit": "None"
+  },
+  {
+   "Tiles": [
+    "object_wood_crate|bos_object_metal_crate"
+   ],
+   "Models": [
+    "own:crate_small"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "cardbox"
+   ],
+   "Models": [
+    "own:cardboard_box",
+    "own:cardboard_open"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_footlocker|_trunk"
+   ],
+   "Models": [
+    "meshes/clutter/footlocker/footlocker01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_pot"
+   ],
+   "Models": [
+    "own:clay_pot",
+    "own:clay_vase"
+   ],
+   "Fit": "Height",
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "skullstick"
+   ],
+   "Models": [
+    "own:stake_skull"
+   ],
+   "Fit": "Height",
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "object_stone_fire_|firepit"
+   ],
+   "Models": [
+    "meshes/clutter/camps/campfire01.nif",
+    "meshes/clutter/camps/campfire02.nif"
+   ],
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "gravel_sandbags|wall_gravel_sandbag"
+   ],
+   "Models": [
+    "meshes/clutter/sandbag/sandbag_straight01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_barbedwire|object_metal_barbedwire"
+   ],
+   "Models": [
+    "own:wire_loops"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_fence_|wood_fence_o"
+   ],
+   "Models": [
+    "own:rail_fence"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_shortfence"
+   ],
+   "Models": [
+    "meshes/clutter/clfence/clfence01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_fencepost"
+   ],
+   "Models": [
+    "own:post_snapped"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "streetlight"
+   ],
+   "Models": [
+    "meshes/architecture/urban/streetdressing/streetlight01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "object_wood_parkbench"
+   ],
+   "Models": [
+    "meshes/furniture/bench01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_stool|hutstool"
+   ],
+   "Models": [
+    "meshes/furniture/stool01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "swivelchair"
+   ],
+   "Models": [
+    "own:swivel_chair"
+   ]
+  },
+  {
+   "Tiles": [
+    "armchair"
+   ],
+   "Models": [
+    "own:armchair_torn"
+   ]
+  },
+  {
+   "Tiles": [
+    "sleeping bag|sleepingmat"
+   ],
+   "Models": [
+    "own:old_mattress"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "campbed|rough bed"
+   ],
+   "Models": [
+    "own:cot"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "fireexting"
+   ],
+   "Models": [
+    "meshes/clutter/fireextinguisher/fireextinguisher01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_medbed"
+   ],
+   "Models": [
+    "meshes/clutter/hospital/gurney01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_mediv"
+   ],
+   "Models": [
+    "meshes/clutter/hospital/ivstand01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "vendingmachine"
+   ],
+   "Models": [
+    "meshes/clutter/vendingmachine/vendingmachinestatic.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_tapebank"
+   ],
+   "Models": [
+    "own:tube_bank"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_compbank"
+   ],
+   "Models": [
+    "own:main_computer"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_compterminal"
+   ],
+   "Models": [
+    "own:console_speakers"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_bin_"
+   ],
+   "Models": [
+    "meshes/clutter/trashbin01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "object_wood_largeolddesk"
+   ],
+   "Models": [
+    "own:desk_oak"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bookcase"
+   ],
+   "Models": [
+    "own:bookshelf"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_well"
+   ],
+   "Models": [
+    "own:covered_well"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "tirestack"
+   ],
+   "Models": [
+    "meshes/clutter/junk/tirestack01.nif"
+   ],
+   "Fit": "Height"
+  }
+ ],
+ "Grounds": [
+  {
+   "Tiles": [
+    "floor_gravel_dirtgrass(?!side|conv|conc)"
+   ],
+   "Stuffs": [
+    "grassy"
+   ],
+   "Growth": {
+    "Models": [
+     "own:tuft_a",
+     "own:tuft_b",
+     "own:tuft_c",
+     "own:tuft_d"
+    ],
+    "Each": 2.5
+   }
+  },
+  {
+   "Tiles": [
+    "floor_gravel_dirtgrass"
+   ],
+   "Stuffs": [
+    "dirt",
+    "grassy"
+   ],
+   "Growth": {
+    "Models": [
+     "own:tuft_a",
+     "own:tuft_b",
+     "own:tuft_c",
+     "own:tuft_d"
+    ],
+    "Each": 1.2
+   }
+  },
+  {
+   "Tiles": [
+    "floor_gravel_dirtraised"
+   ],
+   "Stuffs": [
+    "raised_dirt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_dirtmud(?!side|conv|conc)"
+   ],
+   "Stuffs": [
+    "mud"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_dirtmud"
+   ],
+   "Stuffs": [
+    "dirt",
+    "mud"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_(?:slope)?sanddirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "sand"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_sandcrater"
+   ],
+   "Stuffs": [
+    "sand",
+    "trench"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_sandpave"
+   ],
+   "Stuffs": [
+    "sand",
+    "slabs"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_(?:slope)?sand"
+   ],
+   "Stuffs": [
+    "sand"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_snowtodirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "snow"
+   ],
+   "Cliff": "rock"
+  },
+  {
+   "Tiles": [
+    "floor_gravel_(?:slope)?snow"
+   ],
+   "Stuffs": [
+    "snow"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_rocktodirt"
+   ],
+   "Stuffs": [
+    "stony",
+    "dirt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_rock",
+    "floor_gravel_sloperock"
+   ],
+   "Stuffs": [
+    "stony"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_trench"
+   ],
+   "Stuffs": [
+    "trench"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_graveldirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "gravel"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_gravel"
+   ],
+   "Stuffs": [
+    "gravel"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_dirtroaddirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "raised_dirt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_gravel_wooddirt"
+   ],
+   "Stuffs": [
+    "dirt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_water_(?:.*)goop",
+    "goop/"
+   ],
+   "Stuffs": [
+    "goop"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_water_water2?(?:centre|patch)"
+   ],
+   "Stuffs": [
+    "water"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_water_"
+   ],
+   "Stuffs": [
+    "dirt",
+    "water"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_(?:gravel|earth)_"
+   ],
+   "Stuffs": [
+    "dirt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_road(?:dirt)(?!centre)"
+   ],
+   "Stuffs": [
+    "dirt",
+    "asphalt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_road"
+   ],
+   "Stuffs": [
+    "asphalt"
+   ]
+  },
+  {
+   "Tiles": [
+    "city_floor_stone_darkdirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "asphalt"
+   ]
+  },
+  {
+   "Tiles": [
+    "city_floor_stone_darkconcrete"
+   ],
+   "Stuffs": [
+    "asphalt"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_ltcondirt"
+   ],
+   "Stuffs": [
+    "dirt",
+    "pavement"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_ltcon",
+    "town_floor_stone_con"
+   ],
+   "Stuffs": [
+    "pavement"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_(?:broken)?gutter"
+   ],
+   "Stuffs": [
+    "asphalt",
+    "slabs"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_pave(?:centre|side|conc|conv)"
+   ],
+   "Stuffs": [
+    "slabs"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_plaza",
+    "floor_stone_sflat"
+   ],
+   "Stuffs": [
+    "slabs"
+   ]
+  }
+ ],
+ "Solids": [
+  {
+   "Tiles": [
+    "village_roof_wood_tent"
+   ],
+   "Face": "cloth",
+   "Thick": 0.25,
+   "Slopes": true
+  },
+  {
+   "Tiles": [
+    "_wall_wood_tent"
+   ],
+   "Face": "cloth",
+   "Thick": 0.25,
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "village_roof_metal_hut"
+   ],
+   "Face": "corrugated",
+   "Thick": 0.4,
+   "Slopes": true
+  },
+  {
+   "Tiles": [
+    "shippingcont|contcap"
+   ],
+   "Face": "rusty_corrugated"
+  },
+  {
+   "Tiles": [
+    "bos_wall_stone_retaining"
+   ],
+   "Face": "boarded_concrete",
+   "Profile": [
+    [
+     0,
+     0
+    ],
+    [
+     0.12,
+     0
+    ],
+    [
+     0.2,
+     0.05
+    ],
+    [
+     0.75,
+     0.03
+    ],
+    [
+     0.85,
+     0
+    ],
+    [
+     1,
+     0.05
+    ]
+   ]
+  },
+  {
+   "Tiles": [
+    "bos_wall_metal_(?:interior|strip|boslogo|wallwires|extint)"
+   ],
+   "Face": "bunker_panel",
+   "Profile": [
+    [
+     0,
+     0
+    ],
+    [
+     0.07,
+     0
+    ],
+    [
+     0.1,
+     0.05
+    ],
+    [
+     0.8,
+     0.05
+    ],
+    [
+     0.86,
+     0
+    ],
+    [
+     0.93,
+     -0.02
+    ],
+    [
+     0.98,
+     0.02
+    ],
+    [
+     1,
+     0.06
+    ]
+   ]
+  },
+  {
+   "Tiles": [
+    "bos_wall_"
+   ],
+   "Face": "bunker_panel"
+  },
+  {
+   "Tiles": [
+    "bos_cap_"
+   ],
+   "Face": "concrete"
+  },
+  {
+   "Tiles": [
+    "robot_wall_"
+   ],
+   "Face": "bunker_dark",
+   "Profile": [
+    [
+     0,
+     -0.04
+    ],
+    [
+     0.06,
+     -0.02
+    ],
+    [
+     0.12,
+     0.05
+    ],
+    [
+     0.5,
+     0.02
+    ],
+    [
+     0.78,
+     0.06
+    ],
+    [
+     0.86,
+     0
+    ],
+    [
+     0.96,
+     -0.03
+    ],
+    [
+     1,
+     0.03
+    ]
+   ]
+  },
+  {
+   "Tiles": [
+    "vault_wall_"
+   ],
+   "Face": "vault_slab"
+  },
+  {
+   "Tiles": [
+    "fortified|fortinter|intfort"
+   ],
+   "Face": "scrap_dark",
+   "Profile": [
+    [
+     0,
+     -0.04
+    ],
+    [
+     0.06,
+     -0.02
+    ],
+    [
+     0.12,
+     0.05
+    ],
+    [
+     0.5,
+     0.02
+    ],
+    [
+     0.78,
+     0.06
+    ],
+    [
+     0.86,
+     0
+    ],
+    [
+     0.96,
+     -0.03
+    ],
+    [
+     1,
+     0.03
+    ]
+   ]
+  },
+  {
+   "Tiles": [
+    "city_wall_stone_t[1459]"
+   ],
+   "Face": "plaster",
+   "Core": "brick",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "city_wall_stone_t[678]"
+   ],
+   "Face": "concrete",
+   "Core": "brick_tan",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "city_wall_stone_t[23]"
+   ],
+   "Face": "stone_wall",
+   "Core": "brick",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "industrial_wall_stone"
+   ],
+   "Face": "concrete",
+   "Core": "blocks",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "cinderblock|_brick|halfsizestonev1"
+   ],
+   "Face": "blocks",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_wall_stone_"
+   ],
+   "Face": "concrete",
+   "Core": "blocks",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "raider_wall_steel_|shortiron|sortiron"
+   ],
+   "Face": "corrugated",
+   "Breaks": true,
+   "Thick": 0.3
+  },
+  {
+   "Tiles": [
+    "raider_wall_metal_"
+   ],
+   "Face": "scrap",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_wall_wood_"
+   ],
+   "Face": "boards",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_wall_gravel_(?:short)?trench"
+   ],
+   "Face": "rusty_corrugated",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "industrial_wall_metal_indmetal|indwallt"
+   ],
+   "Face": "rusty_plate",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_wall_(?:metal|steel)_"
+   ],
+   "Face": "steel",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_cap_(?:metal|steel)_"
+   ],
+   "Face": "scrap_dark"
+  },
+  {
+   "Tiles": [
+    "_cap_stone_"
+   ],
+   "Face": "concrete",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_cap_wood_"
+   ],
+   "Face": "beam"
+  },
+  {
+   "Tiles": [
+    "_stair_(?:metal|steel)_"
+   ],
+   "Face": "tread"
+  },
+  {
+   "Tiles": [
+    "_stair_stone_"
+   ],
+   "Face": "concrete"
+  },
+  {
+   "Tiles": [
+    "_stair_wood_"
+   ],
+   "Face": "boards"
+  },
+  {
+   "Tiles": [
+    "grillmesh|holemesh|grate|grill|_floor_metal_pipes"
+   ],
+   "Face": "grate"
+  },
+  {
+   "Tiles": [
+    "_floor_metal_(?:.*)catwalk"
+   ],
+   "Face": "tread",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_floor_metal_externalplate|rustyplate"
+   ],
+   "Face": "rusty_plate"
+  },
+  {
+   "Tiles": [
+    "_floor_(?:metal|steel)_"
+   ],
+   "Face": "floor_plate"
+  },
+  {
+   "Tiles": [
+    "_floor_wood_"
+   ],
+   "Face": "boards",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "carpet"
+   ],
+   "Face": "carpet"
+  },
+  {
+   "Tiles": [
+    "_floor_stone_curb"
+   ],
+   "Face": "concrete",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_floor_stone_(?:large)?tile|_floor_stone_pool"
+   ],
+   "Face": "tiles"
+  },
+  {
+   "Tiles": [
+    "_floor_stone_"
+   ],
+   "Face": "concrete",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "raider_roof_wood"
+   ],
+   "Face": "boards",
+   "Breaks": true
+  }
+ ]
+}

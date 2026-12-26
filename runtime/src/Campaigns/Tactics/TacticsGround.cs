@@ -41,6 +41,9 @@ internal sealed class TacticsGround
         UnderSky = _floors.Count > space * ShareOfLand;
     }
 
+    /// <summary>The height of the highest floor of every cell that has one, in units.</summary>
+    internal Dictionary<(int X, int Z), int> Highest => _floors.ToDictionary(row => row.Key, row => row.Value.Max(floor => floor.To.Y));
+
     /// <summary>
     /// The game never painted the side of a cliff that faces away from its camera, and left it open. This finds every such side: an edge
     /// of earth or snow with lower ground in front of it.
