@@ -1,5 +1,5 @@
+using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
-using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.TacticsPlayProbe;
 
@@ -7,43 +7,119 @@ namespace OpenNV.TacticsPlayProbe;
 internal static class Fights
 {
     private const int Tries = 3;
+    private const string FirstMission = "core/mission01", Companion = "entities/characters/demo/bos_03_smg.ent";
 
     /// <summary>The first mission of the campaign: the leader of the raiders has to die, and whoever lives has to get back to the exit.</summary>
-    internal static void First(TacticsInstall install)
+    internal static void First(TacticsContent content)
     {
         var won = 0;
         for (var chance = 1ul; chance <= Tries; chance++)
         {
-            var play = OwnedMissions.Begin(install, "core/mission01", chance, ["entities/characters/demo/bos_03_smg.ent"]);
+            var journey = new TacticsJourney(content.Campaign, new(content));
+            journey.Begin([Companion]);
+            var play = OwnedMissions.Begin(content, FirstMission, chance, journey.Squad);
+            journey.Arrive(play, OwnedMissions.PathOf(FirstMission));
             var start = play.Squad.First(soldier => soldier.IsHere).Spot;
             var tactician = new Tactician(play);
             var leader = play.Tagged("Leader").Single();
             var isDead = tactician.Fight(tactician.Nearest, () => leader.IsDead, patience: 3000);
             Console.WriteLine($"  mission01 {chance}: the leader is {(isDead ? "dead" : "alive")} after {play.Seconds:0} s, {play.Soldiers.Count(soldier => soldier.IsDead && soldier.Killer == TacticsPlay.Human)} killed, exits {(play.Story.ExitsOpen ? "open" : "shut")}");
+            if (!isDead) tactician.Tell();
             if (isDead) tactician.Fight(tactician.Nearest, () => play.Story.End is not null, patience: 60);
-            if (play.Story.End is null) tactician.Leave();
-            if (play.Story.End == "World Map") won++;
+            if (play.Story.End is null) tactician.Leave(start);
+            if (play.Story.End == "World Map")
+            {
+                won++;
+                Bunker(content, journey, play);
+            }
             Console.WriteLine($"  mission01 {chance}: {play.Story.End ?? "no end"} after {play.Seconds:0} s, {play.Squad.Count(soldier => soldier.IsHere)} of {play.Squad.Count()} alive, {play.Story.Experience} experience; {string.Join(" ", tactician.Read)}; {string.Join(" | ", tactician.Seen.GroupBy(happened => happened is TacticsRefused refused ? refused.Why.ToString() : happened.GetType().Name[7..]).Select(kind => $"{kind.Key} {kind.Count()}"))}");
             foreach (var death in tactician.Deaths) Console.WriteLine($"     {death}");
             foreach (var soldier in play.Squad) Console.WriteLine($"     {soldier.Sheet.Name} {soldier.Spot} {soldier.HitPoints} holds {soldier.Weapon?.Kind.Name} {soldier.Weapon?.Left}: {string.Join(", ", soldier.Pack.Select(item => $"{item.Kind.Name}x{item.Count}"))}");
             foreach (var unsupported in play.Story.Unsupported) Console.WriteLine($"  not supported: {unsupported}");
         }
         Console.WriteLine($"mission01: won {won} of {Tries}");
+        Check.That(won > 0, "the first mission can be won by ordinary orders");
+    }
+
+    /// <summary>After the first mission the squad comes to the bunker, where recruits and goods wait for it and the next mission opens.</summary>
+    private static void Bunker(TacticsContent content, TacticsJourney journey, TacticsPlay mission)
+    {
+        const string Name = "core/bunker01";
+        var path = OwnedMissions.PathOf(Name);
+        journey.Return(mission, OwnedMissions.PathOf(FirstMission));
+        Check.That(journey.Open.Any(place => place.IsBunker && place.File.Equals(path, StringComparison.OrdinalIgnoreCase)), "the first bunker is open after the first mission");
+        var before = journey.Save();
+        var play = OwnedMissions.Begin(content, Name, 1, journey.Squad);
+        journey.Arrive(play, path);
+        for (var seconds = 0; seconds < 10; seconds++)
+        {
+            play.Advance(1);
+            while (play.Story.Windows.Count > 0) play.CloseWindow();
+            journey.Listen(play, path);
+        }
+        var recruits = journey.Recruits(play);
+        var quartermaster = play.Soldiers.Single(soldier => soldier.Sheet.Duty == TacticsDuty.Quartermaster);
+        Console.WriteLine($"  bunker01: squad of {play.Squad.Count(soldier => soldier.IsHere)}, {recruits.Count} recruits, {quartermaster.Pack.Count} kinds of goods, open {string.Join(" ", journey.Open.Select(place => place.Name))}, end {play.Story.End ?? "none"}; not supported: {string.Join(", ", play.Story.Unsupported)}");
+        Check.That(recruits.Count > 0 && quartermaster.Pack.Count > 0 && journey.Open.Count > 1, "the bunker has recruits, goods and a way on");
+        Trade(journey, play, quartermaster);
+        while (journey.HasRoom(play)) journey.Enlist(journey.Recruits(play)[0]);
+        SaveGame(content, journey, before, play, Name);
+        play.Command.Choose(play.Command.Members);
+        var tactician = new Tactician(play);
+        tactician.Leave(play.Squad.First(soldier => soldier.IsHere).Spot);
+        Check.That(play.Story.End == "World Map", $"one can leave the bunker, not {play.Story.End ?? "stay in it"}");
+        journey.Return(play, path);
+        Check.That(journey.Squad.Count == TacticsJourney.MostInSquad, "whoever was taken on comes along");
+        var next = journey.Open.First(place => !place.IsBunker);
+        journey.MoveTo(next.Place!.Value);
+        var second = OwnedMissions.Begin(content, "core/" + Path.GetFileNameWithoutExtension(next.File), 1, journey.Squad);
+        Console.WriteLine($"  on to {next.Name}: squad of {second.Squad.Count(soldier => soldier.IsHere)} among {second.Soldiers.Count} people");
+        Check.That(second.Squad.Count(soldier => soldier.IsHere) >= TacticsJourney.MostInSquad, "the whole squad arrives at the second mission");
+    }
+
+    private static void Trade(TacticsJourney journey, TacticsPlay play, TacticsSoldier quartermaster)
+    {
+        var buyer = play.Squad.Where(soldier => soldier.IsHere).MaxBy(soldier => soldier.Pack.Count)!;
+        var trade = journey.Trade(play, buyer, quartermaster);
+        foreach (var gear in trade.Offered.ToArray()) trade.Sell(gear);
+        var purse = trade.Purse;
+        var ware = trade.Wares.Where(gear => trade.CostOf(gear) <= purse).MaxBy(trade.CostOf);
+        if (ware is null) return;
+        var cost = trade.CostOf(ware);
+        Check.That(trade.Buy(ware) && trade.Purse == purse - cost, "a purchase costs what it says");
+        Console.WriteLine($"  sold for {purse}, bought {ware.Kind.Name} for {cost}");
+    }
+
+    /// <summary>A game saved in the bunker comes back the same.</summary>
+    private static void SaveGame(TacticsContent content, TacticsJourney journey, TacticsSavedJourney before, TacticsPlay play, string name)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "bunker.json");
+        var path = OwnedMissions.PathOf(name);
+        new TacticsGameSave(TacticsGameSave.CurrentVersion, before, journey.Save(), play.Save(path, before.Squad)).Write(file);
+        var save = TacticsGameSave.Read(file);
+        var again = new TacticsJourney(content.Campaign, new(content));
+        again.Restore(save.Journey);
+        var there = OwnedMissions.Begin(content, name, 1, save.Mission!.Squad);
+        there.Restore(save.Mission);
+        var copy = file + ".again";
+        new TacticsGameSave(TacticsGameSave.CurrentVersion, save.Before, again.Save(), there.Save(path, save.Mission.Squad)).Write(copy);
+        Check.That(File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(copy)), "a game saved in the bunker comes back the same");
+        File.Delete(copy);
     }
 
     /// <summary>A mission that is saved in the middle and loaded again goes on exactly like the one that was never left.</summary>
-    internal static void SaveAndLoad(TacticsInstall install)
+    internal static void SaveAndLoad(TacticsContent content)
     {
-        string[] squad = ["entities/characters/demo/bos_03_smg.ent"];
-        var play = OwnedMissions.Begin(install, "core/mission01", 5, squad);
+        TacticsTraveller[] squad = [new TacticsOutfitter(content).Recruit(Companion)];
+        var play = OwnedMissions.Begin(content, FirstMission, 5, squad);
         var tactician = new Tactician(play);
         tactician.Fight(tactician.Nearest, () => play.Seconds > 45, patience: 60);
-        var file = play.Save("core/mission01", squad).Write();
-        var again = OwnedMissions.Begin(install, "core/mission01", 1, squad);
+        var file = play.Save(FirstMission, squad).Write();
+        var again = OwnedMissions.Begin(content, FirstMission, 1, squad);
         again.Restore(TacticsSave.Read(file));
-        Check.That(again.Save("core/mission01", squad).Write().AsSpan().SequenceEqual(file), "a loaded mission saves the same again");
+        Check.That(again.Save(FirstMission, squad).Write().AsSpan().SequenceEqual(file), "a loaded mission saves the same again");
         foreach (var one in new[] { play, again }) one.Advance(30);
-        var (here, there) = (play.Save("core/mission01", squad).Write(), again.Save("core/mission01", squad).Write());
+        var (here, there) = (play.Save(FirstMission, squad).Write(), again.Save(FirstMission, squad).Write());
         var same = here.AsSpan().CommonPrefixLength(there);
         Check.That(same == here.Length && same == there.Length, $"a loaded mission goes on like the one it was saved from: {Around(here, same)} is not {Around(there, same)}");
         Console.WriteLine($"mission01 saved after {TacticsSave.Read(file).Seconds:0} s in {file.Length / 1024} KB, and goes on the same after loading");
@@ -51,14 +127,14 @@ internal static class Fights
 
     private static string Around(byte[] file, int place) => System.Text.Encoding.UTF8.GetString(file.AsSpan(Math.Max(0, place - 150)..Math.Min(file.Length, place + 50)));
 
-    internal static void Training(TacticsInstall install, string[] names)
+    internal static void Training(TacticsContent content, string[] names)
     {
         foreach (var name in names)
         {
             var won = 0;
             for (var chance = 1ul; chance <= Tries; chance++)
             {
-                var play = OwnedMissions.Begin(install, "tutorials/" + name, chance);
+                var play = OwnedMissions.Begin(content, "tutorials/" + name, chance);
                 var tactician = new Tactician(play);
                 tactician.Fight(tactician.Nearest, () => play.Story.End is not null, patience: 600);
                 if (play.Story.End == "World Map") won++;

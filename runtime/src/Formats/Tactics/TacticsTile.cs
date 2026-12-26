@@ -17,10 +17,10 @@ internal enum TacticsTraits : ushort
     /// <summary>Seen but not solid.</summary>
     Ethereal = 1 << 3,
     Climbable = 1 << 4,
-    /// <summary>Whoever steps here leaves the mission.</summary>
-    Exit = 1 << 5,
     /// <summary>Solid but never seen.</summary>
     Invisible = 1 << 7,
+    /// <summary>Whoever steps here leaves the mission. Only tiles that stand in a mission have it.</summary>
+    Exit = 1 << 8,
     /// <summary>Hides some of whoever stands behind it, though one can see or walk through it.</summary>
     Cover = 1 << 11,
 }

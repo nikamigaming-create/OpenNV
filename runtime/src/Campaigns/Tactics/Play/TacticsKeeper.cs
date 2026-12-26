@@ -4,8 +4,13 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <param name="gear">All things of the mission as it begins, by their numbers.</param>
 internal sealed class TacticsKeeper(IReadOnlyDictionary<int, TacticsGear> gear)
 {
-    internal static TacticsKeeper For(TacticsPlay play) =>
-        new(play.Soldiers.SelectMany(soldier => soldier.Carried).Concat(play.Stores.SelectMany(store => store.Items)).ToDictionary(item => item.Slot));
+    /// <param name="brought">What came into the mission later.</param>
+    internal static TacticsKeeper For(TacticsPlay play, IReadOnlyDictionary<int, TacticsGearKind> brought)
+    {
+        var gear = play.Soldiers.SelectMany(soldier => soldier.Carried).Concat(play.Stores.SelectMany(store => store.Items)).ToDictionary(item => item.Slot);
+        foreach (var (slot, kind) in brought) gear[slot] = new(slot, kind);
+        return new(gear);
+    }
 
     internal static TacticsSavedSoldier Write(TacticsSoldier soldier) => new()
     {

@@ -37,14 +37,11 @@ internal sealed partial class TacticsWorld : Node3D
     private readonly TacticsPaints _paints;
     private readonly Dictionary<int, TacticsDoor> _doors = [];
 
-    /// <summary>What lies and stands around and does not move by itself.</summary>
-    internal TacticsFigures Figures { get; }
-
     /// <summary>The doors by the numbers of their entities.</summary>
     internal IReadOnlyDictionary<int, TacticsDoor> Doors => _doors;
 
     /// <summary>What can be made away from the main thread: everything but the engine's own objects.</summary>
-    internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsFigure> Figures, IReadOnlyList<TacticsDoorway> Doorways);
+    internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways);
 
     internal static Prepared Prepare(TacticsInstall install, TacticsMission mission)
     {
@@ -55,7 +52,7 @@ internal sealed partial class TacticsWorld : Node3D
         var sheets = new TacticsSheets();
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
-        return new(mission, ground.UnderSky, sheets.Sheets, new(mission.Map, ground, tiles, places), TacticsFigure.All(install, mission.Entities), doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }));
+        return new(mission, ground.UnderSky, sheets.Sheets, new(mission.Map, ground, tiles, places), doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }));
     }
 
     internal TacticsWorld(Prepared prepared)
@@ -74,8 +71,6 @@ internal sealed partial class TacticsWorld : Node3D
                 // The engine knows only the feet of the cards.
                 ExtraCullMargin = piece.Look == TacticsLook.Card ? 12 : 0,
             });
-        Figures = new(prepared.Figures);
-        AddChild(Figures);
         foreach (var doorway in prepared.Doorways)
         {
             var door = new TacticsDoor(doorway, _paints.Of(doorway.Picture.Sheet, TacticsLook.Holed));

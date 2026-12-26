@@ -54,10 +54,13 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
             case TacticsAction.ShowTimer show: Timer(show.Timer).Shown = show.Show ?? false; break;
             case TacticsAction.AddExperience gain: story.Experience += gain.Points ?? 0; break;
             case TacticsAction.AddReputation gain: story.Reputation += gain.Points ?? 0; break;
-            case TacticsAction.GoToMission or TacticsAction.CompleteMission or TacticsAction.OpenMission or TacticsAction.SetMissionState or TacticsAction.EnableForce or TacticsAction.AddSupplies or TacticsAction.AddOffers:
-                // The world map does these once there is one.
-                story.ForCampaign.Add(action.ToString());
-                break;
+            case TacticsAction.GoToMission go: story.ForCampaign.Add(new(TacticsNewsKind.Go, go.Mission ?? "")); break;
+            case TacticsAction.CompleteMission complete: story.ForCampaign.Add(new(TacticsNewsKind.Complete, complete.Mission ?? "")); break;
+            case TacticsAction.OpenMission open: story.ForCampaign.Add(new(TacticsNewsKind.Open, open.Mission ?? "")); break;
+            case TacticsAction.SetMissionState state: story.ForCampaign.Add(new(TacticsNewsKind.State, state.Mission ?? "", state.State ?? "")); break;
+            case TacticsAction.EnableForce force: story.ForCampaign.Add(new(TacticsNewsKind.Force, force.Force ?? "", force.Enabled == true ? "on" : "")); break;
+            case TacticsAction.AddSupplies supplies: story.ForCampaign.Add(new(TacticsNewsKind.Supplies, supplies.Tag ?? "")); break;
+            case TacticsAction.AddOffers offers: story.ForCampaign.Add(new(TacticsNewsKind.Offers, offers.Tag ?? "")); break;
             // Speech that floats has already been said.
             case TacticsAction.Say: break;
             default: return false;

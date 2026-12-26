@@ -40,7 +40,7 @@ internal sealed class TacticsPainter(TacticsInstall install)
         var opened = _sprites.GetOrAdd(look.Sprite, name => new(() => Open(name))).Value;
         var movement = names.Select(name => Find(opened.Sprite, name)).FirstOrDefault(found => found is not null) ?? opened.Sprite.Sequences[0];
         // Two movements of one sprite would read the same file at the same time.
-        lock (opened) return new(TacticsFigureSheet.Paint(opened.Sprite, movement, TacticsSprite.ReadPictures(opened.File, opened.Sprite.Animations[movement.Animation]), look.Colours), TacticsFigure.SizeOf(opened.Sprite));
+        lock (opened) return new(TacticsFigureSheet.Paint(opened.Sprite, movement, TacticsSprite.ReadPictures(opened.File, opened.Sprite.Animations[movement.Animation]), look.Colours), TacticsFigures.SizeOf(opened.Sprite));
     }
 
     private static TacticsSequence? Find(TacticsSprite sprite, string name) => name.EndsWith('*')

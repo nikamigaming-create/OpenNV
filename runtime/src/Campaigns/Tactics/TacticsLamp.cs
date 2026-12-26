@@ -28,7 +28,7 @@ internal sealed record TacticsLamp(Vector3 Place, Color Colour, float Radius, st
         var beat = entity.Has("Intensity string (a-z)") ? entity.Text("Intensity string (a-z)").ToLowerInvariant() : "";
         var wait = entity.Has("Rate of change (ms)") ? entity.Int("Rate of change (ms)") / 1000f : 0;
         var night = entity.Values.Switch("Night Only");
-        return new(TacticsFigure.PlaceOf(entity), colour, radius, wait > 0 ? beat : "", wait, night);
+        return new(new(entity.Place.X, entity.Place.Y, -entity.Place.Z), colour, radius, wait > 0 ? beat : "", wait, night);
     }
 
     /// <summary>How brightly it shines after so many seconds, where one is its usual brightness.</summary>

@@ -9,15 +9,12 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// </summary>
 internal sealed record TacticsSave
 {
-    internal const int CurrentVersion = 1;
+    internal static readonly JsonSerializerOptions Options = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, Converters = { new TacticsNumbersWriter() } };
 
-    private static readonly JsonSerializerOptions Options = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
-
-    public required int Version { get; init; }
     /// <summary>The file of the mission inside the game.</summary>
     public required string Mission { get; init; }
-    /// <summary>The files of those who came along.</summary>
-    public required IReadOnlyList<string> Squad { get; init; }
+    /// <summary>Those who came along, as they were when the mission began.</summary>
+    public required IReadOnlyList<TacticsTraveller> Squad { get; init; }
     public required ulong Chance { get; init; }
     public required double Seconds { get; init; }
     /// <summary>What has gone by of the next step.</summary>
@@ -27,6 +24,8 @@ internal sealed record TacticsSave
     public required IReadOnlyList<TacticsSavedGate> Gates { get; init; }
     /// <summary>The numbers of the switches, lamps and machines that are on.</summary>
     public required IReadOnlyList<int> ThingsOn { get; init; }
+    /// <summary>What came into the mission after it had begun.</summary>
+    public required IReadOnlyDictionary<int, TacticsGearKind> Brought { get; init; }
     public required IReadOnlyList<TacticsSavedCommand> Commands { get; init; }
     public required TacticsSavedFeelings Feelings { get; init; }
     public required TacticsSavedStory Story { get; init; }
@@ -37,11 +36,7 @@ internal sealed record TacticsSave
 
     internal byte[] Write() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 
-    internal static TacticsSave Read(ReadOnlySpan<byte> file)
-    {
-        var save = JsonSerializer.Deserialize<TacticsSave>(file, Options) ?? throw new InvalidDataException("The save is empty.");
-        return save.Version == CurrentVersion ? save : throw new InvalidDataException($"The save has version {save.Version}, and only {CurrentVersion} can be read.");
-    }
+    internal static TacticsSave Read(ReadOnlySpan<byte> file) => JsonSerializer.Deserialize<TacticsSave>(file, Options) ?? throw new InvalidDataException("The save is empty.");
 }
 
 /// <param name="Slot">The number of the thing. The mission says what it is.</param>
@@ -105,7 +100,7 @@ internal sealed record TacticsSavedStory
     public required IReadOnlyDictionary<int, string> Debriefing { get; init; }
     public required IReadOnlyList<TacticsWindow> Windows { get; init; }
     public required int LastWindow { get; init; }
-    public required IReadOnlyList<string> ForCampaign { get; init; }
+    public required IReadOnlyList<TacticsNews> ForCampaign { get; init; }
     public required IReadOnlyList<string> Unsupported { get; init; }
     public required string? DeathText { get; init; }
     public required int Experience { get; init; }

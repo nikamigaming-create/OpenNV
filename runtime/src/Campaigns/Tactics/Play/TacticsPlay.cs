@@ -35,7 +35,10 @@ internal sealed class TacticsPlay
     private readonly List<TacticsHappening> _happened = [];
     private readonly TacticsMinds _minds;
     private readonly TacticsScript _script;
+    // Things that came into the mission after it had begun, by their numbers. These count down from the lowest there was.
+    private readonly SortedDictionary<int, TacticsGearKind> _brought = [];
     private double _owed;
+    private int _lowest;
 
     internal TacticsPlay(TacticsStage stage, TacticsDice dice)
     {
@@ -51,6 +54,7 @@ internal sealed class TacticsPlay
         _minds = new(this, new(this, Legs, stage.Routes));
         _script = new(this, stage.Rules);
         foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
+        _lowest = stage.Soldiers.SelectMany(soldier => soldier.Carried).Concat(stage.Stores.SelectMany(store => store.Items)).Select(gear => gear.Slot).Append(0).Min();
     }
 
     internal TacticsBoard Board => _stage.Board;
@@ -142,10 +146,9 @@ internal sealed class TacticsPlay
     }
 
     /// <summary>Writes down how everything stands.</summary>
-    /// <param name="mission">The file the mission was read from, and <paramref name="squad"/> the files of those who came along.</param>
-    internal TacticsSave Save(string mission, IReadOnlyList<string> squad) => new()
+    /// <param name="mission">The file the mission was read from, and <paramref name="squad"/> those who came along, as they were at the beginning.</param>
+    internal TacticsSave Save(string mission, IReadOnlyList<TacticsTraveller> squad) => new()
     {
-        Version = TacticsSave.CurrentVersion,
         Mission = mission,
         Squad = squad,
         Chance = Dice.State,
@@ -155,6 +158,7 @@ internal sealed class TacticsPlay
         Stores = [.. _stores.Values.Select(TacticsKeeper.Write)],
         Gates = [.. Board.Gates.Select(gate => new TacticsSavedGate(gate.Slot, gate.IsOpen, gate.IsLocked))],
         ThingsOn = [.. _things.Values.Where(thing => thing.IsOn).Select(thing => thing.Slot)],
+        Brought = _brought,
         Commands = [.. _stage.Commands.Select(command => command.Value.Save(command.Key))],
         Feelings = Feelings.Save(),
         Story = Story.Save(),
@@ -166,7 +170,10 @@ internal sealed class TacticsPlay
     /// <summary>Goes on where a save was made. The mission has to have just been set up, with the same people.</summary>
     internal void Restore(TacticsSave save)
     {
-        var keeper = TacticsKeeper.For(this);
+        _brought.Clear();
+        foreach (var (slot, kind) in save.Brought) _brought[slot] = kind;
+        _lowest = _brought.Keys.Append(_lowest).Min();
+        var keeper = TacticsKeeper.For(this, _brought);
         Dice.Restore(save.Chance);
         (Seconds, _owed) = (save.Seconds, save.Owed);
         foreach (var saved in save.Soldiers) keeper.Restore(_soldiers[saved.Slot], saved);
@@ -238,6 +245,15 @@ internal sealed class TacticsPlay
     {
         soldier.Pack.Remove(gear);
         _stores[gear.Slot] = new(gear.Slot, gear.Kind.Tag, soldier.Spot, lies: true) { Items = [gear] };
+        Tell(new TacticsDropped(soldier.Slot, gear.Slot));
+    }
+
+    /// <summary>Unpacks a thing that was not in the mission when it began, such as goods that have just come in.</summary>
+    internal TacticsGear Bring(TacticsLuggage luggage)
+    {
+        var gear = luggage.Unpack(--_lowest);
+        _brought[gear.Slot] = gear.Kind;
+        return gear;
     }
 
     internal void Clear(TacticsStore store)

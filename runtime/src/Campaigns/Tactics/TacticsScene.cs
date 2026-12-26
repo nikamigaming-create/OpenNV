@@ -1,4 +1,6 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Screens;
@@ -15,11 +17,14 @@ internal sealed partial class TacticsScene : Node3D
     private readonly TacticsSetup _setup;
     private readonly TacticsWorld _world;
     private readonly TacticsPeople _people = new() { Name = "People" };
+    private readonly TacticsFittings _fittings = new() { Name = "Fittings" };
     private readonly TacticsMarks _marks = new() { Name = "Marks" };
     private readonly TacticsSoundstage _sounds;
     private readonly TacticsControls _controls;
-    private readonly string? _saveFile;
+    private readonly TacticsJourney _journey;
     private readonly HashSet<string> _toldUnsupported = [];
+    private readonly Dictionary<int, TacticsActor> _actors;
+    private TacticsBodyMaker _maker = null!;
     private bool _paused;
 
     internal TacticsPlay? Play { get; private set; }
@@ -27,45 +32,74 @@ internal sealed partial class TacticsScene : Node3D
     internal TacticsPeople People => _people;
     internal TacticsWindows Windows { get; }
 
-    /// <summary>The player wants to do without this mission from now on.</summary>
-    internal event Action? Left;
+    /// <summary>The player wants something that goes beyond this mission: save, load, again, finish or leave.</summary>
+    internal event Action<string>? Asked;
 
-    /// <param name="saveFile">Where the mission is kept. Null when it cannot be.</param>
-    internal TacticsScene(TacticsSetup setup, string? saveFile, bool atEyeLevel)
+    /// <param name="journey">What went before, and what hears of everything that matters beyond this mission.</param>
+    internal TacticsScene(TacticsSetup setup, TacticsJourney journey, bool atEyeLevel)
     {
-        (_setup, _saveFile) = (setup, saveFile);
+        (_setup, _journey) = (setup, journey);
+        _actors = setup.Mission.Actors.ToDictionary(actor => actor.Placed.Slot);
         _world = new(setup.World);
         _sounds = new(setup);
-        Windows = new(setup, _sounds);
+        Windows = new(setup, _sounds, journey);
         _controls = new(Elsewhere, Windows.Say);
         Windows.Asked += function => _controls.Do([function]);
         Hand = new(_controls, TacticsKeys.Read(setup.Content.Install), atEyeLevel);
-        foreach (var part in new Node[] { _world, _people, _marks, _sounds, Hand, Windows }) AddChild(part);
+        foreach (var part in new Node[] { _world, _fittings, _people, _marks, _sounds, Hand, Windows }) AddChild(part);
     }
 
+    internal TacticsSetup Setup => _setup;
+
     /// <summary>Gives everybody a body and begins, or goes on where the mission was saved. Bodies take long, so somebody can be told how far it is.</summary>
-    internal async Task Begin(TacticsBodyMaker maker, Action<int, int> progress)
+    internal async Task Begin(TacticsBodyMaker maker, Action<int, int> progress, TacticsSave? saved)
     {
         const ulong MillisecondsEachPicture = 60;
+        _maker = maker;
         var play = NewPlay();
-        var colours = _setup.Mission.Actors.ToDictionary(actor => actor.Placed.Slot, actor => TacticsColours.Of(actor.Dyes));
-        var (made, begun) = (0, Time.GetTicksMsec());
-        foreach (var soldier in play.Soldiers)
+        var steps = _setup.Mission.Fixtures.Select(fixture => (Action)(() => _fittings.Add(maker, fixture))).Concat(play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)))).ToArray();
+        var begun = Time.GetTicksMsec();
+        for (var step = 0; step < steps.Length; step++)
         {
-            _people.Add(soldier, maker.Make(soldier, colours.GetValueOrDefault(soldier.Slot)));
-            made++;
+            steps[step]();
             if (Time.GetTicksMsec() - begun < MillisecondsEachPicture) continue;
-            progress(made, play.Soldiers.Count);
+            progress(step, steps.Length);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             begun = Time.GetTicksMsec();
         }
-        foreach (var sprite in maker.StillPainted) GD.Print($"OPENNV_TACTICS_STILL_PAINTED {sprite}");
-        if (_saveFile is not null && File.Exists(_saveFile)) Load();
-        else
+        foreach (var what in maker.StillMissing) GD.Print($"OPENNV_TACTICS_NO_MODEL {what}");
+        if (saved is not null)
         {
-            Take(play);
-            Windows.Brief();
+            GoOn(saved);
+            return;
         }
+        _journey.Arrive(play, _setup.Name);
+        Take(play);
+        Windows.Brief();
+    }
+
+    /// <summary>Whoever is in the squad looks the same in every mission. The others are described by the mission itself.</summary>
+    private void Embody(TacticsBodyMaker maker, TacticsSoldier soldier)
+    {
+        var actor = soldier.Sheet.Player == TacticsPlay.Human ? _setup.Content.Actor(soldier.Sheet.File) : _actors[soldier.Slot];
+        if (soldier.Sheet.Player == TacticsPlay.Human) actor = actor with { Placed = actor.Placed with { Slot = 0 } };
+        _people.Add(soldier, maker.For(actor), actor.Hands.Armour?.Placed.Sprite);
+    }
+
+    /// <summary>Begins the mission once more. The journey has to stand as it did before it.</summary>
+    internal void Restart()
+    {
+        var play = NewPlay();
+        _journey.Arrive(play, _setup.Name);
+        Take(play);
+    }
+
+    /// <summary>Goes on where this mission was saved, with the same squad.</summary>
+    internal void GoOn(TacticsSave saved)
+    {
+        var play = NewPlay();
+        play.Restore(saved);
+        Take(play);
     }
 
     private TacticsPlay NewPlay()
@@ -85,20 +119,22 @@ internal sealed partial class TacticsScene : Node3D
         Hand.Take(play, _people);
         foreach (var gate in play.Board.Gates)
             if (_world.Doors.TryGetValue(gate.Slot, out var door)) door.Set(gate.IsOpen);
-        ShowThings(play);
+        _fittings.Show(_maker, play);
     }
 
     public override void _Process(double delta)
     {
         if (Play is null) return;
         if (!_paused && !Windows.IsOpen) Play.Advance(Math.Min(delta, LongestStep));
+        _journey.Listen(Play, _setup.Name);
         foreach (var happening in Play.TakeHappenings()) Hear(Play, happening);
         Windows.Advance(delta);
         // A window may have begun the mission again or loaded another.
         var play = Play;
         Hand.Advance(delta, !Windows.IsOpen);
         _world.CutAbove(Hand.CutHeight);
-        _people.Advance(delta, Hand.Camera);
+        _fittings.CutAbove(Hand.CutHeight);
+        _people.Advance(delta, Hand.Camera, Hand.CutHeight);
         _marks.Advance(play, _people, Hand.IsAbove);
         Windows.Point(Windows.IsOpen ? "" : Told(play, Hand.Pointed), Hand.PointedAt);
         foreach (var what in play.Story.Unsupported)
@@ -116,10 +152,12 @@ internal sealed partial class TacticsScene : Node3D
             case TacticsSpoke spoke when play.Soldier(spoke.Soldier) is { } speaker && _people.IsShown(speaker): _marks.Speech(_people.PlaceOf(speaker), _setup.TextOf(spoke.Text)); break;
             case TacticsGateMoved moved when _world.Doors.TryGetValue(moved.Gate, out var door): door.Move(moved.Open, Nearest(play, door.Place)); break;
             case TacticsSearched searched:
-                ShowThings(play);
+                _fittings.Show(_maker, play);
                 // What lay on the ground by itself is in somebody's pack already.
                 if (play.Store(searched.Slot) is not null || play.Soldier(searched.Slot) is not null) Windows.OpenBag(play.Soldier(searched.Soldier)!, searched.Slot);
                 break;
+            case TacticsTalked talked when play.Soldier(talked.Slot) is { Sheet: var host } && (host.Trades || host.Duty == TacticsDuty.Recruiter): Windows.Meet(play.Soldier(talked.Soldier)!, play.Soldier(talked.Slot)!); break;
+            case TacticsDropped: _fittings.Show(_maker, play); break;
             case TacticsRefused refused: Report(play, refused.Soldier, Why(refused.Why)); break;
             case TacticsSkillUsed used: Report(play, used.Soldier, $"{used.Skill} {(used.Worked ? "worked" : "failed")}"); break;
             case TacticsDied died: Windows.Say($"{_setup.NameOf(play.Soldier(died.Soldier)!.Sheet.Name)} is dead"); break;
@@ -138,12 +176,6 @@ internal sealed partial class TacticsScene : Node3D
     private void Mark(TacticsPlay play, int soldier, string text, Color colour)
     {
         if (play.Soldier(soldier) is { } hurt && _people.IsShown(hurt)) _marks.Number(_people.PlaceOf(hurt), text, colour);
-    }
-
-    /// <summary>Whatever has been taken up lies there no longer.</summary>
-    private void ShowThings(TacticsPlay play)
-    {
-        foreach (var item in _setup.Mission.Items) _world.Figures.Show(item.Placed.Slot, play.Store(item.Placed.Slot) is not null);
     }
 
     /// <summary>What there is to know of whatever is pointed at.</summary>
@@ -181,42 +213,11 @@ internal sealed partial class TacticsScene : Node3D
             case "inventory":
                 if (Play!.Command.Chosen is [var first, ..]) Windows.OpenBag(first, null);
                 return true;
-            case "save" or "quickSave": Save(); return true;
-            case "load" or "quickLoad": Load(); return true;
-            case "again": Take(NewPlay()); return true;
+            case "save" or "quickSave": Asked?.Invoke("save"); return true;
+            case "load" or "quickLoad": Asked?.Invoke("load"); return true;
+            case "again" or "finish" or "leave": Asked?.Invoke(function); return true;
             case "menu": Windows.OpenMenu(); return true;
-            case "leave": Left?.Invoke(); return true;
             default: return Hand.Do(function);
         }
-    }
-
-    internal void Save()
-    {
-        if (_saveFile is null || Play!.Story.End is not null)
-        {
-            Windows.Say("This cannot be saved");
-            return;
-        }
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_saveFile))!);
-        // Half a file would be worth nothing, so the old one stays until the new one is whole.
-        var beside = _saveFile + ".new";
-        File.WriteAllBytes(beside, Play.Save(_setup.Name, _setup.Squad).Write());
-        File.Move(beside, _saveFile, overwrite: true);
-        Windows.Say("Saved");
-    }
-
-    internal void Load()
-    {
-        if (_saveFile is null || !File.Exists(_saveFile))
-        {
-            Windows.Say("Nothing has been saved");
-            return;
-        }
-        var save = TacticsSave.Read(File.ReadAllBytes(_saveFile));
-        if (save.Mission != _setup.Name || !save.Squad.SequenceEqual(_setup.Squad)) throw new InvalidDataException($"This was saved in another mission: {save.Mission}.");
-        var play = NewPlay();
-        play.Restore(save);
-        Take(play);
-        Windows.Say("Loaded");
     }
 }

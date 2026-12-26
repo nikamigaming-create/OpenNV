@@ -134,7 +134,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
             return false;
         }
         from.Remove(item);
-        soldier.Pack.Add(item);
+        soldier.Stow(item);
         return true;
     }
 

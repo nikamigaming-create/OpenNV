@@ -5,16 +5,16 @@ using OpenNV.Runtime.Formats.Tactics;
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>A mission as it was read, from which it can be begun as often as somebody wants.</summary>
-/// <param name="Squad">The files of those who come along.</param>
-internal sealed record TacticsSetup(string Name, TacticsContent Content, TacticsMissionContent Mission, TacticsVoices Voices, TacticsWorld.Prepared World, IReadOnlyList<string> Squad)
+/// <param name="Squad">Those who come along.</param>
+internal sealed record TacticsSetup(string Name, TacticsContent Content, TacticsMissionContent Mission, TacticsVoices Voices, TacticsWorld.Prepared World, IReadOnlyList<TacticsTraveller> Squad)
 {
     internal const string FirstMission = "campaigns/missions/core/mission01.mis";
 
-    /// <summary>Whom somebody takes along who has not chosen anybody. The recruits of the bunker cannot be chosen from yet.</summary>
+    /// <summary>Whom somebody takes along who begins the campaign. The game lets one make a character of their own for that, which nobody can here yet.</summary>
     internal static IReadOnlyList<string> CompanionsOf(string mission) => mission == FirstMission ? ["entities/characters/demo/bos_03_smg.ent"] : [];
 
     /// <summary>All of this can be done away from the main thread.</summary>
-    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<string> squad)
+    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad)
     {
         var mission = content.Mission(name);
         return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File), squad);
@@ -26,7 +26,7 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
         // The doors of an earlier try stand as they were left.
         var board = new TacticsBoard(Mission.File.Map, TacticsGate.All(Content.Install, Mission.File.Entities));
         var muster = new TacticsMuster(Mission, board, Content.Item(TacticsMuster.PlainPunch));
-        var play = muster.Begin(chance, [.. Squad.Select(Content.Actor)]);
+        var play = muster.Begin(chance, Squad);
         foreach (var what in muster.Missing) missing(what);
         return play;
     }
