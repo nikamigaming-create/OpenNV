@@ -527,9 +527,6 @@
         "items": {
          "type": "object",
          "properties": {
-          "Model": {
-           "type": "string"
-          },
           "Position": {
            "type": "array",
            "items": {
@@ -544,10 +541,41 @@
           },
           "Scale": {
            "type": "number"
+          },
+          "Model": {
+           "description": "A model of ours, or one of the later game by its path.",
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Body": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Wears": {
+             "type": "string"
+            },
+            "Face": {
+             "type": "string"
+            },
+            "Pose": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "Wears",
+            "Face",
+            "Pose"
+           ],
+           "additionalProperties": false,
+           "default": null
           }
          },
          "required": [
-          "Model",
           "Position",
           "Turn",
           "Scale"

@@ -17,14 +17,16 @@ internal sealed class WeaponWriter(ExportJob job, SharedPart part)
     internal WeaponModels Write()
     {
         var recipe = ClassicHumanRecipe.Read(part.ReadRepository(job.Repository, "runtime/" + ClassicHumanRecipe.Path));
-        var ours = recipe.HeldItems!.SelectMany(item => new[] { item.Model, item.Other }).OfType<string>().Where(OurModels.IsOurs)
-            .Select(name => OurModels.Name(ClassicHeldItem.Lay(name).Model)).Distinct().Order(StringComparer.Ordinal);
-        return new([.. ours.Select(Describe)]);
+        var ours = recipe.HeldItems!.SelectMany(item => new[] { (item.Pid, Model: item.Model), (item.Pid, Model: item.Other) })
+            .Where(held => held.Model is not null && OurModels.IsOurs(held.Model))
+            .Select(held => (Name: OurModels.Name(ClassicHeldItem.Lay(held.Model!).Model), User: SharedIdentity.Item(job.Game, held.Pid)))
+            .DistinctBy(held => held.Name).OrderBy(held => held.Name, StringComparer.Ordinal);
+        return new([.. ours.Select(held => Describe(held.Name, held.User))]);
     }
 
-    private WeaponModel Describe(string name)
+    private WeaponModel Describe(string name, string user)
     {
-        var nodes = AuthoredModel.Read(part.ReadRepository(job.Repository, SharedModels.InRepository($"props/{name}.glb"))).Nodes;
+        var nodes = AuthoredModel.Read($"props/{name}.glb", user, job, part).Nodes;
         var workings = _guns.TryGetValue(name, out var how) ? Workings(how) : null;
         foreach (var piece in how?.Pieces ?? [])
             if (!nodes.Any(node => node.HasMesh && node.Name.Equals(piece, StringComparison.OrdinalIgnoreCase)))

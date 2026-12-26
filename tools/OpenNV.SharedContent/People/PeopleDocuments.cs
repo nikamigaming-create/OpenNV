@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.People;
 
@@ -123,7 +124,7 @@ internal sealed record HumanStance(
     [property: Description("The original's number for the pose. From 20 on it is a fall or what is left of a body.")] int Pose,
     [property: Description("What is in the hands.")] string? Holds = null,
     [property: Description("The clip of the owned game they rest in instead of standing.")] string? Idle = null,
-    [property: Description("A seat or desk that belongs to them.")] string? Station = null,
+    [property: Description("The seat, desk or surroundings that belong to them, laid out about their feet and turned with them.")] PropPiece[]? Station = null,
     [property: Description("Measures of single parts of the body.")] ClassicBuild? Build = null);
 
 /// <summary>Poses and actions of people that we made ourselves.</summary>

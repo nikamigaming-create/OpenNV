@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.SharedContent.Models;
 
@@ -14,7 +15,15 @@ internal sealed record AuthoredModel(ModelNode[] Nodes, ModelClip[] Clips, strin
     private const uint Magic = 0x46546C67;
     private const int LengthOfText = 12, Text = 20;
 
-    internal static AuthoredModel Read(ReadOnlySpan<byte> model)
+    /// <param name="user">The identity of whoever needs the model, for whoever has to find a mistake.</param>
+    internal static AuthoredModel Read(string name, string user, ExportJob job, SharedPart part)
+    {
+        var path = SharedModels.InRepository(name);
+        if (!File.Exists(Path.Combine(job.Repository, path))) throw new FileNotFoundException($"{user} needs {path}, which does not exist.");
+        return Read(part.ReadRepository(job.Repository, path));
+    }
+
+    private static AuthoredModel Read(ReadOnlySpan<byte> model)
     {
         if (BinaryPrimitives.ReadUInt32LittleEndian(model) != Magic) throw new InvalidDataException("This is not a binary glTF file.");
         var content = JsonNode.Parse(model.Slice(Text, BinaryPrimitives.ReadInt32LittleEndian(model[LengthOfText..])))!;

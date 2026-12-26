@@ -145,8 +145,6 @@ internal sealed record LyingModel(
     [property: Description("Scaled until its outline is as large as that of the picture.")] bool FitsPicture = false,
     [property: Description("A tone for its surfaces: shares of red, green and blue.")] float[]? Dye = null);
 
-internal sealed record PropPiece(string Model, float[] Position, float[] Turn, float Scale);
-
 /// <summary>What the original plays for its weapons.</summary>
 [SharedDocument("items.sounds")]
 internal sealed record ItemSounds(ItemSound[] Sounds);

@@ -48,13 +48,11 @@ internal sealed record ClassicBodyAction(int[] Animations, ClassicBodyStep[] Ste
 /// <summary>A dressed person from the owned game, set in a pose and frozen into plain meshes. Scenery only: no actor, inventory or AI comes along.</summary>
 internal sealed partial class ClassicOwnedHumanoids
 {
-    /// <summary>Text is "outfit:face:pose", the face being the hexadecimal id of the person who lends it.</summary>
-    internal Node3D Posed(string text, IReadOnlyDictionary<string, ClassicBodyPose> props)
+    internal Node3D Posed(ClassicPosedPerson person, IReadOnlyDictionary<string, ClassicBodyPose> props)
     {
-        var words = text.Split(':');
-        if (words.Length != 3 || !props.TryGetValue(words[2], out var pose) && _recipe.Poses?.TryGetValue(words[2], out pose) != true || pose is null) throw new InvalidDataException("Unknown body: " + text);
-        var (ours, owned) = _dressing.Wardrobe([words[0]]);
-        var face = new FalloutFormKey("FalloutNV.esm", Convert.ToUInt32(words[1], 16));
+        if (!props.TryGetValue(person.Pose, out var pose) && _recipe.Poses?.TryGetValue(person.Pose, out pose) != true || pose is null) throw new InvalidDataException($"Unknown pose: {person}");
+        var (ours, owned) = _dressing.Wardrobe([person.Outfit]);
+        var face = new FalloutFormKey("FalloutNV.esm", Convert.ToUInt32(person.Face, 16));
         var body = new ClassicPlayerBody { Name = "Body" };
         try
         {
