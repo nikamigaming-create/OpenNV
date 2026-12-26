@@ -12,6 +12,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
     private readonly List<(Node Node, ProcessModeEnum Mode, bool Paused)> _audioOwners = [];
     private FalloutMovieCommand _command = null!;
     private Action<bool> _completed = null!;
+    private string? _file;
     private TextureRect _picture = null!;
     private ImageTexture? _texture;
     private AudioStreamPlayer? _audio;
@@ -34,14 +35,28 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
     internal bool OwnsWorldPause => _worldPause.Active;
     internal bool RebaseLoadingPause(bool pausedAfterLoading) => _worldPause.RebaseLoadingPause(pausedAfterLoading);
 
-    internal void Configure(FalloutMovieCommand command, Action<bool> completed)
+    /// <param name="file">The film itself, for games that do not keep their films where the later ones do.</param>
+    internal void Configure(FalloutMovieCommand command, Action<bool> completed, string? file = null)
     {
+        _file = file;
         _command = command;
         _completed = completed;
         Name = "NativeMovie";
         Layer = 110;
         ProcessMode = ProcessModeEnum.Always;
     }
+
+    /// <summary>
+    /// Retail PlayBink resolves relative to Data/Video and reads loose
+    /// files. It does not load Bink movies from BSA members.
+    /// </summary>
+    private static string InVideoFolder(string name)
+    {
+        var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned movie source is absent.");
+        return source.TryResolve("video/" + name, null, out var path) && File.Exists(path) ? path : throw new FileNotFoundException($"Owned Bink movie is missing: video/{name}");
+    }
+
+    private string SourceName => _file is null ? "video/" + _command.FileName : _command.FileName;
 
     public override async void _Ready()
     {
@@ -77,13 +92,7 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
         GetTree().Paused = true;
         try
         {
-            var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned movie source is absent.");
-            // Retail PlayBink resolves relative to Data/Video and reads loose
-            // files. It does not load Bink movies from BSA members.
-            var logicalPath = "video/" + _command.FileName;
-            if (!source.TryResolve(logicalPath, null, out var moviePath) || !File.Exists(moviePath))
-                throw new FileNotFoundException($"Owned Bink movie is missing: {logicalPath}");
-            await _decoder.OpenAsync(moviePath);
+            await _decoder.OpenAsync(_file ?? InVideoFolder(_command.FileName));
             if (_finished || !IsInsideTree())
                 return;
             if (_decoder.Info.AudioChannels != 0)
@@ -103,12 +112,12 @@ internal sealed partial class NativeGamebryoMovie : CanvasLayer
                 AddChild(_audio);
             }
             _ready = true;
-            SetMeta("opennv_movie_source", logicalPath);
+            SetMeta("opennv_movie_source", SourceName);
             SetMeta("opennv_movie_frame_count", _decoder.Info.FrameCount);
             SetMeta("opennv_movie_rate_numerator", _decoder.Info.RateNumerator);
             SetMeta("opennv_movie_rate_denominator", _decoder.Info.RateDenominator);
             SetMeta("opennv_movie_decoder", "ffmpeg-bink; retail decoded-byte correspondence unmeasured");
-            GD.Print($"OPENNV_MOVIE_READY source={logicalPath} frames={_decoder.Info.FrameCount} " +
+            GD.Print($"OPENNV_MOVIE_READY source={SourceName} frames={_decoder.Info.FrameCount} " +
                 $"rate={_decoder.Info.RateNumerator}/{_decoder.Info.RateDenominator} interruptible={_command.Interruptible}");
         }
         catch (Exception error)

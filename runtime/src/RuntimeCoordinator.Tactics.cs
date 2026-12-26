@@ -1,30 +1,30 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics;
+using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime;
 
 public partial class RuntimeCoordinator
 {
-    private const string FirstTacticsMission = "campaigns/missions/core/mission01.mis";
-
     private async void LoadTacticsInstall(string installRoot)
     {
         try
         {
-            SetLoadingStatus("READING THE MISSION");
-            var mission = _options.GetValueOrDefault("tactics-mission", FirstTacticsMission);
-            var newVegasRoot = _options.GetValueOrDefault("appearance-data-root");
-            var prepared = await Task.Run(() =>
-            {
-                using var install = new TacticsInstall(installRoot);
-                return TacticsWorld.Prepare(install, mission, newVegasRoot);
-            });
-            var world = new TacticsWorld(prepared, newVegasRoot);
-            AddChild(world);
-            AddChild(new TacticsWalker(_configuration.Player.DesktopInput, world));
+            SetLoadingStatus("READING THE GAME");
+            var mission = _options.GetValueOrDefault("tactics-mission", TacticsSetup.FirstMission);
+            var content = await Task.Run(() => new TacticsContent(new TacticsInstall(installRoot)));
+            TreeExited += content.Install.Dispose;
+            var maker = new TacticsBodyMaker(content, _options.GetValueOrDefault("appearance-data-root"));
+            TreeExited += maker.Dispose;
+            var tour = new TacticsTour(content, maker, _options.GetValueOrDefault("save-path"), _options.GetValueOrDefault("presentation") == "first-person") { Name = "TacticsTour" };
+            AddChild(tour);
+            tour.Left += () => GetTree().Quit();
+            // From here on the tour says by itself what it is waiting for.
             DismissLoadingScreen();
-            GD.Print($"OPENNV_TACTICS_READY mission={mission} tiles={prepared.Mission.Map.Placements.Count} entities={prepared.Mission.Entities.Count} movement=available campaign=unimplemented");
+            await tour.Begin(mission);
+            GD.Print($"OPENNV_TACTICS_READY mission={tour.Scene?.Setup.Name ?? "world map"} people={tour.Scene?.Play!.Soldiers.Count} squad={tour.Scene?.Play!.Command.Members.Count}");
             if (DisplayServer.GetName() == "headless") GetTree().Quit();
         }
         catch (Exception error)

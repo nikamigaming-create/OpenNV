@@ -69,6 +69,34 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         return body;
     }
 
+    /// <summary>The library of the later game that bodies and creatures come from, for games without lists of pictures of their own.</summary>
+    internal RuntimeLiveContentSource NewVegas => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
+
+    /// <summary>Somebody no record names, who can fight, fall, run and crouch.</summary>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken, IReadOnlyDictionary<string, ClassicBodyPose> stances, string? hairColor = null, Node3D? sculpture = null) =>
+        Taught(Humanoids.Stranger(binding, number, taken, hairColor, sculpture), binding.Female, stances);
+
+    /// <summary>The same for somebody whom words describe.</summary>
+    internal ClassicPlayerBody Described(ClassicHumanBinding binding, int number, IReadOnlyDictionary<string, ClassicBodyPose> stances, Func<ClassicLook, ClassicPerson> describe) =>
+        Taught(Humanoids.Described(binding, number, describe), binding.Female, stances);
+
+    private ClassicOwnedHumanoids Humanoids => _humanoids ??= new ClassicOwnedHumanoids(NewVegas, OwnWeapon, OwnSculpture);
+
+    private ClassicPlayerBody Taught(ClassicPlayerBody body, bool female, IReadOnlyDictionary<string, ClassicBodyPose> stances)
+    {
+        body.ConfigureActions(Humanoids.Recipe.Actions ?? [], new(stances.Concat(Humanoids.Recipe.Poses ?? [])), Remains, rest: 0);
+        body.LearnGaits(female);
+        return body;
+    }
+
+    /// <summary>A model of ours from anywhere in the project, with the surfaces its faces name.</summary>
+    internal Node3D OwnModel(string path)
+    {
+        var model = ClassicAuthoredScenery.LoadModel(path);
+        Finish(model);
+        return model;
+    }
+
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
     /// <summary>A model put together to stand by itself, around its own middle and on the ground.</summary>
     internal Node3D Placed(string model)

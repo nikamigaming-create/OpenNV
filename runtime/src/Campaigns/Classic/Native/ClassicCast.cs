@@ -6,7 +6,8 @@ using OpenNV.Runtime.Content;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What sets one person apart from everybody drawn with the same picture.</summary>
-internal sealed record ClassicLook(FalloutFormKey Face, bool Female, string Outfit, float Height, float Shoulders, float Waist);
+/// <param name="HairColor">In six hexadecimal digits, where the game itself says it. Null for that of the face.</param>
+internal sealed record ClassicLook(FalloutFormKey Face, bool Female, string Outfit, float Height, float Shoulders, float Waist, string? HairColor = null);
 
 /// <summary>
 /// The faces of everybody who lives in the owned game, by age, sex and descent. A town of the old games uses a handful of

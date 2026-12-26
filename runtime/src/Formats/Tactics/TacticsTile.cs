@@ -12,13 +12,17 @@ internal enum TacticsTraits : ushort
 {
     /// <summary>The black nothing that lies over and around the rooms of a bunker.</summary>
     Nothing = 1 << 0,
+    /// <summary>Solid, but one can look and shoot through it: a window or a fence.</summary>
+    Window = 1 << 2,
     /// <summary>Seen but not solid.</summary>
     Ethereal = 1 << 3,
     Climbable = 1 << 4,
-    /// <summary>Whoever steps here leaves the mission.</summary>
-    Exit = 1 << 5,
     /// <summary>Solid but never seen.</summary>
     Invisible = 1 << 7,
+    /// <summary>Whoever steps here leaves the mission. Only tiles that stand in a mission have it.</summary>
+    Exit = 1 << 8,
+    /// <summary>Hides some of whoever stands behind it, though one can see or walk through it.</summary>
+    Cover = 1 << 11,
 }
 
 /// <summary>What a tile is: the box it fills, and where its picture lies round the dot at which the box's nearest corner is drawn.</summary>

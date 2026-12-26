@@ -63,8 +63,12 @@ internal sealed class ClassicDressing(RuntimeLiveContentSource source, FalloutPl
     internal ClassicDressed Portray(ClassicPerson person) => Dress(new([], person.Female, person.Wears![0], person.Face!.Value, Remaining: ""), person, look: null, choice: null, held: null, rest: 0);
 
     /// <summary>Somebody no record names, picked by their number alone.</summary>
-    internal ClassicDressed DressStranger(ClassicHumanBinding binding, int number, HashSet<uint> taken) =>
-        Dress(binding, person: null, Cast.Look(binding, number, taken: taken), choice: null, held: null, rest: 0);
+    internal ClassicDressed DressStranger(ClassicHumanBinding binding, int number, HashSet<uint> taken, string? hairColor = null) =>
+        Dress(binding, person: null, Cast.Look(binding, number, taken: taken) with { HairColor = hairColor }, choice: null, held: null, rest: 0);
+
+    /// <summary>Somebody known by name who has no face of their own yet: they start from one of the crowd, which is then described.</summary>
+    internal ClassicDressed DressDescribed(ClassicHumanBinding binding, int number, Func<ClassicLook, ClassicPerson> describe) =>
+        Dress(binding, describe(Cast.Look(binding, number)), look: null, choice: null, held: null, rest: 0);
 
     private ClassicDressed Dress(ClassicHumanBinding binding, ClassicPerson? person, ClassicLook? look, ClassicCharacterDraft? choice, ClassicHeldItem? held, int rest)
     {
@@ -136,7 +140,8 @@ internal sealed class ClassicDressing(RuntimeLiveContentSource source, FalloutPl
 
     private static FalloutNpcAppearance Dyed(FalloutNpcAppearance appearance, ClassicHumanBinding binding, ClassicLook? look)
     {
-        if (look is null) return binding.HairColor is { } hair ? appearance with { HairColorBytes = [.. ReadColour(hair), 0] } : appearance;
+        if ((look is null ? binding.HairColor : look.HairColor) is { } hair) return appearance with { HairColorBytes = [.. ReadColour(hair), 0] };
+        if (look is null) return appearance;
         if (appearance.HairColorBytes is not { Length: >= 3 } dye) return appearance;
         var shade = Color.Color8(dye[0], dye[1], dye[2]);
         shade.ToHsv(out var hue, out var strength, out var brightness);

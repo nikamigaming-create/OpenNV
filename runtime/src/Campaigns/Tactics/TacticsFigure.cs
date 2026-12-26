@@ -1,4 +1,3 @@
-using Godot;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
@@ -20,58 +19,14 @@ internal readonly record struct TacticsDye(float Red, float Green, float Blue, f
     private byte Dyed(byte painted, float colour) => (byte)Math.Clamp(painted * (1 + (colour - 1) * Strength), 0, 255);
 }
 
-/// <summary>
-/// Someone or something that stands in a mission, shown for now by the pictures the game painted of it.
-/// </summary>
-/// <param name="Ahead">Which way it looks.</param>
-/// <param name="Size">The box it fills, in metres.</param>
-internal sealed record TacticsFigure(Vector3 Place, Vector3 Ahead, Vector3 Size, bool IsActor, TacticsFigureSheet Sheet)
+/// <summary>The colours somebody wears on all layers.</summary>
+internal readonly record struct TacticsColours(TacticsDye Base, TacticsDye Skin, TacticsDye Hair, TacticsDye Team)
 {
-    private sealed record Look(string Sprite, int Sequence, TacticsDye Base, TacticsDye Skin, TacticsDye Hair, TacticsDye Team);
+    internal static TacticsColours Of(TacticsEntity entity) => new(TacticsDye.Of(entity, "Base"), TacticsDye.Of(entity, "Skin"), TacticsDye.Of(entity, "Hair"), TacticsDye.Of(entity, "Team"));
 
-    internal static List<TacticsFigure> All(TacticsInstall install, IEnumerable<TacticsEntity> entities)
-    {
-        var looks = entities.Where(IsSeen).ToLookup(LookOf);
-        return looks.GroupBy(row => row.Key.Sprite, StringComparer.OrdinalIgnoreCase).AsParallel().SelectMany(sprite => WithSprite(install, sprite)).ToList();
-    }
+    internal static TacticsColours Of(Content.TacticsDyes dyes) => new(One(dyes.Base), One(dyes.Skin), One(dyes.Hair), One(dyes.Team));
 
-    private static List<TacticsFigure> WithSprite(TacticsInstall install, IGrouping<string, IGrouping<Look, TacticsEntity>> looks)
-    {
-        var file = new TacticsReader(install.Read(looks.Key), looks.Key);
-        var sprite = TacticsSprite.Read(file);
-        var figures = new List<TacticsFigure>();
-        foreach (var movement in looks.GroupBy(row => Movement(sprite, row.Key.Sequence)))
-        {
-            var pictures = TacticsSprite.ReadPictures(file, sprite.Animations[movement.Key.Animation]);
-            foreach (var look in movement)
-            {
-                var sheet = TacticsFigureSheet.Paint(sprite, movement.Key, pictures, [look.Key.Base, look.Key.Skin, look.Key.Hair, look.Key.Team]);
-                figures.AddRange(look.Select(entity => Stand(entity, sprite, sheet)));
-            }
-        }
-        return figures;
-    }
+    private static TacticsDye One(Content.TacticsDyed? dye) => dye is null ? TacticsDye.None : new(dye.Colour.X, dye.Colour.Y, dye.Colour.Z, dye.First);
 
-    private static TacticsFigure Stand(TacticsEntity entity, TacticsSprite sprite, TacticsFigureSheet sheet)
-    {
-        var size = new Vector3(sprite.Size.X, sprite.Size.Y, sprite.Size.Z) * TacticsPoint.Metres;
-        return new(PlaceOf(entity), AheadOf(entity), size, entity.Kind == "Actor", sheet);
-    }
-
-    internal static Vector3 PlaceOf(TacticsEntity entity) => new(entity.Place.X, entity.Place.Y, -entity.Place.Z);
-    internal static Vector3 AheadOf(TacticsEntity entity) => new(entity.Ahead.X, entity.Ahead.Y, -entity.Ahead.Z);
-
-    /// <summary>Marks that only the makers of the missions saw, and traps nobody has found yet, stay away. Doors are solid and stand elsewhere.</summary>
-    private static bool IsSeen(TacticsEntity entity) =>
-        entity.Has("Sprite") && entity.Has("frame") && entity.Kind is not ("Light" or "WayPoint" or "SpawnPoint" or "Radiation" or "Trap" or "Alarm" or "Door" or "RotatingDoor");
-
-    private static Look LookOf(TacticsEntity entity) => new(entity.Text("Sprite"), entity.Has("sequenceIndex") ? entity.Int("sequenceIndex") : 0,
-        TacticsDye.Of(entity, "Base"), TacticsDye.Of(entity, "Skin"), TacticsDye.Of(entity, "Hair"), TacticsDye.Of(entity, "Team"));
-
-    /// <summary>Who has nothing better to do stands and breathes.</summary>
-    private static TacticsSequence Movement(TacticsSprite sprite, int number)
-    {
-        var kept = sprite.Sequences[number];
-        return kept.Name == "default" ? sprite.Sequences.FirstOrDefault(sequence => sequence.Name == "StandBreathe") ?? kept : kept;
-    }
+    internal TacticsDye[] Layers => [Base, Skin, Hair, Team];
 }

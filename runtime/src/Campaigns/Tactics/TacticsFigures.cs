@@ -4,11 +4,11 @@ using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
-/// <summary>Stands the people and things of a mission in their places. Each turns the side towards the viewer that was painted from there.</summary>
-internal sealed partial class TacticsFigures : Node3D
+/// <summary>Cards with what the game painted, for whatever has no model yet. Each turns the side towards the viewer that was painted from there.</summary>
+internal static class TacticsFigures
 {
     private const int MostSteps = 128;
-    private static readonly StringName Ahead = "ahead", Begun = "begun";
+    private static readonly StringName Ahead = "ahead", Shown = "shown";
 
     private static readonly Shader Program = new()
     {
@@ -21,7 +21,8 @@ internal sealed partial class TacticsFigures : Node3D
             uniform int order[128];
             uniform int steps;
             instance uniform vec2 ahead;
-            instance uniform float begun;
+            // The picture to show, or less than nothing for one after another.
+            instance uniform float shown = -1.;
             const float STEPS_PER_SECOND = 10.;
             varying flat vec2 cell;
 
@@ -33,7 +34,7 @@ internal sealed partial class TacticsFigures : Node3D
                 // The first picture looks away and half to the left. The others follow with the clock, seen from above.
                 float turned = atan(dot(ahead, right), dot(ahead, view)) + PI / 4.;
                 int direction = int(round(turned / TAU * float(directions)) + float(directions)) % directions;
-                int step = int(TIME * STEPS_PER_SECOND + begun) % steps;
+                int step = shown < 0. ? int(TIME * STEPS_PER_SECOND) % steps : min(int(shown), steps - 1);
                 cell = vec2(float(direction), float(order[step]));
             }
 
@@ -46,37 +47,23 @@ internal sealed partial class TacticsFigures : Node3D
             """,
     };
 
-    internal TacticsFigures(IReadOnlyList<TacticsFigure> figures)
+    /// <summary>Turns somebody painted, and shows one picture of what they do. Less than nothing lets the pictures run by themselves.</summary>
+    internal static void Pose(MeshInstance3D node, Vector3 ahead, float shown)
     {
-        Name = "Figures";
-        foreach (var alike in figures.GroupBy(figure => figure.Sheet, ReferenceEqualityComparer.Instance))
-        {
-            var card = Card(alike.First().Sheet);
-            foreach (var figure in alike) AddChild(Stand(figure, card, GetChildCount()));
-        }
+        node.SetInstanceShaderParameter(Ahead, new Vector2(ahead.X, ahead.Z));
+        node.SetInstanceShaderParameter(Shown, shown);
     }
 
-    private static MeshInstance3D Stand(TacticsFigure figure, ArrayMesh card, int number)
-    {
-        var node = new MeshInstance3D { Mesh = card, Position = figure.Place, ExtraCullMargin = figure.Size.Y };
-        node.SetInstanceShaderParameter(Ahead, new Vector2(figure.Ahead.X, figure.Ahead.Z));
-        // Not everybody breathes at the same time.
-        node.SetInstanceShaderParameter(Begun, (float)(number * 7 % figure.Sheet.Order.Length));
-        if (figure.IsActor)
-        {
-            var body = new StaticBody3D { Position = new(0, figure.Size.Y / 2, 0) };
-            body.AddChild(new CollisionShape3D { Shape = NativeHold.Keep(new BoxShape3D { Size = figure.Size }) });
-            node.AddChild(body);
-        }
-        return node;
-    }
+    internal static Vector3 SizeOf(TacticsSprite sprite) => new Vector3(sprite.Size.X, sprite.Size.Y, sprite.Size.Z) * TacticsPoint.Metres;
 
     /// <summary>An upright card whose lower edge is the lowest dot anybody painted, so that nobody sinks into the ground.</summary>
-    private static ArrayMesh Card(TacticsFigureSheet sheet)
+    internal static ArrayMesh Card(TacticsFigureSheet sheet, Vector3 size)
     {
         // Along the ground a unit is the root of 72 dots wide when it lies across the view.
         const float DotsAcross = 8.485281f;
-        var (left, right) = (-sheet.FootX / DotsAcross * TacticsPoint.Metres, (sheet.Width - sheet.FootX) / DotsAcross * TacticsPoint.Metres);
+        // The figure stands on the middle of its box, which is painted that far to the right of the box's nearest corner.
+        var middle = sheet.FootX + TacticsCamera.Dot(size.X / 2 / TacticsPoint.Metres, 0, size.Z / 2 / TacticsPoint.Metres).Right;
+        var (left, right) = (-middle / DotsAcross * TacticsPoint.Metres, (sheet.Width - middle) / DotsAcross * TacticsPoint.Metres);
         var bottom = -TacticsFigureSheet.Margin / TacticsCamera.Up * TacticsPoint.Metres;
         var top = bottom + sheet.Height / TacticsCamera.Up * TacticsPoint.Metres;
         var arrays = new Godot.Collections.Array();

@@ -69,23 +69,49 @@ internal sealed partial class ClassicPlayerBody
         if (!_actor.Visible) return;
         if (_act is not { } act)
         {
-            if (_stance is null && Bearing is null) return;
-            Turn(bone => (_stance?.Turn(bone) ?? Vector3.Zero) + (Bearing?.Invoke(bone) ?? Vector3.Zero), _stance?.Shift ?? Vector3.Zero);
+            KeepPosture();
             return;
         }
         var steps = _actions[act.Animation].Steps;
         var next = Array.FindIndex(steps, step => step.At >= act.Phase);
         if (next < 0) next = steps.Length - 1;
         var last = Math.Max(0, next - 1);
-        ClassicBodyPose? from = Find(steps[last].Pose), to = Find(steps[next].Pose);
+        var (from, to) = (steps[last].Pose, steps[next].Pose);
         var span = steps[next].At - steps[last].At;
         var share = span <= 0 ? 1 : (float)((act.Phase - steps[last].At) / span);
         share = share * share * (3 - 2 * share);
-        if (from is null && to is null) return;
-        Turn(bone => (from?.Turn(bone) ?? Vector3.Zero).Lerp(to?.Turn(bone) ?? Vector3.Zero, share), (from?.Shift ?? Vector3.Zero).Lerp(to?.Shift ?? Vector3.Zero, share));
-
-        ClassicBodyPose? Find(string? name) => name is null ? _stance : Known(name);
+        if (from is null && to is null)
+        {
+            KeepPosture();
+            return;
+        }
+        Turn(bone => TurnIn(from, bone).Lerp(TurnIn(to, bone), share), ShiftIn(from).Lerp(ShiftIn(to), share));
     }
+
+    /// <summary>The posture in which somebody is who does nothing in particular.</summary>
+    private void KeepPosture()
+    {
+        if (Gait == ClassicGait.Lie)
+        {
+            var grip = LeftArmAims ? GripOfLeftHand : default;
+            Turn(Borne, ShiftIn(null));
+            PlaceHands(grip);
+        }
+        else if (_stance is not null || Bearing is not null || Besides is not null) Turn(Borne, ShiftIn(null));
+
+        Vector3 Borne(string bone) => TurnIn(null, bone) + (Bearing?.Invoke(bone) ?? Vector3.Zero);
+    }
+
+    // No pose is the posture somebody is in anyway.
+    private Vector3 TurnIn(string? pose, string bone)
+    {
+        if (pose is not null) return Known(pose).Turn(bone);
+        var turn = Gait == ClassicGait.Lie ? LyingTurn(bone) : _stance?.Turn(bone) ?? Vector3.Zero;
+        if (Besides is { } besides) turn += besides.Pose.Turn(bone) * besides.Share;
+        return turn;
+    }
+
+    private Vector3 ShiftIn(string? pose) => pose is not null ? Known(pose).Shift : Gait == ClassicGait.Lie ? Known("lie").Shift : _stance?.Shift ?? Vector3.Zero;
 
     private ClassicBodyPose Known(string name) => _poses.TryGetValue(name, out var pose) ? pose : throw new InvalidDataException("Unknown body pose: " + name);
 

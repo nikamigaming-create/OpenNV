@@ -73,6 +73,8 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         _dressing = new(source, _records, _recipe, ClassicLocalFaces.ReadIfPresent(ProjectSettings.GlobalizePath("user://" + ClassicLocalFaces.FileName)));
     }
 
+    internal ClassicHumanRecipe Recipe => _recipe;
+
     internal ClassicHeldItem? Weapon(Fallout1NativeMapObject placed, int hold) => _dressing.Weapon(placed, hold);
 
     internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null,
@@ -113,13 +115,20 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
     }
 
     /// <summary>Somebody no record names. Who they look like hangs on their number alone.</summary>
-    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken)
+    /// <param name="sculpture">A model of ours on the bones of people, which takes the place of the whole body.</param>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken, string? hairColor = null, Node3D? sculpture = null) =>
+        Build("Stranger", _dressing.DressStranger(binding, number, taken, hairColor), sculpture is null ? null : skeleton => ClassicOwnSkin.Dress(sculpture, skeleton));
+
+    /// <summary>Somebody whom words describe, on a face picked by their number.</summary>
+    internal ClassicPlayerBody Described(ClassicHumanBinding binding, int number, Func<ClassicLook, ClassicPerson> describe) =>
+        Build("Described", _dressing.DressDescribed(binding, number, describe));
+
+    private ClassicPlayerBody Build(string name, ClassicDressed dressed, Func<RuntimeNativeNifSkeleton, Node3D>? sculpted = null)
     {
-        var dressed = _dressing.DressStranger(binding, number, taken);
-        var body = new ClassicPlayerBody { Name = "Stranger" };
+        var body = new ClassicPlayerBody { Name = name };
         try
         {
-            body.Configure(_source, _records, dressed.Appearance, ours: dressed.Ours);
+            body.Configure(_source, _records, dressed.Appearance, ours: dressed.Ours, sculpted: sculpted);
             body.ConfigureShape(dressed.Shoulders, dressed.Waist);
             body.Scale = Vector3.One * dressed.Scale;
             return body;

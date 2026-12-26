@@ -1,0 +1,86 @@
+using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Formats.Tactics;
+
+namespace OpenNV.Runtime.Campaigns.Tactics.Bodies;
+
+/// <summary>Makes what lies and stands around in a mission: weapons, food, chests, vehicles.</summary>
+/// <param name="assets">Null without the later game, which lends most models and the surfaces of ours.</param>
+internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, ClassicOwnedWorldAssets? assets)
+{
+    /// <summary>Under this name a node says what nobody has made a model of yet.</summary>
+    internal static readonly StringName Missing = "tactics_missing";
+
+    private const string Ours = "own:", Anywhere = "res://";
+    // The box and the movements of a sprite stand in its first bytes.
+    private const int BytesOfBeginning = 1 << 16;
+
+    private readonly Dictionary<string, TacticsSprite> _beginnings = [];
+    private readonly Dictionary<(string Sprite, int Sequence, TacticsColours Colours), ArrayMesh> _cards = [];
+
+    internal Node3D Of(string sprite, int sequence = 0, TacticsColours colours = default)
+    {
+        var made = looks.Of(sprite) switch
+        {
+            TacticsOrigin.Invisible => new Node3D(),
+            TacticsOrigin.Absent => Named(new Node3D(), $"{sprite}, which the game names and does not have"),
+            TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn, BoxOf(sprite)),
+            TacticsArmsLook look when Weapon(look.Model) is { } model => TacticsShapes.Laid(model),
+            TacticsMissingLook { Model: { } path } when IsThere(path) => TacticsShapes.Fitted(Model(path)!, TacticsFit.None, 0, Vector3.Zero),
+            TacticsMissingLook look => Painted(sprite, sequence, colours, look.What),
+            null => Painted(sprite, sequence, colours, $"nobody has said what {sprite} looks like"),
+            _ => Painted(sprite, sequence, colours, "the models of Fallout: New Vegas"),
+        };
+        made.Name = System.IO.Path.GetFileNameWithoutExtension(sprite);
+        return made;
+    }
+
+    internal static bool IsThere(string path) => ResourceLoader.Exists(path, nameof(PackedScene));
+
+    /// <summary>One of the models a row names. Null where it cannot be had without the later game.</summary>
+    internal Node3D? Model(string path)
+    {
+        if (path.StartsWith(Anywhere, StringComparison.Ordinal)) return assets?.OwnModel(path) ?? ClassicAuthoredScenery.LoadModel(path);
+        return assets?.Placed(path);
+    }
+
+    /// <summary>The box a sprite fills, in metres.</summary>
+    internal Vector3 BoxOf(string sprite) => TacticsFigures.SizeOf(Beginning(sprite));
+
+    /// <summary>What a sprite can do, without its pictures.</summary>
+    internal TacticsSprite Beginning(string sprite)
+    {
+        var name = TacticsLooks.Plain(sprite);
+        return _beginnings.TryGetValue(name, out var known) ? known : _beginnings[name] = TacticsSprite.ReadBeginning(new(install.ReadBeginning(sprite, BytesOfBeginning), sprite));
+    }
+
+    private Node3D? Weapon(string path) => path.StartsWith(Ours, StringComparison.Ordinal) ? assets?.OwnWeapon(path) : assets?.Placed(path);
+
+    private Node3D Painted(string sprite, int sequence, TacticsColours colours, string what)
+    {
+        var key = (TacticsLooks.Plain(sprite), sequence, colours);
+        if (!_cards.TryGetValue(key, out var card)) _cards[key] = card = Paint(sprite, sequence, colours);
+        var height = BoxOf(sprite).Y;
+        var node = new MeshInstance3D { Mesh = card, ExtraCullMargin = height };
+        // The parent turns the thing. Its picture is chosen by where it looks, so it needs to be told as soon as it stands there.
+        node.TreeEntered += () => TacticsFigures.Pose(node, -node.GlobalBasis.Z, -1);
+        node.AddChild(TacticsPaintedBody.Sign(what, height));
+        return Named(node, what);
+    }
+
+    private ArrayMesh Paint(string sprite, int sequence, TacticsColours colours)
+    {
+        var file = new TacticsReader(install.Read(sprite), sprite);
+        var painted = TacticsSprite.Read(file);
+        var movement = painted.Sequences[sequence];
+        var pictures = TacticsSprite.ReadPictures(file, painted.Animations[movement.Animation]);
+        return TacticsFigures.Card(TacticsFigureSheet.Paint(painted, movement, pictures, colours), TacticsFigures.SizeOf(painted));
+    }
+
+    private static Node3D Named(Node3D node, string what)
+    {
+        node.SetMeta(Missing, what);
+        return node;
+    }
+}

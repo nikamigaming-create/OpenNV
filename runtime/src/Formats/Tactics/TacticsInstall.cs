@@ -38,10 +38,36 @@ internal sealed class TacticsInstall : IDisposable
         return false;
     }
 
+    /// <summary>Where a file lies that is not packed, for whoever has to open it themselves. Null when it is packed or absent.</summary>
+    internal string? PathOf(string name) => _loose.GetValueOrDefault(Known(name));
+
     internal byte[] Read(string name)
     {
         var bytes = Find(name);
         Observer?.Invoke(name, bytes);
+        return bytes;
+    }
+
+    /// <summary>Only the first bytes of a file, for those who need its beginning and not the many pictures after it.</summary>
+    internal byte[] ReadBeginning(string name, int most)
+    {
+        if (_loose.TryGetValue(Known(name), out var path))
+        {
+            using var file = File.OpenRead(path);
+            return Beginning(file, (int)Math.Min(most, file.Length));
+        }
+        if (!_packed.TryGetValue(Known(name), out var entry)) throw new FileNotFoundException($"Fallout Tactics has no {name}.");
+        lock (entry.Archive)
+        {
+            using var stream = entry.Open();
+            return Beginning(stream, (int)Math.Min(most, entry.Length));
+        }
+    }
+
+    private static byte[] Beginning(Stream file, int count)
+    {
+        var bytes = new byte[count];
+        file.ReadExactly(bytes);
         return bytes;
     }
 
