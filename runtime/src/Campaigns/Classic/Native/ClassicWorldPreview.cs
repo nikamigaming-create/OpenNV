@@ -16,7 +16,19 @@ internal sealed record ClassicBlockoutPolicy(string Schema, float PixelsPerMeter
     float FloorRelief = 0.12f, float AmbientOcclusionRadius = 1.25f,
     float CameraMaximumDistance = 320, float CameraFramePadding = 1.15f,
     float VaultWallThickness = 0.18f, float WallBaselineTolerancePixels = 1.5f,
-    float VaultWallHeight = 2.5f, float WallJoinTolerance = 0.025f, float CameraMinimumDistance = 1.25f, float RoofSoffit = 2.45f);
+    float VaultWallHeight = 2.5f, float WallJoinTolerance = 0.025f, float CameraMinimumDistance = 1.25f, float RoofSoffit = 2.45f)
+{
+    internal const string Path = "config/classic-blockout-v1.json";
+
+    internal static ClassicBlockoutPolicy Read(ReadOnlySpan<byte> bytes)
+    {
+        var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(bytes) ?? throw new InvalidDataException("Classic blockout presentation policy is absent.");
+        if (policy.Schema != "opennv-classic-blockout/v1" || policy.PixelsPerMeter <= 0 ||
+            policy.MinimumWallHeight <= 0 || policy.MaximumWallHeight < policy.MinimumWallHeight)
+            throw new InvalidDataException("Classic blockout presentation policy is invalid.");
+        return policy;
+    }
+}
 
 /// <summary>
 /// Source MAP/PRO/FRM presentation for any owned Fallout 1 map/elevation.
@@ -540,16 +552,8 @@ internal sealed partial class ClassicWorldPreview : Node3D
         finally { if (!whole) { made[0]?.Discard(); own?.Dispose(); authored.Dispose(); } }
     }
 
-    internal static ClassicBlockoutPolicy ReadPolicy()
-    {
-        var policy = JsonSerializer.Deserialize<ClassicBlockoutPolicy>(
-            Godot.FileAccess.GetFileAsString("res://config/classic-blockout-v1.json"))
-            ?? throw new InvalidDataException("Classic blockout presentation policy is absent.");
-        if (policy.Schema != "opennv-classic-blockout/v1" || policy.PixelsPerMeter <= 0 ||
-            policy.MinimumWallHeight <= 0 || policy.MaximumWallHeight < policy.MinimumWallHeight)
-            throw new InvalidDataException("Classic blockout presentation policy is invalid.");
-        return policy;
-    }
+    internal static ClassicBlockoutPolicy ReadPolicy() =>
+        ClassicBlockoutPolicy.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicBlockoutPolicy.Path));
 
     private static IEnumerable<bool> Stages(ClassicWorldPreview?[] made, Node? parent, bool tracked, IFalloutClassicOwnedSource source,
         string mapPath, int? selectedElevation, string? appearanceRoot, ClassicOwnedWorldAssets? sharedAssets, ClassicAuthoredScenery? sharedAuthored)

@@ -51,7 +51,7 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
 
     private Member[] Read()
     {
-        var races = records.EffectiveRecords("RACE").ToDictionary(row => row.FormKey, row => Text(row, "EDID"), FalloutFormKeyComparer.Instance); var seen = new HashSet<string>(); var clock = System.Diagnostics.Stopwatch.StartNew(); var members = new List<Member>();
+        var races = records.EffectiveRecords("RACE").ToDictionary(row => row.FormKey, row => Text(row, "EDID"), FalloutFormKeyComparer.Instance); var seen = new HashSet<string>(); var members = new List<Member>();
         // Nobody in the crowd has the face of somebody known by name.
         var known = ClassicPeople.Known.Select(row => row.Face).ToHashSet();
         foreach (var record in records.EffectiveRecordsInRegistrationOrder("NPC_"))
@@ -66,7 +66,6 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
             try { if (!FalloutNpcAppearanceResolver.Resolve(records, record.FormKey, equippedArmor: []).CanConstruct) continue; } catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException) { continue; }
             members.Add(new(record.FormKey.ObjectId, (flags & 1) != 0, kind, new[] { "Caucasian", "AfricanAmerican", "Asian", "Hispanic" }.FirstOrDefault(race.StartsWith) ?? race));
         }
-        GD.Print($"OPENNV_CLASSIC_CAST {clock.ElapsedMilliseconds}ms {string.Join(" ", members.GroupBy(row => (row.Kind, row.Female)).OrderBy(row => row.Key.Kind).Select(row => $"{row.Key.Kind}-{(row.Key.Female ? "women" : "men")}={row.Count()}"))}");
         return [.. members];
     }
 

@@ -28,7 +28,7 @@ A face fitted to an original portrait is `local`, also when only its numbers are
 ```
 <folder>/<game>/export.json         what is here: modules, files, hashes, what each was made from
 <folder>/<game>/<module>/...        the content
-<folder>/<game>/models/<name>.glb   authored models, each once
+<folder>/<game>/models/...          authored models, each once, in the folders they have under runtime/assets/classic
 ```
 
 `<game>` is `fallout-1`, `fallout-2` or `fallout-tactics`. Modules can be read one by one:
@@ -49,10 +49,14 @@ A face fitted to an original portrait is `local`, also when only its numbers are
   names the array by file, offset, count and element type.
 - Metres, seconds, radians. X right, Y up, -Z forward, right-handed. Turns are quaternions `[x, y, z, w]`.
 - Map tiles keep the original's number. `world/grid.json` holds the one formula from tile to metres and a table to test it with.
-- Every document names its schema as `opennv-shared/<module>/v<major>.<minor>`. A new minor version only adds. Anything
-  that a reader of the old version would misunderstand is a new major version.
-- A thing that OpenNV itself cannot do yet, or that the format cannot say, is listed in the module's `Unsupported` with
-  its identity and the reason. Nothing is left out in silence.
+- Every document names its schema as `opennv-shared/<module>/v<major>.<minor>`, or `opennv-shared/<module>.<kind>/...` where a
+  module has several kinds of documents. A new minor version only adds. Anything that a reader of the old version would
+  misunderstand is a new major version.
+- `Id` gives a thing its identity. The same words under any other key speak of that thing.
+- A list in a `.bin` file is named by `File`, `Offset` (bytes), `Count` (elements) and `Type`: `float32`, `int32`, `uint32`,
+  `int16`, `uint16` or `uint8`, with `x3` behind it where three numbers make one element.
+- A thing that OpenNV itself cannot do yet, or that the format cannot say, is listed in `<module>/unsupported/<part>.json`
+  with its identity and the reason. Nothing is left out in silence.
 
 ## Identities
 
@@ -63,7 +67,8 @@ An identity never changes once it has been published, whatever happens to names,
 | A person | `<game>/person/<key>` | `fallout-1/person/killian` |
 | One placed individual | `<game>/placed/<map>/<floor>/<serial>` | `fallout-1/placed/junkent/0/212` |
 | A kind of thing | `<game>/item/<pid>` | `fallout-1/item/9` |
-| A creature | `<game>/creature/<art>` | `fallout-1/creature/madogs` |
+| A creature's body | `<game>/creature/<art>` | `fallout-1/creature/maddog` |
+| A kind of person or animal, with its stats | `<game>/critter/<number>` | `fallout-1/critter/164` |
 | A map | `<game>/map/<file>` | `fallout-1/map/junkent` |
 | A conversation, a film | `<game>/talk/<script>`, `<game>/film/<name>` | `fallout-1/film/walkm` |
 

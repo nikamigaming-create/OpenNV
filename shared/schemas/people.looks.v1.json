@@ -1,0 +1,488 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/people.looks/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/people.looks/v1.0"
+  },
+  "Looks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Person": {
+      "type": "string"
+     },
+     "Look": {
+      "description": "How a human looks. Whoever has neither Look nor Body looks the way they are placed.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Female": {
+        "type": "boolean"
+       },
+       "Race": {
+        "type": "object",
+        "properties": {
+         "Plugin": {
+          "type": "string"
+         },
+         "Form": {
+          "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+          "type": "string"
+         },
+         "EditorId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Plugin",
+         "Form"
+        ],
+        "additionalProperties": false
+       },
+       "Donor": {
+        "description": "The owned person whose head this starts from.",
+        "type": "object",
+        "properties": {
+         "Plugin": {
+          "type": "string"
+         },
+         "Form": {
+          "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+          "type": "string"
+         },
+         "EditorId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Plugin",
+         "Form"
+        ],
+        "additionalProperties": false
+       },
+       "HairColor": {
+        "description": "As rrggbb.",
+        "type": "string"
+       },
+       "Clothes": {
+        "description": "Clothes of the owned game, in the order they are put on.",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "Form": {
+           "type": "object",
+           "properties": {
+            "Plugin": {
+             "type": "string"
+            },
+            "Form": {
+             "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+             "type": "string"
+            },
+            "EditorId": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            }
+           },
+           "required": [
+            "Plugin",
+            "Form"
+           ],
+           "additionalProperties": false
+          },
+          "Models": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         },
+         "required": [
+          "Form",
+          "Models"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Parts": {
+        "description": "Every model the body is made of.",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "Role": {
+           "type": "string"
+          },
+          "Model": {
+           "type": "string"
+          },
+          "Source": {
+           "type": "object",
+           "properties": {
+            "Plugin": {
+             "type": "string"
+            },
+            "Form": {
+             "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+             "type": "string"
+            },
+            "EditorId": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            }
+           },
+           "required": [
+            "Plugin",
+            "Form"
+           ],
+           "additionalProperties": false
+          },
+          "Texture": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Role",
+          "Model",
+          "Source"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Face": {
+        "description": "The numbers of the finished head. Without them it is the donor\u0027s own.",
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Even": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Uneven": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
+         "Skin": {
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         }
+        },
+        "required": [
+         "Even",
+         "Uneven",
+         "Skin"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Hair": {
+        "description": "No hair is a bald head.",
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Plugin": {
+          "type": "string"
+         },
+         "Form": {
+          "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+          "type": "string"
+         },
+         "EditorId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Plugin",
+         "Form"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "HairLength": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Eyes": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Plugin": {
+          "type": "string"
+         },
+         "Form": {
+          "description": "Six hexadecimal digits, without the place of the plugin in a load order.",
+          "type": "string"
+         },
+         "EditorId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Plugin",
+         "Form"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Outfits": {
+        "description": "Clothes of our own making.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "object",
+         "properties": {
+          "Model": {
+           "type": "string"
+          },
+          "Pieces": {
+           "description": "The nodes of the model that are worn.",
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "Hides": {
+           "description": "What of the owned person under it is not shown.",
+           "enum": [
+            "nothing",
+            "clothes",
+            "body",
+            "everything"
+           ]
+          },
+          "Dye": {
+           "description": "A tone for our pieces, as rrggbb.",
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Model",
+          "Pieces",
+          "Hides"
+         ],
+         "additionalProperties": false
+        },
+        "default": null
+       },
+       "Palette": {
+        "description": "Other colours for some of the textures.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "object",
+         "properties": {
+          "TexturePattern": {
+           "type": "string"
+          },
+          "Color": {
+           "type": "string"
+          },
+          "BlueClothOnly": {
+           "type": "boolean",
+           "default": false
+          },
+          "Brightness": {
+           "type": "number",
+           "default": 1
+          }
+         },
+         "required": [
+          "TexturePattern",
+          "Color"
+         ],
+         "additionalProperties": false
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Female",
+       "Race",
+       "Donor",
+       "HairColor",
+       "Clothes",
+       "Parts"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Body": {
+      "description": "The body of a creature with a name of its own.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Model": {
+        "description": "A model of the owned game, or one of ours.",
+        "type": "string"
+       },
+       "Parts": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "default": null
+       },
+       "Outfit": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Model": {
+          "type": "string"
+         },
+         "Pieces": {
+          "description": "The nodes of the model that are worn.",
+          "$ref": "#/properties/Looks/items/properties/Look/properties/Outfits/items/properties/Pieces"
+         },
+         "Hides": {
+          "description": "What of the owned person under it is not shown.",
+          "enum": [
+           "nothing",
+           "clothes",
+           "body",
+           "everything"
+          ]
+         },
+         "Dye": {
+          "description": "A tone for our pieces, as rrggbb.",
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Model",
+         "Pieces",
+         "Hides"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Without": {
+        "description": "Shapes of the model that are left away.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "default": null
+       },
+       "Hide": {
+        "description": "A tone for the skin, as rrggbb.",
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Model"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Voice": {
+      "description": "Whoever has no voice described speaks with the one given where they are placed.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Voice": {
+        "type": "string"
+       },
+       "Pitch": {
+        "type": "number"
+       },
+       "Seed": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "Voice",
+       "Pitch",
+       "Seed"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Person"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Looks"
+ ],
+ "additionalProperties": false
+}

@@ -226,8 +226,14 @@ internal sealed class ClassicDrawnProps(ClassicArtCache art, ClassicBlockoutPoli
     // The drawn shadow beside a thing is as good as black and reaches its outline. The light throws a real one.
     internal static bool[] Unshadowed(ImageTexture texture, Fallout1NativeFrmFrame frame)
     {
+        using var image = texture.GetImage(); image.ClearMipmaps(); image.Convert(Image.Format.Rgba8);
+        return Unshadowed(image.GetData(), frame);
+    }
+
+    /// <summary>The same from the picture's colours, four bytes for each pixel.</summary>
+    internal static bool[] Unshadowed(byte[] data, Fallout1NativeFrmFrame frame)
+    {
         int width = frame.Width, height = frame.Height; var mask = frame.PaletteIndexes.Select(index => index != 0).ToArray();
-        using var image = texture.GetImage(); image.ClearMipmaps(); image.Convert(Image.Format.Rgba8); var data = image.GetData();
         bool Dark(int index) => mask[index] && .2126f * data[index * 4] + .7152f * data[index * 4 + 1] + .0722f * data[index * 4 + 2] < 20;
         var state = new byte[mask.Length]; var edge = new Queue<int>(); var result = mask.ToArray(); var drawn = mask.Count(solid => solid);
         IEnumerable<int> Beside(int index)

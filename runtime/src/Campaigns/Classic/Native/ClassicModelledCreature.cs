@@ -65,10 +65,20 @@ internal sealed partial class ClassicCreatureBody
         _idleClock += delta; Seek(clip, _idleClock % length / length);
     }
 
+    /// <summary>The motion of our own models for one of the original's animation numbers. Nothing is standing about.</summary>
+    internal static string? OwnClip(int animation) => animation switch
+    {
+        1 or 19 => "walk",
+        13 or 14 or 15 => "hit",
+        (>= 16 and <= 18) or (>= 41 and <= 47) => "attack",
+        >= 20 and <= 37 => "death",
+        _ => null,
+    };
+
     private void PublishOwn(int? action, double phase)
     {
         var state = action ?? _restState; var kind = state is >= 48 and < 64 ? state - 28 : state;
-        var clip = kind switch { 1 or 19 => "walk", 13 or 14 or 15 => "hit", (>= 16 and <= 18) or (>= 41 and <= 47) => "attack", >= 20 and <= 37 => "death", _ => _armed ? "armed" : "idle" };
+        var clip = OwnClip(kind) ?? (_armed ? "armed" : "idle");
         if (clip is "idle" or "armed")
         {
             PassIdle(IsInsideTree() ? GetProcessDeltaTime() : 0); return;

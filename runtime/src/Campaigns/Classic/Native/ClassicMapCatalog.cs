@@ -28,12 +28,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     internal string Campaign { get; }
     internal ClassicSpeechLibrary Speech { get; }
     internal ClassicPeople People { get; }
-    private string ConfigurationPath => _source switch
-    {
-        Fallout1OwnedContentSource source => Path.Combine(source.InstallRoot, "fallout.cfg"),
-        Fallout2.Native.Fo2NativeOwnedSource { InstallRoot: { } root } => Path.Combine(root, "fallout2.cfg"),
-        _ => throw new NotSupportedException("Sound configuration requires an installed classic game.")
-    };
+    private string ConfigurationPath => Path.Combine(InstallFolder ?? throw new NotSupportedException("Sound configuration requires an installed classic game."),
+        Campaign == "fallout-1" ? "fallout.cfg" : "fallout2.cfg");
     public string ProfileId => _source.ProfileId;
     public string? InstallFolder => _source.InstallFolder;
     /// <summary>The installed game's own executable. It is only ever read.</summary>

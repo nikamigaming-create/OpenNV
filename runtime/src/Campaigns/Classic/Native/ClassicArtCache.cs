@@ -136,19 +136,25 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
 
     internal Image Decode(Fallout1NativeFrmFrame frame, byte[]? own = null)
     {
-        var _palette = own is { Length: >= 768 } ? own : this._palette;
-        if (_palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
+        // A full picture with its own colours covers everything; in the shared colours the first one is see-through.
+        var rgba = Colours(frame, own is { Length: >= 768 } ? own : _palette, seeThrough: own is null);
+        // What is not drawn takes the colour beside it, or it would shine through at every outline.
+        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return NativeHold.Keep(image);
+    }
+
+    /// <summary>The colours of a picture, four bytes for each pixel.</summary>
+    internal static byte[] Colours(Fallout1NativeFrmFrame frame, byte[] palette, bool seeThrough = true)
+    {
+        if (palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
         var rgba = new byte[frame.PaletteIndexes.Length * 4];
         for (var pixel = 0; pixel < frame.PaletteIndexes.Length; pixel++)
         {
             var color = frame.PaletteIndexes[pixel];
             for (var channel = 0; channel < 3; channel++)
-                rgba[pixel * 4 + channel] = (byte)Math.Min(255, _palette[color * 3 + channel] * 4);
-            // A full picture with its own colours covers everything; in the shared colours the first one is see-through.
-            rgba[pixel * 4 + 3] = color == 0 && own is null ? (byte)0 : (byte)255;
+                rgba[pixel * 4 + channel] = (byte)Math.Min(255, palette[color * 3 + channel] * 4);
+            rgba[pixel * 4 + 3] = color == 0 && seeThrough ? (byte)0 : (byte)255;
         }
-        // What is not drawn takes the colour beside it, or it would shine through at every outline.
-        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return NativeHold.Keep(image);
+        return rgba;
     }
 
     internal ImageTexture Floor(string path, int size, bool extendPadding = true)

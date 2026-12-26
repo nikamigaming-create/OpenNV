@@ -37,7 +37,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
     {
         Name = "ClassicCountryWildlife";
         (_country, _catalog, _assets) = (country, catalog, assets);
-        var packs = new ClassicWildPacks(catalog, ClassicWildlifeRecipe.Read());
+        var packs = new ClassicWildPacks(catalog, ClassicWildlifeRecipe.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicWildlifeRecipe.Path)));
         Life = new((at, dice) =>
         {
             var spot = ClassicCountryMap.Map(at);

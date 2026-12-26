@@ -1,0 +1,169 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/people.described/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/people.described/v1.0"
+  },
+  "People": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Id": {
+      "type": "string"
+     },
+     "Script": {
+      "type": "string"
+     },
+     "Who": {
+      "description": "Who they are and what sets them apart.",
+      "type": "string"
+     },
+     "Female": {
+      "type": "boolean"
+     },
+     "Age": {
+      "description": "child, young, adult or old.",
+      "type": "string"
+     },
+     "Height": {
+      "description": "Share of an ordinary body\u0027s size.",
+      "type": "number"
+     },
+     "Shoulders": {
+      "type": "number"
+     },
+     "Waist": {
+      "type": "number"
+     },
+     "Map": {
+      "description": "The only map they are this person on. Without it the script alone says who they are.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Years": {
+      "description": "How old the face looks.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Features": {
+      "description": "How the face differs from the one it starts from: 0 is ordinary, 5 strong, 10 nearly a caricature.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": {
+       "type": "number"
+      },
+      "default": null
+     },
+     "Wears": {
+      "description": "Names of the later game\u0027s garments, or of outfits listed under Outfits in the looks.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     },
+     "Glows": {
+      "description": "The colour in which the skin of some ghouls shines, as rrggbb.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Paint": {
+      "description": "A picture that is painted on the face.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Stance": {
+      "description": "A body pose they never quite leave.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Sculpted": {
+      "description": "A model of their whole body, clothes included, that takes the place of all else.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Voice": {
+      "description": "How they sound, for whoever makes them a voice.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Like": {
+        "description": "The voice of ours that comes nearest.",
+        "type": "string"
+       },
+       "Depth": {
+        "type": "string"
+       },
+       "Age": {
+        "type": "string"
+       },
+       "Pace": {
+        "type": "string"
+       },
+       "Accent": {
+        "type": "string"
+       },
+       "Manner": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "Like",
+       "Depth",
+       "Age",
+       "Pace",
+       "Accent",
+       "Manner"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Id",
+     "Script",
+     "Who",
+     "Female",
+     "Age",
+     "Height",
+     "Shoulders",
+     "Waist"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "People"
+ ],
+ "additionalProperties": false
+}

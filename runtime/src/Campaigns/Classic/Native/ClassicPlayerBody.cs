@@ -170,17 +170,9 @@ internal sealed partial class ClassicPlayerBody : Node3D
     internal (ClassicHeldItem Item, Node3D Model, Node3D? Other)? HeldCopy()
     {
         if (HeldItem is not { } item || _ownModels?.Invoke(item.Model) is not { } model) return null;
-        if (item.Pose is null) model.Transform = InPalm(item, false);
-        var other = item.Other is { } second ? _ownModels(second) : null; if (other is not null) other.Transform = InPalm(item, true);
+        if (item.Pose is null) model.Transform = item.InPalm(left: false);
+        var other = item.Other is { } second ? _ownModels(second) : null; if (other is not null) other.Transform = item.InPalm(left: true);
         return (item, model, other);
-    }
-    private static Transform3D InPalm(ClassicHeldItem item, bool left)
-    {
-        static Vector3 Three(float[]? row) => row is null ? Vector3.Zero : row.Length == 3 ? new(row[0], row[1], row[2]) : throw new InvalidDataException("A place in the hand has three numbers.");
-        var at = Three(item.At) / 1000; var turn = Three(item.Turn);
-        // Held weapons are turned on their side for the later games' weapon bone. The hand needs them as they were made.
-        var basis = Basis.FromEuler(new(Mathf.DegToRad(turn.X), Mathf.DegToRad(turn.Y), Mathf.DegToRad(turn.Z))) * new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.FromScale(Vector3.One * item.Size);
-        return new(basis, left ? new(at.X, -at.Y, at.Z) : at);
     }
 
     internal void BindHeldItem(RuntimeLiveContentSource source, ClassicHeldItem item, Func<string, Node3D?>? own = null)
@@ -266,7 +258,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         }
         void Lay(string name, string path, int bone, bool left)
         {
-            var model = own(path) ?? throw new FileNotFoundException(path); model.Transform = InPalm(item, left);
+            var model = own(path) ?? throw new FileNotFoundException(path); model.Transform = item.InPalm(left);
             var socket = new BoneAttachment3D { Name = name, BoneIdx = bone }; skeleton.Node.AddChild(socket); socket.AddChild(model);
         }
         Lay("ClassicHeldItemSocket", item.Model, hand, false);

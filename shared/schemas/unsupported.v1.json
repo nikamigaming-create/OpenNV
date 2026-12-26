@@ -1,0 +1,34 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/unsupported/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/unsupported/v1.0"
+  },
+  "Unsupported": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Subject": {
+      "type": "string"
+     },
+     "Reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "Subject",
+     "Reason"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Unsupported"
+ ],
+ "additionalProperties": false
+}

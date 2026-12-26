@@ -71,8 +71,8 @@ internal sealed class ModelGunBody : GunBody
             else if (work.Lift != 0)
             {
                 // First the handle goes up, then the bolt comes back.
-                var middle = GunHandling.Three(work.Pivot!); var turn = new Basis(Vector3.Right, Mathf.DegToRad(work.Lift) * Math.Min(1, gun.Open / .2f));
-                node.Transform = new Transform3D(Basis.Identity, middle + GunHandling.Three(work.Way) * Math.Max(0, (gun.Open - .2f) / .8f)) * new Transform3D(turn, Vector3.Zero) * new Transform3D(Basis.Identity, -middle) * home;
+                var middle = GunHandling.Three(work.Pivot!); var turn = new Basis(Vector3.Right, Mathf.DegToRad(work.Lift) * Math.Min(1, gun.Open / GunWork.LiftShare));
+                node.Transform = new Transform3D(Basis.Identity, middle + GunHandling.Three(work.Way) * Math.Max(0, (gun.Open - GunWork.LiftShare) / (1 - GunWork.LiftShare))) * new Transform3D(turn, Vector3.Zero) * new Transform3D(Basis.Identity, -middle) * home;
             }
             else node.Transform = home.Translated(GunHandling.Three(work.Way) * gun.Open);
         }
