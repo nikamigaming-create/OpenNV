@@ -110,8 +110,16 @@ internal static class ClassicTownSurface
 
     private static void Fill(ShaderMaterial material)
     {
-        material.SetShaderParameter("colours", NativeHold.Keep(GD.Load<CompressedTexture2DArray>(Colours)));
-        material.SetShaderParameter("reliefs", NativeHold.Keep(GD.Load<CompressedTexture2DArray>(Reliefs)));
+        material.SetShaderParameter("colours", Load(Colours));
+        material.SetShaderParameter("reliefs", Load(Reliefs));
         material.SetShaderParameter("repeat_metres", Repeat);
+    }
+
+    private static CompressedTexture2DArray Load(string path)
+    {
+        var layers = GD.Load<CompressedTexture2DArray>(path);
+        if (layers is null || layers.GetLayers() != Enum.GetValues<ClassicTownStuff>().Length || !layers.HasMipmaps())
+            throw new InvalidDataException($"Missing town material layers or mipmaps in {path}.");
+        return NativeHold.Keep(layers);
     }
 }

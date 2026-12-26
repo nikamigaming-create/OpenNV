@@ -124,6 +124,8 @@ public sealed partial class ClassicLandAudit : Node3D
                         country.Finish();
                         var made = clock.ElapsedMilliseconds;
                         camera.Position = new(from.X, Math.Max(map.HeightAt(on) - site.Level, -1) + Number(3, 1.7f), from.Y);
+                        country.Look(camera.Position);
+                        country.Finish();
                         camera.LookAt(Vector3.Up * Number(4, 1.6f));
                         if (DisplayServer.GetName() == "headless") continue;
                         for (var frame = 0; frame < 8; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -138,11 +140,11 @@ public sealed partial class ClassicLandAudit : Node3D
                 var part = spot.Split(':').Select(text => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
                 var at = new Vector2(part[0], part[1]);
                 country.Anchor(at, Vector3.Zero);
-                country.Look(Vector3.Zero);
+                camera.Position = Vector3.Up * part[2];
+                country.Look(camera.Position);
                 clock.Restart();
                 country.Finish();
                 var ready = clock.ElapsedMilliseconds;
-                camera.Position = Vector3.Up * part[2];
                 camera.Rotation = new(Mathf.DegToRad(part[4]), Mathf.DegToRad(part[3]), 0);
                 if (DisplayServer.GetName() == "headless") continue;
                 for (var frame = 0; frame < 12; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

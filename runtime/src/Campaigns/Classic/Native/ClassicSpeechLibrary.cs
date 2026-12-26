@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using OpenNV.Runtime.Presentation.Speech;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -6,16 +7,50 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicRecordedLine(string Path, int SampleRate, byte[] Pcm, ClassicLipTrack? Lip)
 {
     private const double Breath = .25;
+    private sealed record Piece(int Start, int Length, ClassicLipTrack? Track)
+    {
+        internal SpeechEnvelope? Envelope { get; set; }
+    }
+
+    private Piece[] Pieces { get; init; } = [new(0, Pcm.Length, Lip)];
+    internal int Tracked => Pieces.Count(part => part.Track is not null);
+    internal int Clips => Pieces.Length;
 
     internal double Seconds => Pcm.Length / (SampleRate * 2.0);
+
+    /// <summary>Each cue keeps its own sample clock. Only an untracked cue uses its voice as a guide.</summary>
+    internal ClassicMouth MouthAt(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0 || seconds >= Seconds) return default;
+        var position = seconds * SampleRate * 2;
+        foreach (var piece in Pieces)
+        {
+            if (position < piece.Start) return default;
+            if (position >= piece.Start + piece.Length) continue;
+            var local = (position - piece.Start) / (SampleRate * 2.0);
+            if (piece.Track is { } track) return track.At(local);
+            if (piece.Envelope is null)
+            {
+                piece.Envelope = new(SampleRate);
+                piece.Envelope.Append(Pcm.AsSpan(piece.Start, piece.Length));
+            }
+            return piece.Envelope.At(local).Mouth();
+        }
+        return default;
+    }
 
     /// <summary>This recording and then another, with a breath between them.</summary>
     internal ClassicRecordedLine Then(ClassicRecordedLine next)
     {
         if (next.SampleRate != SampleRate) throw new InvalidDataException("Recordings of one line were made at different speeds.");
         var pause = new byte[(int)(Breath * SampleRate) * 2];
-        var lip = Lip is not null && next.Lip is not null ? Lip.Then(next.Lip, (Pcm.Length + pause.Length) / (SampleRate * 2.0)) : null;
-        return this with { Pcm = [.. Pcm, .. pause, .. next.Pcm], Lip = lip };
+        var start = Pcm.Length + pause.Length;
+        return this with
+        {
+            Pcm = [.. Pcm, .. pause, .. next.Pcm],
+            Lip = null,
+            Pieces = [.. Pieces, .. next.Pieces.Select(piece => piece with { Start = start + piece.Start })],
+        };
     }
 }
 

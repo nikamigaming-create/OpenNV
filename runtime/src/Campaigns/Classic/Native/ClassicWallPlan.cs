@@ -25,6 +25,33 @@ internal sealed record ClassicWallPlan(ClassicWallLine Line, float From, float T
     internal float Middle => (From + To) / 2;
     internal float Length => To - From;
 
+    /// <summary>Keep the doorway in the original position even when the ends are extended to meet a corner.</summary>
+    internal static ClassicWallPlan FromDrawing(bool alongX, Vector3 start, Vector3 end, float before, float after,
+        Color[,] picture, float ground, float drawnHeight, float up, float? height, int number)
+    {
+        var line = new ClassicWallLine(alongX, alongX ? start.Z : start.X);
+        float first = alongX ? start.X : start.Z, last = alongX ? end.X : end.Z;
+        int width = picture.GetLength(0);
+        float step = (last - first) / width;
+        if (!float.IsFinite(step) || Math.Abs(step) < 1e-6f || up <= 0 || drawnHeight <= 0)
+            throw new InvalidDataException("Invalid town wall projection.");
+        float a = first - step * before, b = last + step * after;
+        float from = Math.Min(a, b), to = Math.Max(a, b), high = height ?? drawnHeight / up;
+        var openings = new List<ClassicWallOpening>();
+        foreach (var hole in ClassicWallOpenings.Find(picture, ground, drawnHeight, 1 / Math.Abs(step), up))
+        {
+            float left = first + step * hole.From, right = first + step * hole.To;
+            if (left > right) (left, right) = (right, left);
+            bool begins = step > 0 ? hole.From > 0 : hole.To < width;
+            bool ends = step > 0 ? hole.To < width : hole.From > 0;
+            left = begins ? Math.Max(left, from) : from;
+            right = ends ? Math.Min(right, to) : to;
+            float sill = hole.Low / up, head = Math.Min(hole.High / up, high);
+            if (right - left > .01f && head - sill > .01f) openings.Add(new(left, right, sill, head, begins, ends));
+        }
+        return new(line, from, to, high, [.. openings.OrderBy(opening => opening.From)], number);
+    }
+
     /// <summary>A dice throw of this wall, the same every time.</summary>
     internal float Dice(int throw_) => ClassicCountryMap.Hash(Number, throw_, 611);
 

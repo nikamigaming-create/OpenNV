@@ -42,10 +42,12 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         internal required Action<Node3D> Place;
     }
     private readonly Dictionary<string, Drawing?> _drawings = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<(string, int, int, int, int, int), ArrayMesh> _meshes = [];
+    private readonly Dictionary<(string, int, int, int, int, int, int), ArrayMesh> _meshes = [];
     private readonly Dictionary<(string, int), (Material Face, Material Edge)> _surfaces = [];
     private readonly List<Wall> _walls = [];
     private ClassicWireFence? _wire;
+    private Material? _town;
+    internal int BuiltRuns { get; private set; }
     private readonly List<(bool Shallow, float Across, float From, float To)> _faces = [];
 
     /// <summary>The upper edges of the finished walls: their line on the ground, and how high they are.</summary>
@@ -215,7 +217,11 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             fitted[(span.Wall, span.Index)] = (Reach(span.From, -way), Reach(span.To, way), span.Run.Open ? 0 : (int)MathF.Round(level[level.Length / 2]));
         }
         foreach (var span in spans.Where(span => !span.Run.Open))
-            Tops.Add(span.Shallow ? (new(span.From, span.Across), new(span.To, span.Across), fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter) : (new(span.Across, span.From), new(span.Across, span.To), fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter));
+        {
+            var height = FamilyOf(span.Wall.Key, span.Run)?.Height ?? fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter;
+            Tops.Add(span.Shallow ? (new(span.From, span.Across), new(span.To, span.Across), height)
+                : (new(span.Across, span.From), new(span.Across, span.To), height));
+        }
         foreach (var wall in _walls)
         {
             var root = new Node3D { Position = wall.Anchor };
@@ -230,8 +236,14 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                     sketch.Add(Flat($"{wall.Key}/{index}", wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, wall.Anchor));
                     continue;
                 }
-                if (!_meshes.TryGetValue((wall.Key, index, lift, before, after, top), out var mesh))
-                    _meshes.Add((wall.Key, index, lift, before, after, top), mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top));
+                var family = FamilyOf(wall.Key, run);
+                if (family is not null) BuiltRuns++;
+                // Vary the construction independently of load order, while sharing meshes on large maps.
+                var number = family is null ? 0 : (int)(8 * ClassicCountryMap.Hash(
+                    Mathf.RoundToInt(wall.Anchor.X * 10), Mathf.RoundToInt(wall.Anchor.Z * 10), index));
+                var key = (wall.Key, index, lift, before, after, top, number);
+                if (!_meshes.TryGetValue(key, out var mesh))
+                    _meshes.Add(key, mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, family, number));
                 root.AddChild(new MeshInstance3D { Mesh = mesh });
             }
             wall.Place(root);
@@ -381,12 +393,27 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             new(.5f / width, Math.Clamp(top / rows, .5f / rows, 1)), new(1 - .5f / width, Math.Clamp(low / rows, 0, 1 - .5f / rows)), run.Picture, run.Open || painted < room * .9f);
     }
 
-    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height)
+    private ClassicTownWall? FamilyOf(string key, Run run) =>
+        finishes is null || run.Wire ? null : ClassicTownWalls.Of(key[..key.IndexOf(':')]);
+
+    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height, ClassicTownWall? family, int number)
     {
         if (run.Open && finishes is not null && ClassicWireFence.Is(key[..key.IndexOf(':')]))
             return (_wire ??= new ClassicWireFence()).Build(run.Picture, run.Foot - run.Lowest, policy.PixelsPerMeter, (x, y) => Point(drawing, run, run.From + x - .5f, run.Foot + lift, run.Foot - run.Lowest - y));
         int width = run.To - run.From, rows = run.Picture.GetLength(1);
         var foot = run.Foot + lift;
+        if (family is not null)
+        {
+            Vector3 Ground(float x) => Point(drawing, run, run.From + x - .5f, foot);
+            var plan = ClassicWallPlan.FromDrawing(run.Slope == Shallow, Ground(0), Ground(width),
+                before, after, run.Picture, run.Foot - run.Lowest, height > 0 ? height : run.Foot - run.Rise,
+                policy.PixelsPerMeter, family.Height, number);
+            var built = new ClassicTownMesh();
+            ClassicTownWalls.Build(family, plan, built);
+            if (built.Triangles == 0) throw new InvalidDataException($"Empty town wall {key}, stretch {index}.");
+            _town ??= ClassicTownSurface.Wear(dress(NativeHold.Keep(new StandardMaterial3D()), false));
+            return built.Close(_town);
+        }
         var finish = finishes?.Of(key[..key.IndexOf(':')]);
         if (!_surfaces.TryGetValue((key, index), out var surface))
         {

@@ -178,6 +178,7 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     {
         var body = _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
         if (body is not null && who?.Person?.Lamps is { } lamps) body.Lamps = lamps;
+        if (body is not null && who?.Person?.Framing is { } framing) body.Framing = framing;
         return body;
     }
     private Node3D OwnCreature(string name) => OwnSculpture("creatures/" + name);

@@ -12,6 +12,7 @@ internal interface IClassicSpeaker
     Vector3 Facing { get; }
     /// <summary>What lights the portrait of this body.</summary>
     ClassicLamp[] Lamps { get; }
+    ClassicFraming Framing => new();
 
     /// <summary>Keeps this body turned to whom it talks with for one more frame.</summary>
     void AttendTo(Vector3 target, double delta);

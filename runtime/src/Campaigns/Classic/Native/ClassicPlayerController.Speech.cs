@@ -19,17 +19,16 @@ internal sealed partial class ClassicPlayerController
     /// <summary>Lets a body say what is heard: by the movements that were made for a recording, or else by how loud it is.</summary>
     private static void Embody(SpatialSpeech speech, IClassicSpeaker speaker, ClassicRecordedLine? recording, double length)
     {
-        var lip = recording?.Lip;
         speech.Follow(seconds =>
         {
             if (!IsInstanceValid(speaker as Node)) return;
             speaker.Say(seconds, length);
-            if (lip is not null) speaker.Shape(seconds is { } now ? lip.At(now) : default);
+            if (recording is not null) speaker.Shape(seconds is { } now ? recording.MouthAt(now) : default);
         });
-        if (lip is null) speech.BindFace(voice =>
+        if (recording is null) speech.BindFace(voice =>
         {
             if (IsInstanceValid(speaker as Node)) speaker.Shape(voice.Mouth());
-        }, recording?.Pcm);
+        });
     }
 
     private void InterruptSpeaker(int handle)
@@ -94,7 +93,7 @@ internal sealed partial class ClassicPlayerController
             if (body is not null) Embody(speech, body, sound, sound?.Seconds ?? line.Text.Length / LettersPerSecond);
             _speaking.Add(handle, speech);
             speech.Completed += () => _speaking.Remove(handle);
-            GD.Print($"OPENNV_CLASSIC_SPEECH map={map} handle={handle} line={source} recorded={sound is not null} lip={sound?.Lip is not null} spatial=true speaks={body?.SpeaksWith ?? "nothing"}");
+            GD.Print($"OPENNV_CLASSIC_SPEECH map={map} handle={handle} line={source} recorded={sound is not null} lip={sound?.Tracked > 0} spatial=true speaks={body?.SpeaksWith ?? "nothing"} tracked={sound?.Tracked ?? 0} clips={sound?.Clips ?? 0}");
         }
         catch (Exception e) when (e is NotSupportedException or InvalidOperationException or InvalidDataException or
             IOException or UnauthorizedAccessException or OverflowException)

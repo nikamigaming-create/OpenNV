@@ -18,6 +18,7 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     public Vector3 FacePosition => _face?.Position ?? GlobalPosition + Vector3.Up * PresentationHeight * .9f;
 
     public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
+    public ClassicFraming Framing { get; internal set; } = new();
 
     public Vector3 Facing => (GlobalBasis * _facing).Slide(Vector3.Up).Normalized();
 
@@ -30,7 +31,7 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
             direction.Y = 0;
             if (direction.LengthSquared() > .0001f) TurnTo(direction, delta);
         }
-        _face?.LookAt(_demeanour.LookingFrom(FacePosition, target), delta);
+        _face?.LookAt(_demeanour.LookingFrom(FacePosition, target), delta, _demeanour.Mood);
         if (_own is not null)
         {
             PassIdle(delta);

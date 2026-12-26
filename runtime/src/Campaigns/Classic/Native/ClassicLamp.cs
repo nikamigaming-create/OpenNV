@@ -1,5 +1,8 @@
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
+/// <summary>Height of the portrait relative to an ordinary face, offsets in metres and the camera angle from the listener, in degrees.</summary>
+internal sealed record ClassicFraming(float Scale = 1, float Right = 0, float Up = 0, float Yaw = 0);
+
 /// <summary>
 /// One of the lamps that light a portrait, as whoever looks at it sees them: At is so many metres to the right, up and
 /// toward the eye from the middle of the face, for somebody of ordinary size.

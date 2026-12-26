@@ -97,6 +97,8 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
             body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, dressed.Rest, person?.Stance);
             body.Scale = Vector3.One * dressed.Scale;
             if (person?.Lamps is { } lamps) body.Lamps = lamps;
+            if (person?.Framing is { } framing) body.Framing = framing;
+            body.Rooted = person?.Rooted == true;
             body.SetMeta("source_art", artPath);
             body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
             body.SetMeta("donor_face", dressed.Face.ToString());
@@ -141,8 +143,12 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         }
     }
 
-    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(string folder, string? name) => name is not null && _sculpted is { } load
-        ? skeleton => ClassicOwnSkin.Dress(load($"{folder}/{name}"), skeleton) : null;
+    private Func<RuntimeNativeNifSkeleton, Node3D>? Sculpture(string folder, string? name)
+    {
+        if (name is null) return null;
+        var load = _sculpted ?? throw new InvalidOperationException($"No model loader for {folder}/{name}.");
+        return skeleton => ClassicOwnSkin.Dress(load($"{folder}/{name}"), skeleton);
+    }
 
     public void Dispose() => _records.Dispose();
 }

@@ -29,7 +29,8 @@ internal sealed record ClassicPerson(string Campaign, string Script, string Who,
     uint? Face = null, int? Years = null, Dictionary<string, float>? Features = null, string? Hair = null, string? HairColor = null,
     string? Eyes = null, string[]? Beard = null, string[]? Wears = null, ClassicPropPalette[]? Palette = null,
     float Height = 1, float Shoulders = 1, float Waist = 1, ClassicPersonBody? Body = null, ClassicPersonVoice? Voice = null, string? Glows = null, string? Paint = null,
-    string? Sculpted = null, string? Head = null, string? Stance = null, string? Id = null, ClassicLamp[]? Lamps = null)
+    string? Sculpted = null, string? Head = null, string? Stance = null, string? Id = null, ClassicLamp[]? Lamps = null,
+    ClassicFraming? Framing = null, bool Rooted = false)
 {
     /// <summary>What names them within their campaign, wherever they go.</summary>
     internal string Key => Id is null ? Script : $"{Script}.{Id}";

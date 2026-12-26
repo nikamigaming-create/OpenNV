@@ -161,6 +161,7 @@ internal sealed partial class ClassicCountry : Node3D
     internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth) || Lines.Blocks(at);
     internal void Look(Vector3 from)
     {
+        if (IsInsideTree()) ClassicCountrySky.AboveGround(GetWorld3D().Environment, from.Y - Foot(from).Y);
         Growth.Look(MapPoint(from));
         Wildlife.Look(from);
         Tumbleweeds.Look(from);

@@ -1170,6 +1170,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 }
             }
             drawn.Build();
+            if (drawn.BuiltRuns > 0) GD.Print($"OPENNV_CLASSIC_TOWN_WALLS built={drawn.BuiltRuns}");
             var roofHeight = result._interior?.Cover(result, corbels, surfaceDetail, drops?.Keys) ?? 0;
             result.WallHexes = levelWalls.Select(row => row.Tile).Where(tile => tile >= 0).Distinct().Count();
             MeshInstance3D? cavernRoof = null;

@@ -38,6 +38,7 @@ internal static class ClassicCountrySky
     /// <summary>Dust in the air between here and the far hills.</summary>
     internal static void Haze(Godot.Environment air)
     {
+        air.SetMeta("classic_country_haze", true);
         air.FogEnabled = true;
         air.FogMode = Godot.Environment.FogModeEnum.Depth;
         air.FogDepthBegin = 60;
@@ -49,6 +50,17 @@ internal static class ClassicCountrySky
         air.FogSkyAffect = 0;
         air.FogSunScatter = .12f;
         air.VolumetricFogEnabled = false;
+    }
+
+    /// <summary>Mean density along a sightline to the ground through a layer of settled dust.</summary>
+    internal static void AboveGround(Godot.Environment? air, float clearance)
+    {
+        if (air is not { FogEnabled: true, FogMode: Godot.Environment.FogModeEnum.Depth }
+            || !air.HasMeta("classic_country_haze")) return;
+        // Retain the same near-ground visibility on a mountain as on the valley floor.
+        float layers = Math.Max(0, clearance - 4) / 460;
+        float dust = layers < .001f ? 1 - layers / 2 : (1 - MathF.Exp(-layers)) / layers;
+        air.FogDensity = .08f + .74f * dust;
     }
 
     internal static DirectionalLight3D Sun() => ShadeAll(new()

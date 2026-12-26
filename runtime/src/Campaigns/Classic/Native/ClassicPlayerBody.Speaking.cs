@@ -23,6 +23,8 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     public Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
 
     public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
+    public ClassicFraming Framing { get; internal set; } = new();
+    internal bool Rooted { get; set; }
 
     public Vector3 Facing => (-_actor.GlobalBasis.Z).Slide(Vector3.Up).Normalized();
 
@@ -36,12 +38,12 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
         _headSetup?.Invoke();
         _headSetup = null;
         _demeanour.Advance(delta);
-        if (withHands) Gesturing().Attend(_demeanour.Mood);
+        if (withHands && !Rooted) Gesturing().Attend(_demeanour.Mood);
         var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
         direction.Y = 0;
         // A seated/anchored animation is local to its station. Never swing
         // the furniture towards the camera when the player talks to its owner.
-        if (_station is null && direction.LengthSquared() > .0001f) _turning = true;
+        if (!Rooted && _station is null && direction.LengthSquared() > .0001f) _turning = true;
         else direction = -_actor.Basis.Z;
         Publish(false, 0, direction, delta);
         _actor.PublishHeadTarget(_demeanour.LookingFrom(FacePosition, target));
@@ -64,6 +66,7 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     public void Say(double? seconds, double length)
     {
         _demeanour.Speaking = seconds is not null;
+        if (Rooted) return;
         if (seconds is { } said) Gesturing().Say(length - said);
         else _gesturing?.Say(null);
     }

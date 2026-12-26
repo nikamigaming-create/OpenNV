@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Fallout2.Native;
 using OpenNV.Runtime.Content;
@@ -11,7 +12,7 @@ namespace OpenNV.Runtime.Tools;
 /// Photographs the people a campaign knows by name, each made the way the game makes them for the map they stand on: once from
 /// head to foot, and once close by while they speak. Whoever has no body of their own, or cannot speak, is listed.
 /// With OPENNV_CAST_TALK set they are shown on the set of the originals instead, as in a conversation seen from above.
-/// Arguments: install, campaign, New Vegas Data, private output directory, and the scripts of those to be seen, or none for everybody.
+/// Arguments: install, campaign, New Vegas Data, private output directory or --verify, and the scripts of those to be seen, or none for everybody.
 /// </summary>
 public sealed partial class ClassicCastAudit : Node3D
 {
@@ -29,17 +30,21 @@ public sealed partial class ClassicCastAudit : Node3D
             using var catalog = new ClassicMapCatalog(source, args[1]);
             using var assets = new ClassicOwnedWorldAssets(args[2]);
             var art = new ClassicArtCache(path => catalog.Read(path, out _));
-            Directory.CreateDirectory(args[3]);
+            var verify = args[3] == "--verify";
+            if (!verify) Directory.CreateDirectory(args[3]);
             AddChild(new RuntimeNifApplicationClock());
             Studio();
             var seen = 0;
             var wrong = 0;
-            foreach (var (who, placed) in Cast(catalog, [.. args[4..]]))
+            var requested = new HashSet<string>(args[4..], StringComparer.Ordinal);
+            var absent = new HashSet<string>(requested, StringComparer.Ordinal);
+            foreach (var (who, placed) in Cast(catalog, requested))
             {
+                absent.Remove(who.Person!.Script);
                 var name = $"{who.Person!.Script}{(who.Person.Map is { } map ? "-" + map : "")}";
                 try
                 {
-                    var body = await Show(assets, art, who, placed, Path.Combine(args[3], name));
+                    var body = await Show(assets, art, who, placed, verify ? null : Path.Combine(args[3], name));
                     GD.Print($"OPENNV_CLASSIC_CAST person={name} body={body} who=\"{who.Person.Who}\"");
                     seen++;
                 }
@@ -49,6 +54,12 @@ public sealed partial class ClassicCastAudit : Node3D
                     wrong++;
                 }
             }
+            foreach (var script in absent)
+            {
+                GD.PushError($"OPENNV_CLASSIC_CAST_MISSING person={script} unplaced");
+                wrong++;
+            }
+            if (seen == 0) throw new InvalidDataException("No cast members were built.");
             GD.Print($"OPENNV_CLASSIC_CAST_DONE campaign={args[1]} seen={seen} missing={wrong}");
             GetTree().Quit(wrong == 0 ? 0 : 1);
         }
@@ -66,7 +77,7 @@ public sealed partial class ClassicCastAudit : Node3D
             .Where(row => row.Who.Person is { } person && (wanted.Count == 0 || wanted.Contains(person.Script)))
             .DistinctBy(row => row.Who.Person);
 
-    private async Task<string> Show(ClassicOwnedWorldAssets assets, ClassicArtCache art, ClassicIdentity who, Fallout1NativeMapObject placed, string file)
+    private async Task<string> Show(ClassicOwnedWorldAssets assets, ClassicArtCache art, ClassicIdentity who, Fallout1NativeMapObject placed, string? file)
     {
         var (path, _) = art.Critter(placed.Fid, placed.Frame);
         Node3D body = assets.Creature(path, art, placed, ClassicWorldPreview.ReadPolicy(), who) as Node3D ?? assets.Humanoid(path, placed: placed, who: who)
@@ -81,7 +92,17 @@ public sealed partial class ClassicCastAudit : Node3D
             var speaker = (IClassicSpeaker)body;
             // Where the head is becomes known with the first look at somebody.
             speaker.AttendTo(new(0, 1.6f, 3), .1);
+            if (file is null)
+            {
+                Verify(body, speaker, who.Person!);
+                return speaker.SpeaksWith;
+            }
             await Settle();
+            if (OS.GetEnvironment("OPENNV_CAST_PORTRAIT").Length > 0)
+            {
+                await Portrait(speaker, file);
+                return speaker.SpeaksWith;
+            }
             if (OS.GetEnvironment("OPENNV_CAST_TALK").Length > 0)
             {
                 await Talk(speaker, art, who.Person!.Who);
@@ -110,6 +131,99 @@ public sealed partial class ClassicCastAudit : Node3D
     }
 
     private ClassicConversationScreen? _talk;
+
+    // Exercise the same meshes and speaker used by conversations without recording any frames.
+    private static void Verify(Node3D body, IClassicSpeaker speaker, ClassicPerson person)
+    {
+        var meshes = body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+            .Where(mesh => mesh.IsVisibleInTree() && mesh.Mesh is not null && mesh.Mesh.GetSurfaceCount() > 0).ToArray();
+        if (meshes.Length == 0 || !speaker.FacePosition.IsFinite()) throw new InvalidDataException("No visible body or finite face position.");
+        var skinned = meshes.Where(mesh => mesh.Skin is not null && mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton) is not null).ToArray();
+        if (skinned.Length == 0) throw new InvalidDataException("No visible mesh bound to a skeleton.");
+        var rigs = skinned.Select(mesh => mesh.GetNode<Skeleton3D>(mesh.Skeleton)).Distinct().ToArray();
+        var moving = Motion(body, rigs);
+        var moods = 0;
+        foreach (var (mood, name) in new[] { (ClassicMood.Good, "Happy"), (ClassicMood.Bad, "Anger") })
+        {
+            var targets = skinned.Select(mesh => (Mesh: mesh, Index: mesh.FindBlendShapeByName(name)))
+                .Where(row => row.Index >= 0).ToArray();
+            if (targets.Length == 0) continue;
+            speaker.Feel(mood);
+            for (var frame = 0; frame < 10; frame++) speaker.AttendTo(new(.1f, 1.62f, 3), .1);
+            if (!targets.Any(row => row.Mesh.GetBlendShapeValue(row.Index) > .1f))
+                throw new InvalidDataException($"A visible expression was not driven: {name}.");
+            moods++;
+        }
+        speaker.Feel(ClassicMood.Neutral);
+        for (var frame = 0; frame < 10; frame++) speaker.AttendTo(new(0, 1.62f, 3), .1);
+        speaker.Say(.2, 2);
+        var poses = 0;
+        if (speaker.SpeaksWith == "face")
+        {
+            for (var i = 1; i <= 8; i++)
+            {
+                var pose = ClassicMouth.Picture(i);
+                speaker.Shape(pose);
+                var name = pose.Shapes.Single(row => row.Weight == 1).Shape;
+                var targets = skinned.Select(mesh => (Mesh: mesh, Index: mesh.FindBlendShapeByName(name)))
+                    .Where(row => row.Index >= 0).ToArray();
+                if (!targets.Any(row => row.Mesh.GetBlendShapeValue(row.Index) > .01f))
+                    throw new InvalidDataException($"Speech did not drive {name} on a visible skin.");
+                speaker.Shape(default);
+                if (targets.Any(row => row.Mesh.GetBlendShapeValue(row.Index) > .01f))
+                    throw new InvalidDataException($"Speech left {name} active at rest.");
+                poses++;
+            }
+        }
+        speaker.Say(null, 0);
+        speaker.TurnAway();
+        GD.Print($"OPENNV_CAST_RIG person={person.Key} meshes={meshes.Length} skins={skinned.Length} poses={poses} moods={moods} motion={moving} head={person.Head ?? person.Sculpted ?? person.Body?.Model ?? "donor"}");
+    }
+
+    private static string Motion(Node3D body, Skeleton3D[] rigs)
+    {
+        var walk = body is ClassicPlayerBody { Station.Length: 0, Rooted: false } || body is ClassicCreatureBody;
+        Transform3D[] Sample(double phase)
+        {
+            if (body is ClassicPlayerBody actor) actor.Publish(walk, phase, Vector3.Back, .27);
+            else if (body is ClassicCreatureBody creature && !creature.PublishPhase(1, phase))
+                throw new InvalidDataException("No movement sequence.");
+            var pose = rigs.SelectMany(rig => Enumerable.Range(0, rig.GetBoneCount()).Select(rig.GetBonePose)).ToArray();
+            if (pose.Length == 0 || pose.Any(bone => !bone.IsFinite())) throw new InvalidDataException("Empty or non-finite bone pose.");
+            return pose;
+        }
+        var before = Sample(.17);
+        var after = Sample(.61);
+        var changed = before.Zip(after).Count(pair => !pair.First.IsEqualApprox(pair.Second));
+        if (body is ClassicPlayerBody human) human.Publish(false, 0, Vector3.Back, .33);
+        else if (body is ClassicCreatureBody creature) creature.PublishPhase(null, 0);
+        if (walk && changed == 0) throw new InvalidDataException("No skeleton movement between walk phases.");
+        return $"{(walk ? "walk" : "idle")}/{changed}";
+    }
+
+    private async Task Portrait(IClassicSpeaker speaker, string file)
+    {
+        var view = ClassicTalkingHead.Of(speaker, speaker.FacePosition + speaker.Facing, _camera)
+            ?? throw new InvalidOperationException("The speaker is not visible.");
+        view.Size = new Vector2I(776, 400);
+        AddChild(view);
+        try
+        {
+            foreach (var (mood, label) in new[] { (ClassicMood.Neutral, "neutral"), (ClassicMood.Good, "friendly"), (ClassicMood.Bad, "hostile") })
+            {
+                speaker.Feel(mood);
+                speaker.Shape(default);
+                for (var i = 0; i < FramesToAttend; i++)
+                {
+                    speaker.AttendTo(view.Eye, .1);
+                    await Settle();
+                }
+                using var picture = view.GetTexture().GetImage();
+                if (picture.SavePng($"{file}-{label}.png") != Error.Ok) throw new IOException("Portrait write failed.");
+            }
+        }
+        finally { view.Free(); }
+    }
 
     private async Task Talk(IClassicSpeaker speaker, ClassicArtCache art, string words)
     {

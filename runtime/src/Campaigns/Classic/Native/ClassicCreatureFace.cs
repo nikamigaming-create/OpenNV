@@ -26,6 +26,9 @@ internal sealed class ClassicCreatureFace
     private readonly List<(int Bone, Quaternion Turn)> _before = [];
     private Vector3? _target;
     private float _look;
+    private float _expression;
+    private double _clock;
+    private float _blink;
 
     internal ClassicCreatureFace(Skeleton3D skeleton, Vector3 forward, ClassicCreatureSpeech speech, Func<Vector3, Vector3> axes, Node3D body)
     {
@@ -43,21 +46,30 @@ internal sealed class ClassicCreatureFace
                  where mesh.Mesh is ArrayMesh
                  from shape in Enumerable.Range(0, mesh.GetBlendShapeCount())
                  select (mesh, shape)).ToLookup(row => ((ArrayMesh)row.mesh.Mesh).GetBlendShapeName(row.shape).ToString());
+        HasLips = default(ClassicMouth).Shapes.All(row => _lips.Contains(row.Shape));
         int Find(string name) => skeleton.FindBone(name) is var bone and >= 0 ? bone : throw new InvalidDataException("A creature that speaks has no bone " + name);
     }
 
     internal bool Looking => _target is not null;
     internal bool HasJaw => _jaws.Length > 0;
-    internal bool HasLips => _lips.Count > 0;
+    internal bool HasLips { get; }
     internal ClassicMouth Mouth { get; set; }
     internal Vector3 Position => _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_heads[0].Bone).Origin;
 
     /// <summary>Looks at a place in the world, or nowhere in particular any more.</summary>
-    internal void LookAt(Vector3? target, double delta)
+    internal void LookAt(Vector3? target, double delta, ClassicMood mood = ClassicMood.Neutral)
     {
         if (target is not null) _target = target;
         _look = Mathf.MoveToward(_look, target is null ? 0 : 1, (float)delta * LookPerSecond);
-        if (_look == 0) _target = null;
+        _expression = Mathf.MoveToward(_expression, mood switch { ClassicMood.Good => 1, ClassicMood.Bad => -1, _ => 0 }, (float)delta * 3);
+        _clock += delta;
+        var through = (float)(_clock % 3.65);
+        _blink = Mathf.SmoothStep(2.77f, 2.84f, through) * (1 - Mathf.SmoothStep(2.84f, 2.96f, through));
+        if (_look == 0)
+        {
+            _target = null;
+            _blink = _expression = 0;
+        }
     }
 
     /// <summary>Gives every bone back the pose that was there before.</summary>
@@ -72,10 +84,13 @@ internal sealed class ClassicCreatureFace
         Restore();
         if (_target is { } target)
             foreach (var (bone, forward) in _heads) Turn(bone, Towards(bone, forward, target));
+        Set("Happy", Math.Max(0, _expression) * .5f);
+        Set("Anger", Math.Max(0, -_expression) * .8f);
+        Set("BlinkLeft", _blink);
+        Set("BlinkRight", _blink);
         if (HasLips)
         {
-            foreach (var (name, weight) in Mouth.Shapes)
-                foreach (var (mesh, shape) in _lips[name]) mesh.SetBlendShapeValue(shape, weight);
+            foreach (var (name, weight) in Mouth.Shapes) Set(name, weight);
             return;
         }
         var open = Mouth.Jaw;
@@ -84,6 +99,11 @@ internal sealed class ClassicCreatureFace
         if (HasJaw) return;
         var nod = new Quaternion(_forward.Cross(Vector3.Up).Normalized(), -Dip * open);
         foreach (var (bone, _) in _heads) Turn(bone, InParent(bone, nod * Pose(bone)));
+    }
+
+    private void Set(string name, float weight)
+    {
+        foreach (var (mesh, shape) in _lips[name]) mesh.SetBlendShapeValue(shape, weight);
     }
 
     private Quaternion Towards(int bone, Vector3 forward, Vector3 target)

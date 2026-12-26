@@ -9,6 +9,7 @@ using OpenNV.Runtime.Presentation.Speech;
 if (args.Length is not (0 or 3)) throw new ArgumentException("Give no folders, or those of Fallout, Fallout 2 and Fallout: New Vegas.");
 
 Written.Check(ClassicPeople.Known);
+RecordedSpeech.MixedLine();
 Console.WriteLine($"OPENNV_CLASSIC_CAST_PASS people={ClassicPeople.Known.Count} unique=true voices=match words=known");
 if (args.Length == 0) return;
 
@@ -87,7 +88,8 @@ internal static class InTheirGame
 {
     internal static void Check(IFalloutClassicOwnedSource source, string campaign, string companion)
     {
-        var catalog = new ClassicMapCatalog(source, campaign);
+        using var catalog = new ClassicMapCatalog(source, campaign);
+        if (Environment.GetEnvironmentVariable("OPENNV_AUDIT_SPEECH") == "1") RecordedSpeech.Check(source, campaign);
         MapSounds.Check(catalog);
         var known = ClassicPeople.Known.Where(person => person.Campaign == campaign).ToArray();
         var scripts = Fallout1NativeLists.Read(catalog.Read("scripts/scripts.lst", out _))

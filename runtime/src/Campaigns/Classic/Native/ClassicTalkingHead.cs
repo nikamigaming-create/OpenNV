@@ -19,10 +19,11 @@ internal sealed partial class ClassicTalkingHead : SubViewport
     private readonly List<(VisualInstance3D Part, uint Layers)> _lit = [];
     private IClassicSpeaker _speaker = null!;
     private Vector3 _from;
+    private Vector3 _listener;
     private float _size;
 
     /// <summary>What the person in the picture looks at.</summary>
-    internal Vector3 Eye => _camera.GlobalPosition;
+    internal Vector3 Eye => _camera.GlobalPosition + (_listener - _from) * Distance * _size;
 
     /// <summary>Nobody can be shown who has no body in sight.</summary>
     internal static ClassicTalkingHead? Of(IClassicSpeaker? speaker, Vector3 listener, Camera3D world)
@@ -40,10 +41,17 @@ internal sealed partial class ClassicTalkingHead : SubViewport
             Scaling3DScale = 2,
             ProcessMode = ProcessModeEnum.Always,
             _speaker = speaker,
-            _from = ahead.Rotated(Vector3.Up, turn),
+            _listener = ahead.Rotated(Vector3.Up, turn),
+            _from = ahead.Rotated(Vector3.Up, turn + Mathf.DegToRad(speaker.Framing.Yaw)),
             // Giants are looked at from further off. Whoever sits is not smaller for it.
             _size = Math.Max(1, (speaker.FacePosition.Y - body.GlobalPosition.Y) / OrdinaryFace),
         };
+        var frame = speaker.Framing;
+        if (!float.IsFinite(frame.Scale) || frame.Scale <= 0 || !float.IsFinite(frame.Right) || !float.IsFinite(frame.Up) || !float.IsFinite(frame.Yaw))
+            throw new InvalidDataException("Invalid conversation framing.");
+        head._camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(frame.Scale * Mathf.Tan(Mathf.DegToRad(Fov / 2))));
+        head._camera.HOffset = frame.Right * head._size;
+        head._camera.VOffset = frame.Up * head._size;
         head._camera.CullMask = world.CullMask | PortraitLayer;
         head.Light(body);
         return head;

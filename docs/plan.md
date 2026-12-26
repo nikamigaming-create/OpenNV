@@ -2,7 +2,7 @@
 
 This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
-Work was paused on 26 December 2026: `handoff.md` says where to pick it up.
+Integration of the three older games is active in an isolated local checkout.
 
 ## What done means
 
@@ -144,6 +144,13 @@ lands only. People and creatures still come from records and encounters.
 
 ## The cast and the films of Fallout and Fallout 2
 
+**Partial.** The 32 supplied portrait sets have skinned Blender studies and
+five-angle views. These private studies stay on the owner's PC. Verified mesh
+weights do not establish likeness. The next check is each placed speaker in
+motion with the equipped outfit, the original line and its lighting. Keep the
+missing lip tracks visible in the speech audit. A speaker can use a recorded
+track on one line and the sound envelope on another.
+
 Everybody with recorded lines, every companion and everybody who trades is a
 person of their own: one look and one voice on every map, under their real name.
 Where the later games have nothing that fits, a new model is made. A recording
@@ -177,8 +184,11 @@ Vegas. For Fallout, Fallout 2 and Tactics alike:
 
 Each land has a grid of 110 squares and each Tactics mission one of about 25 m
 squares. A square passes only when somebody who did not build it says so from its
-pictures. **Open** in all three. The soil of Fallout and Fallout 2 towns is done;
-one Junktown view has been looked at.
+pictures. **Open** in all three. Fourteen selected views of Fallout's connected
+land rendered with altitude-dependent haze. The audit stalled at shutdown. The
+dry lake cracks are too regular from the air. Town paving, wall openings and
+the ground under furniture still require close inspection. The wildlife
+narration is recorded. Matching animal behaviour and the finished film remain open.
 
 ## Work order
 
