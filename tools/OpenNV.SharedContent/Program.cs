@@ -4,10 +4,11 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.SharedContent;
 using OpenNV.SharedContent.Creatures;
 using OpenNV.SharedContent.Items;
+using OpenNV.SharedContent.Missions;
 using OpenNV.SharedContent.People;
 using OpenNV.SharedContent.Talk;
 
-IContentModule[] modules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule()];
+IContentModule[] classicModules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule()], tacticsModules = [new MissionsModule()];
 
 try
 {
@@ -35,6 +36,7 @@ try
                 Shares OpenNV's content with other engines; docs/shared-content.md is the contract. Owned games are only read.
                 export <fallout-1|fallout-2> --install <folder> --stage <New Vegas data> --to <folder>
                        [--only <module>[/<part>],...] [--godot <program>] [--local-faces <file>]
+                export fallout-tactics --install <folder> --to <folder> [--only missions[/<part>],...]
                 check <folder> [--partial] [--package]
                 compare <older folder> <newer folder>
                 local-faces <older cast of T4WVR> <new local file outside this repository's Git>
@@ -52,7 +54,11 @@ catch (Exception error) when (error is ArgumentException or IOException or Inval
 
 void Export(string game, Options options)
 {
-    var request = new ExportRequest(game, options.Required("--install"), options.Required("--stage"), options.Required("--to"),
+    var isTactics = game == TacticsSource.Game;
+    var modules = isTactics ? tacticsModules : classicModules;
+    // Only the two older games are dressed with the data of New Vegas.
+    var stage = isTactics ? "" : options.Required("--stage");
+    var request = new ExportRequest(game, options.Required("--install"), stage, options.Required("--to"),
         options.Value("--godot"), options.Value("--local-faces"));
     var choices = options.Value("--only") is { } only
         ? only.Split(',').Select(ExportChoice.Parse).ToArray() : [.. modules.Select(module => new ExportChoice(module.Name))];

@@ -22,6 +22,14 @@ internal static class SharedIdentity
 
     internal static string Film(string game, string name) => $"{game}/film/{name}";
 
+    internal static string Mission(string game, string missionPath) => $"{game}/mission/{MapName(missionPath).Replace(' ', '_')}";
+
+    /// <summary>Somebody or something in a mission, by the number they have there.</summary>
+    internal static string InMission(string game, string missionPath, int slot) => $"{Mission(game, missionPath)}/{slot}";
+
+    /// <summary>A kind of person or thing in a mission, by the file that describes it. The path starts below the folder of all entities.</summary>
+    internal static string Entity(string game, string path) => $"{game}/entity/{path.ToLowerInvariant().Replace(' ', '_')}";
+
     /// <summary>The name of a map without its folder and ending, the way the export spells it.</summary>
     internal static string MapName(string mapPath) => Path.GetFileNameWithoutExtension(mapPath).ToLowerInvariant();
 }

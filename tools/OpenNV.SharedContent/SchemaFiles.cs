@@ -54,7 +54,7 @@ internal static class SchemaFiles
         var schema = SharedDocument.Spelling.GetJsonSchemaAsNode(type, new()
         {
             TreatNullObliviousAsNonNullable = true,
-            TransformSchemaNode = AddDescription,
+            TransformSchemaNode = (context, node) => AddDescription(context, WithoutNeedForNothing(node)),
         }).AsObject();
         schema["type"] = "object";
         schema["properties"]!.AsObject().Insert(0, "Schema", new JsonObject { ["const"] = kind.Schema });
@@ -64,6 +64,18 @@ internal static class SchemaFiles
         schema.Insert(0, "$schema", "https://json-schema.org/draft/2020-12/schema");
         return schema;
     }
+
+    /// <summary>A value that may be nothing is left out when it is, so nobody can count on it.</summary>
+    private static JsonNode WithoutNeedForNothing(JsonNode schema)
+    {
+        if (schema is not JsonObject { } rules || rules["required"] is not JsonArray required || rules["properties"] is not JsonObject properties) return schema;
+        var sure = required.Select(name => (string)name!).Where(name => !MayBeNothing(properties[name])).ToArray();
+        if (sure.Length > 0) rules["required"] = new JsonArray([.. sure.Select(name => (JsonNode)name)]);
+        else rules.Remove("required");
+        return schema;
+    }
+
+    private static bool MayBeNothing(JsonNode? value) => value?["type"] is JsonArray types && types.Any(type => (string?)type == "null");
 
     private static JsonNode AddDescription(JsonSchemaExporterContext context, JsonNode schema)
     {

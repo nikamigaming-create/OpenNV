@@ -1,6 +1,7 @@
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Missions;
 
 namespace OpenNV.SharedContent;
 
@@ -11,6 +12,7 @@ internal sealed record ExportRequest(string Game, string Install, string Stage, 
 internal sealed class ExportJob : IDisposable
 {
     private readonly Lazy<IFalloutClassicOwnedSource> _game;
+    private readonly Lazy<TacticsSource> _tactics;
     private readonly Lazy<RuntimeLiveContentSource> _stage;
     private readonly Lazy<FalloutPluginStack> _records;
 
@@ -21,6 +23,7 @@ internal sealed class ExportJob : IDisposable
         Folder = Path.Combine(Path.GetFullPath(request.To), request.Game);
         Staging = Path.Combine(Folder, ".staging");
         _game = new(() => NotedGameSource.Open(request.Game, request.Install));
+        _tactics = new(() => new(request.Install));
         _stage = new(() => RuntimeLiveContentSource.Open(request.Stage, RuntimeLiveContentSource.FalloutNewVegasGame,
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(request.Stage), includeImplicitPlugins: false));
         _records = new(() => FalloutPluginStack.Load(Stage.PluginSources));
@@ -42,6 +45,9 @@ internal sealed class ExportJob : IDisposable
 
     /// <summary>The owned classic game, read without noting what is read.</summary>
     internal IFalloutClassicOwnedSource Owned => _game.Value;
+
+    /// <summary>The owned Fallout Tactics, which is no classic game.</summary>
+    internal TacticsSource Tactics => _tactics.Value;
 
     /// <summary>The owned New Vegas data that dresses the old games.</summary>
     internal RuntimeLiveContentSource Stage => _stage.Value;
@@ -70,6 +76,7 @@ internal sealed class ExportJob : IDisposable
     {
         if (_records.IsValueCreated) _records.Value.Dispose();
         if (_game.IsValueCreated) _game.Value.Dispose();
+        if (_tactics.IsValueCreated) _tactics.Value.Dispose();
         if (_stage.IsValueCreated) _stage.Value.Dispose();
         if (Directory.Exists(Staging)) Directory.Delete(Staging, recursive: true);
     }

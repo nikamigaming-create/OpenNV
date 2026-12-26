@@ -29,6 +29,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
         ["talk"] = "talk",
         ["film"] = "films",
         ["mission"] = "missions",
+        ["entity"] = "missions",
     };
 
     /// <summary>Everything that is wrong. With partial, parts that were never exported are no fault.</summary>
@@ -157,7 +158,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     [GeneratedRegex(@"^opennv-shared/[a-z.-]+/v\d+\.\d+$")]
     private static partial Regex SchemaName();
 
-    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|critter|map|talk|film|mission)/\S+$")]
+    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|critter|map|talk|film|mission|entity)/\S+$")]
     private static partial Regex Identity();
 
     [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]

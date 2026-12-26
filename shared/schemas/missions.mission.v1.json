@@ -1,0 +1,3991 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.mission/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.mission/v1.0"
+  },
+  "Id": {
+   "type": "string"
+  },
+  "File": {
+   "type": "string"
+  },
+  "Game": {
+   "enum": [
+    "mission",
+    "skirmish",
+    "assault",
+    "captureTheFlag",
+    "scavenger"
+   ]
+  },
+  "MostPlayers": {
+   "type": "integer"
+  },
+  "IsBunker": {
+   "type": "boolean"
+  },
+  "AllowsVehicles": {
+   "type": "boolean"
+  },
+  "ForgetsTriggers": {
+   "type": "boolean"
+  },
+  "Light": {
+   "type": "object",
+   "properties": {
+    "First": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Second": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Along": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    }
+   },
+   "required": [
+    "First",
+    "Second",
+    "Along"
+   ],
+   "additionalProperties": false
+  },
+  "Scenery": {
+   "type": "object",
+   "properties": {
+    "Tiles": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "File": {
+        "type": "string"
+       },
+       "Size": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "Kind": {
+        "enum": [
+         "wall",
+         "floor",
+         "object",
+         "stair",
+         "roof",
+         null
+        ],
+        "default": null
+       },
+       "Matter": {
+        "enum": [
+         "stone",
+         "earth",
+         "metal",
+         "wood",
+         "liquid",
+         "snow",
+         null
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "File",
+       "Size"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Tile": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "From": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "To": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Traits": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Group": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "Tiles",
+    "Tile",
+    "From",
+    "To",
+    "Traits",
+    "Group"
+   ],
+   "additionalProperties": false
+  },
+  "Teams": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Enabled": {
+      "type": "boolean"
+     },
+     "Feelings": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "Number",
+     "Name",
+     "Enabled",
+     "Feelings"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Control": {
+      "enum": [
+       "scenery",
+       "computer",
+       "human"
+      ]
+     },
+     "Team": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Number",
+     "Name",
+     "Control",
+     "Team"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Seats": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Player": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Team": {
+      "type": "integer"
+     },
+     "Control": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Player",
+     "Name",
+     "Team",
+     "Control"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Zones": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "From": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "To": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Sound": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Name",
+     "From",
+     "To",
+     "Sound"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "People": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Is": {
+      "type": "object",
+      "properties": {
+       "Id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Kind": {
+        "type": "string"
+       },
+       "Name": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Shown": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "InnerName": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Tag": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Entity": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Type": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sprite": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sequence": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Player": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Position": {
+        "description": "Metres from the mission\u0027s origin. Missing for what somebody carries.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Turn": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Attached": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Trap": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Vehicle": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Colours": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Base": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "number"
+          },
+          "default": null
+         },
+         "Skin": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "number"
+          },
+          "default": null
+         },
+         "Hair": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "number"
+          },
+          "default": null
+         },
+         "Team": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "number"
+          },
+          "default": null
+         }
+        },
+        "additionalProperties": false,
+        "default": null
+       }
+      },
+      "required": [
+       "Kind"
+      ],
+      "additionalProperties": false
+     },
+     "Race": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "Gender": {
+      "enum": [
+       "male",
+       "female",
+       "neither"
+      ]
+     },
+     "Level": {
+      "type": "integer"
+     },
+     "State": {
+      "type": "object",
+      "properties": {
+       "Absent": {
+        "type": "boolean"
+       },
+       "Dead": {
+        "type": "boolean"
+       },
+       "Death": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Unconscious": {
+        "type": "boolean"
+       },
+       "Broken": {
+        "type": "boolean"
+       },
+       "Hurt": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "Posture": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "StartHeight": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "StandHeight": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Burrowed": {
+        "type": "boolean"
+       },
+       "TurretArmed": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "Absent",
+       "Dead",
+       "Unconscious",
+       "Broken",
+       "Hurt",
+       "Burrowed",
+       "TurretArmed"
+      ],
+      "additionalProperties": false
+     },
+     "Role": {
+      "type": "object",
+      "properties": {
+       "Recruiter": {
+        "type": "boolean"
+       },
+       "Quartermaster": {
+        "type": "boolean"
+       },
+       "General": {
+        "type": "boolean"
+       },
+       "Trades": {
+        "type": "boolean"
+       },
+       "PaysInScrip": {
+        "type": "boolean"
+       },
+       "Gambles": {
+        "type": "boolean"
+       },
+       "AlwaysFriend": {
+        "type": "boolean"
+       },
+       "ImmuneToFriends": {
+        "type": "boolean"
+       },
+       "LeavesWithMission": {
+        "type": "boolean"
+       },
+       "TellsTriggers": {
+        "type": "boolean"
+       },
+       "CanBeTipped": {
+        "type": "boolean"
+       },
+       "KnockDownChance": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "Recruiter",
+       "Quartermaster",
+       "General",
+       "Trades",
+       "PaysInScrip",
+       "Gambles",
+       "AlwaysFriend",
+       "ImmuneToFriends",
+       "LeavesWithMission",
+       "TellsTriggers",
+       "CanBeTipped"
+      ],
+      "additionalProperties": false
+     },
+     "Rank": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Reward": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Abilities": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Values": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "integer"
+        }
+       },
+       "Tagged": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Modifiers": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Values": {
+        "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+       },
+       "Tagged": {
+        "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+        "default": null
+       }
+      },
+      "required": [
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Now": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Health": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Action": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "Skill": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Experience": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Poison": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Radiation": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "FirstHand": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Is": {
+        "type": "object",
+        "properties": {
+         "Id": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "Kind": {
+          "type": "string"
+         },
+         "Name": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Shown": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "InnerName": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Tag": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Entity": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Type": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Sprite": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Sequence": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Player": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Position": {
+          "description": "Metres from the mission\u0027s origin. Missing for what somebody carries.",
+          "$ref": "#/properties/People/items/properties/Is/properties/Position",
+          "default": null
+         },
+         "Turn": {
+          "$ref": "#/properties/People/items/properties/Is/properties/Turn",
+          "default": null
+         },
+         "Attached": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Trap": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Vehicle": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Colours": {
+          "$ref": "#/properties/People/items/properties/Is/properties/Colours",
+          "default": null
+         }
+        },
+        "required": [
+         "Kind"
+        ],
+        "additionalProperties": false
+       },
+       "Count": {
+        "type": "integer"
+       },
+       "Weight": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Value": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "CanBeLooted": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "LeavesWithMission": {
+        "type": "boolean",
+        "default": false
+       },
+       "Requirements": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Values": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+         },
+         "Tagged": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+          "default": null
+         }
+        },
+        "required": [
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Effect": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Values": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+         },
+         "Tagged": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+          "default": null
+         }
+        },
+        "required": [
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Weapon": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Modes": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "object",
+           "properties": {
+            "Enabled": {
+             "type": "boolean"
+            },
+            "Name": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "Skill": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "Cost": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "Movement": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "RangeClass": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "Range": {
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "Spread": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "AmmoUse": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "DamageFactor": {
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "CriticalChance": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "KnockOverChance": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "KnockOverFactor": {
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "CanAim": {
+             "type": "boolean"
+            },
+            "HasProjectile": {
+             "type": "boolean"
+            },
+            "UsesItUp": {
+             "type": "boolean"
+            },
+            "HitSprite": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "HitSound": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "Flash": {
+             "type": [
+              "string",
+              "null"
+             ]
+            }
+           },
+           "required": [
+            "Enabled",
+            "CanAim",
+            "HasProjectile",
+            "UsesItUp"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "Type": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "LeastDamage": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "MostDamage": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Damage": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "SpecialDamage": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Radius": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Ammo": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Variant": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Magazine": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Sound": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Projectile": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Perk": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "CanBeRemoved": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "default": null
+         },
+         "BreaksUser": {
+          "type": "boolean",
+          "default": false
+         },
+         "Modifiers": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "Values": {
+            "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+           },
+           "Tagged": {
+            "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+            "default": null
+           }
+          },
+          "required": [
+           "Values"
+          ],
+          "additionalProperties": false,
+          "default": null
+         },
+         "Loaded": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "Is": {
+            "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Weight": {
+            "type": [
+             "number",
+             "null"
+            ],
+            "default": null
+           },
+           "Value": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "default": null
+           },
+           "CanBeLooted": {
+            "type": [
+             "boolean",
+             "null"
+            ],
+            "default": null
+           },
+           "LeavesWithMission": {
+            "type": "boolean",
+            "default": false
+           },
+           "Requirements": {
+            "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+            "default": null
+           },
+           "Effect": {
+            "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+            "default": null
+           },
+           "Weapon": {
+            "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+            "default": null
+           },
+           "Ammo": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Type": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Variant": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Damage": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "SpecialDamage": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "HitSound": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "HitSprite": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Armour": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Type": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Consumable": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Steps": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "Step": {
+                 "type": "string"
+                },
+                "Enabled": {
+                 "type": [
+                  "boolean",
+                  "null"
+                 ],
+                 "default": null
+                },
+                "Duration": {
+                 "type": [
+                  "integer",
+                  "null"
+                 ],
+                 "default": null
+                },
+                "DurationUnit": {
+                 "type": [
+                  "string",
+                  "null"
+                 ],
+                 "default": null
+                },
+                "Changes": {
+                 "type": [
+                  "object",
+                  "null"
+                 ],
+                 "properties": {
+                  "Values": {
+                   "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+                  },
+                  "Tagged": {
+                   "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+                   "default": null
+                  }
+                 },
+                 "required": [
+                  "Values"
+                 ],
+                 "additionalProperties": false,
+                 "default": null
+                },
+                "Points": {
+                 "type": [
+                  "object",
+                  "null"
+                 ],
+                 "additionalProperties": {
+                  "type": "integer"
+                 },
+                 "default": null
+                }
+               },
+               "required": [
+                "Step"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "Category": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Least": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             },
+             "Most": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             },
+             "Heals": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Addiction": {
+              "type": [
+               "object",
+               "null"
+              ],
+              "properties": {
+               "Step": {
+                "type": "string"
+               },
+               "Enabled": {
+                "type": [
+                 "boolean",
+                 "null"
+                ],
+                "default": null
+               },
+               "Duration": {
+                "type": [
+                 "integer",
+                 "null"
+                ],
+                "default": null
+               },
+               "DurationUnit": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "Changes": {
+                "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable/properties/Steps/items/properties/Changes",
+                "default": null
+               },
+               "Points": {
+                "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable/properties/Steps/items/properties/Points",
+                "default": null
+               }
+              },
+              "required": [
+               "Step"
+              ],
+              "additionalProperties": false,
+              "default": null
+             },
+             "ChanceOfAddiction": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             },
+             "OverdosePoints": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             }
+            },
+            "required": [
+             "Steps"
+            ],
+            "additionalProperties": false,
+            "default": null
+           },
+           "SkillAid": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Skill": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Uses": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "Left": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Book": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Skill": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Trap": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Type": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Difficulty": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "LeastDamage": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "MostDamage": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "Radius": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "Damage": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "SpecialDamage": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Variant": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "CriticalChance": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "HitSprite": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "Reach": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "Delay": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "Frequency": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "Armed": {
+              "type": "boolean"
+             },
+             "Hidden": {
+              "type": "boolean"
+             },
+             "SkillRoll": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             }
+            },
+            "required": [
+             "Armed",
+             "Hidden"
+            ],
+            "additionalProperties": false,
+            "default": null
+           },
+           "Holodisk": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Text": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Flag": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Team": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             },
+             "Shown": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           }
+          },
+          "required": [
+           "Is",
+           "Count"
+          ],
+          "additionalProperties": false,
+          "default": null
+         },
+         "Target": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         }
+        },
+        "required": [
+         "Modes"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Ammo": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+        "default": null
+       },
+       "Armour": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+        "default": null
+       },
+       "Consumable": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+        "default": null
+       },
+       "SkillAid": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+        "default": null
+       },
+       "Book": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+        "default": null
+       },
+       "Trap": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+        "default": null
+       },
+       "Holodisk": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+        "default": null
+       },
+       "Flag": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+        "default": null
+       }
+      },
+      "required": [
+       "Is",
+       "Count"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "SecondHand": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Is": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+       },
+       "Count": {
+        "type": "integer"
+       },
+       "Weight": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Value": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "CanBeLooted": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "LeavesWithMission": {
+        "type": "boolean",
+        "default": false
+       },
+       "Requirements": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+        "default": null
+       },
+       "Effect": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+        "default": null
+       },
+       "Weapon": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+        "default": null
+       },
+       "Ammo": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+        "default": null
+       },
+       "Armour": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+        "default": null
+       },
+       "Consumable": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+        "default": null
+       },
+       "SkillAid": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+        "default": null
+       },
+       "Book": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+        "default": null
+       },
+       "Trap": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+        "default": null
+       },
+       "Holodisk": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+        "default": null
+       },
+       "Flag": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+        "default": null
+       }
+      },
+      "required": [
+       "Is",
+       "Count"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Armour": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Is": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+       },
+       "Count": {
+        "type": "integer"
+       },
+       "Weight": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Value": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "CanBeLooted": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "LeavesWithMission": {
+        "type": "boolean",
+        "default": false
+       },
+       "Requirements": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+        "default": null
+       },
+       "Effect": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+        "default": null
+       },
+       "Weapon": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+        "default": null
+       },
+       "Ammo": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+        "default": null
+       },
+       "Armour": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+        "default": null
+       },
+       "Consumable": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+        "default": null
+       },
+       "SkillAid": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+        "default": null
+       },
+       "Book": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+        "default": null
+       },
+       "Trap": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+        "default": null
+       },
+       "Holodisk": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+        "default": null
+       },
+       "Flag": {
+        "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+        "default": null
+       }
+      },
+      "required": [
+       "Is",
+       "Count"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Instead": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     },
+     "Fists": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "Is": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+        },
+        "Count": {
+         "type": "integer"
+        },
+        "Weight": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "default": null
+        },
+        "Value": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "CanBeLooted": {
+         "type": [
+          "boolean",
+          "null"
+         ],
+         "default": null
+        },
+        "LeavesWithMission": {
+         "type": "boolean",
+         "default": false
+        },
+        "Requirements": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+         "default": null
+        },
+        "Effect": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+         "default": null
+        },
+        "Weapon": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+         "default": null
+        },
+        "Ammo": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+         "default": null
+        },
+        "Armour": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+         "default": null
+        },
+        "Consumable": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+         "default": null
+        },
+        "SkillAid": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+         "default": null
+        },
+        "Book": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+         "default": null
+        },
+        "Trap": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+         "default": null
+        },
+        "Holodisk": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+         "default": null
+        },
+        "Flag": {
+         "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+         "default": null
+        }
+       },
+       "required": [
+        "Is",
+        "Count"
+       ],
+       "additionalProperties": false
+      },
+      "default": null
+     },
+     "Things": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "Item": {
+         "type": "object",
+         "properties": {
+          "Is": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+          },
+          "Count": {
+           "type": "integer"
+          },
+          "Weight": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          },
+          "Value": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "CanBeLooted": {
+           "type": [
+            "boolean",
+            "null"
+           ],
+           "default": null
+          },
+          "LeavesWithMission": {
+           "type": "boolean",
+           "default": false
+          },
+          "Requirements": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+           "default": null
+          },
+          "Effect": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+           "default": null
+          },
+          "Weapon": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+           "default": null
+          },
+          "Ammo": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+           "default": null
+          },
+          "Armour": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+           "default": null
+          },
+          "Consumable": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+           "default": null
+          },
+          "SkillAid": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+           "default": null
+          },
+          "Book": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+           "default": null
+          },
+          "Trap": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+           "default": null
+          },
+          "Holodisk": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+           "default": null
+          },
+          "Flag": {
+           "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+           "default": null
+          }
+         },
+         "required": [
+          "Is",
+          "Count"
+         ],
+         "additionalProperties": false
+        },
+        "Count": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "Item",
+        "Count"
+       ],
+       "additionalProperties": false
+      },
+      "default": null
+     },
+     "SaysInPassing": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "SaysWhenAsked": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Mind": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Nature": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Tactic": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sneaks": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "TakesCover": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "Taunts": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Asleep": {
+        "type": "boolean",
+        "default": false
+       },
+       "WantedItem": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "TargetRating": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Orders": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Is",
+     "Gender",
+     "Level",
+     "State",
+     "Role"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Items": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/People/items/properties/Fists/items"
+   }
+  },
+  "Hidden": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/People/items/properties/Fists/items"
+   }
+  },
+  "Fixtures": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Is": {
+      "type": "object",
+      "properties": {
+       "Id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Kind": {
+        "type": "string"
+       },
+       "Name": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Shown": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "InnerName": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Tag": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Entity": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Type": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sprite": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sequence": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Player": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Position": {
+        "description": "Metres from the mission\u0027s origin. Missing for what somebody carries.",
+        "$ref": "#/properties/People/items/properties/Is/properties/Position",
+        "default": null
+       },
+       "Turn": {
+        "$ref": "#/properties/People/items/properties/Is/properties/Turn",
+        "default": null
+       },
+       "Attached": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Trap": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Vehicle": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Colours": {
+        "$ref": "#/properties/People/items/properties/Is/properties/Colours",
+        "default": null
+       }
+      },
+      "required": [
+       "Kind"
+      ],
+      "additionalProperties": false
+     },
+     "Container": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Lock": {
+        "type": "object",
+        "properties": {
+         "Locked": {
+          "type": "boolean"
+         },
+         "CanBeLocked": {
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "UnlockChance": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "Locked"
+        ],
+        "additionalProperties": false
+       },
+       "Open": {
+        "type": "boolean"
+       },
+       "AlwaysOpen": {
+        "type": "boolean"
+       },
+       "Sounds": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "MostWeight": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Things": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "$ref": "#/properties/People/items/properties/Things/items"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Lock",
+       "Open",
+       "AlwaysOpen"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Door": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Lock": {
+        "type": "object",
+        "properties": {
+         "Locked": {
+          "type": "boolean"
+         },
+         "CanBeLocked": {
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "UnlockChance": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "Locked"
+        ],
+        "additionalProperties": false
+       },
+       "Turns": {
+        "type": "boolean"
+       },
+       "Open": {
+        "type": "boolean"
+       },
+       "OpensOutwards": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "ClosesAgain": {
+        "type": "boolean"
+       },
+       "TimeOpen": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "OpensByItself": {
+        "type": "boolean"
+       },
+       "Sensor": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "IsTrapdoor": {
+        "type": "boolean"
+       },
+       "IsLaser": {
+        "type": "boolean"
+       },
+       "Broken": {
+        "type": "boolean"
+       },
+       "Reusable": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "Sounds": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "Lock",
+       "Turns",
+       "Open",
+       "ClosesAgain",
+       "OpensByItself",
+       "IsTrapdoor",
+       "IsLaser",
+       "Broken"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Switch": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "On": {
+        "type": "boolean"
+       },
+       "Sounds": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "KeyTag": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Reusable": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "TakesBrains": {
+        "type": "boolean"
+       },
+       "Difficulty": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "On",
+       "TakesBrains"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Lamp": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Radius": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "First": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Second": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Period": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Pattern": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Repeats": {
+        "type": "boolean",
+        "default": false
+       },
+       "Low": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "High": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Arc": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "OnlyAtNight": {
+        "type": "boolean",
+        "default": false
+       },
+       "CanBeSwitched": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "HasFog": {
+        "type": "boolean",
+        "default": false
+       },
+       "Fog": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "Start": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Type": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Team": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "Waypoint": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Number": {
+        "type": "integer"
+       },
+       "Next": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Pause": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "Action": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "RepeatsAction": {
+        "type": "boolean"
+       },
+       "Looks": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "Number",
+       "RepeatsAction",
+       "Looks"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Breakable": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Leaves": {
+        "type": "boolean"
+       },
+       "Metal": {
+        "type": "boolean"
+       },
+       "Abilities": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Values": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+         },
+         "Tagged": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+          "default": null
+         }
+        },
+        "required": [
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Now": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Health": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Action": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "Skill": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Experience": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Poison": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Radiation": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "additionalProperties": false,
+        "default": null
+       },
+       "Radius": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "LeastDamage": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "MostDamage": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Damage": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "SpecialDamage": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Variant": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "On": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "default": null
+       },
+       "Sounds": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Leaves",
+       "Metal"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Vehicle": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "HasGunner": {
+        "type": "boolean"
+       },
+       "Type": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Passengers": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Acceleration": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Speed": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "RunSpeed": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "TurningRate": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Width": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Length": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Height": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Button": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Requirements": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Values": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+         },
+         "Tagged": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+          "default": null
+         }
+        },
+        "required": [
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Abilities": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Values": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Values"
+         },
+         "Tagged": {
+          "$ref": "#/properties/People/items/properties/Abilities/properties/Tagged",
+          "default": null
+         }
+        },
+        "required": [
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Now": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Health": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Action": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "Skill": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Experience": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Poison": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "Radiation": {
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "additionalProperties": false,
+        "default": null
+       },
+       "Weapon": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Is": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Is"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Weight": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Value": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "CanBeLooted": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "default": null
+         },
+         "LeavesWithMission": {
+          "type": "boolean",
+          "default": false
+         },
+         "Requirements": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Requirements",
+          "default": null
+         },
+         "Effect": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Effect",
+          "default": null
+         },
+         "Weapon": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon",
+          "default": null
+         },
+         "Ammo": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Ammo",
+          "default": null
+         },
+         "Armour": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Armour",
+          "default": null
+         },
+         "Consumable": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Consumable",
+          "default": null
+         },
+         "SkillAid": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/SkillAid",
+          "default": null
+         },
+         "Book": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Book",
+          "default": null
+         },
+         "Trap": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Trap",
+          "default": null
+         },
+         "Holodisk": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Holodisk",
+          "default": null
+         },
+         "Flag": {
+          "$ref": "#/properties/People/items/properties/FirstHand/properties/Weapon/properties/Loaded/properties/Flag",
+          "default": null
+         }
+        },
+        "required": [
+         "Is",
+         "Count"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Things": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "$ref": "#/properties/People/items/properties/Things/items"
+        },
+        "default": null
+       },
+       "Needed": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "HasGunner"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Radiation": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Radius": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "Deathtrap": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Damage": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Points": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "Pause": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "Moves": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "Moves"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Effect": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Sprite": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Light": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Sound": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "MostDelay": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "PowerNode": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "HitPoints": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "ArmourClass": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "Scenery": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "On": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "default": null
+     },
+     "Overlay": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Current": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "Current"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Is"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Orders": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Is": {
+      "type": "object",
+      "properties": {
+       "Id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Kind": {
+        "type": "string"
+       },
+       "Name": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Shown": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "InnerName": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Tag": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Entity": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Type": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sprite": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Sequence": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Player": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Position": {
+        "description": "Metres from the mission\u0027s origin. Missing for what somebody carries.",
+        "$ref": "#/properties/People/items/properties/Is/properties/Position",
+        "default": null
+       },
+       "Turn": {
+        "$ref": "#/properties/People/items/properties/Is/properties/Turn",
+        "default": null
+       },
+       "Attached": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Trap": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Vehicle": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Colours": {
+        "$ref": "#/properties/People/items/properties/Is/properties/Colours",
+        "default": null
+       }
+      },
+      "required": [
+       "Kind"
+      ],
+      "additionalProperties": false
+     },
+     "Movement": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Target": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "MovePriority": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Aggression": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Mobility": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Communication": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "MoveTogether": {
+      "type": "boolean",
+      "default": false
+     },
+     "Zone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Retreat": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "NeverLeavesZone": {
+      "type": "boolean",
+      "default": false
+     },
+     "Start": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Follows": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Is"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Triggers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Period": {
+      "type": "number"
+     },
+     "Again": {
+      "type": "boolean"
+     },
+     "Conditions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Do": {
+         "type": "string"
+        },
+        "With": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "object",
+          "properties": {
+           "Name": {
+            "type": "string"
+           },
+           "Text": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "default": null
+           },
+           "Number": {
+            "type": [
+             "number",
+             "null"
+            ],
+            "default": null
+           },
+           "Switch": {
+            "type": [
+             "boolean",
+             "null"
+            ],
+            "default": null
+           },
+           "Texts": {
+            "type": [
+             "array",
+             "null"
+            ],
+            "items": {
+             "type": "string"
+            },
+            "default": null
+           },
+           "Side": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Whose": {
+              "enum": [
+               "everybody",
+               "player",
+               "allies",
+               "enemies",
+               "neutral"
+              ]
+             },
+             "Player": {
+              "type": "integer"
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Amount": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Comparison": {
+              "enum": [
+               "lessThan",
+               "moreThan",
+               "exactly"
+              ]
+             },
+             "Least": {
+              "type": "integer"
+             },
+             "Most": {
+              "type": "integer"
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Time": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Reckoning": {
+              "enum": [
+               "setTo",
+               "add",
+               "subtract"
+              ]
+             },
+             "Least": {
+              "type": "integer"
+             },
+             "Most": {
+              "type": "integer"
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Quantity": {
+            "type": [
+             "object",
+             "null"
+            ],
+            "properties": {
+             "Kind": {
+              "type": "string"
+             },
+             "Which": {
+              "type": "string"
+             }
+            },
+            "additionalProperties": false,
+            "default": null
+           },
+           "Mission": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "default": null
+           }
+          },
+          "required": [
+           "Name"
+          ],
+          "additionalProperties": false
+         },
+         "default": null
+        }
+       },
+       "required": [
+        "Do"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Actions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/properties/Triggers/items/properties/Conditions/items"
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Period",
+     "Again",
+     "Conditions",
+     "Actions"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Speeches": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "InWindow": {
+      "type": "boolean"
+     },
+     "Lines": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Key": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Text": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Voice": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Event": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "Speakers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Event": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "InWindow",
+     "Lines",
+     "Speakers"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Reports": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Speeches/items/properties/Lines/items"
+   }
+  },
+  "Marks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "X": {
+      "type": "integer"
+     },
+     "Y": {
+      "type": "integer"
+     },
+     "Text": {
+      "type": "string"
+     },
+     "Kind": {
+      "type": "integer"
+     },
+     "First": {
+      "type": "integer"
+     },
+     "Second": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "X",
+     "Y",
+     "Text",
+     "Kind",
+     "First",
+     "Second"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Sounds": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Shuffled": {
+      "type": "boolean"
+     },
+     "Volume": {
+      "type": "integer"
+     },
+     "VolumeSpread": {
+      "type": "number"
+     },
+     "PitchSpread": {
+      "type": "number"
+     },
+     "Looping": {
+      "type": "boolean"
+     },
+     "Least": {
+      "type": "integer"
+     },
+     "Most": {
+      "type": "integer"
+     },
+     "Time": {
+      "enum": [
+       "always",
+       "day",
+       "dawn",
+       "dusk",
+       "night"
+      ]
+     },
+     "Except": {
+      "type": "boolean"
+     },
+     "Silent": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Zone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Position": {
+      "description": "Metres from the mission\u0027s origin.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "number"
+      },
+      "default": null
+     },
+     "Near": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Far": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Files",
+     "Shuffled",
+     "Volume",
+     "VolumeSpread",
+     "PitchSpread",
+     "Looping",
+     "Least",
+     "Most",
+     "Time",
+     "Except",
+     "Silent"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Stingers": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "Name": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "default": null
+  },
+  "Briefing": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Key": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    },
+    "Text": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    },
+    "Voice": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    },
+    "Event": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    }
+   },
+   "additionalProperties": false,
+   "default": null
+  },
+  "Music": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "default": null
+  },
+  "FromHour": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "default": null
+  }
+ },
+ "required": [
+  "Schema",
+  "Id",
+  "File",
+  "Game",
+  "MostPlayers",
+  "IsBunker",
+  "AllowsVehicles",
+  "ForgetsTriggers",
+  "Light",
+  "Scenery",
+  "Teams",
+  "Players",
+  "Seats",
+  "Zones",
+  "People",
+  "Items",
+  "Hidden",
+  "Fixtures",
+  "Orders",
+  "Triggers",
+  "Speeches",
+  "Reports",
+  "Marks",
+  "Sounds",
+  "Stingers"
+ ],
+ "additionalProperties": false
+}

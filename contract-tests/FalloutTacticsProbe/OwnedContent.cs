@@ -85,7 +85,7 @@ internal static class OwnedContent
     private static void Tell(string name, TacticsMissionContent[] missions)
     {
         int Sum(Func<TacticsMissionContent, int> count) => missions.Sum(count);
-        Console.WriteLine($"{name}: missions={missions.Length} entities={Sum(mission => mission.File.Entities.Count)} actors={Sum(mission => mission.Actors.Count)} items={Sum(mission => mission.Items.Count)}"
+        Console.WriteLine($"{name}: missions={missions.Length} entities={Sum(mission => mission.File.Entities.Count)} actors={Sum(mission => mission.Actors.Count)} items={Sum(mission => mission.Items.Count)} hidden={Sum(mission => mission.Hidden.Count)}"
             + $" fixtures={Sum(mission => mission.Fixtures.Count)} orders={Sum(mission => mission.Orders.Count)} players={Sum(mission => mission.File.Players.Count)} zones={Sum(mission => mission.File.Zones.Count)}"
             + $" speeches={Sum(mission => mission.File.Speeches.Count)} marks={Sum(mission => mission.File.Marks.Count)} sounds={Sum(mission => mission.File.Rules.Sounds.Count)} triggers={Sum(mission => mission.Rules.Count)}"
             + $" conditions={Sum(mission => mission.Rules.Sum(rule => rule.Conditions.Count))} actions={Sum(mission => mission.Rules.Sum(rule => rule.Actions.Count))}");
