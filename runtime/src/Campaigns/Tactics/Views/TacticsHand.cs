@@ -162,6 +162,8 @@ internal sealed partial class TacticsHand : Node3D
         {
             case InputEventKey { Pressed: false } key: _held.Remove(key.Keycode); break;
             case InputEventKey { Echo: false } key when _isFree: Press(key); break;
+            // The keys that open windows also lead from one to the other and close them.
+            case InputEventKey { Echo: false } key: _controls.Do([.. _keys.FunctionsOf(key).Where(TacticsWindows.IsWindow)]); break;
             case InputEventMouseButton button when _isFree && IsAbove: Press(button); break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when _isFree: Strike(); break;
             case InputEventMouseMotion motion when _isFree && IsAbove: Move(motion); break;

@@ -272,6 +272,13 @@ internal sealed class TacticsPlay
         return gear;
     }
 
+    /// <summary>Takes some off a heap, which stays where it is with the rest.</summary>
+    internal TacticsGear Split(TacticsGear heap, int count)
+    {
+        heap.Count -= count;
+        return Bring(TacticsLuggage.Of(heap) with { Count = count });
+    }
+
     internal void Clear(TacticsStore store)
     {
         if (store.Lies && store.Items.Count == 0) _stores.Remove(store.Slot);

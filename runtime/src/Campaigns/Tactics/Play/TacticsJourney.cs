@@ -110,7 +110,7 @@ internal sealed class TacticsJourney
     }
 
     internal TacticsTrade Trade(TacticsPlay play, TacticsSoldier buyer, TacticsSoldier trader) =>
-        new(play, buyer, trader, _outfitter.Money(trader.Sheet.PaysInScrip), _outfitter.Money(!trader.Sheet.PaysInScrip));
+        new(play, buyer, trader, _outfitter.Money(scrip: true), _outfitter.Money(scrip: false));
 
     /// <summary>For whoever begins without a mission that came before.</summary>
     internal void Begin(IEnumerable<string> companions) => _squad.AddRange(companions.Select(_outfitter.Recruit));

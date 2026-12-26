@@ -45,6 +45,7 @@ internal sealed partial class TacticsDesk : CanvasLayer
         var mouse = (isWithin ? _front.Size / 2 : _front.GetLocalMousePosition()).Floor();
         var over = isWithin ? null : GetViewport().GuiGetHoveredControl();
         _hint.Advance(over, mouse, _front.Size, delta);
-        _cursor.Show(over is null || Pointing.AlsoOnWindows ? Pointing : TacticsPointing.Plain, mouse);
+        if (TacticsLoad.In(GetViewport()) is { } load) _cursor.Show(TacticsPointing.Drags, mouse, load.Gear.Kind.Sprite);
+        else _cursor.Show(over is null || Pointing.AlsoOnWindows ? Pointing : TacticsPointing.Plain, mouse, null);
     }
 }

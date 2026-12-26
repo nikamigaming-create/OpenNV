@@ -1,72 +1,59 @@
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
-/// <summary>Buying from and selling to somebody. The game's files say what things are worth, but not what traders make of it: that is our own.</summary>
-/// <param name="money">What the trader pays with. They take the other kind too.</param>
-internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, TacticsSoldier trader, TacticsGearKind money, TacticsGearKind otherMoney)
+/// <summary>
+/// Barter with somebody: what each side gives lies on a table until both agree. The game's files say what things are worth, but not what traders make of it: that is our own.
+/// </summary>
+/// <param name="money">What counts for as much as is written on it: the money of the wasteland and that of the Brotherhood.</param>
+internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, TacticsSoldier trader, params TacticsGearKind[] money)
 {
     private const float MostAsked = 1.5f, LeastPaid = .25f, MostPaid = .5f;
-    private const int GoodBarter = 100, RoundsEachTime = 10;
+    private const int GoodBarter = 100;
 
     private readonly float _skill = Math.Clamp(buyer.Sheet.Skill(TacticsSkill.Barter), 0, GoodBarter) / (float)GoodBarter;
+    private readonly List<TacticsGear> _given = [], _wanted = [];
 
+    internal TacticsSoldier Buyer => buyer;
     internal TacticsSoldier Trader => trader;
 
-    /// <summary>What the buyer has to pay with.</summary>
-    internal int Purse => buyer.Pack.Where(IsMoney).Sum(gear => gear.Count);
+    /// <summary>What each side lays on the table. It belongs to its owner until they agree.</summary>
+    internal IReadOnlyList<TacticsGear> Given => _given;
+    internal IReadOnlyList<TacticsGear> Wanted => _wanted;
 
-    internal IEnumerable<TacticsGear> Wares => trader.Pack.Where(gear => !IsMoney(gear));
-    internal IEnumerable<TacticsGear> Offered => buyer.Pack.Where(gear => !IsMoney(gear));
+    internal TacticsShelf GivenShelf => new TacticsHeapShelf(_given) { Owner = buyer };
+    internal TacticsShelf WantedShelf => new TacticsHeapShelf(_wanted) { Owner = trader };
 
-    /// <summary>How many of a heap change hands at once.</summary>
-    internal static int Lot(TacticsGear gear) => Math.Min(gear.Count, gear.Kind.Ammunition is null ? 1 : RoundsEachTime);
+    /// <summary>What the trader makes of what they are offered.</summary>
+    internal int Worth => _given.Sum(gear => IsMoney(gear) ? gear.Count : (int)(gear.Kind.Value * gear.Count * float.Lerp(LeastPaid, MostPaid, _skill)));
 
-    internal int CostOf(TacticsGear gear) => Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * Lot(gear) * float.Lerp(MostAsked, 1, _skill)));
+    /// <summary>What the trader asks for what is wanted of them.</summary>
+    internal int Price => _wanted.Sum(gear => IsMoney(gear) ? gear.Count : Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * gear.Count * float.Lerp(MostAsked, 1, _skill))));
 
-    internal int WorthOf(TacticsGear gear) => (int)(gear.Kind.Value * Lot(gear) * float.Lerp(LeastPaid, MostPaid, _skill));
-
-    /// <summary>Says no when it is too dear or too heavy.</summary>
-    internal bool Buy(TacticsGear gear)
+    /// <summary>Changes the things on the table over if the trader agrees. Says no when they do not, or when it is too much to carry.</summary>
+    internal bool Offer()
     {
-        var (cost, lot) = (CostOf(gear), Lot(gear));
-        if (cost > Purse) return false;
-        if (buyer.Weight + gear.Kind.Weight * lot > buyer.MostWeight)
+        if (Worth < Price) return false;
+        if (buyer.Weight + _wanted.Sum(gear => gear.Weight) > buyer.MostWeight)
         {
             play.Tell(new TacticsRefused(buyer.Slot, TacticsRefusal.TooHeavy));
             return false;
         }
-        Pay(cost);
-        buyer.Stow(Part(trader, gear, lot));
+        Hand(_given, trader);
+        Hand(_wanted, buyer);
         return true;
     }
 
-    internal void Sell(TacticsGear gear)
+    /// <summary>Everybody takes back what is theirs.</summary>
+    internal void Clear()
     {
-        var (worth, lot) = (WorthOf(gear), Lot(gear));
-        trader.Stow(Part(buyer, gear, lot));
-        if (worth > 0) buyer.Stow(play.Bring(new(money, worth, 0, 0, null)));
+        Hand(_given, buyer);
+        Hand(_wanted, trader);
     }
 
-    private bool IsMoney(TacticsGear gear) => gear.Kind.Name == money.Name || gear.Kind.Name == otherMoney.Name;
-
-    private void Pay(int cost)
+    private static void Hand(List<TacticsGear> things, TacticsSoldier owner)
     {
-        foreach (var heap in buyer.Pack.Where(IsMoney).ToArray())
-        {
-            var paid = Math.Min(cost, heap.Count);
-            (heap.Count, cost) = (heap.Count - paid, cost - paid);
-            if (heap.Count == 0) buyer.Pack.Remove(heap);
-        }
+        foreach (var gear in things) owner.Stow(gear);
+        things.Clear();
     }
 
-    /// <summary>Takes some of a heap out of somebody's pack, or all of it.</summary>
-    private TacticsGear Part(TacticsSoldier owner, TacticsGear gear, int count)
-    {
-        if (count == gear.Count)
-        {
-            owner.Pack.Remove(gear);
-            return gear;
-        }
-        gear.Count -= count;
-        return play.Bring(TacticsLuggage.Of(gear) with { Count = count });
-    }
+    private bool IsMoney(TacticsGear gear) => money.Any(kind => kind.Name == gear.Kind.Name);
 }

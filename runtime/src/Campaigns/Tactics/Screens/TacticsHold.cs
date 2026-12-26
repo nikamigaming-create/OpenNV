@@ -9,21 +9,24 @@ internal sealed partial class TacticsHold : BaseButton, ITacticsExplained
     private const int GaugeTall = 38;
     private static readonly Color Idle = new(.44f, .44f, .44f), GaugeBright = Color.Color8(117, 205, 78), GaugeDark = Color.Color8(20, 108, 0);
 
-    private readonly record struct Shown(TacticsGear? Gear, int Count, int Left, string Mode, int Points, bool IsActive);
+    private readonly record struct Shown(TacticsGear? Gear, int Count, int Left, string Mode, int Points, bool IsActive, bool IsCarried);
 
     private readonly TacticsPieces _pieces;
     private readonly string _side;
     // Everything in the right hand stands a little farther to the left.
     private readonly float _shift;
     private readonly TacticsButton _aim;
+    private readonly TacticsHaul _haul;
     private Shown _shown;
+    // Null while nobody is chosen.
+    private TacticsShelf? _shelf;
 
     internal event Action? Turned;
 
     /// <param name="side">The letter its pictures begin with: l or r.</param>
-    internal TacticsHold(TacticsPieces pieces, string side, float left, Action pressed, Action aim)
+    internal TacticsHold(TacticsPieces pieces, TacticsHaul haul, string side, float left, Action pressed, Action aim)
     {
-        (_pieces, _side, _shift) = (pieces, side, side == "r" ? -3 : 0);
+        (_pieces, _haul, _side, _shift) = (pieces, haul, side, side == "r" ? -3 : 0);
         (Position, Size, FocusMode) = (new(left, 50), new(142, 71), FocusModeEnum.None);
         Pressed += () =>
         {
@@ -50,8 +53,9 @@ internal sealed partial class TacticsHold : BaseButton, ITacticsExplained
     }
 
     /// <param name="aims">Whether attacks go to one part of the body, which costs a point more.</param>
-    internal void Advance(TacticsSoldier? soldier, int hand, bool aims)
+    internal void Advance(TacticsPlay play, TacticsSoldier? soldier, int hand, bool aims)
     {
+        _shelf = soldier is null ? null : new TacticsHandShelf(play, soldier, hand);
         var isActive = soldier?.ActiveHand == hand;
         // Whoever has nothing in the hand they use strikes with it.
         var gear = soldier?.Hands[hand] ?? (isActive ? soldier!.Fist : null);
@@ -61,11 +65,17 @@ internal sealed partial class TacticsHold : BaseButton, ITacticsExplained
         _aim.SetPressedNoSignal(aims);
         var points = mode is not null ? mode.ActionPoints + (aims && canAim ? 1 : 0) : gear?.Kind.Kit is null ? 0 : TacticsHandwork.Points;
         var name = mode?.Name ?? (gear?.Kind.Kit is null ? "" : "useOn");
-        var shown = new Shown(gear, gear?.Count ?? 0, gear?.Left ?? 0, name, points, isActive);
+        var shown = new Shown(gear, gear?.Count ?? 0, gear?.Left ?? 0, name, points, isActive, gear is not null && gear == TacticsLoad.In(GetViewport())?.Gear);
         if (shown == _shown) return;
         _shown = shown;
         QueueRedraw();
     }
+
+    public override Variant _GetDragData(Vector2 atPosition) => _shelf?.Things is [var held] ? new TacticsLoad(_shelf, held) : default(Variant);
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => _shelf is not null && data.AsGodotObject() is TacticsLoad;
+
+    public override void _DropData(Vector2 atPosition, Variant data) => _haul.Move((TacticsLoad)data.AsGodotObject(), _shelf!);
 
     public override void _GuiInput(InputEvent happening)
     {
@@ -86,7 +96,7 @@ internal sealed partial class TacticsHold : BaseButton, ITacticsExplained
         if (_shown.Points > 0) type.Write(this, new(7 + _shift, 51), $"{_shown.Points}{_pieces.Text("weapon", "mode_AP")}", TacticsInks.Plate);
         // The thing lies upon the words, with its lower edge always at the same height.
         const float Ground = 61;
-        if (_pieces.Art.Item(gear.Kind.Sprite, large: true) is { } item) DrawTexture(item.Picture, new(item.At.X + _shift, Ground - item.Picture.GetHeight()));
+        if (!_shown.IsCarried) _pieces.Art.Item(gear.Kind.Sprite, large: true)?.Draw(this, new(_shift, Ground));
         if (Share(gear) is { } share) DrawGauge(share);
     }
 

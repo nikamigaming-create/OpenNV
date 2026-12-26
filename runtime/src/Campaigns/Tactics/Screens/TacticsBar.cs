@@ -31,10 +31,13 @@ internal sealed partial class TacticsBar : Control
     /// <summary>The player wants to see somebody.</summary>
     internal event Action<TacticsSoldier>? Sought;
 
+    /// <summary>Something was dropped on somebody's tab.</summary>
+    internal event Action<TacticsLoad, TacticsSoldier>? Given;
+
     internal TacticsDisplay Display => _display;
 
     /// <param name="perform">Does what a button asks for, by the name the game has for it.</param>
-    internal TacticsBar(TacticsPieces pieces, TacticsChart chart, Func<string, string> nameOf, Action<string> perform)
+    internal TacticsBar(TacticsPieces pieces, TacticsHaul haul, TacticsChart chart, Func<string, string> nameOf, Action<string> perform)
     {
         (_pieces, _nameOf, _do) = (pieces, nameOf, perform);
         (Position, MouseFilter) = (new(Left, Top), MouseFilterEnum.Ignore);
@@ -42,7 +45,7 @@ internal sealed partial class TacticsBar : Control
         AddChild(_display = new(pieces, chart));
         AddChild(Face(pieces, out _face, out _health, out _armour));
         AddChild(_lights = new(pieces.Art) { Position = new(480, 34), Help = pieces.Help("actionPoints") });
-        _hands = [Hand("l", 0, 458), Hand("r", 1, 612)];
+        _hands = [Hand(haul, "l", 0, 458), Hand(haul, "r", 1, 612)];
         _stances = new()
         {
             [TacticsStance.Stand] = Stance("stand", 48),
@@ -75,9 +78,9 @@ internal sealed partial class TacticsBar : Control
         return hole;
     }
 
-    private TacticsHold Hand(string side, int number, float left)
+    private TacticsHold Hand(TacticsHaul haul, string side, int number, float left)
     {
-        var hand = new TacticsHold(_pieces, side, left, () => _do(IsInUse(number) ? "reload" : "swapHands"), () => _do("toggleTargettedShot"));
+        var hand = new TacticsHold(_pieces, haul, side, left, () => _do(IsInUse(number) ? "reload" : "swapHands"), () => _do("toggleTargettedShot"));
         hand.Turned += () => _do(IsInUse(number) ? "cycleWeaponModes" : "swapHands");
         AddChild(hand);
         return hand;
@@ -140,7 +143,7 @@ internal sealed partial class TacticsBar : Control
         _face.Show(soldier?.Sheet.Name);
         (_health.Text, _armour.Text) = (soldier is null ? "" : $"{soldier.HitPoints}HP", soldier is null ? "" : $"{soldier.ArmorClass}AC");
         _lights.Show((int)(soldier?.ActionPoints ?? 0), soldier?.Sheet.MostActionPoints ?? 0);
-        for (var hand = 0; hand < _hands.Length; hand++) _hands[hand].Advance(soldier, hand, aims);
+        for (var hand = 0; hand < _hands.Length; hand++) _hands[hand].Advance(play, soldier, hand, aims);
         foreach (var (stance, button) in _stances) button.SetPressedNoSignal(soldier?.Stance == stance);
         foreach (var (sentry, button) in _sentries)
         {
@@ -165,6 +168,7 @@ internal sealed partial class TacticsBar : Control
             var tab = new TacticsTab(_pieces, members[place], _nameOf(members[place].Sheet.Name), number) { Position = new(First + Step * place, 0) };
             tab.Pressed += () => Choose(number);
             tab.Sought += soldier => Sought?.Invoke(soldier);
+            tab.Given += (load, soldier) => Given?.Invoke(load, soldier);
             _tabs.Add(tab);
             AddChild(tab);
         }

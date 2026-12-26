@@ -20,12 +20,15 @@ internal sealed partial class TacticsTab : BaseButton, ITacticsExplained
     /// <summary>The player wants to see them.</summary>
     internal event Action<TacticsSoldier>? Sought;
 
+    /// <summary>Something was dropped on the tab, for them.</summary>
+    internal event Action<TacticsLoad, TacticsSoldier>? Given;
+
     public string Help
     {
         get
         {
-            if (Soldier.IsDead) return Filled(_pieces.Help("squadmember_dead"), _name);
-            return Filled(_pieces.Help("squadmember"), _name, Soldier.HitPoints, Soldier.Sheet.MostHitPoints, _number);
+            if (Soldier.IsDead) return TacticsPieces.Filled(_pieces.Help("squadmember_dead"), _name);
+            return TacticsPieces.Filled(_pieces.Help("squadmember"), _name, Soldier.HitPoints, Soldier.Sheet.MostHitPoints, _number);
         }
     }
 
@@ -37,17 +40,6 @@ internal sealed partial class TacticsTab : BaseButton, ITacticsExplained
 
     private static Color Shade(byte red, byte green, byte blue) => Color.Color8(red, green, blue);
 
-    /// <summary>The texts have a sign like %s or %d wherever something is to be filled in.</summary>
-    private static string Filled(string text, params object[] values)
-    {
-        foreach (var value in values)
-        {
-            var at = text.IndexOf('%');
-            text = text[..at] + value + text[(at + 2)..];
-        }
-        return text;
-    }
-
     internal void Advance(bool isChosen)
     {
         if (_isChosen == isChosen && _health == Soldier.HitPoints) return;
@@ -57,10 +49,12 @@ internal sealed partial class TacticsTab : BaseButton, ITacticsExplained
 
     public override void _GuiInput(InputEvent happening)
     {
-        if (happening is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
-        Sought?.Invoke(Soldier);
-        AcceptEvent();
+        if (happening is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left }) Sought?.Invoke(Soldier);
     }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => !Soldier.IsDead && data.AsGodotObject() is TacticsLoad;
+
+    public override void _DropData(Vector2 atPosition, Variant data) => Given?.Invoke((TacticsLoad)data.AsGodotObject(), Soldier);
 
     public override void _Draw()
     {

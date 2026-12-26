@@ -25,7 +25,12 @@ internal sealed partial class TacticsWindows : Control
     // Whom one of the squad has spoken to, for the window that comes after the talk.
     private (TacticsSoldier Member, TacticsSoldier Host)? _met;
     private TacticsPlay _play = null!;
+    private readonly TacticsHaul _haul;
     private Control? _window;
+    // What lies over the window and behind it, and the function that opened it.
+    private TacticsPane? _question;
+    private TacticsGround? _ground;
+    private string? _toggled;
     private bool _filmRuns, _toldEnd;
 
     /// <summary>A button was pressed. What it asks for is given by the name the game has for it.</summary>
@@ -41,8 +46,10 @@ internal sealed partial class TacticsWindows : Control
     internal TacticsWindows(TacticsSetup setup, TacticsSoundstage sounds, TacticsJourney journey, TacticsPieces pieces)
     {
         (_setup, _sounds, _journey, _pieces, MouseFilter) = (setup, sounds, journey, pieces, MouseFilterEnum.Ignore);
-        _bar = new(pieces, setup.Chart, setup.NameOf, Ask);
+        _haul = new(() => _play, why => _play.Tell(new TacticsRefused(_play.Command.Chosen[0].Slot, why)), AskHowMany);
+        _bar = new(pieces, _haul, setup.Chart, setup.NameOf, Ask);
         _bar.Sought += soldier => Sought?.Invoke(soldier.Spot);
+        _bar.Given += (load, soldier) => _haul.Move(load, new TacticsPackShelf(_play, soldier));
         _bar.Display.Map.Sought += spot => Sought?.Invoke(spot);
         _skilldex = new(pieces, UseSkill, ToggleSkilldex) { Visible = false };
         _paused = Paused(pieces);
@@ -94,7 +101,7 @@ internal sealed partial class TacticsWindows : Control
     {
         _met = null;
         if (host.Sheet.Duty == TacticsDuty.Recruiter) Open(new TacticsRoster(_play, _journey, _setup.NameOf, Close));
-        else Open(new TacticsShop(_journey.Trade(_play, member, host), member, _setup.NameOf, Close));
+        else OpenShop(_journey.Trade(_play, member, host));
     }
 
     /// <summary>What the squad is told before the mission begins, if anything.</summary>
@@ -188,11 +195,72 @@ internal sealed partial class TacticsWindows : Control
     }
 
     /// <param name="other">The chest or the body somebody looks into. Null for their own things.</param>
-    internal void OpenBag(TacticsSoldier soldier, int? other) => Open(new TacticsBag(_play, soldier, other, _setup.NameOf, () =>
+    internal void OpenBag(TacticsSoldier soldier, int? other)
     {
-        if (other is not null) _play.Story.CloseScreen();
-        Close();
-    }));
+        void Leave()
+        {
+            if (other is not null) _play.Story.CloseScreen();
+            Close();
+        }
+        var inventory = new TacticsInventory(_pieces, _haul, _play, soldier, null, _setup.NameOf, Leave);
+        if (other is { } slot)
+        {
+            var body = _play.Soldier(slot);
+            var things = _play.Store(slot)?.Items ?? body!.Pack;
+            inventory.AddChild(new TacticsLoot(_pieces, _haul, new TacticsHeapShelf(things), body, () => TakeAll(inventory.Soldier, things), Leave));
+        }
+        Open(inventory);
+        _ground = new(_haul, () => new TacticsGroundShelf(_play, inventory.Soldier));
+        AddChild(_ground);
+        MoveChild(_ground, _bar.GetIndex());
+    }
+
+    private void TakeAll(TacticsSoldier soldier, List<TacticsGear> things)
+    {
+        foreach (var gear in things.ToArray())
+            if (!_play.Handwork.Take(soldier, things, gear)) return;
+    }
+
+    private void OpenShop(TacticsTrade trade)
+    {
+        void Leave()
+        {
+            trade.Clear();
+            Close();
+        }
+        var inventory = new TacticsInventory(_pieces, _haul, _play, trade.Buyer, trade.Buyer, _setup.NameOf, Leave);
+        inventory.AddChild(new TacticsLoot(_pieces, _haul, new TacticsPackShelf(_play, trade.Trader) { Owner = trade.Trader }, trade.Trader, null, Leave));
+        inventory.AddChild(new TacticsTable(_pieces, _haul, trade, agreed =>
+        {
+            if (!agreed) Say(_pieces.Text("reason", "log_fail"));
+        }, Leave));
+        Open(inventory);
+    }
+
+    private void AskHowMany(TacticsGear gear, Action<int> answered)
+    {
+        _question = new TacticsHowMany(_pieces, gear, count =>
+        {
+            _question!.QueueFree();
+            _question = null;
+            answered(count);
+        });
+        AddChild(_question);
+    }
+
+    /// <summary>Whether a function opens one of the windows that are always to be had.</summary>
+    internal static bool IsWindow(string function) => function is "inventory" or "character" or "pipboy" or "pipboyMap" or "options";
+
+    /// <summary>Opens such a window, or closes it when it is the one that is open. Whoever is being spoken to listens first.</summary>
+    internal void Toggle(string function, Action open)
+    {
+        if (_window is TacticsTalk) return;
+        var wasOpen = _toggled == function;
+        (_window as TacticsPane)?.Done();
+        if (wasOpen) return;
+        open();
+        _toggled = function;
+    }
 
     private void Open(Control window)
     {
@@ -204,15 +272,15 @@ internal sealed partial class TacticsWindows : Control
     /// <summary>Takes away whatever window is open.</summary>
     internal void Close()
     {
-        _window?.QueueFree();
-        _window = null;
+        foreach (var part in new[] { _window, _question, _ground }) part?.QueueFree();
+        (_window, _question, _ground, _toggled) = (null, null, null, null);
         _sounds.Hush();
     }
 
     /// <summary>Ends an open window as its last button does. Says no when there is none, as during a film.</summary>
     internal bool Answer()
     {
-        switch (_window)
+        switch (_question ?? _window)
         {
             case TacticsPane pane:
                 pane.Done();
