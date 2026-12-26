@@ -57,6 +57,9 @@ internal sealed class TacticsBoard
         return true;
     }
 
+    /// <summary>The middles of the tiles from which one leaves the mission.</summary>
+    internal IEnumerable<TacticsSpot> Exits => _exits.Select(tile => new TacticsSpot((tile.From.X + tile.To.X) / 2f, tile.To.Y, (tile.From.Z + tile.To.Z) / 2f));
+
     /// <summary>Whether one leaves the mission from here once that is allowed.</summary>
     internal bool IsExit(TacticsFoothold foothold) =>
         _exits.Any(tile => foothold.X >= tile.From.X && foothold.X < tile.To.X && foothold.Z >= tile.From.Z && foothold.Z < tile.To.Z && Math.Abs(foothold.Y - tile.To.Y) <= Drop);
@@ -70,6 +73,14 @@ internal sealed class TacticsBoard
     {
         foreach (var gate in Gates)
             if (!gate.IsOpen && gate.Box.Touches(body)) return gate;
+        return null;
+    }
+
+    /// <summary>The door in whose way a body would be, open or shut.</summary>
+    internal TacticsGate? GateAt(TacticsBox body)
+    {
+        foreach (var gate in Gates)
+            if (gate.Box.Touches(body)) return gate;
         return null;
     }
 

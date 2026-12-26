@@ -28,18 +28,15 @@ internal sealed class TacticsLegs(TacticsPlay play)
         return true;
     }
 
-    private TacticsWalkerNeeds Needs(TacticsSoldier soldier) => new(soldier.Bearing.Height, gate => !gate.IsLocked || HasKey(soldier, gate), body => IsTaken(soldier, body));
+    private TacticsWalkerNeeds Needs(TacticsSoldier soldier) => new(soldier.Bearing.Height, gate => !gate.IsLocked || HasKey(soldier, gate), Others(soldier));
 
     internal static bool HasKey(TacticsSoldier soldier, TacticsGate gate) =>
         gate.Tag.Length > 0 && soldier.Carried.Any(item => item.Kind.Entity == "Keys" && item.Kind.Tag == gate.Tag);
 
     /// <summary>One squeezes past one's own people, but not past others who stand there.</summary>
-    private bool IsTaken(TacticsSoldier walker, TacticsBox body)
-    {
-        foreach (var other in play.Soldiers)
-            if (other.IsHere && !other.IsMoving && other.Sheet.Player != walker.Sheet.Player && other.Body.Touches(body)) return true;
-        return false;
-    }
+    private TacticsCrowd Others(TacticsSoldier walker) => new(play.Soldiers.Where(other => IsInWay(walker, other)));
+
+    private static bool IsInWay(TacticsSoldier walker, TacticsSoldier other) => other.IsHere && !other.IsMoving && other.Sheet.Player != walker.Sheet.Player;
 
     internal void Walk(TacticsSoldier soldier, TacticsWalk walk, float seconds)
     {
@@ -82,7 +79,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
             (gate.IsLocked, gate.IsOpen) = (false, true);
             play.Tell(new TacticsGateMoved(gate.Slot, true));
         }
-        if (!IsTaken(soldier, body)) return true;
+        if (!play.Soldiers.Any(other => IsInWay(soldier, other) && other.Body.Touches(body))) return true;
         soldier.IsMoving = false;
         Send(soldier, walk.Target, NearUnits, walk.Runs, walk.After);
         return false;

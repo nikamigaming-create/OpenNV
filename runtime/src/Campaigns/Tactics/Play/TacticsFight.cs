@@ -131,6 +131,16 @@ internal sealed class TacticsFight(TacticsPlay play)
         if (by.Sheet.Player == TacticsPlay.Human && target.Sheet.Player != TacticsPlay.Human) play.Story.Experience += target.Sheet.Experience;
     }
 
+    /// <summary>Takes the strongest weapon from the pack when the one in the hand is none or has no rounds left.</summary>
+    internal static void Arm(TacticsSoldier soldier)
+    {
+        if (soldier.Weapon is { } held && held != soldier.Fist && IsOfUse(soldier, held)) return;
+        var best = soldier.Pack.Where(item => item.Kind.Weapon is not null && IsOfUse(soldier, item)).MaxBy(item => item.Kind.Weapon!.Least + item.Kind.Weapon.Most);
+        if (best is not null) TacticsHandwork.Equip(soldier, best);
+    }
+
+    private static bool IsOfUse(TacticsSoldier soldier, TacticsGear weapon) => weapon.Kind.Weapon!.Calibre.Length == 0 || weapon.Left > 0 || Rounds(soldier, weapon) is not null;
+
     /// <summary>The rounds in somebody's pack that fit a gun.</summary>
     private static TacticsGear? Rounds(TacticsSoldier soldier, TacticsGear weapon) =>
         soldier.Pack.FirstOrDefault(item => item.Count > 0 && item.Kind.Ammunition is { } rounds && rounds.Calibre == weapon.Kind.Weapon!.Calibre);

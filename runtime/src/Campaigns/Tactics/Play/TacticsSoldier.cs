@@ -51,10 +51,25 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal string? SaysInPassing { get; set; }
     internal string? SaysWhenAsked { get; set; }
 
+    /// <summary>Where they belong while the computer moves them. They come back to it, and do not chase anybody too far from it.</summary>
+    internal TacticsSpot Home { get; set; }
+
     /// <summary>The waypoint they go to or wait at, until when they wait there, and whether there is no way on.</summary>
     internal int? Post { get; set; }
     internal double? PauseEnds { get; set; }
     internal bool WayEnds { get; set; }
+
+    /// <summary>Lets go of what they are doing and does something else. Whoever is on their way takes the last step to its end first.</summary>
+    internal void TakeUp(TacticsTask? task)
+    {
+        if (IsMoving && Task is TacticsWalk { Way.Count: > 0 } walk)
+        {
+            var next = walk.Way.Peek();
+            Task = new TacticsWalk(new([next]), next.Spot, walk.Runs, task);
+            return;
+        }
+        (IsMoving, Task) = (false, task);
+    }
 
     internal bool IsDead => HitPoints <= 0;
     internal bool IsHere => !IsDead && !IsAway;

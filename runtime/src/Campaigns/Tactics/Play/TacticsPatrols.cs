@@ -20,6 +20,7 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
         else if (command.Movement == TacticsMovement.Waypoints) Walk(soldier, command);
         else if (command.Movement == TacticsMovement.Follow) Follow(soldier, command);
         else if (command.Movement == TacticsMovement.Flee) Flee(soldier, command.Retreat);
+        else if (soldier.Spot.MetresTo(soldier.Home) > NearMetres) Send(soldier, soldier.Home, 0, runs: false);
     }
 
     private void Hunt(TacticsSoldier soldier, TacticsVictim victim)
@@ -44,6 +45,7 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
         }
         if (soldier.PauseEnds is not { } end)
         {
+            soldier.Home = post.Spot;
             soldier.PauseEnds = play.Seconds + post.Pause;
             if (post.Ahead is { } ahead) soldier.Face(soldier.Spot + ahead);
         }

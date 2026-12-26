@@ -12,6 +12,8 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
     // Each point of communication carries a warning this far. Ten carry it everywhere.
     private const float MetresEachPoint = 4;
     private const int Everywhere = 10;
+    // Each point of aggression makes somebody follow an enemy this far from where they belong.
+    private const float ChaseMetresEachPoint = 4;
     // Now and then people say something when the squad is near.
     private const float HearMetres = 10;
     private const int SaysOneLookIn = 40;
@@ -29,7 +31,11 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
         if (isHuman) Warn(soldier, enemies);
         // An order comes first.
         if (soldier.Task is not (null or TacticsFollow or TacticsWalk { IsOwnIdea: true })) return;
-        if (!isHuman && enemies.Count > 0) Call(soldier, enemies[0]);
+        if (!isHuman && enemies.Count > 0)
+        {
+            TacticsFight.Arm(soldier);
+            Call(soldier, enemies[0]);
+        }
         if (soldier.Sentry != TacticsSentry.Off && Pick(soldier, enemies) is { } target) Attack(soldier, target);
         else if (!isHuman && enemies.Count > 0) Decide(soldier, enemies);
         else if (!isHuman && soldier.Task is null) patrols.Go(soldier);
@@ -65,7 +71,7 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
             if (friend == soldier || !friend.IsHere || friend.Sheet.Player != soldier.Sheet.Player || friend.IsDummy) continue;
             if (points < Everywhere && friend.Spot.MetresTo(soldier.Spot) > points * MetresEachPoint) continue;
             friend.Sleeps = false;
-            if (!friend.Sheet.Holds && friend.Task is null) GoNear(friend, enemy);
+            if (!friend.Sheet.Holds && friend.Task is null) Chase(friend, enemy);
         }
     }
 
@@ -85,7 +91,14 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
     {
         var isAfraid = soldier.Sheet.Nature == "Coward" && 2 * soldier.HitPoints < soldier.Sheet.MostHitPoints;
         if (isAfraid) patrols.Flee(soldier, play.CommandOf(soldier.Sheet.Player).Retreat);
-        else if (!soldier.Sheet.Holds || soldier.LastAttacker is not null && soldier.Sheet.Nature != "Turret") GoNear(soldier, enemies.MinBy(enemy => enemy.Spot.MetresTo(soldier.Spot))!);
+        else if (!soldier.Sheet.Holds || soldier.LastAttacker is not null && soldier.Sheet.Nature != "Turret") Chase(soldier, enemies.MinBy(enemy => enemy.Spot.MetresTo(soldier.Spot))!);
+    }
+
+    /// <summary>Goes after somebody who is not too far from where they belong. Whoever has been hurt minds that less.</summary>
+    private void Chase(TacticsSoldier soldier, TacticsSoldier enemy)
+    {
+        var metres = play.CommandOf(soldier.Sheet.Player).Aggression * ChaseMetresEachPoint * (soldier.LastAttacker == enemy.Slot ? 2 : 1);
+        if (enemy.Spot.MetresTo(soldier.Home) <= metres) GoNear(soldier, enemy);
     }
 
     private void GoNear(TacticsSoldier soldier, TacticsSoldier enemy)
@@ -97,9 +110,6 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
 
     private static void Attack(TacticsSoldier soldier, TacticsSoldier target)
     {
-        soldier.IsMoving = false;
-        // Whoever stops between two footholds goes back to the last one.
-        soldier.Spot = soldier.Foothold.Spot;
-        soldier.Task = new TacticsAttack(target.Slot, TacticsBodyPart.Torso, Repeats: false);
+        soldier.TakeUp(new TacticsAttack(target.Slot, TacticsBodyPart.Torso, Repeats: false));
     }
 }

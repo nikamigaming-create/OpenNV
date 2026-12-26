@@ -70,7 +70,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
 
     internal void Follow(TacticsSoldier leader)
     {
-        foreach (var soldier in Chosen.Where(soldier => soldier != leader)) Give(soldier, new TacticsFollow(leader.Slot));
+        foreach (var soldier in Chosen.Where(soldier => soldier != leader)) soldier.TakeUp(new TacticsFollow(leader.Slot));
     }
 
     internal void Stop() => Order(null);
@@ -114,19 +114,12 @@ internal sealed class TacticsSquad(TacticsPlay play)
     /// <summary>One order for everybody chosen.</summary>
     private void Order(TacticsTask? task)
     {
-        foreach (var soldier in Chosen) Give(soldier, task);
+        foreach (var soldier in Chosen) soldier.TakeUp(task);
     }
 
     /// <summary>One pair of hands is enough for a door. The nearest goes.</summary>
     private void OrderNearest(TacticsTask task)
     {
-        if (play.Handwork.SpotOf(task) is { } spot && Chosen.MinBy(soldier => soldier.Spot.MetresTo(spot)) is { } soldier) Give(soldier, task);
-    }
-
-    private static void Give(TacticsSoldier soldier, TacticsTask? task)
-    {
-        soldier.IsMoving = false;
-        soldier.Spot = soldier.Foothold.Spot;
-        soldier.Task = task;
+        if (play.Handwork.SpotOf(task) is { } spot && Chosen.MinBy(soldier => soldier.Spot.MetresTo(spot)) is { } soldier) soldier.TakeUp(task);
     }
 }

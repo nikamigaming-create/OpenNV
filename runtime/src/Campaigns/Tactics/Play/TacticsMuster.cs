@@ -5,8 +5,14 @@ using OpenNV.Runtime.Formats.Tactics;
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
 /// <summary>Calls up everybody and everything a mission holds, as they stand when it begins.</summary>
-internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board)
+/// <param name="fist">The plain punch of whoever has learned no better one.</param>
+internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board, Content.TacticsItem fist)
 {
+    internal const string PlainPunch = "entities/weapons/punches/punchversion0.ent";
+
+    // How far apart those who come along stand at first, in units.
+    private const float Apart = 4;
+
     // What people do of their own accord when the mission does not say. These are our own numbers.
     private const int UsualAggression = 5, UsualCommunication = 5, UsualPriority = 5;
 
@@ -16,10 +22,11 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
     /// <summary>What could not be set up, in words.</summary>
     internal IReadOnlyList<string> Missing => _missing;
 
-    internal TacticsPlay Begin(ulong chance) => new(new()
+    /// <param name="squad">Those who come along. The mission itself may have some more of the squad.</param>
+    internal TacticsPlay Begin(ulong chance, params IReadOnlyList<TacticsActor> squad) => new(new()
     {
         Board = board,
-        Soldiers = Soldiers(),
+        Soldiers = [.. Soldiers(), .. Arrivals(squad)],
         Stores = Stores(),
         Things = Things(),
         Routes = Routes(),
@@ -37,7 +44,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         foreach (var actor in mission.Actors)
         {
             if (actor.Placed.Stand is not { } stand) continue;
-            var soldier = Soldier(actor);
+            var soldier = Soldier(actor, actor.Placed.Slot, actor.Placed.Player ?? 0);
             soldier.IsAway = actor.State.Absent || away.Contains(soldier.Sheet.Player);
             Place(soldier, stand);
             soldiers.Add(soldier);
@@ -45,23 +52,46 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         return soldiers;
     }
 
-    private TacticsSoldier Soldier(TacticsActor actor)
+    /// <summary>Lets those who come along stand around the place where the mission begins for the player.</summary>
+    private List<TacticsSoldier> Arrivals(IReadOnlyList<TacticsActor> squad)
+    {
+        var soldiers = new List<TacticsSoldier>();
+        if (squad.Count == 0) return soldiers;
+        var start = mission.Fixtures.FirstOrDefault(fixture => fixture.Part is TacticsStart && fixture.Placed is { Player: TacticsPlay.Human, Stand: not null });
+        if (start?.Placed.Stand is not { } stand)
+        {
+            _missing.Add("the mission has no place where the squad could begin");
+            return soldiers;
+        }
+        var slot = mission.File.Entities.Max(entity => entity.Slot);
+        foreach (var actor in squad)
+        {
+            var soldier = Soldier(actor, ++slot, TacticsPlay.Human);
+            var number = soldiers.Count;
+            var beside = new TacticsTriple(number % 3 * Apart * TacticsPoint.Metres, 0, number / 3 * Apart * TacticsPoint.Metres);
+            var place = new TacticsTriple(stand.Place.X + beside.X, stand.Place.Y, stand.Place.Z + beside.Z);
+            Place(soldier, stand with { Place = place });
+            soldiers.Add(soldier);
+        }
+        return soldiers;
+    }
+
+    private TacticsSoldier Soldier(TacticsActor actor, int slot, int player)
     {
         var placed = actor.Placed;
-        var player = placed.Player ?? 0;
         var nature = actor.Mind?.Nature ?? "";
         var sheet = new TacticsSheet(placed.Name ?? "", placed.Tag ?? "", player, actor.Race ?? "Human", placed.Sprite ?? "", actor.Gender == TacticsGender.Female, actor.Reward ?? 0, nature, actor.Role.AlwaysFriend, actor.Abilities)
         {
             // Everybody is told to hold their place who is not told anything else.
             Holds = nature == "Turret" || actor.Mind?.Tactic is null or "Hold",
         };
-        var soldier = new TacticsSoldier(placed.Slot, sheet)
+        var soldier = new TacticsSoldier(slot, sheet)
         {
             Stance = StanceOf(actor.State.StartHeight ?? actor.State.Posture),
             Sentry = player == TacticsPlay.Human ? TacticsSentry.Defensive : TacticsSentry.Aggressive,
             Sleeps = actor.Mind?.Asleep ?? false,
             Armour = _gear.Gear(actor.Hands.Armour),
-            Fist = _gear.Gear(actor.Fists.FirstOrDefault(fist => fist is not null)),
+            Fist = _gear.Gear(actor.Fists.FirstOrDefault(blow => blow is not null) ?? fist),
             SaysInPassing = actor.SaysInPassing,
             SaysWhenAsked = actor.SaysWhenAsked,
         };
@@ -89,7 +119,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
             foothold = new((int)MathF.Round(place.X), (int)MathF.Round(place.Y), (int)MathF.Round(place.Z));
             if (!soldier.IsDead && !soldier.IsAway) _missing.Add($"{soldier.Sheet.Name} {soldier.Slot} has no room to stand at {foothold}");
         }
-        (soldier.Foothold, soldier.Spot) = (foothold, foothold.Spot);
+        (soldier.Foothold, soldier.Spot, soldier.Home) = (foothold, foothold.Spot, foothold.Spot);
         soldier.Face(soldier.Spot + new TacticsSpot(stand.Ahead.X, 0, stand.Ahead.Z));
     }
 

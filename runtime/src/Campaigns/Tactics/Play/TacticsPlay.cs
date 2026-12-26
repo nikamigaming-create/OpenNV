@@ -50,6 +50,7 @@ internal sealed class TacticsPlay
         Command = new(this);
         _minds = new(this, new(this, Legs, stage.Routes));
         _script = new(this, stage.Rules);
+        foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
     }
 
     internal TacticsBoard Board => _stage.Board;
