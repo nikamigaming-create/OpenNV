@@ -218,6 +218,13 @@
       ],
       "default": null
      },
+     "View": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
      "Bone": {
       "type": [
        "integer",
@@ -1269,6 +1276,97 @@
     "Values"
    ],
    "additionalProperties": false,
+   "default": null
+  },
+  "Melt": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Keys": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+    },
+    "Values": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+    },
+    "Steps": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "Keys",
+    "Values"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Views": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "type": "object",
+    "properties": {
+     "Picture": {
+      "type": "integer"
+     },
+     "Air": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Over": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Picture"
+    ],
+    "additionalProperties": false
+   },
    "default": null
   },
   "Land": {

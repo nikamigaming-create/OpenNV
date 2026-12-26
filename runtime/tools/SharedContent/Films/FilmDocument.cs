@@ -10,9 +10,13 @@ namespace OpenNV.Runtime.Tools.SharedContent;
 /// <param name="Seconds">How long it is. The original's sound goes on for exactly as long.</param>
 /// <param name="Samples">The seconds that the keys of all tracks count by.</param>
 /// <param name="Cuts">The seconds at which one picture gives way to another. Each falls on a sample, with one right before it.</param>
+/// <param name="Air">Which of the Airs there is.</param>
+/// <param name="Shade">Red, green and blue that lie over the finished picture, and how solid they are.</param>
+/// <param name="Melt">How solid the last picture before the cut still lies over the new one.</param>
 [SharedDocument("films.film")]
 internal sealed record Film(string Id, string[] StartedBy, float Seconds, SharedArray Samples, float[] Cuts, FilmOriginal Original, FilmBounds Bounds,
-    FilmNode[] Nodes, FilmAir[] Airs, FilmSurface[] Surfaces, SharedScene Scene, FilmTrack? Air = null, FilmTrack? Shade = null, FilmLand? Land = null);
+    FilmNode[] Nodes, FilmAir[] Airs, FilmSurface[] Surfaces, SharedScene Scene, FilmTrack? Air = null, FilmTrack? Shade = null, FilmTrack? Melt = null,
+    FilmView[]? Views = null, FilmLand? Land = null);
 
 /// <summary>What of the original film goes with the scene. All paths are those inside the player's own game.</summary>
 /// <param name="File">The film itself, whose sound is heard.</param>
@@ -32,10 +36,11 @@ internal sealed record FilmTrack(SharedArray Keys, SharedArray Values, bool Step
 
 /// <summary>Something in the scene. Its place is told within its parent: first it is sized, then turned, then moved.</summary>
 /// <param name="Parent">The number of another node, or nothing for the scene itself.</param>
+/// <param name="View">The number of the view in whose world it stands, for nodes without a parent. The film's own world has none.</param>
 /// <param name="Bone">The bone of the parent's body that it hangs on.</param>
 /// <param name="Seen">1 while it is shown. What hangs on something that is not shown is not shown either.</param>
 /// <param name="Plays">Who it is: a person of the game, "player" for the player's own character, or our name for an extra.</param>
-internal sealed record FilmNode(string Name, FilmTrack At, FilmTrack Turn, FilmTrack Size, int? Parent = null, int? Bone = null, FilmTrack? Seen = null,
+internal sealed record FilmNode(string Name, FilmTrack At, FilmTrack Turn, FilmTrack Size, int? Parent = null, int? View = null, int? Bone = null, FilmTrack? Seen = null,
     int? Shape = null, FilmBody? Body = null, FilmSkin? Skin = null, FilmFace[]? Face = null, FilmLight? Light = null, FilmCamera? Camera = null,
     FilmEffect? Effect = null, string? Plays = null);
 
@@ -69,6 +74,11 @@ internal sealed record FilmCamera(FilmTrack Angle, float Near, float Far);
 /// <param name="Shape">What each of them looks like.</param>
 /// <param name="On">1 from when they begin.</param>
 internal sealed record FilmEffect(string Words, SortedDictionary<string, float[]> Values, FilmTrack On, int? Shape = null);
+
+/// <summary>Another world, with nodes, light and air of its own, that the camera in it takes a picture of.</summary>
+/// <param name="Picture">The number of the scene's picture that shows it, as it is at that moment. Surfaces may use it like any other.</param>
+/// <param name="Over">How solid it lies over the whole picture of the film.</param>
+internal sealed record FilmView(int Picture, FilmTrack? Air = null, FilmTrack? Over = null);
 
 /// <summary>What fills the space, as named rows of numbers over time.</summary>
 internal sealed record FilmAir(SortedDictionary<string, FilmTrack> Values);

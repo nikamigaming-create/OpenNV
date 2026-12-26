@@ -7,8 +7,8 @@ using OpenNV.Runtime.Tools.SharedContent;
 namespace OpenNV.Runtime.Tools;
 
 /// <summary>
-/// Makes the parts of the shared content that only exist while the game runs. tools/OpenNV.SharedContent starts it without a
-/// window and gives it one argument: the file with the request. Each part is made in a folder of its own below the one that
+/// Makes the parts of the shared content that only exist while the game runs. tools/OpenNV.SharedContent starts it and
+/// gives it one argument: the file with the request. Each part is made in a folder of its own below the one that
 /// the request names. If one cannot be made, the whole run fails and nothing is taken over.
 /// </summary>
 public sealed partial class SharedContentHost : Node3D
@@ -17,6 +17,7 @@ public sealed partial class SharedContentHost : Node3D
     {
         try
         {
+            if (DisplayServer.GetName() == "headless") throw new NotSupportedException("Without a window Godot forgets where the many copies of a shape stand.");
             var request = JsonSerializer.Deserialize<SharedRequest>(await File.ReadAllBytesAsync(OS.GetCmdlineUserArgs().Single()), SharedDocument.Spelling)!;
             // Models of the later games ask the scene they are in for the time.
             AddChild(new RuntimeNifApplicationClock());

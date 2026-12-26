@@ -13,9 +13,9 @@ internal sealed class NodeWatch
     private readonly ulong? _shape;
     private readonly TrackLine _colour = new(3), _energy = new(1), _range = new(1), _angle = new(1), _on = new(1, steps: true);
 
-    internal NodeWatch(Node3D node, int firstSample)
+    internal NodeWatch(Node3D node, int? view, int firstSample)
     {
-        Node = node;
+        (Node, View) = (node, view);
         _bones = node is Skeleton3D body ? [.. Enumerable.Range(0, body.GetBoneCount()).Select(_ => new PlaceWatch())] : [];
         _face = node is MeshInstance3D mesh ? [.. Enumerable.Range(0, mesh.GetBlendShapeCount()).Select(_ => new TrackLine(1))] : [];
         _shape = Shape(node);
@@ -24,6 +24,9 @@ internal sealed class NodeWatch
     }
 
     internal Node3D Node { get; }
+
+    /// <summary>The number of the view in whose world it stands.</summary>
+    internal int? View { get; }
 
     private static ulong? Shape(Node3D node) => (node as MeshInstance3D)?.Mesh?.GetInstanceId();
 
@@ -68,10 +71,10 @@ internal sealed class NodeWatch
         }
     }
 
-    internal FilmNode Write(SharedArrays file, FilmBounds bounds, int? parent)
+    internal FilmNode Write(SharedArrays file, FilmBounds bounds, int? parent, int? view)
     {
         var (at, turn, size) = _place.Write(file, bounds);
-        return new(Node.Name.ToString().TrimStart('@'), at, turn, size, parent, Node is BoneAttachment3D socket ? Bone(socket) : null,
+        return new(Node.Name.ToString().TrimStart('@'), at, turn, size, parent, view, Node is BoneAttachment3D socket ? Bone(socket) : null,
             _seen.Is(1) ? null : _seen.Write(file, 0), Body: _bones.Length == 0 ? null : Body((Skeleton3D)Node, file, bounds),
             Light: Node is Light3D light ? Light(light, file, bounds) : null,
             Camera: Node is Camera3D eye ? new(_angle.Write(file, bounds.Turn), eye.Near, eye.Far) : null);

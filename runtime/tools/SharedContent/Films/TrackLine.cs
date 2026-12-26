@@ -12,6 +12,7 @@ internal sealed class TrackLine(int width, bool steps = false)
     private readonly List<float> _values = [];
     private int _last;
 
+    internal bool IsEmpty => _samples.Count == 0;
     internal bool Changes => _samples.Count > 1;
 
     internal void Add(int sample, ReadOnlySpan<float> value)

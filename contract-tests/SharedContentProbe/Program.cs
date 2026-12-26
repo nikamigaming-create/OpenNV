@@ -11,7 +11,8 @@ using (var scratch = new Scratch())
     RepeatedExports.Check(scratch);
 }
 CompiledScripts.Check();
-Console.WriteLine("OPENNV_SHARED_CONTENT_PASS schemas=true fixture=true broken=refused repeated=true steps=true");
+RecordedFilm.Check();
+Console.WriteLine("OPENNV_SHARED_CONTENT_PASS schemas=true fixture=true broken=refused repeated=true steps=true film=true");
 
 if (args.Length == 0) return;
 OwnedExport.Check(args[0], args[1], args[2]);
