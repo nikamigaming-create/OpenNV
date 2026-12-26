@@ -1,0 +1,54 @@
+namespace OpenNV.Runtime.Campaigns.Tactics.Play;
+
+/// <summary>Who somebody is and what they can do, whatever becomes of them in the mission.</summary>
+/// <param name="Name">What the game's own texts call them by.</param>
+/// <param name="Tag">The name by which triggers know them. Empty when they have none.</param>
+/// <param name="Player">The group they belong to. The human player is always the first.</param>
+/// <param name="Experience">What the squad learns from beating them.</param>
+/// <param name="Nature">How they behave when it gets serious, by the game's own word.</param>
+internal sealed record TacticsSheet(string Name, string Tag, int Player, string Race, string Sprite, bool Female, int Experience, string Nature, bool AlwaysFriendly, TacticsAttributes Numbers)
+{
+    /// <summary>Whether they stay at their post whatever comes.</summary>
+    internal bool Holds { get; init; }
+
+    // The game's texts give the starting value of each skill as a share and a sum of statistics. These follow the order of the skills.
+    private static readonly (int Usual, int Times, TacticsStat One, TacticsStat? Other)[] Beginnings =
+    [
+        (5, 4, TacticsStat.Agility, null),
+        (0, 2, TacticsStat.Agility, null),
+        (0, 2, TacticsStat.Agility, null),
+        (30, 2, TacticsStat.Agility, TacticsStat.Strength),
+        (20, 2, TacticsStat.Agility, TacticsStat.Strength),
+        (0, 4, TacticsStat.Agility, null),
+        (30, 2, TacticsStat.Perception, TacticsStat.Intelligence),
+        (0, 1, TacticsStat.Perception, TacticsStat.Intelligence),
+        (0, 3, TacticsStat.Agility, null),
+        (10, 1, TacticsStat.Perception, TacticsStat.Agility),
+        (0, 3, TacticsStat.Agility, null),
+        (10, 1, TacticsStat.Perception, TacticsStat.Agility),
+        (0, 4, TacticsStat.Intelligence, null),
+        (0, 3, TacticsStat.Intelligence, null),
+        (0, 2, TacticsStat.Perception, TacticsStat.Agility),
+        (0, 4, TacticsStat.Charisma, null),
+        (0, 5, TacticsStat.Luck, null),
+        (0, 2, TacticsStat.Endurance, TacticsStat.Intelligence),
+    ];
+    private const int TaggedSkill = 20;
+
+    internal int this[TacticsStat stat] => Numbers.Special(stat);
+
+    // The same sums as in Fallout and Fallout 2. The actors of the missions agree with them.
+    internal int MostHitPoints => Math.Max(1, 15 + this[TacticsStat.Strength] + 2 * this[TacticsStat.Endurance] + Numbers.ExtraHitPoints);
+    internal int MostActionPoints => Math.Max(1, 5 + this[TacticsStat.Agility] / 2 + Numbers.ExtraActionPoints);
+    internal int ArmorClass => this[TacticsStat.Agility] + Numbers.ExtraArmorClass;
+    internal int MeleeDamage => Math.Max(1, this[TacticsStat.Strength] - 5);
+    internal int CriticalChance => this[TacticsStat.Luck];
+    internal int Sequence => 2 * this[TacticsStat.Perception];
+
+    internal int Skill(TacticsSkill skill)
+    {
+        var (usual, times, one, other) = Beginnings[(int)skill];
+        var sum = this[one] + (other is { } second ? this[second] : 0);
+        return usual + times * sum + (Numbers.IsTagged(skill) ? TaggedSkill : 0) + Numbers.Learned(skill);
+    }
+}

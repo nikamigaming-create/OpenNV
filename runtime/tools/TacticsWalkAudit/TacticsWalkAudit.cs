@@ -9,7 +9,9 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Walks through a mission of an owned Fallout Tactics with the keys a player has, in eight directions from where the mission begins.
 /// Fails when the ground does not carry, when nothing can be walked, or when somebody ends up below the world.
-/// With a renderer and a folder it leaves one picture for each direction. Arguments: install folder, mission, folder, New Vegas data folder.
+/// With a renderer and a folder it leaves one picture for each direction. 
+/// With a list of views it only takes a picture from each: x, y, z, turn and tilt in degrees, one view after another behind semicolons.
+/// Arguments: install folder, mission, folder, New Vegas data folder, views.
 /// </summary>
 public sealed partial class TacticsWalkAudit : Node3D
 {
@@ -22,7 +24,7 @@ public sealed partial class TacticsWalkAudit : Node3D
         try
         {
             var arguments = OS.GetCmdlineUserArgs();
-            await Walk(arguments[0], arguments[1], arguments.ElementAtOrDefault(2), arguments.ElementAtOrDefault(3));
+            await Walk(arguments[0], arguments[1], arguments.ElementAtOrDefault(2), arguments.ElementAtOrDefault(3), arguments.ElementAtOrDefault(4));
             GetTree().Quit();
         }
         catch (Exception error)
@@ -32,7 +34,7 @@ public sealed partial class TacticsWalkAudit : Node3D
         }
     }
 
-    private async Task Walk(string installRoot, string mission, string? pictures, string? newVegasRoot)
+    private async Task Walk(string installRoot, string mission, string? pictures, string? newVegasRoot, string? views)
     {
         var keys = RuntimeConfiguration.Load().Player.DesktopInput;
         DesktopInputMap.Configure(keys);
@@ -46,6 +48,11 @@ public sealed partial class TacticsWalkAudit : Node3D
         var walker = new TacticsWalker(keys, world);
         AddChild(walker);
         GD.Print($"TACTICS_WALK_WORLD read={read}ms built={clock.ElapsedMilliseconds - read}ms pieces={prepared.Shape.Surfaces.Count} sheets={prepared.Sheets.Count} figures={prepared.Figures.Count} bodies={prepared.Bodies.Count} sky={prepared.UnderSky} ladders={world.Ladders.Count} start={world.Start}");
+        if (views is not null)
+        {
+            await Look(views, pictures);
+            return;
+        }
         await Steps(60);
         if (!walker.IsOnFloor()) throw new InvalidOperationException($"Nothing carries the player where the mission begins: {walker.Position}.");
         var farthest = 0f;
@@ -67,6 +74,22 @@ public sealed partial class TacticsWalkAudit : Node3D
         await Meet([.. prepared.Bodies.Select(body => TacticsFigure.PlaceOf(body.Entity)), .. prepared.Figures.Where(figure => figure.IsActor).Select(figure => figure.Place)], walker, world.Start, pictures);
         await GoThroughDoor(prepared, world.Start, walker, pictures);
         GD.Print($"TACTICS_WALK_PASS farthest={farthest:f1}m");
+    }
+
+    private async Task Look(string views, string? pictures)
+    {
+        var camera = new Camera3D { Near = .05f, Far = 4000, Fov = 75 };
+        AddChild(camera);
+        camera.MakeCurrent();
+        var number = 0;
+        foreach (var view in views.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var part = view.Split(',').Select(text => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            camera.Position = new(part[0], part[1], part[2]);
+            camera.RotationDegrees = new(part[4], part[3], 0);
+            await Steps(6);
+            await Picture(pictures, number++);
+        }
     }
 
     /// <summary>Goes to the nearest people and looks at each from another side.</summary>
@@ -92,7 +115,7 @@ public sealed partial class TacticsWalkAudit : Node3D
     {
         var doorway = prepared.Doorways.Where(doorway => !doorway.Locked && !doorway.Open).OrderBy(doorway => doorway.Place.DistanceSquaredTo(start)).FirstOrDefault();
         if (doorway is null) return;
-        var middle = doorway.Place + new Vector3(-doorway.Ahead.Z, 0, doorway.Ahead.X) * (doorway.Panel.Shape.Size.X * TacticsPoint.Metres / 2);
+        var middle = doorway.Place;
         (walker.Position, walker.Velocity) = (middle + doorway.Ahead * 1.6f + Vector3.Up * .1f, Vector3.Zero);
         walker.LookAt(walker.Position - doorway.Ahead);
         await Steps(20);

@@ -51,7 +51,7 @@ internal sealed partial class TacticsFigures : Node3D
         Name = "Figures";
         foreach (var alike in figures.GroupBy(figure => figure.Sheet, ReferenceEqualityComparer.Instance))
         {
-            var card = Card(alike.First().Sheet);
+            var card = Card(alike.First());
             foreach (var figure in alike) AddChild(Stand(figure, card, GetChildCount()));
         }
     }
@@ -72,11 +72,14 @@ internal sealed partial class TacticsFigures : Node3D
     }
 
     /// <summary>An upright card whose lower edge is the lowest dot anybody painted, so that nobody sinks into the ground.</summary>
-    private static ArrayMesh Card(TacticsFigureSheet sheet)
+    private static ArrayMesh Card(TacticsFigure figure)
     {
+        var sheet = figure.Sheet;
         // Along the ground a unit is the root of 72 dots wide when it lies across the view.
         const float DotsAcross = 8.485281f;
-        var (left, right) = (-sheet.FootX / DotsAcross * TacticsPoint.Metres, (sheet.Width - sheet.FootX) / DotsAcross * TacticsPoint.Metres);
+        // The figure stands on the middle of its box, which is painted that far to the right of the box's nearest corner.
+        var middle = sheet.FootX + TacticsCamera.Dot(figure.Size.X / 2 / TacticsPoint.Metres, 0, figure.Size.Z / 2 / TacticsPoint.Metres).Right;
+        var (left, right) = (-middle / DotsAcross * TacticsPoint.Metres, (sheet.Width - middle) / DotsAcross * TacticsPoint.Metres);
         var bottom = -TacticsFigureSheet.Margin / TacticsCamera.Up * TacticsPoint.Metres;
         var top = bottom + sheet.Height / TacticsCamera.Up * TacticsPoint.Metres;
         var arrays = new Godot.Collections.Array();

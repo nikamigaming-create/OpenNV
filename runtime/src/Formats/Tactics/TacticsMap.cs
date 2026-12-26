@@ -6,14 +6,14 @@ internal readonly record struct TacticsPlacement(int Tile, TacticsTraits Traits,
 /// <summary>The scenery of a mission: every tile it knows and every place where one stands.</summary>
 /// <param name="From">The nearest lower corner of the part of the space that is in use.</param>
 /// <param name="To">Its farthest upper corner.</param>
-internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyList<string> Names, IReadOnlyList<TacticsTileShape> Shapes, TacticsPoint Size, IReadOnlyList<TacticsPlacement> Placements)
+internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyList<string> Names, IReadOnlyList<TacticsTileShape> Shapes, TacticsPoint Size, IReadOnlyList<TacticsPlacement> Placements, TacticsDaylight Daylight)
 {
     private const int RegionSide = 256, PlacementBytes = 56;
 
     internal static TacticsMap Read(TacticsReader reader)
     {
         if (reader.Part("<mapManager>") != 50) throw reader.Wrong("the map has an unknown version");
-        for (var light = 0; light < 9; light++) reader.Float();
+        var daylight = TacticsDaylight.Read(reader);
         var (from, to) = (reader.Point(), reader.Point());
         var names = new string[reader.Count(4)];
         for (var tile = 0; tile < names.Length; tile++) names[tile] = reader.Text();
@@ -28,7 +28,7 @@ internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyL
         if (regions != size.X / RegionSide * (size.Z / RegionSide)) throw reader.Wrong("the regions do not cover the map");
         var placements = new List<TacticsPlacement>();
         for (var region = 0; region < regions; region++) ReadRegion(reader, shapes, placements);
-        return new(from, to, names, shapes, size, placements);
+        return new(from, to, names, shapes, size, placements, daylight);
     }
 
     private static void ReadRegion(TacticsReader reader, TacticsTileShape[] shapes, List<TacticsPlacement> placements)

@@ -13,6 +13,9 @@ internal sealed class TacticsSurface
     internal List<Vector2> Reach { get; } = [];
 }
 
+/// <summary>How a tile is shown: as a box with holes in it, as a box without any, or as an upright card.</summary>
+internal enum TacticsLook { Holed, Whole, Card }
+
 /// <summary>
 /// Turns the scenery of a mission into solid shapes. The game paints every tile from one fixed direction, so its picture is laid back
 /// on the sides of its box that the painter saw. The far sides, which nobody ever painted, repeat the near ones.
@@ -24,7 +27,7 @@ internal sealed class TacticsWorldShape
     // Below this share of its box a thing is a tree or a bush rather than a crate, and its picture on a box would look like neither.
     private const float FillOfBox = .92f;
 
-    internal readonly record struct Piece(int X, int Z, int Sheet, bool Upright);
+    internal readonly record struct Piece(int X, int Z, int Sheet, TacticsLook Look);
 
     internal Dictionary<Piece, TacticsSurface> Surfaces { get; } = [];
     internal Dictionary<(int X, int Z), List<Vector3>> Solids { get; } = [];
@@ -32,15 +35,15 @@ internal sealed class TacticsWorldShape
 
     internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places)
     {
-        var upright = tiles.Where(row => row.Value.Shape.Kind == TacticsTileKind.Object && Fill(row.Value) < FillOfBox).Select(row => row.Key).ToHashSet();
+        var looks = tiles.ToDictionary(row => row.Key, row => LookOf(row.Value));
         foreach (var placed in map.Placements)
         {
             if (!placed.Traits.HasFlag(TacticsTraits.Ethereal)) AddSolid(placed);
             if (placed.Traits.HasFlag(TacticsTraits.Climbable)) Ladders.Add(Box(placed));
             if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place)) continue;
-            var stands = upright.Contains(placed.Tile);
-            var surface = SurfaceAt(placed, place.Sheet, stands);
-            if (stands) AddCard(surface, placed, place);
+            var look = looks[placed.Tile];
+            var surface = SurfaceAt(placed, place.Sheet, look);
+            if (look == TacticsLook.Card) AddCard(surface, placed, place);
             else AddBox(surface, placed, place);
         }
         foreach (var bank in ground.Banks()) AddBank(bank, places[bank.Floor.Tile]);
@@ -51,6 +54,34 @@ internal sealed class TacticsWorldShape
 
     private static Aabb Box(TacticsPlacement placed) =>
         new Aabb(Metres(placed.From.X, placed.From.Y, placed.From.Z), Vector3.Zero).Expand(Metres(placed.To.X, placed.To.Y, placed.To.Z));
+
+    private static TacticsLook LookOf(TacticsTile tile)
+    {
+        if (tile.Shape.Kind == TacticsTileKind.Object && Fill(tile) < FillOfBox) return TacticsLook.Card;
+        return HasHoles(tile) ? TacticsLook.Holed : TacticsLook.Whole;
+    }
+
+    /// <summary>Whether a dot is clear that lies well inside the outline of the box. Those along its edge are only the rim of the picture.</summary>
+    private static bool HasHoles(TacticsTile tile)
+    {
+        const float Rim = 2;
+        var (size, picture) = (tile.Shape.Size, tile.Picture);
+        // How far the slanted edges run up or down with each dot to the right.
+        const float Slope = TacticsCamera.Along / TacticsCamera.Across;
+        var height = size.Y * TacticsCamera.Up;
+        for (var row = 0; row < picture.Height; row++)
+            for (var column = 0; column < picture.Width; column++)
+            {
+                if (picture.Rgba[(row * picture.Width + column) * 4 + 3] >= 128) continue;
+                // Counted from the nearest lower corner: to the right, and up.
+                var (right, up) = (column + .5f - tile.Shape.Left, tile.Shape.Top - row - .5f);
+                if (right < -size.Z * TacticsCamera.Across + Rim || right > size.X * TacticsCamera.Across - Rim) continue;
+                var bottom = Math.Abs(right) * Slope;
+                var top = height + Math.Min(size.Z * TacticsCamera.Along * 2 + right * Slope, size.X * TacticsCamera.Along * 2 - right * Slope);
+                if (up > bottom + Rim && up < top - Rim) return true;
+            }
+        return false;
+    }
 
     /// <summary>How much of the outline of its box the picture of a tile covers.</summary>
     private static float Fill(TacticsTile tile)
@@ -73,7 +104,7 @@ internal sealed class TacticsWorldShape
     private void AddBank(TacticsBank bank, TacticsSheetPlace place)
     {
         const int Cell = TacticsGround.Cell;
-        var (surface, solid) = (SurfaceAt(bank.Floor, place.Sheet, false), SolidAt(bank.Floor));
+        var (surface, solid) = (SurfaceAt(bank.Floor, place.Sheet, TacticsLook.Whole), SolidAt(bank.Floor));
         var normal = new Vector3(bank.OutX, 0, -bank.OutZ);
         for (var top = bank.Top; top > bank.Bottom; top -= Cell)
         {
@@ -91,9 +122,9 @@ internal sealed class TacticsWorldShape
         }
     }
 
-    private TacticsSurface SurfaceAt(TacticsPlacement placed, int sheet, bool upright)
+    private TacticsSurface SurfaceAt(TacticsPlacement placed, int sheet, TacticsLook look)
     {
-        var piece = new Piece(placed.From.X / PieceSide, placed.From.Z / PieceSide, sheet, upright);
+        var piece = new Piece(placed.From.X / PieceSide, placed.From.Z / PieceSide, sheet, look);
         if (!Surfaces.TryGetValue(piece, out var surface)) Surfaces[piece] = surface = new();
         return surface;
     }

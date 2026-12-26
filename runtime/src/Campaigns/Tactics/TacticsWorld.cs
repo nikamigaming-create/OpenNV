@@ -31,14 +31,31 @@ internal sealed partial class TacticsWorld : Node3D
             """,
     };
 
-    // Where the player is under the ground, every picture shows as brightly as it was painted.
-    private static Godot.Environment Darkness() => NativeHold.Keep(new Godot.Environment
+    /// <summary>The rooms of a bunker have only the light their mission gives them.</summary>
+    private static Godot.Environment Rooms(TacticsShine shade) => NativeHold.Keep(new Godot.Environment
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
         BackgroundColor = Colors.Black,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
-        AmbientLightColor = Colors.White,
+        AmbientLightColor = new(shade.Red, shade.Green, shade.Blue),
+        // Two lamps close together are brighter than a picture can be, and must not turn it white.
+        TonemapMode = Godot.Environment.ToneMapper.Filmic,
+        TonemapWhite = 3,
+        SsaoEnabled = true,
     });
+
+    /// <summary>What comes from above in such rooms. It comes through every ceiling, so it throws no shadow.</summary>
+    private static DirectionalLight3D FromAbove(TacticsDaylight light)
+    {
+        var strongest = Math.Max(light.Sun.Red, Math.Max(light.Sun.Green, light.Sun.Blue));
+        var colour = strongest > 0 ? new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue) / strongest : Colors.White;
+        return new()
+        {
+            Basis = Basis.LookingAt(new(light.AcrossX, light.Down, -light.AcrossZ), Vector3.Right),
+            LightColor = colour with { A = 1 },
+            LightEnergy = strongest,
+        };
+    }
 
     private const float ArmsLengths = 2;
 
@@ -68,16 +85,21 @@ internal sealed partial class TacticsWorld : Node3D
         Name = "TacticsWorld";
         Ladders = prepared.Shape.Ladders;
         Start = PlayerStart(prepared.Mission);
-        AddChild(new WorldEnvironment { Environment = prepared.UnderSky ? ClassicCountrySky.Air() : Darkness() });
-        if (prepared.UnderSky) AddChild(ClassicCountrySky.Sun());
+        var daylight = prepared.Mission.Map.Daylight;
+        AddChild(new WorldEnvironment { Environment = prepared.UnderSky ? ClassicCountrySky.Air() : Rooms(daylight.Shade) });
+        AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(daylight));
+        // It is day on open land, so what burns only at night stays out there.
+        AddChild(new TacticsLamps(TacticsLamp.All(prepared.Mission).Where(lamp => !(lamp.NightOnly && prepared.UnderSky))));
         var sheets = prepared.Sheets.Select(TacticsSheets.Texture).ToArray();
-        var (boxes, cards) = (sheets.Select(BoxMaterial).ToArray(), sheets.Select(CardMaterial).ToArray());
+        var boxes = sheets.Select(sheet => BoxMaterial(sheet, holed: true)).ToArray();
+        var whole = sheets.Select(sheet => BoxMaterial(sheet, holed: false)).ToArray();
+        var cards = sheets.Select(CardMaterial).ToArray();
         foreach (var (piece, surface) in prepared.Shape.Surfaces)
             AddChild(new MeshInstance3D
             {
-                Mesh = Mesh(surface, piece.Upright ? cards[piece.Sheet] : boxes[piece.Sheet]),
+                Mesh = Mesh(surface, (piece.Look switch { TacticsLook.Card => cards, TacticsLook.Whole => whole, _ => boxes })[piece.Sheet]),
                 // The engine knows only the feet of the cards.
-                ExtraCullMargin = piece.Upright ? 12 : 0,
+                ExtraCullMargin = piece.Look == TacticsLook.Card ? 12 : 0,
             });
         foreach (var solid in prepared.Shape.Solids.Values) AddChild(Body(solid));
         AddChild(new TacticsFigures(prepared.Figures));
@@ -111,10 +133,11 @@ internal sealed partial class TacticsWorld : Node3D
         return mesh;
     }
 
-    private static Material BoxMaterial(ImageTexture sheet) => NativeHold.Keep(new StandardMaterial3D
+    /// <param name="holed">Whether light may come through its clear dots. Elsewhere they are only the jagged rim of a picture, and a seam would show.</param>
+    private static Material BoxMaterial(ImageTexture sheet, bool holed) => NativeHold.Keep(new StandardMaterial3D
     {
         AlbedoTexture = sheet,
-        Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
+        Transparency = holed ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled,
         AlphaScissorThreshold = .5f,
         TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,

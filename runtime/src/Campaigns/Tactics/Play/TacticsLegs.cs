@@ -1,0 +1,113 @@
+using OpenNV.Runtime.Formats.Tactics;
+
+namespace OpenNV.Runtime.Campaigns.Tactics.Play;
+
+/// <summary>Gets people from one place to another: along their way, through doors and up ladders.</summary>
+internal sealed class TacticsLegs(TacticsPlay play)
+{
+    // A ladder is climbed half as fast as one walks.
+    private const float Climbing = .5f;
+    // Who follows somebody lets them get this far ahead, and then comes this near.
+    private const float FollowMetres = 4, NearUnits = 6;
+
+    /// <summary>Sends somebody to a place. Tells and stays when there is no way there.</summary>
+    /// <param name="nearEnough">How far from it the way may end, in units.</param>
+    internal bool Send(TacticsSoldier soldier, TacticsSpot target, float nearEnough, bool runs, TacticsTask? after = null)
+    {
+        var way = play.Ways.Find(soldier.Foothold, target, nearEnough, Needs(soldier));
+        if (way is null)
+        {
+            soldier.Task = null;
+            play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoWay));
+            return false;
+        }
+        // Nobody runs or sneaks both, and nobody runs on their knees.
+        if (runs) (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
+        soldier.Task = way.Count == 0 ? after : new TacticsWalk(new(way), target, runs, after);
+        return true;
+    }
+
+    private TacticsWalkerNeeds Needs(TacticsSoldier soldier) => new(soldier.Bearing.Height, gate => !gate.IsLocked || HasKey(soldier, gate), body => IsTaken(soldier, body));
+
+    internal static bool HasKey(TacticsSoldier soldier, TacticsGate gate) =>
+        gate.Tag.Length > 0 && soldier.Carried.Any(item => item.Kind.Entity == "Keys" && item.Kind.Tag == gate.Tag);
+
+    /// <summary>One squeezes past one's own people, but not past others who stand there.</summary>
+    private bool IsTaken(TacticsSoldier walker, TacticsBox body)
+    {
+        foreach (var other in play.Soldiers)
+            if (!other.IsDead && !other.IsMoving && other.Sheet.Player != walker.Sheet.Player && other.Body.Touches(body)) return true;
+        return false;
+    }
+
+    internal void Walk(TacticsSoldier soldier, TacticsWalk walk, float seconds)
+    {
+        soldier.IsMoving = true;
+        var left = (walk.Runs ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond) * seconds / TacticsPoint.Metres;
+        while (left > 0 && walk.Way.TryPeek(out var next))
+        {
+            if (!IsFree(soldier, walk, next)) return;
+            var way = next.Spot - soldier.Spot;
+            var climbs = Math.Abs(way.Y) > TacticsBoard.Drop;
+            var reach = climbs ? left * Climbing : left;
+            soldier.Face(next.Spot);
+            if (way.Length > reach)
+            {
+                soldier.Spot += way * (reach / way.Length);
+                return;
+            }
+            left -= climbs ? way.Length / Climbing : way.Length;
+            (soldier.Spot, soldier.Foothold) = (next.Spot, next);
+            walk.Way.Dequeue();
+        }
+        if (walk.Way.Count > 0) return;
+        soldier.IsMoving = false;
+        soldier.Task = walk.After;
+    }
+
+    /// <summary>Opens a door that is in the way. Looks for another way when somebody has stepped into this one.</summary>
+    private bool IsFree(TacticsSoldier soldier, TacticsWalk walk, TacticsFoothold next)
+    {
+        var body = TacticsBoard.Body(next, soldier.Bearing.Height);
+        if (play.Board.ShutGateAt(body) is { } gate)
+        {
+            if (gate.IsLocked && !HasKey(soldier, gate))
+            {
+                soldier.IsMoving = false;
+                soldier.Task = null;
+                play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.Locked));
+                return false;
+            }
+            (gate.IsLocked, gate.IsOpen) = (false, true);
+            play.Tell(new TacticsGateMoved(gate.Slot, true));
+        }
+        if (!IsTaken(soldier, body)) return true;
+        soldier.IsMoving = false;
+        Send(soldier, walk.Target, NearUnits, walk.Runs, walk.After);
+        return false;
+    }
+
+    internal void Follow(TacticsSoldier soldier, TacticsFollow follow)
+    {
+        if (play.Soldier(follow.Leader) is not { IsDead: false } leader)
+        {
+            soldier.Task = null;
+            return;
+        }
+        if (soldier.Spot.MetresTo(leader.Spot) <= FollowMetres) return;
+        var runs = leader.Task is TacticsWalk { Runs: true };
+        if (!runs) soldier.Stance = leader.Stance;
+        if (!Send(soldier, leader.Spot, NearUnits, runs, follow)) soldier.Task = follow;
+        else if (soldier.Task is TacticsWalk walk) Shorten(walk);
+    }
+
+    /// <summary>Lets a follower stop a little before the one they follow.</summary>
+    private static void Shorten(TacticsWalk walk)
+    {
+        var steps = walk.Way.ToList();
+        var target = walk.Target;
+        var kept = steps.TakeWhile(step => (step.Spot - target).Length > NearUnits).ToList();
+        walk.Way.Clear();
+        kept.ForEach(walk.Way.Enqueue);
+    }
+}

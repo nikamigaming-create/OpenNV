@@ -19,8 +19,11 @@ internal sealed partial class TacticsDoor : AnimatableBody3D
     {
         _doorway = doorway;
         // Not turned at all, a door faces along the game's Z axis, which is the negative one here.
-        Transform = _shut = new(new Basis(Vector3.Up, Mathf.Atan2(-doorway.Ahead.X, -doorway.Ahead.Z)), doorway.Place);
+        var facing = new Basis(Vector3.Up, Mathf.Atan2(-doorway.Ahead.X, -doorway.Ahead.Z));
         var size = doorway.Panel.Shape.Size;
+        // The panel begins at its hinges and reaches from there along its own X axis.
+        var middle = TacticsWorldShape.Metres(size.X / 2f, 0, size.Z / 2f);
+        Transform = _shut = new(facing, doorway.Place - facing * middle);
         var panel = new TacticsSurface();
         TacticsWorldShape.AddBox(panel, new(doorway.Tile, default, default, size, 0), doorway.Picture);
         AddChild(new MeshInstance3D { Mesh = TacticsWorld.Mesh(panel, material) });
@@ -42,6 +45,9 @@ internal sealed partial class TacticsDoor : AnimatableBody3D
     }
 
     private Transform3D Opened(int way) => _doorway.Slides
-        ? _shut.TranslatedLocal(Vector3.Right * _doorway.Panel.Shape.Size.X * TacticsPoint.Metres)
+        ? _shut.TranslatedLocal(IntoWall(_doorway.Panel.Shape.Size))
         : _shut.RotatedLocal(Vector3.Up, -way * Mathf.Pi / 2);
+
+    /// <summary>A gate goes along its longer side, whichever that is.</summary>
+    private static Vector3 IntoWall(TacticsPoint size) => size.X >= size.Z ? TacticsWorldShape.Metres(size.X, 0, 0) : TacticsWorldShape.Metres(0, 0, size.Z);
 }

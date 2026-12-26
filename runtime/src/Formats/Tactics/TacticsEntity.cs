@@ -48,7 +48,8 @@ internal sealed record TacticsEntity(int Slot, string Kind, IReadOnlyDictionary<
         return entities;
     }
 
-    private static Dictionary<string, byte[]> ReadValues(TacticsReader reader)
+    /// <summary>The values that begin here, each by its name. Some values are themselves such a list.</summary>
+    internal static Dictionary<string, byte[]> ReadValues(TacticsReader reader)
     {
         if (reader.Part("<esh>") != 1) throw reader.Wrong("the values have an unknown version");
         var count = reader.Count(12);

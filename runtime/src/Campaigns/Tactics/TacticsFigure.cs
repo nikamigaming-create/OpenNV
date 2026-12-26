@@ -23,6 +23,7 @@ internal readonly record struct TacticsDye(float Red, float Green, float Blue, f
 /// <summary>
 /// Someone or something that stands in a mission, shown for now by the pictures the game painted of it.
 /// </summary>
+/// <param name="Place">The middle of its box, on the ground.</param>
 /// <param name="Ahead">Which way it looks.</param>
 /// <param name="Size">The box it fills, in metres.</param>
 internal sealed record TacticsFigure(Vector3 Place, Vector3 Ahead, Vector3 Size, bool IsActor, TacticsFigureSheet Sheet)
