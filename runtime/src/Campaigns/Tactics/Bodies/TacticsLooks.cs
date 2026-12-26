@@ -4,8 +4,7 @@ using System.Text.Json.Serialization;
 namespace OpenNV.Runtime.Campaigns.Tactics.Bodies;
 
 /// <summary>Where the body of something comes from.</summary>
-/// <remarks>Absent is what the game names and does not have itself.</remarks>
-internal enum TacticsOrigin { Own, OwnedGame, Missing, Invisible, Absent }
+internal enum TacticsOrigin { Own, OwnedGame, Missing, Invisible }
 
 /// <summary>What everything that can stand, lie or be held in a mission looks like in three dimensions, by the sprite it was painted as.</summary>
 internal sealed class TacticsLooks
@@ -32,7 +31,6 @@ internal sealed class TacticsLooks
         foreach (var row in rows.Arms) Know(row.Sprites, row);
         foreach (var row in rows.Missing) Know(row.Sprites, row);
         Know(rows.Invisible, TacticsOrigin.Invisible);
-        Know(rows.Absent, TacticsOrigin.Absent);
         foreach (var row in rows.Armours)
         {
             foreach (var item in row.Items) _armours.Add(item, row);

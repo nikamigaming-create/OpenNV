@@ -3,9 +3,11 @@ using OpenNV.Runtime.Formats.Tactics;
 using static SmallFiles;
 
 // Without arguments: reads small files made here. With the folder of an installed game: reads every tile, picture and mission in it.
+// With the data folder of an owned Fallout: New Vegas after it: also looks there for every model, clip and garment that people and things are given.
 Written();
 WrittenContent.Check();
-if (args.Length > 0) Owned(args[0]);
+WrittenBodies.Check();
+if (args.Length > 0) Owned(args[0], args.ElementAtOrDefault(1));
 Console.WriteLine("ok FalloutTacticsProbe");
 
 static void Written()
@@ -273,7 +275,7 @@ static void WriteRules(BinaryWriter file)
     file.Write(new byte[8 + 24]);
 }
 
-static void Owned(string folder)
+static void Owned(string folder, string? newVegas)
 {
     using var install = new TacticsInstall(folder);
     var tiles = install.Files(".til").ToArray();
@@ -301,5 +303,6 @@ static void Owned(string folder)
         Interlocked.Add(ref entities, mission.Entities.Count);
     });
     OwnedContent.Check(install);
+    OwnedLooks.Check(install, newVegas);
     Console.WriteLine($"tiles={tiles.Length} pictures={pictures.Length} sprites={sprites.Length} painted={painted} missions={missions} placed={placed} entities={entities}");
 }
