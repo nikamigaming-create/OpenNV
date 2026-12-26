@@ -112,6 +112,77 @@
     }
    ],
    "Missing": []
+  },
+  {
+   "Name": "world",
+   "Version": 1,
+   "Parts": [
+    {
+     "Name": "grid",
+     "Files": [
+      {
+       "Path": "world/grid.json",
+       "Bytes": 2356,
+       "Sha256": "81433e78f43cebbdcdd03f5cfda042e7b692c9dbe5cabfea9ca5d3f74e5631a5",
+       "Origin": "authored",
+       "Schema": "opennv-shared/world.grid/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    },
+    {
+     "Name": "sample",
+     "Files": [
+      {
+       "Path": "world/maps/sample.bin",
+       "Bytes": 20532,
+       "Sha256": "f680614580d063cbe54566c204bee5cffb1c5570fb41fb51a88067f1abc2bdeb",
+       "Origin": "authored"
+      },
+      {
+       "Path": "world/maps/sample.json",
+       "Bytes": 4323,
+       "Sha256": "e24e2fe84d65e005f7ed570a1291a48e7271499288f89501c3c6c2f85414e576",
+       "Origin": "authored",
+       "Schema": "opennv-shared/world.map/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "films",
+   "Version": 1,
+   "Parts": [
+    {
+     "Name": "sample",
+     "Files": [
+      {
+       "Path": "films/sample.bin",
+       "Bytes": 1944,
+       "Sha256": "2641cf3a1a8b930a615afeff2317018c432fcda5c4fa9baeac196472583ce713",
+       "Origin": "authored"
+      },
+      {
+       "Path": "films/sample.json",
+       "Bytes": 7348,
+       "Sha256": "33925d199412cb63a55f134b549555802b40edbd714eecf57216df3a955a2e65",
+       "Origin": "authored",
+       "Schema": "opennv-shared/films.film/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
   }
  ],
  "Models": [

@@ -1,0 +1,206 @@
+{
+ "Schema": "opennv-shared/world.grid/v1.0",
+ "Width": 200,
+ "Height": 200,
+ "TileToMetres": "x = -column * sqrt(3) / 2, y = 0, z = row - (column % 2) / 2",
+ "SquareToMetres": "Floors and roofs are squares, 100 in a row. Tile 2 * (square % 100) \u002B 400 * (square / 100) lies in its square; Squares gives the middles.",
+ "Turn": "A thing with the rotation r is turned by -r * pi / 3 about the Y axis. Ways gives the tile that somebody on tile 20100 who looks that way has before them.",
+ "Tiles": [
+  {
+   "Number": 0,
+   "At": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "Number": 1,
+   "At": [
+    -0.8660254,
+    0,
+    -0.5
+   ]
+  },
+  {
+   "Number": 2,
+   "At": [
+    -1.7320508,
+    0,
+    0
+   ]
+  },
+  {
+   "Number": 199,
+   "At": [
+    -172.33905,
+    0,
+    -0.5
+   ]
+  },
+  {
+   "Number": 200,
+   "At": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "Number": 201,
+   "At": [
+    -0.8660254,
+    0,
+    0.5
+   ]
+  },
+  {
+   "Number": 399,
+   "At": [
+    -172.33905,
+    0,
+    0.5
+   ]
+  },
+  {
+   "Number": 19900,
+   "At": [
+    -86.60254,
+    0,
+    99
+   ]
+  },
+  {
+   "Number": 20100,
+   "At": [
+    -86.60254,
+    0,
+    100
+   ]
+  },
+  {
+   "Number": 20101,
+   "At": [
+    -87.46857,
+    0,
+    99.5
+   ]
+  },
+  {
+   "Number": 25678,
+   "At": [
+    -67.54998,
+    0,
+    128
+   ]
+  },
+  {
+   "Number": 39800,
+   "At": [
+    0,
+    0,
+    199
+   ]
+  },
+  {
+   "Number": 39801,
+   "At": [
+    -0.8660254,
+    0,
+    198.5
+   ]
+  },
+  {
+   "Number": 39999,
+   "At": [
+    -172.33905,
+    0,
+    198.5
+   ]
+  }
+ ],
+ "Squares": [
+  {
+   "Number": 0,
+   "At": [
+    -0.9021098,
+    0,
+    0.0625
+   ]
+  },
+  {
+   "Number": 1,
+   "At": [
+    -2.6341605,
+    0,
+    0.0625
+   ]
+  },
+  {
+   "Number": 99,
+   "At": [
+    -172.37514,
+    0,
+    0.0625
+   ]
+  },
+  {
+   "Number": 100,
+   "At": [
+    -0.9021098,
+    0,
+    2.0625
+   ]
+  },
+  {
+   "Number": 5050,
+   "At": [
+    -87.504654,
+    0,
+    100.0625
+   ]
+  },
+  {
+   "Number": 9900,
+   "At": [
+    -0.9021098,
+    0,
+    198.0625
+   ]
+  },
+  {
+   "Number": 9999,
+   "At": [
+    -172.37514,
+    0,
+    198.0625
+   ]
+  }
+ ],
+ "Ways": [
+  {
+   "Rotation": 0,
+   "Tile": 20099
+  },
+  {
+   "Rotation": 1,
+   "Tile": 20299
+  },
+  {
+   "Rotation": 2,
+   "Tile": 20300
+  },
+  {
+   "Rotation": 3,
+   "Tile": 20301
+  },
+  {
+   "Rotation": 4,
+   "Tile": 20101
+  },
+  {
+   "Rotation": 5,
+   "Tile": 19900
+  }
+ ]
+}

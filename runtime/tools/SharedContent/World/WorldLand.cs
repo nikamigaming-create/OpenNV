@@ -11,7 +11,7 @@ namespace OpenNV.Runtime.Tools.SharedContent;
 /// <param name="Look">The surface of the ground, one of the scene's.</param>
 /// <param name="Models">What Seen and Growth are made of, by their path in the player's New Vegas data.</param>
 [SharedDocument("world.land")]
-internal sealed record WorldLand(int Width, int Height, float Metres, float Sea, float[] East, float[] South, WorldCells Cells, int Look, WorldTown[] Towns,
+internal sealed record WorldLand(int Width, int Height, float Metres, float Sea, float[] East, float[] South, WorldCells Cells, int Look, WorldTown[] Towns, WorldPlot Plot,
     WorldRoad[] Roads, WorldSite[] Sites, WorldSeen[] Seen, WorldGrowth[] Growth, WorldGrass Grass, WorldWildlife Wildlife, SharedLight Sun,
     SortedDictionary<string, float[]> Air, SharedScene Scene, string[] Models);
 
@@ -22,9 +22,17 @@ internal sealed record WorldLand(int Width, int Height, float Metres, float Sea,
 /// <param name="Washes">How much of the bed of a dry stream it is, from 0 to 1.</param>
 /// <param name="Hollow">How many metres it lies below what is around it.</param>
 /// <param name="Rugged">How rough it is, from 0 to 1.</param>
-internal sealed record WorldCells(SharedArray Heights, SharedArray Road, SharedArray Water, SharedArray Washes, SharedArray Hollow, SharedArray Rugged);
+/// <param name="Colours">What the ground looks like there from above with neither light nor shade on it, stored as in a picture (sRGB): red, green, blue.</param>
+internal sealed record WorldCells(SharedArray Heights, SharedArray Road, SharedArray Water, SharedArray Washes, SharedArray Hollow, SharedArray Rugged, SharedArray Colours);
 
-/// <summary>A town, vault or other place. The middle of its map, between the squares 0 and 9999, lies over At.</summary>
+/// <summary>How the map of a town lies on the land. It is neither turned nor sized: the axes of a map are those of the land.</summary>
+/// <param name="Middle">The point of every map, in its own metres, that lies over the town's At.</param>
+/// <param name="Half">How far the ground of a map reaches from there along East and along South, in metres. The land is level
+/// under it, unless the town lies under the ground.</param>
+/// <param name="Above">How many metres the ground of a map lies above the town's Level.</param>
+internal sealed record WorldPlot(string Rule, float[] Middle, float[] Half, float Above);
+
+/// <summary>A town, vault or other place.</summary>
 /// <param name="Level">The height of the levelled ground there.</param>
 /// <param name="Under">All of it lies under the ground, and only a way in is seen.</param>
 /// <param name="AtSea">Neither road nor foot goes there.</param>
@@ -37,7 +45,9 @@ internal sealed record WorldEntry(string Name, WorldSpot Spot, bool KnownAtFirst
 internal sealed record WorldRoad(float[][] Way);
 
 /// <summary>A spot that we made by hand, and what happened there.</summary>
-internal sealed record WorldSite(string Name, string Story, float[] At, float Turn);
+/// <param name="Level">The height of the ground at At.</param>
+/// <param name="Clear">Nothing grows within so many metres of At.</param>
+internal sealed record WorldSite(string Name, string Story, float[] At, float Turn, float Level, float Clear);
 
 /// <summary>One kind of plant, rock or wreck that the land is strewn with. All of them are the places of one shape.</summary>
 /// <param name="Solid">The radius nobody walks through at its full size, or 0.</param>

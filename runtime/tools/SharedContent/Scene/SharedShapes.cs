@@ -140,7 +140,8 @@ internal sealed class SharedShapes(SharedPieces pieces, SharedSurfaces surfaces,
         void Visit(Node node, Transform3D at)
         {
             if (node is GeometryInstance3D { CastShadow: not GeometryInstance3D.ShadowCastingSetting.ShadowsOnly } drawn && (drawn.Layers & shown) != 0) layers.AddRange(Layers(drawn, at));
-            foreach (var child in node.GetChildren())
+            // What a viewport holds stands in a world of its own.
+            foreach (var child in node.GetChildren().Where(child => child is not Viewport))
                 if (child is not Node3D below) Visit(child, at);
                 else if (below.Visible && !left(below)) Visit(below, at * below.Transform);
         }

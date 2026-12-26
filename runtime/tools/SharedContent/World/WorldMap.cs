@@ -23,7 +23,11 @@ internal sealed record WorldFloor(int Floor, string Name, bool Outdoors, WorldGr
 /// </summary>
 /// <param name="Squares">For each square of the floor its picture in Pictures, or 65535.</param>
 /// <param name="Roofs">The same for the roof, which only the original draws. The roofs that are built here are in Seen.</param>
-internal sealed record WorldGround(SharedArray Walkable, SharedArray Solid, SharedArray Squares, SharedArray Roofs, string[] Pictures);
+internal sealed record WorldGround(SharedArray Walkable, SharedArray Solid, SharedArray Squares, SharedArray Roofs, WorldSquare[] Pictures);
+
+/// <summary>One picture of the original's floors.</summary>
+/// <param name="Wild">Open country: where a map lies on the land, the land itself takes its place.</param>
+internal sealed record WorldSquare(string Picture, bool Wild);
 
 /// <summary>Something the original's map holds.</summary>
 /// <param name="Kind">"item", "container", "door", "stairs", "elevator", "ladder up", "ladder down", "scenery", "wall" or "marker".</param>

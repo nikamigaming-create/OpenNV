@@ -176,6 +176,30 @@
       "Type"
      ],
      "additionalProperties": false
+    },
+    "Colours": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
     }
    },
    "required": [
@@ -184,7 +208,8 @@
     "Water",
     "Washes",
     "Hollow",
-    "Rugged"
+    "Rugged",
+    "Colours"
    ],
    "additionalProperties": false
   },
@@ -273,6 +298,36 @@
     "additionalProperties": false
    }
   },
+  "Plot": {
+   "type": "object",
+   "properties": {
+    "Rule": {
+     "type": "string"
+    },
+    "Middle": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Half": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Above": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "Rule",
+    "Middle",
+    "Half",
+    "Above"
+   ],
+   "additionalProperties": false
+  },
   "Roads": {
    "type": "array",
    "items": {
@@ -313,13 +368,21 @@
      },
      "Turn": {
       "type": "number"
+     },
+     "Level": {
+      "type": "number"
+     },
+     "Clear": {
+      "type": "number"
      }
     },
     "required": [
      "Name",
      "Story",
      "At",
-     "Turn"
+     "Turn",
+     "Level",
+     "Clear"
     ],
     "additionalProperties": false
    }
@@ -1119,6 +1182,7 @@
   "Cells",
   "Look",
   "Towns",
+  "Plot",
   "Roads",
   "Sites",
   "Seen",

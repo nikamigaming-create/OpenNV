@@ -73,6 +73,7 @@ internal static class ClassicSurfaceLighting
             uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, {{tile}};
             uniform vec3 source_specular;
             uniform float source_glossiness;
+            uniform vec3 own_dye = vec3(1.);
             {{(plant ? "uniform vec3 leaf_dye = vec3(1.);" : "")}}
             {{(face ? SkinInputs(tile) : SurfaceInputs(tile))}}
 
@@ -119,6 +120,7 @@ internal static class ClassicSurfaceLighting
 
     private const string Skin = """
         vec4 base = texture(base_map, UV);
+        base.rgb = min(base.rgb * own_dye, vec3(1.));
         vec3 tone = texture(base_mod_map, UV).rgb;
         vec3 fine = texture(detail_mod_map, UV).rgb;
         base.rgb = (base.rgb + 2. * (tone - .5)) * 4. * fine;
@@ -180,6 +182,7 @@ internal static class ClassicSurfaceLighting
             material_uv = owned_parallax_uv(UV, texture(height_map, UV).r, classic_tangent_eye);
             base.rgb = texture(base_map, material_uv).rgb;
         }
+        base.rgb = min(base.rgb * own_dye, vec3(1.));
         if (use_hair) {
             vec4 layer = use_emissive_map ? texture(emissive_map, UV) : vec4(0.);
             base.rgb = owned_hair_base(base.rgb, layer, hair_tint, use_vertex_color ? COLOR.g : 1.);
