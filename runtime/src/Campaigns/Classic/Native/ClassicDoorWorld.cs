@@ -171,7 +171,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         {
             var key = Key(level.Path, door.Serial);
             if (_entries.ContainsKey(key)) continue;
-            var definition = ReadDefinition(level, door);
+            var definition = ReadDefinition(player.Catalog, level, door);
             var pose = new ClassicDoorPose(door.Frame != 0, (door.InstanceValues[0] & 0x02000000) != 0, door.Frame);
             var entry = new Entry(definition, pose, null, null);
             _entries.Add(key, entry); pending.Add(key);
@@ -199,12 +199,13 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             }
     }
 
-    private ClassicDoorDefinition ReadDefinition(ClassicMapLevel level, Fallout1NativeMapObject row)
+    /// <summary>What the map, the prototype and the original's picture say about a door.</summary>
+    internal static ClassicDoorDefinition ReadDefinition(ClassicMapCatalog catalog, ClassicMapLevel level, Fallout1NativeMapObject row)
     {
         if (row.InstanceValues.Count != 1) throw new InvalidDataException("Door instance layout is invalid.");
-        var pro = player.Catalog.Read(row.Prototype.LogicalPath!, out _);
-        var art = Fallout1NativePrototypeReader.ResolveArt(player.Catalog, row.Fid);
-        var bytes = player.Catalog.Read(art, out _);
+        var pro = catalog.Read(row.Prototype.LogicalPath!, out _);
+        var art = Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid);
+        var bytes = catalog.Read(art, out _);
         var frame = Fallout1NativeFrmReader.ReadFrame(bytes, row.Rotation, row.Frame);
         var action = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(6));
         if (frame.FramesPerDirection < 2 || action >= frame.FramesPerDirection) throw new InvalidDataException("Door FRM action/frame extent is invalid.");
@@ -216,10 +217,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             var slots = level.BoundScripts.Where(slot => slot.ScriptId == row.ScriptId).ToArray();
             if (slots is not [var slot]) throw new InvalidDataException("Placed door has no live MAP script slot.");
             if (slot.ObjectId != row.ObjectId) throw new InvalidDataException("MAP script owner does not match its door.");
-            var names = Fallout1NativeLists.Read(player.Catalog.Read("scripts/scripts.lst", out _));
+            var names = Fallout1NativeLists.Read(catalog.Read("scripts/scripts.lst", out _));
             if (slot.ScriptProgramIndex < 0 || slot.ScriptProgramIndex >= names.Count) throw new InvalidDataException("Door script index exceeds scripts.lst.");
             path = ClassicMapCatalog.Canonical("scripts/" + Path.ChangeExtension(names[slot.ScriptProgramIndex], ".int"));
-            (program, scriptHash) = player.Catalog.Script(path);
+            (program, scriptHash) = catalog.Script(path);
         }
         var identity = ClassicPremadeReader.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         { pro = ClassicPremadeReader.Hash(pro), art = ClassicPremadeReader.Hash(bytes), script = scriptHash }));
@@ -892,7 +893,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             var level = player.Catalog.Load(row.Map);
             var source = level.Objects.TopLevelObjects.SingleOrDefault(item => item.Serial == row.Serial && item.Pid == row.Pid && IsDoor(item));
             if (level.Path != row.Map || level.Sha256 != row.MapSha256 || source is null) throw new InvalidDataException("Saved door source map changed.");
-            var definition = ReadDefinition(level, source); var pose = row.Pose;
+            var definition = ReadDefinition(player.Catalog, level, source); var pose = row.Pose;
             if (definition.Identity != row.Identity || pose.Frame < 0 || pose.Frame >= definition.Frames || pose.Direction is < -1 or > 1 ||
                 !double.IsFinite(pose.Elapsed) || pose.Elapsed < 0 || pose.Elapsed >= 1.0 / definition.Fps ||
                 pose.Direction == 0 && (pose.Frame != (pose.Open ? definition.Frames - 1 : 0) && pose.Frame != source.Frame || pose.Elapsed != 0) ||

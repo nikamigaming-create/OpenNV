@@ -18,6 +18,9 @@ internal abstract partial class ClassicStagedFilm : Node3D
 {
     internal abstract void Show(TimeSpan at);
 
+    /// <summary>The seconds at which one picture gives way to a wholly different one.</summary>
+    internal virtual IEnumerable<float> CutTimes => [];
+
     /// <summary>The next piece of the film's sound, a little before it is heard.</summary>
     internal virtual void Hear(ReadOnlySpan<short> sound, InterplaySoundFormat format) { }
 
@@ -28,6 +31,11 @@ internal abstract partial class ClassicStagedFilm : Node3D
 /// <summary>The films that have been redone well enough to stand in for the original.</summary>
 internal static class ClassicStagedFilms
 {
+    /// <summary>The films of a campaign that have a scene.</summary>
+    internal static IReadOnlyList<string> Names(string campaign) => campaign == "fallout-1"
+        ? ["walkm", "walkw", "ovrintro", "ovrrun", "boil1", "boil2", "boil3", "cathexp"]
+        : ["timeout", "elder", "artimer1", "artimer2", "artimer3", "artimer4", "afailed", "vsuit"];
+
     /// <summary>The scene for a film, or nothing where there is none yet or the open land it needs is switched off.</summary>
     internal static ClassicStagedFilm? Open(string campaign, string film, ClassicFilmSet set) => (campaign, film) switch
     {

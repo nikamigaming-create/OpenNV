@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using OpenNV.SharedContent;
 
-IContentModule[] modules = [];
+IContentModule[] modules = [new WorldModule(), new FilmModule()];
 
 try
 {

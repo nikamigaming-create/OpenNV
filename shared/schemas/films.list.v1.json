@@ -1,0 +1,78 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/films.list/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/films.list/v1.0"
+  },
+  "Films": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "StartedBy": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Original": {
+      "type": "object",
+      "properties": {
+       "File": {
+        "type": "string"
+       },
+       "Subtitles": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Fades": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Music": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "File"
+      ],
+      "additionalProperties": false
+     },
+     "Scene": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "StartedBy",
+     "Original"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Films"
+ ],
+ "additionalProperties": false
+}

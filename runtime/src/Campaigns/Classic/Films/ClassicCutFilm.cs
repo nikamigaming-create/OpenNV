@@ -17,6 +17,7 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
     protected ClassicFilmSet Stage { get; } = set;
     protected float Lasts { get; } = length;
     protected abstract ClassicShot[] Shots { get; }
+    internal override IEnumerable<float> CutTimes => Shots.Skip(1).Select(shot => shot.From);
     protected Camera3D Camera { get; } = new() { Near = .04f, Far = 9000 };
     protected ClassicFilmLand Land => _land ?? throw new InvalidOperationException("The film has no land.");
 

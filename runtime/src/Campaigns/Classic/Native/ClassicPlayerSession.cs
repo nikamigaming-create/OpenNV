@@ -329,32 +329,10 @@ internal sealed partial class ClassicPlayerSession
         return worldMap ? null : new(_catalog.ResolveMap(target[0]), target[2], target[1], target[3]);
     }
 
-    /// <summary>Where unscripted stairs or a ladder lead: the hex, facing and floor stored with them, on another map or this one.</summary>
-    internal ClassicMapExit? Passage(Fallout1NativeMapObject way)
-    {
-        if (way.Prototype is not { ObjectType: 2, Subtype: 1 or 3 or 4 }) return null;
-        var (place, map) = (way.Prototype.Subtype, way.InstanceValues) switch
-        {
-            (1, [var stairs, var beyond]) => (stairs, beyond),
-            (_, [var ladder]) => (ladder, 0),
-            (_, [var beyond, var ladder]) => (ladder, beyond),
-            _ => throw new InvalidDataException("Stairs or a ladder have no stored destination."),
-        };
-        var tile = place & 0x3ffffff;
-        if (place is -1 or 0 || tile >= ClassicHexGrid.Count) return null;
-        int rotation = place >> 26 & 7, floor = place >> 29 & 7;
-        if (map <= 0) return _level.Map.Elevations.ContainsKey(floor) ? new(MapPath, floor, tile, rotation) : null;
-        var path = _catalog.ResolveMap(map);
-        if (floor <= 2 && rotation < 6) return new(path, floor, tile, rotation);
-        // A floor or facing no map can have leaves the player at that map's own entrance.
-        var arrival = _catalog.Load(path).Map;
-        return new(path, arrival.EnteringElevation, arrival.EnteringTile, arrival.EnteringRotation);
-    }
-
     /// <summary>Takes stairs or a ladder that nothing else answered for.</summary>
     internal bool Climb(Fallout1NativeMapObject way)
     {
-        if (PendingTravel is not null || Passage(way) is not { } exit) return false;
+        if (PendingTravel is not null || ClassicPassages.Through(_catalog, _level, way) is not { } exit) return false;
         PendingTravel = exit;
         return true;
     }

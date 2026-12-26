@@ -9,7 +9,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
     private const int Standing = 0, Walking = 1, Browsing = 10, Hurt = 14, Biting = 16, Running = 19, Falling = 20;
     /// <summary>From this far on an animal moves with every second frame, twice as far with every third, and so on.</summary>
     private const float Fluent = 45;
-    private const int Clear = 25;
+    internal const int Clear = 25;
 
     private sealed class Body(ClassicCreatureBody shown)
     {

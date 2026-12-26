@@ -49,9 +49,10 @@ internal sealed partial class ExportCheck(string folder, string shared)
 
     private void CheckFiles(ExportManifest manifest)
     {
-        foreach (var file in manifest.Files)
+        // Parts may share a file that is named after what it holds.
+        foreach (var file in manifest.Files.Distinct())
         {
-            if (!_files.Add(file.Path)) _complaints.Add($"{file.Path} is listed twice.");
+            if (!_files.Add(file.Path)) _complaints.Add($"{file.Path} is listed as two different files.");
             else if (!File.Exists(Path.Combine(folder, file.Path))) _complaints.Add($"{file.Path} is missing.");
             else if (!file.IsIntact(folder)) _complaints.Add($"{file.Path} is not the file that was exported.");
         }
