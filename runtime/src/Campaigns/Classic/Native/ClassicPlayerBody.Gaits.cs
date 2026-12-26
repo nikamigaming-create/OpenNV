@@ -1,5 +1,5 @@
 using Godot;
-using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
