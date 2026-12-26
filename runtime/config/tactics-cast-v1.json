@@ -1,0 +1,9 @@
+{
+  "Schema": "opennv-tactics-cast/v1",
+  "People": [
+    {"Sprite": "sprites/characters/LeatherMale.spr", "Female": false, "Outfit": "BrotherhoodLeather"}
+  ],
+  "Things": [
+    {"Sprite": "sprites/characters/Dummy.spr", "Model": "target_dummy"}
+  ]
+}

@@ -101,12 +101,7 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             if (rgb.Length != 3) throw new InvalidDataException("Classic hair colour must contain three RGB bytes.");
             appearance = appearance with { HairColorBytes = [rgb[0], rgb[1], rgb[2], 0] };
         }
-        // Dyes that glow were meant for one person in one place, not for whoever borrows the face.
-        if (look is not null && appearance.HairColorBytes is { Length: >= 3 } dye)
-        {
-            var shade = Color.Color8(dye[0], dye[1], dye[2]); shade.ToHsv(out var hue, out var strength, out var bright);
-            if (strength > .66f && bright > .45f) { shade = Color.FromHsv(hue is > .13f and < .95f ? .09f : hue, .5f, Math.Min(bright, .62f)); appearance = appearance with { HairColorBytes = [(byte)shade.R8, (byte)shade.G8, (byte)shade.B8, 0] }; }
-        }
+        if (look is not null) appearance = WithNaturalHair(appearance);
         if (appearance.Female != female || choice is not null && appearance.Female != choice.Character.Female)
             throw new InvalidDataException("Classic source sex differs from its appearance donor.");
         var body = new ClassicPlayerBody { Name = "ClassicHumanoidAnalog" };
@@ -131,6 +126,32 @@ internal sealed partial class ClassicOwnedHumanoids(RuntimeLiveContentSource sou
             return body;
         }
         catch { body.Free(); throw; }
+    }
+
+    /// <summary>Somebody no record names. Who they look like hangs on their number alone.</summary>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken)
+    {
+        var look = Cast.Look(binding, number, taken: taken);
+        var (ours, owned) = Wardrobe([look.Outfit]);
+        var body = new ClassicPlayerBody { Name = "Stranger" };
+        try
+        {
+            body.Configure(source, _records, WithNaturalHair(FalloutNpcAppearanceResolver.Resolve(_records, look.Face, equippedArmor: owned)), ours: ours);
+            body.ConfigureShape(look.Shoulders, look.Waist);
+            body.Scale = Vector3.One * look.Height;
+            return body;
+        }
+        catch { body.Free(); throw; }
+    }
+
+    /// <summary>Dyes that glow were meant for one person in one place, not for whoever borrows the face.</summary>
+    private static FalloutNpcAppearance WithNaturalHair(FalloutNpcAppearance appearance)
+    {
+        if (appearance.HairColorBytes is not { Length: >= 3 } dye) return appearance;
+        Color.Color8(dye[0], dye[1], dye[2]).ToHsv(out var hue, out var strength, out var bright);
+        if (strength <= .66f || bright <= .45f) return appearance;
+        var shade = Color.FromHsv(hue is > .13f and < .95f ? .09f : hue, .5f, Math.Min(bright, .62f));
+        return appearance with { HairColorBytes = [(byte)shade.R8, (byte)shade.G8, (byte)shade.B8, 0] };
     }
 
     public void Dispose() => _records.Dispose();

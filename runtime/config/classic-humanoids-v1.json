@@ -221,6 +221,7 @@
     "ArroyoTanner": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_lacing", "woman_top", "woman_top_trim", "woman_wraps", "woman_armband"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "cdbba6"},
     "ArroyoHerbwoman": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_lacing", "woman_top", "woman_top_trim", "woman_sash", "woman_pouch", "woman_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "e4cfae"},
     "ArroyoDigger": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_top", "woman_top_trim", "woman_sash", "woman_wraps"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "b0a094"},
+    "BrotherhoodLeather": {"File": "brotherhood_leather", "Pieces": ["armour", "clothes"], "Over": "NVDLC02SorrowOutfit", "Hides": "Body"},
     "Mark1PowerArmor": {"File": "mark1", "Pieces": ["armour", "padding"], "Over": "ArmorPowerRemnants", "Hides": "Body"},
     "Mark1PowerHelmet": {"File": "mark1", "Pieces": ["helmet", "helmet_eyes"], "Over": "ArmorPowerRemnantsHelmet", "Hides": "Everything"},
     "ArroyoElder": {"File": "elder", "Pieces": ["elder_dress", "elder_leggings", "elder_cape", "elder_belt", "elder_beads", "elder_wraps", "elder_hair"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"}
