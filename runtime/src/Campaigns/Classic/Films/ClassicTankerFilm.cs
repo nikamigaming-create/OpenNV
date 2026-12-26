@@ -53,7 +53,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         new(Bow, Night, new(0, 1.8f, 0), new(0, 17.3f, 60), new(0, 1.8f, 0), new(0, 19.5f, 60), 34),
         new(Screw, Deep, new(0, -9.4f, 0), new(0, -7.4f, 30), new(0, -9.4f, 0), new(0, -6.2f, 30), 50),
         new(Masts, Night, new(0, 21, 1000 + 3.6f), new(0, 47, 1000 + 12.5f), new(0, 21, 1000 + 3.6f), new(0, 48.5f, 1000 + 12.5f), 64),
-        new(Dock, Rig, new(30, 6.5f, 78), new(-3, 14, 4), new(25, 6.5f, 74), new(-5, 15, 4), 46),
+        new(Dock, Rig, new(31, 9, 52), new(-4, 17, 4), new(27, 9, 49), new(-6, 17.5f, 4), 46),
         new(Port, Side, new(2.3f, .28f, 3.9f), new(.05f, -.02f, .3f), new(2.1f, .2f, 3.6f), new(-.1f, 0, .3f), 40),
         new(Welcome, Bridge, Glass + new Vector3(.62f, .04f, -.10f), Glass + new Vector3(0, .01f, .02f), Glass + new Vector3(.50f, .02f, -.03f), Glass, 40),
     ];
@@ -146,9 +146,17 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         var air = Starlit();
         (air.VolumetricFogEnabled, air.VolumetricFogDensity, air.VolumetricFogLength, air.AmbientLightEnergy) = (true, .011f, 130, .16f);
         // Sea fog lies round the rig and leaves little of the stars.
-        (air.FogDensity, air.FogLightColor, air.FogSkyAffect, air.BackgroundEnergyMultiplier) = (.006f, new Color("1b181c"), 1, .3f);
+        (air.FogDensity, air.FogLightColor, air.FogSkyAffect, air.BackgroundEnergyMultiplier) = (.007f, new Color("2c2226"), 1, .08f);
+        air.VolumetricFogAlbedo = new Color("c3b8cc");
         var scene = Place(Rig, air);
-        scene.AddChild(MoonLight());
+        var moon = MoonLight();
+        // Her outline shows before the lamps do, but the fog belongs to them.
+        (moon.LightEnergy, moon.LightVolumetricFogEnergy) = (.4f, 0);
+        scene.AddChild(moon);
+        // The sky over the open sea lights the side of her that the lamps do not reach.
+        var sea = new SpotLight3D { LightColor = new Color("8f8bb4"), LightEnergy = 14, SpotRange = 190, SpotAngle = 40, SpotAttenuation = .4f, LightVolumetricFogEnergy = 0, LightSpecular = .3f };
+        sea.LookAtFromPosition(new(70, 34, 110), new(-25, 12, 18));
+        scene.AddChild(sea);
         // One dull lamp far off, so that the wall is not lost altogether.
         scene.AddChild(WorkLamp(new(60, 34, 70), new(6, 12, 0), 1.2f));
         scene.AddChild(_still);
@@ -162,7 +170,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
             var lamp = dock.GetNode<Node3D>($"lamp_{number + 1}");
             var light = new SpotLight3D { Position = new(0, 0, .5f), Rotation = new(0, Mathf.Pi, 0), LightColor = new Color("cfe0ff"), SpotRange = 90, SpotAngle = 24, SpotAngleAttenuation = .6f, ShadowEnabled = number % 2 == 0, LightVolumetricFogEnergy = .22f };
             // What stands round a lamp is seen in its glare.
-            var glare = new OmniLight3D { Position = new(0, 1, 2), LightColor = new Color("ffe9c4"), OmniRange = 16, OmniAttenuation = 1.4f, LightVolumetricFogEnergy = .6f };
+            var glare = new OmniLight3D { Position = new(0, 1, 4), LightColor = new Color("ffe4be"), OmniRange = 24, OmniAttenuation = 1.1f, LightVolumetricFogEnergy = .5f };
             var flare = Flare(new(0, 0, .9f), wide: 95, tall: 17, new Color("4a7dff"));
             lamp.AddChild(light);
             lamp.AddChild(flare);
@@ -282,12 +290,12 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
             var since = seconds - Dock - 1.4f - .55f * number;
             var burns = since < 0 ? 0 : since < .35f && Mathf.PosMod(since * 11, 1) < .5f ? .15f : 1;
             var (light, glare, glass, flare) = _searchlights[number];
-            (light.LightEnergy, glare.LightEnergy) = (60 * burns, 7 * burns);
+            (light.LightEnergy, glare.LightEnergy) = (60 * burns, 26 * burns);
             glass.SetShaderParameter("power", .05f + 40 * burns);
             ((ShaderMaterial)flare.MaterialOverride).SetShaderParameter("power", 4.5f * burns);
         }
         var comes = 1 - Mathf.SmoothStep(0, 1, (seconds - Dock) / (Port + 2 - Dock));
-        _moored.Position = new(-106 - 30 * comes, 0, HalfBreadth + Gap + 3 * comes);
+        _moored.Position = new(-84 - 30 * comes, 0, HalfBreadth + Gap + 4 + 3 * comes);
     }
 
     /// <summary>What the rig writes on her screen, letter by letter.</summary>
