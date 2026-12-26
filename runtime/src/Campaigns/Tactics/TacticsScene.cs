@@ -137,6 +137,7 @@ internal sealed partial class TacticsScene : Node3D
         var play = Play;
         Hand.Advance(delta, !Windows.IsOpen);
         _world.CutAbove(Hand.CutHeight);
+        _world.ShowSky(!Hand.IsAbove);
         _fittings.CutAbove(Hand.CutHeight);
         _people.Advance(delta, Hand.Camera, Hand.CutHeight);
         _marks.Advance(play, _people, Hand.IsAbove);

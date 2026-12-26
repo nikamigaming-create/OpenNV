@@ -14,7 +14,7 @@ namespace OpenNV.Runtime.Tools;
 /// Arguments: install folder, mission or saved game, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
 /// wait SECONDS; clear (answers every window and passes over films until none is left); skip (ends a running film, as Escape does); do FUNCTION (what a key stands for, by its name in the game); key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
 /// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
-/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); picture NAME.
+/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes a part of the mission out, by the name of its node, to see what it costs); picture NAME.
 /// Fails when an error comes up or a step is not known.
 /// </summary>
 public sealed partial class TacticsPlayAudit : Node3D
@@ -22,7 +22,8 @@ public sealed partial class TacticsPlayAudit : Node3D
     // Those who are in the squad at the end of the first mission. A bunker that is entered without a saved game would have nobody in it.
     private static readonly string[] FirstSquad = ["entities/characters/demo/bos_03_smg.ent", "entities/recruits/hf03.ent", "entities/recruits/hm09.ent"];
 
-    private readonly List<double> _frames = [];
+    private readonly List<double> _frames = [], _scripts = [], _drawing = [];
+    private long _lastFrame, _begun;
     private TacticsTour _tour = null!;
     private string? _pictures;
     private Vector2 _mouse;
@@ -35,7 +36,7 @@ public sealed partial class TacticsPlayAudit : Node3D
             _pictures = arguments.ElementAtOrDefault(2);
             await Begin(arguments[0], arguments[1], arguments.ElementAtOrDefault(3));
             foreach (var step in arguments[4].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) await Do(step.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            Report();
+            Time("PASS");
             GetTree().Quit();
         }
         catch (Exception error)
@@ -56,6 +57,8 @@ public sealed partial class TacticsPlayAudit : Node3D
         var isSave = mission.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
         _tour = new(content, maker, isSave ? mission : null, atEyeLevel: false);
         AddChild(_tour);
+        AddChild(new Last(EndOfScripts) { ProcessPriority = int.MaxValue });
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         await _tour.Begin(mission, IsBunker(mission) ? FirstSquad : null);
         GD.Print($"TACTICS_PLAY_WORLD people={_tour.Scene?.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds} ms");
     }
@@ -64,9 +67,25 @@ public sealed partial class TacticsPlayAudit : Node3D
 
     private TacticsScene Game => _tour.Scene ?? throw new InvalidOperationException("The squad is in no mission.");
 
+    /// <summary>This node comes before the mission it holds, and a second one after it.</summary>
     public override void _Process(double delta)
     {
-        if (_tour?.Scene?.Play is not null) _frames.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000);
+        _begun = Stopwatch.GetTimestamp();
+        if (_tour?.Scene?.Play is not null && _lastFrame != 0) _frames.Add(Stopwatch.GetElapsedTime(_lastFrame, _begun).TotalMilliseconds);
+        _lastFrame = _begun;
+    }
+
+    private void EndOfScripts()
+    {
+        if (_tour?.Scene?.Play is null) return;
+        _scripts.Add(Stopwatch.GetElapsedTime(_begun).TotalMilliseconds);
+        _drawing.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()));
+    }
+
+    /// <summary>Tells when all others have had their turn in a picture.</summary>
+    private sealed partial class Last(Action then) : Node
+    {
+        public override void _Process(double delta) => then();
     }
 
     private async Task Do(string[] step)
@@ -113,6 +132,12 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "leader": Game.Hand.LookAt(Game.Play!.Soldier((int)Number(1))!.Spot.Metres()); break;
             case "door": UseDoor(); break;
             case "see": See(); break;
+            case "time": Time(step[1]); break;
+            case "hide":
+                var part = Game.FindChild(step[1], recursive: true, owned: false) as Node3D ?? throw new ArgumentException($"There is no {step[1]}.");
+                part.Visible = false;
+                part.ProcessMode = ProcessModeEnum.Disabled;
+                break;
             case "picture": await Picture(step[1]); break;
             default: throw new ArgumentException($"Nobody knows how to {step[0]}.");
         }
@@ -189,10 +214,18 @@ public sealed partial class TacticsPlayAudit : Node3D
             GD.Print($"TACTICS_PLAY_SQUAD {soldier.Slot} {soldier.Sheet.Name} at {soldier.Spot.Metres()} {soldier.Stance} hp={soldier.HitPoints} ap={soldier.ActionPoints:f0} task={soldier.Task?.GetType().Name ?? "none"} chosen={play.Command.IsChosen(soldier)}");
     }
 
-    private void Report()
+    private void Time(string name)
     {
-        var slowest = _frames.Order().ToArray();
-        GD.Print($"TACTICS_PLAY_PASS frames={slowest.Length} middle={slowest[slowest.Length / 2]:f1}ms slow={slowest[slowest.Length * 99 / 100]:f1}ms worst={slowest[^1]:f1}ms draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}");
+        double Monitor(Performance.Monitor what) => Performance.GetMonitor(what);
+        GD.Print($"TACTICS_PLAY_{name} frames={_frames.Count} {Told("picture", _frames)} {Told("scripts", _scripts)} {Told("drawing", _drawing)} draws={Monitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} triangles={Monitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} nodes={Monitor(Performance.Monitor.ObjectNodeCount)}");
+        foreach (var times in new[] { _frames, _scripts, _drawing }) times.Clear();
+    }
+
+    private static string Told(string what, List<double> times)
+    {
+        if (times.Count == 0) return $"{what}=none";
+        var slowest = times.Order().ToArray();
+        return $"{what}={slowest[slowest.Length / 2]:f1}/{slowest[slowest.Length * 99 / 100]:f1}/{slowest[^1]:f1}ms";
     }
 
     private async Task Pictures(int count)

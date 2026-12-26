@@ -25,15 +25,17 @@ internal static class OwnedMissions
     {
         using var install = new TacticsInstall(folder);
         var content = new TacticsContent(install);
-        if (what == "list") List(content, names[0]);
+        if (what == "list") List(content, names[0], names.ElementAtOrDefault(1));
         else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
         else if (what == "save") Fights.SaveAndLoad(content);
         else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default);
+        else if (what == "second") Fights.Second(content);
         else Fights.Training(content, names);
     }
 
     /// <summary>Writes down who and what a mission holds, for whoever wants to play it by hand.</summary>
-    private static void List(TacticsContent content, string name)
+    /// <param name="from">The number of somebody whose ways to all others are wanted.</param>
+    private static void List(TacticsContent content, string name, string? from)
     {
         var play = Begin(content, name);
         foreach (var soldier in play.Soldiers.OrderBy(soldier => soldier.Sheet.Player))
@@ -41,13 +43,19 @@ internal static class OwnedMissions
         foreach (var store in play.Stores) Console.WriteLine($"{store.Slot} [{store.Tag}] {store.Spot} locked {store.IsLocked}: {Things(store.Items)}");
         foreach (var ladder in play.Board.Ladders)
             Console.WriteLine($"ladder {ladder}");
-        var hero = play.Squad.First(soldier => soldier.IsHere);
+        foreach (var gate in play.Board.Gates) Console.WriteLine($"door {gate.Slot} [{gate.Tag}] locked {gate.IsLocked} {gate.Difficulty} {gate.Box.From} {gate.Box.To}");
+        if (from is not null && play.Soldier(int.Parse(from)) is { } walker)
+            foreach (var other in play.Soldiers)
+            {
+                var way = play.Ways.Find(walker.Foothold, other.Spot, 8, new(TacticsBearing.Of(TacticsStance.Stand).Height, _ => true, new([])));
+                Console.WriteLine($"way to {other.Slot} [{other.Sheet.Tag}] at {other.Spot}: {way?.Count.ToString() ?? "none"}");
+            }
+        if (play.Squad.FirstOrDefault(soldier => soldier.IsHere) is not { } hero) return;
         foreach (var part in play.Board.Exits.GroupBy(exit => ((int)exit.X / 20, (int)exit.Z / 20)))
         {
             var reached = part.Count(exit => play.Ways.Find(hero.Foothold, exit, 0, new(hero.Bearing.Height, _ => true, new([]))) is not null);
             Console.WriteLine($"exits around {part.First()}: {part.Count()}, of which {reached} can be reached from {hero.Spot}");
         }
-        foreach (var gate in play.Board.Gates) Console.WriteLine($"door {gate.Slot} [{gate.Tag}] locked {gate.IsLocked} {gate.Difficulty} {gate.Box.From} {gate.Box.To}");
     }
 
     private static string Things(IEnumerable<TacticsGear> things) => string.Join(", ", things.Select(item => $"{item.Kind.Name}[{item.Kind.Tag}]x{item.Count}"));
