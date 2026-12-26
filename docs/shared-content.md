@@ -192,6 +192,29 @@ A surface without a program of ours was `standard` and is `plain`:
 | Says what is unsupported | Says which rows it does not build yet, by identity |
 | Never writes into the other project | Never edits content; sends wishes and corrections back as changes to OpenNV |
 
+### What the other side builds
+
+Nothing in the export is a New Vegas file. A reader that makes plugins has to build, module by module:
+
+| Module | Taken as it is | Built by the reader |
+| --- | --- | --- |
+| `world` | Heights, roads, water, places of towns and sites, shapes with their surfaces, tiles that can be walked on, doors and ways out | Land and cells in the size its engine wants, textures or shaders for `world/surfaces.json`, a navigation mesh out of the walkable tiles, doors that lead somewhere |
+| `people` | Who somebody is, body, clothes, face in words, placement, carried things | Records of people, faces made from those words or from the local file, head parts for our own models |
+| `items` | Models as named moving parts, grips, steps and times of loading, sounds, numbers of the original | Its own model format with the same part names, its own hand movements along those steps, the balance of its game |
+| `creatures` | Bodies, bones, clips with their purpose, habits | Skeleton and clips in its own format, packages that follow the habits |
+| `talk` | Graph of every conversation, every script as steps, quests, shops, encounters, what a save remembers | Topics, conditions and scripts that do the same steps; whatever has no counterpart is listed there by its identity |
+| `films` | Places, camera, light, actors and sound on one clock | A player for them in a headset. The camera is a proposal there: a person must not be turned by it |
+| `missions` | Everything a mission of Tactics holds, with one named record for every condition and action | A squad, its orders and the campaign around the missions |
+
+To take over an export: run `check` on it, run `compare` against the one pinned so far, rebuild what it names, then pin the
+hash of the new `export.json`. The first run needs no games: `shared/fixtures` holds a room, a film,
+people, a gun and the list of steps of a Tactics mission, small enough to test a reader with.
+
+### What stays in OpenNV
+
+Drawing (shaders, fog, distance, shadows), sound mixing, the walking of people over a map, the rules of a fight, menus, and
+the runtime format of saves. The export says what they work with and never how they do it.
+
 `shared/schemas` holds the schemas and `shared/fixtures` a small export of authored content only. Both projects run the
 same check against both. Both are written by the exporter itself (`... schemas` and `... fixture`), and
 `contract-tests/SharedContentProbe` fails when they no longer say what it writes. With an export, the game's folder and the
