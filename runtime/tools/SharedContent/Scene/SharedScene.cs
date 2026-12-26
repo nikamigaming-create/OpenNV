@@ -1,12 +1,11 @@
+using System.ComponentModel;
 using Godot;
 using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>
-/// Everything that a document shows. Things name a shape and a row of Places. A row of Places holds the ends of the three axes
-/// and then the middle, twelve numbers in all. Shapes are lists of layers; layers name pieces and surfaces, surfaces name pictures.
-/// </summary>
+[Description("Everything that a document shows. Things name a shape and a row of Places. A row of Places holds the ends of the three axes and then the middle, twelve numbers in " +
+    "all. Shapes are lists of layers; layers name pieces and surfaces, surfaces name pictures.")]
 internal sealed record SharedScene(SharedPicture[] Pictures, SharedSurface[] Surfaces, SharedPiece[] Pieces, SharedLayer[][] Shapes, SharedArray Places, SharedArray Tones);
 
 /// <summary>Collects what a document shows, while its maker goes from thing to thing.</summary>

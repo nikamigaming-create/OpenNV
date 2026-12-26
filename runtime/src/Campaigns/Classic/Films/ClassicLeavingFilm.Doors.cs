@@ -83,7 +83,7 @@ internal sealed partial class ClassicLeavingFilm
 
     private void DoorHall()
     {
-        var scene = Place(Hall, Indoors(new("56606a"), .035f));
+        var scene = Place(Hall, Indoors(new("6a6258"), .16f));
         scene.AddChild(_door = new(Stage));
         _day = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = "shader_type spatial; render_mode unshaded, cull_disabled, fog_disabled; uniform float power; void fragment() { ALBEDO = vec3(1., .985, .95) * power; }" }) });
         scene.AddChild(_dayDisc = new MeshInstance3D
@@ -102,16 +102,16 @@ internal sealed partial class ClassicLeavingFilm
         Camera.AddChild(_rays);
         foreach (var (art, number, x, z, tall) in new[]
         {
-            ("nmvalt", 21, -.72f, -.1f, 1f),
-            ("nfvalt", 22, -.20f, .1f, 1f),
-            ("nmvalt", 23, .52f, -.1f, 1.04f),
-            ("nfvalt", 24, 1.0f, -.3f, .97f),
+            ("nmvalt", 21, -1.02f, -.1f, 1.02f),
+            ("nfvalt", 22, -.46f, .1f, .93f),
+            ("nmvalt", 23, .50f, -.1f, 1.12f),
+            ("nfvalt", 24, 1.12f, -.3f, .90f),
         })
             Relative(scene, Extra(art, number, female: art[1] == 'f'), new(x, 0, z), tall);
         var child = Stage.Assets.Humanoid(
             "art/critters/nachldaa.frm",
             who: new("film-extra", 25, false, ClassicKind.Child, false, null)) ?? throw new InvalidOperationException("The vault has no children.");
-        Relative(scene, child, new(.10f, 0, .32f), 1);
+        Relative(scene, child, new(-.02f, 0, .32f), .86f);
     }
 
     private void Relative(Node3D scene, ClassicPlayerBody body, Vector3 beside, float tall)
@@ -140,7 +140,7 @@ internal sealed partial class ClassicLeavingFilm
         _day.SetShaderParameter("power", 1.25f * day);
         _dayDisc.Visible = day > 0;
         _dayBeam.LightEnergy = 5 * day;
-        _rays.Stream(Camera, ClassicGearDoor.Middle + Vector3.Up * .2f, Shown(seconds) == Hall ? .95f * day : 0);
+        _rays.Stream(Camera, ClassicGearDoor.Middle + Vector3.Up * .2f, Shown(seconds) == Hall ? 2.6f * day : 0);
         for (var number = 0; number < _family.Count; number++)
         {
             var (body, acts) = _family[number];

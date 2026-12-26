@@ -1,6 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "opennv-shared/world.surfaces/v1.0",
+ "description": "All kinds of surface in words. Every program of ours is of the first kind whose marks it has.",
  "type": "object",
  "properties": {
   "Schema": {
@@ -9,12 +10,14 @@
   "Kinds": {
    "type": "array",
    "items": {
+    "description": "How to tell one of our surface programs by the values it takes, which of those say what everybody understands, and the rest in words.",
     "type": "object",
     "properties": {
      "Kind": {
       "type": "string"
      },
      "Marks": {
+      "description": "Names of values it takes. A mark of several words is sought in its text instead.",
       "type": "array",
       "items": {
        "type": "string"

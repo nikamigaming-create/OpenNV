@@ -43,7 +43,6 @@ internal static class WorldLandMaker
         var look = book.Surfaces.Number(country.Land.Drift());
         var seen = Seen(country, book);
         var growth = Growth(country, book);
-        using var sun = ClassicCountrySky.Sun();
         using var air = ClassicCountrySky.Air();
         foreach (var reason in SharedAir.LeftOut(air)) part.Unsupported("air", reason);
         var models = growth.Select(kind => kind.Model).Concat(map.Sites.SelectMany(site => site.Recipe.Things).Select(thing => ClassicCountrySites.Read(thing).Item1));
@@ -51,7 +50,14 @@ internal static class WorldLandMaker
             (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(country, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))], Plot(),
             [.. map.Roads.Select(road => new WorldRoad([.. road.Select(at => at.Row())]))],
             [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw, site.Level, site.Recipe.Clear))], seen, growth, Grass(),
-            WorldWildlifeRules.Of(making.Game, catalog, map, part), SharedLight.Read(sun, sun.Transform), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
+            WorldWildlifeRules.Of(making.Game, catalog, map, part), Sun(), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
+    }
+
+    private static SharedLight Sun()
+    {
+        var sun = ClassicCountrySky.Sun();
+        try { return SharedLight.Read(sun, sun.Transform); }
+        finally { sun.Free(); }
     }
 
     private static WorldCells Cells(ClassicCountry country, SharedArrays numbers)

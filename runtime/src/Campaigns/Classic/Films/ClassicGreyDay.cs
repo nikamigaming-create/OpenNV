@@ -49,6 +49,7 @@ internal static class ClassicGreyDay
     private const string Burnt = """
         shader_type spatial;
         uniform float pale;
+        uniform float burnt = 1.;
         uniform vec3 tint : source_color = vec3(1.);
         varying vec3 place;
         varying vec3 faces;
@@ -71,7 +72,7 @@ internal static class ClassicGreyDay
             vec2 at = most.y > .62 ? place.xz : (most.x > most.z ? place.zy : place.xy);
             float blotches = layers(at * .33 + 4.), streaks = layers(vec2(at.x * 1.7, at.y * .13)), skin = layers(at * 3.1);
             float soot = smoothstep(.40, .66, blotches * .6 + streaks * .5);
-            ALBEDO = tint * (pale * mix(.95, .16, soot) * (.45 + 1.1 * skin));
+            ALBEDO = tint * (pale * mix(.95, .16, soot * burnt) * (.45 + 1.1 * skin));
             ROUGHNESS = 1.;
             SPECULAR = .1;
             vec3 across = dFdx(VERTEX), up = dFdy(VERTEX);
@@ -94,18 +95,23 @@ internal static class ClassicGreyDay
     }
 
     /// <param name="pale">How bright the clean stone is.</param>
-    internal static ShaderMaterial Stone(float pale)
+    /// <param name="burnt">How much soot and rain have left on it, from 0 to 1.</param>
+    internal static ShaderMaterial Stone(float pale, float burnt = 1)
     {
         var look = NativeHold.Keep(new ShaderMaterial { Shader = BurntShader.Value });
         look.SetShaderParameter("pale", pale);
+        look.SetShaderParameter("burnt", burnt);
         return look;
     }
 
-    /// <summary>Gives the walls of a model the look of burnt stone.</summary>
-    internal static void Burn(Node3D model)
+    /// <summary>Gives the walls of a model the look of old stone.</summary>
+    /// <param name="burnt">How much soot and rain have left on it, from 0 to 1.</param>
+    internal static void Burn(Node3D model, float burnt = 1)
     {
         foreach (var (surface, pale) in new[] { ("stone_pale", .55f), ("stone", .36f), ("stone_dark", .22f), ("brick", .20f) })
-            ClassicFilmLight.Dress(model, surface, Stone(pale));
+            ClassicFilmLight.Dress(model, surface, Stone(pale, burnt));
+        // By day no window shines.
+        ClassicFilmLight.Dress(model, "lamp_glow", Stone(.06f));
     }
 
     /// <summary>Broken stone strewn over a stretch of ground, more small pieces than large.</summary>
@@ -116,17 +122,64 @@ internal static class ClassicGreyDay
         var stones = NativeHold.Keep(new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = NativeHold.Keep(new BoxMesh { Size = Vector3.One, Material = Stone(.5f) }),
+            Mesh = BrokenStone(chance, Stone(.5f)),
             InstanceCount = count,
         });
         for (var number = 0; number < count; number++)
         {
-            var size = largest * Mathf.Lerp(.06f, 1, MathF.Pow(chance.Randf(), 3.4f));
+            var size = largest * Mathf.Lerp(.06f, 1, MathF.Pow(chance.Randf(), 4.5f));
             var turned = Basis.FromEuler(new(chance.RandfRange(-.8f, .8f), chance.RandfRange(-3, 3), chance.RandfRange(-.8f, .8f)));
             var shape = Basis.FromScale(size * new Vector3(chance.RandfRange(.6f, 1.3f), chance.RandfRange(.3f, .7f), chance.RandfRange(.5f, 1.1f)));
             stones.SetInstanceTransform(number, new(turned * shape, new(chance.RandfRange(-around.X, around.X), size * .12f, chance.RandfRange(-around.Y, around.Y))));
         }
         return new() { Multimesh = stones, Position = at };
+    }
+
+    // A lump with flat broken faces, about as large as a box with sides of 1.
+    private static ArrayMesh BrokenStone(RandomNumberGenerator chance, Material look)
+    {
+        using var ball = new SphereMesh { Radius = .55f, Height = 1.1f, RadialSegments = 6, Rings = 2 };
+        using var round = ball.GetMeshArrays();
+        var corners = round[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        // Corners that lie on each other have to stay together.
+        var moved = new Dictionary<Vector3I, Vector3>();
+        Vector3 Broken(Vector3 corner)
+        {
+            var spot = (Vector3I)(corner * 1000).Round();
+            if (!moved.TryGetValue(spot, out var place))
+                moved[spot] = place = corner * chance.RandfRange(.72f, 1.25f) + new Vector3(chance.RandfRange(-.1f, .1f), 0, chance.RandfRange(-.1f, .1f));
+            return place;
+        }
+        using var faces = new SurfaceTool();
+        faces.Begin(Mesh.PrimitiveType.Triangles);
+        // Without smoothing every face stays flat.
+        faces.SetSmoothGroup(uint.MaxValue);
+        foreach (var index in round[(int)Mesh.ArrayType.Index].AsInt32Array()) faces.AddVertex(Broken(corners[index]));
+        faces.GenerateNormals();
+        faces.SetMaterial(look);
+        return NativeHold.Keep(faces.Commit());
+    }
+
+    /// <summary>Dry grass on a stretch of ground.</summary>
+    /// <param name="around">Half the size of the stretch.</param>
+    internal static MultiMeshInstance3D Grass(Vector3 at, Vector2 around, int count, float tall, ulong seed)
+    {
+        using var chance = new RandomNumberGenerator { Seed = seed };
+        var look = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = Grey(.42f), Roughness = 1, CullMode = BaseMaterial3D.CullModeEnum.Disabled });
+        var blades = NativeHold.Keep(new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = NativeHold.Keep(new PrismMesh { Size = new(.05f, 1, .01f), Material = look }),
+            InstanceCount = count,
+        });
+        for (var number = 0; number < count; number++)
+        {
+            var high = tall * chance.RandfRange(.4f, 1);
+            var leans = Basis.FromEuler(new(chance.RandfRange(-.5f, .5f), chance.RandfRange(-3, 3), chance.RandfRange(-.5f, .5f)));
+            var foot = new Vector3(chance.RandfRange(-around.X, around.X), high * .4f, chance.RandfRange(-around.Y, around.Y));
+            blades.SetInstanceTransform(number, new(leans * Basis.FromScale(new(1, high, 1)), foot));
+        }
+        return new() { Multimesh = blades, Position = at };
     }
 
     /// <summary>Bare trodden ground.</summary>

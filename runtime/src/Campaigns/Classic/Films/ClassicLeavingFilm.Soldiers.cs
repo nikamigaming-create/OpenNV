@@ -42,10 +42,12 @@ internal sealed partial class ClassicLeavingFilm
         void fragment() {
             float tick = floor(clock * 30.);
             float along = 1. - UV.x, across = abs(UV.y * 2. - 1.);
-            float reach = .55 + .45 * spot(vec2(tick, 4.));
+            float reach = .72 + .28 * spot(vec2(tick, 4.));
             float wide = mix(.16, .80, smoothstep(0., .35, along)) * (1. - smoothstep(.45, 1., along / reach));
+            // The noise must not carry the flame over the edge of its sheet.
+            float edge = smoothstep(1., .70, across);
             float torn = grain(vec2(along * 7. - tick * 3.1, UV.y * 9. + tick)) * .6 + grain(vec2(along * 17. - tick * 5.3, UV.y * 23.)) * .4;
-            float heat = clamp((wide - across) * 2.2 + (torn - .5) * 1.1, 0., 1.) * smoothstep(reach, reach * .55, along);
+            float heat = clamp((wide - across) * 2.2 + (torn - .5) * 1.1, 0., 1.) * smoothstep(reach, reach * .55, along) * edge;
             vec3 colour = mix(vec3(.9, .16, .015), vec3(1., .50, .10), smoothstep(0., .45, heat));
             colour = mix(colour, vec3(1., .90, .62), smoothstep(.45, .95, heat));
             ALBEDO = colour * power * heat * 3.;
@@ -61,6 +63,7 @@ internal sealed partial class ClassicLeavingFilm
     private GpuParticles3D _hot = null!, _shells = null!;
     private ShaderMaterial _muzzle = null!;
     private Node3D _barrels = null!;
+    private readonly Node3D _brow = new() { Name = "Brow" };
 
     private void WaitingOutside()
     {
@@ -106,14 +109,29 @@ internal sealed partial class ClassicLeavingFilm
         _soldier.Position = Watches;
         scene.AddChild(_soldier);
         _regards = new(_soldier, Regarding);
+        _soldier.Wear(_brow, "Bip01 Head", Basis.Identity, new(0, .09f, 0));
+        DimGlass(_soldier);
         // What falls on him at last is the light from inside the vault.
-        scene.AddChild(_onHim = Beam(Watches + new Vector3(2.4f, .9f, 3.3f), Watches + Vector3.Up * 1.85f, new("e8e6de"), energy: 1, angle: 22, haze: .05f));
+        scene.AddChild(_onHim = Beam(Watches + new Vector3(2.4f, .9f, 3.3f), Watches + Vector3.Up * 1.85f, new("c3d0e0"), energy: 1, angle: 22, haze: .05f));
         scene.AddChild(Beam(Watches + new Vector3(-2.2f, 2.9f, -1.9f), Watches + Vector3.Up * 1.85f, new("4c62ff"), energy: 4, angle: 26, haze: .1f));
-        scene.AddChild(Beam(Watches + new Vector3(2.1f, 1.5f, .5f), Watches + Vector3.Up * 1.85f, Lamp, energy: .8f, angle: 24, haze: 0));
+        scene.AddChild(Beam(Watches + new Vector3(2.1f, 1.5f, .5f), Watches + Vector3.Up * 1.85f, Lamp, energy: .35f, angle: 24, haze: 0));
         scene.AddChild(_flash = new OmniLight3D { Position = Watches + new Vector3(1.4f, 1.4f, .9f), LightColor = new("ffb050"), OmniRange = 4 });
         _eyes = [new() { LightColor = Amber, OmniRange = .22f }, new() { LightColor = Amber, OmniRange = .22f }];
         foreach (var eye in _eyes) scene.AddChild(eye);
         scene.AddChild(_hot = Embers(Watches + new Vector3(.3f, 1.7f, .5f), around: new(.3f, .3f, .1f), size: .004f));
+    }
+
+    // Amber glass lit from within by little more than an instrument, not two lamps.
+    private static void DimGlass(Node3D body)
+    {
+        foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+            for (var surface = 0; surface < mesh.GetSurfaceOverrideMaterialCount(); surface++)
+                if (mesh.GetActiveMaterial(surface) is ShaderMaterial look && look.GetShaderParameter("emissive_multiple").VariantType != Variant.Type.Nil)
+                {
+                    var dim = NativeHold.Keep((ShaderMaterial)look.Duplicate());
+                    dim.SetShaderParameter("emissive_multiple", look.GetShaderParameter("emissive_multiple").AsSingle() * .28f);
+                    mesh.SetSurfaceOverrideMaterial(surface, dim);
+                }
     }
 
     private void Wait(float seconds)
@@ -130,8 +148,9 @@ internal sealed partial class ClassicLeavingFilm
         if (Shown(seconds) != Night) return;
         var face = _soldier.FacePosition;
         var close = seconds > EyesSeen;
-        var ahead = new Vector3(.40f, 0, .92f).Normalized();
-        var visor = face + Vector3.Up * .07f + ahead * .16f;
+        // The way his helmet looks, however he holds his head.
+        var ahead = -_brow.GlobalBasis.Orthonormalized().Z;
+        var visor = _brow.GlobalPosition + ahead * .16f;
         for (var side = 0; side < _eyes.Length; side++)
         {
             _eyes[side].Position = visor + ahead.Cross(Vector3.Up) * (side == 0 ? -.05f : .05f);
@@ -143,14 +162,14 @@ internal sealed partial class ClassicLeavingFilm
             0);
         if (close)
         {
-            Camera.Fov = 17;
-            Camera.Position = visor + shakes + ahead * .75f;
+            Camera.Fov = 24;
+            Camera.Position = visor + shakes + ahead * .34f;
             Camera.LookAt(visor + shakes);
         }
         else
         {
-            Camera.Position = face + shakes + new Vector3(.42f, .02f, .92f);
-            Camera.LookAt(face + shakes + new Vector3(.27f, .08f, 0));
+            Camera.Position = face + shakes + new Vector3(.40f, .0f, .74f);
+            Camera.LookAt(face + shakes + new Vector3(.20f, .04f, 0));
         }
         _onHim.LightEnergy = close ? 2.2f : seconds > SoldierLit ? 4.2f : .05f;
         _hot.Visible = close;
@@ -165,15 +184,15 @@ internal sealed partial class ClassicLeavingFilm
         _barrels = (Node3D)gun.FindChild("barrels", recursive: true, owned: false);
         scene.AddChild(new MeshInstance3D
         {
-            Mesh = NativeHold.Keep(new QuadMesh { Size = new(9, 5), Material = ClassicGreyDay.Plaster(new("8a7a6a")) }),
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(9, 5), Material = ClassicGreyDay.Plaster(new("2c2824")) }),
             Position = new(0, 0, -1.6f),
         });
         _muzzle = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Muzzle }) });
         foreach (var turn in new[] { 0f, .9f, -.9f })
             scene.AddChild(new MeshInstance3D
             {
-                Mesh = NativeHold.Keep(new QuadMesh { Size = new(.80f, .20f), Material = _muzzle }),
-                Position = new(-1.31f, -.07f, 0),
+                Mesh = NativeHold.Keep(new QuadMesh { Size = new(1.30f, .26f), Material = _muzzle }),
+                Position = new(-1.56f, -.07f, 0),
                 Rotation = new(turn, 0, 0),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
@@ -181,6 +200,10 @@ internal sealed partial class ClassicLeavingFilm
         scene.AddChild(Beam(new(-.2f, 1.4f, 1.0f), new(-.6f, 0, 0), new("c4ccff"), energy: 9, angle: 30, haze: 0));
         scene.AddChild(_shells = Sparks(new(-.70f, 0, .08f), throws: 9));
         (_shells.OneShot, _shells.Explosiveness, _shells.Emitting, _shells.LocalCoords, _shells.Scale) = (false, 0, true, true, Vector3.One * .075f);
+        // Empty cases, not sparks.
+        var brass = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("c89a4a"), Metallic = .9f, Roughness = .3f });
+        _shells.DrawPass1 = NativeHold.Keep(new CylinderMesh { TopRadius = .055f, BottomRadius = .07f, Height = .42f, RadialSegments = 10, Material = brass });
+        _shells.TransformAlign = GpuParticles3D.TransformAlignEnum.YToVelocity;
         scene.AddChild(Vapour(new(-1.1f, .12f, 0), new(.25f, .1f, .1f), size: .5f, new Color(.4f, .36f, .34f, .12f)));
     }
 

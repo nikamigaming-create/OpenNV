@@ -29,6 +29,7 @@ internal sealed class TrackLine(int width, bool steps = false)
 
     private void Keep(int sample, ReadOnlySpan<float> value)
     {
+        if (value.Length != width) throw new InvalidDataException($"A value of {width} numbers now has {value.Length}.");
         _samples.Add(sample);
         _values.AddRange(value);
     }

@@ -3,6 +3,8 @@
   "Bindings": [
     {"ArtBases": ["hmjmps", "nmvalt"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
     {"ArtBases": ["hfjmps", "nfvalt"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 678372, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
+    {"ArtBases": ["hmwalk"], "Female": false, "Outfit": "VaultSuitWorn", "FaceDonor": 354527, "Remaining": "only seen from behind, at the end of the first game"},
+    {"ArtBases": ["hfwalk"], "Female": true, "Outfit": "VaultSuitWornHers", "FaceDonor": 704021, "Remaining": "only seen from behind, at the end of the first game"},
     {"ArtBases": ["nmover"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "HairColor": "aba493", "Idle": "idleanims/dynamicidle_chairsit.kf", "Station": "cell_operator", "Remaining": "individual face, chair pose and fit"},
     {"ArtBases": ["hmbjmp"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1310331, "HairColor": "16120b", "Remaining": "individual face and jumpsuit fit", "Races": ["AfricanAmerican"], "VaryResidents": true},
     {"ArtBases": ["nfvred"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 678372, "HairColor": "982414", "Remaining": "individual face and hair shape"},
@@ -213,6 +215,8 @@
     {"Animations": [38, 39, 40, 44], "Steps": [{"At": 0}, {"At": 1}]}
   ],
   "OwnOutfits": {
+    "VaultSuitWorn": {"File": "vault_worn", "Pieces": ["man_suit", "man_pad", "man_straps", "man_belt", "man_bandage", "man_boots"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "VaultSuitWornHers": {"File": "vault_worn", "Pieces": ["woman_suit", "woman_pad", "woman_straps", "woman_belt", "woman_bandage", "woman_boots"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
     "SulikHides": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_wraps", "man_necklace", "man_armband"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "d6c2ac"},
     "SulikTrophies": {"File": "gear", "Pieces": ["sulik_crest", "sulik_nose_bone", "sulik_skull"]},
     "SetRig": {"File": "gear", "Pieces": ["set_crown", "set_lens", "set_guard"]},

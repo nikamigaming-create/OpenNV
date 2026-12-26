@@ -64,7 +64,7 @@ internal sealed partial class ClassicIntroFilm
             vec2 on = length(cell) * vec2(cos(turn), sin(turn));
             float star = step(.264 * (on.y - .094) + .094 * (on.x - .129), 0.);
             float stripe = step(.5, fract(at.y * 6.5));
-            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.17 + .09 * cos(UV.x * 9. - TIME * 2.6));
+            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.12 + .07 * cos(UV.x * 9. - TIME * 2.6));
             ROUGHNESS = .9;
         }
         """;
@@ -86,8 +86,9 @@ internal sealed partial class ClassicIntroFilm
     {
         AddChild(_news);
         // A dull day in a side street: the house front is grey, the road before it nearly black.
-        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: 1.15f, reach: 40);
+        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: .95f, reach: 40);
         var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .72f, haze: .012f);
+        air.AmbientLightEnergy = .40f;
         foreach (var part in new Node[] { sun, new WorldEnvironment { Environment = NativeHold.Keep(air) }, _reporter, _shot }) _news.AddChild(part);
         var town = new Node3D();
         _news.AddChild(town);
@@ -114,7 +115,7 @@ internal sealed partial class ClassicIntroFilm
             }),
             Position = Studio + new Vector3(.1f, 1.95f, -1.3f),
         });
-        town.AddChild(Beam(Studio + new Vector3(-1.1f, 2.9f, 1.4f), Studio + new Vector3(0, 1.8f, 0), Colors.White, energy: 4.5f, angle: 34, haze: 0));
+        town.AddChild(Beam(Studio + new Vector3(-1.1f, 2.9f, 1.4f), Studio + new Vector3(0, 1.8f, 0), Colors.White, energy: 2.2f, angle: 34, haze: 0));
         _shot.Position = new(-1.7f, 1.4f, 1.0f);
     }
 
@@ -135,15 +136,15 @@ internal sealed partial class ClassicIntroFilm
 
     private void Report(float seconds)
     {
-        var runs = seconds is > NewsBegins - 3 and < NewsEnds + .5f;
+        var runs = seconds is >= NewsBegins - 3 and < NewsEnds + .5f;
         _news.RenderTargetUpdateMode = runs ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (!runs) return;
-        var portrait = seconds > Portrait;
+        var portrait = seconds >= Portrait;
         var shakes = new Vector3(.012f * Mathf.Sin(seconds * 2.7f), .010f * Mathf.Sin(seconds * 3.9f), 0);
         _reporter.Fov = portrait ? 34 : 38;
         _reporter.Position = shakes + (portrait ? Studio + new Vector3(-.12f, 1.74f, .92f) : new Vector3(-.35f, 2.7f, 9.6f));
         _reporter.LookAt((portrait ? Studio + new Vector3(0, 1.77f, 0) : new Vector3(-.35f, 1.55f, 0)) + shakes * 2);
-        var fires = seconds is > Fires and < Fires + .5f && Mathf.PosMod(seconds * 11, 1) < .5f;
+        var fires = seconds is >= Fires and < Fires + .5f && Mathf.PosMod(seconds * 11, 1) < .5f;
         _shot.LightEnergy = fires ? 9 : 0;
         for (var number = 0; number < _soldiers.Count; number++)
         {
@@ -153,7 +154,7 @@ internal sealed partial class ClassicIntroFilm
             body.Publish(false, 0, looks);
         }
         var falls = Math.Clamp((seconds - Fires) / 1.1f, 0, 1);
-        if (falls > 0) _prisoner.Act(ShotDead, falls); else _prisoner.Act(null, 0);
+        if (seconds >= Fires) _prisoner.Act(ShotDead, falls); else _prisoner.Act(null, 0);
         _kneels.Play(seconds, 0);
         _prisoner.Position = new(-.75f, -.44f * (1 - Mathf.SmoothStep(0, .4f, falls)), .95f);
         _prisoner.Publish(false, 0, Vector3.Right);

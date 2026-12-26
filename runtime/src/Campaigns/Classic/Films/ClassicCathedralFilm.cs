@@ -11,9 +11,11 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// </summary>
 internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCountry country) : ClassicCutFilm(set, Length, darkens: 3)
 {
-    private const float Length = 21.5f, FirstBlast = 3.9f, DoorShock = 6.6f, WindowBlows = 8.5f, Rises = 9.8f, LastBlast = 14;
+    private const float Length = 21.5f, FirstBlast = 3.6f, DoorShock = 6.6f, WindowBlows = 8.5f, Rises = 9.8f, LastBlast = 13.3f;
     // How high the first blast reaches down, and how far the eye is tilted while it looks up at the wall.
     private const float RoofBegins = 24, Tilt = -.36f;
+    // The last burst swallows the building for so long before its light blinds the eye.
+    private const float Blinds = 1;
     private const string Outside = "Outside", Door = "Door", Nave = "Nave";
     // Open ground in the south, with hills behind it.
     private static readonly Vector2 Spot = new(738, 742);
@@ -23,7 +25,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
     // Outside, an eye is so high above the ground where it stands; what it looks at is measured from the foot of the building.
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Outside, new(10.5f, 1.7f, 8.5f), new(1.5f, 25, -9), new(10, 1.8f, 7.9f), new(1.5f, 26.5f, -9), 54),
+        new(0, Outside, new(10.5f, 1.7f, 8.5f), new(3.2f, 22.5f, -10), new(10, 1.8f, 7.9f), new(3.2f, 24, -10), 44),
         new(5.7f, Door, new(.9f, 1.55f, 6.3f), new(-.1f, 2.7f, 0), new(.75f, 1.55f, 5.9f), new(-.1f, 2.7f, 0), 42),
         new(7.35f, Nave, new(-1.1f, 1.7f, 7.6f), new(.1f, 6.5f, 0), new(-.8f, 1.6f, 7.1f), new(.1f, 6.7f, 0), 52),
         new(Rises, Outside, new(-45, 1.7f, 56), new(0, 25, -8), new(-43.6f, 1.9f, 54.2f), new(0, 25, -8), 46),
@@ -122,7 +124,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         _under.LightColor = Bomb.Lerp(Ember, burns);
         _under.OmniRange = early ? 60 : 190;
         // The flash is more than the eye can bear.
-        _air.TonemapExposure = 1.1f * (1 + (early ? .9f * Pulse(seconds - FirstBlast, .9f) : 9 * Pulse(seconds - LastBlast - .35f, .9f)));
+        _air.TonemapExposure = 1.1f * (1 + (early ? .9f * Pulse(seconds - FirstBlast, .9f) : 9 * Pulse(seconds - LastBlast - Blinds, .9f)));
         var (source, strength) = seconds switch
         {
             < 5.7f => (_foot + new Vector3(1, 24, -10), 1.5f * Pulse(seconds - FirstBlast, 2.6f)),
@@ -177,10 +179,10 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
             Burn(scene, _foot + at, blaze, FirstBlast, light, Soot, SootLit);
         foreach (var (at, blaze, late) in new (Vector3, ClassicBlaze, float)[]
         {
-            (new(0, 6, -9), new(Wide: 40, Bursts: 1.1f, Cools: 2.9f, Climbs: 7, Smoulders: .30f), 0),
+            (new(0, 6, -9), new(Wide: 46, Bursts: 1, Cools: 2.9f, Climbs: 7, Smoulders: .30f), 0),
             (new(-14, 4, -2), new(Wide: 24, Bursts: .9f, Cools: 2.4f, Climbs: 4), .12f),
             (new(17, 5, -12), new(Wide: 26, Bursts: 1, Cools: 2.6f, Climbs: 5), .2f),
-            (new(2, 40, -10), new(Wide: 27, Bursts: 1.3f, Cools: 3.1f, Climbs: 9, Smoulders: .24f), .35f),
+            (new(2, 40, -10), new(Wide: 36, Bursts: 1, Cools: 3.1f, Climbs: 9, Smoulders: .24f), .12f),
         })
             Burn(scene, _foot + at, blaze, LastBlast + late, light, Soot, SootLit);
         // Dust rolls outward over the ground all round.
@@ -190,7 +192,9 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
             var way = Vector3.Back.Rotated(Vector3.Up, Mathf.Tau * roll / Rolls);
             Burn(scene, _foot + new Vector3(0, -2, -9) + way * (27 + roll % 3 * 4), new(Wide: 17 + roll % 4 * 2, Bursts: 2.6f, Cools: 0, Climbs: .8f, Flat: .62f), LastBlast + .35f, light, Dirt, DirtLit);
         }
-        _roof = Splinters(_foot + new Vector3(1, 27, -8), around: new(8, 5, 6), throws: 26, size: 1);
+        // The first blast tears the slats out of the wall by the hundred.
+        _roof = Splinters(_foot + new Vector3(1, 25, -8), around: new(9, 7, 7), throws: 30, size: 1.8f);
+        _roof.Amount = 1500;
         Cloud(scene, _roof, FirstBlast);
         Cloud(scene, Splinters(_foot + new Vector3(0, 22, -9), around: new(10, 20, 9), throws: 52, size: 3.4f), LastBlast + .1f);
         var embers = Embers(Land.Foot(new(-34, 0, 42)) + Vector3.Up * 3, around: new(11, 3.5f, 11), size: .055f);
@@ -208,6 +212,8 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
             Leaf(door.GetNode<Node3D>("leaf_right"), way: new(5.5f, 1.6f, 11), spin: -2.4f),
         ];
         scene.AddChild(Beam(new(-5, 7.5f, 9), new(.2f, 2.2f, 0), Sunset, energy: 11, angle: 26, haze: .5f));
+        // Grey daylight from the side gives the stone round the door its shape.
+        scene.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 66, 0), LightColor = new("a3a7ab"), LightEnergy = .55f, LightSpecular = .3f, LightVolumetricFogEnergy = 0 });
         scene.AddChild(_behindDoor = new OmniLight3D { Position = new(0, 2.8f, -2), LightColor = Bomb, OmniRange = 16, ShadowEnabled = true, LightVolumetricFogEnergy = 3 });
         Burn(scene, new(0, 2.6f, -4), new(Wide: 4.4f, Bursts: .5f, Cools: 2.2f), DoorShock - .02f, Vector3.Up, Soot, SootLit);
         Cloud(scene, Splinters(new(0, 2.6f, -.4f), around: new(1.7f, 2.4f, .1f), throws: 13, size: .3f), DoorShock);
