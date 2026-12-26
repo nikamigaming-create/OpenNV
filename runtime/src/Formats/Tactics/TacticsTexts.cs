@@ -29,6 +29,13 @@ internal sealed class TacticsTexts
     private void ReadOne(string text, ref int at, string name)
     {
         var start = at;
+        if (text[at] == '}')
+        {
+            // One brace too many after the text before.
+            at++;
+            NotUnderstood.Add("}");
+            return;
+        }
         string key;
         if (text[at] == '{')
         {
@@ -46,12 +53,12 @@ internal sealed class TacticsTexts
             return;
         }
         at++;
-        if (!NextSign(text, ref at) || text[at] != '{')
+        if (!NextSign(text, ref at) || text[at] is not ('{' or '"'))
         {
             NotUnderstood.Add(key.Trim());
             return;
         }
-        Add(key.Trim(), Braced(text, ref at, name));
+        Add(key.Trim(), text[at] == '{' ? Braced(text, ref at, name) : Quoted(text, ref at));
     }
 
     private void Add(string key, string text)
@@ -59,6 +66,15 @@ internal sealed class TacticsTexts
         if (!_texts.TryGetValue(key, out var texts)) _texts[key] = texts = [];
         // The line breaks of the file do not count, only those that are written as such.
         texts.Add(text.Replace("\r", "").Replace("\n", " ").Replace("\\n", "\n"));
+    }
+
+    /// <summary>A few texts stand between quotation marks. Those end with the line at the latest.</summary>
+    private static string Quoted(string text, ref int at)
+    {
+        var start = at + 1;
+        var end = text.AsSpan(start).IndexOfAny('"', '\n') is >= 0 and var length ? start + length : text.Length;
+        at = Math.Min(end + 1, text.Length);
+        return text[start..end];
     }
 
     private static string Braced(string text, ref int at, string name)

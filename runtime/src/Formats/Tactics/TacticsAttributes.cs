@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.Formats.Tactics;
 /// </summary>
 internal sealed class TacticsAttributes
 {
-    private const int Version = 3, Length = 800;
+    private const int Version = 3, Length = 800, OlderVersion = 2, SameUntil = 311;
 
     internal static readonly TacticsAttributes None = new([], []);
 
@@ -114,18 +114,22 @@ internal sealed class TacticsAttributes
         if (packed is null) return new([], ["packed numbers that are missing"]);
         var length = packed.Left;
         var version = packed.Part("<attribs>");
-        // Older ones are a few numbers shorter, and nobody knows which.
-        if (version != Version || length != Length) return new([], [$"{length} packed bytes of version {version}"]);
-        packed.Position -= Length - packed.Left;
-        return new PackedRow(packed).Read();
+        packed.Position -= length - packed.Left;
+        return version switch
+        {
+            Version when length == Length => new PackedRow(packed, length, length).Read(),
+            // Older rows begin alike and are shorter further on, where the perks are.
+            OlderVersion when length is > SameUntil and < Length => new PackedRow(packed, length, SameUntil).Read(),
+            _ => new([], [$"{length} packed bytes of version {version}"]),
+        };
     }
 
-    /// <summary>Goes through the packed row. The places count from its beginning.</summary>
-    private sealed class PackedRow(TacticsReader reader)
+    /// <summary>Goes through the packed row. The places count from its beginning, and only those before the limit are known.</summary>
+    private sealed class PackedRow(TacticsReader reader, int length, int limit)
     {
         private readonly int _start = reader.Position;
         private readonly Dictionary<string, int> _values = new(StringComparer.Ordinal);
-        private readonly bool[] _understood = new bool[Length];
+        private readonly bool[] _understood = new bool[length];
 
         internal TacticsAttributes Read()
         {
@@ -143,7 +147,7 @@ internal sealed class TacticsAttributes
 
         private void Numbers(int at, string[] names)
         {
-            for (var number = 0; number < names.Length; number++, at += sizeof(int))
+            for (var number = 0; number < names.Length && at + sizeof(int) <= limit; number++, at += sizeof(int))
             {
                 reader.Position = _start + at;
                 if (reader.Int() is not 0 and var value) _values[names[number]] = value;
@@ -153,7 +157,7 @@ internal sealed class TacticsAttributes
 
         private void Marks(int at, string[] names)
         {
-            for (var number = 0; number < names.Length; number++, at++)
+            for (var number = 0; number < names.Length && at < limit; number++, at++)
             {
                 reader.Position = _start + at;
                 var mark = reader.Byte();
@@ -166,7 +170,7 @@ internal sealed class TacticsAttributes
         private List<string> Rest()
         {
             var rest = new List<string>();
-            for (var at = 0; at < Length; at++)
+            for (var at = 0; at < length; at++)
             {
                 reader.Position = _start + at;
                 if (reader.Byte() != 0 && !_understood[at]) rest.Add($"packed number at {at / sizeof(int) * sizeof(int)}");

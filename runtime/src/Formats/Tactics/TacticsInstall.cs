@@ -28,6 +28,8 @@ internal sealed class TacticsInstall : IDisposable
     internal IEnumerable<string> Files(string ending) =>
         _packed.Keys.Union(_loose.Keys, StringComparer.OrdinalIgnoreCase).Where(name => name.EndsWith(ending, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase);
 
+    internal bool Has(string name) => _loose.ContainsKey(Known(name)) || _packed.ContainsKey(Known(name));
+
     internal byte[] Read(string name)
     {
         if (_loose.TryGetValue(Known(name), out var path)) return File.ReadAllBytes(path);

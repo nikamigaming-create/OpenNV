@@ -11,6 +11,60 @@ internal static class OwnedContent
         Tell("all", missions);
         Tell("missions", missions.SelectMany(mission => mission.NotUnderstood));
         CheckFiles(install);
+        var content = new TacticsContent(install);
+        TellRules(content);
+        TellCampaign(content, missions);
+        TellSpeeches(content, missions);
+    }
+
+    private static void TellRules(TacticsContent content)
+    {
+        var (tables, texts) = (content.Tables, content.Texts);
+        Console.WriteLine($"rules: races={tables.Races.Count} playable={tables.Races.Count(race => race.CanBePlayed)} ranges={tables.Stats.Count} punches={tables.Punches.Count} kicks={tables.Kicks.Count} bodies={tables.HitPlaces.Count}"
+            + $" natures={tables.Natures.Count} events={tables.Reactions.Count} skills={texts.Skills.Count} perks={texts.Perks.Count} traits={texts.Traits.Count} ranks={texts.Ranks.Count}"
+            + $" text files={texts.Files.Count} texts={texts.Files.Values.Sum(file => file.Keys.Count())}");
+        foreach (var file in texts.Files.Where(file => file.Value.NotUnderstood.Count > 0)) Console.WriteLine($"  not understood in {file.Key}.txt: {file.Value.NotUnderstood.Count} pieces");
+        var sounds = content.Sounds;
+        Console.WriteLine($"sounds: effects={sounds.Effects.Values.Sum(files => files.Count)} purposes={sounds.Effects.Count} ambience={sounds.Ambience.Count} music={sounds.Music.Count}");
+    }
+
+    private static void TellCampaign(TacticsContent content, TacticsMissionContent[] missions)
+    {
+        var (campaign, file) = (content.Campaign, content.Campaign.File);
+        Console.WriteLine($"campaign: squares={file.Squares.Count} nodes={campaign.Nodes.Count} specials={campaign.Specials.Count} forces={file.Forces.Count} landscapes={file.Landscapes.Count} characters={file.Characters.Count}"
+            + $" supplies={file.Supplies.Count} offers={file.Offers.Count} bytes not understood={file.Tail.Length}");
+        foreach (var square in file.Squares)
+            if (square.Forces.Count != file.Forces.Count || square.Specials.Count != file.Specials.Count || square.Landscapes.Count != file.Landscapes.Count) throw new InvalidDataException("A square counts other forces than the campaign.");
+        var named = campaign.Nodes.Concat(campaign.Specials).Select(node => node.File).Concat(file.Landscapes).Append(file.First).Concat(file.Forces.SelectMany(force => force.Members).Select(member => member.Entity))
+            .Concat(file.Characters).Concat(file.Supplies.Select(supply => supply.Entity)).Concat(file.Offers.Select(offer => offer.Entity)).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in named.Where(name => !content.Install.Has(name))) Console.WriteLine($"  the campaign names {name}, which the install does not have");
+        var films = campaign.Films(content.Install, missions);
+        Console.WriteLine($"films={films.Count} shown by triggers={films.Count(film => film.Shown.Count > 0)}: {string.Join(' ', films.Select(film => Path.GetFileNameWithoutExtension(film.File)))}");
+    }
+
+    private static void TellSpeeches(TacticsContent content, TacticsMissionContent[] missions)
+    {
+        var heard = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var (lines, silent, speechless, briefings, texts, pieces) = (0, 0, 0, 0, 0, 0);
+        foreach (var mission in missions.Where(mission => mission.File.Head.HasTexts))
+        {
+            if (!content.Install.Has(mission.File.Head.Texts))
+            {
+                Console.WriteLine($"  {mission.Name} names {mission.File.Head.Texts}, which the install does not have");
+                continue;
+            }
+            var voices = content.Voices(mission);
+            texts += voices.Texts.Keys.Count();
+            pieces += voices.Texts.NotUnderstood.Count;
+            speechless += voices.Speeches.Count(speech => speech.Speakers.Count == 0);
+            var all = voices.Speeches.SelectMany(speech => speech.Lines).ToArray();
+            lines += all.Length;
+            silent += all.Count(line => line.Text is null);
+            briefings += voices.Briefing is null ? 0 : 1;
+            heard.UnionWith(all.Append(voices.Briefing).Concat(voices.Reports).Select(line => line?.Voice).OfType<string>());
+        }
+        var recorded = content.Install.Files(".mp3").Count(name => name.StartsWith("locale/", StringComparison.OrdinalIgnoreCase));
+        Console.WriteLine($"speeches: lines={lines} without text={silent} speeches of nobody={speechless} briefings={briefings} texts of missions={texts} pieces not understood={pieces} voices={recorded} with a text={heard.Count}");
     }
 
     private static string ClassOf(string mission)

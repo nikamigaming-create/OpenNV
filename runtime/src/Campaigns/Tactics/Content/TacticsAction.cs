@@ -37,7 +37,7 @@ internal abstract record TacticsAction
         "Set Random Encounter Enable" => new EnableForce(form.Text("Set Random Encounter"), form.Switch("Enabled to")),
         "Add items to QuarterMaster list" => new AddSupplies(form.Text("Tagname")),
         "Modify RecruitPool list" => new AddOffers(form.Text("Tagname")),
-        "Play Bink Movie" => new PlayFilm(form.Text("Bink File"), form.Text("Archive Title Key")),
+        "Play Bink Movie" => new PlayFilm(ReadFiles(form.Text("Bink File")), form.Text("Archive Title Key")),
         "Set Variable" => new SetVariable(form.Switch("Campaign") ?? false, form.Text("Variable"), form.Text("Value")),
         "Set Timer" => new SetTimer(form.Text("to Timer"), form.TimeChange(""), form.Switch("Decending")),
         "Stop Timer" => new StopTimer(form.Text("Timer"), form.Switch("Stop")),
@@ -86,6 +86,8 @@ internal abstract record TacticsAction
         _ => null,
     };
 
+    private static string[] ReadFiles(string? files) => files?.Replace('\\', '/').Split(';') ?? [];
+
     internal sealed record AddObjective(string? Text, bool? WithWindow) : TacticsAction;
     internal sealed record CompleteObjective(string? Text) : TacticsAction;
     internal sealed record AddToDebriefing(string? Text, int? Position) : TacticsAction;
@@ -109,7 +111,8 @@ internal abstract record TacticsAction
     internal sealed record AddSupplies(string? Tag) : TacticsAction;
     internal sealed record AddOffers(string? Tag) : TacticsAction;
 
-    internal sealed record PlayFilm(string? File, string? Title) : TacticsAction;
+    /// <summary>One film after another.</summary>
+    internal sealed record PlayFilm(IReadOnlyList<string> Files, string? Title) : TacticsAction;
     internal sealed record SetVariable(bool InCampaign, string? Variable, string? Value) : TacticsAction;
 
     /// <param name="Down">It runs towards zero.</param>
