@@ -1,7 +1,22 @@
+using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Formats.Tactics;
+
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
-/// <summary>Whether two groups fight each other. The first looks at the second.</summary>
-internal delegate bool TacticsHates(int player, int other);
+/// <summary>Everything a mission begins with.</summary>
+internal sealed class TacticsStage
+{
+    internal required TacticsBoard Board { get; init; }
+    internal required IReadOnlyList<TacticsSoldier> Soldiers { get; init; }
+    internal required TacticsFeelings Feelings { get; init; }
+    internal IReadOnlyList<TacticsStore> Stores { get; init; } = [];
+    internal IReadOnlyList<TacticsThing> Things { get; init; } = [];
+    internal IReadOnlyList<TacticsArea> Areas { get; init; } = [];
+    internal IReadOnlyDictionary<string, SortedDictionary<int, TacticsPost>> Routes { get; init; } = new Dictionary<string, SortedDictionary<int, TacticsPost>>();
+    internal Dictionary<int, TacticsCommand> Commands { get; init; } = [];
+    internal IReadOnlyList<TacticsSpeech> Speeches { get; init; } = [];
+    internal IReadOnlyList<TacticsRule> Rules { get; init; } = [];
+}
 
 /// <summary>
 /// A mission while it is played: everybody and everything in it, and what they are doing. It knows nothing of pictures or keys. Whoever
@@ -12,47 +27,60 @@ internal sealed class TacticsPlay
     internal const int Human = 1;
     private const float Tick = .05f;
 
+    private readonly TacticsStage _stage;
     private readonly Dictionary<int, TacticsSoldier> _soldiers;
     private readonly Dictionary<int, TacticsStore> _stores;
+    private readonly Dictionary<int, TacticsThing> _things;
+    private readonly ILookup<string, TacticsSoldier> _tagged;
     private readonly List<TacticsHappening> _happened = [];
-    private readonly TacticsLegs _legs;
-    private readonly TacticsHandwork _handwork;
-    private readonly TacticsFight _fight;
     private readonly TacticsMinds _minds;
-    private float _owed;
+    private readonly TacticsScript _script;
+    private double _owed;
 
-    internal TacticsBoard Board { get; }
+    internal TacticsPlay(TacticsStage stage, TacticsDice dice)
+    {
+        (_stage, Dice) = (stage, dice);
+        (Ways, Sight) = (new(stage.Board), new(stage.Board));
+        _soldiers = stage.Soldiers.ToDictionary(soldier => soldier.Slot);
+        _stores = stage.Stores.ToDictionary(store => store.Slot);
+        _things = stage.Things.ToDictionary(thing => thing.Slot);
+        _tagged = stage.Soldiers.ToLookup(soldier => soldier.Sheet.Tag, StringComparer.OrdinalIgnoreCase);
+        (Legs, Fight) = (new(this), new(this));
+        Handwork = new(this, Legs);
+        Command = new(this);
+        _minds = new(this, new(this, Legs, stage.Routes));
+        _script = new(this, stage.Rules);
+    }
+
+    internal TacticsBoard Board => _stage.Board;
+    internal TacticsFeelings Feelings => _stage.Feelings;
+    internal TacticsStory Story { get; } = new();
     internal TacticsPathfinder Ways { get; }
     internal TacticsSight Sight { get; }
     internal TacticsDice Dice { get; }
-    internal TacticsHates Hates { get; }
+    internal TacticsFight Fight { get; }
+    internal TacticsLegs Legs { get; }
+    internal TacticsHandwork Handwork { get; }
+    internal TacticsSquad Command { get; }
     internal double Seconds { get; private set; }
 
     internal IReadOnlyCollection<TacticsSoldier> Soldiers => _soldiers.Values;
     internal IReadOnlyCollection<TacticsStore> Stores => _stores.Values;
+    internal IReadOnlyCollection<TacticsThing> Things => _things.Values;
     internal IEnumerable<TacticsSoldier> Squad => _soldiers.Values.Where(soldier => soldier.Sheet.Player == Human);
-
-    internal TacticsPlay(TacticsBoard board, IEnumerable<TacticsSoldier> soldiers, IEnumerable<TacticsStore> stores, TacticsHates hates, TacticsDice dice)
-    {
-        (Board, Hates, Dice) = (board, hates, dice);
-        (Ways, Sight) = (new(board), new(board));
-        _soldiers = soldiers.ToDictionary(soldier => soldier.Slot);
-        _stores = stores.ToDictionary(store => store.Slot);
-        _legs = new(this);
-        _fight = new(this);
-        _handwork = new(this, _legs);
-        _minds = new(this, _fight, _legs);
-    }
 
     internal TacticsSoldier? Soldier(int slot) => _soldiers.GetValueOrDefault(slot);
     internal TacticsStore? Store(int slot) => _stores.GetValueOrDefault(slot);
+    internal TacticsThing? Thing(int slot) => _things.GetValueOrDefault(slot);
     internal TacticsGate? Gate(int slot) => Board.Gates.FirstOrDefault(gate => gate.Slot == slot);
-    internal TacticsFight Fight => _fight;
-    internal TacticsLegs Legs => _legs;
-    internal TacticsHandwork Handwork => _handwork;
+    internal IEnumerable<TacticsSoldier> Tagged(string tag) => _tagged[tag];
+    internal TacticsArea? Zone(string name) => _stage.Areas.FirstOrDefault(area => area.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Where the switches are, by the number of their entity.</summary>
-    internal IReadOnlyDictionary<int, TacticsSpot> Switches { get; init; } = new Dictionary<int, TacticsSpot>();
+    internal TacticsCommand CommandOf(int player)
+    {
+        if (!_stage.Commands.TryGetValue(player, out var command)) _stage.Commands[player] = command = new();
+        return command;
+    }
 
     internal void Tell(TacticsHappening happening) => _happened.Add(happening);
 
@@ -64,35 +92,104 @@ internal sealed class TacticsPlay
         return happened;
     }
 
-    internal bool AreEnemies(TacticsSoldier one, TacticsSoldier other) =>
-        one.Sheet.Player != other.Sheet.Player && (Hates(one.Sheet.Player, other.Sheet.Player) || Hates(other.Sheet.Player, one.Sheet.Player));
+    internal bool AreEnemies(TacticsSoldier one, TacticsSoldier other)
+    {
+        if (one.Sheet.Player == other.Sheet.Player || one.Sheet.AlwaysFriendly || other.Sheet.AlwaysFriendly) return false;
+        return Feelings.Hates(one.Sheet.Player, other.Sheet.Player) || Feelings.Hates(other.Sheet.Player, one.Sheet.Player) || CommandOf(one.Sheet.Player).Victim?.Is(other) == true;
+    }
 
+    /// <summary>Lets time go by. It stands still while a window waits to be closed, and once the mission is over.</summary>
     internal void Advance(double seconds)
     {
-        for (_owed += (float)seconds; _owed >= Tick; _owed -= Tick) Step();
+        for (_owed += seconds; _owed >= Tick; _owed -= Tick)
+        {
+            if (Story.Windows.Count > 0 || Story.End is not null)
+            {
+                _owed = 0;
+                return;
+            }
+            Step();
+        }
     }
 
     private void Step()
     {
         Seconds += Tick;
+        foreach (var timer in Story.Timers.Values)
+            if (timer.Runs) timer.Seconds = Math.Max(0, timer.Seconds + (timer.Down ? -Tick : Tick));
         foreach (var soldier in _soldiers.Values)
         {
-            if (soldier.IsDead) continue;
+            if (!soldier.IsHere) continue;
             TacticsFight.Rest(soldier, Tick);
             switch (soldier.Task)
             {
-                case TacticsWalk walk: _legs.Walk(soldier, walk, Tick); break;
-                case TacticsFollow follow: _legs.Follow(soldier, follow); break;
-                case TacticsAttack attack: _fight.Pursue(soldier, attack); break;
-                case { } work: _handwork.Do(soldier, work); break;
+                case TacticsWalk walk: Legs.Walk(soldier, walk, Tick); break;
+                case TacticsFollow follow: Legs.Follow(soldier, follow); break;
+                case TacticsAttack attack: Fight.Pursue(soldier, attack); break;
+                case { } work: Handwork.Do(soldier, work); break;
             }
             _minds.Think(soldier);
         }
+        _script.Step();
+        // Without anybody left to command there is nothing more to play.
+        if (Story.End is null && !Squad.Any(soldier => !soldier.IsDead)) Story.End = "Death Screen";
     }
 
+    /// <summary>The player has seen the window.</summary>
+    internal void CloseWindow()
+    {
+        if (!Story.Windows.TryDequeue(out var window)) return;
+        foreach (var name in window.Events) Story.Note(TacticsStory.SpeechEvent(name), Seconds);
+    }
+
+    /// <summary>Lets somebody say one of the lines of a speech. Gives the window it is said in, or nothing when it floats over their head.</summary>
+    internal TacticsWindow? Speak(TacticsSoldier speaker, string name)
+    {
+        if (_stage.Speeches.FirstOrDefault(speech => speech.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { Lines.Count: > 0 } speech)
+        {
+            Story.Unsupported.Add($"the speech {name}, which has no lines");
+            return null;
+        }
+        var line = speech.Lines[Dice.Roll(0, speech.Lines.Count - 1)];
+        string[] events = [.. new[] { line.Event, speech.Event }.Where(event_ => event_.Length > 0)];
+        if (speech.InWindow) return new(TacticsWindowKind.Speech, [line.Key], speaker.Slot, events);
+        Tell(new TacticsSpoke(speaker.Slot, line.Key));
+        foreach (var said in events) Story.Note(TacticsStory.SpeechEvent(said), Seconds);
+        return null;
+    }
+
+    /// <summary>Whether something with this tag is open or on.</summary>
+    internal bool IsOn(string tag) =>
+        Board.Gates.Any(gate => gate.IsOpen && Is(gate.Tag, tag)) || _things.Values.Any(thing => thing.IsOn && Is(thing.Tag, tag)) || _stores.Values.Any(store => store.IsOpen && Is(store.Tag, tag));
+
+    /// <summary>Opens and shuts, or switches on and off, everything with this tag. Says no when there is nothing.</summary>
+    internal bool Set(string tag, bool on)
+    {
+        var found = false;
+        foreach (var gate in Board.Gates.Where(gate => Is(gate.Tag, tag)))
+        {
+            found = true;
+            if (gate.IsOpen == on) continue;
+            gate.IsOpen = on;
+            Tell(new TacticsGateMoved(gate.Slot, on));
+        }
+        foreach (var thing in _things.Values.Where(thing => Is(thing.Tag, tag)))
+        {
+            (found, thing.IsOn) = (true, on);
+            Tell(new TacticsSwitched(thing.Slot, on));
+        }
+        foreach (var store in _stores.Values.Where(store => Is(store.Tag, tag))) (found, store.IsOpen) = (true, on);
+        return found;
+    }
+
+    private static bool Is(string tag, string asked) => asked.Length > 0 && tag.Equals(asked, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Puts down what somebody drops, where they stand.</summary>
-    internal void Drop(TacticsSoldier soldier, TacticsItem item) =>
-        _stores[item.Slot] = new(item.Slot, item.Kind.Tag, soldier.Spot, lies: true) { Items = [item] };
+    internal void Drop(TacticsSoldier soldier, TacticsGear gear)
+    {
+        soldier.Pack.Remove(gear);
+        _stores[gear.Slot] = new(gear.Slot, gear.Kind.Tag, soldier.Spot, lies: true) { Items = [gear] };
+    }
 
     internal void Clear(TacticsStore store)
     {

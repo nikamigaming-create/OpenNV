@@ -1,4 +1,18 @@
+using OpenNV.Runtime.Formats.Tactics;
+
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
+
+internal enum TacticsStat { Strength, Perception, Endurance, Charisma, Intelligence, Agility, Luck }
+
+/// <summary>In the order in which the game keeps them.</summary>
+internal enum TacticsSkill
+{
+    SmallGuns, BigGuns, EnergyWeapons, Unarmed, MeleeWeapons, Throwing, FirstAid, Doctor, Sneak,
+    Lockpick, Steal, Traps, Science, Repair, Pilot, Barter, Gambling, Outdoorsman,
+}
+
+/// <summary>What a blow does harm with.</summary>
+internal enum TacticsHarm { Normal, Energy, Fire, Gas, Explode, Electrical }
 
 /// <summary>Who somebody is and what they can do, whatever becomes of them in the mission.</summary>
 /// <param name="Name">What the game's own texts call them by.</param>
@@ -34,21 +48,28 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
         (0, 2, TacticsStat.Endurance, TacticsStat.Intelligence),
     ];
     private const int TaggedSkill = 20;
+    private static readonly string[] HarmNames = ["normal", "energy", "fire", "gas", "explode", "electrical"];
 
-    internal int this[TacticsStat stat] => Numbers.Special(stat);
+    internal int this[TacticsStat stat] => Numbers[TacticsAttributes.Stats[(int)stat]];
 
     // The same sums as in Fallout and Fallout 2. The actors of the missions agree with them.
-    internal int MostHitPoints => Math.Max(1, 15 + this[TacticsStat.Strength] + 2 * this[TacticsStat.Endurance] + Numbers.ExtraHitPoints);
-    internal int MostActionPoints => Math.Max(1, 5 + this[TacticsStat.Agility] / 2 + Numbers.ExtraActionPoints);
-    internal int ArmorClass => this[TacticsStat.Agility] + Numbers.ExtraArmorClass;
-    internal int MeleeDamage => Math.Max(1, this[TacticsStat.Strength] - 5);
-    internal int CriticalChance => this[TacticsStat.Luck];
+    internal int MostHitPoints => Math.Max(1, 15 + this[TacticsStat.Strength] + 2 * this[TacticsStat.Endurance] + Numbers["maxHitPoints"]);
+    internal int MostActionPoints => Math.Max(1, 5 + this[TacticsStat.Agility] / 2 + Numbers["maxActionPoints"]);
+    internal int ArmorClass => this[TacticsStat.Agility] + Numbers["armorClass"];
+    internal int ThresholdAgainst(TacticsHarm harm) => Against(Numbers, harm, "Thresh");
+    internal int ResistAgainst(TacticsHarm harm) => Against(Numbers, harm, "Resist");
+    internal int MeleeDamage => Math.Max(1, this[TacticsStat.Strength] - 5) + Numbers["meleeDamage"];
+    internal int CriticalChance => this[TacticsStat.Luck] + Numbers["criticalChance"];
     internal int Sequence => 2 * this[TacticsStat.Perception];
+
+    /// <summary>What somebody's own skin or a piece of armour does against one kind of harm.</summary>
+    internal static int Against(TacticsAttributes numbers, TacticsHarm harm, string how) => numbers[HarmNames[(int)harm] + how];
 
     internal int Skill(TacticsSkill skill)
     {
+        var name = TacticsAttributes.Skills[(int)skill];
         var (usual, times, one, other) = Beginnings[(int)skill];
         var sum = this[one] + (other is { } second ? this[second] : 0);
-        return usual + times * sum + (Numbers.IsTagged(skill) ? TaggedSkill : 0) + Numbers.Learned(skill);
+        return usual + times * sum + (Numbers.IsTagged(name) ? TaggedSkill : 0) + Numbers[name];
     }
 }

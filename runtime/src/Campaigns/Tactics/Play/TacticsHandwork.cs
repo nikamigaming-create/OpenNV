@@ -32,8 +32,8 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         {
             case TacticsUseGate use: Turn(soldier, play.Gate(use.Gate)!); break;
             case TacticsSearch search: Search(soldier, search.Slot); break;
-            case TacticsTalk talk: play.Tell(new TacticsTalked(soldier.Slot, talk.Slot)); break;
-            case TacticsThrowSwitch thrown: play.Tell(new TacticsSwitchThrown(soldier.Slot, thrown.Slot)); break;
+            case TacticsTalk talk: Talk(soldier, play.Soldier(talk.Slot)!); break;
+            case TacticsThrowSwitch thrown: Throw(soldier, play.Thing(thrown.Slot)!); break;
             case TacticsUseSkill skill: UseSkill(soldier, skill); break;
             default: throw new InvalidOperationException($"Nobody knows how to do {work.GetType().Name}.");
         }
@@ -42,12 +42,12 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     private static int Cost(TacticsTask work) => work is TacticsTalk ? 0 : Points;
 
     /// <summary>Where the work is done. Null when what it is done to is gone.</summary>
-    private TacticsSpot? SpotOf(TacticsTask work) => work switch
+    internal TacticsSpot? SpotOf(TacticsTask work) => work switch
     {
         TacticsUseGate use => play.Gate(use.Gate) is { } gate ? Foot(gate) : null,
         TacticsSearch search => SpotOf(search.Slot),
-        TacticsTalk talk => play.Soldier(talk.Slot) is { IsDead: false } other ? other.Spot : null,
-        TacticsThrowSwitch thrown => play.Switches.TryGetValue(thrown.Slot, out var spot) ? spot : null,
+        TacticsTalk talk => play.Soldier(talk.Slot) is { IsHere: true } other ? other.Spot : null,
+        TacticsThrowSwitch thrown => play.Thing(thrown.Slot) is { Lever: not null } thing ? thing.Spot : null,
         TacticsUseSkill skill => play.Gate(skill.Slot) is { } gate ? Foot(gate) : SpotOf(skill.Slot),
         _ => null,
     };
@@ -68,7 +68,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
             return;
         }
         // Nobody shuts a door on somebody.
-        if (gate.IsOpen && play.Soldiers.Any(other => other.Body.Touches(gate.Box))) return;
+        if (gate.IsOpen && play.Soldiers.Any(other => other.IsHere && other.Body.Touches(gate.Box))) return;
         (gate.IsLocked, gate.IsOpen) = (false, !gate.IsOpen);
         play.Tell(new TacticsGateMoved(gate.Slot, gate.IsOpen));
     }
@@ -82,7 +82,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
                 play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.Locked));
                 return;
             }
-            store.IsLocked = false;
+            (store.IsLocked, store.IsOpen) = (false, true);
             if (store.Lies)
             {
                 foreach (var item in store.Items.ToArray()) Take(soldier, store.Items, item);
@@ -94,13 +94,39 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
             return;
         }
         play.Tell(new TacticsSearched(soldier.Slot, slot));
+        play.Story.OpenScreen("Loot", play.Store(slot)?.Tag ?? play.Soldier(slot)?.Sheet.Tag ?? "", play.Seconds);
+    }
+
+    private void Talk(TacticsSoldier soldier, TacticsSoldier other)
+    {
+        other.Face(soldier.Spot);
+        play.Tell(new TacticsTalked(soldier.Slot, other.Slot));
+        if (other.SaysWhenAsked is { } speech && play.Speak(other, speech) is { } window) play.Story.Windows.Enqueue(window);
+    }
+
+    private void Throw(TacticsSoldier soldier, TacticsThing thing)
+    {
+        var lever = thing.Lever!;
+        if (lever.KeyTag.Length > 0 && !soldier.Carried.Any(item => item.Kind.Tag.Equals(lever.KeyTag, StringComparison.OrdinalIgnoreCase)))
+        {
+            play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.Locked));
+            return;
+        }
+        if (lever.Difficulty is { } difficulty)
+        {
+            var worked = play.Dice.Hits(Math.Clamp(soldier.Sheet.Skill(TacticsSkill.Science) - difficulty, 0, BestChance));
+            play.Tell(new TacticsSkillUsed(soldier.Slot, TacticsSkill.Science, thing.Slot, worked));
+            if (!worked) return;
+        }
+        thing.IsOn = !thing.IsOn;
+        play.Tell(new TacticsSwitched(thing.Slot, thing.IsOn));
     }
 
     private static bool HasKey(TacticsSoldier soldier, string tag) =>
         tag.Length > 0 && soldier.Carried.Any(item => item.Kind.Entity == "Keys" && item.Kind.Tag == tag);
 
     /// <summary>Moves a thing out of a chest or from a body into somebody's pack, unless it is too heavy for them.</summary>
-    internal bool Take(TacticsSoldier soldier, List<TacticsItem> from, TacticsItem item)
+    internal bool Take(TacticsSoldier soldier, List<TacticsGear> from, TacticsGear item)
     {
         if (soldier.Weight + item.Weight > soldier.MostWeight)
         {
@@ -109,6 +135,26 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         }
         from.Remove(item);
         soldier.Pack.Add(item);
+        return true;
+    }
+
+    /// <summary>Puts something from the pack into the hand somebody uses, or a piece of armour on. What was there goes into the pack.</summary>
+    internal static void Equip(TacticsSoldier soldier, TacticsGear gear)
+    {
+        if (!soldier.Pack.Remove(gear)) return;
+        var before = gear.Kind.Armour is null ? soldier.Hands[soldier.ActiveHand] : soldier.Armour;
+        if (gear.Kind.Armour is null) soldier.Hands[soldier.ActiveHand] = gear;
+        else soldier.Armour = gear;
+        if (before is not null) soldier.Pack.Add(before);
+    }
+
+    /// <summary>Takes one chem. Says no when it does nothing that can be done yet.</summary>
+    internal bool Swallow(TacticsSoldier soldier, TacticsGear gear)
+    {
+        if (gear.Kind.Remedy is not { } remedy) return false;
+        soldier.Heal(play.Dice.Roll(remedy.Least, remedy.Most));
+        gear.Count--;
+        if (gear.Count == 0) soldier.Pack.Remove(gear);
         return true;
     }
 
@@ -121,7 +167,11 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
             TacticsSkill.Doctor => Heal(soldier, use, Doctor),
             _ => null,
         };
-        if (worked is { } outcome) play.Tell(new TacticsSkillUsed(soldier.Slot, use.Skill, use.Slot, outcome));
+        if (worked is { } outcome)
+        {
+            play.Tell(new TacticsSkillUsed(soldier.Slot, use.Skill, use.Slot, outcome));
+            play.Story.Note(TacticsStory.SkillEvent(soldier.Sheet.Tag, use.Skill.ToString(), play.Soldier(use.Slot)?.Sheet.Tag ?? ""), play.Seconds);
+        }
         else play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.Hopeless));
     }
 
@@ -129,7 +179,8 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     {
         var (gate, store) = (play.Gate(slot), play.Store(slot));
         if (gate is not { IsLocked: true } && store is not { IsLocked: true }) return null;
-        var chance = soldier.Sheet.Skill(TacticsSkill.Lockpick) + (gate?.Ease ?? store!.Ease);
+        if ((gate is null ? store!.Difficulty : gate.Difficulty) is not { } difficulty) return null;
+        var chance = soldier.Sheet.Skill(TacticsSkill.Lockpick) - difficulty;
         if (chance <= 0) return null;
         if (!play.Dice.Hits(Math.Min(chance, BestChance))) return false;
         if (gate is not null) gate.IsLocked = false;
@@ -140,8 +191,8 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     /// <summary>Takes one use of a kit. The game says nobody heals without one.</summary>
     private bool? Heal(TacticsSoldier soldier, TacticsUseSkill use, (int Least, int Most) gain)
     {
-        if (play.Soldier(use.Slot) is not { IsDead: false } hurt || hurt.HitPoints >= hurt.Sheet.MostHitPoints) return null;
-        if (soldier.Carried.FirstOrDefault(item => item.Kind.Kit is { } kit && kit.Skill == use.Skill && item.Left > 0) is not { } bag)
+        if (play.Soldier(use.Slot) is not { IsHere: true } hurt || hurt.HitPoints >= hurt.Sheet.MostHitPoints) return null;
+        if (soldier.Carried.FirstOrDefault(item => item.Kind.Kit == use.Skill && item.Left > 0) is not { } bag)
         {
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoKit));
             return false;

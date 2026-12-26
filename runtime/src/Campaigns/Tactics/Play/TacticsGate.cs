@@ -5,15 +5,18 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <summary>A door of a mission as people deal with it: it stands in the way while it is shut, and a locked one needs a key or a skilled hand.</summary>
 /// <param name="slot">The number of its entity.</param>
 /// <param name="tag">The name by which keys, switches and triggers know it. Empty when it has none.</param>
-internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool seenThrough, int ease)
+internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool seenThrough, int? difficulty)
 {
     internal int Slot { get; } = slot;
     internal string Tag { get; } = tag;
     internal TacticsBox Box { get; } = box;
     internal bool SeenThrough { get; } = seenThrough;
 
-    /// <summary>What its lock adds to the skill of whoever picks it, in percent.</summary>
-    internal int Ease { get; } = ease;
+    /// <summary>
+    /// What its lock takes from the skill of whoever picks it, in percent. The easy lock of the first training mission has less than nothing.
+    /// Null when no skill opens it: such doors wait for a key or a trigger.
+    /// </summary>
+    internal int? Difficulty { get; } = difficulty;
     internal bool IsOpen { get; set; }
     internal bool IsLocked { get; set; }
 
@@ -35,7 +38,7 @@ internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool see
         // Nobody can look through a door that says nothing about it, except one made of wire.
         var wire = door.Has("Type of sounds") && door.Text("Type of sounds").Contains("Wire", StringComparison.OrdinalIgnoreCase);
         var open = door.Has("sequenceIndex") && sprite.Sequences[door.Int("sequenceIndex")].Name.StartsWith("Opened", StringComparison.OrdinalIgnoreCase);
-        return new(door.Slot, tag, BoxOf(door, sprite.Size), wire, door.Has("Chance to Unlock") ? door.Int("Chance to Unlock") : 0)
+        return new(door.Slot, tag, BoxOf(door, sprite.Size), wire, door.Has("Chance to Unlock") ? door.Int("Chance to Unlock") : null)
         {
             IsOpen = open,
             IsLocked = door.Values.Switch("Is Locked"),

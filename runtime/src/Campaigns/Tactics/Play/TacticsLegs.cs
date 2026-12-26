@@ -14,15 +14,16 @@ internal sealed class TacticsLegs(TacticsPlay play)
     /// <param name="nearEnough">How far from it the way may end, in units.</param>
     internal bool Send(TacticsSoldier soldier, TacticsSpot target, float nearEnough, bool runs, TacticsTask? after = null)
     {
+        // Nobody runs or sneaks both, and nobody runs on their knees.
+        runs &= play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _);
+        if (runs) (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
         var way = play.Ways.Find(soldier.Foothold, target, nearEnough, Needs(soldier));
         if (way is null)
         {
             soldier.Task = null;
-            play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoWay));
+            if (soldier.Sheet.Player == TacticsPlay.Human) play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoWay));
             return false;
         }
-        // Nobody runs or sneaks both, and nobody runs on their knees.
-        if (runs) (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
         soldier.Task = way.Count == 0 ? after : new TacticsWalk(new(way), target, runs, after);
         return true;
     }
@@ -36,7 +37,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
     private bool IsTaken(TacticsSoldier walker, TacticsBox body)
     {
         foreach (var other in play.Soldiers)
-            if (!other.IsDead && !other.IsMoving && other.Sheet.Player != walker.Sheet.Player && other.Body.Touches(body)) return true;
+            if (other.IsHere && !other.IsMoving && other.Sheet.Player != walker.Sheet.Player && other.Body.Touches(body)) return true;
         return false;
     }
 
@@ -89,7 +90,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
 
     internal void Follow(TacticsSoldier soldier, TacticsFollow follow)
     {
-        if (play.Soldier(follow.Leader) is not { IsDead: false } leader)
+        if (play.Soldier(follow.Leader) is not { IsHere: true } leader)
         {
             soldier.Task = null;
             return;

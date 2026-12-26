@@ -25,12 +25,12 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     /// <summary>What they are about, or null when they just stand there.</summary>
     internal TacticsTask? Task { get; set; }
 
-    internal List<TacticsItem> Pack { get; } = [];
-    internal TacticsItem?[] Hands { get; } = new TacticsItem?[2];
+    internal List<TacticsGear> Pack { get; } = [];
+    internal TacticsGear?[] Hands { get; } = new TacticsGear?[2];
     internal int ActiveHand { get; set; }
-    internal TacticsItem? Armour { get; set; }
+    internal TacticsGear? Armour { get; set; }
     /// <summary>What they strike with when the hand is empty.</summary>
-    internal TacticsItem? Fist { get; set; }
+    internal TacticsGear? Fist { get; set; }
 
     /// <summary>Whether they sleep until something wakes them.</summary>
     internal bool Sleeps { get; set; }
@@ -40,7 +40,24 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     /// <summary>When they look around again, in the seconds of the mission.</summary>
     internal double NextLook { get; set; }
 
+    /// <summary>Whether they are not in the mission yet, or no longer.</summary>
+    internal bool IsAway { get; set; }
+    /// <summary>How many they have killed.</summary>
+    internal int Kills { get; set; }
+    /// <summary>The player whose people killed them, if any did.</summary>
+    internal int? Killer { get; set; }
+
+    /// <summary>The speech that floats over their head now and then, and the one they give when spoken to.</summary>
+    internal string? SaysInPassing { get; set; }
+    internal string? SaysWhenAsked { get; set; }
+
+    /// <summary>The waypoint they go to or wait at, until when they wait there, and whether there is no way on.</summary>
+    internal int? Post { get; set; }
+    internal double? PauseEnds { get; set; }
+    internal bool WayEnds { get; set; }
+
     internal bool IsDead => HitPoints <= 0;
+    internal bool IsHere => !IsDead && !IsAway;
     internal bool IsWalking => Task is TacticsWalk;
     internal bool IsMoving { get; set; }
 
@@ -49,19 +66,19 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal TacticsBox Body => TacticsBoard.Body(Foothold, Bearing.Height);
 
     /// <summary>What an attack is made with.</summary>
-    internal TacticsItem? Weapon => Hands[ActiveHand] is { Kind.Weapon: not null } held ? held : Hands[ActiveHand] is null ? Fist : null;
+    internal TacticsGear? Weapon => Hands[ActiveHand] is { Kind.Weapon: not null } held ? held : Hands[ActiveHand] is null ? Fist : null;
 
     /// <summary>The chosen way of using it.</summary>
-    internal TacticsWeaponMode? Mode => Weapon is { Kind.Weapon.Modes: { Count: > 0 } modes } weapon ? modes[Math.Min(weapon.Mode, modes.Count - 1)] : null;
+    internal TacticsArmsMode? Mode => Weapon is { Kind.Weapon.Modes: { Count: > 0 } modes } weapon ? modes[Math.Min(weapon.Mode, modes.Count - 1)] : null;
 
-    internal int ArmorClass => Sheet.ArmorClass + (Armour?.Kind.Armour?.ExtraArmorClass ?? 0);
-    internal int ThresholdAgainst(TacticsHarm harm) => Sheet.Numbers.ThresholdAgainst(harm) + (Armour?.Kind.Armour?.ThresholdAgainst(harm) ?? 0);
-    internal int ResistAgainst(TacticsHarm harm) => Sheet.Numbers.ResistAgainst(harm) + (Armour?.Kind.Armour?.ResistAgainst(harm) ?? 0);
+    internal int ArmorClass => Sheet.ArmorClass + (Armour?.Kind.Armour?["armorClass"] ?? 0);
+    internal int ThresholdAgainst(TacticsHarm harm) => Sheet.ThresholdAgainst(harm) + (Armour?.Kind.Armour is { } worn ? TacticsSheet.Against(worn, harm, "Thresh") : 0);
+    internal int ResistAgainst(TacticsHarm harm) => Sheet.ResistAgainst(harm) + (Armour?.Kind.Armour is { } worn ? TacticsSheet.Against(worn, harm, "Resist") : 0);
 
     // As in Fallout 2, everybody can carry this much and more with every point of strength.
     internal float MostWeight => 25 + 25 * Sheet[TacticsStat.Strength];
     internal float Weight => Carried.Sum(item => item.Weight);
-    internal IEnumerable<TacticsItem> Carried => Pack.Concat(Hands.OfType<TacticsItem>()).Concat(Armour is null ? [] : [Armour]);
+    internal IEnumerable<TacticsGear> Carried => Pack.Concat(Hands.OfType<TacticsGear>()).Concat(Armour is null ? [] : [Armour]);
 
     internal void Heal(int points) => HitPoints = Math.Min(HitPoints + points, Sheet.MostHitPoints);
 

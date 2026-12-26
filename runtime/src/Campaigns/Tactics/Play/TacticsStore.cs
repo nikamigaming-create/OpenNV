@@ -9,7 +9,9 @@ internal sealed class TacticsStore(int slot, string tag, TacticsSpot spot, bool 
     internal TacticsSpot Spot { get; } = spot;
     internal bool Lies { get; } = lies;
     internal bool IsLocked { get; set; }
-    /// <summary>What its lock adds to the skill of whoever picks it, in percent.</summary>
-    internal int Ease { get; init; }
-    internal List<TacticsItem> Items { get; init; } = [];
+    /// <summary>Whether somebody has looked into it.</summary>
+    internal bool IsOpen { get; set; }
+    /// <summary>What its lock takes from the skill of whoever picks it, in percent. Null when no skill opens it.</summary>
+    internal int? Difficulty { get; init; }
+    internal List<TacticsGear> Items { get; init; } = [];
 }

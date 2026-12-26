@@ -27,7 +27,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     /// <summary>Goes on with an attack: waits for the points it takes, reloads, and strikes.</summary>
     internal void Pursue(TacticsSoldier attacker, TacticsAttack attack)
     {
-        if (play.Soldier(attack.Target) is not { IsDead: false } target)
+        if (play.Soldier(attack.Target) is not { IsHere: true } target)
         {
             attacker.Task = null;
             return;
@@ -60,7 +60,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         return play.Sight.Shown(attacker, target) > 0 ? null : TacticsRefusal.NotSeen;
     }
 
-    private void Strike(TacticsSoldier attacker, TacticsSoldier target, TacticsItem weapon, TacticsWeaponMode mode, TacticsBodyPart part)
+    private void Strike(TacticsSoldier attacker, TacticsSoldier target, TacticsGear weapon, TacticsArmsMode mode, TacticsBodyPart part)
     {
         var kind = weapon.Kind.Weapon!;
         var chance = Measure(attacker, target, part);
@@ -82,7 +82,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         if (kind.BlastMetres > 0) Blast(attacker, target, kind, mode, loaded);
     }
 
-    private int Harm(TacticsSoldier attacker, TacticsSoldier target, TacticsWeapon kind, TacticsWeaponMode mode, TacticsAmmunition? loaded, bool critical)
+    private int Harm(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded, bool critical)
     {
         var blow = play.Dice.Roll(kind.Least, Math.Max(kind.Least, kind.Most));
         if (mode.Skill is TacticsSkill.Unarmed or TacticsSkill.MeleeWeapons) blow += play.Dice.Roll(1, attacker.Sheet.MeleeDamage);
@@ -91,10 +91,10 @@ internal sealed class TacticsFight(TacticsPlay play)
     }
 
     /// <summary>Everybody near what goes off is harmed, less the farther they are. Walls keep it away.</summary>
-    private void Blast(TacticsSoldier attacker, TacticsSoldier target, TacticsWeapon kind, TacticsWeaponMode mode, TacticsAmmunition? loaded)
+    private void Blast(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded)
     {
         var middle = target.Spot.Above(target.Bearing.Height / 2f);
-        foreach (var other in play.Soldiers.Where(soldier => !soldier.IsDead && soldier != target).ToArray())
+        foreach (var other in play.Soldiers.Where(soldier => soldier.IsHere && soldier != target).ToArray())
         {
             var metres = other.Spot.MetresTo(target.Spot);
             if (metres > kind.BlastMetres || !play.Board.IsClear(middle, other.Eyes)) continue;
@@ -110,14 +110,29 @@ internal sealed class TacticsFight(TacticsPlay play)
         if (target.IsDead || harm <= 0) return;
         target.HitPoints -= harm;
         target.Sleeps = false;
-        if (by is not null) target.LastAttacker = by.Slot;
+        if (by is not null) Blame(target, by);
         if (!target.IsDead) return;
+        if (by is not null) Credit(by, target);
         (target.HitPoints, target.Task, target.IsMoving, target.Stance) = (0, null, false, TacticsStance.Prone);
         play.Tell(new TacticsDied(target.Slot, by?.Slot));
     }
 
+    /// <summary>Whoever is attacked by strangers takes them for enemies from then on.</summary>
+    private void Blame(TacticsSoldier target, TacticsSoldier by)
+    {
+        target.LastAttacker = by.Slot;
+        if (target.Sheet.Player != by.Sheet.Player && !target.Sheet.AlwaysFriendly) play.Feelings.Remember(target.Sheet.Player, by.Sheet.Player);
+    }
+
+    private void Credit(TacticsSoldier by, TacticsSoldier target)
+    {
+        by.Kills++;
+        target.Killer = by.Sheet.Player;
+        if (by.Sheet.Player == TacticsPlay.Human && target.Sheet.Player != TacticsPlay.Human) play.Story.Experience += target.Sheet.Experience;
+    }
+
     /// <summary>The rounds in somebody's pack that fit a gun.</summary>
-    private static TacticsItem? Rounds(TacticsSoldier soldier, TacticsItem weapon) =>
+    private static TacticsGear? Rounds(TacticsSoldier soldier, TacticsGear weapon) =>
         soldier.Pack.FirstOrDefault(item => item.Count > 0 && item.Kind.Ammunition is { } rounds && rounds.Calibre == weapon.Kind.Weapon!.Calibre);
 
     /// <summary>Fills the gun in the hand. Says no when nothing fits it.</summary>
@@ -141,7 +156,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         return true;
     }
 
-    private static void UseUp(TacticsSoldier soldier, TacticsItem weapon)
+    private static void UseUp(TacticsSoldier soldier, TacticsGear weapon)
     {
         weapon.Count--;
         if (weapon.Count == 0) soldier.Hands[soldier.ActiveHand] = null;

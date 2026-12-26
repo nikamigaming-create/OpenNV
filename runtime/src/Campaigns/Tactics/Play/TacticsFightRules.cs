@@ -25,7 +25,7 @@ internal static class TacticsFightRules
     private static readonly int[] AimedAway = [0, 40, 60, 30, 30, 30, 20, 20];
 
     /// <summary>How likely an attack hits, in percent. Nothing when it cannot reach.</summary>
-    internal static int ChanceToHit(TacticsSoldier attacker, TacticsSoldier target, TacticsWeapon weapon, TacticsWeaponMode mode, TacticsChance chance)
+    internal static int ChanceToHit(TacticsSoldier attacker, TacticsSoldier target, TacticsArms weapon, TacticsArmsMode mode, TacticsChance chance)
     {
         if (chance.Metres > mode.Metres || chance.Shown <= 0) return 0;
         float percent = attacker.Sheet.Skill(mode.Skill) - target.ArmorClass - AimedAway[(int)chance.Part];
@@ -53,7 +53,7 @@ internal static class TacticsFightRules
         return Math.Max(0, (int)(left * (100 - Math.Min(target.ResistAgainst(harm) * armour, 90)) / 100));
     }
 
-    internal static int CriticalChance(TacticsSoldier attacker, TacticsSoldier target, TacticsWeaponMode mode, TacticsChance chance)
+    internal static int CriticalChance(TacticsSoldier attacker, TacticsSoldier target, TacticsArmsMode mode, TacticsChance chance)
     {
         var percent = attacker.Sheet.CriticalChance + mode.Critical + AimedAway[(int)chance.Part] / 2;
         if (attacker.Sneaking) percent += 20;

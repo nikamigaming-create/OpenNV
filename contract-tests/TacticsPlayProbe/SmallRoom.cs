@@ -94,18 +94,47 @@ internal static class SmallRoom
 
     private static TacticsPlay Begin(bool locked)
     {
-        var gate = new TacticsGate(Door, "door", new(new(DoorFrom, 1, Wall), new(DoorTo, 11, Wall + 2)), seenThrough: false, ease: 0) { IsLocked = locked };
+        var gate = new TacticsGate(Door, "door", new(new(DoorFrom, 1, Wall), new(DoorTo, 11, Wall + 2)), seenThrough: false, difficulty: 0) { IsLocked = locked };
         var board = new TacticsBoard(Map(), [gate]);
-        var numbers = TacticsAttributes.Of(strength: 6, perception: 6, endurance: 5, charisma: 5, intelligence: 5, agility: 8, luck: 5);
+        var numbers = Abilities(6, 6, 5, 5, 5, 8, 5);
         var soldier = Stand(new(Soldier, new("soldier", "", TacticsPlay.Human, "Human", "", false, 0, "", false, numbers)) { Sentry = TacticsSentry.Off }, 31, 10);
-        var rounds = new TacticsItemKind("rounds", "", "Ammo", .1f, 1, "") { Ammunition = new("9mm", "Ball", TacticsHarm.Normal) };
-        var single = new TacticsWeaponMode("single", TacticsSkill.SmallGuns, "Single", 20, TacticsSpread.Straight, 1, 1, true, 4, 0, false);
-        var gun = new TacticsItemKind("gun", "", "Weapon", 4, 100, "") { Weapon = new("Pistol", 5, 9, TacticsHarm.Normal, "9mm", 4, 0, 3, [single]) };
+        var rounds = new TacticsGearKind("rounds", "", "Ammo", .1f, 1, "") { Ammunition = new("9mm", "Ball", TacticsHarm.Normal) };
+        var single = new TacticsArmsMode("single", TacticsSkill.SmallGuns, "Single", 20, TacticsSpread.Straight, 1, 1, true, 4, 0, false);
+        var gun = new TacticsGearKind("gun", "", "Weapon", 4, 100, "") { Weapon = new("Pistol", 5, 9, TacticsHarm.Normal, "9mm", 4, 0, 3, [single]) };
         soldier.Hands[0] = new(10, gun) { Left = 4, Loaded = rounds };
         soldier.Pack.Add(new(11, rounds) { Count = 40 });
         var target = Stand(new(Target, new("target", "", 2, "Human", "", false, 10, "Dummy", false, numbers)), 31, 50);
         var chest = new TacticsStore(Chest, "chest", new(50, 1, 10), lies: false) { Items = [new(12, rounds)] };
-        return new(board, [soldier, target], [chest], (_, _) => true, new(7));
+        return new(new() { Board = board, Soldiers = [soldier, target], Stores = [chest], Feelings = new(Strangers()) }, new(7));
+    }
+
+    /// <summary>The seven numbers everybody is made of, written as a file has them.</summary>
+    private static TacticsAttributes Abilities(params int[] numbers)
+    {
+        var file = new MemoryStream();
+        var writer = new BinaryWriter(file);
+        writer.Write("<esh>\01\0"u8);
+        writer.Write(numbers.Length);
+        for (var number = 0; number < numbers.Length; number++)
+        {
+            var name = System.Text.Encoding.Latin1.GetBytes(TacticsAttributes.Stats[number]);
+            writer.Write(name.Length);
+            writer.Write(name);
+            writer.Write((int)TacticsFieldKind.Whole);
+            writer.Write(sizeof(int));
+            writer.Write(numbers[number]);
+        }
+        return TacticsAttributes.Read(TacticsFields.Read(new(file.ToArray(), "abilities")));
+    }
+
+    /// <summary>A mission without anything in it, in which nobody thinks anything of anybody.</summary>
+    private static TacticsMission Strangers()
+    {
+        var feelings = new TacticsReader(new byte[TacticsTeam.Most * TacticsTeam.Most], "feelings");
+        return new(Map(), [])
+        {
+            Head = null!, Groups = ([], []), Zones = [], Players = [], Teams = [], Alliances = TacticsAlliances.Read(feelings), Speeches = [], Marks = [], Triggers = [], Rules = null!,
+        };
     }
 
     private static TacticsSoldier Stand(TacticsSoldier soldier, int x, int z)

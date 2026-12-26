@@ -3,7 +3,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <summary>Something that has just come about, for whoever shows it, sounds it or waits for it.</summary>
 internal abstract record TacticsHappening;
 
-internal sealed record TacticsAttacked(int Attacker, int Target, TacticsWeapon Weapon, TacticsWeaponMode Mode, bool Hit, bool Critical, int Harm) : TacticsHappening;
+internal sealed record TacticsAttacked(int Attacker, int Target, TacticsArms Weapon, TacticsArmsMode Mode, bool Hit, bool Critical, int Harm) : TacticsHappening;
 
 /// <summary>Somebody was hurt by what went off near them.</summary>
 internal sealed record TacticsBlasted(int Attacker, int Target, int Harm) : TacticsHappening;
@@ -23,9 +23,21 @@ internal sealed record TacticsTalked(int Soldier, int Slot) : TacticsHappening;
 
 internal sealed record TacticsSkillUsed(int Soldier, TacticsSkill Skill, int Slot, bool Worked) : TacticsHappening;
 
-internal sealed record TacticsSwitchThrown(int Soldier, int Slot) : TacticsHappening;
+/// <summary>A switch, a lamp or a machine went on or off.</summary>
+internal sealed record TacticsSwitched(int Thing, bool On) : TacticsHappening;
 
 /// <summary>Somebody could not do what they were told, and why.</summary>
 internal sealed record TacticsRefused(int Soldier, TacticsRefusal Why) : TacticsHappening;
 
 internal enum TacticsRefusal { NoWay, Locked, NoWeapon, NoAmmunition, TooFar, NotSeen, TooHeavy, WrongStance, NoKit, Hopeless }
+
+/// <summary>A trigger went off.</summary>
+internal sealed record TacticsTriggered(string Name) : TacticsHappening;
+
+/// <summary>Somebody says something in passing. The key of its text is given.</summary>
+internal sealed record TacticsSpoke(int Soldier, string Text) : TacticsHappening;
+
+/// <summary>The player is to look at whatever has this tag.</summary>
+internal sealed record TacticsLookHere(string Tag) : TacticsHappening;
+
+internal sealed record TacticsSounded(string File, string AtTag) : TacticsHappening;

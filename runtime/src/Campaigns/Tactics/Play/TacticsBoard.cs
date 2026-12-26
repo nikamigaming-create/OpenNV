@@ -17,6 +17,7 @@ internal sealed class TacticsBoard
     private const int Reach = 1;
 
     private readonly TacticsSolids _solids;
+    private readonly TacticsPlacement[] _exits;
 
     internal IReadOnlyList<TacticsLadder> Ladders { get; }
     internal IReadOnlyList<TacticsGate> Gates { get; }
@@ -25,6 +26,7 @@ internal sealed class TacticsBoard
     {
         _solids = new(map);
         Ladders = TacticsLadder.All(map);
+        _exits = map.Placements.Where(placed => placed.Traits.HasFlag(TacticsTraits.Exit)).ToArray();
         Gates = gates;
     }
 
@@ -54,6 +56,10 @@ internal sealed class TacticsBoard
                     if (span.Bottom < ground + height && span.Top > ground) return false;
         return true;
     }
+
+    /// <summary>Whether one leaves the mission from here once that is allowed.</summary>
+    internal bool IsExit(TacticsFoothold foothold) =>
+        _exits.Any(tile => foothold.X >= tile.From.X && foothold.X < tile.To.X && foothold.Z >= tile.From.Z && foothold.Z < tile.To.Z && Math.Abs(foothold.Y - tile.To.Y) <= Drop);
 
     /// <summary>The room somebody takes up on a foothold.</summary>
     internal static TacticsBox Body(TacticsFoothold foothold, int height) =>
