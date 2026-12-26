@@ -48,6 +48,29 @@ internal sealed class TacticsInstall : IDisposable
         return bytes;
     }
 
+    /// <summary>Only the first bytes of a file, for those who need its beginning and not the many pictures after it.</summary>
+    internal byte[] ReadBeginning(string name, int most)
+    {
+        if (_loose.TryGetValue(Known(name), out var path))
+        {
+            using var file = File.OpenRead(path);
+            return Beginning(file, (int)Math.Min(most, file.Length));
+        }
+        if (!_packed.TryGetValue(Known(name), out var entry)) throw new FileNotFoundException($"Fallout Tactics has no {name}.");
+        lock (entry.Archive)
+        {
+            using var stream = entry.Open();
+            return Beginning(stream, (int)Math.Min(most, entry.Length));
+        }
+    }
+
+    private static byte[] Beginning(Stream file, int count)
+    {
+        var bytes = new byte[count];
+        file.ReadExactly(bytes);
+        return bytes;
+    }
+
     private byte[] Find(string name)
     {
         if (_loose.TryGetValue(Known(name), out var path)) return File.ReadAllBytes(path);

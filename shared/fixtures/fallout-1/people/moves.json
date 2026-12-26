@@ -5,7 +5,7 @@
    "Name": "dead_back",
    "Bones": [
     {
-     "Bone": "Bip01",
+     "Bone": "Bip01 NonAccum",
      "Turn": [
       0.69465846,
       0,
@@ -105,7 +105,7 @@
    "Name": "fall_back",
    "Bones": [
     {
-     "Bone": "Bip01",
+     "Bone": "Bip01 NonAccum",
      "Turn": [
       0.29237172,
       0,
