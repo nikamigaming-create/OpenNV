@@ -4,17 +4,17 @@ namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>All pictures of one movement in one set of colours: a column for each direction and a row for each frame.</summary>
 /// <param name="Width">How many dots wide one picture is.</param>
-/// <param name="FootX">The dot of a picture that lies on the place where the figure stands.</param>
+/// <param name="FootX">The dot of a picture that lies on the nearest lower corner of the box the figure fills.</param>
 /// <param name="Order">The frames in the order they show, one after another.</param>
 internal sealed record TacticsFigureSheet(byte[] Rgba, int Width, int Height, int FootX, int FootY, int Directions, int Frames, int[] Order)
 {
     // Keeps neighbours apart when they are seen from afar.
     internal const int Margin = 4;
 
-    internal static TacticsFigureSheet Paint(TacticsSprite sprite, TacticsSequence movement, TacticsLayer?[][] pictures, TacticsDye[] dyes)
+    internal static TacticsFigureSheet Paint(TacticsSprite sprite, TacticsSequence movement, TacticsLayer?[][] pictures, TacticsColours dyes)
     {
         var animation = sprite.Animations[movement.Animation];
-        return Paint(sprite, animation.Directions, animation.Frames, movement.Frames.Count > 0 ? [.. movement.Frames] : [0], pictures, dyes);
+        return Paint(sprite, animation.Directions, animation.Frames, movement.Frames.Count > 0 ? [.. movement.Frames] : [0], pictures, dyes.Layers);
     }
 
     /// <summary>A single picture, such as that of a closed door.</summary>

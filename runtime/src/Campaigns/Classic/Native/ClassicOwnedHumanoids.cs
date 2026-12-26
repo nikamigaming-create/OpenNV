@@ -73,6 +73,8 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         _dressing = new(source, _records, _recipe, ClassicLocalFaces.ReadIfPresent(ProjectSettings.GlobalizePath("user://" + ClassicLocalFaces.FileName)));
     }
 
+    internal ClassicHumanRecipe Recipe => _recipe;
+
     internal ClassicHeldItem? Weapon(Fallout1NativeMapObject placed, int hold) => _dressing.Weapon(placed, hold);
 
     internal ClassicPlayerBody? Create(string artPath, Func<string, Node3D> remains, ClassicCharacterDraft? choice = null,
