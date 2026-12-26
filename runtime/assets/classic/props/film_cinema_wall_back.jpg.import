@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drhnty3q687x1"
-path="res://.godot/imported/film_cinema_wall_back.jpg-d47a9df0c8fd81e281a6796e51c08d90.ctex"
+path.bptc="res://.godot/imported/film_cinema_wall_back.jpg-d47a9df0c8fd81e281a6796e51c08d90.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "af67a2c00f2a76fe7fb429e7671dbea1"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/classic/props/film_cinema_wall_back.jpg"
-dest_files=["res://.godot/imported/film_cinema_wall_back.jpg-d47a9df0c8fd81e281a6796e51c08d90.ctex"]
+dest_files=["res://.godot/imported/film_cinema_wall_back.jpg-d47a9df0c8fd81e281a6796e51c08d90.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

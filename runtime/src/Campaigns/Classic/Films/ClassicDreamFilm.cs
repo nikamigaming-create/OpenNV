@@ -14,7 +14,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length, float need) : ClassicCutFilm(set, length, darkens: 1.4f)
 {
     private const string Dream = "Dream";
-    private const float Moon = 4.2f;
+    private const float Moon = 1.05f;
     private static readonly Vector3 Face = new(0, 1.62f, 0);
 
     private const string Noise = """
@@ -60,7 +60,7 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
             vec2 at = UV * vec2(3.4, 2.4), wind = vec2(TIME * .06, TIME * .012);
             float bend = smoke(at * 1.3 - wind, 3);
             float mist = smoothstep(.38, .82, smoke(at + bend * 1.3 + wind, 5));
-            float face = smoothstep(.13, .36, length((UV - vec2(.5, .47)) * vec2(1.25, 1.)));
+            float face = mix(.16, 1., smoothstep(.10, .34, length((UV - vec2(.5, .47)) * vec2(1.25, 1.))));
             vec2 edge = smoothstep(vec2(0.), vec2(.2), UV) * smoothstep(vec2(1.), vec2(.8), UV);
             ALBEDO = pale;
             ALPHA = mist * thick * face * edge.x * edge.y;
@@ -68,7 +68,7 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
         """;
 
     protected override ClassicShot[] Shots { get; } =
-        [new(0, Dream, Face + new Vector3(.10f, -.05f, .92f), Face + new Vector3(.01f, .015f, 0), Face + new Vector3(-.05f, -.02f, .78f - .08f * need), Face + new Vector3(0, .02f, 0), 24)];
+        [new(0, Dream, Face + new Vector3(.12f, -.10f, .98f), Face + new Vector3(.01f, .03f, 0), Face + new Vector3(-.03f, -.07f, .86f - .08f * need), Face + new Vector3(0, .035f, 0), 24)];
 
     // The ends of his horns and antlers, which shine in the dream, from the joint that carries them.
     private static readonly (string Joint, Vector3 From)[] Tips =
@@ -100,29 +100,32 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
 
     protected override void Build()
     {
-        var air = Indoors(new Color("5f86bd"), .24f - .04f * need);
+        var air = Indoors(new Color("4f7f96"), .20f - .06f * need);
         // Everything has a shine about it in a dream, and its colours are not quite those of the day.
-        (air.GlowIntensity, air.GlowBloom, air.AdjustmentSaturation) = (.8f, .16f, .85f);
+        (air.GlowIntensity, air.GlowBloom, air.AdjustmentSaturation) = (1.0f, .22f, .78f);
+        (air.GlowHdrThreshold, air.TonemapExposure) = (.7f, .95f);
         var scene = Place(Dream, air);
         _shaman = Person("fallout-2", "ahhakun", "art/critters/narobeaa.frm");
         scene.AddChild(_shaman);
         _shaman.Publish(false, 0, Vector3.Back);
         _acting = new(_shaman, Looming);
-        var pale = new Color("c3d6de").Lerp(new Color("8a4326"), need);
-        var sky = Sheet(scene, Sky, new(0, Face.Y, -3.6f), wide: 4.4f);
-        sky.SetShaderParameter("deep", new Color("123f78").Lerp(new Color("170906"), need));
+        var pale = new Color("a9c9cc").Lerp(new Color("8a4326"), need);
+        var sky = Sheet(scene, Sky, new(0, Face.Y + .35f, -3.6f), wide: 5.4f);
+        sky.SetShaderParameter("deep", new Color("0f3f74").Lerp(new Color("170906"), need));
         sky.SetShaderParameter("pale", pale);
-        sky.SetShaderParameter("shade", new Color("2f5068").Lerp(new Color("1d0f0c"), need));
-        foreach (var (z, wide, thick) in new[] { (-.35f, 1.9f, .34f), (.3f, .92f, .2f) })
+        sky.SetShaderParameter("shade", new Color("2c5a68").Lerp(new Color("1d0f0c"), need));
+        foreach (var (z, wide, thick) in new[] { (-.35f, 1.9f, .55f), (.3f, .92f, .62f) })
         {
             var mist = Sheet(scene, Mist, new(0, Face.Y, z), wide);
             mist.SetShaderParameter("pale", pale);
             mist.SetShaderParameter("thick", thick);
         }
-        scene.AddChild(_moon = Beam(Face + new Vector3(-1.45f, 1.35f, .72f), Face, new Color("fff0d2").Lerp(new Color("bcd4ff"), need), energy: Moon, angle: 26, haze: .4f));
-        scene.AddChild(Beam(Face + new Vector3(1.2f, .5f, -1.4f), Face + Vector3.Up * .05f, new Color("cfe2ff").Lerp(new Color("d8553c"), need), energy: 1.8f + 2 * need, angle: 30, haze: .8f));
+        scene.AddChild(_moon = Beam(Face + new Vector3(-1.7f, 1.0f, .55f), Face, new Color("f2ecc8").Lerp(new Color("bcd4ff"), need), energy: Moon, angle: 26, haze: .4f));
+        // The light in a dream has no hard edges.
+        _moon.LightSize = .35f;
+        scene.AddChild(Beam(Face + new Vector3(1.2f, .5f, -1.4f), Face + Vector3.Up * .05f, new Color("cfe2ff").Lerp(new Color("d8553c"), need), energy: .8f + 2.6f * need, angle: 30, haze: .8f));
         var shine = new Color("ffdcd2").Lerp(new Color("ff5a30"), need);
-        foreach (var (joint, from) in Tips) _shaman.Wear(Halo(Vector3.Zero, size: .13f, shine with { A = .3f }), joint, Basis.Identity, from);
+        foreach (var (joint, from) in Tips) _shaman.Wear(Halo(Vector3.Zero, size: .03f, shine with { A = .5f }), joint, Basis.Identity, from);
         scene.AddChild(Sparkles(Face + new Vector3(0, .02f, .05f), around: new(.40f, .2f, .15f), shine));
     }
 

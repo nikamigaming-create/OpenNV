@@ -44,6 +44,7 @@ internal sealed class PeopleModule : IContentModule
         person.Paint is { } paint ? part.Picture($"people/{paint}") : null,
         person.Stance,
         person.Sculpted is { } sculpted ? part.Model($"creatures/{sculpted}") : null,
+        person.Head is { } head ? part.Model($"heads/{head}") : null,
         person.Voice is { } voice ? new(voice.Like, voice.Depth, voice.Age, voice.Pace, voice.Accent, voice.Manner) : null))]);
 
     private static PeopleLooks Look(ExportJob job, SharedPart part)

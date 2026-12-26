@@ -44,6 +44,7 @@
 /runtime/assets/classic/props/film_*_normal.jpg*
 /runtime/assets/classic/props/film_*_orm.jpg*
 /runtime/assets/classic/props/film_*.png*
+/runtime/assets/classic/props/film_flattened_city_*.jpg*
 /runtime/assets/classic/creatures/*_colour.*
 /runtime/assets/classic/creatures/*_normal.*
 /runtime/assets/classic/creatures/*_orm.*

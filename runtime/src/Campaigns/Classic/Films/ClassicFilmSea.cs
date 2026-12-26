@@ -78,7 +78,7 @@ internal sealed partial class ClassicFilmSea(float swell, Color deep) : MeshInst
             vec2 at = place.xz * mix(.35, 1.5, fine);
             float here = ripples(at);
             vec2 lean = vec2(ripples(at + vec2(STEP, 0.)) - here, ripples(at + vec2(0., STEP)) - here) / STEP;
-            vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz + vec3(-lean.x, 0., -lean.y) * .22 * swell * reach);
+            vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz + vec3(-lean.x, 0., -lean.y) * .5 * swell * reach);
             NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.)).xyz);
             // Bubbles finer than a dot of the picture are only a tone.
             float bubbles = mix(ripples(place.xz * 5.3), .5, clamp(length(fwidth(place.xz)) * 5.3 * 1.6, 0., 1.));

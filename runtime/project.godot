@@ -30,6 +30,15 @@ project/assembly_name="OpenNV"
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/queries/enable_ray_cast_face_index=true
 
+[importer_defaults]
+
+; Pictures of our own models stay the way the graphics card reads them: nothing to decode, a quarter of the memory.
+texture={
+"compress/high_quality": true,
+"compress/mode": 2,
+"mipmaps/generate": true
+}
+
 [rendering]
 
 driver/threads/thread_model=1

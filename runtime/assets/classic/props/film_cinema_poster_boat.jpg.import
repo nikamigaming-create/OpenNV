@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c64rvtq2qlq42"
-path="res://.godot/imported/film_cinema_poster_boat.jpg-01ea0f5adb3e92c01b1b5210117f4c03.ctex"
+path.bptc="res://.godot/imported/film_cinema_poster_boat.jpg-01ea0f5adb3e92c01b1b5210117f4c03.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e321c4eb893a6cda843009fde40de2d6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/classic/props/film_cinema_poster_boat.jpg"
-dest_files=["res://.godot/imported/film_cinema_poster_boat.jpg-01ea0f5adb3e92c01b1b5210117f4c03.ctex"]
+dest_files=["res://.godot/imported/film_cinema_poster_boat.jpg-01ea0f5adb3e92c01b1b5210117f4c03.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

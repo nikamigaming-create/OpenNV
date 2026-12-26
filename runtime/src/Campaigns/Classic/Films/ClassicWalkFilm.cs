@@ -11,23 +11,23 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) : ClassicStagedFilm
 {
     private static readonly Vector3 Away = Vector3.Forward;
-    // Somebody tired is slow. Once they stop with both feet on the ground, look back, and go on.
-    private const float Pace = .92f, Stride = 1.5f, FeetApart = .25f, SetsOff = 2, GetsGoing = 1.5f, Stops = 1.3f, LooksBackFor = 2.1f;
-    private const int StepsBeforeRest = 9;
-    private const float RestsAt = SetsOff + GetsGoing / 2 + StepsBeforeRest * Stride / 2 / Pace - Stops / 2;
+    // Somebody tired is slow, and looks ahead or at the ground, never back.
+    private const float Pace = .92f, Stride = 1.5f, FeetApart = .25f, SetsOff = .5f, GetsGoing = 2.2f;
     // Where the eye stands, how far it follows, and how low it is in the end.
-    private const float EyeHigh = 1.42f, EyeLow = .62f, Follows = 14, FollowsFor = 21, Behind = .62f, Tips = -4.2f, TipsLow = .4f;
-    private const float FollowPace = .40f, GetsFollowing = 5;
-    private static readonly ClassicEvening Morning = new(High: new("26323f"), Low: new("a3abb0"), Glow: new("d3bd9c"), Shaded: new("6f7780"), Lit: new("b3b0a8"), Cover: .22f);
+    private const float EyeHigh = 1.42f, EyeLow = .62f, Follows = 14, FollowsFor = 21, Behind = .78f, Tips = -4.2f, TipsLow = .4f;
+    // At first it looks down at the back, so that nothing but the back is seen.
+    private const float TipsFirst = -13, LooksUpFor = 3.6f;
+    private const float FollowPace = .47f, GetsFollowing = 5;
+    private static readonly ClassicEvening Morning = new(High: new("121a22"), Low: new("c2c8c8"), Glow: new("c9b79a"), Shaded: new("7b848b"), Lit: new("a9aba8"), Cover: .06f);
 
-    // Shoulders that hang, a head held low against the sun. What a loud word does to others, the look back does here.
+    // Shoulders that hang, a head held low against the sun.
     private static readonly ClassicBearing[] Weary =
     [
-        new("Bip01 Spine", new(-4, 0, 0), Stresses: new(1, 5, 0)),
-        new("Bip01 Spine1", new(-6, 0, 0), Stresses: new(3, 9, 0), Wanders: new(1, 1, 0)),
-        new("Bip01 Spine2", new(-7, 0, 0), Stresses: new(4, 12, 0), Wanders: new(1, 1.5f, 0)),
-        new("Bip01 Neck", new(-8, 0, 0), Stresses: new(6, 20, 0), Wanders: new(1.5f, 2, 1)),
-        new("Bip01 Head", new(-6, 0, 0), Stresses: new(5, 32, 3), Wanders: new(2.5f, 4, 1.5f)),
+        new("Bip01 Spine", new(-4, 0, 0)),
+        new("Bip01 Spine1", new(-6, 0, 0), Wanders: new(1, 1, 0)),
+        new("Bip01 Spine2", new(-7, 0, 0), Wanders: new(1, 1.5f, 0)),
+        new("Bip01 Neck", new(-8, 0, 0), Wanders: new(1.5f, 2, 1)),
+        new("Bip01 Head", new(-6, 0, 0), Wanders: new(2.5f, 4, 1.5f)),
         new("Bip01 L Clavicle", new(0, 0, 8)),
         new("Bip01 R Clavicle", new(0, 0, -8)),
         new("Bip01 L UpperArm", new(4, 0, -3), Wanders: new(2, 0, 0)),
@@ -41,37 +41,10 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
 
     private sealed record Tumbler(float Begins, Vector2 From, float Pace, float Size);
 
-    private static readonly string[] Suit = ["Body", "Arms"];
-
-    // Dust of the way: on the boots and legs most, and on what looks upward.
-    private const string Dusty = """
-        shader_type spatial;
-        render_mode blend_mix, depth_draw_never;
-        varying float high;
-        varying float up;
-        float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-        float grain(vec2 p) {
-            vec2 c = floor(p), f = fract(p);
-            f = f * f * (3. - 2. * f);
-            return mix(mix(spot(c), spot(c + vec2(1, 0)), f.x), mix(spot(c + vec2(0, 1)), spot(c + vec2(1, 1)), f.x), f.y);
-        }
-        void vertex() {
-            high = (MODEL_MATRIX * vec4(VERTEX, 1.)).y;
-            up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
-        }
-        void fragment() {
-            float blotches = grain(UV * 14.) * .5 + grain(UV * 37.) * .3 + grain(UV * 90.) * .2;
-            float much = .10 + .62 * smoothstep(.85, .05, high) + .16 * smoothstep(.3, .9, up);
-            ALBEDO = mix(vec3(.10, .065, .04), vec3(.42, .30, .19), blotches);
-            ROUGHNESS = 1.;
-            SPECULAR = 0.;
-            ALPHA = clamp(much * smoothstep(.28, .72, blotches + much * .28), 0., .82);
-        }
-        """;
-
     private readonly List<Node3D> _bushes = [];
     private ClassicPlayerBody _hero = null!;
     private ClassicActing _acting = null!;
+    private ClassicWornSuit _suit = null!;
     private ClassicDryLake _lake = null!;
     private GpuParticles3D _kicked = null!;
     private Camera3D _eye = null!;
@@ -106,8 +79,10 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         var air = ClassicCountrySky.Air();
         air.Sky = ClassicFilmSky.Evening(Morning, sun.Basis.Z);
         (air.AmbientLightColor, air.AmbientLightEnergy) = (new("8c97a6"), .36f);
-        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity, air.FogDepthCurve) = (new("858f99"), 8, 1000, .66f, .42f);
-        (air.AdjustmentSaturation, air.AdjustmentContrast) = (.95f, 1.08f);
+        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity, air.FogDepthCurve) = (new("8b949b"), 8, 1000, .56f, .45f);
+        // The haze lies over the land. The sky above it grows dark quickly.
+        air.FogSkyAffect = .1f;
+        (air.AdjustmentSaturation, air.AdjustmentContrast) = (.84f, 1.1f);
         return air;
     }
 
@@ -117,12 +92,9 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
             ?? throw new InvalidOperationException("There is nobody to walk into the desert.");
         AddChild(_hero);
         _acting = new(_hero, Weary);
-        var dust = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Dusty }) });
-        // Hair is made of thin sheets, and no dust lies on eyes; so it goes on the suit alone.
-        foreach (var mesh in _hero.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>().Where(mesh => Suit.Any(part => mesh.Name.ToString().Contains(part, StringComparison.OrdinalIgnoreCase))))
-            mesh.MaterialOverlay = dust;
+        _suit = new(_hero);
         _hero.Wear(set.Own("film_hip_holster"), "Bip01 Pelvis", new Basis(Vector3.Up, Mathf.Pi / 2), new(.185f, .06f, .01f));
-        _hero.Wear(set.Own("film_shoulder_pad"), "Bip01 L Clavicle", new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Forward, .24f) * Basis.FromScale(Vector3.One * 1.42f), new(-.125f, .015f, .029f));
+        _hero.Wear(set.Own("film_shoulder_pad"), "Bip01 L Clavicle", new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Forward, .10f) * Basis.FromScale(Vector3.One * 1.42f), new(-.125f, .015f, .029f));
         // Strap and pouches are cut to the body, so they hardly need a way from their joint. A woman's strap is a little narrower.
         _hero.Wear(set.Own("film_walk_strap"), "Bip01 Spine2", Basis.FromScale(Vector3.One * (female ? .93f : 1)), female ? new(0, -.012f, .004f) : new(0, 0, .014f));
         _hero.Wear(set.Own("film_walk_pouches"), "Bip01 Pelvis", Basis.Identity, Vector3.Zero);
@@ -133,16 +105,17 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         var seconds = (float)at.TotalSeconds;
         var gone = Gone(seconds);
         var step = FeetApart + gone / Stride;
-        _acting.Play(seconds, Mathf.SmoothStep(RestsAt + Stops * .6f, RestsAt + Stops + .5f, seconds) - Mathf.SmoothStep(RestsAt + Stops + LooksBackFor - .6f, RestsAt + Stops + LooksBackFor + .4f, seconds));
+        _acting.Play(seconds, 0);
         var rests = _hero.Bearing!;
         // The trunk leans over the foot that carries it, and sinks a little whenever one comes down.
         var (side, sinks) = (Mathf.Cos(step * Mathf.Tau), Mathf.Cos(step * 2 * Mathf.Tau));
         _hero.Bearing = joint => rests(joint) + (joint == "Bip01 Spine" ? new Vector3(1.2f * sinks, 0, 2.2f * side) : joint == "Bip01 Neck" ? new Vector3(1.6f * sinks, 0, -1.4f * side) : Vector3.Zero);
         _hero.Position = _lake.Foot(Away * gone);
         _hero.Publish(true, step, Away);
-        // Every foot that comes down throws up a little dust. Whoever stands throws up none.
+        _suit.Follow();
+        // Every foot that comes down throws up a little dust. Whoever has yet to set off throws up none.
         _kicked.Position = _hero.Position + Vector3.Up * .05f;
-        _kicked.AmountRatio = Gone(seconds + .1f) > gone + .02f ? .25f + .75f * Math.Max(0, sinks) : 0;
+        _kicked.AmountRatio = seconds > SetsOff + GetsGoing / 2 ? .25f + .75f * Math.Max(0, sinks) : 0;
         Look(seconds);
         foreach (var (bush, rolls) in Bushes.Zip(_bushes)) Roll(bush, rolls, seconds - bush.Begins);
     }
@@ -152,7 +125,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         var sunk = Mathf.SmoothStep(Follows, Follows + FollowsFor, seconds);
         var ground = _lake.Foot(new(-.05f, 0, Behind - FollowPace * Eased(seconds - Follows, GetsFollowing)));
         _eye.Position = ground + Vector3.Up * Mathf.Lerp(EyeHigh, EyeLow, sunk);
-        _eye.RotationDegrees = new(Mathf.Lerp(Tips, TipsLow, sunk), 0, 0);
+        _eye.RotationDegrees = new(Mathf.Lerp(Mathf.Lerp(TipsFirst, Tips, Mathf.SmoothStep(SetsOff, SetsOff + LooksUpFor, seconds)), TipsLow, sunk), 0, 0);
     }
 
     // It leaps and lands, turns as far as it rolls, and gusts push it now more and now less.
@@ -228,9 +201,8 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         };
     }
 
-    /// <summary>How far they have come: they set off, stop once, and set off again.</summary>
-    private static float Gone(float seconds) =>
-        Pace * (Eased(seconds - SetsOff, GetsGoing) - Eased(seconds - RestsAt, Stops) + Eased(seconds - RestsAt - Stops - LooksBackFor, GetsGoing));
+    /// <summary>How far they have come.</summary>
+    private static float Gone(float seconds) => Pace * Eased(seconds - SetsOff, GetsGoing);
 
     // The way that something has gone which came to full speed softly.
     private static float Eased(float since, float within)
