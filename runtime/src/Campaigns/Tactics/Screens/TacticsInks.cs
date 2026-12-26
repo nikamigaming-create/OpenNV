@@ -20,5 +20,7 @@ internal static class TacticsInks
     internal static readonly Color Mark = Color.Color8(196, 160, 40);
     internal static readonly Color Goal = Color.Color8(252, 60, 24);
     internal static readonly Color Start = Color.Color8(0, 252, 0);
+    /// <summary>On paper.</summary>
+    internal static readonly Color Pen = Colors.Black;
     internal static readonly Color Hurt = Color.Color8(252, 40, 24);
 }

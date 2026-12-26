@@ -13,9 +13,8 @@ internal sealed partial class TacticsPack : Control
     private readonly TacticsPieces _pieces;
     private readonly TacticsHaul _haul;
     private readonly Action<TacticsGear> _picked, _used;
-    private readonly TacticsButton _up, _down;
+    private readonly TacticsArrows _arrows;
     private readonly int _columns;
-    private int _firstRow;
 
     internal TacticsShelf Shelf { get; set; }
 
@@ -25,34 +24,26 @@ internal sealed partial class TacticsPack : Control
         (_pieces, _haul, Shelf, _picked, _used) = (pieces, haul, shelf, picked, used);
         (Position, Size, ClipContents) = (field.Position, field.Size, true);
         _columns = (int)(field.Size.X / FieldWide);
-        AddChild(_up = pieces.Button("scrollu", field.Size.X - 11, 0, "Arrow", () => Turn(-1)));
-        AddChild(_down = pieces.Button("scrolld", field.Size.X - 11, field.Size.Y - 9, "Arrow", () => Turn(1)));
+        AddChild(_arrows = new(pieces, field.Size.X - TacticsArrows.One.X, field.Size.Y, 1, QueueRedraw));
     }
-
-    private int LastRow => Math.Max(0, (Shelf.Things.Count + _columns - 1) / _columns - (int)(Size.Y / FieldTall));
-
-    private void Turn(int rows) => _firstRow = Math.Clamp(_firstRow + rows, 0, LastRow);
 
     private TacticsGear? At(Vector2 place)
     {
         var column = (int)(place.X / FieldWide);
-        return column < _columns ? Shelf.Things.ElementAtOrDefault(((int)(place.Y / FieldTall) + _firstRow) * _columns + column) : null;
+        return column < _columns ? Shelf.Things.ElementAtOrDefault(((int)(place.Y / FieldTall) + _arrows.First) * _columns + column) : null;
     }
 
     public override void _Process(double delta)
     {
         // The things change under the player's hands and by what happens in the mission.
-        Turn(0);
-        (_up.Visible, _down.Visible) = (LastRow > 0, LastRow > 0);
+        _arrows.Fit((Shelf.Things.Count + _columns - 1) / _columns, (int)(Size.Y / FieldTall));
         QueueRedraw();
     }
 
     public override void _GuiInput(InputEvent happening)
     {
-        if (happening is not InputEventMouseButton { Pressed: true } button) return;
-        if (button.ButtonIndex == MouseButton.WheelUp) Turn(-1);
-        else if (button.ButtonIndex == MouseButton.WheelDown) Turn(1);
-        else if (button.ButtonIndex == MouseButton.Left && At(button.Position) is { } gear) (button.DoubleClick ? _used : _picked)(gear);
+        if (_arrows.Turn(happening)) return;
+        if (happening is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click && At(click.Position) is { } gear) (click.DoubleClick ? _used : _picked)(gear);
     }
 
     public override Variant _GetDragData(Vector2 atPosition) => At(atPosition) is { } gear ? new TacticsLoad(Shelf, gear) : default(Variant);
@@ -65,7 +56,7 @@ internal sealed partial class TacticsPack : Control
     {
         var type = _pieces.Art.Type(TacticsFace.Monitor);
         var held = TacticsLoad.In(GetViewport())?.Gear;
-        var number = -_firstRow * _columns;
+        var number = -_arrows.First * _columns;
         foreach (var gear in Shelf.Things)
         {
             var corner = new Vector2(number % _columns * FieldWide, number / _columns * FieldTall);

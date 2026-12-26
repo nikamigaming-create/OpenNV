@@ -80,6 +80,9 @@ internal static class SmallRoom
         Check.That(soldier.Sheet is { Level: 2, SkillPoints: 15 } && soldier.Sheet.MostHitPoints == hitPoints + 5 && soldier.HitPoints == hitPoints + 5, "the second level gives hit points and skill points");
         var percent = soldier.Sheet.Skill(TacticsSkill.SmallGuns);
         Check.That(play.Growth.Improve(soldier, TacticsSkill.SmallGuns) && soldier.Sheet.Skill(TacticsSkill.SmallGuns) == percent + 1 && soldier.Sheet.SkillPoints == 14, "a skill point makes a better shot");
+        play.Growth.TakeBack(soldier, TacticsSkill.SmallGuns);
+        Check.That(soldier.Sheet.Skill(TacticsSkill.SmallGuns) == percent && soldier.Sheet.SkillPoints == 15, "taking back an improvement refunds the original price and restores the skill");
+        Check.That(play.Growth.Improve(soldier, TacticsSkill.SmallGuns) && soldier.Sheet.SkillPoints == 14, "the refunded point can be spent again");
         play.Growth.Learn(TacticsLevels.BeginningOf(3) - soldier.Sheet.Learned);
         var sneak = soldier.Sheet.Skill(TacticsSkill.Sneak);
         var offered = TacticsPerks.For(soldier.Sheet);

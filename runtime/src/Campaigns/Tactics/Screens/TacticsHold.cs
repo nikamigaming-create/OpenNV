@@ -63,7 +63,9 @@ internal sealed partial class TacticsHold : BaseButton, ITacticsExplained
         var canAim = mode is { Aimed: true };
         (_aim.Visible, _aim.Disabled) = (canAim, !isActive);
         _aim.SetPressedNoSignal(aims);
-        var points = mode is not null ? mode.ActionPoints + (aims && canAim ? 1 : 0) : gear?.Kind.Kit is null ? 0 : TacticsHandwork.Points;
+        var points = mode is not null && soldier is not null
+            ? TacticsFightRules.PointsOf(soldier, mode, aims && canAim ? TacticsBodyPart.Head : TacticsBodyPart.Torso)
+            : gear?.Kind.Kit is null ? 0 : TacticsHandwork.Points;
         var name = mode?.Name ?? (gear?.Kind.Kit is null ? "" : "useOn");
         var shown = new Shown(gear, gear?.Count ?? 0, gear?.Left ?? 0, name, points, isActive, gear is not null && gear == TacticsLoad.In(GetViewport())?.Gear);
         if (shown == _shown) return;

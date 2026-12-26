@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 
 /// <summary>
 /// Where the interface stands. The game painted it for windows of 800 by 600 and 1024 by 768 dots. In a larger window all of it grows by one factor,
-/// and stays in the middle of the lower edge.
+/// and stays in the middle of the lower edge. Pages that hide the world fill the window instead, and what they leave free is black.
 /// </summary>
 internal sealed partial class TacticsStage : Control
 {
@@ -13,10 +13,20 @@ internal sealed partial class TacticsStage : Control
     /// <summary>The 800 by 600 dots every place in the interface is measured in.</summary>
     internal Control Frame { get; } = new() { Size = Small, MouseFilter = MouseFilterEnum.Ignore };
 
-    internal TacticsStage()
+    private readonly bool _isPage;
+
+    internal TacticsStage(bool isPage = false)
     {
-        MouseFilter = MouseFilterEnum.Ignore;
+        (_isPage, MouseFilter) = (isPage, MouseFilterEnum.Ignore);
+        if (isPage) AddChild(Night());
         AddChild(Frame);
+    }
+
+    private static ColorRect Night()
+    {
+        var night = new ColorRect { Color = Colors.Black };
+        night.SetAnchorsPreset(LayoutPreset.FullRect);
+        return night;
     }
 
     public override void _Ready()
@@ -30,10 +40,10 @@ internal sealed partial class TacticsStage : Control
     private void Fit()
     {
         var window = GetViewportRect().Size;
-        var factor = FactorFor(window);
+        var factor = _isPage ? Fits(window, Small) : FactorFor(window);
         Scale = new(factor, factor);
         Size = window / factor;
-        Frame.Position = new(Mathf.Floor((Size.X - Small.X) / 2), Mathf.Floor(Size.Y - Small.Y));
+        Frame.Position = new(Mathf.Floor((Size.X - Small.X) / 2), Mathf.Floor(_isPage ? (Size.Y - Small.Y) / 2 : Size.Y - Small.Y));
         TextureFilter = factor == Mathf.Floor(factor) ? TextureFilterEnum.Nearest : TextureFilterEnum.Linear;
     }
 

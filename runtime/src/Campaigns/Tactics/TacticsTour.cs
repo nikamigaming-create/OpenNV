@@ -19,9 +19,9 @@ internal sealed partial class TacticsTour : Node
     private readonly bool _atEyeLevel;
     private readonly TacticsJourney _journey;
     private readonly TacticsDesk _desk;
-    private readonly TacticsCurtain _curtain = new();
+    private readonly TacticsWait _curtain;
     private TacticsSavedJourney _before;
-    private Image? _map;
+    private Texture2D? _map;
     private bool _changes;
 
     /// <summary>The mission that is played. Null on the world map.</summary>
@@ -40,7 +40,7 @@ internal sealed partial class TacticsTour : Node
         _before = _journey.Save();
         _scenery = maker.Assets is null ? null : TacticsSceneryTable.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsSceneryTable.Path));
         AddChild(_desk = new(content));
-        AddChild(_curtain);
+        AddChild(_curtain = new(_desk.Pieces.Art));
     }
 
     /// <summary>Goes on where the game was saved, or begins with a mission.</summary>
@@ -55,14 +55,14 @@ internal sealed partial class TacticsTour : Node
     private async Task Enter(string mission, TacticsSave? saved)
     {
         ClearStage();
-        _curtain.Tell("Reading the mission");
+        _curtain.Begin();
         if (saved is null) _before = _journey.Save();
         var squad = saved?.Squad ?? _journey.Squad.ToArray();
         var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad, _scenery));
         var scene = new TacticsScene(setup, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
         AddChild(scene);
         scene.Asked += function => Answer(function);
-        await scene.Begin(_maker, (made, all) => _curtain.Tell($"Gathering the people   {made * 10 / all * 10} %"), saved);
+        await scene.Begin(_maker, static (_, _) => { }, saved);
         Scene = scene;
         _curtain.Hide();
     }
@@ -70,19 +70,33 @@ internal sealed partial class TacticsTour : Node
     private void ClearStage()
     {
         Scene?.QueueFree();
-        Atlas?.QueueFree();
+        _desk.Pages.Close();
         (Scene, Atlas) = (null, null);
     }
 
     private async Task ShowMap()
     {
         ClearStage();
-        _curtain.Tell("Unfolding the map");
-        _map ??= await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
-        Atlas = new(_journey, _map, _desk.Pieces.Art, key => _content.Texts["generic_mission"][key] ?? key, function => Answer(function));
+        _curtain.Begin();
+        if (_map is null)
+        {
+            using var painting = await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
+            _map = ImageTexture.CreateFromImage(painting);
+        }
+        Atlas = new(_desk.Pieces, _journey, _map, pointer => _desk.Pointing = pointer, OpenMenu);
         Atlas.Arrived += place => Do(() => Enter(place.File, null));
-        _desk.Frame.AddChild(Atlas);
+        _desk.Pages.Show(Atlas);
         _curtain.Hide();
+    }
+
+    private void OpenMenu()
+    {
+        _desk.Pointing = TacticsPointing.Plain;
+        _desk.Pages.Lay(new TacticsGameMenu(_desk.Pieces, function =>
+        {
+            _desk.Pages.Back();
+            Answer(function);
+        }, _desk.Pages.Back));
     }
 
     private void Answer(string function)
@@ -91,6 +105,7 @@ internal sealed partial class TacticsTour : Node
         {
             case "save": Save(); break;
             case "load": Do(Load); break;
+            case "help" or "options": GD.PushWarning($"OPENNV_TACTICS_MISSING {function}"); break;
             case "finish": Do(Finish); break;
             case "leave": Left?.Invoke(); break;
             case "again":

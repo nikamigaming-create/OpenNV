@@ -100,7 +100,7 @@ internal sealed partial class TacticsWindows : Control
     private void Open(TacticsSoldier member, TacticsSoldier host)
     {
         _met = null;
-        if (host.Sheet.Duty == TacticsDuty.Recruiter) Open(new TacticsRoster(_play, _journey, _setup.NameOf, Close));
+        if (host.Sheet.Duty == TacticsDuty.Recruiter) Open(new TacticsRecruits(_pieces, _play, _journey, _setup.NameOf, Close));
         else OpenShop(_journey.Trade(_play, member, host));
     }
 
@@ -239,11 +239,29 @@ internal sealed partial class TacticsWindows : Control
 
     private void AskHowMany(TacticsGear gear, Action<int> answered)
     {
-        _question = new TacticsHowMany(_pieces, gear, count =>
+        LayOver(away => new TacticsHowMany(_pieces, gear, count =>
+        {
+            away();
+            answered(count);
+        }));
+    }
+
+    internal void OpenCharacter(TacticsSoldier soldier) => Open(new TacticsCharacter(_pieces, _play, soldier, _setup.NameOf, () => _journey.Reputation + _play.Story.Reputation, AskWhich, Ask, Close));
+
+    private void AskWhich(string title, IReadOnlyList<TacticsTopic> topics, Action<TacticsTopic> picked) => LayOver(away => new TacticsPick(_pieces, title, topics, topic =>
+    {
+        away();
+        picked(topic);
+    }, away));
+
+    /// <summary>Lays a second window over the open one, which waits until that one is answered.</summary>
+    /// <param name="make">Makes it, and gets what takes it away again.</param>
+    private void LayOver(Func<Action, TacticsPane> make)
+    {
+        _question = make(() =>
         {
             _question!.QueueFree();
             _question = null;
-            answered(count);
         });
         AddChild(_question);
     }

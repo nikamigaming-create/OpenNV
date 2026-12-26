@@ -45,6 +45,10 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
     [JsonInclude]
     internal bool PaysInScrip { get; init; }
 
+    /// <summary>Their rank in the Brotherhood, by the game's own name.</summary>
+    [JsonInclude]
+    internal string Standing { get; init; } = "Civilian";
+
     // The game's texts give the starting value of each skill as a share and a sum of statistics. These follow the order of the skills.
     private static readonly (int Usual, int Times, TacticsStat One, TacticsStat? Other)[] Beginnings =
     [
@@ -94,6 +98,9 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
     internal int MeleeDamage => Math.Max(1, this[TacticsStat.Strength] - 5) + Numbers["meleeDamage"];
     internal int MostWeight => 25 + 25 * this[TacticsStat.Strength] + Numbers["maxCarryWeight"];
     internal int CriticalChance => this[TacticsStat.Luck] + Numbers["criticalChance"];
+    internal int PoisonResist => 5 * this[TacticsStat.Endurance] + Numbers["poisonResist"];
+    internal int RadiationResist => 2 * this[TacticsStat.Endurance] + Numbers["radiationResist"];
+    internal int HealRate => Math.Max(1, this[TacticsStat.Endurance] / 3);
     internal int Sequence => 2 * this[TacticsStat.Perception];
 
     /// <summary>What somebody's own skin or a piece of armour does against one kind of harm.</summary>

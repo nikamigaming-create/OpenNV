@@ -49,7 +49,9 @@ internal sealed partial class TacticsTab : BaseButton, ITacticsExplained
 
     public override void _GuiInput(InputEvent happening)
     {
-        if (happening is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left }) Sought?.Invoke(Soldier);
+        if (happening is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
+        Sought?.Invoke(Soldier);
+        AcceptEvent();
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data) => !Soldier.IsDead && data.AsGodotObject() is TacticsLoad;
