@@ -33,6 +33,7 @@ internal static class RepeatedExports
         Expects("The module writes otherwise", "hall", "cellar");
 
         FailureLeavesTheOlderExport(rooms, repository, to);
+        MissingModelNamesItsUser(rooms, repository, to);
 
         rooms.Names = ["cellar"];
         Expects("A part is gone");
@@ -58,6 +59,32 @@ internal static class RepeatedExports
         File.Move(Path.Combine(repository, "away"), Path.Combine(repository, "cellar"));
     }
 
+    // The part that needs the model is up to date, so that nothing but its older document can say who that is.
+    private static void MissingModelNamesItsUser(Rooms rooms, string repository, string to)
+    {
+        var model = Path.Combine(repository, SharedModels.InRepository("props/lamp.glb"));
+        Directory.CreateDirectory(Path.GetDirectoryName(model)!);
+        File.WriteAllText(model, "a lamp");
+        rooms.Lamp = "hall";
+        rooms.Version++;
+        Run(rooms, repository, to);
+
+        File.Delete(model);
+        File.WriteAllText(Path.Combine(repository, "cellar"), "darker");
+        try
+        {
+            Run(rooms, repository, to);
+            throw new InvalidDataException("An export without its model went through.");
+        }
+        catch (FileNotFoundException error)
+        {
+            Expect.That(error.Message.StartsWith("fallout-1/talk/hall needs", StringComparison.Ordinal), $"Nobody learns who needs the model: {error.Message}");
+        }
+        rooms.Lamp = null;
+        rooms.Version++;
+        Run(rooms, repository, to);
+    }
+
     private static void Run(IContentModule module, string repository, string to)
     {
         using var job = new ExportJob(new("fallout-1", Install: "", Stage: "", to), repository);
@@ -71,6 +98,9 @@ internal static class RepeatedExports
 
         internal string[] Names { get; set; } = ["hall", "cellar"];
 
+        /// <summary>The room that is lit by a model.</summary>
+        internal string? Lamp { get; set; }
+
         public string Name => "talk";
 
         public int Version { get; set; } = 1;
@@ -83,10 +113,13 @@ internal static class RepeatedExports
             {
                 var part = job.Begin(this, name);
                 var said = System.Text.Encoding.UTF8.GetString(part.ReadRepository(job.Repository, name));
-                part.Document(name, new UnsupportedList([new(name, said)]), SharedOrigin.Authored);
+                part.Document(name, new LitRoom($"fallout-1/talk/{name}", said, name == Lamp ? part.Model("props/lamp") : null), SharedOrigin.Authored);
                 part.Finish();
                 Made.Add(name);
             }
         }
     }
 }
+
+[SharedDocument("talk.room")]
+internal sealed record LitRoom(string Id, string Light, string? Lamp);
