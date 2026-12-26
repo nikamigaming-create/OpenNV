@@ -82,6 +82,12 @@ if ($LASTEXITCODE -ne 0) { throw "OpenNV animation comparison tool build failed.
 & dotnet format $animationCompare --verify-no-changes --no-restore --verbosity minimal
 if ($LASTEXITCODE -ne 0) { throw "OpenNV animation comparison tool formatting failed." }
 
+$sharedContent = Join-Path $repository "tools\OpenNV.SharedContent\OpenNV.SharedContent.csproj"
+& dotnet build $sharedContent --configuration Release --nologo
+if ($LASTEXITCODE -ne 0) { throw "OpenNV shared content exporter build failed." }
+& dotnet format $sharedContent --verify-no-changes --no-restore --verbosity minimal
+if ($LASTEXITCODE -ne 0) { throw "OpenNV shared content exporter formatting failed." }
+
 $probes = @(
     "ReactiveSteeringContractProbe",
     "NativePublicationTimingContractProbe",
@@ -89,6 +95,7 @@ $probes = @(
     "ClassicFrameContractProbe",
     "ClassicCharacterContractProbe",
     "ClassicCastProbe",
+    "SharedContentProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
     "ClassicMapInitializationProbe",

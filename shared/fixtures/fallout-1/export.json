@@ -1,0 +1,129 @@
+{
+ "Schema": "opennv-shared/export/v1.0",
+ "Game": "fallout-1",
+ "Exporter": 1,
+ "SourceRevision": "fixture",
+ "Modules": [
+  {
+   "Name": "people",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "described",
+     "Files": [
+      {
+       "Path": "people/described.json",
+       "Bytes": 1771,
+       "Sha256": "717b1b8527c9ad7da15853bbfd46cbd54b3a805520ef4804774e3e4ff2df9539",
+       "Origin": "authored",
+       "Schema": "opennv-shared/people.described/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    },
+    {
+     "Name": "moves",
+     "Files": [
+      {
+       "Path": "people/moves.json",
+       "Bytes": 3615,
+       "Sha256": "d797e010be1fcf1af25b1921132c75d12b54374ca88590cc340062ba550bf6b5",
+       "Origin": "authored",
+       "Schema": "opennv-shared/people.moves/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "items",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "weapons",
+     "Files": [
+      {
+       "Path": "items/weapons.json",
+       "Bytes": 1728,
+       "Sha256": "42d9051e111643e815a14a742af2d3853d8d969f753e1f3eacee95f4de910813",
+       "Origin": "authored",
+       "Schema": "opennv-shared/items.weapons/v1.0"
+      }
+     ],
+     "Models": [
+      "props/hunting_rifle.glb"
+     ],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "creatures",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "models",
+     "Files": [
+      {
+       "Path": "creatures/models.json",
+       "Bytes": 1073,
+       "Sha256": "41e688a331156dfc4587f0d349e747e02dc684d3e9b5e3e23ded2f41c2eff365",
+       "Origin": "authored",
+       "Schema": "opennv-shared/creatures.models/v1.0"
+      }
+     ],
+     "Models": [
+      "creatures/jaw_robot.glb"
+     ],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "talk",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "commands",
+     "Files": [
+      {
+       "Path": "talk/commands.json",
+       "Bytes": 720,
+       "Sha256": "b7dbc9e91e28dde8af6174c023674b8fb82bf5a2686cfb3bb1c8aaa0c6495336",
+       "Origin": "authored",
+       "Schema": "opennv-shared/talk.commands/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  }
+ ],
+ "Models": [
+  {
+   "Path": "models/creatures/jaw_robot.glb",
+   "Bytes": 192556,
+   "Sha256": "8432bd4c7dd8154c5a9a05ece9374fe9b20870e8f18b48632204089e7e7e91ee",
+   "Origin": "authored"
+  },
+  {
+   "Path": "models/props/hunting_rifle.glb",
+   "Bytes": 1008860,
+   "Sha256": "65dd4dbb7225812dfceeca58ab6e4e8ed7efec37b19ab45278a1b6105eb28cd0",
+   "Origin": "authored"
+  }
+ ]
+}

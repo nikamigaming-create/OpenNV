@@ -12,7 +12,7 @@ internal sealed class CreaturesModule : IContentModule
 
     public string Name => "creatures";
 
-    public int Version => 1;
+    public int Version => 2;
 
     public IReadOnlyList<string> Parts(ExportJob job) => [Models, Catalog, Critters];
 

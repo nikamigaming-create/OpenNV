@@ -11,7 +11,7 @@ internal sealed class TalkModule : IContentModule
 
     public string Name => "talk";
 
-    public int Version => 1;
+    public int Version => 2;
 
     public IReadOnlyList<string> Parts(ExportJob job) => [Commands, State, Quests, Travel, Scripts];
 
